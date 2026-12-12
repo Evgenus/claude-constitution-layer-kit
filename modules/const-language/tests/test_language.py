@@ -311,7 +311,9 @@ def test_t3() -> None:
     misses `axb`; `a.b`, `C++`, `+1`, `:)`, `*`, `(s)`, `[sic]` and one ending in `²` each give one L3
     echoing the phrase. An end that is no word character has no boundary, so `C++` fires in `C++C`; an
     end that is one keeps it, so `C++` misses `abC++` and one ending in a combining accent misses the
-    same word with an `s`."""
+    same word with an `s`. So does an end that is a digit or a connector: `+1` misses `+12` and `foo_`
+    misses `foo_bar`. A phrase ending in U+200C or U+200D misses the word that goes on after the
+    joiner, and gives one L3 where it stands alone."""
     found = messages.l3_forbidden(DOC, 3, "hit the ground running")
     typed = (
         f"RED: {DOC}:3: 'hit the ground running' is a construction plain language avoids\n"
@@ -368,6 +370,18 @@ def test_t3() -> None:
     # an end that is a word character keeps its boundary: a letter, and a combining accent
     no_finding("# T\n\nWe use abC++ daily.\n", own(forbidden=["C++"]))
     no_finding("# T\n\nWe like cafés here.\n", own(forbidden=["café"]))
+    # a decimal digit and a connector keep it too: `+1` misses `+12`, `foo_` misses `foo_bar`
+    no_finding("# T\n\nWe give it a +12 now.\n", own(forbidden=["+1"]))
+    no_finding("# T\n\nWe call foo_bar here.\n", own(forbidden=["foo_"]))
+    # so do the two zero-width joiners: a phrase ending in one misses the word that goes on after it,
+    # and fires where it stands alone
+    for joiner in (chr(0x200C), chr(0x200D)):
+        no_finding(f"# T\n\nWe saw ab{joiner}cd here.\n", own(forbidden=[f"ab{joiner}"]))
+        one_finding(
+            f"# T\n\nWe saw ab{joiner} here.\n",
+            messages.l3_forbidden(DOC, 3, f"ab{joiner}").headline,
+            own(forbidden=[f"ab{joiner}"]),
+        )
 
 
 @item(4, "L4 typed whole with the plain word, in any case; an exception; a pair of the repository's")
@@ -379,7 +393,8 @@ def test_t4() -> None:
     count line. A pair of its own in capitals replaces the founding pair of that phrase, at the
     founding pair's place, and the finding then names the project's plain word; a pair in capitals
     kept as an exception in the same spelling is green. A key holding a dot is matched as written:
-    `v1.0` misses `v100` and gives one L4 on `v1.0`."""
+    `v1.0` misses `v100` and gives one L4 on `v1.0`. A key whose end is no word character has no
+    boundary there: `C++: cpp` gives one L4 on `C++`, naming `cpp`."""
     found = messages.l4_simpler(DOC, 3, "prior to", "before")
     odd, _ = (
         gate_on(  # the plain word holds a backslash and 103 characters: the headline points, the fix is typed
@@ -454,6 +469,12 @@ def test_t4() -> None:
     no_finding("# T\n\nWe saw v100 today.\n", version)
     one_finding(
         "# T\n\nWe saw v1.0 today.\n", messages.l4_simpler(DOC, 3, "v1.0", "version one").headline, version
+    )
+    # a key whose end is no word character has no boundary there, and fires naming its plain word
+    one_finding(
+        "# T\n\nWe use C++ daily.\n",
+        messages.l4_simpler(DOC, 3, "C++", "cpp").headline,
+        own(simpler={"C++": "cpp"}),
     )
 
 
