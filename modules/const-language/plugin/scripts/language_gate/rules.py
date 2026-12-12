@@ -4,6 +4,8 @@ kit reads them from the dials file. Nothing is synced or fetched: the rules are 
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from pathlib import Path
 
 import yaml
@@ -111,6 +113,24 @@ def write_style(directory: Path, dials: LanguageDials) -> Path:
     return config
 
 
+def _is_word_character(character: str) -> bool:
+    """Whether Vale's word boundary takes the character as part of a word: a letter, a nonspacing
+    mark, a decimal digit, a connector such as `_`, or one of the two zero-width joiners. Measured on
+    Vale 3.23.0; Python's own word class differs, so it is not used."""
+    category = unicodedata.category(character)
+    return character in "‌‍" or category.startswith("L") or category in {"Mn", "Nd", "Pc"}
+
+
+def _as_written(phrase: str) -> str:
+    """The pattern that matches the phrase as written and nothing else: the phrase escaped, with a
+    word boundary at an end that is a word character. At any other end there is none, so `(s)`
+    matches in `file(s)` and `C++` inside `C++C`. The rules that carry it set `nonword`, since Vale
+    would otherwise wrap every pattern in boundaries that an end such as `+` never meets."""
+    start = r"\b" if _is_word_character(phrase[0]) else ""
+    end = r"\b" if _is_word_character(phrase[-1]) else ""
+    return f"{start}{re.escape(phrase)}{end}"
+
+
 def _rules(dials: LanguageDials) -> dict[Rule, dict[str, object]]:
     """Every rule's body without its level; the message is a bare placeholder, so the text the gate
     prints is the gate's own and the number, or the plain word, arrives alone."""
@@ -132,13 +152,15 @@ def _rules(dials: LanguageDials) -> dict[Rule, dict[str, object]]:
             "extends": "existence",
             "message": "%s",
             "ignorecase": True,
-            "tokens": list(dials.forbidden),
+            "nonword": True,
+            "tokens": [_as_written(phrase) for phrase in dials.forbidden],
         },
         Rule.SIMPLER: {
             "extends": "substitution",
             "message": "%s",
             "ignorecase": True,
-            "swap": dict(dials.simpler),
+            "nonword": True,
+            "swap": {_as_written(phrase): plain for phrase, plain in dials.simpler.items()},
         },
         Rule.PASSIVE: {
             "extends": "existence",

@@ -305,7 +305,13 @@ def test_t2() -> None:
 @item(3, "L3 typed whole, case-insensitive; code is code; an exception; a phrase of the repository's")
 def test_t3() -> None:
     """L3 typed whole for an idiom, case-insensitive; the same phrase in a code span or a fence is
-    code; an exception takes it out; a phrase of the repository's own is added."""
+    code; an exception takes it out, in any case; a phrase of the repository's own is added. A phrase
+    of its own in capitals, kept as an exception in the same spelling, is green; the parsed list holds
+    each phrase once whatever its case. A phrase holding pattern syntax is matched as written: `a.b`
+    misses `axb`; `a.b`, `C++`, `+1`, `:)`, `*`, `(s)`, `[sic]` and one ending in `²` each give one L3
+    echoing the phrase. An end that is no word character has no boundary, so `C++` fires in `C++C`; an
+    end that is one keeps it, so `C++` misses `abC++` and one ending in a combining accent misses the
+    same word with an `s`."""
     found = messages.l3_forbidden(DOC, 3, "hit the ground running")
     typed = (
         f"RED: {DOC}:3: 'hit the ground running' is a construction plain language avoids\n"
@@ -341,6 +347,27 @@ def test_t3() -> None:
     written = ["Hit The Ground Running", "Going Forward", "going forward"]
     held = own_dials.parse({"forbidden": written}).forbidden
     assert held == (*rules.FORBIDDEN, "Going Forward"), f"each phrase once, whatever its case: {held[-4:]}"
+    # a phrase of the repository's own is read as written, never as a pattern: its dot is a dot
+    no_finding("# T\n\nWe saw axb today.\n", own(forbidden=["a.b"]))
+    # a phrase holding pattern syntax fires once and echoes itself. An end that is no word character has
+    # no boundary, so `(s)` fires in `file(s)` and `C++` inside `C++C`; `²` is no word character
+    for phrase, line in (
+        ("a.b", "We saw a.b today."),
+        ("C++", "We use C++ daily."),
+        ("C++", "We use C++C daily."),
+        ("+1", "We give it a +1 now."),
+        (":)", "It went well :) here."),
+        ("*", "We mark it * here."),
+        ("(s)", "Name the file(s) here."),
+        ("[sic]", "He wrote [sic] here."),
+        ("m²", "The room is 20 m² wide."),
+    ):
+        one_finding(
+            f"# T\n\n{line}\n", messages.l3_forbidden(DOC, 3, phrase).headline, own(forbidden=[phrase])
+        )
+    # an end that is a word character keeps its boundary: a letter, and a combining accent
+    no_finding("# T\n\nWe use abC++ daily.\n", own(forbidden=["C++"]))
+    no_finding("# T\n\nWe like cafés here.\n", own(forbidden=["café"]))
 
 
 @item(4, "L4 typed whole with the plain word, in any case; an exception; a pair of the repository's")
@@ -349,7 +376,10 @@ def test_t4() -> None:
     repository's own; the pair's plain word arrives from the rule, not from the document; a plain
     word of 103 characters with a backslash is cut in the headline and whole in the fix, escaped;
     a path of over 80 characters with a line break is whole and escaped in the headline and the
-    count line."""
+    count line. A pair of its own in capitals replaces the founding pair of that phrase, at the
+    founding pair's place, and the finding then names the project's plain word; a pair in capitals
+    kept as an exception in the same spelling is green. A key holding a dot is matched as written:
+    `v1.0` misses `v100` and gives one L4 on `v1.0`."""
     found = messages.l4_simpler(DOC, 3, "prior to", "before")
     odd, _ = (
         gate_on(  # the plain word holds a backslash and 103 characters: the headline points, the fix is typed
@@ -419,6 +449,12 @@ def test_t4() -> None:
     )
     # a pair of the repository's own in capitals, kept as an exception in the same spelling: green
     no_finding("# T\n\nWe ship a foo bar.\n", own(simpler={"Foo Bar": "x"}, exceptions=["Foo Bar"]))
+    # a key of the repository's own is read as written, never as a pattern: its dot is a dot
+    version = own(simpler={"v1.0": "version one"})
+    no_finding("# T\n\nWe saw v100 today.\n", version)
+    one_finding(
+        "# T\n\nWe saw v1.0 today.\n", messages.l4_simpler(DOC, 3, "v1.0", "version one").headline, version
+    )
 
 
 @item(5, "L5 a note by default, red at error, none at off; the note travels with a block; be in a word none")
