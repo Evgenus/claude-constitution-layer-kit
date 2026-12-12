@@ -408,6 +408,10 @@ def test_t4() -> None:
     pairs = own_dials.parse({"simpler": {"Prior To": "ahead of"}}).simpler
     same = [(key, word) for key, word in pairs.items() if key.lower() == "prior to"]
     assert same == [("Prior To", "ahead of")], f"one pair of 'prior to', the project's: {same}"
+    place = list(rules.SIMPLER).index("prior to")
+    assert list(pairs)[place] == "Prior To", (
+        f"the project's key stands where the founding key stood, at {place}: {list(pairs)[: place + 2]}"
+    )
     one_finding(
         SIMPLER_RED,
         messages.l4_simpler(DOC, 3, "prior to", "ahead of").headline,
@@ -750,9 +754,9 @@ def test_t10() -> None:
             own(simpler={"prior to": ""}),
             'BROKEN: constitution.yaml: const-language.simpler must be a mapping of phrase to plain word, each one non-empty line — fix: write one line per pair, the phrase as the key and the plain word as the value, such as "prior to: before", or leave the key out',  # noqa: E501 — a golden line is typed whole
         ),
-        (  # two keys of the project's own that differ only in case: one phrase, so refused
-            own(simpler={"Foo": "a", "foo": "b"}),
-            "BROKEN: constitution.yaml: const-language.simpler names 'Foo' and 'foo', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
+        (  # two keys of the project's own that differ only in case, the capitals second: one phrase, refused
+            own(simpler={"foo": "a", "Foo": "b"}),
+            "BROKEN: constitution.yaml: const-language.simpler names 'foo' and 'Foo', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
         ),
         (
             own(departures="none"),
