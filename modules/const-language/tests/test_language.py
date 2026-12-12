@@ -331,6 +331,16 @@ def test_t3() -> None:
         messages.l3_forbidden(DOC, 3, "synergy").headline,
         own(forbidden=["synergy"]),
     )
+    # a phrase of the repository's own in capitals, kept as an exception in the same spelling: green
+    no_finding(
+        "# T\n\nWe will go on going forward.\n",
+        own(forbidden=["Going Forward"], exceptions=["Going Forward"]),
+    )
+    # a phrase is one phrase whatever its case: a founding phrase in other capitals, and the project's
+    # own written twice, are each held once, in the spelling met first
+    written = ["Hit The Ground Running", "Going Forward", "going forward"]
+    held = own_dials.parse({"forbidden": written}).forbidden
+    assert held == (*rules.FORBIDDEN, "Going Forward"), f"each phrase once, whatever its case: {held[-4:]}"
 
 
 @item(4, "L4 typed whole with the plain word, in any case; an exception; a pair of the repository's")
@@ -393,6 +403,18 @@ def test_t4() -> None:
         messages.l4_simpler(DOC, 3, "ascertain", "find out").headline,
         own(simpler={"ascertain": "find out"}),
     )
+    # a pair of the repository's own in capitals replaces the founding pair of that phrase: one pair
+    # is left, the project's, and its plain word is the one named
+    pairs = own_dials.parse({"simpler": {"Prior To": "ahead of"}}).simpler
+    same = [(key, word) for key, word in pairs.items() if key.lower() == "prior to"]
+    assert same == [("Prior To", "ahead of")], f"one pair of 'prior to', the project's: {same}"
+    one_finding(
+        SIMPLER_RED,
+        messages.l4_simpler(DOC, 3, "prior to", "ahead of").headline,
+        own(simpler={"Prior To": "ahead of"}),
+    )
+    # a pair of the repository's own in capitals, kept as an exception in the same spelling: green
+    no_finding("# T\n\nWe ship a foo bar.\n", own(simpler={"Foo Bar": "x"}, exceptions=["Foo Bar"]))
 
 
 @item(5, "L5 a note by default, red at error, none at off; the note travels with a block; be in a word none")
@@ -652,13 +674,13 @@ def test_t10() -> None:
     ceiling below zero, not a number or not finite, a limit of zero or not whole, `levels` not a
     mapping, a level that is none of the three, every rule off, `forbidden` not a list or holding
     an empty phrase, `exceptions` holding a number, `simpler` not a mapping or holding an empty
-    word, an exception no list holds. Then the departures: `departures` not a list, an entry not a
-    mapping, an unknown field, `paths` empty, a pattern git would misread in `paths`, `allow`
-    empty, an unknown rule key, an empty reason, a reason of two lines or broken by a carriage
-    return. A reason with a line break at its end is taken, trimmed. Last, each value echoed (a
-    key, a level, a departure field, a rule key, a pattern, an exception) is cut at 80 with the
-    cut said and a line break escaped; two unknown rules under `levels`, written out of order,
-    name the first in sorted order."""
+    word, two `simpler` keys in two cases, an exception no list holds. Then the departures:
+    `departures` not a list, an entry not a mapping, an unknown field, `paths` empty, a pattern git
+    would misread in `paths`, `allow` empty, an unknown rule key, an empty reason, a reason of two
+    lines or broken by a carriage return. A reason with a line break at its end is taken, trimmed.
+    Last, each value echoed (a key, a level, a departure field, a rule key, a pattern, an
+    exception) is cut at 80 with the cut said and a line break escaped; two unknown rules under
+    `levels`, written out of order, name the first in sorted order."""
     pairs: list[tuple[dict[str, object], str]] = [
         (
             own(tone="plain"),
@@ -727,6 +749,10 @@ def test_t10() -> None:
         (
             own(simpler={"prior to": ""}),
             'BROKEN: constitution.yaml: const-language.simpler must be a mapping of phrase to plain word, each one non-empty line — fix: write one line per pair, the phrase as the key and the plain word as the value, such as "prior to: before", or leave the key out',  # noqa: E501 — a golden line is typed whole
+        ),
+        (  # two keys of the project's own that differ only in case: one phrase, so refused
+            own(simpler={"Foo": "a", "foo": "b"}),
+            "BROKEN: constitution.yaml: const-language.simpler names 'Foo' and 'foo', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
         ),
         (
             own(departures="none"),

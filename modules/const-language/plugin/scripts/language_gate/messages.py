@@ -311,6 +311,13 @@ def c5_simpler() -> Broken:
     )
 
 
+def c5_simpler_case(first: str, second: str) -> Broken:
+    return _c5(
+        f"{_ns()}.simpler names '{echoed(first)}' and '{echoed(second)}', one phrase in two cases",
+        "the check reads a phrase in any case, so keep one of them",
+    )
+
+
 def c5_departures() -> Broken:
     return _c5(
         f"{_ns()}.departures must be a list of entries",

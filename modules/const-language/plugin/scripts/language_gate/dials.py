@@ -53,13 +53,13 @@ def parse(own: Mapping[str, object]) -> LanguageDials:
     forbidden_extra = _phrases_or_none(own.get("forbidden"), "forbidden")
     simpler_extra = _simpler(own.get("simpler"))
     exceptions = _phrases_or_none(own.get("exceptions"), "exceptions")
-    forbidden = [*rules.FORBIDDEN, *(p for p in forbidden_extra if p not in rules.FORBIDDEN)]
-    simpler = {**rules.SIMPLER, **simpler_extra}
-    lowered = tuple(
-        phrase.lower() for phrase in exceptions
-    )  # the lists match case-insensitively; so do exceptions
+    # the lists match case-insensitively: a phrase is compared by its lowered form, and shown as written
+    forbidden = _joined(rules.FORBIDDEN, forbidden_extra)
+    simpler = _merged(rules.SIMPLER, simpler_extra)
+    held = {phrase.lower() for phrase in (*forbidden, *simpler)}
+    lowered = tuple(phrase.lower() for phrase in exceptions)
     for phrase in exceptions:
-        if phrase.lower() not in forbidden and phrase.lower() not in simpler:
+        if phrase.lower() not in held:
             raise ConfigurationFailure(messages.c5_exception(phrase))
     return LanguageDials(
         territories=territories,
@@ -159,7 +159,36 @@ def _simpler(value: object) -> dict[str, str]:
         return {}
     if not isinstance(value, dict) or not all(_one_line(k) and _one_line(v) for k, v in value.items()):
         raise ConfigurationFailure(messages.c5_simpler())
-    return {str(k).strip(): str(v).strip() for k, v in value.items()}
+    pairs = {str(k).strip(): str(v).strip() for k, v in value.items()}
+    seen: dict[str, str] = {}
+    for key in pairs:
+        if key.lower() in seen:
+            raise ConfigurationFailure(messages.c5_simpler_case(seen[key.lower()], key))
+        seen[key.lower()] = key
+    return pairs
+
+
+def _joined(founding: tuple[str, ...], extra: tuple[str, ...]) -> list[str]:
+    """The founding phrases, then each phrase of the project's whose lowered form is not yet held."""
+    joined = list(founding)
+    held = {phrase.lower() for phrase in founding}
+    for phrase in extra:
+        if phrase.lower() not in held:
+            joined.append(phrase)
+            held.add(phrase.lower())
+    return joined
+
+
+def _merged(founding: dict[str, str], extra: dict[str, str]) -> dict[str, str]:
+    """The founding pairs, a project key in its own spelling replacing the founding pair of its lowered
+    form where it stood, then the project's other pairs."""
+    by_lower = {key.lower(): key for key in extra}
+    merged: dict[str, str] = {}
+    for key, word in founding.items():
+        own = by_lower.pop(key.lower(), None)
+        merged[own if own is not None else key] = extra[own] if own is not None else word
+    merged.update((key, extra[key]) for key in by_lower.values())
+    return merged
 
 
 def _one_line(value: object) -> bool:
