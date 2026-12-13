@@ -11,6 +11,7 @@ without holding any other document: no text here cites one.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Sequence
 
 from constitution_layer_kit import identity
@@ -18,6 +19,10 @@ from constitution_layer_kit.messages import echoed, escaped
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import COMMAND_FLAG, Entry, Key, OptionFault, ReaderDial, ReaderField, Subcommand, Verbosity
+
+# The Unicode categories of a character a handle pattern may not hold: a control character, a line
+# separator, a paragraph separator. Not `str.isprintable()`, which also refuses a no-break space.
+HANDLE_CHARACTERS = frozenset({"Cc", "Zl", "Zp"})
 
 
 def _ns() -> str:
@@ -181,6 +186,29 @@ def c5_handle_pattern(pattern: str, error: str) -> Broken:
         f"{_ns()}.handles holds '{echoed(pattern)}', which is not a regular expression ({escaped(error)})",
         "repair the pattern; Python's re syntax, matched at the start of the item's text",
     )
+
+
+def c5_handle_character(pattern: str) -> Broken:
+    """A pattern holding a control character, a line separator or a paragraph separator, shown with each
+    such character as its Python escape, never raw; the fix is fixed text, since the pattern mapped back
+    may not compile."""
+    shown = "".join(
+        letter if unicodedata.category(letter) not in HANDLE_CHARACTERS else _python_escape(letter)
+        for letter in echoed(pattern)  # the shared line breaks are escaped already, a backslash doubled
+    )
+    return _c5(
+        f"{_ns()}.handles holds '{shown}', with a control character or a line or paragraph separator, which"
+        " a pattern never needs raw, since in single quotes it is written as an escape; in double quotes"
+        " YAML makes one of an escape such as \\b, and the form may then match other text than was meant,"
+        " or none",
+        "write the pattern in single quotes, such as '[A-Z]+[0-9]+\\b', where YAML keeps each backslash for"
+        " the pattern; write a tab or a line break the pattern needs as \\t or \\n there",
+    )
+
+
+def _python_escape(letter: str) -> str:
+    code = ord(letter)
+    return f"\\x{code:02x}" if code <= 0xFF else f"\\u{code:04x}"
 
 
 def c5_destructive() -> Broken:

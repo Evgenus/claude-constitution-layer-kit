@@ -68,7 +68,9 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    session start. An entry that would load and do nothing is refused. `handles` are regular
    expressions matched at the start of an item's text, after an optional anchor and bold marker.
    A project whose documents key items by a bold label, a link or a code span adds those
-   forms (`'\*\*[^*]+\*\*'`, `'\[[^\]]+\]\('`, `` '`[^`]+`' ``). `territories` takes a negated
+   forms (`'\*\*[^*]+\*\*'`, `'\[[^\]]+\]\('`, `` '`[^`]+`' ``). Write each pattern in single
+   quotes. In double quotes YAML turns `\b` into another character, `\_` into a no-break space
+   and `\x2e` into a dot. `territories` takes a negated
    pattern to leave out a document a later rule may not edit. An empty `territories` or `handles`
    is refused, since it would examine nothing or find everything red in silence. A key of this
    namespace that is none of the nine above is refused with exit 1. A misspelt dial is never a

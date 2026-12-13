@@ -1149,7 +1149,10 @@ def test_t10() -> None:
     The cases, once held by the acceptance table of the module document: a key that is no dial,
     `destructive` not a list, an entry not a mapping, an unknown field, a command with a space,
     flags without `-`, `teach` missing, `handles` empty, a handle that does not compile,
-    `territories` empty, a malformed pair, a `verbosity` outside its one value. Also an
+    `territories` empty, a malformed pair, a `verbosity` outside its one value. A `handles` pattern
+    holding a control character, a line separator or a paragraph separator, which a double-quoted
+    escape makes (`"[A-Z]+[0-9]+\\b"`, `"a\\Lb"`), also a raw tab: each exit 1 with the line of its
+    own, the character shown as its Python escape, at the hook and at the list scan. Also an
     `alternative` missing or blank, a flag holding a space, a pair with a field that is no text, an
     option of either reader dial that starts with a capital X, a `shell_text` that is not true or
     false, and `shell_text: true` with no `command_flags`. A flag of an entry the gate never
@@ -1363,6 +1366,29 @@ def test_t10() -> None:
             " unterminated subpattern at position 0) — fix: repair the pattern; Python's re syntax, matched"
             " at the start of the item's text",
         ),
+        *(  # a control character, a line or a paragraph separator is refused, shown as its Python escape
+            # (never raw), the fix fixed text; the fixture writes the dials file with `yaml.safe_dump`, which
+            # puts each such character into the file as a double-quoted escape (`\b`, `\t`, `\L`), the very
+            # escape that makes the pattern the project meant, so the loaded value holds the character
+            (
+                own(handles=[pattern]),
+                prefix + f"const-interaction.handles holds '{shown}', with a control character or a line or"
+                " paragraph separator, which a pattern never needs raw, since in single quotes it is written"
+                " as an escape; in double quotes YAML makes one of an escape such as \\b, and the form may"
+                " then match other text than was meant, or none — fix: write the pattern in single quotes,"
+                " such as '[A-Z]+[0-9]+\\b', where YAML keeps each backslash for the pattern; write a tab or"
+                " a line break the pattern needs as \\t or \\n there",
+            )
+            for pattern, shown in (
+                ("[A-Z]+[0-9]+\b", "[A-Z]+[0-9]+\\x08"),  # "[A-Z]+[0-9]+\b" in double quotes
+                ("a\u2028b", "a\\u2028b"),  # "a\Lb" in double quotes: a line separator
+                ("a\u2029b", "a\\u2029b"),  # a paragraph separator
+                ("[A-Z]+[0-9]+\t", "[A-Z]+[0-9]+\\x09"),  # a raw tab, which matches a tab, is refused too
+                ("a\x00b\x1bc", "a\\x00b\\x1bc"),  # each character of the set is shown, not the first only
+                ("a\nb", "a\\nb"),  # a line break keeps the shared escape
+                ("\\d+\x08", "\\\\d+\\x08"),  # a real backslash is doubled, as in every echoed pattern
+            )
+        ),
         (  # a pattern only points: 102 characters, cut at 80 with the cut said, its backslash doubled; the
             # compiler's words quote a character of it and keep their own backslash, doubled
             own(handles=["\\q" + "x" * 100]),
@@ -1429,6 +1455,12 @@ def test_t10() -> None:
         ("the session start", SESSION.run_gate(session_json(bad_root))),
     ):
         broken_first_line(run, bad_line, label=entry_point)
+    # a refused handle pattern stops the list scan too, with exit 1 and the same first line, not exit 2
+    # with a list red for a form that matches nothing
+    backspace = own(handles=["[A-Z]+[0-9]+\b"])
+    scan = lists_scan({"docs/notes/a.md": "# T\n\n- AB1 first\n- AB2 second\n"}, backspace)
+    line = next(wanted for patch, wanted in cases if patch == backspace)
+    broken_first_line(scan, line, label="the list scan")
     # the verbosity fix is prose that says "the one value today": a second value fails here, and
     # points at that prose
     one_value = len(Verbosity) == 1 and f"write verbosity: {Verbosity.TRIGGERED.value} — the one value" in (
@@ -2201,6 +2233,28 @@ def test_t20() -> None:
         " file(s) scanned",
         "stdout",
     )
+    # a pattern the dial still takes, as `yaml.safe_dump` writes it and YAML loads it back: `\b` as the two
+    # characters of single quotes; a literal no-break space (category Zs) and the other printable or
+    # invisible characters that are no control character, line or paragraph separator
+    green_scan = (
+        "GREEN: const-interaction: 4 document(s) examined for lists with 1 handle form(s), 4 Markdown"
+        " file(s) scanned"
+    )
+    for form, text in (
+        ("§\u00a0[0-9]+", "§\u00a01 a"),  # `'§ [0-9]+'` in single quotes, with a literal no-break space
+        ("§[0-9]+", "§1 a"),
+        ("Ä[0-9]+", "Ä1 a"),
+        ("— ", "— a"),  # an em dash
+        ("\u2011", "\u2011 a"),  # a non-breaking hyphen
+        ("\u200b", "\u200b a"),  # a zero-width space
+        ("\x2e", ". a"),  # what `\x2e` gives in double quotes: a dot
+    ):
+        loaded = lists_scan({"docs/notes/a.md": f"# T\n\n- {text}\n- {text}\n"}, own(handles=[form]))
+        expect(loaded, 0, green_scan, "stdout")
+    single = lists_scan(
+        {"docs/notes/a.md": "# T\n\n- AB1 first\n- AB2 second\n"}, own(handles=[r"[A-Z]+[0-9]+\b"])
+    )
+    expect(single, 0, green_scan, "stdout")
     odd = lists_scan({WEIRD: "# T\n\n- one\\two " + "y" * 100 + "\n- two\n"})
     odd_ok = (  # the path whole, escaped, and the item cut at 80 characters with the cut said, then escaped
         odd.code == 2

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 
 from constitution_layer_kit import identity
@@ -73,6 +74,8 @@ def parse(own: Mapping[str, object]) -> InteractionDials:
     if not handles:
         raise ConfigurationFailure(messages.c5_handles())
     for handle in handles:
+        if any(unicodedata.category(letter) in messages.HANDLE_CHARACTERS for letter in handle):
+            raise ConfigurationFailure(messages.c5_handle_character(handle))
         try:
             re.compile(handle)
         except re.error as exc:
