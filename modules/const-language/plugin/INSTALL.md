@@ -68,7 +68,8 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    refused with exit 1. Such a value is a ceiling below zero or not a finite number, a limit below
    one or not a whole number, a level that is none of the three, or every rule off. It is also a
    list holding an empty or multi-line phrase, a pattern git would read as a comment or as two
-   lines, or an exception no list holds. It is also a departure entry that is not a mapping,
+   lines, or an exception no list holds. It is also two keys of `simpler` that differ only in
+   case. It is also a departure entry that is not a mapping,
    misses a field or holds an unknown one. So is an entry that names a rule the check does not
    know or carries an empty or multi-line reason. The message names the key and the fix; a
    misspelt dial is never a setting ignored in silence. A departure

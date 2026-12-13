@@ -305,7 +305,16 @@ def test_t2() -> None:
 @item(3, "L3 typed whole, case-insensitive; code is code; an exception; a phrase of the repository's")
 def test_t3() -> None:
     """L3 typed whole for an idiom, case-insensitive; the same phrase in a code span or a fence is
-    code; an exception takes it out; a phrase of the repository's own is added."""
+    code; an exception takes it out, in any case; a phrase of the repository's own is added. A phrase
+    of its own in capitals, kept as an exception in the same spelling, is green; the parsed list holds
+    each phrase once whatever its case. A phrase holding pattern syntax is matched as written: `a.b`
+    misses `axb`; `a.b`, `C++`, `+1`, `:)`, `*`, `(s)`, `[sic]` and one ending in `²` each give one L3
+    echoing the phrase. An end that is no word character has no boundary, so `C++` fires in `C++C`; an
+    end that is one keeps it, so `C++` misses `abC++` and one ending in a combining accent misses the
+    same word with an `s`. So does an end that is a digit or a connector: `+1` misses `+12` and `foo_`
+    misses `foo_bar`. So does a letter outside Latin: the phrase U+0915, a letter of no case, misses
+    the word U+0915 U+092E and gives one L3 where it stands alone. A phrase ending in U+200C or U+200D
+    misses the word that goes on after the joiner, and gives one L3 where it stands alone."""
     found = messages.l3_forbidden(DOC, 3, "hit the ground running")
     typed = (
         f"RED: {DOC}:3: 'hit the ground running' is a construction plain language avoids\n"
@@ -331,6 +340,56 @@ def test_t3() -> None:
         messages.l3_forbidden(DOC, 3, "synergy").headline,
         own(forbidden=["synergy"]),
     )
+    # a phrase of the repository's own in capitals, kept as an exception in the same spelling: green
+    no_finding(
+        "# T\n\nWe will go on going forward.\n",
+        own(forbidden=["Going Forward"], exceptions=["Going Forward"]),
+    )
+    # a phrase is one phrase whatever its case: a founding phrase in other capitals, and the project's
+    # own written twice, are each held once, in the spelling met first
+    written = ["Hit The Ground Running", "Going Forward", "going forward"]
+    held = own_dials.parse({"forbidden": written}).forbidden
+    assert held == (*rules.FORBIDDEN, "Going Forward"), f"each phrase once, whatever its case: {held[-4:]}"
+    # a phrase of the repository's own is read as written, never as a pattern: its dot is a dot
+    no_finding("# T\n\nWe saw axb today.\n", own(forbidden=["a.b"]))
+    # a phrase holding pattern syntax fires once and echoes itself. An end that is no word character has
+    # no boundary, so `(s)` fires in `file(s)` and `C++` inside `C++C`; `²` is no word character
+    for phrase, line in (
+        ("a.b", "We saw a.b today."),
+        ("C++", "We use C++ daily."),
+        ("C++", "We use C++C daily."),
+        ("+1", "We give it a +1 now."),
+        (":)", "It went well :) here."),
+        ("*", "We mark it * here."),
+        ("(s)", "Name the file(s) here."),
+        ("[sic]", "He wrote [sic] here."),
+        ("m²", "The room is 20 m² wide."),
+    ):
+        one_finding(
+            f"# T\n\n{line}\n", messages.l3_forbidden(DOC, 3, phrase).headline, own(forbidden=[phrase])
+        )
+    # an end that is a word character keeps its boundary: a letter, and a combining accent
+    no_finding("# T\n\nWe use abC++ daily.\n", own(forbidden=["C++"]))
+    no_finding("# T\n\nWe like cafés here.\n", own(forbidden=["café"]))
+    # a decimal digit and a connector keep it too: `+1` misses `+12`, `foo_` misses `foo_bar`
+    no_finding("# T\n\nWe give it a +12 now.\n", own(forbidden=["+1"]))
+    no_finding("# T\n\nWe call foo_bar here.\n", own(forbidden=["foo_"]))
+    # a letter outside Latin keeps it too: U+0915 (category Lo, no case) misses the word U+0915 U+092E
+    # and fires where it stands alone
+    ka, ma = chr(0x0915), chr(0x092E)
+    no_finding(f"# T\n\nWe saw {ka}{ma} here.\n", own(forbidden=[ka]))
+    one_finding(
+        f"# T\n\nWe saw {ka} here.\n", messages.l3_forbidden(DOC, 3, ka).headline, own(forbidden=[ka])
+    )
+    # so do the two zero-width joiners: a phrase ending in one misses the word that goes on after it,
+    # and fires where it stands alone
+    for joiner in (chr(0x200C), chr(0x200D)):
+        no_finding(f"# T\n\nWe saw ab{joiner}cd here.\n", own(forbidden=[f"ab{joiner}"]))
+        one_finding(
+            f"# T\n\nWe saw ab{joiner} here.\n",
+            messages.l3_forbidden(DOC, 3, f"ab{joiner}").headline,
+            own(forbidden=[f"ab{joiner}"]),
+        )
 
 
 @item(4, "L4 typed whole with the plain word, in any case; an exception; a pair of the repository's")
@@ -339,7 +398,11 @@ def test_t4() -> None:
     repository's own; the pair's plain word arrives from the rule, not from the document; a plain
     word of 103 characters with a backslash is cut in the headline and whole in the fix, escaped;
     a path of over 80 characters with a line break is whole and escaped in the headline and the
-    count line."""
+    count line. A pair of its own in capitals replaces the founding pair of that phrase, at the
+    founding pair's place, and the finding then names the project's plain word; a pair in capitals
+    kept as an exception in the same spelling is green. A key holding a dot is matched as written:
+    `v1.0` misses `v100` and gives one L4 on `v1.0`. A key whose end is no word character has no
+    boundary there: `C++: cpp` gives one L4 on `C++`, naming `cpp`."""
     found = messages.l4_simpler(DOC, 3, "prior to", "before")
     odd, _ = (
         gate_on(  # the plain word holds a backslash and 103 characters: the headline points, the fix is typed
@@ -392,6 +455,34 @@ def test_t4() -> None:
         "# T\n\nWe will ascertain it.\n",
         messages.l4_simpler(DOC, 3, "ascertain", "find out").headline,
         own(simpler={"ascertain": "find out"}),
+    )
+    # a pair of the repository's own in capitals replaces the founding pair of that phrase: one pair
+    # is left, the project's, and its plain word is the one named
+    pairs = own_dials.parse({"simpler": {"Prior To": "ahead of"}}).simpler
+    same = [(key, word) for key, word in pairs.items() if key.lower() == "prior to"]
+    assert same == [("Prior To", "ahead of")], f"one pair of 'prior to', the project's: {same}"
+    place = list(rules.SIMPLER).index("prior to")
+    assert list(pairs)[place] == "Prior To", (
+        f"the project's key stands where the founding key stood, at {place}: {list(pairs)[: place + 2]}"
+    )
+    one_finding(
+        SIMPLER_RED,
+        messages.l4_simpler(DOC, 3, "prior to", "ahead of").headline,
+        own(simpler={"Prior To": "ahead of"}),
+    )
+    # a pair of the repository's own in capitals, kept as an exception in the same spelling: green
+    no_finding("# T\n\nWe ship a foo bar.\n", own(simpler={"Foo Bar": "x"}, exceptions=["Foo Bar"]))
+    # a key of the repository's own is read as written, never as a pattern: its dot is a dot
+    version = own(simpler={"v1.0": "version one"})
+    no_finding("# T\n\nWe saw v100 today.\n", version)
+    one_finding(
+        "# T\n\nWe saw v1.0 today.\n", messages.l4_simpler(DOC, 3, "v1.0", "version one").headline, version
+    )
+    # a key whose end is no word character has no boundary there, and fires naming its plain word
+    one_finding(
+        "# T\n\nWe use C++ daily.\n",
+        messages.l4_simpler(DOC, 3, "C++", "cpp").headline,
+        own(simpler={"C++": "cpp"}),
     )
 
 
@@ -652,13 +743,13 @@ def test_t10() -> None:
     ceiling below zero, not a number or not finite, a limit of zero or not whole, `levels` not a
     mapping, a level that is none of the three, every rule off, `forbidden` not a list or holding
     an empty phrase, `exceptions` holding a number, `simpler` not a mapping or holding an empty
-    word, an exception no list holds. Then the departures: `departures` not a list, an entry not a
-    mapping, an unknown field, `paths` empty, a pattern git would misread in `paths`, `allow`
-    empty, an unknown rule key, an empty reason, a reason of two lines or broken by a carriage
-    return. A reason with a line break at its end is taken, trimmed. Last, each value echoed (a
-    key, a level, a departure field, a rule key, a pattern, an exception) is cut at 80 with the
-    cut said and a line break escaped; two unknown rules under `levels`, written out of order,
-    name the first in sorted order."""
+    word, two `simpler` keys in two cases, an exception no list holds. Then the departures:
+    `departures` not a list, an entry not a mapping, an unknown field, `paths` empty, a pattern git
+    would misread in `paths`, `allow` empty, an unknown rule key, an empty reason, a reason of two
+    lines or broken by a carriage return. A reason with a line break at its end is taken, trimmed.
+    Last, each value echoed (a key, a level, a departure field, a rule key, a pattern, an
+    exception) is cut at 80 with the cut said and a line break escaped; two unknown rules under
+    `levels`, written out of order, name the first in sorted order."""
     pairs: list[tuple[dict[str, object], str]] = [
         (
             own(tone="plain"),
@@ -727,6 +818,18 @@ def test_t10() -> None:
         (
             own(simpler={"prior to": ""}),
             'BROKEN: constitution.yaml: const-language.simpler must be a mapping of phrase to plain word, each one non-empty line — fix: write one line per pair, the phrase as the key and the plain word as the value, such as "prior to: before", or leave the key out',  # noqa: E501 — a golden line is typed whole
+        ),
+        (  # two keys of the project's own that differ only in case, the capitals second: one phrase, refused
+            own(simpler={"foo": "a", "Foo": "b"}),
+            "BROKEN: constitution.yaml: const-language.simpler names 'foo' and 'Foo', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
+        ),
+        (  # the same two keys with the capitals first: the first key is the one named first
+            own(simpler={"Foo": "a", "foo": "b"}),
+            "BROKEN: constitution.yaml: const-language.simpler names 'Foo' and 'foo', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
+        ),
+        (  # two long keys with a backslash, differing only in case: each is cut at 80 and escaped
+            own(simpler={"a\\" + "x" * 100: "a", "A\\" + "x" * 100: "b"}),
+            "BROKEN: constitution.yaml: const-language.simpler names 'a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [102 characters]' and 'A\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [102 characters]', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
         ),
         (
             own(departures="none"),
