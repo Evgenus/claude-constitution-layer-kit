@@ -1049,15 +1049,18 @@ const-doc-budgets:                    # a character ceiling per group of documen
       window:
         from: 2026-10-09
         to: 2026-11-08
+    # install-notes, 2026-12-13: re-set by the rule at the key `ceilings` from the 30 days of its window. The longest note,
+    # the install note of module const-interaction, stood 9 characters under the old number, and the change that corrects
+    # that module's destructive-command gate adds to it.
     - name: install-notes
       paths:
         - "modules/*/plugin/INSTALL.md"
         - "/scripts/layered-fixture/plugin/INSTALL.md"   # the install note the fixture gate's failure lines name, the same role
-      max: 10000
+      max: 11000
       level: error
       window:
-        from: 2026-10-09
-        to: 2026-11-08
+        from: 2026-11-13
+        to: 2026-12-13
     # module-readmes, first set 2026-10-09 on the pages' second day, at 8,000; 2026-11-08: re-set by the rule at the key
     # `ceilings` from the 30 days of its window, and moved to error.
     # By decision dec-0118-two-ceilings-follow-the-dials-file, the number, the level and the window of this ceiling are
