@@ -819,6 +819,10 @@ def test_t10() -> None:
             own(simpler={"Foo": "a", "foo": "b"}),
             "BROKEN: constitution.yaml: const-language.simpler names 'Foo' and 'foo', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
         ),
+        (  # two long keys with a backslash, differing only in case: each is cut at 80 and escaped
+            own(simpler={"a\\" + "x" * 100: "a", "A\\" + "x" * 100: "b"}),
+            "BROKEN: constitution.yaml: const-language.simpler names 'a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [102 characters]' and 'A\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… [102 characters]', one phrase in two cases — fix: the check reads a phrase in any case, so keep one of them",  # noqa: E501 — a golden line is typed whole
+        ),
         (
             own(departures="none"),
             'BROKEN: constitution.yaml: const-language.departures must be a list of entries — fix: write one entry per "- " item with the fields paths (a list of patterns), allow (a list of rule keys) and reason (one line); leave the key out, or write [], for no departure',  # noqa: E501 — a golden line is typed whole
