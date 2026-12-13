@@ -22,7 +22,7 @@ The change escapes each phrase, and it compares the phrases without regard to ca
 After the change, an end of a phrase that is a word character stands at a word boundary, as before. The open point was an end of another kind, such as `+`, `)` or `:`.
 
 - **A. No boundary at such an end.** The phrase matches wherever its characters stand.
-  - **Pros:** `(s)` matches in `file(s)`, which is what a project that forbids `(s)` means. It is the plainer rule, in the checker's own terms.
+  - **Pros:** `(s)` matches in `file(s)`, which is what a project that forbids `(s)` means.
   - **Cons:** `C++` also matches inside `C++C`.
 - **B. No word character beside the phrase at such an end.** The phrase matches only where it stands free.
   - **Pros:** `C++` does not match inside `C++C`.
@@ -43,7 +43,7 @@ The session recommended A: a phrase such as `(s)` is written onto a word. Both f
 The change compares phrases without regard to case. So two keys of a project's own `simpler` list that differ only in case can no longer both stand. The open point was what the gate does with them.
 
 - **A. Refuse them.** A configuration failure, with a new line that names both keys and the fix.
-  - **Pros:** a typo or a doubled entry cannot hide. It is how the kit treats every unclear dial.
+  - **Pros:** a typo or a doubled entry cannot hide.
   - **Cons:** a project that has two such keys today goes from a wavering fix text to a stop on every write, until it removes one. While it is stopped, the language check examines nothing, and only the person sees the line.
 - **B. The last one wins.** The later key replaces the earlier, with no message.
   - **Pros:** nothing stops, and the result is the same on every run.
