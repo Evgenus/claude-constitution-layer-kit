@@ -25,10 +25,10 @@ After the change, an end of a phrase that is a word character stands at a word b
   - **Pros:** `(s)` matches in `file(s)`, which is what a project that forbids `(s)` means. It is the plainer rule, in the checker's own terms.
   - **Cons:** `C++` also matches inside `C++C`.
 - **B. No word character beside the phrase at such an end.** The phrase matches only where it stands free.
-  - **Pros:** `C++` does not match inside `C++C` or `abC++`.
-  - **Cons:** `(s)` is missed in `file(s)`. The pattern is longer and names a class of characters by hand.
+  - **Pros:** `C++` does not match inside `C++C`.
+  - **Cons:** `(s)` is missed in `file(s)`. The pattern is longer.
 
-The session recommended A. A phrase that begins or ends with a sign is nearly always a piece of a longer word. The case B guards against is rare in prose. Both forms had been tested on Vale 3.23.0 and behaved as stated. The decider picked A in chat on 2026-12-12, with the words "A, no boundary".
+The session recommended A: a phrase such as `(s)` is written onto a word. Both forms had been tested on Vale 3.23.0 and behaved as stated. The decider picked A in chat on 2026-12-12, with the words "A, no boundary".
 
 <a id="r1"></a>**R1.** A phrase of the dial `forbidden`, and a key of the dial `simpler`, is matched as written, never as a pattern. The gate escapes it before it reaches Vale. This holds for the founding phrases and for the project's own.
 
