@@ -102,7 +102,7 @@ Three texts of the module said that no entry can name `git checkout -- .`. R8 of
   - **Cons:** `git checkout -- .` still runs unasked in a project on the defaults, though the one reason it was left out is known to be false.
 - **B. Add the entry `git checkout --` alone.**
   - **Pros:** it closes the one gap that came from a false premise. The same act through `git restore` is asked already.
-  - **Cons:** one more prompt for projects on the defaults. `git checkout .` and `git checkout main -- a` still pass, since no entry can name them.
+  - **Cons:** one more prompt for projects on the defaults. `git checkout .` and `git checkout main -- a` still pass under the default list, which has no entry for them.
 - **C. B, and two more entries.** They are `git switch` with `-f`, `--force` or `--discard-changes`, and `git push` with `--delete` or `-d`.
   - **Pros:** a forced switch loses the same work as `git checkout -f`, which is asked already. Deleting a branch on the remote is asked too.
   - **Cons:** three new kinds of prompt. No project had reported these two commands. A deleted remote branch is often still in a clone, so less is lost.
@@ -113,7 +113,7 @@ The writer of the correction and the session recommended B. The decider picked C
 
 <a id="r11"></a>**R11.** This ruling reverses R8 of [dec-0042-interaction-module-rulings](dec-0042-interaction-module-rulings.md#r8) in part. The reversed part is R8's default list of fourteen entries, and its naming of `git checkout -- .` among what the list leaves out. The rest of R8 stands. Each entry carries its teaching text and its reversible alternative in the module's document. What the list leaves out is named there and in the gate's own words. SQL is no shell gate's default. The older record is accepted and is not touched.
 
-<a id="r12"></a>**R12.** The three texts that said no entry can name `git checkout -- .` say what is true. The entry `[git, checkout, --]` matches a command with no word between the verb and `--`, so `git checkout -- .` asks. It also asks where options stand before the `--`, and where one word follows an option written without `=`, so `git checkout -q main -- a` asks. It does not reach `git checkout .`, `git checkout HEAD -- a` or `git checkout main -- a`, since no entry can name a value of that form.
+<a id="r12"></a>**R12.** The three texts that said no entry can name `git checkout -- .` say what is true. The entry `[git, checkout, --]` matches a command with no word between the verb and `--`, so `git checkout -- .` asks. It also asks where options stand before the `--`, and where one word follows an option written without `=`, so `git checkout -q main -- a` asks. The default entry does not reach `git checkout .`, `git checkout HEAD -- a` or `git checkout main -- a`. An entry names words, never a class of values, so an entry `[git, checkout, .]` would name `git checkout .` alone, and no entry names every path or every revision.
 
 ## 8. A handle pattern that holds a control character
 
@@ -142,10 +142,10 @@ The commits before this record on its branch apply every item. This record's own
 
 1. R1 — [the dials of the module](../../modules/const-interaction/MODULE.md#t7), row `destructive`; [the invariant](../../modules/const-interaction/MODULE.md#t5); [the error messages of the module](../../modules/const-interaction/MODULE.md#t6), row C5; [the install note](../../modules/const-interaction/plugin/INSTALL.md), step 3; [the dials reader](../../modules/const-interaction/plugin/scripts/interaction_gate/dials.py).
 2. R2 — [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 3 of the list; [the messages of the module](../../modules/const-interaction/MODULE.md#t6), row Z1; [the printer](../../modules/const-interaction/plugin/scripts/interaction_gate/session.py).
-3. R3, R4 — [the dials of the module](../../modules/const-interaction/MODULE.md#t7), row `destructive`; [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 5 of the list; [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 10; [the printer](../../modules/const-interaction/plugin/scripts/interaction_gate/session.py).
+3. R3, R4 — [the dials of the module](../../modules/const-interaction/MODULE.md#t7), row `destructive`; [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 5 of the list; [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 10; [the printer](../../modules/const-interaction/plugin/scripts/interaction_gate/session.py). The rule for naming a command stands in [the checks](../../modules/const-interaction/plugin/scripts/interaction_gate/checks.py).
 4. R5 — [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 5 of the list; [the messages of the module](../../modules/const-interaction/MODULE.md#t6), row Z1; [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 10.
 5. R6, R7 — [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 5 of the list; [the printer](../../modules/const-interaction/plugin/scripts/interaction_gate/session.py).
-6. R8 — [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 11; [the always-on content](../../modules/const-interaction/MODULE.md#t6), the budget paragraph.
+6. R8 — [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 11; [the always-on content](../../modules/const-interaction/MODULE.md#t6), the budget paragraph; [the printer](../../modules/const-interaction/plugin/scripts/interaction_gate/session.py).
 7. R9 — [the install note](../../modules/const-interaction/plugin/INSTALL.md), step 3.
 8. R10 — [the default entries](../../modules/const-interaction/MODULE.md#t7), items 2, 5 and 6; [the default list in the code](../../modules/const-interaction/plugin/scripts/interaction_gate/model.py).
 9. R11 — history only: it names the part of R8 of dec-0042 that this record reverses. What stands of it is stated in the module document, where R10 and the rest of this list point.

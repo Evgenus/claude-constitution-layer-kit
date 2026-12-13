@@ -1,12 +1,12 @@
 """The session-start printer: after the rules, the value of the verbosity dial — the default where
-no dials file can be read — then, at severity warn, one line saying that a listed command is
-reported, not asked, and runs — then one line about the state of the destructive-command gate where it
-examines nothing — no repository, no dials file, an empty list — then one line for each plain default
-command that a non-empty list lets pass, or one line with all of them where the printer counts the
-start text over the platform's cap, then one line saying that another form may pass unnamed, then one
-line for each default wrapper or shell the dials drop or replace, and the project's own boundary
-examples. Advisory: it prints to the model's context and blocks nothing; a configuration failure is
-still exit 1 with its line first, as every script of the kit."""
+no dials file can be read — then, at severity warn with a list that gates, one line saying that a
+listed command is reported, not asked, and runs — then one line about the state of the
+destructive-command gate where it examines nothing — no repository, no dials file, an empty list — then
+one line for each plain default command that a non-empty list lets pass, or one line with all of them
+where the printer counts the start text over the platform's cap, then one line saying that another form
+may pass unnamed, then one line for each default wrapper or shell the dials drop or replace, and the
+project's own boundary examples. Advisory: it prints to the model's context and blocks nothing; a
+configuration failure is still exit 1 with its line first, as every script of the kit."""
 
 from __future__ import annotations
 
@@ -99,12 +99,16 @@ def _count(lines: Sequence[str]) -> int:
 
 
 def _rules_size() -> int:
-    """The size of the rules text the wrapper prints from rules.txt, beside the entry file; a file that
-    cannot be read counts as nothing, since the wrapper then prints none of it."""
+    """The size of the rules text the wrapper prints from rules.txt, beside the entry file. The wrapper
+    prints the file whatever its bytes are, so a byte that is not valid UTF-8 is counted as the one
+    replacement character; a file that cannot be read counts as nothing, since the wrapper then prints
+    none of it."""
     try:
-        return _count([(Path(__file__).parent.parent / "rules.txt").read_text(encoding="utf-8")])
-    except (OSError, UnicodeDecodeError):
+        rules = Path(__file__).resolve().parents[1] / "rules.txt"
+        text = rules.read_text(encoding="utf-8", errors="replace")
+    except OSError:
         return 0
+    return _count([text])
 
 
 def _zero_line(skip: Skip) -> str:

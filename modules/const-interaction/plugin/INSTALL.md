@@ -18,7 +18,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    session). Two hooks. At every session start — startup, resume, clear, compaction, fork — the plugin
    prints its rules for every reply into the model's context. They are about 2,400 characters with the verbosity line, and the
    transcript does not show them. The value of `verbosity` follows them. At `severity: warn`, one line says that a listed command runs unasked. Then comes one line when the
-   destructive-command gate examines nothing in the session's repository. Then comes one line for each plain command of the default list that your `destructive` list lets pass. Such a command is a default's words and one of its flags, such as `git reset --hard`. Where the printer counts the start text over the platform's cap of 10,000 characters, the commands stand in one line. After them, one line says that only plain commands are named. Another form of a default may pass with no line, such as `rm -rf build` under the entries `[rm, -r]`, `[rm, -R]` and `[rm, --recursive]`. Then comes one line for each
+   destructive-command gate examines nothing in the session's repository. Then comes one line for each plain command of the default list that your `destructive` list lets pass. Such a command is a default's words and one of its flags, or its words alone, such as `git reset --hard`. Where the printer counts the start text over the platform's cap of 10,000 characters, the commands stand in one line. After them, one line says that only plain commands are named. Another form of a default may pass with no line, such as `rm -rf build` under the entries `[rm, -r]`, `[rm, -R]` and `[rm, --recursive]`. Then comes one line for each
    default wrapper or shell your dials drop or replace. Last come any `boundary_examples`
    pairs. Before every `Bash` command the gate reads the command.
    Where a subcommand matches a listed destructive pattern, it asks the platform to prompt you with the
@@ -111,7 +111,7 @@ What this module does not check: a command given to the `PowerShell` tool, since
 to `Bash` alone. It does not check a destructive act the list does not name. Such an act is an interpreter
 one-liner, a script file, a shell function or alias. It is also a deletion through a file tool, or a database
 statement inside a quoted argument. It does not check a pattern that needs an argument
-value, such as `git checkout .`. It does not check whether a reply matched its question's shape, listed its assumptions or softened a
+value, such as `git checkout` of any path. It does not check whether a reply matched its question's shape, listed its assumptions or softened a
 finding. Nor does it check an item keyed by prose alone, or by a form the `handles` dial does not name, or a document
 outside `territories`.
 

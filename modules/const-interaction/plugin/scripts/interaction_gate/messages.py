@@ -256,6 +256,11 @@ def c5_entry(index: int, detail: str) -> Broken:
     )
 
 
+def c5_entry_flags_form(index: int) -> Broken:
+    """The flags of an entry that are no list of flags, each starting with a sign."""
+    return c5_entry(index, "flags must be a list of flags, each starting with '-'")
+
+
 def c5_entry_flag(index: int, flag: str, fault: OptionFault) -> Broken:
     """A flag of an entry the gate never matches: a lone sign, or a short flag of more than one letter."""
     holds = f"{_ns()}.destructive entry {index}: flags holds '{echoed(flag)}'"

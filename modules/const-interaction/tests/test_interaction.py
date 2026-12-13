@@ -601,6 +601,16 @@ def test_t7() -> None:
         asked(text, d1(text, "git checkout --", ""))
     for text in ("git checkout main -- a", "git checkout .", "git checkout --conflict=merge main -- a"):
         passed(text)
+    # an entry names its words alone: `[git, checkout, .]` asks for `git checkout .`, not `git checkout src`
+    dot = own(destructive=[{"command": ["git", "checkout", "."], "teach": teach, "alternative": alternative}])
+    asked(
+        "git checkout .",
+        messages.d1_destructive(
+            Entry(("git", "checkout", "."), (), teach, alternative), Subcommand((), "git checkout ."), ""
+        ),
+        dials_patch=dot,
+    )
+    passed("git checkout src", entries=1, dials_patch=dot)
     # of two default entries that match one command, the first is named
     both = "git push --delete --force origin b"
     asked(both, d1(both, "git push", "--force"))

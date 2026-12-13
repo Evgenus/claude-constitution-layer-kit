@@ -346,15 +346,11 @@ def _entry(index: int, item: object, reader: ReaderLists) -> Entry:
     raw_flags = item.get("flags", [])
     flags = texts(raw_flags) if raw_flags != [] else ()
     if raw_flags != [] and not flags:
-        raise ConfigurationFailure(
-            messages.c5_entry(index, "flags must be a list of flags, each starting with '-'")
-        )
+        raise ConfigurationFailure(messages.c5_entry_flags_form(index))
     for flag in flags:
         fault = _flag_fault(flag)
         if fault in (OptionFault.WHITE_SPACE, OptionFault.NO_SIGN):
-            raise ConfigurationFailure(
-                messages.c5_entry(index, "flags must be a list of flags, each starting with '-'")
-            )
+            raise ConfigurationFailure(messages.c5_entry_flags_form(index))
         if fault is not None:
             raise ConfigurationFailure(messages.c5_entry_flag(index, flag, fault))
     teach, alternative = item.get("teach"), item.get("alternative")
