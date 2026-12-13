@@ -156,6 +156,27 @@ def z1_warn() -> str:
     )
 
 
+def z1_left_out(command: str) -> str:
+    return (
+        f"{_ns()}: {_ns()}.destructive in {_file()} lets pass, unasked, this command of the default list:"
+        f" {command}"
+    )
+
+
+def z1_left_out_all(commands: str) -> str:
+    return (
+        f"{_ns()}: {_ns()}.destructive in {_file()} lets pass, unasked, these commands of the default list:"
+        f" {commands}"
+    )
+
+
+def z1_left_out_limit() -> str:
+    return (
+        f"{_ns()}: the text above names only plain commands that {_ns()}.destructive lets pass — another form"
+        " of a command of the default list may pass unnamed"
+    )
+
+
 def z1_pair(number: int, violates: str, complies: str) -> str:
     """One boundary example: the content of the line is the example, so it stands whole, escaped."""
     return f"{number}. {escaped(violates)} / {escaped(complies)}"

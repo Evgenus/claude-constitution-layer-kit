@@ -1,12 +1,14 @@
-"""The two checks, each a function of typed inputs: does a subcommand match an entry, and does
-every item of a list open with a handle."""
+"""The three checks, each a function of typed inputs: does a subcommand match an entry,
+which plain commands of the default list does a given list let pass,
+and does every item of a list open with a handle."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
 
-from .model import Entry, Hit, ListHit, Subcommand
+from . import tokens
+from .model import DEFAULT_DESTRUCTIVE, Entry, Hit, ListHit, ReaderLists, Subcommand
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 ITEM = re.compile(r"^[-*+] (.*)$")
@@ -33,6 +35,23 @@ def match(entries: Sequence[Entry], subcommands: Sequence[Subcommand]) -> list[H
                     hits.append(Hit(entry, subcommand, matched))
                 break
     return hits
+
+
+def left_out(entries: Sequence[Entry], reader: ReaderLists) -> list[str]:
+    """The plain commands of the default list that the given list lets pass: a default's words with one
+    of its flags, or its words alone where it has none, in the order of the default list and of each
+    default's flags. Each is split as the gate splits a command, through the reader's lists, and named
+    when an entry of the default list matches it and none of the given list does. It claims nothing of
+    another form of a default: a flag after another word, in a cluster, or an option word among an
+    entry's words can let a command pass with no name here."""
+    named: list[str] = []
+    for default in DEFAULT_DESTRUCTIVE:
+        for flag in default.flags or ("",):
+            text = " ".join((*default.command, flag)).strip()
+            subcommands = tokens.split(text, reader)
+            if match(DEFAULT_DESTRUCTIVE, subcommands) and not match(entries, subcommands):
+                named.append(text)
+    return named
 
 
 def _matches(entry: Entry, subcommand: Subcommand) -> str | None:

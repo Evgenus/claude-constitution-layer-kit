@@ -318,8 +318,11 @@ const-interaction:                    # answer shape, assumptions and addressabl
   # destructive, wrappers and shells are absent here, so the gate uses the module's defaults; they are
   # written out below, commented, exactly as the code and MODULE.md §7 hold them, as the inventory of
   # what the gate reads. Uncommented, `destructive` as a list replaces the defaults whole, and an empty
-  # list gates nothing and says so at session start; a `wrappers` or `shells` entry is applied to the
-  # defaults by its command: it replaces that default, or adds a new one, or drops it with drop: true,
+  # list gates nothing and says so at session start; session start names each plain default command a
+  # non-empty list lets pass, one line each. Where the printer counts the text over the platform's cap,
+  # the commands stand in one line. One line after them says that another form may pass unnamed. A
+  # program that a `wrappers` entry hides may pass unnamed too (MODULE.md §9, limit 10); a `wrappers`
+  # or `shells` entry is applied to the defaults by its command: it replaces that default, or adds a new one, or drops it with drop: true,
   # and every replaced or dropped default is named at each session start (all 32 below, uncommented).
   # destructive:
   #   - command:

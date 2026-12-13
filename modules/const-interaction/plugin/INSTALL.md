@@ -18,7 +18,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    session). Two hooks. At every session start — startup, resume, clear, compaction, fork — the plugin
    prints its rules for every reply into the model's context. They are about 2,400 characters with the verbosity line, and the
    transcript does not show them. The value of `verbosity` follows them. At `severity: warn`, one line says that a listed command runs unasked. Then comes one line when the
-   destructive-command gate examines nothing in the session's repository. Then comes one line for each
+   destructive-command gate examines nothing in the session's repository. Then comes one line for each plain command of the default list that your `destructive` list lets pass. Such a command is a default's words and one of its flags, such as `git reset --hard`. Where the printer counts the start text over the platform's cap of 10,000 characters, the commands stand in one line. After them, one line says that only plain commands are named. Another form of a default may pass with no line, such as `rm -rf build` under the entries `[rm, -r]`, `[rm, -R]` and `[rm, --recursive]`. Then comes one line for each
    default wrapper or shell your dials drop or replace. Last come any `boundary_examples`
    pairs. Before every `Bash` command the gate reads the command.
    Where a subcommand matches a listed destructive pattern, it asks the platform to prompt you with the
@@ -46,11 +46,11 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
 3. Calibration, all optional, in the project's `constitution.yaml`:
    ```yaml
    const-interaction:
-     destructive:              # the listed patterns; leave the key out for the default list; [] gates nothing
-       - command: [git, push]
-         flags: [--force, -f]  # optional: any one matching; without it the words alone match
-         teach: a forced push rewrites the branch on the remote for every other clone
-         alternative: push with --force-with-lease, or a new branch and a pull request
+     # destructive:            # a list replaces the whole default list of step 2; leave the key out to keep it; [] gates nothing
+     #   - command: [git, push]
+     #     flags: [--force, -f]  # optional: any one matching; without it the words alone match
+     #     teach: a forced push rewrites the branch on the remote for every other clone
+     #     alternative: push with --force-with-lease, or a new branch and a pull request
      wrappers: []              # the programs the reader strips; [] keeps the defaults; an entry adds one or, by its command, replaces one: {command: [uv, run], with_value: [--with]}; shell_text: true where a shell runs its command_flags string; {command: [sudo], drop: true} removes one
      shells: []                # the shells whose -c strings are read, as for wrappers: {command: [elvish], command_flags: [-c]}
      territories: ["*.md", "!docs/archive/**"]   # gitignore syntax; the list scan's documents; default ["*.md"]
