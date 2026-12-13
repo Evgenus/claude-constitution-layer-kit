@@ -19,13 +19,13 @@ The review found five faults. Remember that a project's `destructive` list repla
 4. Three texts of the module said that no entry can name `git checkout -- .`. That was false. An entry with the command words `git checkout --` matches it.
 5. In double quotes, YAML turns `\b` in a pattern of the dial `handles` into a backspace. The pattern then matches no item. Every list keyed by that form is red, and no line names the dial.
 
-Two corrections needed no choice, because a text of the module already ruled them. Five points were put to the decider, one per message, with lettered options, pros and cons and one recommendation each. The sections below give them in turn.
+Three corrections needed no choice. Section 1 was ruled already by a text of the module. Section 2 was ruled already by the decider on 2026-12-12. The third is the install example of section 6. No choice was put on it, since it follows from the fault behind section 3, whatever was picked there. Five points were put to the decider, one per message, with lettered options, pros and cons and one recommendation each. The sections below give them in turn.
 
 ## 1. A flag that the gate can never match
 
 No choice was needed. [Section 5 of the module document](../../modules/const-interaction/MODULE.md#t5) says how a flag matches. A short flag matches one letter at a time inside any cluster. A long flag matches only as the whole token. Its honest limits already list `find -delete` as not seen. The install note already says that an entry that would load and do nothing is refused. So a single-dash word is refused, and never matched whole.
 
-<a id="r1"></a>**R1.** When the dials load, a flag of a `destructive` entry that the gate can never match is a configuration failure. Such a flag is a lone sign, such as `-` or `--`, or one dash and more than one letter, such as `-rf` or `-delete`. The failure has a message of its own, which names the entry and gives the fix. What stays allowed: a short flag of one letter, a long flag such as `--name`, and a long flag with a value, `--name=value`. A flag that holds white space, or has no leading sign, keeps the older message. A flag that holds a tab takes that older message too.
+<a id="r1"></a>**R1.** When the dials load, a flag of a `destructive` entry that the gate can never match is a configuration failure. Such a flag is a lone sign, such as `-` or `--`, or one dash and more than one letter, such as `-rf` or `-delete`. The failure has a message of its own, which names the entry and gives the fix. What stays allowed: a short flag of one letter, a long flag such as `--name`, and a long flag with a value, `--name=value`. A flag that holds white space, or has no leading sign, keeps the older message. A flag that holds a tab takes that older message too. The install note says that a flag after one dash is one letter, matched inside any cluster, and tells a project to write `-r` and never `-rf`.
 
 ## 2. The warn line at session start
 
@@ -46,7 +46,7 @@ The question was how many lines such a list prints. The printer already prints o
 
 The writer of the correction and the session recommended B, to keep the start short. The decider picked A in chat on 2026-12-13, with the word "A". The pick differs from the recommendation. The record keeps the objection: the lines cost start text at every session of such a project. Section 5 answers that cost where it can grow past a limit.
 
-<a id="r3"></a>**R3.** A non-empty `destructive` list can let a plain command of the default list pass. Session start then prints one line for each such command, after the lines named in R2. The lines come in the order of the default list and of each default's flags. A list that lets none pass prints none. An empty list prints its own line and no command line.
+<a id="r3"></a>**R3.** A non-empty `destructive` list can let a plain command of the default list pass. Session start then prints one line for each such command. They come after the verbosity line, the warn line of R2 and the empty-list line, in that order. The lines come in the order of the default list and of each default's flags. A list that lets none pass prints none. An empty list prints its own line and no command line.
 
 <a id="r4"></a>**R4.** A plain command is a default's command words with one of its flags, or the words alone where the default has no flag. The printer splits the text as the gate splits a command, through the reader's lists. It names the command when an entry of the default list matches it and no entry of the given list does. The lines claim nothing about another form of a default. Three things can let a command pass with no line. They are a flag after another word, a flag in a cluster, and an option word among an entry's command words. An example is `rm -rf build` under `[rm, -r]`, `[rm, -R]` and `[rm, --recursive]`. A `wrappers` entry that hides a default's program lets its plain commands pass unnamed too.
 
@@ -63,7 +63,7 @@ The lines name plain commands only. Another form of a default can pass with no l
 
 The writer of the correction recommended B. The session recommended A, since one line per command had been picked and one short pointer adds little to it. The decider picked A, said once, in chat on 2026-12-13, with the word "A". So the pick follows the session's recommendation, and not the writer's.
 
-<a id="r5"></a>**R5.** After the last command line, or after the one line of R7, session start prints one pointer line. It says that the text above names only plain commands that the list lets pass. It adds that another form of a default command may pass unnamed. It is printed once. A list that names no command prints no pointer.
+<a id="r5"></a>**R5.** After the last command line, or after the one line of R6, session start prints one pointer line. It says that the text above names only plain commands that the list lets pass. It adds that another form of a default command may pass unnamed. It is printed once. A list that names no command prints no pointer.
 
 ## 5. The platform's cap on session-start text
 
@@ -89,7 +89,7 @@ The session recommended A, since no project had met the corner and long pairs ca
 
 ## 6. The install example keeps the default list
 
-No choice was needed. It follows from the fault in the opening paragraphs. The install example, copied as it stood, left one entry and dropped the rest of the default list.
+No choice was put. It follows from the fault behind section 3, whatever was picked there. The install example, copied as it stood, left one entry and dropped the rest of the default list.
 
 <a id="r9"></a>**R9.** The install note's example of the dials keeps the default list. It shows the `destructive` key as a comment, with its entries. It says that a list replaces the whole default list. It says that leaving the key out keeps it.
 
@@ -128,19 +128,19 @@ In double quotes, YAML turns `\b` in a pattern of the dial `handles` into a back
 
 The writer of the correction and the session recommended A. The decider picked A in chat on 2026-12-13, with the word "A".
 
-<a id="r13"></a>**R13.** A pattern of the dial `handles` that holds a control character, or a line or paragraph separator, is a configuration failure when the dials load. The message shows each such character as its escape. It says to write the pattern in single quotes. It says to write a tab or a line break that the pattern needs as `\t` or `\n`. A raw tab is refused too.
+<a id="r13"></a>**R13.** A pattern of the dial `handles` that holds a control character, or a line or paragraph separator, is a configuration failure when the dials load. The message shows each such character as its escape. It says to write the pattern in single quotes. It says to write a tab or a line break that the pattern needs as `\t` or `\n`. A raw tab is refused too. The install note tells a project to write each pattern in single quotes, since in double quotes YAML turns `\b` into another character.
 
-<a id="r14"></a>**R14.** Some things stay allowed in a pattern of `handles`. Any other character is allowed, a no-break space included. A tab or line break written as the escape `\t` or `\n` is allowed. A pattern that does not compile, and an empty list, stay refused as before.
+<a id="r14"></a>**R14.** Some things stay allowed in a pattern of `handles`. Any other character is allowed, a no-break space included. A tab or line break is allowed where it is written as the escape `\t` or `\n` in a pattern in single quotes. In double quotes YAML makes a real tab of `\t`, which is refused. A pattern that does not compile, and an empty list, stay refused as before.
 
 ## Applied
 
-The commits before this record on its branch apply every item. They raised the module's manifest to `0.1.4` in this record's own commit. So the record is born `inactive`. The first commit of the branch re-set the ceiling `install-notes` of the dials file by the rule at the key `ceilings`. The dials file calls such a re-set routine, so no ruling stands for it.
+The commits before this record on its branch apply every item. This record's own commit raises the module's manifest to `0.1.4`. So the record is born `inactive`. The first commit of the branch re-set the ceiling `install-notes` of the dials file by the rule at the key `ceilings`. The dials file calls such a re-set routine, so no ruling stands for it.
 
 <a id="r15"></a>**R15.** On update to `0.1.4`, a project meets these changes. Three new kinds of prompt come with the default list, for `git push --delete`, `git checkout --` and a forced `git switch`. Each is a refusal in a headless session. A file with a flag such as `-rf` stops the module's three entry points with exit 1. So does a file with a `handles` pattern that holds a control character. They stay stopped until the one-line fix that the message gives. A project that copied the old install example keeps its one-entry list. It now reads the lines that name what the list lets pass.
 
 ## Carry list
 
-1. R1 — [the dials of the module](../../modules/const-interaction/MODULE.md#t7), row `destructive`; [the invariant](../../modules/const-interaction/MODULE.md#t5); [the error messages of the module](../../modules/const-interaction/MODULE.md#t6), row C5; [the dials reader](../../modules/const-interaction/plugin/scripts/interaction_gate/dials.py).
+1. R1 — [the dials of the module](../../modules/const-interaction/MODULE.md#t7), row `destructive`; [the invariant](../../modules/const-interaction/MODULE.md#t5); [the error messages of the module](../../modules/const-interaction/MODULE.md#t6), row C5; [the install note](../../modules/const-interaction/plugin/INSTALL.md), step 3; [the dials reader](../../modules/const-interaction/plugin/scripts/interaction_gate/dials.py).
 2. R2 — [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 3 of the list; [the messages of the module](../../modules/const-interaction/MODULE.md#t6), row Z1; [the printer](../../modules/const-interaction/plugin/scripts/interaction_gate/session.py).
 3. R3, R4 — [the dials of the module](../../modules/const-interaction/MODULE.md#t7), row `destructive`; [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 5 of the list; [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 10; [the printer](../../modules/const-interaction/plugin/scripts/interaction_gate/session.py).
 4. R5 — [the always-on content](../../modules/const-interaction/MODULE.md#t6), item 5 of the list; [the messages of the module](../../modules/const-interaction/MODULE.md#t6), row Z1; [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 10.
@@ -150,5 +150,5 @@ The commits before this record on its branch apply every item. They raised the m
 8. R10 — [the default entries](../../modules/const-interaction/MODULE.md#t7), items 2, 5 and 6; [the default list in the code](../../modules/const-interaction/plugin/scripts/interaction_gate/model.py).
 9. R11 — history only: it names the part of R8 of dec-0042 that this record reverses. What stands of it is stated in the module document, where R10 and the rest of this list point.
 10. R12 — [the honest limits](../../modules/const-interaction/MODULE.md#t9), limit 2; [the install note](../../modules/const-interaction/plugin/INSTALL.md), the limits paragraph. The module's README says it too, in its hook paragraph, and binds nothing.
-11. R13, R14 — [the dials of the module](../../modules/const-interaction/MODULE.md#t7), row `handles`; [the error messages of the module](../../modules/const-interaction/MODULE.md#t6), row C5; [the messages in the code](../../modules/const-interaction/plugin/scripts/interaction_gate/messages.py).
+11. R13, R14 — [the dials](../../modules/const-interaction/MODULE.md#t7), row `handles`; [the error messages](../../modules/const-interaction/MODULE.md#t6), row C5; [the install note](../../modules/const-interaction/plugin/INSTALL.md), step 3; [messages.py](../../modules/const-interaction/plugin/scripts/interaction_gate/messages.py).
 12. R15 — history only: what an update to `0.1.4` brings, which R1, R10 and R13 state for every version from it on.
