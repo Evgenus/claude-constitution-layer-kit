@@ -1,5 +1,6 @@
 """The session-start printer: after the rules, the value of the verbosity dial — the default where
-no dials file can be read — then one line about the state of the destructive-command gate where it
+no dials file can be read — then, at severity warn, one line saying that a listed command is
+reported, not asked, and runs — then one line about the state of the destructive-command gate where it
 examines nothing — no repository, no dials file, an empty list — then one line for each default
 wrapper or shell the dials drop or replace, and the project's own boundary examples. Advisory: it
 prints to the model's context and blocks nothing; a configuration failure is still exit 1 with its
@@ -15,7 +16,7 @@ from constitution_layer_kit import cli, preflight
 from constitution_layer_kit import messages as shared
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.identity import Identity
-from constitution_layer_kit.model import Mode, SkipKind
+from constitution_layer_kit.model import Mode, Severity, SkipKind
 from constitution_layer_kit.output import Output
 
 from . import messages
@@ -45,6 +46,8 @@ def body(output: Output, argv: Sequence[str]) -> int:
         return 0
     dials = own_dials.parse(target.dials.own)
     output.out(messages.z1_verbosity(dials.verbosity))
+    if target.dials.severity is Severity.WARN and dials.destructive:
+        output.out(messages.z1_warn())
     if not dials.destructive:
         output.out(messages.z1_empty())
     for change in dials.changed:

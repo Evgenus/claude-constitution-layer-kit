@@ -17,7 +17,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Two hooks. At every session start — startup, resume, clear, compaction, fork — the plugin
    prints its rules for every reply into the model's context. They are about 2,400 characters with the verbosity line, and the
-   transcript does not show them. The value of `verbosity` follows them. Then comes one line when the
+   transcript does not show them. The value of `verbosity` follows them. At `severity: warn`, one line says that a listed command runs unasked. Then comes one line when the
    destructive-command gate examines nothing in the session's repository. Then comes one line for each
    default wrapper or shell your dials drop or replace. Last come any `boundary_examples`
    pairs. Before every `Bash` command the gate reads the command.
@@ -77,7 +77,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    setting ignored in silence.
 4. **Adoption** onto a repository whose scripts the list would stop at every turn: set
    `severity: warn` meanwhile. The match is then reported to the model and the user, and the
-   command runs. Or tune `destructive`. Onto a repository whose documents carry unhandled lists:
+   command runs. Session start says so. Or tune `destructive`. Onto a repository whose documents carry unhandled lists:
    run the scan (step 5), fix or exempt what it lists.
 5. **Run the list scan in CI and before a merge**, from anywhere in the repository:
    ```bash

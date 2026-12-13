@@ -149,6 +149,13 @@ def z1_verbosity(value: Verbosity) -> str:
     )
 
 
+def z1_warn() -> str:
+    return (
+        f"{_ns()}: severity is warn in {_file()} — a listed destructive command is reported, not asked, and"
+        " it runs; ask the user in chat before one"
+    )
+
+
 def z1_pair(number: int, violates: str, complies: str) -> str:
     """One boundary example: the content of the line is the example, so it stands whole, escaped."""
     return f"{number}. {escaped(violates)} / {escaped(complies)}"

@@ -2607,6 +2607,32 @@ def test_t30() -> None:
     )
     empty_lists = SESSION.run_gate(session_json(prepared(own(wrappers=[], shells=[]))))
     quiet_ok = quiet.stdout == RULES + verbosity and empty_lists.stdout == RULES + verbosity
+    # severity warn: one line right after the verbosity line, before the empty-list line; block and a
+    # list that gates nothing at warn say nothing of it
+    warn_line = (
+        "const-interaction: severity is warn in constitution.yaml — a listed destructive command is"
+        " reported, not asked, and it runs; ask the user in chat before one\n"
+    )
+    at_warn = SESSION.run_gate(session_json(prepared(own(severity="warn"))))
+    at_block = SESSION.run_gate(session_json(prepared(own(severity="block"))))
+    warn_empty = SESSION.run_gate(session_json(prepared(own(severity="warn", destructive=[]))))
+    warn_drop = SESSION.run_gate(
+        session_json(prepared(own(severity="warn", wrappers=[{"command": ["sudo"], "drop": True}])))
+    )
+    stated_warn = re.search(r"one line of ([0-9,]+) characters saying that severity is warn", module_doc)
+    warn_ok = (
+        at_warn.code == 0
+        and at_warn.stdout == RULES + verbosity + warn_line
+        and stated_warn is not None
+        and int(stated_warn.group(1).replace(",", "")) == len(warn_line) - 1
+    )
+    block_ok = at_block.stdout == RULES + verbosity
+    warn_empty_ok = warn_empty.stdout == RULES + verbosity + zero + "\n"
+    warn_drop_ok = warn_drop.stdout == RULES + verbosity + warn_line + sudo_line
+    assert warn_ok, f"got: {at_warn.stdout[-400:]}"
+    assert block_ok, f"got: {at_block.stdout[-300:]}"
+    assert warn_empty_ok, f"got: {warn_empty.stdout[-300:]}"
+    assert warn_drop_ok, f"got: {warn_drop.stdout[-500:]}"
     assert drops_ok, f"got: {drops.stdout[-500:]}"
     assert zero_drop_ok, f"got: {zero_drop.stdout[-400:]}"
     assert ordered_ok, f"got: {ordered.stdout[-500:]}"
