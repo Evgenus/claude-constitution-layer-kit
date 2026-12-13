@@ -575,6 +575,19 @@ def test_t7() -> None:
     passed(FORCE_PUSH, entries=1, dials_patch=with_own)
     asked("git clean -xdf", d1("", "git clean", "-f", "git clean -xdf"))
     passed("git push --force-with-lease=main origin main")
+    prune = own(
+        destructive=[{"command": ["git", "gc"], "flags": ["--prune=now"], "teach": teach, "alternative": "x"}]
+    )  # a long flag with `=value` still loads, and matches by its name
+    asked(
+        "git gc --prune=now",
+        messages.d1_destructive(
+            Entry(("git", "gc"), ("--prune=now",), teach, "x"),
+            Subcommand((), "git gc --prune=now"),
+            "--prune=now",
+        ),
+        dials_patch=prune,
+    )
+    passed("git gc", entries=1, dials_patch=prune)
     two = own(
         destructive=[
             {"command": ["dropdb"], "teach": "first", "alternative": "a"},
@@ -1139,7 +1152,10 @@ def test_t10() -> None:
     `territories` empty, a malformed pair, a `verbosity` outside its one value. Also an
     `alternative` missing or blank, a flag holding a space, a pair with a field that is no text, an
     option of either reader dial that starts with a capital X, a `shell_text` that is not true or
-    false, and `shell_text: true` with no `command_flags`. The list in its
+    false, and `shell_text: true` with no `command_flags`. A flag of an entry the gate never
+    matches: `-rf` and `-delete`, a short flag of more than one letter, and `-` and `--`, a lone
+    sign, each with its own line; a flag holding a tab takes the line of a flag holding a space.
+    The list in its
     headline is built from the `Verbosity` members, and the fix's "the one value today" is tied
     to there being one.
 
@@ -1239,6 +1255,34 @@ def test_t10() -> None:
             + "const-interaction.destructive entry 1: flags must be a list of flags, each starting with"
             " '-' — fix: write the entry as command: [<words>], flags: [<flags>] (optional), teach: <why the"
             " act is hard to reverse>, alternative: <the reversible way>",
+        ),
+        (  # a flag holding a tab loads today and takes the same line
+            own(destructive=[{"command": ["rm"], "flags": ["-r\tf"], "teach": "t", "alternative": "a"}]),
+            prefix
+            + "const-interaction.destructive entry 1: flags must be a list of flags, each starting with"
+            " '-' — fix: write the entry as command: [<words>], flags: [<flags>] (optional), teach: <why the"
+            " act is hard to reverse>, alternative: <the reversible way>",
+        ),
+        *(  # a short flag of more than one letter is never matched: a cluster is read a letter at a time
+            (
+                own(destructive=[{"command": [word], "flags": [flag], "teach": "t", "alternative": "a"}]),
+                prefix + f"const-interaction.destructive entry 1: flags holds '{flag}', a short flag of more"
+                " than one letter, which the gate never matches, since it matches a short flag one letter at"
+                " a time inside any cluster — fix: write each letter as a flag of its own, such as -r; any"
+                " one listed flag matching is enough; a single-dash word such as -delete cannot be listed, so"
+                " to gate the command whatever its flags, list its words with no flags",
+            )
+            for word, flag in (("rm", "-rf"), ("find", "-delete"))
+        ),
+        *(  # a lone sign names nothing
+            (
+                own(destructive=[{"command": ["find"], "flags": [flag], "teach": "t", "alternative": "a"}]),
+                prefix
+                + f"const-interaction.destructive entry 1: flags holds '{flag}', a lone sign naming nothing,"
+                " which the gate never matches — fix: remove it; the gate already ends a command's flags at"
+                " '--'; to gate a command such as git checkout -- ., write -- as a word of command",
+            )
+            for flag in ("-", "--")
         ),
         (  # a program's path is dropped by the reading: the base name is the entry to write
             unread(["./scripts/deploy.sh"]),

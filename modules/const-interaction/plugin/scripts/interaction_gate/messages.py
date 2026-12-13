@@ -200,6 +200,24 @@ def c5_entry(index: int, detail: str) -> Broken:
     )
 
 
+def c5_entry_flag(index: int, flag: str, fault: OptionFault) -> Broken:
+    """A flag of an entry the gate never matches: a lone sign, or a short flag of more than one letter."""
+    holds = f"{_ns()}.destructive entry {index}: flags holds '{echoed(flag)}'"
+    if fault is OptionFault.LONE_SIGN:
+        return _c5(
+            f"{holds}, a lone sign naming nothing, which the gate never matches",
+            "remove it; the gate already ends a command's flags at '--'; to gate a command such as git"
+            " checkout -- ., write -- as a word of command",
+        )
+    return _c5(
+        f"{holds}, a short flag of more than one letter, which the gate never matches, since it matches a"
+        " short flag one letter at a time inside any cluster",
+        "write each letter as a flag of its own, such as -r; any one listed flag matching is enough; a"
+        " single-dash word such as -delete cannot be listed, so to gate the command whatever its flags,"
+        " list its words with no flags",
+    )
+
+
 def _words(words: Sequence[str], echo: Callable[[str], str]) -> str:
     return "[" + ", ".join(echo(word) for word in words) + "]"
 

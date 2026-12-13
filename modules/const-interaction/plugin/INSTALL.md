@@ -62,7 +62,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    ```
    `destructive` is a list of entries — `command` a list of words, `flags` optional, `teach` and
    `alternative` texts. A malformed entry is refused naming it. So is an entry whose words the
-   reader does not read as written, such as `[sudo, rm]` or a program path; write `[rm]`.
+   reader does not read as written, such as `[sudo, rm]` or a program path; write `[rm]`. A flag after one dash is one letter, matched inside any cluster: write `-r`, never `-rf`.
    `wrappers` and `shells` are lists of entries too. They are merged with their defaults by
    command, a default is removed only by `drop: true`, and each removal or replacement is said at
    session start. An entry that would load and do nothing is refused. `handles` are regular

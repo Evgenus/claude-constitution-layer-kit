@@ -280,6 +280,21 @@ def _option_fault(dial: ReaderDial, option: str) -> OptionFault | None:
     return OptionFault.LETTERS if len(option) != 2 else None
 
 
+def _flag_fault(flag: str) -> OptionFault | None:
+    """Why the gate could never match this flag of an entry, or None: it matches a short flag a letter
+    at a time inside any cluster and a long flag by its whole word, `=value` and all, so only a lone
+    sign or a short flag of more than one letter is a fault, and `=` never is."""
+    if any(letter.isspace() for letter in flag):
+        return OptionFault.WHITE_SPACE
+    if not flag.startswith("-"):
+        return OptionFault.NO_SIGN
+    if not flag.lstrip("-"):
+        return OptionFault.LONE_SIGN
+    if flag.startswith("--"):
+        return None
+    return OptionFault.LETTERS if len(flag) != 2 else None
+
+
 def _count(dial: ReaderDial, index: int, item: dict[str, object], field: ReaderField) -> int:
     value = item.get(field, 0)
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -327,10 +342,18 @@ def _entry(index: int, item: object, reader: ReaderLists) -> Entry:
         raise ConfigurationFailure(messages.c5_entry_unread(index, command, read))
     raw_flags = item.get("flags", [])
     flags = texts(raw_flags) if raw_flags != [] else ()
-    if raw_flags != [] and (not flags or any(not flag.startswith("-") or " " in flag for flag in flags)):
+    if raw_flags != [] and not flags:
         raise ConfigurationFailure(
             messages.c5_entry(index, "flags must be a list of flags, each starting with '-'")
         )
+    for flag in flags:
+        fault = _flag_fault(flag)
+        if fault in (OptionFault.WHITE_SPACE, OptionFault.NO_SIGN):
+            raise ConfigurationFailure(
+                messages.c5_entry(index, "flags must be a list of flags, each starting with '-'")
+            )
+        if fault is not None:
+            raise ConfigurationFailure(messages.c5_entry_flag(index, flag, fault))
     teach, alternative = item.get("teach"), item.get("alternative")
     if not isinstance(teach, str) or not teach.strip():
         raise ConfigurationFailure(messages.c5_entry(index, "teach must be a non-empty text"))
