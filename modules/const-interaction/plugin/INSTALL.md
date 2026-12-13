@@ -17,8 +17,8 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Two hooks. At every session start — startup, resume, clear, compaction, fork — the plugin
    prints its rules for every reply into the model's context. They are about 2,400 characters with the verbosity line, and the
-   transcript does not show them. The value of `verbosity` follows them. Then comes one line when the
-   destructive-command gate examines nothing in the session's repository. Then comes one line for each
+   transcript does not show them. The value of `verbosity` follows them. At `severity: warn` with a list that gates, one line says that a listed command runs unasked. Then comes one line when the
+   destructive-command gate examines nothing in the session's repository. Then comes one line for each plain command of the default list that your `destructive` list lets pass. Such a command is a default's words with one of its flags, or alone where it has none, such as `git reset --hard`. Where the printer counts the start text over the platform's cap of 10,000 characters, the commands stand in one line. After them, one line says that only plain commands are named. Another form of a default may pass with no line, such as `rm -rf build` under the entries `[rm, -r]`, `[rm, -R]` and `[rm, --recursive]`. Then comes one line for each
    default wrapper or shell your dials drop or replace. Last come any `boundary_examples`
    pairs. Before every `Bash` command the gate reads the command.
    Where a subcommand matches a listed destructive pattern, it asks the platform to prompt you with the
@@ -26,7 +26,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    and the reversible alternative. You confirm at the prompt, once per command. Where no prompt can be shown, in a
    headless session, the platform denies the command with that reason and the model waits.
 2. **Zero configuration works** in a repository whose `constitution.yaml`
-   has `module_prefix` and no key of this namespace. There the default list gates a forced push, a hard reset, a forced checkout, `git restore`,
+   has `module_prefix` and no key of this namespace. There the default list gates a forced push, `git push --delete`, a hard reset, a forced checkout, `git checkout --`, a forced `git switch`, `git restore`,
    `git clean -f`, `git branch -D` and `-f`, `git stash drop` and `clear`, `git rebase`, `git filter-branch`,
    `git filter-repo`, `git reflog expire`, `git gc --prune=now` and a recursive `rm`. The list scan
    covers every Markdown file git lists with the default handle forms. Without that file every run
@@ -46,11 +46,11 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
 3. Calibration, all optional, in the project's `constitution.yaml`:
    ```yaml
    const-interaction:
-     destructive:              # the listed patterns; leave the key out for the default list; [] gates nothing
-       - command: [git, push]
-         flags: [--force, -f]  # optional: any one matching; without it the words alone match
-         teach: a forced push rewrites the branch on the remote for every other clone
-         alternative: push with --force-with-lease, or a new branch and a pull request
+     # destructive:            # a list replaces the whole default list of step 2; leave the key out to keep it; [] gates nothing
+     #   - command: [git, push]
+     #     flags: [--force, -f]  # optional: any one matching; without it the words alone match
+     #     teach: a forced push rewrites the branch on the remote for every other clone
+     #     alternative: push with --force-with-lease, or a new branch and a pull request
      wrappers: []              # the programs the reader strips; [] keeps the defaults; an entry adds one or, by its command, replaces one: {command: [uv, run], with_value: [--with]}; shell_text: true where a shell runs its command_flags string; {command: [sudo], drop: true} removes one
      shells: []                # the shells whose -c strings are read, as for wrappers: {command: [elvish], command_flags: [-c]}
      territories: ["*.md", "!docs/archive/**"]   # gitignore syntax; the list scan's documents; default ["*.md"]
@@ -62,20 +62,22 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    ```
    `destructive` is a list of entries — `command` a list of words, `flags` optional, `teach` and
    `alternative` texts. A malformed entry is refused naming it. So is an entry whose words the
-   reader does not read as written, such as `[sudo, rm]` or a program path; write `[rm]`.
+   reader does not read as written, such as `[sudo, rm]` or a program path; write `[rm]`. A flag after one dash is one letter, matched inside any cluster: write `-r`, never `-rf`.
    `wrappers` and `shells` are lists of entries too. They are merged with their defaults by
    command, a default is removed only by `drop: true`, and each removal or replacement is said at
    session start. An entry that would load and do nothing is refused. `handles` are regular
    expressions matched at the start of an item's text, after an optional anchor and bold marker.
    A project whose documents key items by a bold label, a link or a code span adds those
-   forms (`'\*\*[^*]+\*\*'`, `'\[[^\]]+\]\('`, `` '`[^`]+`' ``). `territories` takes a negated
+   forms (`'\*\*[^*]+\*\*'`, `'\[[^\]]+\]\('`, `` '`[^`]+`' ``). Write each pattern in single
+   quotes. In double quotes YAML turns `\b` into another character, `\_` into a no-break space
+   and `\x2e` into a dot. `territories` takes a negated
    pattern to leave out a document a later rule may not edit. An empty `territories` or `handles`
    is refused, since it would examine nothing or find everything red in silence. A key of this
    namespace that is none of the nine above is refused with exit 1. A misspelt dial is never a
    setting ignored in silence.
 4. **Adoption** onto a repository whose scripts the list would stop at every turn: set
    `severity: warn` meanwhile. The match is then reported to the model and the user, and the
-   command runs. Or tune `destructive`. Onto a repository whose documents carry unhandled lists:
+   command runs. Session start says so. Or tune `destructive`. Onto a repository whose documents carry unhandled lists:
    run the scan (step 5), fix or exempt what it lists.
 5. **Run the list scan in CI and before a merge**, from anywhere in the repository:
    ```bash
@@ -108,8 +110,8 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
 What this module does not check: a command given to the `PowerShell` tool, since the gate is wired
 to `Bash` alone. It does not check a destructive act the list does not name. Such an act is an interpreter
 one-liner, a script file, a shell function or alias. It is also a deletion through a file tool, or a database
-statement inside a quoted argument. It does not check `git checkout -- .` and any pattern that needs an argument
-value. It does not check whether a reply matched its question's shape, listed its assumptions or softened a
+statement inside a quoted argument. It does not check a pattern that needs an argument
+value, such as `git checkout` of any path. It does not check whether a reply matched its question's shape, listed its assumptions or softened a
 finding. Nor does it check an item keyed by prose alone, or by a form the `handles` dial does not name, or a document
 outside `territories`.
 

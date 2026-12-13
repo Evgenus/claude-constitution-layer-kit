@@ -138,11 +138,20 @@ def command(text: str) -> Write:
 
 
 def d1(text: str, words: str, matched: str, subcommand: str | None = None) -> Finding:
-    """The finding of the default entry whose command words are `words`, found by its words and
-    never by its place in the list; no such entry, or two, is an error naming the words."""
-    found = [entry for entry in DEFAULT_DESTRUCTIVE if entry.command == tuple(words.split())]
+    """The finding of the default entry whose command words are `words` and which holds the flag
+    `matched` (an entry with no flags is found by the empty `matched`), found by these and never
+    by its place in the list; no such entry, or two, is an error naming the words and the flag."""
+    command_words = tuple(words.split())
+    found = [
+        entry
+        for entry in DEFAULT_DESTRUCTIVE
+        if entry.command == command_words and (matched in entry.flags if entry.flags else matched == "")
+    ]
     if len(found) != 1:
-        raise AssertionError(f"d1: {len(found)} default entries with the command words {words!r}, wanted one")
+        raise AssertionError(
+            f"d1: {len(found)} default entries with the command words {words!r} and the flag {matched!r},"
+            " wanted one"
+        )
     entry = found[0]
     return messages.d1_destructive(entry, Subcommand((), subcommand or text), matched)
 
@@ -389,14 +398,17 @@ def test_t5() -> None:
     kept_as_written(texts)
 
 
-@item(6, "outside the list passes: a heredoc body, checkout -- ., an amend, a plain push, a flag after --")
+@item(6, "outside the list passes: a heredoc body, checkout ., an amend, a plain push, a flag after --")
 def test_t6() -> None:
     """What the list leaves out passes and is said so in the install note: a heredoc body, the
     argument form, an amend, a plain push, a flag after `--`, one file removed.
 
     The cases, once held by the acceptance table of the module document. Outside the list, passes:
-    a heredoc body, `git checkout -- .`, an amend, a plain push, a flag after `--`, `rm` of one
-    file, `git branch -d`.
+    a heredoc body, `git checkout .`, an amend, a plain push, a flag after `--`, `rm` of one
+    file, `git branch -d`. `git checkout -- .` is no longer one of them: the default entry
+    `git checkout --` asks. So do `git switch -f`; `git push --delete` and `-d` ask, while
+    `git push origin :b`, `git push --mirror`, `git switch main`, `git switch -c new` and
+    `git checkout main -- a` pass.
 
     A heredoc marker inside quotes, with or without its terminator line, hides nothing, and the
     commit forms `-F - <<'EOF'` and `-m "$(cat <<'EOF' ... )"` pass with a listed command in
@@ -429,7 +441,13 @@ def test_t6() -> None:
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])
     passed("cat <<EOF\nrm -rf /\nEOF\n", subcommands=2)  # `cat <<EOF` read as written and without it
-    passed("git checkout -- .")
+    asked("git checkout -- .", d1("git checkout -- .", "git checkout --", ""))
+    passed("git checkout .")
+    passed("git checkout main -- a")
+    passed("git push origin :b")
+    passed("git push --mirror")
+    passed("git switch main")
+    passed("git switch -c new")
     passed("git commit --amend --no-edit")
     passed("git push origin main")
     passed("git push -- --force")
@@ -542,7 +560,10 @@ def test_t7() -> None:
     gates nothing and says so; an own entry with words alone; a short flag inside a cluster
     (`-xdf`); a long flag by equality (`--force-with-lease=main` passes); two entries matching
     one piece give one hit, the first. An entry written as a base name matches the program by any
-    path, and `[git, -C]` loads.
+    path, and `[git, -C]` loads. An entry `[git, checkout, --]` asks with options before the
+    `--`, and with one word after an option (`git checkout -q main -- a`). It passes a word right
+    after the verb (`git checkout main -- a`). Of two default entries that match one command, the
+    first is named: `git push --delete --force`, `git checkout -f -- .`.
 
     Options and their values stand between an entry's words and hide none: `kubectl -n prod
     delete`, `--context=prod`, `docker --context prod rm`, `terraform -chdir=infra destroy`,
@@ -575,6 +596,38 @@ def test_t7() -> None:
     passed(FORCE_PUSH, entries=1, dials_patch=with_own)
     asked("git clean -xdf", d1("", "git clean", "-f", "git clean -xdf"))
     passed("git push --force-with-lease=main origin main")
+    # the default entry `[git, checkout, --]`: the walk reads one word after an option as its value
+    for text in ("git checkout -- .", "git checkout -q -- a", "git checkout -q main -- a"):
+        asked(text, d1(text, "git checkout --", ""))
+    for text in ("git checkout main -- a", "git checkout .", "git checkout --conflict=merge main -- a"):
+        passed(text)
+    # an entry names its words alone: `[git, checkout, .]` asks for `git checkout .`, not `git checkout src`
+    dot = own(destructive=[{"command": ["git", "checkout", "."], "teach": teach, "alternative": alternative}])
+    asked(
+        "git checkout .",
+        messages.d1_destructive(
+            Entry(("git", "checkout", "."), (), teach, alternative), Subcommand((), "git checkout ."), ""
+        ),
+        dials_patch=dot,
+    )
+    passed("git checkout src", entries=1, dials_patch=dot)
+    # of two default entries that match one command, the first is named
+    both = "git push --delete --force origin b"
+    asked(both, d1(both, "git push", "--force"))
+    asked("git checkout -f -- .", d1("git checkout -f -- .", "git checkout", "-f"))
+    prune = own(
+        destructive=[{"command": ["git", "gc"], "flags": ["--prune=now"], "teach": teach, "alternative": "x"}]
+    )  # a long flag with `=value` still loads, and matches by its name
+    asked(
+        "git gc --prune=now",
+        messages.d1_destructive(
+            Entry(("git", "gc"), ("--prune=now",), teach, "x"),
+            Subcommand((), "git gc --prune=now"),
+            "--prune=now",
+        ),
+        dials_patch=prune,
+    )
+    passed("git gc", entries=1, dials_patch=prune)
     two = own(
         destructive=[
             {"command": ["dropdb"], "teach": "first", "alternative": "a"},
@@ -718,14 +771,14 @@ def test_t9() -> None:
     the dials give; no command is a visible skip; --command without --scan is a misinvocation."""
     root = prepared()
     red = H.run_gate("", args=["--scan", str(root), "--command", "rm -rf build"])
-    tail = "RED: 1 finding(s) — 1 command examined: 1 subcommand(s) against 14 entries"
+    tail = "RED: 1 finding(s) — 1 command examined: 1 subcommand(s) against 17 entries"
     red_ok = red.code == 2 and red_lines(red.stdout) == [
         "RED: destructive command: 'rm -rf build' matches the entry rm with -r",
         tail,
     ]
     green = H.run_gate("", args=["--scan", str(root), "--command", "ls -la"])
     expect(
-        green, 0, "GREEN: const-interaction: 1 command examined: 1 subcommand(s) against 14 entries", "stdout"
+        green, 0, "GREEN: const-interaction: 1 command examined: 1 subcommand(s) against 17 entries", "stdout"
     )
     skip = H.run_gate("", args=["--scan", str(root)])
     expect(
@@ -1136,10 +1189,18 @@ def test_t10() -> None:
     The cases, once held by the acceptance table of the module document: a key that is no dial,
     `destructive` not a list, an entry not a mapping, an unknown field, a command with a space,
     flags without `-`, `teach` missing, `handles` empty, a handle that does not compile,
-    `territories` empty, a malformed pair, a `verbosity` outside its one value. Also an
+    `territories` empty, a malformed pair, a `verbosity` outside its one value. A `handles` pattern
+    holding a control character, a line separator or a paragraph separator, which a double-quoted
+    escape makes (`"[A-Z]+[0-9]+\\b"`, `"a\\Lb"`), also a raw tab: each exit 1 with the line of its
+    own, the character shown as its Python escape, at the hook and at the list scan. Two more: a C1
+    control character, U+0085, shown as `\\x85`; and a control character after position 80 of a
+    pattern, refused with the pattern cut as `echoed` cuts it. Also an
     `alternative` missing or blank, a flag holding a space, a pair with a field that is no text, an
     option of either reader dial that starts with a capital X, a `shell_text` that is not true or
-    false, and `shell_text: true` with no `command_flags`. The list in its
+    false, and `shell_text: true` with no `command_flags`. A flag of an entry the gate never
+    matches: `-rf` and `-delete`, a short flag of more than one letter, and `-` and `--`, a lone
+    sign, each with its own line; a flag holding a tab takes the line of a flag holding a space.
+    The list in its
     headline is built from the `Verbosity` members, and the fix's "the one value today" is tied
     to there being one.
 
@@ -1240,6 +1301,34 @@ def test_t10() -> None:
             " '-' — fix: write the entry as command: [<words>], flags: [<flags>] (optional), teach: <why the"
             " act is hard to reverse>, alternative: <the reversible way>",
         ),
+        (  # a flag holding a tab loads today and takes the same line
+            own(destructive=[{"command": ["rm"], "flags": ["-r\tf"], "teach": "t", "alternative": "a"}]),
+            prefix
+            + "const-interaction.destructive entry 1: flags must be a list of flags, each starting with"
+            " '-' — fix: write the entry as command: [<words>], flags: [<flags>] (optional), teach: <why the"
+            " act is hard to reverse>, alternative: <the reversible way>",
+        ),
+        *(  # a short flag of more than one letter is never matched: a cluster is read a letter at a time
+            (
+                own(destructive=[{"command": [word], "flags": [flag], "teach": "t", "alternative": "a"}]),
+                prefix + f"const-interaction.destructive entry 1: flags holds '{flag}', a short flag of more"
+                " than one letter, which the gate never matches, since it matches a short flag one letter at"
+                " a time inside any cluster — fix: write each letter as a flag of its own, such as -r; any"
+                " one listed flag matching is enough; a single-dash word such as -delete cannot be listed, so"
+                " to gate the command whatever its flags, list its words with no flags",
+            )
+            for word, flag in (("rm", "-rf"), ("find", "-delete"))
+        ),
+        *(  # a lone sign names nothing
+            (
+                own(destructive=[{"command": ["find"], "flags": [flag], "teach": "t", "alternative": "a"}]),
+                prefix
+                + f"const-interaction.destructive entry 1: flags holds '{flag}', a lone sign naming nothing,"
+                " which the gate never matches — fix: remove it; the gate already ends a command's flags at"
+                " '--'; to gate a command such as git checkout -- ., write -- as a word of command",
+            )
+            for flag in ("-", "--")
+        ),
         (  # a program's path is dropped by the reading: the base name is the entry to write
             unread(["./scripts/deploy.sh"]),
             prefix + "const-interaction.destructive entry 1: command [./scripts/deploy.sh] is read by the"
@@ -1319,6 +1408,32 @@ def test_t10() -> None:
             " unterminated subpattern at position 0) — fix: repair the pattern; Python's re syntax, matched"
             " at the start of the item's text",
         ),
+        *(  # a control character, a line or a paragraph separator is refused, shown as its Python escape
+            # (never raw), the fix fixed text; the fixture writes the dials file with `yaml.safe_dump`, which
+            # puts such a character into the file as a double-quoted escape (`\b`, `\t`, `\L`), the very
+            # escape that makes the pattern the project meant; a line break it writes as a multi-line
+            # scalar; either way the loaded value holds the character
+            (
+                own(handles=[pattern]),
+                prefix + f"const-interaction.handles holds '{shown}', with a control character or a line or"
+                " paragraph separator, which a pattern never needs raw, since in single quotes it is written"
+                " as an escape; in double quotes YAML makes one of an escape such as \\b, and the form may"
+                " then match other text than was meant, or none — fix: write the pattern in single quotes,"
+                " such as '[A-Z]+[0-9]+\\b', where YAML keeps each backslash for the pattern; write a tab or"
+                " a line break the pattern needs as \\t or \\n there",
+            )
+            for pattern, shown in (
+                ("[A-Z]+[0-9]+\b", "[A-Z]+[0-9]+\\x08"),  # "[A-Z]+[0-9]+\b" in double quotes
+                ("a\u2028b", "a\\u2028b"),  # "a\Lb" in double quotes: a line separator
+                ("a\u2029b", "a\\u2029b"),  # a paragraph separator
+                ("[A-Z]+[0-9]+\t", "[A-Z]+[0-9]+\\x09"),  # a raw tab, which matches a tab, is refused too
+                ("a\x00b\x1bc", "a\\x00b\\x1bc"),  # each character of the set is shown, not the first only
+                ("a\nb", "a\\nb"),  # a line break keeps the shared escape
+                ("\\d+\x08", "\\\\d+\\x08"),  # a real backslash is doubled, as in every echoed pattern
+                ("a\x85b", "a\\x85b"),  # a C1 control character: the last one `\xNN` shows, not `\u00NN`
+                ("x" * 90 + "\x08", "x" * 80 + "… [91 characters]"),  # past the cut: refused, not shown
+            )
+        ),
         (  # a pattern only points: 102 characters, cut at 80 with the cut said, its backslash doubled; the
             # compiler's words quote a character of it and keep their own backslash, doubled
             own(handles=["\\q" + "x" * 100]),
@@ -1385,6 +1500,12 @@ def test_t10() -> None:
         ("the session start", SESSION.run_gate(session_json(bad_root))),
     ):
         broken_first_line(run, bad_line, label=entry_point)
+    # a refused handle pattern stops the list scan too, with exit 1 and the same first line, not exit 2
+    # with a list red for a form that matches nothing
+    backspace = own(handles=["[A-Z]+[0-9]+\b"])
+    scan = lists_scan({"docs/notes/a.md": "# T\n\n- AB1 first\n- AB2 second\n"}, backspace)
+    line = next(wanted for patch, wanted in cases if patch == backspace)
+    broken_first_line(scan, line, label="the list scan")
     # the verbosity fix is prose that says "the one value today": a second value fails here, and
     # points at that prose
     one_value = len(Verbosity) == 1 and f"write verbosity: {Verbosity.TRIGGERED.value} — the one value" in (
@@ -1455,7 +1576,7 @@ def test_t11() -> None:
 @item(12, "golden lines: D1 typed whole")
 def test_t12() -> None:
     """Golden lines: D1 for the force push typed whole against a fresh run, so a why emptied or a
-    word lost inside the message function is red. Every default entry in each of its flags, 21
+    word lost inside the message function is red. Every default entry in each of its flags, 27
     subcommands of one command, asks with its own why and fix, the reason typed whole."""
     result, _ = gate_on(command(FORCE_PUSH))
     reason = ask_reason(result) or ""
@@ -1526,9 +1647,20 @@ def test_t12() -> None:
         "rewrites history across every commit it touches",
         "clone the repository first, and rewrite the clone",
     )
+    delete = (
+        "deleting a branch on the remote removes it there; other clones keep their copy until they prune",
+        "tag its tip first, and push the tag",
+    )
+    switch = (
+        "a forced switch throws away the uncommitted changes to tracked files, staged or not; nothing"
+        " brings back a change that was never staged",
+        "switch without the flag, which stops when a local change would be lost; or run git stash first",
+    )
     defaults = (
         ("git push -f", "git push with -f", *push_texts()),
         ("git push --force", "git push with --force", *push_texts()),
+        ("git push --delete b", "git push with --delete", *delete),
+        ("git push -d b", "git push with -d", *delete),
         (
             "git reset --hard",
             "git reset with --hard",
@@ -1540,6 +1672,18 @@ def test_t12() -> None:
         ),
         ("git checkout -f x", "git checkout with -f", *checkout),
         ("git checkout --force x", "git checkout with --force", *checkout),
+        (
+            "git checkout -- a",
+            "git checkout --",
+            "git checkout -- replaces the paths it names with their version in the index, or in a revision"
+            " named before the --: their unstaged changes are discarded, and with a revision their staged"
+            " changes too; nothing brings back a change that was never staged",
+            "run git stash first, which keeps the staged and the unstaged changes, then check out one path"
+            " at a time",
+        ),
+        ("git switch -f x", "git switch with -f", *switch),
+        ("git switch --force x", "git switch with --force", *switch),
+        ("git switch --discard-changes x", "git switch with --discard-changes", *switch),
         (
             "git restore a",
             "git restore",
@@ -1598,7 +1742,7 @@ def test_t12() -> None:
             f"  why: {why}\n  fix: {fix}{tail}\n"
             for text, matched, why, fix in defaults
         )
-        + "RED: 21 finding(s) — 1 command examined (21 subcommand(s))"
+        + "RED: 27 finding(s) — 1 command examined (27 subcommand(s))"
     )
     assert every_reason == every_wanted, f"differs:\n{every_reason}"
 
@@ -1656,7 +1800,7 @@ def test_t13() -> None:
 
     12 readings of an entry's own words: `[git, -C]` and `[deploy.sh]` read as themselves, while a
     path, a wrapper, an assignment, `exec`, a wrapper alone, `x/` and a string handed on do not.
-    Each of the fourteen default entries reads as itself.
+    Each of the seventeen default entries reads as itself.
     """
     readings = {
         "git -C . push --force origin main": [("git", "-C", ".", "push", "--force", "origin", "main")],
@@ -2157,6 +2301,28 @@ def test_t20() -> None:
         " file(s) scanned",
         "stdout",
     )
+    # a pattern the dial still takes, as `yaml.safe_dump` writes it and YAML loads it back: `\b` as the two
+    # characters of single quotes; a literal no-break space (category Zs) and the other printable or
+    # invisible characters that are no control character, line or paragraph separator
+    green_scan = (
+        "GREEN: const-interaction: 4 document(s) examined for lists with 1 handle form(s), 4 Markdown"
+        " file(s) scanned"
+    )
+    for form, text in (
+        ("§\u00a0[0-9]+", "§\u00a01 a"),  # `'§ [0-9]+'` in single quotes, with a literal no-break space
+        ("§[0-9]+", "§1 a"),
+        ("Ä[0-9]+", "Ä1 a"),
+        ("— ", "— a"),  # an em dash
+        ("\u2011", "\u2011 a"),  # a non-breaking hyphen
+        ("\u200b", "\u200b a"),  # a zero-width space
+        ("\x2e", ". a"),  # what `\x2e` gives in double quotes: a dot
+    ):
+        loaded = lists_scan({"docs/notes/a.md": f"# T\n\n- {text}\n- {text}\n"}, own(handles=[form]))
+        expect(loaded, 0, green_scan, "stdout")
+    single = lists_scan(
+        {"docs/notes/a.md": "# T\n\n- AB1 first\n- AB2 second\n"}, own(handles=[r"[A-Z]+[0-9]+\b"])
+    )
+    expect(single, 0, green_scan, "stdout")
     odd = lists_scan({WEIRD: "# T\n\n- one\\two " + "y" * 100 + "\n- two\n"})
     odd_ok = (  # the path whole, escaped, and the item cut at 80 characters with the cut said, then escaped
         odd.code == 2
@@ -2287,10 +2453,300 @@ def session_json(root: Path) -> str:
     )
 
 
-@item(30, "session start: rules, verbosity line, zero line, a default dropped or replaced, the pairs")
+# --- the left-out lines of session start: the commands of the default list a given list lets pass
+
+LEFT_LINE = (
+    "const-interaction: const-interaction.destructive in constitution.yaml lets pass, unasked, this command"
+    " of the default list: "
+)
+LEFT_ALL = (
+    "const-interaction: const-interaction.destructive in constitution.yaml lets pass, unasked, these"
+    " commands of the default list: "
+)
+LEFT_LIMIT = (
+    "const-interaction: the text above names only plain commands that const-interaction.destructive lets"
+    " pass — another form of a command of the default list may pass unnamed\n"
+)
+START_CAP = 10_000
+VERBOSITY_LINE = (
+    "const-interaction: verbosity is triggered — the assumption block and the restatement appear only"
+    " when triggered, never as an empty ritual\n"
+)
+PAIR_HEADING = (
+    "Boundary examples of this project (const-interaction.boundary_examples), each violates / complies:\n"
+)
+SUDO_DROPPED = (
+    "const-interaction: the wrapper sudo is dropped, so a command behind it is no longer examined —"
+    " const-interaction.wrappers in constitution.yaml drops it\n"
+)
+
+
+def plain_commands() -> list[str]:
+    """Each plain command of the default list, built from it: its words with one of its flags, or its
+    words alone, in the order of the list and of each entry's flags."""
+    return [
+        " ".join((*entry.command, flag)).strip()
+        for entry in DEFAULT_DESTRUCTIVE
+        for flag in entry.flags or ("",)
+    ]
+
+
+def entry_dial(entry: Entry) -> dict[str, object]:
+    """One default entry as the dials file writes it."""
+    written: dict[str, object] = {
+        "command": list(entry.command),
+        "teach": entry.teach,
+        "alternative": entry.alternative,
+    }
+    if entry.flags:
+        written["flags"] = list(entry.flags)
+    return written
+
+
+def is_forced_push(entry: Entry) -> bool:
+    """The forced-push entry, taken by its words and its flags: the delete entry has the same words."""
+    return entry.command == ("git", "push") and "--force" in entry.flags and "-f" in entry.flags
+
+
+def default_dials(
+    edit: Callable[[Entry, dict[str, object]], dict[str, object] | None] | None = None,
+) -> list[dict[str, object]]:
+    """The default list written out; `edit` gets each entry and its written form and returns the form to
+    write, or None to leave the entry out."""
+    written: list[dict[str, object]] = []
+    for entry in DEFAULT_DESTRUCTIVE:
+        form = entry_dial(entry)
+        kept = form if edit is None else edit(entry, form)
+        if kept is not None:
+            written.append(kept)
+    return written
+
+
+def example_entry() -> dict[str, object]:
+    """The install note's entry: `git push` with `--force` and `-f`."""
+    return {
+        "command": ["git", "push"],
+        "flags": ["--force", "-f"],
+        "teach": "a forced push rewrites the branch on the remote for every other clone",
+        "alternative": "push with --force-with-lease, or a new branch and a pull request",
+    }
+
+
+def plain_entry(*words: str) -> dict[str, object]:
+    return {"command": list(words), "teach": "it is hard to undo", "alternative": "a safer form"}
+
+
+def left_lines(commands: Sequence[str]) -> str:
+    return "".join(LEFT_LINE + command + "\n" for command in commands) + LEFT_LIMIT
+
+
+def left_one(commands: Sequence[str]) -> str:
+    return LEFT_ALL + "; ".join(commands) + "\n" + LEFT_LIMIT
+
+
+def left_out_sizes() -> tuple[int, int, int]:
+    """The three sizes the new item of section 6 states: the command line, the one line, the pointer."""
+    doc = (MODULE_ROOT / "MODULE.md").read_text(encoding="utf-8")
+    found = [
+        re.search(pattern, doc)
+        for pattern in (
+            r"one line of ([0-9,]+) characters for each such command",
+            r"one line of ([0-9,]+) characters stands in place of the command lines",
+            r"one line of ([0-9,]+) characters, the pointer to their limit",
+        )
+    ]
+    first, second, third = (int(m.group(1).replace(",", "")) if m else -1 for m in found)
+    return first, second, third
+
+
+def scan_code(root: Path, command_text: str) -> int:
+    return H.run_gate("", args=["--scan", str(root), "--command", command_text]).code
+
+
+def left_out_cases() -> list[str]:
+    """The left-out lines and their pointer, each case typed whole or built from the default list; every
+    command a line names is run through the scan, green under the case's dials and red under the defaults."""
+    failures: list[str] = []
+    everything = plain_commands()
+    default_root = prepared()
+    red_under_defaults: dict[str, int] = {}
+
+    def run_case(name: str, dials: dict[str, object], wanted: list[str], tail: str = "") -> Path:
+        root = prepared(own(**dials))
+        run = SESSION.run_gate(session_json(root))
+        expected = RULES + VERBOSITY_LINE + (left_lines(wanted) if wanted else "") + tail
+        if run.code != 0 or run.stdout != expected:
+            failures.append(f"{name}: exit {run.code}, got {run.stdout[len(RULES) :][:600]!r}")
+        for named in wanted:
+            red_under_defaults.setdefault(named, scan_code(default_root, named))
+            if scan_code(root, named) != 0 or red_under_defaults[named] != 2:
+                failures.append(f"{name}: '{named}' is not green under the case and red under the defaults")
+        return root
+
+    # the example's entry: every plain command but the two the entry holds, none of them typed
+    forced = ["git push --force", "git push -f"]
+    run_case(
+        "the example's entry",
+        {"destructive": [example_entry()]},
+        [command for command in everything if command not in forced],
+    )
+
+    def typed_edit(entry: Entry, form: dict[str, object]) -> dict[str, object] | None:
+        if entry.command == ("git", "reset"):
+            return None
+        if is_forced_push(entry):
+            return {**form, "flags": ["--force"]}
+        return {**form, "flags": ["-r"]} if entry.command == ("rm",) else form
+
+    run_case(
+        "the typed list",
+        {"destructive": default_dials(typed_edit)},
+        ["git push -f", "git reset --hard", "rm -R", "rm --recursive"],
+    )
+    run_case(
+        "the forced-push entry without flags",
+        {
+            "destructive": default_dials(
+                lambda e, f: plain_entry("git", "push", "--force") if is_forced_push(e) else f
+            )
+        },
+        ["git push -f"],
+    )
+    run_case(
+        "the rebase entry with its own flag in its words",
+        {
+            "destructive": default_dials(
+                lambda e, f: plain_entry("git", "rebase", "-i") if e.command == ("git", "rebase") else f
+            )
+        },
+        ["git rebase"],
+    )
+    # the cases that print neither a line nor the pointer
+    run_case("the default list written out", {"destructive": default_dials()}, [])
+    run_case("the programs alone", {"destructive": [plain_entry("git"), plain_entry("rm")]}, [])
+    rm_forms = run_case(
+        "the three rm commands in place of rm",
+        {
+            "destructive": default_dials(lambda e, f: None if e.command == ("rm",) else f)
+            + [plain_entry("rm", "-r"), plain_entry("rm", "-R"), plain_entry("rm", "--recursive")]
+        },
+        [],
+    )
+    if scan_code(rm_forms, "rm -rf build") != 0:  # the limit: another form passes with no line
+        failures.append("the three rm commands: 'rm -rf build' is asked, the limit this case pins is gone")
+    # the order: verbosity, left out, the wrapper dropped, the pair
+    pair = {"violates": "an essay", "complies": "the word"}
+    run_case(
+        "the order",
+        {
+            "destructive": [example_entry()],
+            "wrappers": [{"command": ["sudo"], "drop": True}],
+            "boundary_examples": [pair],
+        },
+        [command for command in everything if command not in forced],
+        SUDO_DROPPED + PAIR_HEADING + "1. an essay / the word\n",
+    )
+    # a wrapper that hides a default's program lets its plain commands pass with no line
+    hidden = run_case(
+        "the wrapper that hides rm",
+        {"destructive": [example_entry()], "wrappers": [{"command": ["rm"]}]},
+        [c for c in everything if c not in forced and not c.startswith("rm")],
+    )
+    if scan_code(hidden, "rm -r") != 0:
+        failures.append("the wrapper that hides rm: 'rm -r' is asked, the limit this case pins is gone")
+    return failures
+
+
+def cap_cases() -> list[str]:
+    """The guard at the platform's cap: built from the default list, with a pair padded so that the text
+    with one line per command is exactly the cap, and the one line in its place over it."""
+    failures: list[str] = []
+    everything = plain_commands()
+    entry = plain_entry("dropdb")  # matches no default: every plain command of the default list is named
+
+    def per_command(violates: str) -> str:
+        return RULES + VERBOSITY_LINE + left_lines(everything) + PAIR_HEADING + f"1. {violates} / ok\n"
+
+    def one_line(violates: str) -> str:
+        return RULES + VERBOSITY_LINE + left_one(everything) + PAIR_HEADING + f"1. {violates} / ok\n"
+
+    def run(violates: str) -> Result:
+        pair = {"violates": violates, "complies": "ok"}
+        return SESSION.run_gate(session_json(prepared(own(destructive=[entry], boundary_examples=[pair]))))
+
+    exact = "v" * (START_CAP - len(per_command("")))
+    at_cap = run(exact)
+    if at_cap.code != 0 or at_cap.stdout != per_command(exact) or len(per_command(exact)) != START_CAP:
+        failures.append(f"exactly the cap: exit {at_cap.code}, {len(at_cap.stdout)} characters")
+    over = run(exact + "v")
+    if over.code != 0 or over.stdout != one_line(exact + "v"):
+        failures.append(f"one more letter: exit {over.code}, {len(over.stdout)} characters")
+    emoji = exact[:-1] + "\U0001f600"  # one code point in Python, two in the guard's count
+    wide = run(emoji)
+    if len(per_command(emoji)) != START_CAP or wide.code != 0 or wide.stdout != one_line(emoji):
+        failures.append(f"an emoji for the last letter: exit {wide.code}, {len(wide.stdout)} characters")
+    lone = run(exact[:-1] + "\ud800")  # counted as one: the count never goes through an encoder
+    named = [line for line in lone.stdout.splitlines() if line.startswith(LEFT_LINE)]
+    if lone.code != 0 or len(named) != len(everything) or LEFT_ALL in lone.stdout:
+        failures.append(f"a lone surrogate at the cap: exit {lone.code}, {len(named)} command lines")
+    failures += wrapper_cap_case(entry, everything)
+    failures += one_command_case()
+    return failures
+
+
+def wrapper_cap_case(entry: dict[str, object], everything: list[str]) -> list[str]:
+    """No pairs: each default wrapper and shell replaced pushes the lines over the cap; the one line brings
+    the text back within it."""
+    wrappers = [{"command": list(w.command), "with_value": ["--zz"]} for w in DEFAULT_READER_LISTS.wrappers]
+    shells = [
+        {"command": [s.command], "with_value": ["--zz"], "command_flags": ["-c"]}
+        for s in DEFAULT_READER_LISTS.shells
+    ]
+    replaced = "".join(
+        f"const-interaction: the wrapper {' '.join(w.command)} is replaced, so its options are those written"
+        " for it, not the defaults — const-interaction.wrappers in constitution.yaml replaces it\n"
+        for w in DEFAULT_READER_LISTS.wrappers
+    ) + "".join(
+        f"const-interaction: the shell {s.command} is replaced, so its options are those written for it, not"
+        " the defaults — const-interaction.shells in constitution.yaml replaces it\n"
+        for s in DEFAULT_READER_LISTS.shells
+    )
+    built = RULES + VERBOSITY_LINE + left_lines(everything) + replaced
+    run = SESSION.run_gate(session_json(prepared(own(destructive=[entry], wrappers=wrappers, shells=shells))))
+    problems = []
+    if len(built) <= START_CAP:
+        problems.append(f"the per-command text is {len(built)} characters, not over the cap")
+    if run.code != 0 or run.stdout != RULES + VERBOSITY_LINE + left_one(everything) + replaced:
+        problems.append(f"no pairs, every wrapper and shell replaced: exit {run.code}, not the one line")
+    if len(run.stdout) > START_CAP:
+        problems.append(f"no pairs: {len(run.stdout)} characters, over the cap")
+    return problems
+
+
+def one_command_case() -> list[str]:
+    """One command named: its own line stays, though the text is over the cap."""
+    long_pair = {"violates": "v" * 9000, "complies": "ok"}
+    dials = default_dials(lambda e, f: None if e.command == ("git", "reset") else f)
+    run = SESSION.run_gate(session_json(prepared(own(destructive=dials, boundary_examples=[long_pair]))))
+    wanted = (
+        RULES + VERBOSITY_LINE + left_lines(["git reset --hard"]) + PAIR_HEADING + f"1. {'v' * 9000} / ok\n"
+    )
+    if run.code != 0 or run.stdout != wanted or len(wanted) <= START_CAP:
+        return [f"one command named: exit {run.code}, {len(run.stdout)} characters, its line is not kept"]
+    return []
+
+
+@item(
+    30,
+    "session start: rules, verbosity line, zero line, the left-out lines or the one line, their pointer,"
+    " a default dropped or replaced, the pairs",
+)
 def test_t30() -> None:
     """The rules first, whole; then nothing when the default list gates; the zero line when the
-    dial is empty; the project's pairs numbered.
+    dial is empty; the left-out lines, one for each plain default command a given list lets pass, built
+    from `DEFAULT_DESTRUCTIVE` or typed whole; the pointer after the last of them, typed whole; neither
+    where a list lets none pass; the one line in their place where the printer counts the text over the
+    platform's cap, built to the cap by a padded pair; the project's pairs numbered.
 
     The cases, once held by the acceptance table of the module document: the carrier of the rules,
     shipped and reading as written, never that a rule is followed (V3). The rules first and whole,
@@ -2451,6 +2907,32 @@ def test_t30() -> None:
     )
     empty_lists = SESSION.run_gate(session_json(prepared(own(wrappers=[], shells=[]))))
     quiet_ok = quiet.stdout == RULES + verbosity and empty_lists.stdout == RULES + verbosity
+    # severity warn: one line right after the verbosity line, before the empty-list line; block and a
+    # list that gates nothing at warn say nothing of it
+    warn_line = (
+        "const-interaction: severity is warn in constitution.yaml — a listed destructive command is"
+        " reported, not asked, and it runs; ask the user in chat before one\n"
+    )
+    at_warn = SESSION.run_gate(session_json(prepared(own(severity="warn"))))
+    at_block = SESSION.run_gate(session_json(prepared(own(severity="block"))))
+    warn_empty = SESSION.run_gate(session_json(prepared(own(severity="warn", destructive=[]))))
+    warn_drop = SESSION.run_gate(
+        session_json(prepared(own(severity="warn", wrappers=[{"command": ["sudo"], "drop": True}])))
+    )
+    stated_warn = re.search(r"one line of ([0-9,]+) characters saying that severity is warn", module_doc)
+    warn_ok = (
+        at_warn.code == 0
+        and at_warn.stdout == RULES + verbosity + warn_line
+        and stated_warn is not None
+        and int(stated_warn.group(1).replace(",", "")) == len(warn_line) - 1
+    )
+    block_ok = at_block.stdout == RULES + verbosity
+    warn_empty_ok = warn_empty.stdout == RULES + verbosity + zero + "\n"
+    warn_drop_ok = warn_drop.stdout == RULES + verbosity + warn_line + sudo_line
+    assert warn_ok, f"got: {at_warn.stdout[-400:]}"
+    assert block_ok, f"got: {at_block.stdout[-300:]}"
+    assert warn_empty_ok, f"got: {warn_empty.stdout[-300:]}"
+    assert warn_drop_ok, f"got: {warn_drop.stdout[-500:]}"
     assert drops_ok, f"got: {drops.stdout[-500:]}"
     assert zero_drop_ok, f"got: {zero_drop.stdout[-400:]}"
     assert ordered_ok, f"got: {ordered.stdout[-500:]}"
@@ -2462,6 +2944,10 @@ def test_t30() -> None:
     hook_budget(git_timeouts(log))
     assert empty_ok, f"got: {empty.stdout[-300:]}"
     assert pairs_ok, f"got: {pairs.stdout[-300:]}"
+    sizes = left_out_sizes()
+    assert sizes == (len(LEFT_LINE), len(LEFT_ALL), len(LEFT_LIMIT) - 1) == (124, 126, 169), f"sizes {sizes}"
+    cases = left_out_cases() + cap_cases()
+    assert not cases, "\n".join(cases)
 
 
 def colon_dir() -> Path:
@@ -2820,10 +3306,11 @@ def test_effect_switch_off() -> None:
     the destructive list cut to one entry, the defaults gone (bypassed); an entry added (applied); severity
     warn (bypassed); severity back to block, with the territories narrowed to one folder, a pattern of the
     default gone (bypassed); a negated pattern added (bypassed); a handle form added (applied). The plugin
-    list names no plugin. Then seven changes judged alone by the module's predicate: an entry replaced by a
+    list names no plugin. Then nine changes judged alone by the module's predicate: an entry replaced by a
     flagless entry of another command, narrowed to other flags, or a flagless one narrowed to a flag,
-    loosens; a namespace the reader refuses before, after or on both sides, or a negated pattern removed,
-    does not."""
+    loosens, and so does one of two entries of the same command words gone; a namespace the reader refuses
+    before, after or on both sides, a negated pattern removed, or two entries of the same words written as
+    one with all their flags, does not."""
     consumer = H.fresh_consumer()
     rm = {"command": ["rm"], "flags": ["-r"], "teach": "t", "alternative": "a"}
     reset = {"command": ["git", "reset"], "flags": ["--hard"], "teach": "t", "alternative": "a"}
@@ -2843,10 +3330,15 @@ def test_effect_switch_off() -> None:
     assert "  W1 (pattern): 7 moment(s): 3 applied, 4 bypassed, 0 missed — B2 4" in found, found
     # Each change judged alone, by the module's own predicate of a loosened dial: an entry replaced by a
     # flagless entry of another command, narrowed to other flags, or a flagless one narrowed to a flag,
-    # loosens; a namespace the reader refuses on either side, or a negated pattern removed, does not.
+    # loosens, and so does one of two entries of the same command words gone; a namespace the reader
+    # refuses on either side, a negated pattern removed, or two entries of the same words written as one
+    # with all their flags, does not.
     dropdb = {"command": ["dropdb"], "teach": "t", "alternative": "a"}
     rm_f = {**rm, "flags": ["-f"]}
     refused: dict[str, object] = {"marker": "x"}
+    push_force = {"command": ["git", "push"], "flags": ["--force", "-f"], "teach": "t", "alternative": "a"}
+    push_delete = {"command": ["git", "push"], "flags": ["--delete", "-d"], "teach": "t", "alternative": "a"}
+    push_all = {**push_force, "flags": ["--force", "-f", "--delete", "-d"]}
     changes: tuple[tuple[str, dict[str, object], dict[str, object], bool], ...] = (
         ("rm replaced by a flagless dropdb", {"destructive": [rm]}, {"destructive": [dropdb]}, True),
         ("rm -r narrowed to rm -f", {"destructive": [rm]}, {"destructive": [rm_f]}, True),
@@ -2863,6 +3355,18 @@ def test_effect_switch_off() -> None:
             "a negated pattern removed",
             {"territories": ["*.md", "!docs/**"]},
             {"territories": ["*.md"]},
+            False,
+        ),
+        (
+            "one of two git push entries gone",
+            {"destructive": [push_force, push_delete]},
+            {"destructive": [push_force]},
+            True,
+        ),
+        (
+            "two git push entries written as one with their four flags",
+            {"destructive": [push_force, push_delete]},
+            {"destructive": [push_all]},
             False,
         ),
     )

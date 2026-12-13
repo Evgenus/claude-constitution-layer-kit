@@ -318,8 +318,11 @@ const-interaction:                    # answer shape, assumptions and addressabl
   # destructive, wrappers and shells are absent here, so the gate uses the module's defaults; they are
   # written out below, commented, exactly as the code and MODULE.md §7 hold them, as the inventory of
   # what the gate reads. Uncommented, `destructive` as a list replaces the defaults whole, and an empty
-  # list gates nothing and says so at session start; a `wrappers` or `shells` entry is applied to the
-  # defaults by its command: it replaces that default, or adds a new one, or drops it with drop: true,
+  # list gates nothing and says so at session start; session start names each plain default command a
+  # non-empty list lets pass, one line each. Where the printer counts the text over the platform's cap,
+  # the commands stand in one line. One line after them says that another form may pass unnamed. A
+  # program that a `wrappers` entry hides may pass unnamed too (MODULE.md §9, limit 10); a `wrappers`
+  # or `shells` entry is applied to the defaults by its command: it replaces that default, or adds a new one, or drops it with drop: true,
   # and every replaced or dropped default is named at each session start (all 32 below, uncommented).
   # destructive:
   #   - command:
@@ -330,6 +333,14 @@ const-interaction:                    # answer shape, assumptions and addressabl
   #       - -f
   #     teach: 'a forced push rewrites the branch on the remote: every other clone of it diverges, and the commits it replaced are unreachable there'
   #     alternative: push with --force-with-lease, which refuses when the remote moved, or push a new branch and open a pull request
+  #   - command:
+  #       - git
+  #       - push
+  #     flags:
+  #       - --delete
+  #       - -d
+  #     teach: deleting a branch on the remote removes it there; other clones keep their copy until they prune
+  #     alternative: tag its tip first, and push the tag
   #   - command:
   #       - git
   #       - reset
@@ -345,6 +356,21 @@ const-interaction:                    # answer shape, assumptions and addressabl
   #       - --force
   #     teach: a forced checkout throws away local changes to the files it switches; nothing brings them back
   #     alternative: run git stash first, then check out; or commit the changes on a branch
+  #   - command:
+  #       - git
+  #       - checkout
+  #       - --
+  #     teach: 'git checkout -- replaces the paths it names with their version in the index, or in a revision named before the --: their unstaged changes are discarded, and with a revision their staged changes too; nothing brings back a change that was never staged'
+  #     alternative: run git stash first, which keeps the staged and the unstaged changes, then check out one path at a time
+  #   - command:
+  #       - git
+  #       - switch
+  #     flags:
+  #       - -f
+  #       - --force
+  #       - --discard-changes
+  #     teach: a forced switch throws away the uncommitted changes to tracked files, staged or not; nothing brings back a change that was never staged
+  #     alternative: switch without the flag, which stops when a local change would be lost; or run git stash first
   #   - command:
   #       - git
   #       - restore
@@ -1049,15 +1075,18 @@ const-doc-budgets:                    # a character ceiling per group of documen
       window:
         from: 2026-10-09
         to: 2026-11-08
+    # install-notes, 2026-12-13: re-set by the rule at the key `ceilings` from the 30 days of its window. The longest note,
+    # the install note of module const-interaction, stood 9 characters under the old number, and the change that corrects
+    # that module's destructive-command gate adds to it.
     - name: install-notes
       paths:
         - "modules/*/plugin/INSTALL.md"
         - "/scripts/layered-fixture/plugin/INSTALL.md"   # the install note the fixture gate's failure lines name, the same role
-      max: 10000
+      max: 11000
       level: error
       window:
-        from: 2026-10-09
-        to: 2026-11-08
+        from: 2026-11-13
+        to: 2026-12-13
     # module-readmes, first set 2026-10-09 on the pages' second day, at 8,000; 2026-11-08: re-set by the rule at the key
     # `ceilings` from the 30 days of its window, and moved to error.
     # By decision dec-0118-two-ceilings-follow-the-dials-file, the number, the level and the window of this ceiling are

@@ -11,6 +11,7 @@ without holding any other document: no text here cites one.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Sequence
 
 from constitution_layer_kit import identity
@@ -18,6 +19,10 @@ from constitution_layer_kit.messages import echoed, escaped
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import COMMAND_FLAG, Entry, Key, OptionFault, ReaderDial, ReaderField, Subcommand, Verbosity
+
+# The Unicode categories of a character a handle pattern may not hold: a control character, a line
+# separator, a paragraph separator. Not `str.isprintable()`, which also refuses a no-break space.
+HANDLE_CHARACTERS = frozenset({"Cc", "Zl", "Zp"})
 
 
 def _ns() -> str:
@@ -144,6 +149,34 @@ def z1_verbosity(value: Verbosity) -> str:
     )
 
 
+def z1_warn() -> str:
+    return (
+        f"{_ns()}: severity is warn in {_file()} — a listed destructive command is reported, not asked, and"
+        " it runs; ask the user in chat before one"
+    )
+
+
+def z1_left_out(command: str) -> str:
+    return (
+        f"{_ns()}: {_ns()}.destructive in {_file()} lets pass, unasked, this command of the default list:"
+        f" {command}"
+    )
+
+
+def z1_left_out_all(commands: str) -> str:
+    return (
+        f"{_ns()}: {_ns()}.destructive in {_file()} lets pass, unasked, these commands of the default list:"
+        f" {commands}"
+    )
+
+
+def z1_left_out_limit() -> str:
+    return (
+        f"{_ns()}: the text above names only plain commands that {_ns()}.destructive lets pass — another form"
+        " of a command of the default list may pass unnamed"
+    )
+
+
 def z1_pair(number: int, violates: str, complies: str) -> str:
     """One boundary example: the content of the line is the example, so it stands whole, escaped."""
     return f"{number}. {escaped(violates)} / {escaped(complies)}"
@@ -183,6 +216,29 @@ def c5_handle_pattern(pattern: str, error: str) -> Broken:
     )
 
 
+def c5_handle_character(pattern: str) -> Broken:
+    """A pattern holding a control character, a line separator or a paragraph separator, shown with each
+    such character as its Python escape, never raw; the fix is fixed text, since the pattern mapped back
+    may not compile."""
+    shown = "".join(
+        letter if unicodedata.category(letter) not in HANDLE_CHARACTERS else _python_escape(letter)
+        for letter in echoed(pattern)  # the shared line breaks are escaped already, a backslash doubled
+    )
+    return _c5(
+        f"{_ns()}.handles holds '{shown}', with a control character or a line or paragraph separator, which"
+        " a pattern never needs raw, since in single quotes it is written as an escape; in double quotes"
+        " YAML makes one of an escape such as \\b, and the form may then match other text than was meant,"
+        " or none",
+        "write the pattern in single quotes, such as '[A-Z]+[0-9]+\\b', where YAML keeps each backslash for"
+        " the pattern; write a tab or a line break the pattern needs as \\t or \\n there",
+    )
+
+
+def _python_escape(letter: str) -> str:
+    code = ord(letter)
+    return f"\\x{code:02x}" if code <= 0xFF else f"\\u{code:04x}"
+
+
 def c5_destructive() -> Broken:
     return _c5(
         f"{_ns()}.destructive must be a list of entries",
@@ -197,6 +253,29 @@ def c5_entry(index: int, detail: str) -> Broken:
         f"{_ns()}.destructive entry {index}: {detail}",
         "write the entry as command: [<words>], flags: [<flags>] (optional), teach: <why the act is hard to"
         " reverse>, alternative: <the reversible way>",
+    )
+
+
+def c5_entry_flags_form(index: int) -> Broken:
+    """The flags of an entry that are no list of flags, each starting with a sign."""
+    return c5_entry(index, "flags must be a list of flags, each starting with '-'")
+
+
+def c5_entry_flag(index: int, flag: str, fault: OptionFault) -> Broken:
+    """A flag of an entry the gate never matches: a lone sign, or a short flag of more than one letter."""
+    holds = f"{_ns()}.destructive entry {index}: flags holds '{echoed(flag)}'"
+    if fault is OptionFault.LONE_SIGN:
+        return _c5(
+            f"{holds}, a lone sign naming nothing, which the gate never matches",
+            "remove it; the gate already ends a command's flags at '--'; to gate a command such as git"
+            " checkout -- ., write -- as a word of command",
+        )
+    return _c5(
+        f"{holds}, a short flag of more than one letter, which the gate never matches, since it matches a"
+        " short flag one letter at a time inside any cluster",
+        "write each letter as a flag of its own, such as -r; any one listed flag matching is enough; a"
+        " single-dash word such as -delete cannot be listed, so to gate the command whatever its flags,"
+        " list its words with no flags",
     )
 
 
