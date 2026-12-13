@@ -53,7 +53,7 @@ The session recommended A. A dropped key that nobody is told about is a quiet fa
 
 <a id="r5"></a>**R5.** Two keys of a project's own `simpler` list that differ only in case are a configuration failure. The new line of C5 of the module names both keys. Its fix is to keep one of them.
 
-<a id="r6"></a>**R6.** The dials `forbidden`, `simpler` and `exceptions` are compared without regard to case, by their lower-case form. A project's key of `simpler` that differs from a founding key only in case replaces the founding pair. This carries what the module document already said, and is no new ruling.
+<a id="r6"></a>**R6.** The dials `forbidden`, `simpler` and `exceptions` are compared without regard to case, by their lower-case form. A project's key of `simpler` that differs from a founding key only in case replaces the founding pair.
 
 ## Applied
 
