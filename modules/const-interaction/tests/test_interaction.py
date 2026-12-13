@@ -1152,7 +1152,9 @@ def test_t10() -> None:
     `territories` empty, a malformed pair, a `verbosity` outside its one value. A `handles` pattern
     holding a control character, a line separator or a paragraph separator, which a double-quoted
     escape makes (`"[A-Z]+[0-9]+\\b"`, `"a\\Lb"`), also a raw tab: each exit 1 with the line of its
-    own, the character shown as its Python escape, at the hook and at the list scan. Also an
+    own, the character shown as its Python escape, at the hook and at the list scan. Two more: a C1
+    control character, U+0085, shown as `\\x85`; and a control character after position 80 of a
+    pattern, refused with the pattern cut as `echoed` cuts it. Also an
     `alternative` missing or blank, a flag holding a space, a pair with a field that is no text, an
     option of either reader dial that starts with a capital X, a `shell_text` that is not true or
     false, and `shell_text: true` with no `command_flags`. A flag of an entry the gate never
@@ -1368,8 +1370,9 @@ def test_t10() -> None:
         ),
         *(  # a control character, a line or a paragraph separator is refused, shown as its Python escape
             # (never raw), the fix fixed text; the fixture writes the dials file with `yaml.safe_dump`, which
-            # puts each such character into the file as a double-quoted escape (`\b`, `\t`, `\L`), the very
-            # escape that makes the pattern the project meant, so the loaded value holds the character
+            # puts such a character into the file as a double-quoted escape (`\b`, `\t`, `\L`), the very
+            # escape that makes the pattern the project meant; a line break it writes as a multi-line
+            # scalar; either way the loaded value holds the character
             (
                 own(handles=[pattern]),
                 prefix + f"const-interaction.handles holds '{shown}', with a control character or a line or"
@@ -1387,6 +1390,8 @@ def test_t10() -> None:
                 ("a\x00b\x1bc", "a\\x00b\\x1bc"),  # each character of the set is shown, not the first only
                 ("a\nb", "a\\nb"),  # a line break keeps the shared escape
                 ("\\d+\x08", "\\\\d+\\x08"),  # a real backslash is doubled, as in every echoed pattern
+                ("a\x85b", "a\\x85b"),  # a C1 control character: the last one `\xNN` shows, not `\u00NN`
+                ("x" * 90 + "\x08", "x" * 80 + "… [91 characters]"),  # past the cut: refused, not shown
             )
         ),
         (  # a pattern only points: 102 characters, cut at 80 with the cut said, its backslash doubled; the
