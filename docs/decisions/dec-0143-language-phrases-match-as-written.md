@@ -53,7 +53,7 @@ The session recommended A. A dropped key that nobody is told about is a quiet fa
 
 <a id="r5"></a>**R5.** Two keys of a project's own `simpler` list that differ only in case are a configuration failure. The new line of C5 of the module names both keys. Its fix is to keep one of them.
 
-<a id="r6"></a>**R6.** The dials `forbidden`, `simpler` and `exceptions` are compared without regard to case. A project's key of `simpler` that differs from a founding key only in case replaces the founding pair. This carries what the module document already said, and is no new ruling.
+<a id="r6"></a>**R6.** The dials `forbidden`, `simpler` and `exceptions` are compared without regard to case, by their lower-case form. A project's key of `simpler` that differs from a founding key only in case replaces the founding pair. This carries what the module document already said, and is no new ruling.
 
 ## Applied
 
@@ -67,5 +67,5 @@ The four commits before this record on its branch apply every item. They raised 
 2. R2, R3 — [the dials of the module](../../modules/const-language/MODULE.md#t7), row `forbidden`; [the honest limits](../../modules/const-language/MODULE.md#t9), limit 3; [the rules the gate builds](../../modules/const-language/plugin/scripts/language_gate/rules.py).
 3. R4 — [the honest limits](../../modules/const-language/MODULE.md#t9), limit 3.
 4. R5 — [the error messages of the module](../../modules/const-language/MODULE.md#t6), row C5; [the dials of the module](../../modules/const-language/MODULE.md#t7), row `simpler`; [the dials reader](../../modules/const-language/plugin/scripts/language_gate/dials.py).
-5. R6 — [the dials of the module](../../modules/const-language/MODULE.md#t7), rows `forbidden`, `simpler` and `exceptions`; [the invariant](../../modules/const-language/MODULE.md#t5); [the dials reader](../../modules/const-language/plugin/scripts/language_gate/dials.py).
+5. R6 — [the dials of the module](../../modules/const-language/MODULE.md#t7), rows `forbidden`, `simpler` and `exceptions` and the paragraph below the table; [the invariant](../../modules/const-language/MODULE.md#t5); [the dials reader](../../modules/const-language/plugin/scripts/language_gate/dials.py).
 6. R7 — history only: what an update to `0.1.4` brings, which R1 and R5 state for every version from it on.
