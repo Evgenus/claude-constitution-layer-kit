@@ -100,9 +100,9 @@ def _count(lines: Sequence[str]) -> int:
 
 def _rules_size() -> int:
     """The size of the rules text the wrapper prints from rules.txt, beside the entry file. The wrapper
-    prints the file whatever its bytes are, so a byte that is not valid UTF-8 is counted as the one
-    replacement character; a file that cannot be read counts as nothing, since the wrapper then prints
-    none of it."""
+    prints the file whatever its bytes are, so each run of bytes that is not valid UTF-8 is counted as
+    the replacement characters it is read as; a file that cannot be read counts as nothing, since the
+    wrapper then prints none of it."""
     try:
         rules = Path(__file__).resolve().parents[1] / "rules.txt"
         text = rules.read_text(encoding="utf-8", errors="replace")
