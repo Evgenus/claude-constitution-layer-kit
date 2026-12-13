@@ -312,8 +312,9 @@ def test_t3() -> None:
     echoing the phrase. An end that is no word character has no boundary, so `C++` fires in `C++C`; an
     end that is one keeps it, so `C++` misses `abC++` and one ending in a combining accent misses the
     same word with an `s`. So does an end that is a digit or a connector: `+1` misses `+12` and `foo_`
-    misses `foo_bar`. A phrase ending in U+200C or U+200D misses the word that goes on after the
-    joiner, and gives one L3 where it stands alone."""
+    misses `foo_bar`. So does a letter outside Latin: the phrase U+0915, a letter of no case, misses
+    the word U+0915 U+092E and gives one L3 where it stands alone. A phrase ending in U+200C or U+200D
+    misses the word that goes on after the joiner, and gives one L3 where it stands alone."""
     found = messages.l3_forbidden(DOC, 3, "hit the ground running")
     typed = (
         f"RED: {DOC}:3: 'hit the ground running' is a construction plain language avoids\n"
@@ -373,6 +374,13 @@ def test_t3() -> None:
     # a decimal digit and a connector keep it too: `+1` misses `+12`, `foo_` misses `foo_bar`
     no_finding("# T\n\nWe give it a +12 now.\n", own(forbidden=["+1"]))
     no_finding("# T\n\nWe call foo_bar here.\n", own(forbidden=["foo_"]))
+    # a letter outside Latin keeps it too: U+0915 (category Lo, no case) misses the word U+0915 U+092E
+    # and fires where it stands alone
+    ka, ma = chr(0x0915), chr(0x092E)
+    no_finding(f"# T\n\nWe saw {ka}{ma} here.\n", own(forbidden=[ka]))
+    one_finding(
+        f"# T\n\nWe saw {ka} here.\n", messages.l3_forbidden(DOC, 3, ka).headline, own(forbidden=[ka])
+    )
     # so do the two zero-width joiners: a phrase ending in one misses the word that goes on after it,
     # and fires where it stands alone
     for joiner in (chr(0x200C), chr(0x200D)):
