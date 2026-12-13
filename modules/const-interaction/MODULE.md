@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-interaction`
 
-*Published at manifest version `0.1.3`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.4`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -62,6 +62,7 @@ Homed elsewhere: [A6.6](../../docs/requirements.md#a6-6), the restatement that o
 18. [dec-0068-enforcement-tables-destination-classes-and-kit-checks-held](../../docs/decisions/dec-0068-enforcement-tables-destination-classes-and-kit-checks-held.md) — the explain's row says it is no tree scan.
 19. [dec-0069-kit-checks-hold-module-lists-floor-clauses-shared-numbers-and-kit-names](../../docs/decisions/dec-0069-kit-checks-hold-module-lists-floor-clauses-shared-numbers-and-kit-names.md) — a kit document's name in an installed component. That name is held by the kit's portability check.
 20. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry files import the Python package `constitution-layer-kit`, installed with pip. They stop with C15, C16 or C17 when it is missing or its release does not serve the module. The tests keep their links.
+21. [dec-0144-destructive-gate-dials-and-default-list](../../docs/decisions/dec-0144-destructive-gate-dials-and-default-list.md) — a flag the gate never matches and a `handles` pattern with a control character are refused. Session start names what a `destructive` list lets pass. The default list holds seventeen entries, reversing in part R8 of [dec-0042-interaction-module-rulings](../../docs/decisions/dec-0042-interaction-module-rulings.md#r8).
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -97,7 +98,7 @@ The advisory rules stand beside it, each `advisory` in its own text and carried 
 | shared code | none in the plugin | The installed Python package `constitution-layer-kit` ([kit-shared-gate-code](../../shared/GATE.md)). The tests' harness puts the kit's `shared/` on the `PYTHONPATH` of every gate it runs. This module resolves no policy and builds no index. It widened the shared code for a shell event carrying its command and for the `ask` verdict, each defaulting to what other modules pass. |
 | dependencies | `plugin/requirements.txt` | PyYAML, for the dials file. |
 | configuration | none | no third-party tool runs. |
-| manifest | `plugin/.claude-plugin/plugin.json` | the name `const-interaction`, version `0.1.3`. |
+| manifest | `plugin/.claude-plugin/plugin.json` | the name `const-interaction`, version `0.1.4`. |
 | tests | `tests/test_interaction.py`, `conftest.py`, `test_shared_items.py`, which brings in the shared items, and the packages linked beside them, the shared one holding the shared test files in `testing/` | The fixtures of [§10](#t10). |
 | install note | `plugin/INSTALL.md` | The install command of the shared package at the tag the module requires; the copy-into-CLAUDE.md fallback labelled manual and version-drifting; `CLAUDE.md line: none`. It also gives the effect report, in a step of its own after the output log. |
 
@@ -153,7 +154,7 @@ The advisory rules stand beside it, each `advisory` in its own text and carried 
 | `boundary_examples` | `[]` | printer | The project's own violates / complies pairs, `{violates: …, complies: …}`, printed numbered after the rules at every session start. Absent or empty: the seed pairs of [§8](#t8) stand, unprinted. |
 | `verbosity` | `triggered` | printer | One value today, `triggered`: the assumption block and the restatement appear only when triggered, never as an empty ritual. It is printed after the rules at every session start, the default where no dials file can be read. Any other value: refused. A second value is deferred with its signal ([§12](#t12)). |
 
-The default entries of `destructive` are seventeen, each as `entry`: `the text D1 teaches` → `the alternative it names`. They stand as the code has them word for word (decision [dec-0042-interaction-module-rulings](../../docs/decisions/dec-0042-interaction-module-rulings.md#r8), R8):
+The default entries of `destructive` are seventeen, each as `entry`: `the text D1 teaches` → `the alternative it names`. They stand as the code has them word for word. They are ruled by R10 of [dec-0144-destructive-gate-dials-and-default-list](../../docs/decisions/dec-0144-destructive-gate-dials-and-default-list.md#r10). That ruling reverses in part R8 of [dec-0042-interaction-module-rulings](../../docs/decisions/dec-0042-interaction-module-rulings.md#r8), which ruled a list of fourteen:
 
 1. `git push` with `--force` or `-f`: `a forced push rewrites the branch on the remote: every other clone of it diverges, and the commits it replaced are unreachable there` → `push with --force-with-lease, which refuses when the remote moved, or push a new branch and open a pull request`
 2. `git push` with `--delete` or `-d`: `deleting a branch on the remote removes it there; other clones keep their copy until they prune` → `tag its tip first, and push the tag`
