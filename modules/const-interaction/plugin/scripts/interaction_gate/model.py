@@ -112,6 +112,12 @@ DEFAULT_DESTRUCTIVE: tuple[Entry, ...] = (
         " open a pull request",
     ),
     _entry(
+        "git push",
+        ("--delete", "-d"),
+        "deleting a branch on the remote removes it there; other clones keep their copy until they prune",
+        "tag its tip first, and push the tag",
+    ),
+    _entry(
         "git reset",
         ("--hard",),
         "a hard reset discards every uncommitted change in the working tree and the index, which nothing"
@@ -125,6 +131,22 @@ DEFAULT_DESTRUCTIVE: tuple[Entry, ...] = (
         ("-f", "--force"),
         "a forced checkout throws away local changes to the files it switches; nothing brings them back",
         "run git stash first, then check out; or commit the changes on a branch",
+    ),
+    _entry(
+        "git checkout --",
+        (),
+        "git checkout -- replaces the paths it names with their version in the index, or in a revision named"
+        " before the --: their unstaged changes are discarded, and with a revision their staged changes too;"
+        " nothing brings back a change that was never staged",
+        "run git stash first, which keeps the staged and the unstaged changes, then check out one path"
+        " at a time",
+    ),
+    _entry(
+        "git switch",
+        ("-f", "--force", "--discard-changes"),
+        "a forced switch throws away the uncommitted changes to tracked files, staged or not; nothing brings"
+        " back a change that was never staged",
+        "switch without the flag, which stops when a local change would be lost; or run git stash first",
     ),
     _entry(
         "git restore",

@@ -332,6 +332,14 @@ const-interaction:                    # answer shape, assumptions and addressabl
   #     alternative: push with --force-with-lease, which refuses when the remote moved, or push a new branch and open a pull request
   #   - command:
   #       - git
+  #       - push
+  #     flags:
+  #       - --delete
+  #       - -d
+  #     teach: deleting a branch on the remote removes it there; other clones keep their copy until they prune
+  #     alternative: tag its tip first, and push the tag
+  #   - command:
+  #       - git
   #       - reset
   #     flags:
   #       - --hard
@@ -345,6 +353,21 @@ const-interaction:                    # answer shape, assumptions and addressabl
   #       - --force
   #     teach: a forced checkout throws away local changes to the files it switches; nothing brings them back
   #     alternative: run git stash first, then check out; or commit the changes on a branch
+  #   - command:
+  #       - git
+  #       - checkout
+  #       - --
+  #     teach: 'git checkout -- replaces the paths it names with their version in the index, or in a revision named before the --: their unstaged changes are discarded, and with a revision their staged changes too; nothing brings back a change that was never staged'
+  #     alternative: run git stash first, which keeps the staged and the unstaged changes, then check out one path at a time
+  #   - command:
+  #       - git
+  #       - switch
+  #     flags:
+  #       - -f
+  #       - --force
+  #       - --discard-changes
+  #     teach: a forced switch throws away the uncommitted changes to tracked files, staged or not; nothing brings back a change that was never staged
+  #     alternative: switch without the flag, which stops when a local change would be lost; or run git stash first
   #   - command:
   #       - git
   #       - restore

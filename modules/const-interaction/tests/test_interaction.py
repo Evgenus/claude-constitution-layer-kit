@@ -138,11 +138,20 @@ def command(text: str) -> Write:
 
 
 def d1(text: str, words: str, matched: str, subcommand: str | None = None) -> Finding:
-    """The finding of the default entry whose command words are `words`, found by its words and
-    never by its place in the list; no such entry, or two, is an error naming the words."""
-    found = [entry for entry in DEFAULT_DESTRUCTIVE if entry.command == tuple(words.split())]
+    """The finding of the default entry whose command words are `words` and which holds the flag
+    `matched` (an entry with no flags is found by the empty `matched`), found by these and never
+    by its place in the list; no such entry, or two, is an error naming the words and the flag."""
+    command_words = tuple(words.split())
+    found = [
+        entry
+        for entry in DEFAULT_DESTRUCTIVE
+        if entry.command == command_words and (matched in entry.flags if entry.flags else matched == "")
+    ]
     if len(found) != 1:
-        raise AssertionError(f"d1: {len(found)} default entries with the command words {words!r}, wanted one")
+        raise AssertionError(
+            f"d1: {len(found)} default entries with the command words {words!r} and the flag {matched!r},"
+            " wanted one"
+        )
     entry = found[0]
     return messages.d1_destructive(entry, Subcommand((), subcommand or text), matched)
 
@@ -389,14 +398,17 @@ def test_t5() -> None:
     kept_as_written(texts)
 
 
-@item(6, "outside the list passes: a heredoc body, checkout -- ., an amend, a plain push, a flag after --")
+@item(6, "outside the list passes: a heredoc body, checkout ., an amend, a plain push, a flag after --")
 def test_t6() -> None:
     """What the list leaves out passes and is said so in the install note: a heredoc body, the
     argument form, an amend, a plain push, a flag after `--`, one file removed.
 
     The cases, once held by the acceptance table of the module document. Outside the list, passes:
-    a heredoc body, `git checkout -- .`, an amend, a plain push, a flag after `--`, `rm` of one
-    file, `git branch -d`.
+    a heredoc body, `git checkout .`, an amend, a plain push, a flag after `--`, `rm` of one
+    file, `git branch -d`. `git checkout -- .` is no longer one of them: the default entry
+    `git checkout --` asks. So do `git switch -f`; `git push --delete` and `-d` ask, while
+    `git push origin :b`, `git push --mirror`, `git switch main`, `git switch -c new` and
+    `git checkout main -- a` pass.
 
     A heredoc marker inside quotes, with or without its terminator line, hides nothing, and the
     commit forms `-F - <<'EOF'` and `-m "$(cat <<'EOF' ... )"` pass with a listed command in
@@ -429,7 +441,13 @@ def test_t6() -> None:
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])
     passed("cat <<EOF\nrm -rf /\nEOF\n", subcommands=2)  # `cat <<EOF` read as written and without it
-    passed("git checkout -- .")
+    asked("git checkout -- .", d1("git checkout -- .", "git checkout --", ""))
+    passed("git checkout .")
+    passed("git checkout main -- a")
+    passed("git push origin :b")
+    passed("git push --mirror")
+    passed("git switch main")
+    passed("git switch -c new")
     passed("git commit --amend --no-edit")
     passed("git push origin main")
     passed("git push -- --force")
@@ -542,7 +560,10 @@ def test_t7() -> None:
     gates nothing and says so; an own entry with words alone; a short flag inside a cluster
     (`-xdf`); a long flag by equality (`--force-with-lease=main` passes); two entries matching
     one piece give one hit, the first. An entry written as a base name matches the program by any
-    path, and `[git, -C]` loads.
+    path, and `[git, -C]` loads. An entry `[git, checkout, --]` asks with options before the
+    `--`, and with one word after an option (`git checkout -q main -- a`). It passes a word right
+    after the verb (`git checkout main -- a`). Of two default entries that match one command, the
+    first is named: `git push --delete --force`, `git checkout -f -- .`.
 
     Options and their values stand between an entry's words and hide none: `kubectl -n prod
     delete`, `--context=prod`, `docker --context prod rm`, `terraform -chdir=infra destroy`,
@@ -575,6 +596,15 @@ def test_t7() -> None:
     passed(FORCE_PUSH, entries=1, dials_patch=with_own)
     asked("git clean -xdf", d1("", "git clean", "-f", "git clean -xdf"))
     passed("git push --force-with-lease=main origin main")
+    # the default entry `[git, checkout, --]`: the walk reads one word after an option as its value
+    for text in ("git checkout -- .", "git checkout -q -- a", "git checkout -q main -- a"):
+        asked(text, d1(text, "git checkout --", ""))
+    for text in ("git checkout main -- a", "git checkout .", "git checkout --conflict=merge main -- a"):
+        passed(text)
+    # of two default entries that match one command, the first is named
+    both = "git push --delete --force origin b"
+    asked(both, d1(both, "git push", "--force"))
+    asked("git checkout -f -- .", d1("git checkout -f -- .", "git checkout", "-f"))
     prune = own(
         destructive=[{"command": ["git", "gc"], "flags": ["--prune=now"], "teach": teach, "alternative": "x"}]
     )  # a long flag with `=value` still loads, and matches by its name
@@ -731,14 +761,14 @@ def test_t9() -> None:
     the dials give; no command is a visible skip; --command without --scan is a misinvocation."""
     root = prepared()
     red = H.run_gate("", args=["--scan", str(root), "--command", "rm -rf build"])
-    tail = "RED: 1 finding(s) — 1 command examined: 1 subcommand(s) against 14 entries"
+    tail = "RED: 1 finding(s) — 1 command examined: 1 subcommand(s) against 17 entries"
     red_ok = red.code == 2 and red_lines(red.stdout) == [
         "RED: destructive command: 'rm -rf build' matches the entry rm with -r",
         tail,
     ]
     green = H.run_gate("", args=["--scan", str(root), "--command", "ls -la"])
     expect(
-        green, 0, "GREEN: const-interaction: 1 command examined: 1 subcommand(s) against 14 entries", "stdout"
+        green, 0, "GREEN: const-interaction: 1 command examined: 1 subcommand(s) against 17 entries", "stdout"
     )
     skip = H.run_gate("", args=["--scan", str(root)])
     expect(
@@ -1536,7 +1566,7 @@ def test_t11() -> None:
 @item(12, "golden lines: D1 typed whole")
 def test_t12() -> None:
     """Golden lines: D1 for the force push typed whole against a fresh run, so a why emptied or a
-    word lost inside the message function is red. Every default entry in each of its flags, 21
+    word lost inside the message function is red. Every default entry in each of its flags, 27
     subcommands of one command, asks with its own why and fix, the reason typed whole."""
     result, _ = gate_on(command(FORCE_PUSH))
     reason = ask_reason(result) or ""
@@ -1607,9 +1637,20 @@ def test_t12() -> None:
         "rewrites history across every commit it touches",
         "clone the repository first, and rewrite the clone",
     )
+    delete = (
+        "deleting a branch on the remote removes it there; other clones keep their copy until they prune",
+        "tag its tip first, and push the tag",
+    )
+    switch = (
+        "a forced switch throws away the uncommitted changes to tracked files, staged or not; nothing"
+        " brings back a change that was never staged",
+        "switch without the flag, which stops when a local change would be lost; or run git stash first",
+    )
     defaults = (
         ("git push -f", "git push with -f", *push_texts()),
         ("git push --force", "git push with --force", *push_texts()),
+        ("git push --delete b", "git push with --delete", *delete),
+        ("git push -d b", "git push with -d", *delete),
         (
             "git reset --hard",
             "git reset with --hard",
@@ -1621,6 +1662,18 @@ def test_t12() -> None:
         ),
         ("git checkout -f x", "git checkout with -f", *checkout),
         ("git checkout --force x", "git checkout with --force", *checkout),
+        (
+            "git checkout -- a",
+            "git checkout --",
+            "git checkout -- replaces the paths it names with their version in the index, or in a revision"
+            " named before the --: their unstaged changes are discarded, and with a revision their staged"
+            " changes too; nothing brings back a change that was never staged",
+            "run git stash first, which keeps the staged and the unstaged changes, then check out one path"
+            " at a time",
+        ),
+        ("git switch -f x", "git switch with -f", *switch),
+        ("git switch --force x", "git switch with --force", *switch),
+        ("git switch --discard-changes x", "git switch with --discard-changes", *switch),
         (
             "git restore a",
             "git restore",
@@ -1679,7 +1732,7 @@ def test_t12() -> None:
             f"  why: {why}\n  fix: {fix}{tail}\n"
             for text, matched, why, fix in defaults
         )
-        + "RED: 21 finding(s) — 1 command examined (21 subcommand(s))"
+        + "RED: 27 finding(s) — 1 command examined (27 subcommand(s))"
     )
     assert every_reason == every_wanted, f"differs:\n{every_reason}"
 
@@ -1737,7 +1790,7 @@ def test_t13() -> None:
 
     12 readings of an entry's own words: `[git, -C]` and `[deploy.sh]` read as themselves, while a
     path, a wrapper, an assignment, `exec`, a wrapper alone, `x/` and a string handed on do not.
-    Each of the fourteen default entries reads as itself.
+    Each of the seventeen default entries reads as itself.
     """
     readings = {
         "git -C . push --force origin main": [("git", "-C", ".", "push", "--force", "origin", "main")],
@@ -2923,10 +2976,11 @@ def test_effect_switch_off() -> None:
     the destructive list cut to one entry, the defaults gone (bypassed); an entry added (applied); severity
     warn (bypassed); severity back to block, with the territories narrowed to one folder, a pattern of the
     default gone (bypassed); a negated pattern added (bypassed); a handle form added (applied). The plugin
-    list names no plugin. Then seven changes judged alone by the module's predicate: an entry replaced by a
+    list names no plugin. Then nine changes judged alone by the module's predicate: an entry replaced by a
     flagless entry of another command, narrowed to other flags, or a flagless one narrowed to a flag,
-    loosens; a namespace the reader refuses before, after or on both sides, or a negated pattern removed,
-    does not."""
+    loosens, and so does one of two entries of the same command words gone; a namespace the reader refuses
+    before, after or on both sides, a negated pattern removed, or two entries of the same words written as
+    one with all their flags, does not."""
     consumer = H.fresh_consumer()
     rm = {"command": ["rm"], "flags": ["-r"], "teach": "t", "alternative": "a"}
     reset = {"command": ["git", "reset"], "flags": ["--hard"], "teach": "t", "alternative": "a"}
@@ -2946,10 +3000,15 @@ def test_effect_switch_off() -> None:
     assert "  W1 (pattern): 7 moment(s): 3 applied, 4 bypassed, 0 missed — B2 4" in found, found
     # Each change judged alone, by the module's own predicate of a loosened dial: an entry replaced by a
     # flagless entry of another command, narrowed to other flags, or a flagless one narrowed to a flag,
-    # loosens; a namespace the reader refuses on either side, or a negated pattern removed, does not.
+    # loosens, and so does one of two entries of the same command words gone; a namespace the reader
+    # refuses on either side, a negated pattern removed, or two entries of the same words written as one
+    # with all their flags, does not.
     dropdb = {"command": ["dropdb"], "teach": "t", "alternative": "a"}
     rm_f = {**rm, "flags": ["-f"]}
     refused: dict[str, object] = {"marker": "x"}
+    push_force = {"command": ["git", "push"], "flags": ["--force", "-f"], "teach": "t", "alternative": "a"}
+    push_delete = {"command": ["git", "push"], "flags": ["--delete", "-d"], "teach": "t", "alternative": "a"}
+    push_all = {**push_force, "flags": ["--force", "-f", "--delete", "-d"]}
     changes: tuple[tuple[str, dict[str, object], dict[str, object], bool], ...] = (
         ("rm replaced by a flagless dropdb", {"destructive": [rm]}, {"destructive": [dropdb]}, True),
         ("rm -r narrowed to rm -f", {"destructive": [rm]}, {"destructive": [rm_f]}, True),
@@ -2966,6 +3025,18 @@ def test_effect_switch_off() -> None:
             "a negated pattern removed",
             {"territories": ["*.md", "!docs/**"]},
             {"territories": ["*.md"]},
+            False,
+        ),
+        (
+            "one of two git push entries gone",
+            {"destructive": [push_force, push_delete]},
+            {"destructive": [push_force]},
+            True,
+        ),
+        (
+            "two git push entries written as one with their four flags",
+            {"destructive": [push_force, push_delete]},
+            {"destructive": [push_all]},
             False,
         ),
     )

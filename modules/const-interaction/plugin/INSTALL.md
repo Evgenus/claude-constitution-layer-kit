@@ -26,7 +26,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    and the reversible alternative. You confirm at the prompt, once per command. Where no prompt can be shown, in a
    headless session, the platform denies the command with that reason and the model waits.
 2. **Zero configuration works** in a repository whose `constitution.yaml`
-   has `module_prefix` and no key of this namespace. There the default list gates a forced push, a hard reset, a forced checkout, `git restore`,
+   has `module_prefix` and no key of this namespace. There the default list gates a forced push, `git push --delete`, a hard reset, a forced checkout, `git checkout --`, a forced `git switch`, `git restore`,
    `git clean -f`, `git branch -D` and `-f`, `git stash drop` and `clear`, `git rebase`, `git filter-branch`,
    `git filter-repo`, `git reflog expire`, `git gc --prune=now` and a recursive `rm`. The list scan
    covers every Markdown file git lists with the default handle forms. Without that file every run
@@ -110,8 +110,8 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
 What this module does not check: a command given to the `PowerShell` tool, since the gate is wired
 to `Bash` alone. It does not check a destructive act the list does not name. Such an act is an interpreter
 one-liner, a script file, a shell function or alias. It is also a deletion through a file tool, or a database
-statement inside a quoted argument. It does not check `git checkout -- .` and any pattern that needs an argument
-value. It does not check whether a reply matched its question's shape, listed its assumptions or softened a
+statement inside a quoted argument. It does not check a pattern that needs an argument
+value, such as `git checkout .`. It does not check whether a reply matched its question's shape, listed its assumptions or softened a
 finding. Nor does it check an item keyed by prose alone, or by a form the `handles` dial does not name, or a document
 outside `territories`.
 
