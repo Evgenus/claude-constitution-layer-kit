@@ -414,6 +414,69 @@ def test_record_policy_claims_nothing() -> None:
     expect(as_context(wide), 0, wide_note, "stdout")
 
 
+def dead_territory(policy: str, path: str, territory: str) -> str:
+    """The scan's note on a record policy whose territory matches no file, its fixed text typed by hand."""
+    return (
+        f"note: const-decision-records.record_policies names '{policy}' ({path}), whose territory {territory}"
+        " matches none of the Markdown files scanned, so the policy governs no document by path — right while"
+        " its kind has no document; if its documents lie elsewhere, correct the patterns in constitution.yaml"
+        " or move the documents"
+    )
+
+
+@item(70, "scan: a note per record policy whose territory matches none of the files scanned, exit 0")
+def test_scan_territory_reaches_no_file() -> None:
+    """One note per record policy with a territory and no file in it, in the dial's order, after the notes of
+    a dangling record policy and of one with no territory, before the verdict, which stays green; a record
+    that declares such a policy is examined and changes nothing. No note for a policy the dial does not name
+    or for one dead pattern beside a live one. A hook run on the same repository says no word of it."""
+    # an id only points, so the note cuts it at 80; the reader opens the path, so it stands whole
+    long_id = "b" * 100
+    long_path = "docs/policies/b\n" + "x" * 100 + ".md"
+    result, root = gate_on(
+        Write("docs/elsewhere/r.md", record(policy=RECORDS_POLICY)),
+        dials_patch={
+            RECORDS_POLICY: {"territory": ["docs/decision/**", "docs/ruling/**"]},
+            long_id: {"territory": ["docs/adr/**"]},
+            "bare-policy": {"territory": []},
+            NAMESPACE: {"record_policies": [RECORDS_POLICY, long_id, "bare-policy", "ghost-policy"]},
+        },
+        files={
+            long_path: envelope(long_id, "current-state"),
+            "docs/policies/bare-policy.md": envelope("bare-policy", "current-state"),
+            "docs/elsewhere/r.md": record(policy=RECORDS_POLICY),
+        },
+    )
+    scanned = H.run_gate("", args=["--scan", str(root)])
+    lines = scanned.stdout.splitlines()
+    wanted = [
+        dead_territory(
+            "records-policy", "docs/policies/records-policy.md", "['docs/decision/**', 'docs/ruling/**']"
+        ),
+        dead_territory(
+            "b" * 80 + "… [100 characters]",
+            "docs/policies/b\\n" + "x" * 100 + ".md",
+            "['docs/adr/**']",
+        ),
+    ]
+    first = [line.partition(",")[0] for line in lines[:2]]  # the notes both modes print stand before these
+    names = "note: const-decision-records.record_policies names "
+    assert first == [names + "'ghost-policy'", names + "'bare-policy' (docs/policies/bare-policy.md)"], lines
+    green = "GREEN: const-decision-records: 1 decision record(s) examined, "
+    ok = scanned.code == 0 and lines[2:-1] == wanted and lines[-1].startswith(green)
+    assert ok, f"wanted exit 0 and {wanted}; got exit {scanned.code}: {scanned.stdout}"
+    hooked = as_context(result)  # its context holds the two notes of both modes, and no other
+    assert hooked.code == 0 and "ghost-policy" in hooked.stdout, hooked.stdout
+    assert "matches none of the Markdown files" not in result.stdout + result.stderr, result.stdout
+
+    _, live = gate_on(
+        VALID, dials_patch={RECORDS_POLICY: {"territory": ["docs/decision/**", "docs/notes/**"]}}
+    )
+    Consumer(live).write("docs/notes/r.md", record())
+    quiet = H.run_gate("", args=["--scan", str(live)])
+    assert quiet.code == 0 and "note: " not in quiet.stdout, quiet.stdout
+
+
 @item(36, "C5: a key of the namespace that is no dial is refused, never ignored")
 def test_a_misspelt_dial() -> None:
     """A key of the namespace that is none of the six is refused, never a setting ignored in

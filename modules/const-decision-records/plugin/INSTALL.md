@@ -58,7 +58,8 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
    ```bash
    sh <plugin root>/scripts/check-decision-record.sh --scan
    ```
-   Exit 0 green, 2 findings, 1 the checker could not run. The scan ignores `severity`.
+   Exit 0 green, 2 findings, 1 the checker could not run. The scan ignores `severity`. A record policy
+   whose territory matches none of the files scanned earns a note, and the exit code stays as it was.
 6. Output log: everything the gate prints is also appended to `const-decision-records.jsonl`,
    one JSON line per print (ts, module, gate, mode, session, path, transcript, stream, text). Blocked
    writes, warnings and configuration failures leave no trace in git, so this is where they

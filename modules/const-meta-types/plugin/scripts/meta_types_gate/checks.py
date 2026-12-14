@@ -16,6 +16,7 @@ from constitution_layer_kit.model import (
     Examination,
     Finding,
     MetaType,
+    Policy,
     Resolution,
     Status,
 )
@@ -93,6 +94,13 @@ def void_claims(index: Index, dials: Dials, matcher: Matcher) -> dict[str, dict[
         for name, namespace in dials.namespaces.items()
         if name not in index.policies and not name.startswith(dials.module_prefix) and namespace.territory
     }
+
+
+def dead_territories(index: Index) -> list[Policy]:
+    """The policies whose territory matches none of the files read, sorted by id. One with no pattern at
+    all is none of them: there is no pattern to correct."""
+    dead = [policy for policy in index.policies.values() if policy.territory and not policy.claims]
+    return sorted(dead, key=lambda policy: policy.id)
 
 
 def check_envelope(index: Index, owners: dict[str, list[str]], rel: str, envelope: Envelope) -> list[Finding]:

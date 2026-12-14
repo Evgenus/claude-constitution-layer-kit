@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import Broken, EnvelopeState, Finding, SharedKey, Status
 
 from .model import Key, Stakes
@@ -133,6 +133,15 @@ def n3_note_record_policy_claims_nothing(policy_id: str, path: str) -> str:
         f"note: {_ns()}.record_policies names '{escaped(policy_id)}' ({escaped(path)}), whose namespace"
         f" declares no territory — it governs no document until {_file()} holds {escaped(policy_id)}:"
         " {territory: [<patterns of the paths where decision records live>]}"
+    )
+
+
+def n4_note_dead_territory(policy_id: str, path: str, territory: Sequence[str]) -> str:
+    return (
+        f"note: {_ns()}.record_policies names '{echoed(policy_id)}' ({escaped(path)}), whose territory"
+        f" {patterns(territory)} matches none of the Markdown files scanned, so the policy governs no"
+        " document by path — right while its kind has no document; if its documents lie elsewhere, correct"
+        f" the patterns in {_file()} or move the documents"
     )
 
 

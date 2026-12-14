@@ -16,11 +16,13 @@ For every file git lists under profiles/, tracked or not, ignored ones excepted,
               folder: no module reads another key, so the schema and the scans pass it in silence;
   scan        in a throwaway repository that holds the profile as constitution.yaml and one policy
               for each namespace that claims a territory and is no module's, every scan a module
-              document declares exits 0 and prints no note. The kernel's schema leaves a module's
-              namespace open, so the module's own reader is the one check of its keys and values:
-              exit 1 is a dial the module refuses, exit 2 a finding on a repository that has
+              document declares exits 0 and prints no note, save one. The kernel's schema leaves a
+              module's namespace open, so the module's own reader is the one check of its keys and
+              values: exit 1 is a dial the module refuses, exit 2 a finding on a repository that has
               written nothing of its own, and a note names what the profile points at and the
-              repository lacks.
+              repository lacks. The one note that passes says that a territory matches none of the
+              files scanned. It is right there, since no document of the policy's kind is written
+              yet. It is known by its words, so a change of them in a module is red here.
 And it holds that the folder has a profile at all.
 
 Before the profiles, every scan runs once on a repository of its own, which holds no policy and a
@@ -77,6 +79,7 @@ EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.yaml")
 FLOW = re.compile(r"RED: [^:]+:(\d+): (a (?:list|mapping) written in flow style: .*)")
 WORKERS = 4  # scans run side by side: each reads the repository and writes nothing into it
+NO_DOCUMENT_YET = "matches none of the Markdown files scanned"  # the words of the one note that passes
 POLICY = (  # a policy of the throwaway repository: plain prose that every module's defaults pass
     "---\nid: {id}\ntype: current-state\ntitle: A policy of the profile check\nstatus: active\n---\n\n"
     "# A policy of the profile check\n\n"
@@ -103,8 +106,8 @@ WHY_FINDING = (
     "a project takes a profile before it has written a document, so a finding there is the profile's"
 )
 WHY_NOTE = (
-    "on a repository that holds only the profile's own policies, a note names what the profile points at"
-    " in vain"
+    "on a repository that holds only the profile's own policies, every note but the one on a territory with"
+    " no document yet names what the profile points at in vain"
 )
 WHY_EMPTY = "the install guide tells a project to take a profile from this folder"
 
@@ -372,7 +375,7 @@ def scan_findings(path: str, scan: Scan, verdict: Verdict) -> list[Finding]:
     return [
         Finding(path, f"the scan of {module} prints a note on a new repository: {line}", WHY_NOTE, fix)
         for line in verdict.lines
-        if line.startswith("note:")
+        if line.startswith("note:") and NO_DOCUMENT_YET not in line
     ]
 
 
@@ -640,6 +643,28 @@ def literal_cases(kit: Kit) -> list[tuple[str, bool]]:
             {
                 "const-one": Verdict(
                     EXIT_GREEN, ("note: `plc-9` names no policy", "GREEN: const-one: 0 examined")
+                )
+            },
+            [
+                "RED: profiles/x.yaml: the scan of const-one prints a note on a new repository: note: `plc-9`"
+                " names no policy",
+                f"  why: {WHY_NOTE}",
+                "  fix: name in the profile what the note asks for, or take out the key that points at it",
+                f"RED: 1 finding(s) — 1 profile(s) {tail}",
+            ],
+        ),
+        (
+            "the note on a territory that no file matches passes, and it alone",
+            {x: SOUND},
+            {
+                "const-one": Verdict(
+                    EXIT_GREEN,
+                    (
+                        "note: the territory ['a/**'] of policy 'plc-8' matches none of the Markdown files"
+                        " scanned, so the policy governs no document by path",
+                        "note: `plc-9` names no policy",
+                        "GREEN: const-one: 0 examined",
+                    ),
                 )
             },
             [

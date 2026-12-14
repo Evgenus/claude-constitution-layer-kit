@@ -34,7 +34,7 @@ Two skills load on their own. `record-decision` loads when a ruling is being mad
 
 **At session start (hook on `SessionStart`).** A hook prints one line into the session's context while no record policy is named. The line says that no document is examined and which dial to write. Once a policy is named it prints nothing.
 
-**The scan.** The same check over every Markdown file git lists, run from the command line. It reports every finding with exit code 2 and says how many records it examined. Run it in CI and before a merge.
+**The scan.** The same check over every Markdown file git lists, run from the command line. It reports every finding with exit code 2 and says how many records it examined. It prints a note, and stays green, for a record policy whose territory matches none of the files. Run it in CI and before a merge.
 
 **The skill `record-decision`.** A procedure in prose, loaded when a ruling is made or has just been made in the dialog. It prices the decision, names the decider, writes the record from a template beside it, and says how to correct or reverse an earlier record. Nothing in it blocks a write. The shape of a record's body is the skill's, not the gate's.
 

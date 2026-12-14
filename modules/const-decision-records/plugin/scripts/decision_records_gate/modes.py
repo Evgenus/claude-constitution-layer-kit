@@ -70,12 +70,24 @@ def scan_mode(output: Output, start: Path) -> int:
             findings.extend(examination.findings)
     known = sum(1 for policy in own.record_policies if policy in index.policies)
     tail = messages.f9_scan_tail(examined, len(index.paths), known)
-    return pipeline.report_scan(output, findings, _notes(index, own), tail)
+    return pipeline.report_scan(output, findings, [*_notes(index, own), *_dead_territories(index, own)], tail)
 
 
 def _refuse_root_as_record_policy(index: Index, own: RecordDials) -> None:
     if index.root_id in own.record_policies:
         raise ConfigurationFailure(messages.c5_record_policy_is_root(index.root_id))
+
+
+def _dead_territories(index: Index, own: RecordDials) -> list[str]:
+    """The scan's notes alone, one per record policy with a territory that matches none of the files read.
+    They stay out of ``_notes``: the hook prints that list too, and a note there reaches the model on
+    every write."""
+    named = [index.policies[policy] for policy in own.record_policies if policy in index.policies]
+    return [
+        messages.n4_note_dead_territory(policy.id, policy.path, policy.territory)
+        for policy in named
+        if policy.territory and not policy.claims
+    ]
 
 
 def _notes(index: Index, own: RecordDials) -> list[str]:
