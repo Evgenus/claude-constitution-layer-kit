@@ -33,8 +33,11 @@ The check: outside the YAML block that opens the file, code, HTML comments and l
           with its own configuration; a missing, older or silent lychee is exit 1. The ids
           are those of the covered documents' envelopes, read at each run. In the scan, where
           mentions declares how an id looks outside Markdown, every such name in a file git
-          lists — no Markdown, no link, not binary — is the id of a covered document.
-Exit:     0 green, or nothing to examine (the count line says which);
+          lists — no Markdown, no link, not binary — is the id of a covered document. In the
+          scan, too, each of territories, a lane's home and a mention's files, where it is set
+          and not empty, matches at least one file of its kind: a Markdown file git lists or,
+          for files, one of those the scan reads for mentions.
+Exit:     0 green, or nothing to examine and no finding (the count line says which);
           2 finding — before the write this blocks it; after the write nothing can be
             blocked, and exit 2 carries the finding to the model as an error. With severity
             warn both are exit 0 with JSON carrying the finding to the model and the user;

@@ -137,6 +137,11 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-references.sh" --scan
 Exit 0 green, 2 findings, 1 the checker could not run — a missing `lychee` among the causes,
 with the install address in the message.
 
+A line that opens `RED: constitution.yaml: const-referencing.` names a list of path patterns that matches
+none of the files it is for. A move can cause it. Correct the patterns, or remove the key, as the
+finding's own fix says. Where the patterns are right and the first file they are for is still to come, the
+red ends once git lists it. Never write a file only to meet the finding.
+
 ## 7. In chat
 
 Every reference to a file, a section or a document is a markdown link wherever the file exists.

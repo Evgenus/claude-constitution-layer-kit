@@ -409,10 +409,68 @@ def test_list_continuation_is_no_code() -> None:
     blocks("# F\n\n- item\n\n    continued: REQ-7\n", r1(line=12))
 
 
-@item(13, "a lane is silent in its home documents")
+# The last line of every red of the gate, typed by hand.
+SKILL_LINE = (
+    "const-referencing: load the skill const-referencing:referencing before you fix this — it teaches the"
+    " rule and the fix\n"
+)
+
+
+@item(13, "a lane is silent in its home documents; R10: a home that matches no file is red in the scan")
 def test_lane_is_silent_at_home() -> None:
     passes(body("REQ-7 is defined here."), target="docs/reqs.md")
     blocks(body("See REQ-7."), r1())
+    _dead_homes()
+
+
+def _dead_homes() -> None:
+    """R10, red→green: the scan alone names a home that matches no Markdown file git lists, by the lane's
+    position. A home outside the territories is a listed file, so the dial is right."""
+
+    def lane(*home: str, **changes: object) -> dict[str, object]:
+        return {**LANE, "home": list(home), **changes}
+
+    def at(position: int, patterns: str) -> str:
+        return f"RED: constitution.yaml: const-referencing.lanes[{position}].home {patterns} matches no"
+
+    silent = {"plan.md": "# Plan\n\nText.\n"}
+    red = scan_of(silent, own(lanes=[lane("/plans.md")]))
+    wanted = (  # typed by hand, whole
+        "RED: constitution.yaml: const-referencing.lanes[1].home ['/plans.md'] matches no Markdown file git"
+        " lists\n"
+        "  why: a lane is silent at home; with a home that matches nothing, a bare form in a covered home"
+        " document gets a wrong fix\n"
+        "  fix: correct the patterns, whose case counts, before any bare handle of this lane is rewritten as"
+        " a link, or remove home where no document keeps the form bare\n"
+        "RED: 1 finding(s) — 4 document(s) and 0 link(s) examined, 4 Markdown file(s) scanned, 1 lane(s)\n"
+        + SKILL_LINE
+    )
+    assert red.code == 2 and red.stdout == wanted and red.stderr == "", red
+    # no finding: a live home; one the territories leave out; none; an empty one; a live pattern beside a dead
+    without = {key: value for key, value in LANE.items() if key != "home"}
+    outside = own(territories=["docs/**"], lanes=[lane("/plan.md")])
+    expect(scan_of(silent, own(lanes=[lane("/plan.md")])), 0, "4 document(s)", "stdout", "a live home")
+    expect(scan_of(silent, outside), 0, "3 document(s)", "stdout", "a home outside the territories")
+    expect(scan_of(silent, own(lanes=[without, lane()])), 0, "2 lane(s)", "stdout", "no home, and []")
+    beside = own(lanes=[lane("/plans.md", "/plan.md")])
+    expect(scan_of(silent, beside), 0, "1 lane(s)", "stdout", "a live pattern beside a dead one")
+    # two lanes: the dead one is named, by its position
+    two = scan_of(silent, own(lanes=[lane("/plan.md"), lane("/Plan.md", pattern=r"\bS[0-9]+\b")]))
+    reds = red_lines(two.stdout)
+    assert two.code == 2 and reds[0].startswith(at(2, "['/Plan.md']")) and len(reds) == 2, two.stdout
+    # the home document carries the form: the cause comes first, and with the home right the rest is gone
+    alias = {"plan.md": "# Plan\n\nREQ-7 is defined here.\n"}
+    cause = scan_of(alias, own(lanes=[lane("/plans.md")]))
+    reds = red_lines(cause.stdout)
+    bare = "RED: plan.md:3: 'REQ-7' cites a requirement by a bare handle"
+    assert cause.code == 2 and reds[0].startswith(at(1, "['/plans.md']")) and reds[1] == bare, cause.stdout
+    expect(scan_of(alias, own(lanes=[lane("/plan.md")])), 0, "GREEN: ", "stdout", "the home corrected")
+    # no hook names it: before the write the bare handle alone, after it nothing
+    dead = own(lanes=[lane("/plans.md")])
+    write, _ = gate_on(Write("plan.md", alias["plan.md"]), dials_patch=dead)
+    count = "RED: 1 finding(s) — 1 document examined (plan.md)"
+    assert write.code == 2 and red_lines(write.stderr) == [bare, count], write.stderr
+    expect(after_write("plan.md", alias, dead), 0, "a covered document", "stdout")
 
 
 @item(14, "with no lane declared no bare form is known")
@@ -582,10 +640,11 @@ def _repository_check_ignores(event: str) -> int:
 @item(23, "the scan reports every document, names documents, links and lanes in its tail")
 def test_scan_reports_all() -> None:
     files = {DOC: note(body("See REQ-7.")), "docs/notes/b.md": note(body(f"See `{OWNER_ID}`."), "note-b")}
-    red = scan_of(files, LANES)
+    homeless = own(lanes=[{key: value for key, value in LANE.items() if key != "home"}])
+    red = scan_of(files, homeless)
     second = messages.r2_bare_id("docs/notes/b.md", LINE, OWNER_ID, OWNER, "../policies/notes-policy.md")
     tail = messages.f9_scan_tail(5, 0, 5, 1, 0, 0)
-    green = scan_of({DOC: VALID.text}, LANES)
+    green = scan_of({DOC: VALID.text}, homeless)
     expect(red, 2, r1().render(), "stdout")
     expect(red, 2, second.render(), "stdout")
     expect(red, 2, shared.f9_count_scan(2, tail), "stdout")
@@ -914,10 +973,11 @@ def test_anchor_case_counts() -> None:
     )
 
 
-@item(34, "coverage decides whose links are judged, not which targets must exist")
+@item(34, "coverage decides whose links are judged; R9: territories that match no file are red in the scan")
 def test_uncovered_targets() -> None:
     """Coverage decides whose links are judged: a link into an uncovered file must resolve, and
-    which kind of anchor resolved it there is not this gate's to say."""
+    which kind of anchor resolved it there is not this gate's to say. Territories that match nothing are R9,
+    red→green."""
     only_source = own(territories=["*.md", "!" + TARGET])
     gone = messages.r5_no_target(SOURCE, LINE, "gone.md")
     expect(
@@ -927,13 +987,49 @@ def test_uncovered_targets() -> None:
         "stdout",
     )
     expect(tree_scan("See [x](gone.md).", only_source), 2, gone.render(), "stdout")
-    # no document covered at all: nothing is handed to the checker, and the scan is green
-    nothing = tree_scan("See [x](gone.md).", own(territories=["nowhere/**"]))
-    green = (
-        "GREEN: const-referencing: 0 document(s) and 0 link(s) examined, 5 Markdown file(s) scanned,"
-        " 0 lane(s)\n"
+    _dead_territories()
+
+
+R9_LINES = (  # typed by hand; {} stands for the patterns
+    "RED: constitution.yaml: const-referencing.territories {} matches no Markdown file git lists\n"
+    "  why: a scan that examines no document checks no link, and its green would read as a checked tree\n"
+    "  fix: correct the patterns, whose case counts, or remove the key, whose default is every Markdown file;"
+    " where the first document is still to come, the red ends once git lists it\n"
+)
+
+
+def _dead_territories() -> None:
+    """R9: the key set and the whole list matching no Markdown file git lists. Nothing is handed to the
+    checker, so the broken link of the document is in no line."""
+    nowhere = own(territories=["nowhere/**"])
+    nothing = tree_scan("See [x](gone.md).", nowhere)
+    red = (
+        R9_LINES.format("['nowhere/**']")
+        + "RED: 1 finding(s) — 0 document(s) and 0 link(s) examined, 5 Markdown file(s) scanned, 0 lane(s)\n"
+        + SKILL_LINE
     )
-    assert nothing.code == 0 and nothing.stdout == green and nothing.stderr == "", nothing
+    assert nothing.code == 2 and nothing.stdout == red and nothing.stderr == "", nothing
+    beside = own(territories=["nowhere/**", "docs/notes/**"])  # one live pattern keeps the list silent
+    expect(tree_scan("See [x](t.md#k1).", beside), 0, "2 document(s) and 1 link(s)", "stdout", "a live one")
+    # a tree with no Markdown: the key absent is green; set, even to its default, it is red until a file comes
+    for patch, code in ((None, 0), (own(territories=["*.md"]), 2)):
+        consumer = H.fresh_consumer()
+        shutil.rmtree(consumer.root / "docs")
+        consumer.write("constitution.yaml", yaml.safe_dump({"module_prefix": "const-", **(patch or {})}))
+        empty = scan(consumer)
+        assert empty.code == code and (R9_LINES.format("['*.md']") in empty.stdout) == (code == 2), empty
+        consumer.write("first.md", "# First\n")
+        expect(scan(consumer), 0, "1 document(s)", "stdout", "once the first document is there")
+    # governed_only leaves none of the matched files: R9 would be false there, and the count line says 0
+    loose = {"docs/loose/l.md": note(body("See [x](gone.md)."), "note-l")}
+    ungoverned = scan_of(loose, own(territories=["docs/loose/**"], governed_only=True))
+    expect(ungoverned, 0, "0 document(s) and 0 link(s) examined, 4 Markdown", "stdout", "governed_only")
+    expect(scan_of(loose, own(territories=["nowhere/**"], governed_only=True)), 2, "['nowhere/**']", "stdout")
+    # what a hook answers on a write does not change: the skip, before and after
+    broken_link = {SOURCE: source("See [x](gone.md).")}
+    skip = "docs/notes/s.md is not covered (const-referencing.territories)"
+    expect(gate_on(Write(SOURCE, broken_link[SOURCE]), dials_patch=nowhere)[0], 0, skip, "stdout", "before")
+    expect(after_write(SOURCE, broken_link, nowhere), 0, skip, "stdout", "after")
 
 
 @item(35, "a lychee.toml and a .lycheeignore in the repository change nothing")
@@ -1187,7 +1283,80 @@ def mentions_over_odd_files() -> None:
     assert linked.code == 0 and "cannot be read" not in linked.stderr, linked.stdout + linked.stderr
 
 
-@item(43, "R8: a name outside Markdown no covered document carries; off by default")
+def dead_mention_files() -> None:
+    """R11, red→green: an entry whose `files` match none of the files the scan reads for mentions, each
+    entry judged on its own."""
+    files = {SOURCE: source("x"), "tools/check.sh": "# see note-gone\n", "tools/blob.bin": "note-zz\0"}
+
+    def entry(*patterns: str) -> dict[str, object]:
+        return {**MENTION, "files": list(patterns)}
+
+    def of(position: int) -> str:
+        return f"RED: constitution.yaml: const-referencing.mentions[{position}].files"
+
+    red = scan_of(files, own(mentions=[entry("src/**")]))
+    wanted = (  # typed by hand, whole
+        "RED: constitution.yaml: const-referencing.mentions[1].files ['src/**'] matches no file the scan"
+        " reads for mentions: one git lists that is no Markdown, no link and not binary\n"
+        "  why: a mention that reads no file finds no dangling name, and its green would read as checked"
+        " files\n"
+        "  fix: correct the patterns, whose case counts, or remove files to read every such file; where the"
+        " first such file the patterns match is still to come, the red ends once git lists it\n"
+        "RED: 1 finding(s) — 4 document(s) and 0 link(s) examined, 4 Markdown file(s) scanned, 0 lane(s),"
+        " 1 mention pattern(s) over 0 other file(s)\n" + SKILL_LINE
+    )
+    assert red.code == 2 and red.stdout == wanted and red.stderr == "", red
+    # a live entry beside it hides nothing: one finding, the dead one's position; the live one still reads
+    two = red_lines(scan_of(files, own(mentions=[entry("tools/**"), entry("src/**")])).stdout)
+    gone = "RED: tools/check.sh:1: 'note-gone' names a document no covered document carries as its id"
+    assert len(two) == 3 and two[0].startswith(of(2)) and two[1] == gone, two
+    # a link, a binary file and a Markdown file are read for no mention: a pattern that reaches one alone
+    consumer = H.fresh_consumer()
+    for rel, text in files.items():
+        consumer.write(rel, text)
+    (consumer.root / "link.sh").symlink_to("tools/check.sh")
+    for pattern in ("/link.sh", "*.bin", "*.md"):
+        consumer.write("constitution.yaml", dials_text(own(mentions=[entry(pattern)])))
+        reds = red_lines(scan(consumer).stdout)
+        assert len(reds) == 2 and reds[0].startswith(of(1)), f"{pattern}: {reds}"
+    # no finding: files absent, files [], a live pattern beside a dead one
+    clean = {**files, "tools/check.sh": "# see note-s\n"}
+    for mention in (MENTION, entry(), entry("src/**", "tools/**")):
+        expect(scan_of(clean, own(mentions=[mention])), 0, "1 mention pattern(s)", "stdout", str(mention))
+    # the files still to come: red before the first of them, green once git lists it
+    tools = own(mentions=[entry("tools/**")])
+    expect(scan_of({SOURCE: source("x")}, tools), 2, of(1), "stdout", "before")
+    expect(
+        scan_of({SOURCE: source("x"), "tools/a.sh": "x\n"}, tools), 0, "1 other file(s)", "stdout", "after"
+    )
+
+
+def findings_on_the_dials_come_first() -> None:
+    """R9, R10 and R11 stand in this order, before the findings of the documents and the names."""
+    dead = {
+        "lanes": [{**LANE, "home": ["nowhere.md"]}],
+        "mentions": [{**MENTION, "files": ["src/**"]}, MENTION],
+    }
+    files = {SOURCE: source("See [x](gone.md)."), "tools/check.sh": "# see note-s\n"}
+    ns = "RED: constitution.yaml: const-referencing"
+    of_the_dials = [f"{ns}.lanes[1].home", f"{ns}.mentions[1].files"]
+    reds = red_lines(scan_of(files, own(**dead)).stdout)
+    for line, opening in zip(
+        reds, [*of_the_dials, "RED: docs/notes/s.md:9: link target gone.md"], strict=False
+    ):
+        assert line.startswith(opening), reds
+    assert len(reds) == 4, reds
+    # no document covered, so no id is known: the right name is an R8 too, after the R9 that is its cause
+    reds = red_lines(scan_of(files, own(**dead, territories=["nowhere/**"])).stdout)
+    named = "RED: tools/check.sh:1: 'note-s' names a document"
+    for line, opening in zip(reds, [f"{ns}.territories", *of_the_dials, named], strict=False):
+        assert line.startswith(opening), reds
+    assert len(reds) == 5, reds
+
+
+@item(
+    43, "R8: a name outside Markdown no covered document carries; off by default. R11: files that match none"
+)
 def test_mentions_outside_markdown() -> None:
     files = {
         SOURCE: source("x"),
@@ -1197,7 +1366,6 @@ def test_mentions_outside_markdown() -> None:
     finding = messages.r8_unknown_mention("tools/check.sh", 1, "note-gone")
     red = scan_of(files, own(mentions=[MENTION]))
     fixed = scan_of({**files, "tools/check.sh": "# see note-s\n"}, own(mentions=[MENTION]))
-    elsewhere = scan_of(files, own(mentions=[{**MENTION, "files": ["src/**"]}]))
     # a line ends at "\n" alone: a form feed or U+2028 inside a line moves no line number
     odd = scan_of({**files, "tools/page.sh": "echo one\x0ctwo\n# page  note-lost\n"}, own(mentions=[MENTION]))
     expect(red, 2, finding.render(), "stdout")
@@ -1213,7 +1381,8 @@ def test_mentions_outside_markdown() -> None:
     )
     mentions_over_odd_files()
     expect(scan_of(files), 0, "GREEN: ", "stdout")
-    expect(elsewhere, 0, "GREEN: ", "stdout")
+    dead_mention_files()
+    findings_on_the_dials_come_first()
 
 
 @item(44, "the dial failures of governed_only, heading_anchors and mentions are exit 1")
@@ -1506,6 +1675,28 @@ def test_move_red_green() -> None:
         in moved_text
     ), moved_text
     assert "Back to [note-one](../../one.md#k1)" in (root_move.root / "docs/notes/two.md").read_text()
+    _moves_that_empty_a_list()
+
+
+def _moves_that_empty_a_list() -> None:
+    """A move that takes the last file out of a list of patterns: the act prints its own lines, the scan that
+    closes it is red by R9, R10 or R11, and the file stays moved."""
+    only = Write("guide/one.md", "# One\n")
+    home = own(lanes=[{**LANE, "home": ["guide/**"]}])
+    read = own(mentions=[{**MENTION, "files": ["guide/*.sh"]}])
+    for dials, written, new, named in (
+        (own(territories=["guide/**"]), only, "other/one.md", "territories ['guide/**']"),
+        (home, only, "other/one.md", "lanes[1].home ['guide/**']"),
+        (read, Write("guide/x.sh", "true\n"), "other/x.sh", "mentions[1].files ['guide/*.sh']"),
+    ):
+        consumer = H.fresh_consumer((written, Write("constitution.yaml", dials_text(dials))))
+        expect(scan(consumer), 0, "GREEN: ", "stdout", f"before the move: {named}")
+        done = mover(consumer, written.target, new)
+        reds = red_lines(done.stdout)
+        assert done.code == 2 and len(reds) == 2, f"{named}: {done}"
+        assert reds[0].startswith(f"RED: constitution.yaml: const-referencing.{named} matches no "), reds
+        assert done.stdout.startswith(f"MOVED: {written.target} → {new}\n0 file(s) rewritten, "), done.stdout
+        assert (consumer.root / new).exists() and not (consumer.root / written.target).exists(), named
 
 
 @item(61, "the mover lists what names the old path and changes none of it")
@@ -3941,6 +4132,12 @@ WHYS = {
     " unseen",
     "R8": "  why: outside Markdown no link checker follows a name, so it dangles unseen once the document"
     " is renamed or deleted",
+    "R9": "  why: a scan that examines no document checks no link, and its green would read as a checked"
+    " tree",
+    "R10": "  why: a lane is silent at home; with a home that matches nothing, a bare form in a covered home"
+    " document gets a wrong fix",
+    "R11": "  why: a mention that reads no file finds no dangling name, and its green would read as checked"
+    " files",
 }
 
 
@@ -3950,7 +4147,14 @@ def test_golden_why_lines() -> None:
     lint_runs = {str(case.expect.key): gate_on(case.red, dials_patch=LANES)[0].stderr for case in CASES[:4]}
     tree_out = tree_scan("See [a](gone.md), [b](t.md#nope) and [d](t.md#first-section).").stdout
     named = scan_of({SOURCE: source("x"), "tools/x.sh": "# note-gone\n"}, own(mentions=[MENTION])).stdout
+    nothing = own(
+        territories=["nowhere/**"],
+        lanes=[{**LANE, "home": ["nowhere.md"]}],
+        mentions=[{**MENTION, "files": ["src/**"]}],
+    )
+    dead = scan_of({}, nothing).stdout
     outputs = {**lint_runs, "R5": tree_out, "R6": tree_out, "R7": tree_out, "R8": named}
+    outputs |= {"R9": dead, "R10": dead, "R11": dead}
     missing = [key for key, line in WHYS.items() if line not in outputs[key]]
     assert not missing, f"not found: {missing}"
 

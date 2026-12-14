@@ -20,6 +20,9 @@ class Key(StrEnum):
     R6 = "R6"  # a link whose target carries no such anchor
     R7 = "R7"  # a link that resolves only through a heading's generated name
     R8 = "R8"  # outside Markdown, a name of the form of an id that no covered document carries
+    R9 = "R9"  # territories that match no Markdown file git lists
+    R10 = "R10"  # a lane's home that matches no Markdown file git lists
+    R11 = "R11"  # a mention's files that match none of those the scan reads for mentions
 
 
 class ToolKey(StrEnum):

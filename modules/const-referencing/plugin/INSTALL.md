@@ -59,18 +59,20 @@ A line that starts `BROKEN: const-referencing needs the Python package constitut
    is never a setting ignored in silence.
    A negated pattern takes documents out: `"!vendor/**"` after `"*.md"` leaves a whole tree
    uncovered. `"!vendor/"` does not — it names the directory, and the files inside it still
-   match `"*.md"`.
+   match `"*.md"`. Where `territories` is set and matches no Markdown file git lists, the scan is red.
    A lane declares a form the project writes as a link everywhere but in its home documents.
    Its key `pattern` finds it where it stands bare, outside links, code and the YAML block that opens
    a file. The keys `names` and `fix` fill the finding (`'REQ-7' cites a requirement by a bare handle` …
    `write it as a link: [REQ-7](…)`). The reason the finding gives is the plugin's own and
-   cannot be replaced. **Write a pattern in single quotes**: there a backslash stands for
+   cannot be replaced. A `home` whose patterns match no Markdown file git lists is red in the scan too.
+   **Write a pattern in single quotes**: there a backslash stands for
    itself. In double quotes YAML reads `\b` as a backspace. A pattern holding such a
    character is a configuration failure, since compiled it would match nothing and pass in
    silence. A pattern that is no regular expression is a configuration failure that quotes the
    compiler. A mention's `pattern` says how a document's id looks where a script or a
    configuration file names it. Its whole match must be the id of a covered document. Without
    `files` every file git lists that is no Markdown, no link and not binary is read.
+   Where the patterns of `files` match none of those, the scan is red.
    Fixtures and examples are read too, so name the places that mean it.
 4. Adopting a repository whose links already exist: set `severity: warn` so that nothing is
    blocked. Set `heading_anchors: allow` too if its links go through headings, as most repositories'
