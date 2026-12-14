@@ -649,7 +649,8 @@ def bare_scan(files: dict[str, str], dials_patch: dict[str, object] | None = Non
 def test_dead_territories() -> None:
     """A list that matches none of the Markdown files git lists: the finding whole, typed by hand, then the
     count line and the line that names the skill, and nothing else, exit 2, under severity warn too. The
-    corrected pattern is green. The case of a pattern counts."""
+    corrected pattern is green. The case of a pattern counts, and one of 110 characters with a backslash is
+    shown cut at 80 with the cut said, then escaped."""
     files = {"docs/a.md": "# A\n\nTBD\n"}
     for severity in ("block", "warn"):
         red = bare_scan(files, own(territories=["nowhere/*.md"], severity=severity))
@@ -659,9 +660,12 @@ def test_dead_territories() -> None:
             f"exit {red.code}: {red.stdout}{red.stderr}"
         )
         assert "const-questions:ask-or-decide" in lines[4] and not red.stderr, red.stdout + red.stderr
-    cased = bare_scan({"docs/a.md": "# A\n"}, own(territories=["Docs/*.md"]))
+    long_pattern = "docs\\gone/" + "p" * 100
+    cased = bare_scan({"docs/a.md": "# A\n"}, own(territories=["Docs/*.md", long_pattern]))
     headline = (
-        "RED: constitution.yaml: const-questions.territories ['Docs/*.md'] matches no Markdown file git lists"
+        "RED: constitution.yaml: const-questions.territories ['Docs/*.md', 'docs\\\\gone/"
+        + "p" * 70
+        + "… [110 characters]'] matches no Markdown file git lists"
     )
     assert cased.code == 2 and cased.stdout.splitlines()[0] == headline, cased.stdout + cased.stderr
     green = bare_scan({"docs/a.md": "# A\n"}, own(territories=["docs/*.md"]))

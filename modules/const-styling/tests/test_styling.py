@@ -984,6 +984,8 @@ Y14 = [
     "  fix: correct the patterns, whose case counts, or remove the key so that the skill looks for the"
     " guide; where the guide is still to come, the red ends once git lists it",
 ]
+LONG_PATTERN = "docs\\gone/" + "p" * 100  # 110 characters with a backslash: cut at 80, then escaped
+LONG_SHOWN = "docs\\\\gone/" + "p" * 70 + "… [110 characters]"
 CLEAN = "# T\n\n- a\n"
 GUIDED = {"docs/a.md": CLEAN, "docs/style-guide.md": "# Style guide\n"}
 
@@ -1028,12 +1030,13 @@ def said(result: Result, *lines: str) -> None:
 @item(39, "Y13: territories that match no Markdown file turn the scan red, until one pattern matches")
 def test_t39() -> None:
     """A list that matches none of the Markdown files git lists: the finding whole, typed by hand, then the
-    count line and the line that names the skill, exit 2. A pattern in the wrong case gives it too. The
-    corrected pattern is green."""
+    count line and the line that names the skill, exit 2. A pattern in the wrong case gives it too, and
+    a long one beside it is shown cut. The corrected pattern is green."""
     said(bare_scan({"docs/a.md": PLANTUML_FENCE}, own(territories=["nowhere/*.md"])), *Y13, counted(1, 0, 1))
-    cased = headlines(bare_scan({"docs/a.md": CLEAN}, own(territories=["Docs/*.md"])))
+    cased = headlines(bare_scan({"docs/a.md": CLEAN}, own(territories=["Docs/*.md", LONG_PATTERN])))
     wanted = (
-        "RED: constitution.yaml: const-styling.territories ['Docs/*.md'] matches no Markdown file git lists"
+        f"RED: constitution.yaml: const-styling.territories ['Docs/*.md', '{LONG_SHOWN}'] matches no Markdown"
+        " file git lists"
     )
     assert cased == [wanted], cased
     passed(bare_scan({"docs/a.md": CLEAN}, own(territories=["docs/*.md"])), 1, 1)
@@ -1063,9 +1066,13 @@ def test_t40() -> None:
 @item(41, "Y14: guides that match no file git lists turn the scan red, until one reaches its guide")
 def test_t41() -> None:
     """A guides list one letter off: the finding whole, typed by hand, then the count line and the line that
-    names the skill, exit 2. The corrected pattern is green, and so is one that reaches a guide that is no
-    Markdown. The key absent, an empty list, and a dead pattern beside a live one are green."""
+    names the skill, exit 2. A long pattern is shown cut. The corrected pattern is green, and so is one that
+    reaches a guide that is no Markdown. The key absent, an empty list, and a dead pattern beside a live one
+    are green."""
     said(bare_scan(GUIDED, own(guides=["docs/style-guides.md"])), *Y14, counted(1, 2, 2))
+    cut = headlines(bare_scan(GUIDED, own(guides=[LONG_PATTERN])))
+    wanted = f"RED: constitution.yaml: const-styling.guides ['{LONG_SHOWN}'] matches no file git lists"
+    assert cut == [wanted], cut
     passed(bare_scan(GUIDED, own(guides=["docs/style-guide.md"])), 2, 2)
     passed(bare_scan({"docs/a.md": CLEAN, "docs/style.adoc": "= G\n"}, own(guides=["docs/style.adoc"])), 1, 1)
     passed(bare_scan({"docs/a.md": CLEAN}), 1, 1)
