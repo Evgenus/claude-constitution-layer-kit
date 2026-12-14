@@ -101,14 +101,14 @@ def _extents(links: Sequence[Link]) -> list[Span]:
     outer: list[Span] = []
     for link in links:
         if not outer or link.start >= outer[-1].end:
-            outer.append(Span(link.start, link.end))
+            outer.append(Span(link.start, link.reach))
     return outer
 
 
 def _id_links_astray(rel: str, document: str, links: Sequence[Link], ids: Ids) -> list[tuple[int, Finding]]:
     found: list[tuple[int, Finding]] = []
     for link in links:
-        if link.kind not in (LinkKind.INLINE, LinkKind.USAGE):
+        if link.kind is LinkKind.DEFINITION:
             continue
         doc_id = link.text.strip().strip("`").strip()
         owners = ids.owners_of(doc_id)

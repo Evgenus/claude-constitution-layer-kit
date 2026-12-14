@@ -325,6 +325,8 @@ def test_masked_regions() -> None:
         "a comment": f"# F\n\n<!-- {forms} -->\n",
         "a code span": "# F\n\nThe form ``REQ-7`` is shown, not used.\n",
         "a link's text": "# F\n\n[REQ-7](../reqs.md#req-7)\n",
+        "an href's text": f'# F\n\n<a href="{TO_OWNER}">{forms}</a>\n',
+        "an href's text over lines": f'# F\n\n<a href="{TO_OWNER}">\n{forms}\n</a>\n',
     }
     for text in bodies.values():
         passes(text)
@@ -544,6 +546,22 @@ def test_ticks_in_link_text_are_judged() -> None:
         "# Fixture\n[r]: x.md\n\n" + f"[{OWNER_ID}]({astray})\n",
         messages.r3_id_link_astray(DOC, LINE + 2, OWNER_ID, astray, OWNER, TO_OWNER),
     )
+    # an `<a href>` is judged by its text, as a Markdown link is: no bare id stands there; an id in it is R3
+    for text in (
+        f'See <a href="b.md">{OWNER_ID}</a>.',
+        f'See <a href="b.md">`{OWNER_ID}`</a>.',
+        f'See <a href="b.md"><code>{OWNER_ID}</code></a>.',
+        f"See <a href='b.md'>{OWNER_ID}</a>.",
+        f'See <A HREF="b.md" class="x">{OWNER_ID}</A>.',
+        f'| <a href="b.md">{OWNER_ID}</a> | x |',
+        f'<a href="{TO_OWNER}">{OWNER_ID}</a> and <a href="b.md">{OWNER_ID}</a>.',
+        f'See <a href="b.md">{OWNER_ID}<!-- </a> --></a>.',
+    ):
+        blocks(body(text), finding)
+    blocks(f'# Fixture\n<a href="b.md">\n{OWNER_ID}\n</a>\n', finding)
+    passes(body(f'See <a href="{TO_OWNER}">{OWNER_ID}</a> and <a href="{TO_OWNER}">`{OWNER_ID}`</a>.'))
+    # a link that never closes takes no text, and the next link keeps its own
+    passes(body(f'<a href="b.md"> and <a href="{TO_OWNER}">{OWNER_ID}</a>'))
     # the letters around a link's text are the text's own: `XnoteX` is no id, though `note` is one
     odd = {"docs/notes/x.md": note("# X\n", "note")}
     letters = gate_on(wrote(body(f"See [XnoteX]({astray}).")), dials_patch=LANES, files=odd)[0]
@@ -1769,7 +1787,11 @@ def test_repair_by_ids() -> None:
     consumer = moving_consumer()
     (consumer.root / NEW).parent.mkdir(parents=True)
     consumer.git("mv", OLD, NEW)
-    consumer.write("docs/notes/two.md", TWO.replace(", [r]", "").replace("[r]: one.md\n", ""))
+    two = TWO.replace(", [r]", "").replace("[r]: one.md\n", "")
+    consumer.write(
+        "docs/notes/two.md",
+        two + '\n<a href="one.md#k1">\nnote-one\n</a> and <a href="one.md">`note-one`</a>.\n',
+    )
     blocked, _ = gate_on(Write(DOC, note(body(f"See [{OWNER_ID}](../policies/root-policy.md)."))))
     command = messages.mover_command("--ids")
     if command not in blocked.stderr:
@@ -1785,7 +1807,10 @@ def test_repair_by_ids() -> None:
     )
     two = (consumer.root / "docs/notes/two.md").read_text()
     assert "[note-one](../moved/deep/first.md#k1)" in two, f"the id link: {two}"
-    assert messages.v2_rewrote("docs/notes/two.md", 1) in done.stdout, done.stdout + done.stderr
+    moved = "../moved/deep/first.md"
+    href = f'<a href="{moved}#k1">\nnote-one\n</a> and <a href="{moved}">`note-one`</a>.'
+    assert href in two, f"the href links: {two}"
+    assert messages.v2_rewrote("docs/notes/two.md", 3) in done.stdout, done.stdout + done.stderr
 
 
 @item(68, "the id repair leaves alone an id two documents carry")
@@ -3688,7 +3713,11 @@ def hand_moved(consumer: Consumer) -> None:
 def hand_moved_for_ids(consumer: Consumer) -> None:
     """The move by hand of item 63, with the one link left that only the id can repair."""
     hand_moved(consumer)
-    consumer.write("docs/notes/two.md", TWO.replace(", [r]", "").replace("[r]: one.md\n", ""))
+    two = TWO.replace(", [r]", "").replace("[r]: one.md\n", "")
+    consumer.write(
+        "docs/notes/two.md",
+        two + '\n<a href="one.md#k1">\nnote-one\n</a> and <a href="one.md">`note-one`</a>.\n',
+    )
 
 
 STOPPED_NOTHING = "BROKEN: the move could not run — nothing was changed"
@@ -3848,6 +3877,8 @@ def test_reference_style_links() -> None:
     passes(f"# Fixture\nSee [`{OWNER_ID}`][o], [{OWNER_ID}][O] and [o].{definitions}")
     blocks(f"# Fixture\nSee [{OWNER_ID}][r].{definitions}", astray)
     passes(f"# Fixture\nSee [REQ-7][r].{definitions}")
+    # a usage in the text of an `<a href>` is still a link, with its own R3
+    blocks(f'# Fixture\nSee <a href="{TO_OWNER}">[{OWNER_ID}][r]</a>.{definitions}', astray)
 
 
 @item(86, "a fence indented under a list item is code")
@@ -3897,6 +3928,7 @@ def test_one_large_document() -> None:
     shapes = {
         "table": table,
         "<a": "<a " * 20000,
+        "<a href": '<a href="x"> ' * 20000,
         "<!--": "<!-- " * 20000,
         "[": "[" * 20000,
         "ticks": "`x` " * 30000,
@@ -5144,6 +5176,7 @@ def w6_lines() -> list[str]:
         "Both [a](docs/a.md) and README.md.",  # missed
         "```\nsh scripts/x.sh\n```",  # a fence illustrates
         "The page https://example.com/a/b.md says so.",  # an address
+        'See <a href="docs/a.md">docs/b.md</a>.',  # missed: the text of an `<a href>` is no markdown link
         "Nothing to show.",
     ]
     return effect_lines(root, {sid: [tr_say(sid, root, text) for text in texts]}, no_plugins())
@@ -5200,16 +5233,16 @@ def test_effect_rules() -> None:
     The histories: W1, a write examined, one not, a shell redirect, a path outside the territories and
     a file that is no Markdown. W2, seven changes of the dials, and the plugin enabled and disabled. W3,
     a fix and a `sed -i`. W4, the skill loaded and not. W5, a write that adds a link, one that does not,
-    one that keeps a link and an address. W6, a path linked, bare, in a code span, in a fence and in an
-    address. W7, a clean commit, a red one and the fix. Each rule was seen red under one mutation of its
-    own code."""
+    one that keeps a link and an address. W6, a path linked, bare, as the text of an `<a href>`, in a
+    code span, in a fence and in an address. W7, a clean commit, a red one and the
+    fix. Each rule was seen red under one mutation of its own code."""
     count = "  {key} (pattern): {n} moment(s): {a} applied, {b} bypassed, {m} missed{by}"
     wanted = {
         "W1": count.format(key="W1", n=3, a=1, b=2, m=0, by=" — B1 2"),
         "W3": count.format(key="W3", n=4, a=3, b=1, m=0, by=" — B3 1"),
         "W4": count.format(key="W4", n=2, a=1, b=0, m=1, by=" — B5 1"),
         "W5": count.format(key="W5", n=3, a=1, b=0, m=2, by=" — B5 2"),
-        "W6": count.format(key="W6", n=4, a=1, b=0, m=3, by=" — B6 3"),
+        "W6": count.format(key="W6", n=5, a=1, b=0, m=4, by=" — B6 4"),
         "W7": count.format(key="W7", n=3, a=2, b=1, m=0, by=" — B4 1"),
     }
     got = {
