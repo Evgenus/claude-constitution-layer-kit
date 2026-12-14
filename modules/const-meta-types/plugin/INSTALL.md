@@ -46,7 +46,8 @@ A line that starts `BROKEN: const-meta-types needs the Python package constituti
    sh <plugin root>/scripts/check-governed-document.sh --scan
    ```
    Exit 0 green, 2 findings, 1 the checker could not run. The scan ignores `severity`. A policy whose
-   territory matches none of the files scanned earns a note, and the exit code stays as it was.
+   territory has patterns that match none of the files scanned earns a note, and the exit code stays
+   as it was.
 5. Output log: everything the gate prints is also appended to `const-meta-types.jsonl`, one JSON
    line per print (ts, module, gate, mode, session, path, transcript, stream, text). Blocked writes,
    warnings and configuration failures leave no trace in git, so this is where they

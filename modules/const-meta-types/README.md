@@ -38,7 +38,7 @@ The skill `choose-meta-type` is there for the moment a document is created or so
 
 **At a subagent's start.** A hook on the start of each subagent gives the same line to that subagent. A subagent starts with a context of its own and would not otherwise know the skill is there.
 
-**The scan.** The same check over every Markdown file git lists, run from the command line. It reports every finding and exits with code 2 when there is one. It says how many documents it examined, so a scan of nothing is never read as green. It prints a note, and stays green, for a policy whose territory matches none of the files. Run it in CI and before a merge.
+**The scan.** The same check over every Markdown file git lists, run from the command line. It reports every finding and exits with code 2 when there is one. It says how many documents it examined, so a scan of nothing is never read as green. It prints a note, and stays green, for a policy whose territory has patterns that match none of the files. Run it in CI and before a merge.
 
 **The skill.** A procedure in prose, loaded when the activity occurs. Nothing in it blocks a write. The module names its skill at session start, at the start of each subagent and after every refusal, so the session knows to load it. It also advises a run of the scan after a document was written by a shell command.
 

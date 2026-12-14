@@ -19,10 +19,10 @@ For every file git lists under profiles/, tracked or not, ignored ones excepted,
               document declares exits 0 and prints no note, save one. The kernel's schema leaves a
               module's namespace open, so the module's own reader is the one check of its keys and
               values: exit 1 is a dial the module refuses, exit 2 a finding on a repository that has
-              written nothing of its own, and a note names what the profile points at and the
-              repository lacks. The one note that passes says that a territory matches none of the
-              files scanned. It is right there, since no document of the policy's kind is written
-              yet. It is known by its words, so a change of them in a module is red here.
+              written nothing of its own. The one note that passes says that a territory matches
+              none of the files scanned. It is right there, since no document of the policy's kind
+              is written yet, and a new project owes no other. It is known by its words, so a change
+              of them in a module is red here.
 And it holds that the folder has a profile at all.
 
 Before the profiles, every scan runs once on a repository of its own, which holds no policy and a
@@ -106,8 +106,8 @@ WHY_FINDING = (
     "a project takes a profile before it has written a document, so a finding there is the profile's"
 )
 WHY_NOTE = (
-    "on a repository that holds only the profile's own policies, every note but the one on a territory with"
-    " no document yet names what the profile points at in vain"
+    "a project takes a profile before it has written a document, so the one note owed there is that a"
+    " territory has no document yet"
 )
 WHY_EMPTY = "the install guide tells a project to take a profile from this folder"
 
@@ -654,7 +654,7 @@ def literal_cases(kit: Kit) -> list[tuple[str, bool]]:
             ],
         ),
         (
-            "the note on a territory that no file matches passes, and it alone",
+            "the note on a territory that no file matches passes, and a near one is red",
             {x: SOUND},
             {
                 "const-one": Verdict(
@@ -662,14 +662,14 @@ def literal_cases(kit: Kit) -> list[tuple[str, bool]]:
                     (
                         "note: the territory ['a/**'] of policy 'plc-8' matches none of the Markdown files"
                         " scanned, so the policy governs no document by path",
-                        "note: `plc-9` names no policy",
+                        "note: const-one.departures entry 1 (docs/zz/**) matches no covered document",
                         "GREEN: const-one: 0 examined",
                     ),
                 )
             },
             [
-                "RED: profiles/x.yaml: the scan of const-one prints a note on a new repository: note: `plc-9`"
-                " names no policy",
+                "RED: profiles/x.yaml: the scan of const-one prints a note on a new repository: note:"
+                " const-one.departures entry 1 (docs/zz/**) matches no covered document",
                 f"  why: {WHY_NOTE}",
                 "  fix: name in the profile what the note asks for, or take out the key that points at it",
                 f"RED: 1 finding(s) — 1 profile(s) {tail}",
