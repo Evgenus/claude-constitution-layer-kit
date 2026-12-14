@@ -50,6 +50,7 @@ Aspect A2 rows homed elsewhere: [A2.1](../../docs/requirements.md#a2-1) and [A2.
 14. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The generator imports the Python package `constitution-layer-kit`, installed with pip. It stops with C15, C16 or C17 when that package is missing or its release does not serve the generator. The tests keep their links.
 15. [dec-0110-new-document-command-granted-by-a-hook](../../docs/decisions/dec-0110-new-document-command-granted-by-a-hook.md) — the grant. It is a hook that answers `allow` for the module's own command and nothing else. There are no `allowed-tools` in either skill. It is the kind `grant` of row E4.
 16. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the refusal C5.e. It stops a kind with no entry of its own.
+17. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — the words of L5.6, the refusal of a territory with no wildcard.
 
 <a id="t5"></a>
 ## 5. Invariant

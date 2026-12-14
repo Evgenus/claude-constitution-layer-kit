@@ -50,6 +50,7 @@ A person asks what a change cost in tokens. Claude Code writes each reply of the
 11. [dec-0053-drafts-keep-their-versions](../../docs/decisions/dec-0053-drafts-keep-their-versions.md) — a draft at `0.0.x` need not be bumped.
 12. [dec-0026-imports-at-the-top](../../docs/decisions/dec-0026-imports-at-the-top.md) — every import of a Python script at the top, save the marked ones.
 13. [dec-0114-module-effect-report-design](../../docs/decisions/dec-0114-module-effect-report-design.md) — the design of the effect report: the module's own rules handed to the shared runner.
+14. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — which hook command stands, the notes of `--remove`, and one paragraph for every trailer of a merge.
 
 <a id="t5"></a>
 ## 5. Invariant

@@ -52,6 +52,7 @@ A document is moved, a heading is reworded, a record is deleted. Every link that
 11. [dec-0079-skills-named-at-their-moment](../../docs/decisions/dec-0079-skills-named-at-their-moment.md) — every red carries one shared line after its count line naming the skill. One pointer line names it at session start and at each subagent's start.
 12. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The gate's entry file and the mover's import the Python package `constitution-layer-kit`, installed with pip. They stop with C15, C16 or C17 when it is missing or its release does not serve the module. The tests keep their links.
 13. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when `territories`, a lane's `home` or a mention's `files` matches no file.
+14. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — an `<a href>` link is judged by its text.
 
 <a id="t5"></a>
 ## 5. Invariant
