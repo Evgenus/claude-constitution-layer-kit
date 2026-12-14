@@ -354,6 +354,11 @@ GOLDEN: dict[str, str] = {
     "C5.e": "BROKEN: constitution.yaml: const-locations.templates[0] names policy 'note-policy', but no"
     " policy with that id lies in the root policy's territory; a kind whose id is misspelt here would be"
     " created without its template — fix: correct the id, or take the entry out until the policy exists",
+    "C5.e long": "BROKEN: constitution.yaml: const-locations.templates[0] names policy '"
+    + "k" * 80
+    + "… [100 characters]', but no policy with that id lies in the root policy's territory; a kind whose id"
+    " is misspelt here would be created without its template — fix: correct the id, or take the entry out"
+    " until the policy exists",
     "C5.e odd": "BROKEN: constitution.yaml: const-locations.templates[1] names policy 'a\\nb', but no"
     " policy with that id lies in the root policy's territory; a kind whose id is misspelt here would be"
     " created without its template — fix: correct the id, or take the entry out until the policy exists",
@@ -1066,9 +1071,11 @@ def test_dial_failures() -> None:
 
     An entry for a policy that does not exist is C5.e, the first such entry named, where the kind being
     created has no entry: in a dry run too, without `--type` too, and whether its template file exists or not.
-    Nothing is printed on stdout and nothing is written. A kind with a right entry is created beside it, no
-    word said of it, and an entry for the root policy is right. A malformed entry keeps C5.d, and a run
-    refused before the policies are read keeps its own line."""
+    These refusals print nothing on stdout, no policy of these repositories earning a note, and write
+    nothing. An id of 100 characters is cut at 80, the cut said. A kind that is no policy keeps L5.5, which
+    lists the right ids, while such an entry stands. A kind with a right entry is created beside it, no word
+    said of it, and an entry for the root policy is right. A malformed entry keeps C5.d, and a run refused
+    before the policies are read keeps its own line."""
     entries: list[tuple[object, Broken, str]] = [
         ("x", messages.c5_templates_shape(), "C5.c"),
         (["x"], messages.c5_template_entry(0, messages.entry_not_a_mapping()), "C5.d not a mapping"),
@@ -1122,7 +1129,17 @@ def test_dial_failures() -> None:
     triples += [(run(consumer, *args), lost, "C5.e") for args in (NOTE_ARGS, NOTE_ARGS[:-2], NOTE_DRY_ARGS)]
     triples.append((run(prepared(odd), *NOTE_ARGS), messages.c5_template_of_no_policy(1, "a\nb"), "C5.e odd"))
     triples += [
+        (
+            run(prepared(own(templates=[{"policy": LONG_KIND, "template": TEMPLATE}])), *NOTE_ARGS),
+            messages.c5_template_of_no_policy(0, LONG_KIND),
+            "C5.e long",
+        ),
         (run(consumer, *NOTE_ARGS[:4]), messages.l5_title_needed(), "L5.18"),
+        (
+            run(consumer, "--kind", "const-locations", *NOTE_ARGS[2:]),
+            messages.l5_not_a_policy("const-locations", ["notes-policy", "root-policy", "shared-policy"]),
+            "L5.5",
+        ),
         (
             run(prepared(own(templates=[dead, "x"])), *NOTE_ARGS),
             messages.c5_template_entry(1, messages.entry_not_a_mapping()),

@@ -84,16 +84,16 @@ def _locate(
     templates: Mapping[str, str],
 ) -> tuple[Index, Policy, tuple[str, str, str]]:
     """The index, the kind's policy and the home it implies — the home, the id and the deciding
-    pattern — or the refusal of a template entry that may be this kind's, misspelt, or of a kind that is
-    no policy, has no territory or no home of its own."""
+    pattern — or the refusal of a kind that is no policy, of a template entry that may be this kind's,
+    misspelt, or of a kind that has no territory or no home of its own."""
     with Matcher() as matcher:
         index = build_index(root, shared_dials, root_policy, matcher)
         for note in index.notes:
             output.out(note)
-        _refuse_template_of_no_policy(index, request.kind, templates)
         policy = index.policies.get(request.kind)
         if policy is None:
             raise ConfigurationFailure(messages.l5_not_a_policy(request.kind, sorted(index.policies)))
+        _refuse_template_of_no_policy(index, request.kind, templates)
         if not policy.territory:  # a policy with no territory line: the fix is the line, not a simpler one
             raise ConfigurationFailure(messages.l5_no_territory(request.kind))
         located = _home_of(request, policy.territory)
