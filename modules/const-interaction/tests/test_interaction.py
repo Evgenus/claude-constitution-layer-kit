@@ -2466,8 +2466,8 @@ def bare_lists_scan(files: dict[str, str], dials_patch: dict[str, object] | None
 @item(24, "red→green: territories that match no Markdown file are L2, typed whole, until one pattern matches")
 def test_t24() -> None:
     """red→green: a list that matches none of the Markdown files git lists gives L2 whole, typed by hand, then
-    the count line and nothing else, exit 2, under severity warn too. The case of a pattern counts. The
-    corrected pattern is green."""
+    the count line and nothing else, exit 2, under severity warn too. The case of a pattern counts. Each
+    pattern is cut at 80 characters, the cut said. The corrected pattern is green."""
     files = {"docs/a.md": PLAIN}
     for severity in ("block", "warn"):
         red = bare_lists_scan(files, own(territories=["nowhere/*.md"], severity=severity))
@@ -2480,6 +2480,13 @@ def test_t24() -> None:
         assert red.stderr == "", said
     cased = bare_lists_scan(files, own(territories=["Docs/*.md"]))
     expect(cased, 2, DEAD_TERRITORIES[0].replace("nowhere", "Docs") + "\n", "stdout")
+    long = bare_lists_scan(files, own(territories=["nowhere/*.md", "x" * 95 + "/*.md"]))
+    long_line = (
+        "RED: constitution.yaml: const-interaction.territories ['nowhere/*.md', '"
+        + "x" * 80
+        + "… [100 characters]'] matches no Markdown file git lists"
+    )
+    assert long.code == 2 and long.stdout.splitlines()[0] == long_line, f"exit {long.code}: {long.stdout}"
     expect(
         bare_lists_scan({"docs/a.md": "# A\n"}, own(territories=["docs/*.md"])),
         0,
