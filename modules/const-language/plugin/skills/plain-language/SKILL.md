@@ -47,7 +47,7 @@ of the count.
 ## 3. Read a finding
 
 The check runs after every write of a covered document and in its scan, `check-language.sh
---scan`. Each finding names the file and line, why the rule exists and the fix:
+--scan`. Each finding in a document names the file and line, why the rule exists and the fix:
 
 - **Over the grade ceiling**, reported at line 1: shorten the long sentences first, then the
   long words. The check prints the grade after the next write. A long document may come down

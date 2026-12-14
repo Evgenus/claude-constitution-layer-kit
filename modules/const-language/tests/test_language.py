@@ -2422,8 +2422,9 @@ def test_t34() -> None:
 def test_t35() -> None:
     """The whole list against the files git lists. Red: one dead pattern over four files is the finding
     whole, typed by hand, with the count line and F10, exit 2, and nothing else. So are two dead patterns,
-    a pattern in another case, a list whose negated pattern takes every file out, the key under `severity:
-    warn`, and the key set where git lists no Markdown file, `*.md` among its values. Green: a dead pattern
+    the one of 105 characters cut at 80 with the cut said, a pattern in another case, a list whose negated
+    pattern takes every file out, the key under `severity: warn`, and the key set where git lists no Markdown
+    file, `*.md` among its values. Green: a dead pattern
     beside a live one, the live one first or last; the key absent, with Markdown files and with none. A
     document of the live pattern that is red is that finding alone. A stale departure stays a note, beside
     a live list and beside a dead one. The hook's answer on a write under a dead list is the skip alone,
@@ -2456,8 +2457,8 @@ def test_t35() -> None:
         ("under warn", scan(doc, own(territories=dead, severity="warn")), one_dead),
         (
             "two dead patterns",
-            scan(doc, claim([*dead, "gone/**"])),
-            l7("['nowhere/*.md', 'gone/**']", 4),
+            scan(doc, claim([*dead, "gone/" + "p" * 100])),
+            l7("['nowhere/*.md', 'gone/" + "p" * 75 + "… [105 characters]']", 4),
         ),
         ("another case", scan(doc, claim(["Docs/**"])), l7("['Docs/**']", 4)),
         ("every file taken out", scan(doc, claim(["*.md", "!*.md"])), l7("['*.md', '!*.md']", 4)),
@@ -2519,8 +2520,9 @@ def test_t36() -> None:
     fit are those of a document with no note, and the notes that fit take the rest. Each whole text is under
     10,000 characters. One passive line gives no N5. The scan prints every note and no N5. A falling grade is
     the note N4 beside one finding. Beside 30 it is dropped, and N5 counts it. In process: a note of 8,000
-    characters with its line break fits and one of 8,001 does not; the first note that does not fit ends the
-    list; and a first finding of 9,000 characters leaves no note, N5 counting them all."""
+    characters with its line break fits and one of 8,001 does not; beside one finding, which counts its line
+    break too, a note of all it leaves fits and one a character longer does not; the first note that does not
+    fit ends the list; and a first finding of 9,000 characters leaves no note, N5 counting them all."""
 
     def passive(line: int) -> str:
         return (
@@ -2601,10 +2603,14 @@ def test_t36() -> None:
             f"a falling grade beside {findings} finding(s): exit {result.code}, {said_notes}"
         )
     fits, over = "n" * 7999, "n" * 8000  # with its line break, 8,000 characters and 8,001
+    beside_one = messages.l4_simpler(DOC, 3, "prior to", "before")
+    taken = len(beside_one.render()) + 1  # a shown finding counts its line break too
     in_process: list[tuple[str, list[str], list[Finding], list[str]]] = [
         ("8,000 characters", [fits], [], [fits]),
         ("8,001 characters", [over], [], [more(1)]),
         ("a short note after a long one", ["a", over, "b"], [], ["a", more(2)]),
+        ("all that a finding leaves", [fits[taken:]], [beside_one], [fits[taken:]]),
+        ("one character more than a finding leaves", [over[taken:]], [beside_one], [more(1)]),
         ("a first finding of 9,000", ["a", "b"], [Finding(Key.L4, "f" * 9000, "w", "x")], [more(2)]),
     ]
     for name, given, found, want in in_process:
