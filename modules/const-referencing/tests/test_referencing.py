@@ -561,7 +561,11 @@ def test_ticks_in_link_text_are_judged() -> None:
     blocks(f'# Fixture\n<a href="b.md">\n{OWNER_ID}\n</a>\n', finding)
     passes(body(f'See <a href="{TO_OWNER}">{OWNER_ID}</a> and <a href="{TO_OWNER}">`{OWNER_ID}`</a>.'))
     # a link that never closes takes no text, and the next link keeps its own
-    passes(body(f'<a href="b.md"> and <a href="{TO_OWNER}">{OWNER_ID}</a>'))
+    blocks(body(f'<a href="{TO_OWNER}"> and <a href="b.md">{OWNER_ID}</a>'), finding)
+    # a text of 1,000 characters is judged, the tags inside it counted; one character more is not
+    tag = "<" + "b" * (998 - len(OWNER_ID)) + ">"
+    blocks(body(f'<a href="b.md">{tag}{OWNER_ID}</a>'), finding)
+    passes(body(f'<a href="b.md">{tag} {OWNER_ID}</a>'))
     # the letters around a link's text are the text's own: `XnoteX` is no id, though `note` is one
     odd = {"docs/notes/x.md": note("# X\n", "note")}
     letters = gate_on(wrote(body(f"See [XnoteX]({astray}).")), dials_patch=LANES, files=odd)[0]

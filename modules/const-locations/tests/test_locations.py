@@ -520,7 +520,7 @@ def test_free_segment() -> None:
     pass
 
 
-@item(4, "a single path and every fourth-class territory: no home, refused and taught")
+@item(4, "a path with no wildcard and every fourth-class territory: no home, refused and taught")
 def test_no_home() -> None:
     """A territory with no wildcard, a document's path or a bare folder `docs/notes`, is L5.6, which says
     both and teaches `<dir>/**`; two patterns, a negated pattern, a `*` inside a file name, a bare

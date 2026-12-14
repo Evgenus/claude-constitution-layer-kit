@@ -35,8 +35,8 @@ hooks stand are never logged, and never counted.
 
    The check prints whether both hooks stand. Where it still names a key after the setup, that key is
    set in another place, which the line names. Tell the person. Where that place is a file,
-   `git config --file "<file>" --unset-all <key>` takes the key out; run it only at their word. Never
-   write a value with `git config` by hand.
+   `git config --file "<file>" --unset-all <key>` takes the key out; run it only at their word. Where
+   it is the environment, the person unsets the variable. Never write a value with `git config` by hand.
 3. When the person says this clone should not log commits, leave it, and do not raise it again in the
    session. When no person watches the session, say it in the final reply; a missing person is not a
    yes.

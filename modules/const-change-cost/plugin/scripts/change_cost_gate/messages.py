@@ -345,7 +345,7 @@ def j8_setup_broken() -> str:
 def j17_set(config: str) -> str:
     return (
         f"SET: {HOOK_COMMIT} on post-commit and {HOOK_MERGE} on post-merge written into {escaped(config)}"
-        " — every commit of this clone is logged from now on"
+        " — each commit git runs them for is logged from now on"
     )
 
 
