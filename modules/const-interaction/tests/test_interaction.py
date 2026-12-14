@@ -2439,6 +2439,93 @@ def test_t23() -> None:
     expect(mis, 1, "BROKEN: misinvocation:", "stderr")
 
 
+DEAD_TERRITORIES = [
+    "RED: constitution.yaml: const-interaction.territories ['nowhere/*.md'] matches no Markdown file git"
+    " lists",
+    "  why: a scan that examines no document finds nothing, and its green would read as a checked tree",
+    "  fix: correct the patterns, whose case counts, or remove the key to cover every Markdown file; where"
+    " the first document is still to come, the red ends once git lists it",
+]
+
+
+def bare_consumer(files: dict[str, str], dials_patch: dict[str, object] | None = None) -> Path:
+    """A repository that holds its dials file, `files` and no policy, so that a case may have no Markdown
+    file at all."""
+    root = H.scratch_dir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    for rel, text in {"constitution.yaml": dials_text(dials_patch), **files}.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    return root
+
+
+def bare_lists_scan(files: dict[str, str], dials_patch: dict[str, object] | None = None) -> Result:
+    return LISTS.run_gate("", args=["--scan", str(bare_consumer(files, dials_patch))])
+
+
+@item(24, "red→green: territories that match no Markdown file are L2, typed whole, until one pattern matches")
+def test_t24() -> None:
+    """red→green: a list that matches none of the Markdown files git lists gives L2 whole, typed by hand, then
+    the count line and nothing else, exit 2, under severity warn too. The case of a pattern counts. The
+    corrected pattern is green."""
+    files = {"docs/a.md": PLAIN}
+    for severity in ("block", "warn"):
+        red = bare_lists_scan(files, own(territories=["nowhere/*.md"], severity=severity))
+        count = (
+            "RED: 1 finding(s) — 0 document(s) examined for lists with 6 handle form(s), 1 Markdown file(s)"
+            " scanned"
+        )
+        said = f"exit {red.code}: {red.stdout}{red.stderr}"
+        assert red.code == 2 and red.stdout.splitlines() == [*DEAD_TERRITORIES, count], said
+        assert red.stderr == "", said
+    cased = bare_lists_scan(files, own(territories=["Docs/*.md"]))
+    expect(cased, 2, DEAD_TERRITORIES[0].replace("nowhere", "Docs") + "\n", "stdout")
+    expect(
+        bare_lists_scan({"docs/a.md": "# A\n"}, own(territories=["docs/*.md"])),
+        0,
+        "GREEN: const-interaction: 1 document(s) examined for lists with 6 handle form(s), 1 Markdown file(s)"
+        " scanned",
+        "stdout",
+    )
+
+
+@item(25, "L2 reads the key as written and the whole list: no key, or one live pattern, never gives it")
+def test_t25() -> None:
+    """With no Markdown file the key absent is green, another key of the namespace set or not. The key set is
+    red there, the default's own pattern written out included. A dead pattern beside a live one leaves the
+    document's own finding alone. An empty list stays the configuration failure it was. Under a dead list the
+    shell gate and the session start say what they say with no such key."""
+    none = (
+        "GREEN: const-interaction: 0 document(s) examined for lists with 6 handle form(s), 0 Markdown file(s)"
+        " scanned"
+    )
+    expect(bare_lists_scan({}), 0, none, "stdout")
+    expect(bare_lists_scan({}, own(handles=["a"])), 0, none.replace("6 handle", "1 handle"), "stdout")
+    for patterns, shown in ((["*.md"], "['*.md']"), (["docs/**", "a.md"], "['docs/**', 'a.md']")):
+        red = bare_lists_scan({}, own(territories=patterns))
+        wanted = [
+            f"RED: constitution.yaml: const-interaction.territories {shown} matches no Markdown file git"
+            " lists",
+            none.replace("GREEN: const-interaction: ", "RED: 1 finding(s) — "),
+        ]
+        assert red.code == 2 and red_lines(red.stdout) == wanted, f"exit {red.code}: {red.stdout}"
+    beside = bare_lists_scan({"docs/a.md": PLAIN}, own(territories=["nowhere/*.md", "docs/*.md"]))
+    wanted = [
+        "RED: docs/a.md:3: list item without a handle — one item",
+        "RED: 1 finding(s) — 1 document(s) examined for lists with 6 handle form(s), 1 Markdown file(s)"
+        " scanned",
+    ]
+    assert beside.code == 2 and red_lines(beside.stdout) == wanted, f"exit {beside.code}: {beside.stdout}"
+    broken(bare_lists_scan({}, own(territories=[])), messages.c5_territories())
+    dead = own(territories=["nowhere/*.md"])
+    passed("git status", dials_patch=dead)
+    asked("git push -f", d1("", "git push", "-f", "git push -f"), dials_patch=dead)
+    starts = [
+        SESSION.run_gate(session_json(bare_consumer({"docs/a.md": PLAIN}, patch))) for patch in (dead, own())
+    ]
+    assert starts[0].code == 0 and starts[0].stdout == starts[1].stdout, starts[0].stdout + starts[0].stderr
+
+
 # ---------------------------------------------------------------- the session-start printer
 
 
@@ -3528,13 +3615,16 @@ def test_effect_after_ask() -> None:
 
 @item(45, "W3: the list scan on each commit of main in a throwaway clone: green applied, red bypassed by B4")
 def test_effect_escape() -> None:
-    """Three commits of the main branch: the fixture, one that adds a document with a list of two plain
-    items (red, bypassed), and one that gives the items handles (green, applied). The scan of the current
-    plugin runs on a shared clone at each commit, outside the project, which stays as it was."""
+    """Four commits of the main branch: the fixture, one that adds a document with a list of two plain items
+    (red, bypassed), one that gives the items handles (green, applied), and one whose territories match no
+    Markdown file (red, bypassed). The scan of the current plugin runs on a shared clone at each commit,
+    outside the project, which stays as it was."""
     consumer = H.fresh_consumer()
     consumer.write("docs/notes/list.md", "# List\n\n- first thing\n- second thing\n")
     consumer.commit()
     consumer.write("docs/notes/list.md", "# List\n\n- A1 first thing\n- A2 second thing\n")
+    consumer.commit()
+    consumer.write("constitution.yaml", dials_text(own(territories=["nowhere/*.md"])))
     consumer.commit()
     root = consumer.root
     before = subprocess.run(
@@ -3542,7 +3632,7 @@ def test_effect_escape() -> None:
     )
     names = sorted(p.name for p in root.iterdir())
     found = effect_lines(root, {})
-    assert "  W3 (pattern): 3 moment(s): 2 applied, 1 bypassed, 0 missed — B4 1" in found, found
+    assert "  W3 (pattern): 4 moment(s): 2 applied, 2 bypassed, 0 missed — B4 2" in found, found
     after = subprocess.run(
         ["git", "status", "--porcelain", "--ignored"], cwd=root, capture_output=True, text=True
     )

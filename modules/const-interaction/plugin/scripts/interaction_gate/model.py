@@ -32,6 +32,7 @@ class Key(StrEnum):
 
     D1 = "D1"  # a subcommand of the shell command matches an entry of the destructive dial
     L1 = "L1"  # a list of a covered document has an item that opens with no handle
+    L2 = "L2"  # the dial territories is set and matches no Markdown file git lists
 
 
 @dataclass(frozen=True, slots=True)
