@@ -116,13 +116,13 @@ No choice was needed. The module document of `const-decision-records` gave a rea
 
 <a id="r14"></a>**R14.** This record narrows R1 of [dec-0121-falling-grade-after-a-write-is-a-note](dec-0121-falling-grade-after-a-write-is-a-note.md#r1). By it, a grade above the ceiling that is below the last commit's is reported after a write as a note. Under R6 that note is only counted where the findings leave no room for it. The scan still reports the page. The rest of R1 stands, and that record is not touched.
 
-<a id="r15"></a>**R15.** This record changes the last clause of R7 of [dec-0119-pinned-tool-files-in-the-plugin-root](dec-0119-pinned-tool-files-in-the-plugin-root.md#r7). By it, the opening of the slot guidance names one section as its one text that never stood in the template. The rule of R1 to R3 is a second such text, and the opening names both. The rest of R7 stands, and that record is not touched.
+<a id="r15"></a>**R15.** This record changes the last sentence of R7 of [dec-0119-pinned-tool-files-in-the-plugin-root](dec-0119-pinned-tool-files-in-the-plugin-root.md#r7). By it, the opening of the slot guidance names one section as its one text that never stood in the template. The rule of R1 to R3 is a second such text, and the opening names both. The rest of R7 stands, and that record is not touched.
 
 ## Applied
 
 The commits before this record on its branch apply every item, so the record is born `inactive`. Each module does the check of R1, R2 and R5 itself, with no change to the shared package. Nine modules take a new version.
 
-<a id="r16"></a>**R16.** On update, a project meets these changes. A scan can turn red on a pattern list that matches no file, until the list is mended or the key is taken out. The scans can give new notes on policies with no document yet. The command that creates documents can refuse a kind it created before. After a write, a long page shows fewer notes and their count.
+<a id="r16"></a>**R16.** On update, a project meets these changes, among others. A scan can turn red on a pattern list that matches no file, until the list is mended or the key is taken out. The scans can give new notes on policies with no document yet. The command that creates documents can refuse a kind it created before. After a write, a long page shows fewer notes and their count.
 
 ## Carry list
 
@@ -136,7 +136,7 @@ The commits before this record on its branch apply every item, so the record is 
 8. R8 — [the profile check](../../scripts/check-profiles.py), its docstring; [the install guide](../../INSTALL.md#s6).
 9. R9 — [the messages of locations](../../modules/const-locations/MODULE.md#t6), row C5.e, and [its dials](../../modules/const-locations/MODULE.md#t7), row `templates`. The order of the refusals stands in [the creating code](../../modules/const-locations/plugin/scripts/locations_gate/creating.py).
 10. R10 — [the always-on content of decision-records](../../modules/const-decision-records/MODULE.md#t6), item 5 of the list and row Z1; [the printer](../../modules/const-decision-records/plugin/scripts/decision_records_gate/session.py).
-11. R11 — [the messages of decision-records](../../modules/const-decision-records/MODULE.md#t6), row Z1; [the messages of catalogs](../../modules/const-catalogs/MODULE.md#t6), row Z1; [the printer of catalogs](../../modules/const-catalogs/plugin/scripts/catalogs_gate/session.py).
+11. R11 — [the messages of decision-records](../../modules/const-decision-records/MODULE.md#t6), row Z1; [the messages of catalogs](../../modules/const-catalogs/MODULE.md#t6), row Z1. A key with no value is read as absent in [the dials of decision-records](../../modules/const-decision-records/plugin/scripts/decision_records_gate/dials.py) and in [those of catalogs](../../modules/const-catalogs/plugin/scripts/catalogs_gate/dials.py).
 12. R12 — [the hook row of the slot guidance](../../module-template/slot-guidance.md#s9). That it narrows R3 of dec-0042 is history only.
 13. R13 — history only: it names the part of R3 of dec-0120 that R8 changes.
 14. R14 — history only: it names the case of R1 of dec-0121 that R6 changes. The document of const-language states it in row N5, its invariant and limit 4.
