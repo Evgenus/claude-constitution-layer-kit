@@ -1449,14 +1449,15 @@ def session_root(
 
 
 ZERO_LINE = (
-    "const-catalogs: no document is examined — const-catalogs.catalogs is an empty list in constitution.yaml"
+    "const-catalogs: no document is examined — const-catalogs.catalogs is empty or absent in"
+    " constitution.yaml"
 )
 
 
 @acceptance_item(74, "session start: nothing when listed; the zero line when the dial is empty or absent")
 def test_session_start_zero_line() -> None:
-    """Nothing while a catalog is listed; the zero line typed by hand when the dial is an empty list
-    and when it is absent, of the size the module document states. While a catalog is listed, every git
+    """Nothing while a catalog is listed; the zero line typed by hand when the dial is an empty list,
+    null and absent, of the size the module document states. While a catalog is listed, every git
     call of the run carries the 3 s cap of limit 16 of kit-shared-gate-code section 4, read from a spy
     on `subprocess.run`."""
     # the printer is a hook: each of its git calls has the hook's budget, logged before the call is made
@@ -1469,11 +1470,14 @@ def test_session_start_zero_line() -> None:
     stated = int(match.group(1).replace(",", "")) if match else -1
     empty = SESSION.run_gate(session_json(session_root({NAMESPACE: {"catalogs": []}})))
     empty_ok = empty.code == 0 and empty.stdout == ZERO_LINE + "\n" and empty.stderr == ""
+    null = SESSION.run_gate(session_json(session_root({NAMESPACE: {"catalogs": None}})))
+    null_ok = null.code == 0 and null.stdout == ZERO_LINE + "\n"
     absent = SESSION.run_gate(session_json(session_root({NAMESPACE: {}})))
     absent_ok = absent.code == 0 and absent.stdout == ZERO_LINE + "\n"
     assert listed_ok, f"a listed catalog printed: {listed.stdout!r} {listed.stderr!r}"
     hook_budget(git_timeouts(log))
     assert empty_ok, f"an empty list got: {empty.stdout!r} {empty.stderr!r}"
+    assert null_ok, f"a null dial got: {null.stdout!r} {null.stderr!r}"
     assert absent_ok, f"an absent dial got: {absent.stdout!r} {absent.stderr!r}"
     assert stated == len(ZERO_LINE), f"the document states {stated} characters, the line has {len(ZERO_LINE)}"
 

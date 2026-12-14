@@ -218,7 +218,7 @@ def g1_skip_not_an_item(rel: str, catalogs: Sequence[Catalog]) -> str:
 
 
 def z1_empty() -> str:
-    return f"{_ns()}: no document is examined — {_ns()}.catalogs is an empty list in {_file()}"
+    return f"{_ns()}: no document is examined — {_ns()}.catalogs is empty or absent in {_file()}"
 
 
 def z1_no_dials(root: str) -> str:
