@@ -32,8 +32,8 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    the same ccusage.
 2. **Once per clone, a person runs the setup command.** It writes two hooks into the clone's git
    configuration. They are `hook.const-change-cost-commit` on `post-commit` and
-   `hook.const-change-cost-merge` on `post-merge`, which log every commit with the session that made
-   it:
+   `hook.const-change-cost-merge` on `post-merge`, which log each commit git runs them for, with the
+   session that made it:
    ```bash
    sh "<plugin root>/scripts/setup-commit-log.sh"
    ```

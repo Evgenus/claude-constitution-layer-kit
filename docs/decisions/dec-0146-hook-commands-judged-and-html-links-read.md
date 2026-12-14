@@ -17,7 +17,7 @@ A review of the modules in December 2026 found five places where a check or a te
 4. The command of module [`const-locations`](../requirements.md#const-locations) refused the territory `docs/notes` as "the single path". That pattern claims every file in the folder.
 5. Module [`const-referencing`](../requirements.md#const-referencing) checks a Markdown link that shows a document's id and opens another file. It read no text of a link written as `<a href>`. A right one with its id in backticks got a false red.
 
-Four points were put to the decider, one per message, with lettered options, pros and cons and one recommendation each. The second needed no choice.
+Five points were put to the decider, one per message, with lettered options, pros and cons and one recommendation each. The first item had two of them, and the second needed no choice.
 
 ## 1. Which hook command the check accepts
 
@@ -34,7 +34,18 @@ Both share one cost. Where a later release changes the program, each clone set u
 
 The session recommended C, since the full path is the likeliest hand edit that still works, and A tells the person to break it. The decider picked C in chat on 2026-12-14, with the words "C, also a full path".
 
-<a id="r1"></a>**R1.** A hook of the commit log stands when git acts on the setup's own command for it and on the hook's own event. The setup's own command is three words: `python3`, `-c` and the setup's program. The full path of a program that can be run may stand in place of `python3`. A text with a line break, or one whose quote is not closed, is not that command. Of several `command` values git acts on the last. Of the `event` values it acts on all, and an empty one clears those before it.
+The audit of this change raised a second choice: whether the check also reads git's `enabled` settings, which switch a hook off. Its two options have letters of their own.
+
+- **A. Name such a hook.** The check and the start hook name a hook that is switched off.
+  - **Pros:** the check then never calls a clone right whose hooks are switched off. A forgotten setting in a global file is found.
+  - **Cons:** it needs new code and new words after the fix was checked. A person who switched the log off on purpose is told at every session start.
+- **B. State the limit.** The module's document says that the check does not read these settings.
+  - **Pros:** it needs no code, and the report still names each commit that was not logged.
+  - **Cons:** the check says all is well while nothing is logged.
+
+The session recommended B, since the switch is git's own and is set on purpose. The decider picked it in chat on 2026-12-14, with the word "B".
+
+<a id="r1"></a>**R1.** A hook of the commit log stands when its `command` is the setup's own and its `event` is the hook's own. That git's `enabled` settings are not read is a limit the module states. The setup's own command is three words: `python3`, `-c` and the setup's program. The full path of a program that can be run may stand in place of `python3`. A text with a line break, or one whose quote is not closed, is not that command. Of several `command` values git acts on the last. Of the `event` values it acts on all, and an empty one clears those before it.
 
 <a id="r2"></a>**R2.** A hook is missing where its `command` or its `event` is set nowhere, and its other key is then not judged. A key that is set otherwise than R1 asks is named with the file of its last value, or as set in the environment. `--check` names it in a line of its own and still exits 0. The start hook names it in a line of its own at each session start.
 
@@ -111,13 +122,13 @@ The session recommended A, since each new red names a real fault in nearly every
 
 ## Applied
 
-The commits before this record on its branch apply every item, so the record is born `inactive`. The three modules take a new version each, and the shared package does not change.
+The commits of this record's branch apply every item, so the record is born `inactive`. The three modules take a new version each, and the shared package does not change.
 
 <a id="r13"></a>**R13.** On update, a project can meet two new messages, among others. The start line can name a hook command that a person edited by hand. The scan of references can turn red on an `<a href>` link that shows one document's id and opens another file.
 
 ## Carry list
 
-1. R1 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [the judging code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/setup.py), `is_own_command` and `judge_hooks`.
+1. R1 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [its limit 24](../../modules/const-change-cost/MODULE.md#t9); [the judging code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/setup.py), `is_own_command` and `judge_hooks`.
 2. R2 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [the messages of change-cost](../../modules/const-change-cost/MODULE.md#t6), rows J1 and J19; [the judging code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/setup.py), `judge_hooks`.
 3. R3 — [the skill of change-cost](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), section 1; [its rules](../../modules/const-change-cost/MODULE.md#t5), J-a; [its messages](../../modules/const-change-cost/MODULE.md#t6), row J19.
 4. R4 — [the messages of change-cost](../../modules/const-change-cost/MODULE.md#t6), row J18; [its skill](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), section 1.

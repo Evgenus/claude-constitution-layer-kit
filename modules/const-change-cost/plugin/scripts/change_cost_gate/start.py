@@ -163,8 +163,8 @@ def _event(text: str) -> dict[object, object]:
 
 
 def _start(argv: Sequence[str], output: Output) -> int:
-    """Logs this session's start, and names the hooks of the commit log while one is missing. The clock is
-    taken first, so that the start is the moment the hook ran."""
+    """Logs this session's start, and names each hook of the commit log that is missing and each key of one
+    that is set otherwise. The clock is taken first, so that the start is the moment the hook ran."""
     started = int(time.time() * 1000)
     if argv:
         raise ConfigurationFailure(
