@@ -409,6 +409,11 @@ def test_list_continuation_is_no_code() -> None:
     blocks("# F\n\n- item\n\n    continued: REQ-7\n", r1(line=12))
 
 
+# A dial's pattern of 93 characters that matches no file, and how a finding shows it: it only points, so it
+# is cut at 80 with the cut said, typed by hand.
+LONG_PATTERN = "nowhere/" + "p" * 80 + "/*.md"
+LONG_SHOWN = "'nowhere/" + "p" * 72 + "… [93 characters]'"
+
 # The last line of every red of the gate, typed by hand.
 SKILL_LINE = (
     "const-referencing: load the skill const-referencing:referencing before you fix this — it teaches the"
@@ -454,10 +459,13 @@ def _dead_homes() -> None:
     expect(scan_of(silent, own(lanes=[without, lane()])), 0, "2 lane(s)", "stdout", "no home, and []")
     beside = own(lanes=[lane("/plans.md", "/plan.md")])
     expect(scan_of(silent, beside), 0, "1 lane(s)", "stdout", "a live pattern beside a dead one")
-    # two lanes: the dead one is named, by its position
-    two = scan_of(silent, own(lanes=[lane("/plan.md"), lane("/Plan.md", pattern=r"\bS[0-9]+\b")]))
+    # two lanes: the dead one is named, by its position, a long pattern of it cut; a pattern's case counts
+    dead_lane = lane("/Plan.md", LONG_PATTERN, pattern=r"\bS[0-9]+\b")
+    two = scan_of(silent, own(lanes=[lane("/plan.md"), dead_lane]))
     reds = red_lines(two.stdout)
-    assert two.code == 2 and reds[0].startswith(at(2, "['/Plan.md']")) and len(reds) == 2, two.stdout
+    assert two.code == 2 and reds[0].startswith(at(2, f"['/Plan.md', {LONG_SHOWN}]")) and len(reds) == 2, (
+        two.stdout
+    )
     # the home document carries the form: the cause comes first, and with the home right the rest is gone
     alias = {"plan.md": "# Plan\n\nREQ-7 is defined here.\n"}
     cause = scan_of(alias, own(lanes=[lane("/plans.md")]))
@@ -1024,7 +1032,8 @@ def _dead_territories() -> None:
     loose = {"docs/loose/l.md": note(body("See [x](gone.md)."), "note-l")}
     ungoverned = scan_of(loose, own(territories=["docs/loose/**"], governed_only=True))
     expect(ungoverned, 0, "0 document(s) and 0 link(s) examined, 4 Markdown", "stdout", "governed_only")
-    expect(scan_of(loose, own(territories=["nowhere/**"], governed_only=True)), 2, "['nowhere/**']", "stdout")
+    unmatched = scan_of(loose, own(territories=[LONG_PATTERN], governed_only=True))
+    expect(unmatched, 2, R9_LINES.format(f"[{LONG_SHOWN}]"), "stdout", "a dead list under governed_only, cut")
     # what a hook answers on a write does not change: the skip, before and after
     broken_link = {SOURCE: source("See [x](gone.md).")}
     skip = "docs/notes/s.md is not covered (const-referencing.territories)"
@@ -1306,10 +1315,11 @@ def dead_mention_files() -> None:
         " 1 mention pattern(s) over 0 other file(s)\n" + SKILL_LINE
     )
     assert red.code == 2 and red.stdout == wanted and red.stderr == "", red
-    # a live entry beside it hides nothing: one finding, the dead one's position; the live one still reads
-    two = red_lines(scan_of(files, own(mentions=[entry("tools/**"), entry("src/**")])).stdout)
+    # a live entry beside it hides nothing: one finding, the dead one's position, its long pattern cut; the
+    # live one still reads
+    two = red_lines(scan_of(files, own(mentions=[entry("tools/**"), entry(LONG_PATTERN)])).stdout)
     gone = "RED: tools/check.sh:1: 'note-gone' names a document no covered document carries as its id"
-    assert len(two) == 3 and two[0].startswith(of(2)) and two[1] == gone, two
+    assert len(two) == 3 and two[0].startswith(f"{of(2)} [{LONG_SHOWN}] matches") and two[1] == gone, two
     # a link, a binary file and a Markdown file are read for no mention: a pattern that reaches one alone
     consumer = H.fresh_consumer()
     for rel, text in files.items():
