@@ -36,7 +36,7 @@ The session recommended C, since the full path is the likeliest hand edit that s
 
 <a id="r1"></a>**R1.** A hook of the commit log stands when git acts on the setup's own command for it and on the hook's own event. The setup's own command is three words: `python3`, `-c` and the setup's program. The full path of a program that can be run may stand in place of `python3`. A text with a line break, or one whose quote is not closed, is not that command. Of several `command` values git acts on the last. Of the `event` values it acts on all, and an empty one clears those before it.
 
-<a id="r2"></a>**R2.** A hook is missing where its `command` or its `event` is set nowhere. A key that is set otherwise than R1 asks is named with the file of its last value, or as set in the environment. `--check` names it in a line of its own and still exits 0. The start hook names it in a line of its own at each session start.
+<a id="r2"></a>**R2.** A hook is missing where its `command` or its `event` is set nowhere, and its other key is then not judged. A key that is set otherwise than R1 asks is named with the file of its last value, or as set in the environment. `--check` names it in a line of its own and still exits 0. The start hook names it in a line of its own at each session start.
 
 <a id="r3"></a>**R3.** The fix both lines lead to is the setup command, which replaces a command the person wrote. A session runs it only when the person asks. Where the check still names a key after that, the key is set in the place the line names. A session takes it out of there only at the person's word.
 
@@ -84,7 +84,7 @@ A project may write a territory as `docs/notes`, with no wildcard. The pattern a
 
 The session recommended C: beside A it leaves the session one small step, and it avoids rules that can guess wrong. The decider picked C in chat on 2026-12-14, with the words "C, reword".
 
-<a id="r8"></a>**R8.** A territory with no wildcard has no home, and the command refuses it with one message. The message says that nothing new is born there if it names one document. It says that no home follows from this form if it names a folder. Its fix is to create one document by hand at that path, once. For a kind with many documents, the fix is to write the folder as `<dir>/**`.
+<a id="r8"></a>**R8.** A territory of one path, with no wildcard and no slash at its end, has no home, and the command refuses it with one message. The message says that nothing new is born there if it names one document. It says that no home follows from this form if it names a folder. Its fix is to create one document by hand at that path, once. For a kind with many documents, the fix is to write the folder as `<dir>/**`.
 
 ## 5. A link written as `<a href>`
 
@@ -99,13 +99,13 @@ The question was whether the check of an id link, and the repair `move-document.
 
 The session recommended A, since each new red names a real fault in nearly every case and gives its repair. The decider picked A in chat on 2026-12-14, with the words "A, read the text".
 
-<a id="r9"></a>**R9.** A link written as `<a href>` is judged by its text, without the tags inside it. Where that text is a document's id and the link opens another file, the link is a finding. The repair `--ids` aims it at that document. The text is part of the link, so a bare form or an id in backticks inside it is no finding.
+<a id="r9"></a>**R9.** A link written as `<a href>`, its target in quotes, is judged by its text, without the tags inside it. Where that text is a document's id and the link opens another file, the link is a finding. The repair `--ids` aims it at that document. The text is part of the link, so a bare form or an id in backticks inside it is no finding.
 
-<a id="r10"></a>**R10.** The text runs to the first `</a>`, on a later line too. It is at most 1,000 characters long and holds no other `<a`. Where no such end is found, the link has an empty text and is not judged by it.
+<a id="r10"></a>**R10.** The text runs to the first `</a>`, on a later line too. It is at most 1,000 characters long, the tags inside it counted, and holds no other `<a`. Where no such end is found, the link has an empty text and is not judged by it.
 
 ## Earlier rulings changed in part
 
-<a id="r11"></a>**R11.** This record widens R2 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r2) in two parts. By it, the start hook names the two keys while either is missing. Under R2 of this record the hook also names a key set otherwise. By it, the command removes the two keys when asked. Under R4 the command also says what it left. The rest of that ruling stands.
+<a id="r11"></a>**R11.** This record widens R2 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r2) in two parts. By it, while either key is missing, the start hook names the missing keys and the setup command. Under R2 of this record the hook also names a key set otherwise. By it, the command removes the two keys when asked. Under R4 the command also says what it left. The rest of that ruling stands.
 
 <a id="r12"></a>**R12.** This record widens R10 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r10) in one part. By it, `--check` reports whether the two keys stand. Under R1 a hook stands only with the command and the event the setup gives it. The rest of that ruling stands.
 
@@ -118,12 +118,12 @@ The commits before this record on its branch apply every item, so the record is 
 ## Carry list
 
 1. R1 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [the judging code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/setup.py), `is_own_command` and `judge_hooks`.
-2. R2 — [the messages of change-cost](../../modules/const-change-cost/MODULE.md#t6), rows J1 and J19; [the judging code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/setup.py), `judge_hooks`.
+2. R2 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [the messages of change-cost](../../modules/const-change-cost/MODULE.md#t6), rows J1 and J19; [the judging code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/setup.py), `judge_hooks`.
 3. R3 — [the skill of change-cost](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), section 1; [its rules](../../modules/const-change-cost/MODULE.md#t5), J-a; [its messages](../../modules/const-change-cost/MODULE.md#t6), row J19.
 4. R4 — [the messages of change-cost](../../modules/const-change-cost/MODULE.md#t6), row J18; [its skill](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), section 1.
 5. R5, R6, R7 — [the skill of change-cost](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), section 3, step 3; [its rules](../../modules/const-change-cost/MODULE.md#t5), J-b.
 6. R8 — [the rules of locations](../../modules/const-locations/MODULE.md#t5), L-c; [its messages](../../modules/const-locations/MODULE.md#t6), row L5.6.
-7. R9 — [the module's reading of row A5.1](../../modules/const-referencing/MODULE.md#t3); [the repair](../../modules/const-referencing/plugin/scripts/referencing_gate/repair.py).
-8. R10 — [the reading of links](../../modules/const-referencing/plugin/scripts/referencing_gate/links.py), `_HREF` and the comment above it.
+7. R9 — [the module's reading of row A5.1](../../modules/const-referencing/MODULE.md#t3); [its limit 8](../../modules/const-referencing/MODULE.md#t9), on the quotes; [the repair](../../modules/const-referencing/plugin/scripts/referencing_gate/repair.py).
+8. R10 — [the module's reading of row A5.1](../../modules/const-referencing/MODULE.md#t3); [the reading of links](../../modules/const-referencing/plugin/scripts/referencing_gate/links.py), `_HREF` and the comment above it.
 9. R11, R12 — history only: they name the parts of two rulings of dec-0117 that R1, R2 and R4 change.
 10. R13 — history only: what an update brings, which R1, R2 and R9 state for every version from it on.

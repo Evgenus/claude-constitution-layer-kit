@@ -20,7 +20,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Three hooks and one skill come with it. At every session start, a hook appends the
    session's id, its start time, its source and its transcript's path to the start log. At each start
-   it also prints a line, below, while this clone logs no commit. A second `SessionStart` hook runs in
+   it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
    the same after each turn, for its own session only. The skill `share-costs` tells a session how to put the counts into a pull
    request and a merge commit. It tells the session to share them only when a person starts it. A person starts
@@ -41,7 +41,8 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    person's word. While either hook is missing, or set otherwise than the setup sets it, the start line
    names it at every session start. A commit made before the setup is never logged, so never counted.
    `--check` tells whether both hooks stand, and names each
-   key set otherwise with its file. It exits 0 either way. `--remove` takes both out of the clone's own file, names each other file that still sets one, and keeps the logs and the counts.
+   key set otherwise with its file. It exits 0 either way. `--remove` takes both out of the clone's own file, and keeps the logs and the counts. It names each
+   other file, or the environment, that still sets one.
 3. **The count** runs by itself, after each turn and at each start. A person can run it:
    ```bash
    sh "<plugin root>/scripts/count-costs.sh" --all

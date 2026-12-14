@@ -34,14 +34,15 @@ hooks stand are never logged, and never counted.
    ```
 
    The check prints whether both hooks stand. Where it still names a key after the setup, that key is
-   set in another place, which the line names. Tell the person; take the key out only at their word.
-   Never write the keys with `git config` by hand.
+   set in another place, which the line names. Tell the person. Where that place is a file,
+   `git config --file "<file>" --unset-all <key>` takes the key out; run it only at their word. Never
+   write a value with `git config` by hand.
 3. When the person says this clone should not log commits, leave it, and do not raise it again in the
    session. When no person watches the session, say it in the final reply; a missing person is not a
    yes.
 
-`setup-commit-log.sh --remove` takes the two hooks out of the clone's own file, and names each other file
-that still sets one. The logs and the counts stay. Run the command a note names only when the person asks.
+`setup-commit-log.sh --remove` takes the two hooks out of the clone's own file, and names each other file,
+or the environment, that still sets one. The logs and the counts stay. Run the command a note names only when the person asks.
 
 ## 2. Before a pull request is opened
 
@@ -80,7 +81,8 @@ When the person asks you to make the merge, or says yes to it:
    ```
 
    `<file>` holds the subject, an empty line and the other trailers. Each line is closed by a line end,
-   the last one too. Make `<file>` new for each try, outside the repository. After the merge, run
+   the last one too. The merge runs only when the report succeeds. Each try adds its lines to the end,
+   so make `<file>` new for each, outside the repository. After the merge, run
    `git log -1 --format='%(trailers:only)'`: it must print every trailer, each whole and on its own
    line. If not, amend the merge before any push, with `HEAD^1..HEAD^2` as the report's range.
 

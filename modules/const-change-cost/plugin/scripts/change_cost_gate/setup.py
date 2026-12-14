@@ -45,7 +45,8 @@ _MERGE_ONLY = (
 
 
 def program(event: str) -> str:
-    """The Python program of one hook: the whole of it, on one line."""
+    """The Python program of one hook: the whole of it, on one line. A change of it makes the check name every
+    clone set up before the change, until the setup runs there again."""
     head = f"{_CLOCK};{_IMPORTS};{_ASK};"
     append = _APPEND % event
     return f"{head}{_MERGE_ONLY}{append}" if event == "merge" else f"{head}{append}"
