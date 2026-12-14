@@ -105,10 +105,14 @@ def scan_mode(output: Output, start: Path) -> int:
             raise ConfigurationFailure(shared.c12_unreadable(rel))
         texts[rel] = text
     verdict = examine(texts, dials, allowed, vale.Waits(lambda: vale.VERSION_SECONDS, lambda: None))
+    # The key and not the parsed value: an absent key and a written "*.md" parse alike, and only the
+    # written one is a claim that can be wrong.
+    dead = "territories" in target.dials.own and not covered
+    findings = [*([messages.l7_no_file(dials.territories)] if dead else []), *verdict.findings]
     tail = messages.f9_tail(
         len(covered), dials.grade_ceiling, dials.sentence_words, len(dials.departures), len(paths)
     )
-    return pipeline.report_scan(output, verdict.findings, [*notes, *verdict.notes], tail)
+    return pipeline.report_scan(output, findings, [*notes, *verdict.notes], tail)
 
 
 def _allowed(matcher: Matcher, dials: LanguageDials, rels: Sequence[str]) -> dict[str, set[Rule]]:

@@ -74,6 +74,7 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    know or carries an empty or multi-line reason. The message names the key and the fix; a
    misspelt dial is never a setting ignored in silence. A departure
    whose paths match no covered document is reported as a note on every scan until it is removed.
+   The scan is red where `territories` is set and matches no Markdown file git lists.
 3. **Adoption onto a repository with many findings:** set `severity: warn` while the documents
    written before the module are fixed. A finding then reaches the session as context, and the
    write goes through. `block` is the default. Set `grade_ceiling` and `sentence_words` to what

@@ -63,6 +63,11 @@ The check runs after every write of a covered document and in its scan, `check-l
 - **A Vale comment in the document**: remove it. Nothing in a document switches a rule off;
   the check blanks the comment before it reads, and reports it.
 
+The scan may also report that `const-language.territories` in `constitution.yaml` matches no
+Markdown file. Then correct the patterns, or remove the key. Where the patterns are right and the
+first document is still to come, the red ends once git lists it. Never write a document only to
+meet the finding.
+
 A phrase the project keeps on purpose — a term of art the plain word would change — is named
 in `const-language.exceptions` of `constitution.yaml`, one line per phrase. The check then stops
 reporting it everywhere. `const-language.forbidden` takes a phrase of the project's own to forbid.

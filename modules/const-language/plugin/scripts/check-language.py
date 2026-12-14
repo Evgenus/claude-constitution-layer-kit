@@ -24,9 +24,10 @@ Reads:    from the event: hook_event_name, tool_name, tool_input.file_path, .con
           From git, in the hook alone: the written document as the last commit holds it, where it
           holds one, by `git cat-file blob HEAD:<path>`, for its grade alone.
           No policy is read; no envelope is judged. The vale binary on PATH, 3.23.0 or newer, is required.
-Exit:     0 green, or nothing to examine (the count line says which);
+Exit:     0 green, or nothing to examine and no finding (the count line says which);
           2 finding — a document is over the ceiling or the limit, holds a construction the rules
             name at level error, or a Vale comment outside a fence or a code span;
+            in the scan, a finding too where territories is set and matches no Markdown file git lists;
           1 configuration failure — the checker could not run: a missing or old vale among them.
           Never a silent pass.
 Output:   stdout for green and notes — after a write with notes, one JSON object and nothing
