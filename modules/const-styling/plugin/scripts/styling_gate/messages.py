@@ -3,18 +3,20 @@ with typed parameters; the texts every gate shares live in the shared package's 
 
 Error messages are a teaching surface: a finding states what failed, why the rule exists (one
 clause), and the exact fix; a configuration failure is one self-sufficient line. Every function
-name starts with the stable key of its text (y1_ to y12_, n2_, f9_, c5_, c12_), so a text can be
+name starts with the stable key of its text (y1_ to y14_, n2_, f9_, c5_, c12_), so a text can be
 cited, reviewed and asserted by key. A reader must be able to act on a message without holding
 any other document: no text here cites one.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from constitution_layer_kit import identity
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
-from .model import KEY_OF, Departure, Hit, Signature
+from .model import KEY_OF, Departure, Hit, Key, Signature
 
 
 def _ns() -> str:
@@ -32,8 +34,9 @@ AMENDED = (
 
 
 def _allow(signature: Signature, what: str, *, default: bool = False) -> str:
-    """The second half of every fix: how a departure is declared, with the reason it needs. For a
-    signature that holds a shipped default, it adds how a project that changed the default says so."""
+    """The second half of every fix but Y13's and Y14's: how a departure is declared, with the reason it
+    needs. For a signature that holds a shipped default, it adds how a project that changed the default
+    says so."""
     return (
         f"or declare the departure with its reason: add to {_ns()}.departures in {_file()} an entry"
         f" {{paths: [<the file, or a pattern of the documents that depart>], allow: [{signature.value}],"
@@ -200,6 +203,30 @@ _BY_SIGNATURE = {
 }
 
 
+# ---------------------------------------------------------------- the findings on the dials file
+
+
+def y13_territories(territories: Sequence[str]) -> Finding:
+    return Finding(
+        Key.Y13,
+        f"{_file()}: {_ns()}.territories {patterns(territories)} matches no Markdown file git lists",
+        "a scan that examines no document finds nothing, and its green would read as a checked tree",
+        "correct the patterns, whose case counts, or remove the key to cover every Markdown file; where the"
+        " first document is still to come, the red ends once git lists it",
+    )
+
+
+def y14_guides(guides: Sequence[str]) -> Finding:
+    return Finding(
+        Key.Y14,
+        f"{_file()}: {_ns()}.guides {patterns(guides)} matches no file git lists",
+        "the style skill finds the guide through this key; with none found, it follows the shipped text and"
+        " may write a second guide",
+        "correct the patterns, whose case counts, or remove the key so that the skill looks for the guide;"
+        " where the guide is still to come, the red ends once git lists it",
+    )
+
+
 # ---------------------------------------------------------------- notes and count
 
 
@@ -236,7 +263,7 @@ def c5_guides() -> Broken:
     return _c5(
         f"{_ns()}.guides must be a list of path patterns",
         'write the patterns of the style guides, one per line under "- ", or leave the key out; the'
-        " scan reads nothing from them — the skill does",
+        " scan checks that they match a file git lists, and the skill reads the guides",
     )
 
 

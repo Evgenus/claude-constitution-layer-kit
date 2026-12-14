@@ -20,10 +20,13 @@ exception is on record. It is judgment from start to finish, except the scan nam
 
 The style guides are the documents the project names in `const-styling.guides` of
 `constitution.yaml`, path patterns over the repository. Where the key is absent, look for a
-document titled "Style guide" in the project's documentation folder. Read the guide whole once
-per session. It is short, one numbered entry per default, each defined by its examples. The
-guide is the one statement of the defaults. This page restates none of them. Step 4 names the
-scan's traces, which are the mechanical halves of some, not the defaults.
+document titled "Style guide" in the project's documentation folder. Where the key is set and
+matches no file git lists, look for that document first, and write no second guide. Where it
+stands at another path, correct the key. Where the project has no guide yet, the key names where
+the first one goes. Read the guide whole once per session. It is short, one numbered entry per
+default, each defined by its examples. The guide is the one statement of the defaults. This page
+restates none of them. Step 4 names the scan's traces, which are the mechanical halves of some,
+not the defaults.
 
 Where the repository has no style guide, the shipped text, `style-guide.md` beside this file,
 applies meanwhile. Create the project's own from it, unless the project has decided to keep none.
@@ -84,9 +87,12 @@ block, a formula, a callout, a heading of level four or deeper, a skipped headin
 second title. Then come a fence without a language, a bullet marker other than a dash, an ordered
 item out of sequence and emphasis by underscores. The last are a table row with the wrong number
 of cells and an empty table cell. Each finding names the file and line, why the default exists
-and the fix. The fix is to follow the default, or to declare the departure as step 3 says.
-Everything else in the guide is judgment, and the scan does not claim it. That is whether prose
-was due, a drawing trivial, or a key column first.
+and the fix. The fix is to follow the default, or to declare the departure as step 3 says. Two
+findings name a dial and no document: `territories` matches no Markdown file git lists, or
+`guides` no file git lists. Correct the patterns in `constitution.yaml`, or remove the key. Where
+the patterns are right and the first document or the guide is still to come, the red ends once git
+lists it. Everything else in the guide is judgment, and the scan does not claim it. That is
+whether prose was due, a drawing trivial, or a key column first.
 
 ## 5. Add a default
 
