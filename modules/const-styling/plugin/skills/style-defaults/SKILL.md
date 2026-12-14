@@ -6,7 +6,7 @@ description: >
   it applies the project's style defaults to that choice and declares a departure from a default
   in the dials file with its reason instead of marking the document. Load it also when writing or
   editing a template, when the style scan reports a signature, and when a repository has no style
-  guide yet. Advisory: it shapes the choice; the scan checks only the twelve traces it knows.
+  guide yet. Advisory: it shapes the choice; the scan checks the twelve traces it knows.
 ---
 
 # Style defaults

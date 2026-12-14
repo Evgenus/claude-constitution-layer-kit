@@ -23,7 +23,7 @@ Four points were put to the decider, one per message, with lettered options, pro
 
 ## 1. A pattern list that matches no file
 
-The question was what the kit does when a file pattern of the dials file matches no file. The kit's template ruled that a zero count is "never a failure and never a silent green". An empty match is often right: a policy may stand before its first document. In one of two repositories read that day, three policy territories matched nothing, and all three were right. So an option that refuses every case was not put.
+The question was what the kit does when a file pattern of the dials file matches no file. The kit's template ruled that a zero count is "never a failure and never a silent green". An empty match is often right: a policy may stand before its first document. In one of two repositories read for the choice, three policy territories matched nothing, and all three were right. So an option that refuses every case was not put.
 
 - **A. A note in the scan.** The scan stays green and prints one line that names the setting.
   - **Pros:** it names every case; it fits the template's rule on zero; it has the form of the kit's notes on stale exceptions.
@@ -44,11 +44,11 @@ The session recommended A, since it breaks no rule and does not stop a project w
 
 <a id="r2"></a>**R2.** The same holds for three other keys, each over the files it is read over. A lane's `home` is matched against every Markdown file git lists, covered by `territories` or not. A mention's `files` is matched against the files the scan reads for mentions. The dial `guides` of module [`const-styling`](../requirements.md#const-styling) is matched against every file git lists, Markdown or not.
 
-<a id="r3"></a>**R3.** An absent key and an empty list never give the finding. The rule is of the whole list: one pattern that matches keeps the scan silent, and a dead pattern beside it goes unnamed. A project that sets such a key before the first file it can match exists has a red scan until git lists one.
+<a id="r3"></a>**R3.** An absent key and an empty list never give the finding. The rule is of the whole list: one pattern that matches keeps the scan silent, and one beside it that matches nothing goes unnamed. A project that sets such a key before the first file it can match exists has a red scan until git lists one.
 
 <a id="r4"></a>**R4.** The template states the rule for every module of the kit. A zero count is a finding only where a pattern list matches nothing, as R1 to R3 say. It binds `territories`, and each other key that a module's document names for it in its section 7. A dial that no document names for it stays as it was. The paths of a ceiling, of a departure and of a coverage pair are such.
 
-<a id="r5"></a>**R5.** A policy may have a territory that matches none of the Markdown files scanned. It then gets one note in the scan of module [`const-meta-types`](../requirements.md#const-meta-types). A record policy in that state gets one in the scan of module [`const-decision-records`](../requirements.md#const-decision-records). The exit code does not change, and no hook prints the note. Its words are true where the first document is still to come, and where a document names the policy by the envelope key `policy`. An empty or absent territory earns no such note. Neither does a namespace with no policy behind it, nor the root policy.
+<a id="r5"></a>**R5.** A policy may have a territory that matches none of the Markdown files scanned. It then gets one note in the scan of module [`const-meta-types`](../requirements.md#const-meta-types). A record policy in that state gets one in the scan of module [`const-decision-records`](../requirements.md#const-decision-records). The exit code does not change, and no hook prints the note. Its words are true where the first document is still to come, and where a document names the policy by the envelope key `policy`. An empty or absent territory earns no such note. Neither does a namespace with no policy behind it.
 
 ## 2. Where the notes of a write are cut
 
@@ -61,11 +61,11 @@ A hook prints findings, which are to be mended, and notes, which are to be known
   - **Pros:** it mends the one module that meets this at its defaults; it needs no release; the function can move to the shared package later.
   - **Cons:** the two other modules keep the gap in a broken project; if a second module needs the cut, the release is paid for then.
 
-The session recommended B. The decider picked B in chat on 2026-12-14, with the words "B, language only".
+The session recommended B, since it mends the one module that meets this at its defaults and needs no release. The decider picked B in chat on 2026-12-14, with the words "B, language only".
 
 <a id="r6"></a>**R6.** After a write, the findings and the notes that module [`const-language`](../requirements.md#const-language) shows share one budget of 8,000 characters. The findings are cut first, and the first is always shown. The notes take what is left, in their order. Where a note is left out, one line says how many are not shown, and that the scan reports them all. The scan is never cut.
 
-<a id="r7"></a>**R7.** No other module cuts its notes. The cut moves into the shared package when a second module needs it.
+<a id="r7"></a>**R7.** No other module cuts its notes.
 
 ## 3. The profile check and the note of R5
 
@@ -78,13 +78,13 @@ A profile is a dials file written ahead, from which a project copies its lines. 
   - **Pros:** the rule "no note" stands; the check holds no words of the note; two policies that claim one folder turn it red.
   - **Cons:** more code, and the check must work out a folder from each pattern. The scans no longer run on a repository whose policies have no document yet.
 
-The session recommended A. The decider picked A in chat on 2026-12-14, with the words "A, let it pass".
+The session recommended A, since the scans then still run on a repository whose policies have no document yet. The decider picked A in chat on 2026-12-14, with the words "A, let it pass".
 
 <a id="r8"></a>**R8.** The profile check lets one note pass: the one of R5, known by the words "matches none of the Markdown files scanned". It stays red on every other note.
 
 ## 4. A template entry that names no policy
 
-The command of module [`const-locations`](../requirements.md#const-locations) creates a document from the template that its kind names in `templates`. An entry there may name a policy that does not exist, by a slip or because the policy comes later. The module has no scan, so only a run of the command can say it. Two earlier rulings chose a note for such an id under other keys. One is section 3 of [dec-0019-meta-types-module-rulings](dec-0019-meta-types-module-rulings.md). The other is the ruling of [dec-0024-decision-records-module-rulings](dec-0024-decision-records-module-rulings.md). A third chose a stop in a like case, R3 of [dec-0036-task-close-module-rulings](dec-0036-task-close-module-rulings.md#r3).
+The command of module [`const-locations`](../requirements.md#const-locations) creates a document from the template that its kind names in `templates`. An entry there may name a policy that does not exist, by a slip or because the policy comes later. The module has no scan, so only a run of the command can say it. Two earlier rulings chose a note for such an id under other keys. One is section 3 of [dec-0019-meta-types-module-rulings](dec-0019-meta-types-module-rulings.md). The other is the ruling of section 1 of [dec-0024-decision-records-module-rulings](dec-0024-decision-records-module-rulings.md). One like case is a stop. The option that R3 of [dec-0036-task-close-module-rulings](dec-0036-task-close-module-rulings.md#r3) chose makes a missing document of a coverage pair a configuration failure.
 
 - **A. Print a note and go on.**
   - **Pros:** the run that leaves the template out says why; an entry may be written before its policy; no other kind is stopped.
@@ -116,11 +116,13 @@ No choice was needed. The module document of `const-decision-records` gave a rea
 
 <a id="r14"></a>**R14.** This record narrows R1 of [dec-0121-falling-grade-after-a-write-is-a-note](dec-0121-falling-grade-after-a-write-is-a-note.md#r1). By it, a grade above the ceiling that is below the last commit's is reported after a write as a note. Under R6 that note is only counted where the findings leave no room for it. The scan still reports the page. The rest of R1 stands, and that record is not touched.
 
+<a id="r15"></a>**R15.** This record changes the last clause of R7 of [dec-0119-pinned-tool-files-in-the-plugin-root](dec-0119-pinned-tool-files-in-the-plugin-root.md#r7). By it, the opening of the slot guidance names one section as its one text that never stood in the template. The rule of R1 to R3 is a second such text, and the opening names both. The rest of R7 stands, and that record is not touched.
+
 ## Applied
 
 The commits before this record on its branch apply every item, so the record is born `inactive`. Each module does the check of R1, R2 and R5 itself, with no change to the shared package. Nine modules take a new version.
 
-<a id="r15"></a>**R15.** On update, a project meets these changes. A scan can turn red on a pattern list that matches no file, until the list is mended or the key is taken out. The scans can give new notes on policies with no document yet. The command that creates documents can refuse a kind it created before. After a write, a long page shows fewer notes and their count.
+<a id="r16"></a>**R16.** On update, a project meets these changes. A scan can turn red on a pattern list that matches no file, until the list is mended or the key is taken out. The scans can give new notes on policies with no document yet. The command that creates documents can refuse a kind it created before. After a write, a long page shows fewer notes and their count.
 
 ## Carry list
 
@@ -132,10 +134,11 @@ The commits before this record on its branch apply every item, so the record is 
 6. R6 — [the messages of language](../../modules/const-language/MODULE.md#t6), row N5 and the hook row; [its limits](../../modules/const-language/MODULE.md#t9), limit 4.
 7. R7 — [the shared limits](../../shared/GATE.md#g4), limit 14.
 8. R8 — [the profile check](../../scripts/check-profiles.py), its docstring; [the install guide](../../INSTALL.md#s6).
-9. R9 — [the messages of locations](../../modules/const-locations/MODULE.md#t6), row C5.e, and [its dials](../../modules/const-locations/MODULE.md#t7), row `templates`.
-10. R10 — [the always-on content of decision-records](../../modules/const-decision-records/MODULE.md#t6), item 5 of the list and row Z1.
-11. R11 — [the messages of decision-records](../../modules/const-decision-records/MODULE.md#t6), row Z1; [the messages of catalogs](../../modules/const-catalogs/MODULE.md#t6), row Z1.
-12. R12 — history only: it names the part of R3 of dec-0042 that this record narrows. The hook row of the slot guidance states what stands.
+9. R9 — [the messages of locations](../../modules/const-locations/MODULE.md#t6), row C5.e, and [its dials](../../modules/const-locations/MODULE.md#t7), row `templates`. The order of the refusals stands in [the creating code](../../modules/const-locations/plugin/scripts/locations_gate/creating.py).
+10. R10 — [the always-on content of decision-records](../../modules/const-decision-records/MODULE.md#t6), item 5 of the list and row Z1; [the printer](../../modules/const-decision-records/plugin/scripts/decision_records_gate/session.py).
+11. R11 — [the messages of decision-records](../../modules/const-decision-records/MODULE.md#t6), row Z1; [the messages of catalogs](../../modules/const-catalogs/MODULE.md#t6), row Z1; [the printer of catalogs](../../modules/const-catalogs/plugin/scripts/catalogs_gate/session.py).
+12. R12 — [the hook row of the slot guidance](../../module-template/slot-guidance.md#s9). That it narrows R3 of dec-0042 is history only.
 13. R13 — history only: it names the part of R3 of dec-0120 that R8 changes.
-14. R14 — history only: it names the case of R1 of dec-0121 that R6 changes. The module document states it in row N4, its invariant and limit 4.
-15. R15 — history only: what an update brings, which R1 to R11 state for every version from it on.
+14. R14 — history only: it names the case of R1 of dec-0121 that R6 changes. The document of const-language states it in row N5, its invariant and limit 4.
+15. R15 — [the opening of the slot guidance](../../module-template/slot-guidance.md). That it changes R7 of dec-0119 is history only.
+16. R16 — history only: what an update brings, which R1 to R11 state for every version from it on.

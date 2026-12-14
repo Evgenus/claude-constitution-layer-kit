@@ -149,7 +149,7 @@ Namespace `const-locations`. No `severity`: this module blocks nothing. The key 
 
 | dial | default | read by | meaning |
 |---|---|---|---|
-| `templates` | absent | the generator, through its `dials` part, in every run | the kinds that have a template: a list of `{policy: <policy id>, template: <repository-relative path>}`. A kind with no entry is created with the envelope alone. A policy listed twice is a configuration failure. An entry whose policy does not exist is refused (C5.e) when the kind being created has no entry of its own. A path is read as limit 15 of [kit-shared-gate-code §4](../../shared/GATE.md#g4) says |
+| `templates` | absent | the generator, through its `dials` part, in every run | the kinds that have a template: a list of `{policy: <policy id>, template: <repository-relative path>}`. A kind with no entry is created with the envelope alone. A policy listed twice is a configuration failure. An entry whose policy does not exist is refused (C5.e) when the kind being created has no entry of its own. A dry run is refused alike, and a kind that is no policy is L5.5 first. A path is read as limit 15 of [kit-shared-gate-code §4](../../shared/GATE.md#g4) says |
 | `log_dir` | absent | the shared output log, in every run of the generator | a repository-relative, git-ignored directory for the output log; absent: the platform's per-plugin data directory, else nowhere |
 
 <a id="t8"></a>
