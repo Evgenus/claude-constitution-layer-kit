@@ -36,6 +36,9 @@ Output:   stdout for green and notes — after a write with notes, one JSON obje
           is also appended, as one record, to the output log — under log_dir when set, else under
           the directory the platform names in the environment variable CLAUDE_PLUGIN_DATA, else
           nowhere.
+          The scan prints every finding and note. A hook run shows the findings that fit in 8,000
+          characters, the first always, and the notes that fit in what those leave; one line counts
+          the notes left out.
 
 This file stays parseable by any Python 3 so that an interpreter below the floor gets the
 teaching message rather than a syntax error. It states the release of the Python package

@@ -52,17 +52,31 @@ def hook_mode(output: Output, stdin: TextIO) -> int:
     verdict = examine(
         {rel: target.text}, dials, allowed, _hook_waits(), lambda path: _committed(target.root, path)
     )
-    if not verdict.findings:
-        return pipeline.green_hook(output, messages.g1_covered(), verdict.notes, target.event_name)
     shown = pipeline.within_the_cap(verdict.findings)
+    notes = _notes_that_fit(verdict.notes, shown)
+    if not verdict.findings:
+        return pipeline.green_hook(output, messages.g1_covered(), notes, target.event_name)
     count = (
         messages.f9_cut(len(verdict.findings), len(shown), rel)
         if len(shown) < len(verdict.findings)
         else None
     )
-    return pipeline.report_hook(
-        output, shown, verdict.notes, rel, target.dials.severity, target.event_name, count
-    )
+    return pipeline.report_hook(output, shown, notes, rel, target.dials.severity, target.event_name, count)
+
+
+def _notes_that_fit(notes: Sequence[str], shown: Sequence[Finding]) -> list[str]:
+    """The first notes that fit in what the shown findings leave of SHOWN_CHARACTERS, each counted with its
+    line break, then one line that counts the rest where any is left out. The findings are cut first, so
+    that a note never takes the place of a finding; the note on a falling grade is cut as any other."""
+    left = pipeline.SHOWN_CHARACTERS - sum(len(finding.render()) + 1 for finding in shown)
+    fit: list[str] = []
+    for note in notes:
+        left -= len(note) + 1
+        if left < 0:
+            break
+        fit.append(note)
+    hidden = len(notes) - len(fit)
+    return [*fit, messages.n5_more_notes(hidden)] if hidden else fit
 
 
 def _hook_waits() -> vale.Waits:

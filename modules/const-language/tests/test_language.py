@@ -60,8 +60,8 @@ from constitution_layer_kit.testing.items import (
     tr_turn,
 )
 from language_gate import dials as own_dials
-from language_gate import effect_rules, messages, rules, start, vale
-from language_gate.model import Departure, Hit, Prepared, Rule
+from language_gate import effect_rules, messages, modes, rules, start, vale
+from language_gate.model import Departure, Hit, Key, Prepared, Rule
 from language_gate.prepare import prepare
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
@@ -2504,6 +2504,112 @@ def test_t35() -> None:
     before, root = gate_on(Write(DOC, SIMPLER_RED), claim(dead), files=doc)
     for when, hooked in (("before", before), ("after", after_write(root, DOC))):
         assert (hooked.code, hooked.stdout, hooked.stderr) == (0, skip, ""), f"{when} the write: {hooked}"
+
+
+@item(
+    36,
+    "red→green: after a write the notes take what the findings leave of 8,000 characters, and N5 counts the"
+    " rest; the scan gives them all",
+)
+def test_t36() -> None:
+    """The notes of a write under the cap the findings have. A passive sentence is one note and a `prior to`
+    one finding. 120 passive lines, green: the notes that fit, N5 typed whole, the green line. The same with
+    one finding, at `block` and at `warn`: the notes that fit beside it, N5, the finding, the count line and
+    F10, in that order, the warn note last at `warn`. The same with 60 findings at `warn`: the findings that
+    fit are those of a document with no note, and the notes that fit take the rest. Each whole text is under
+    10,000 characters. One passive line gives no N5. The scan prints every note and no N5. A falling grade is
+    the note N4 beside one finding. Beside 30 it is dropped, and N5 counts it. In process: a note of 8,000
+    characters with its line break fits and one of 8,001 does not; the first note that does not fit ends the
+    list; and a first finding of 9,000 characters leaves no note, N5 counting them all."""
+
+    def passive(line: int) -> str:
+        return (
+            f"note: {DOC}:{line}: passive voice — 'was walked' — reported, not red, while"
+            " const-language.levels.passive is warning"
+        )
+
+    def more(hidden: int) -> str:
+        return f"note: {hidden} more note(s) not shown — the scan reports them all"
+
+    def finding(line: int) -> str:
+        return messages.l4_simpler(DOC, line, "prior to", "before").render()
+
+    def fit_of(texts: Sequence[str], room: int) -> list[str]:
+        fit: list[str] = []
+        for text in texts:
+            room -= len(text) + 1
+            if room < 0:
+                break
+            fit.append(text)
+        return fit
+
+    def document(findings: int) -> str:
+        lines = ["The dog was walked by Ann."] * 120 + [""] + ["Do it prior to noon."] * findings
+        return "# T\n\n" + "\n".join(lines) + "\n"
+
+    notes = [passive(line) for line in range(3, 3 + 120)]
+    one, sixty = [finding(124)], [finding(line) for line in range(124, 184)]
+    count = f"RED: 1 finding(s) — 1 document examined ({DOC})"
+    warn = own(severity="warn")
+    shown = fit_of(sixty, 8000)
+    cut = f"RED: 60 finding(s), the first {len(shown)} shown — the scan lists them all — 1 document examined ({DOC})"  # noqa: E501 — a golden line is typed whole
+    alone, beside = fit_of(notes, 8000), fit_of(notes, 8000 - len(one[0]) - 1)
+    rest = fit_of(notes, 8000 - sum(len(found) + 1 for found in shown))
+    assert 0 < len(rest) < len(beside) < len(alone) < 120 and 0 < len(shown) < 60, "the cases cut"
+    green, root = gate_on(Write(DOC, document(0)), files={DOC: document(0)})
+    block, _ = gate_on(Write(DOC, document(1)))
+    under_warn, _ = gate_on(Write(DOC, document(1)), warn)
+    full, _ = gate_on(Write(DOC, document(60)), warn)
+    cases: list[tuple[str, Result, int, str, list[str]]] = [
+        ("green", context(green), 0, "stdout", [*alone, more(120 - len(alone)), green_hook()]),
+        ("block", block, 2, "stderr", [*beside, more(120 - len(beside)), *one, count, F10]),
+        (
+            "warn",
+            context(under_warn),
+            0,
+            "stdout",
+            [*beside, more(120 - len(beside)), *one, count, F10, shared.w1_warn_note()],
+        ),
+        (
+            "findings past the cap",
+            context(full),
+            0,
+            "stdout",
+            [*rest, more(120 - len(rest)), *shown, cut, F10, shared.w1_warn_note()],
+        ),
+    ]
+    wrong = []
+    for name, result, code, stream, want in cases:
+        said = (result.stdout if stream == "stdout" else result.stderr).rstrip("\n")
+        if result.code != code or said != "\n".join(want) or len(said) >= 10_000:
+            notes_shown = sum(line.startswith("note: ") for line in said.split("\n"))
+            wrong.append(f"{name}: exit {result.code}, {len(said)} characters, {notes_shown} note lines")
+    assert not wrong, "\n".join(wrong)
+    single, _ = gate_on(Write(DOC, "# T\n\nThe dog was walked by Ann.\n"))
+    assert context(single).stdout == f"{passive(3)}\n{green_hook()}", f"one note, no N5: {single.stdout}"
+    scanned = H.run_gate("", args=["--scan", str(root)])
+    assert (scanned.code, scanned.stdout.splitlines()) == (0, [*notes, green_scan(4)]), (
+        f"the scan is uncut: exit {scanned.code}, {len(scanned.stdout.splitlines())} lines"
+    )
+    falling = messages.n4_falling(DOC, GRADE_LOWER_VALUE, 10.0, GRADE_RED_VALUE)
+    for findings, hidden in ((1, 0), (30, 1)):
+        # the phrases stand in table cells, which the grade leaves out
+        table = "\n| a |\n|---|\n" + "| prior to |\n" * findings
+        result = write_over({DOC: GRADE_RED + table}, Write(DOC, GRADE_LOWER + table))
+        said_notes = [line for line in result.stderr.splitlines() if line.startswith("note: ")]
+        assert result.code == 2 and said_notes == ([more(hidden)] if hidden else [falling]), (
+            f"a falling grade beside {findings} finding(s): exit {result.code}, {said_notes}"
+        )
+    fits, over = "n" * 7999, "n" * 8000  # with its line break, 8,000 characters and 8,001
+    in_process: list[tuple[str, list[str], list[Finding], list[str]]] = [
+        ("8,000 characters", [fits], [], [fits]),
+        ("8,001 characters", [over], [], [more(1)]),
+        ("a short note after a long one", ["a", over, "b"], [], ["a", more(2)]),
+        ("a first finding of 9,000", ["a", "b"], [Finding(Key.L4, "f" * 9000, "w", "x")], [more(2)]),
+    ]
+    for name, given, found, want in in_process:
+        got = modes._notes_that_fit(given, found)  # noqa: SLF001 — the cut alone, at its edges
+        assert got == want, f"{name}: {[text[:60] for text in got]}"
 
 
 # ---------------------------------------------------------------- the list

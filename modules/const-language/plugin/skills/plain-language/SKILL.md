@@ -52,10 +52,11 @@ The check runs after every write of a covered document and in its scan, `check-l
 - **Over the grade ceiling**, reported at line 1: shorten the long sentences first, then the
   long words. The check prints the grade after the next write. A long document may come down
   one edit at a time. While a write leaves it below its grade in the last commit, the check
-  after the write reports a note with both grades. The grade is then not red. The scan stays red
-  until the document is at or under the ceiling, so bring it there before the change is merged. A
-  new document has no committed grade. It stays red after each write until it is committed, or is
-  at or under the ceiling.
+  after the write reports a note with both grades. The grade is then not red. Where the
+  findings leave no room for that note, one line only counts it. The scan stays red until the
+  document is at or under the ceiling, so bring it there before the change is merged. A new
+  document has no committed grade. It stays red after each write until it is committed, or is at
+  or under the ceiling.
 - **A sentence over the limit**: split it where the finding's echo shows it starts.
 - **A construction plain language avoids**: say it in plain words, or drop it.
 - **A word with a plain replacement**: write the plain word the finding names.
