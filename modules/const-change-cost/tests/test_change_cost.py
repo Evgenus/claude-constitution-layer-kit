@@ -1860,8 +1860,7 @@ def test_setup(tmp_path: Path, clone: Clone, monkeypatch: pytest.MonkeyPatch) ->
         [f"CHECK: git's configuration lacks {HOOK_MERGE} — setup-commit-log.sh writes them"],
     )
     setup_run(clone)
-    # a hook with its event and no command, or an empty command, does not stand; a command of bytes that are
-    # no UTF-8 does
+    # a hook with its event and no command, or an empty command, does not stand
     lacks = [f"CHECK: git's configuration lacks {HOOK_COMMIT} — setup-commit-log.sh writes them"]
     git_in(clone.root, "config", "--local", "--unset", f"{HOOK_COMMIT}.command", session=None)
     assert setup_run(clone, "--check").stdout.splitlines() == lacks
