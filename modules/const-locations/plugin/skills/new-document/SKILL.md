@@ -43,8 +43,9 @@ the document's `id` unless you give `--id`.
   as `--stem`. This command allocates no number.
 - **A kind with a free segment** in its territory (`<dir>/*/NAME.md`) takes `--segment <name>`
   instead of `--stem`: the pattern fixes the file name, and the id becomes `name-<segment>`.
-- **A kind with a single-path territory** has no home: that document already exists or is
-  created by hand at exactly that path, once. The command says so.
+- **A kind whose territory has no wildcard** has no home. If it names one document, that
+  document already exists or is created by hand at exactly that path, once. If it names a
+  folder, the territory is edited to `<dir>/**`. The command says so.
 
 ## 3. Run the command
 

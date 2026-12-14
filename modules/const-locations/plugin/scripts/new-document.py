@@ -8,7 +8,7 @@ Act:      --kind <policy id> --stem <stem> --title <text>
           Derives the home from the policy's territory — <dir>/** or <dir>/**/*.md gives
           <dir>/<stem>.md; a pattern with one free segment, <dir>/*/NAME.md, gives the path
           with --segment filled and the file name the pattern fixes, --stem not taken; a
-          single-path territory has no home — proves that the home lies in exactly that
+          territory with no wildcard has no home — proves that the home lies in exactly that
           policy's territory, that nothing exists there and that no document carries the
           id, then writes the document: from the kind's template when the dials name one,
           with id, title and status as values and everything else as the template has it;
