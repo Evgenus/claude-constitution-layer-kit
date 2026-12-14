@@ -13,6 +13,7 @@ class Key(StrEnum):
     """Stable handles of this module's findings."""
 
     Q1 = "Q1"  # a line of a covered document carries an open-question marker
+    Q2 = "Q2"  # the dial territories is set and matches no Markdown file git lists
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,17 +1,19 @@
-"""The texts of this module's own finding, skip, count and dial failures, as functions with
+"""The texts of this module's own findings, skip, count and dial failures, as functions with
 typed parameters; the texts every gate shares live in the shared package's messages module.
 
 Error messages are a teaching surface: a finding states what failed, why the rule exists
 (one clause), and the exact fix; a configuration failure is one self-sufficient line. Every
-function name starts with the stable key of its text (q1_, g1_, f9_, c5_, c12_), so a text can
+function name starts with the stable key of its text (q1_, q2_, g1_, f9_, c5_, c12_), so a text can
 be cited, reviewed and asserted by key. A reader must be able to act on a message without
 holding any other document: no text here cites one.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from constitution_layer_kit import identity
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import DEFAULT_MARKERS, Key
@@ -27,7 +29,7 @@ def _file() -> str:
     return identity.dials_file()
 
 
-# ---------------------------------------------------------------- the finding
+# ---------------------------------------------------------------- the findings
 
 _WHY = (
     "a delivered document holds resolved decisions only: a marker left in it defers the question to a"
@@ -43,6 +45,16 @@ def q1_marker(rel: str, line: int, marker: str, text: str) -> Finding:
         "resolve the question in the text; if the decider is absent, replace the marker by a named blocker"
         " — 'blocked: <who> must decide <what>' — and halt that part; a draft whose own convention keeps"
         f" markers until delivery is taken out of {_ns()}.territories by a negated pattern in {_file()}",
+    )
+
+
+def q2_territories(territories: Sequence[str]) -> Finding:
+    return Finding(
+        Key.Q2,
+        f"{_file()}: {_ns()}.territories {patterns(territories)} matches no Markdown file git lists",
+        "a scan that examines no document finds nothing, and its green would read as a checked tree",
+        "correct the patterns, whose case counts, or remove the key to cover every Markdown file; where the"
+        " first document is still to come, the red ends once git lists it",
     )
 
 

@@ -34,7 +34,7 @@ The skill `ask-or-decide` loads before any message that puts a choice to the use
 
 **Before a write.** A hook runs before every `Write` and `Edit` of a Markdown file. It reads the file as it would be after the write and looks for the markers outside code spans and fenced blocks. A marker that begins or ends with a letter or a digit counts only as a whole word, so `TODOs` passes. A finding refuses the write. The hook cannot see a deferred question written in prose, with no marker. That is the skill's rule and the reviewer's.
 
-**The scan.** The same check over every Markdown file git lists, from the command line, exit code 2 on a finding. Run it in CI and before a merge. It catches a file written by a shell command or another person, which the hook never sees.
+**The scan.** The same check over every Markdown file git lists, from the command line, exit code 2 on a finding. It is a finding too where the dial `territories` is set and matches no Markdown file git lists. Run it in CI and before a merge. It catches a file written by a shell command or another person, which the hook never sees.
 
 **The skill.** A procedure in prose. Nothing in it blocks. Whether a question should have been asked, and the shape of the message, are judgment the skill shapes.
 
