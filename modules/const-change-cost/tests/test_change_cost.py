@@ -2668,7 +2668,7 @@ def test_merge_form(tmp_path: Path) -> None:
         ("<file>", str(message)),
     ):
         form = form.replace(name, value)
-    env = {**os.environ, **GIT_ENV, **AUTHOR, **clone.environment()}
+    env = HR.environment({**GIT_ENV, **AUTHOR, **clone.environment()})  # the tree's shared code on PYTHONPATH
     done = subprocess.run(
         ["sh", "-c", form], cwd=clone.root, env=env, capture_output=True, text=True, check=False
     )
