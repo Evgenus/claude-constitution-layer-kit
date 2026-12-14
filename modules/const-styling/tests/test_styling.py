@@ -15,6 +15,7 @@ the shared items about the root policy and about an unreadable envelope are skip
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import shutil
@@ -27,11 +28,12 @@ from pathlib import Path
 
 import pytest
 import yaml
+from constitution_layer_kit.territory import Matcher
 from constitution_layer_kit.testing.acceptance import broken_first_line, check_case, expect, failure_of, item
 from constitution_layer_kit.testing.consumer import BASE_MARKDOWN, Consumer
 from constitution_layer_kit.testing.harness import Case, Harness, Result, Write, bash_json, red_lines
 from constitution_layer_kit.testing.items import EntryFile, PatternDial, Subject, fake_claude, tr_line
-from styling_gate import messages, start
+from styling_gate import messages, modes, start
 from styling_gate.model import Hit, Signature
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
@@ -845,9 +847,9 @@ def test_t16() -> None:
 # ---------------------------------------------------------------- golden lines
 
 
-@item(19, "golden lines: the why and the fix of every finding typed whole")
+@item(19, "golden lines: the why and the fix of Y1 to Y12 typed whole")
 def test_t19() -> None:
-    """Golden lines: the why and the fix of every finding typed by hand — a fixture built from the
+    """Golden lines: the why and the fix of Y1 to Y12 typed by hand — a fixture built from the
     message functions cannot see a changed word — against the document of T15."""
     allow = (
         "or declare the departure with its reason: add to const-styling.departures in constitution.yaml an"
@@ -1072,11 +1074,13 @@ def test_t41() -> None:
 
 
 @item(42, "Y14 over what git lists: an ignored, a deleted or a submodule's guide is red; the order")
-def test_t42() -> None:
+def test_t42(monkeypatch: pytest.MonkeyPatch) -> None:
     """A guide git ignores is red, and so is one git still lists whose file is gone. A guide in a submodule
     is red by each way to name it, and a Markdown file of the tree that links to it is green. A file whose
-    name is no UTF-8 stops nothing. The order on stdout: the note on a stale departure, Y13, Y14, then the
-    documents' findings."""
+    name is no UTF-8 stops nothing. Of two such names that read alike, one live is enough, whichever comes
+    first, and each is asked for by its own bytes: git's list and the disk are replaced there, since not
+    every file system holds such a name. The order on stdout: the note on a stale departure, Y13, Y14, then
+    the documents' findings."""
     guides = own(guides=["docs/style-guides.md"])
     ignored = bare_scan(
         {"docs/a.md": CLEAN, "docs/style-guides.md": "# G\n", ".gitignore": "style*\n"}, guides
@@ -1115,6 +1119,21 @@ def test_t42() -> None:
         ["git", "update-index", "-z", "--index-info"], cwd=odd, input=entry, check=True, capture_output=True
     )
     passed(H.run_gate("", args=["--scan", str(odd)]), 2, 2)
+
+    pair = [b"docs/caf\xe8.txt", b"docs/caf\xe9.txt"]  # both read `docs/caf\ufffd.txt`
+    alive: list[list[bytes]] = [pair[:1], pair[1:], []]
+
+    def lists_the_pair(args: list[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(args, 0, b"\0".join(pair) + b"\0", b"")
+
+    with monkeypatch.context() as replaced, Matcher() as matcher:
+        replaced.setattr(modes, "git", lists_the_pair)
+        reached = []
+        for live in alive:
+            on_disk = {os.fsdecode(raw) for raw in live}
+            replaced.setattr(modes, "listed_file", lambda _root, rel, held=on_disk: rel in held)
+            reached.append(modes._reach_a_file(matcher, ["docs/caf*"], odd))
+    assert reached == [True, True, False], reached
 
     stale = departure("docs/gone/**", "formula", reason="was")
     patch = own(territories=["nowhere/*.md"], guides=["docs/style-guides.md"], departures=[stale])
