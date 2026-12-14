@@ -46,6 +46,7 @@ A session opens a research note, a stale structure description, or a half-migrat
 10. [dec-0079-skills-named-at-their-moment](../../docs/decisions/dec-0079-skills-named-at-their-moment.md) — the skill is named where it applies. It is named in the session-start pointer line, and in the same line as the context of every subagent's start. It is named too in the shared line after the count line of every red.
 11. [dec-0085-policy-pointer-on-a-green-write](../../docs/decisions/dec-0085-policy-pointer-on-a-green-write.md) — the pointer to the governing policy on a green write, [A2.7](../../docs/requirements.md#a2-7). It covers its line, its Enforcement anchor, and the memo that says it once per session, repository and policy.
 12. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry file imports the Python package `constitution-layer-kit`, installed with pip. It stops with C15, C16 or C17 when it is missing or its release does not serve the module. The tests keep their links. The same record makes `module_prefix` a required key of the dials file, which this module reads to leave a module's namespace out of its note N2.
+13. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the note N4: a policy's territory matches none of the files scanned.
 
 <a id="t5"></a>
 ## 5. Invariant

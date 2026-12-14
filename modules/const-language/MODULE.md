@@ -53,6 +53,7 @@ Rows another place homes: [A10.2](../../docs/requirements.md#a10-2) is module `c
 17. [dec-0079-skills-named-at-their-moment](../../docs/decisions/dec-0079-skills-named-at-their-moment.md) — every red names the skill after its count line. A pointer line names it at session start and at each subagent's start.
 18. [dec-0121-falling-grade-after-a-write-is-a-note](../../docs/decisions/dec-0121-falling-grade-after-a-write-is-a-note.md) — the grade after a write. A grade above the ceiling and below the document's grade in the last commit is then the note N4, not L1. The scan reads no commit and stays red.
 19. [dec-0143-language-phrases-match-as-written](../../docs/decisions/dec-0143-language-phrases-match-as-written.md) — a project's phrase is matched as written, never as a pattern. An end that is no word character has no boundary. Two `simpler` keys in two cases are refused.
+20. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when `territories` matches no file. After a write, notes share the budget of the findings.
 
 <a id="t5"></a>
 ## 5. Invariant

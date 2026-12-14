@@ -48,6 +48,7 @@ Rows of the aspect that another place homes: [A3.1](../../docs/requirements.md#a
 11. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry files import the Python package `constitution-layer-kit`, installed with pip. They stop with [`C15`, `C16` or `C17`](../../shared/MESSAGES.md#g3) when it is missing or its release does not serve the module. The tests keep their links.
 12. [dec-0022-output-log-through-logging](../../docs/decisions/dec-0022-output-log-through-logging.md) — the output log on the standard library's `logging`.
 13. [dec-0026-imports-at-the-top](../../docs/decisions/dec-0026-imports-at-the-top.md) — imports at the top. The exceptions are the modes and the session-start printer's pipeline and dials, all loaded after the preflight.
+14. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the note N4 for a record policy whose territory matches no file. The two start lines.
 
 <a id="t5"></a>
 ## 5. Invariant

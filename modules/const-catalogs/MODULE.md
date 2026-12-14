@@ -50,6 +50,7 @@ People cite decisions, tasks and escalations by number — "see D41". The number
 11. [dec-0010-module-research-per-module](../../docs/decisions/dec-0010-module-research-per-module.md) — the mechanism choices of [§6](#t6) rest on this module's own dated comparison.
 12. [dec-0079-skills-named-at-their-moment](../../docs/decisions/dec-0079-skills-named-at-their-moment.md) — a skill is named where it applies. It is named after the count line of every red, and by a pointer line at session start and at each subagent's start.
 13. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry files import the Python package `constitution-layer-kit`, installed with pip. They stop with C15, C16 or C17 when the package is missing or its release does not serve the module. The tests keep their links.
+14. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the words of the zero line at session start.
 
 <a id="t5"></a>
 ## 5. Invariant

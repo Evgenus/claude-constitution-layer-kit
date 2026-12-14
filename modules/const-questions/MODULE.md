@@ -55,6 +55,7 @@ A session asks what it should have decided, and decides what it should have aske
 13. [dec-0053-drafts-keep-their-versions](../../docs/decisions/dec-0053-drafts-keep-their-versions.md) — a finding of the consumer-live proof is a fix, with a version bump once the module is published.
 14. [dec-0079-skills-named-at-their-moment](../../docs/decisions/dec-0079-skills-named-at-their-moment.md) — every red carries a line that names the skill `ask-or-decide`, and that line comes after the red's count line. The skill's description opens with the order to load it before its moment.
 15. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry file imports the installed package `constitution-layer-kit`. The entry file stops with `C15`, `C16` or `C17` when the package is missing or its release does not serve the module. The tests keep their links.
+16. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when the list `territories` matches no file.
 
 <a id="t5"></a>
 ## 5. Invariant

@@ -54,6 +54,7 @@ Every document decides its own style at the moment of writing, and decides it di
 17. [dec-0053-drafts-keep-their-versions](../../docs/decisions/dec-0053-drafts-keep-their-versions.md) — a finding of the consumer-live proof is a fix, with a version bump once the module is published.
 18. [dec-0069-kit-checks-hold-module-lists-floor-clauses-shared-numbers-and-kit-names](../../docs/decisions/dec-0069-kit-checks-hold-module-lists-floor-clauses-shared-numbers-and-kit-names.md) — the kit's portability check. It holds a kit document's name in an installed component, so item T18 holds no list of kit words of its own.
 19. [dec-0079-skills-named-at-their-moment](../../docs/decisions/dec-0079-skills-named-at-their-moment.md) — the skill is named where it applies. The line that ends every red of the scan names it, and so does the pointer line at session start and at each subagent's start.
+20. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when the list `territories` or the list `guides` matches no file.
 
 <a id="t5"></a>
 ## 5. Invariant
