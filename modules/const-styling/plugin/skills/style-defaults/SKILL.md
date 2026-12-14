@@ -86,7 +86,7 @@ The scan, `check-style.sh --scan`, reports twelve traces of the defaults. They a
 block, a formula, a callout, a heading of level four or deeper, a skipped heading level and a
 second title. Then come a fence without a language, a bullet marker other than a dash, an ordered
 item out of sequence and emphasis by underscores. The last are a table row with the wrong number
-of cells and an empty table cell. Each finding names the file and line, why the default exists
+of cells and an empty table cell. The finding of a trace names the file and line, why the default exists
 and the fix. The fix is to follow the default, or to declare the departure as step 3 says. Two
 findings name a dial and no document: `territories` matches no Markdown file git lists, or
 `guides` no file git lists. Correct the patterns in `constitution.yaml`, or remove the key. Where
