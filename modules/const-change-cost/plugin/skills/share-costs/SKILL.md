@@ -41,7 +41,8 @@ before the hooks stand are never logged, and never counted.
    session. When no person watches the session, say it in the final reply; a missing person is not a
    yes.
 
-`setup-commit-log.sh --remove` takes the two hooks out again. The logs and the counts stay.
+`setup-commit-log.sh --remove` takes the two hooks out of the clone's own file, and names each other file
+that still sets one. The logs and the counts stay. Run the command a note names only when the person asks.
 
 ## 2. Before a pull request is opened
 

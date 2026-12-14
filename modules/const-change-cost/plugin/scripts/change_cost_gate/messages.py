@@ -356,6 +356,20 @@ def j18_removed(config: str, folder: str) -> str:
     )
 
 
+def j18_note(key: str, file: str | None) -> str:
+    """A key that `--remove` left, because git reads it from a place the command does not edit."""
+    if file is None:
+        return (
+            f"note: {key} is still set by a variable of this shell's environment, such as GIT_CONFIG_COUNT,"
+            " and git reads it there — unset that variable"
+        )
+    return (
+        f"note: {key} is still set in {escaped(file)}, which --remove does not edit, and git reads it there"
+        " — to take it out for every repository that reads that file, run"
+        f' git config --file "{escaped(file)}" --remove-section {key}'
+    )
+
+
 def j19_check(missing: Sequence[str]) -> str:
     if not missing:
         return "CHECK: both hooks of the commit log stand in git's configuration"

@@ -41,7 +41,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    person's word. While either hook is missing, or set otherwise than the setup sets it, the start line
    names it at every session start. A commit made before the setup is never logged, so never counted.
    A command that logs nothing is set otherwise. `--check` tells whether both hooks stand, and names each
-   key set otherwise with its file. It exits 0 either way. `--remove` takes both out and keeps the logs and the counts.
+   key set otherwise with its file. It exits 0 either way. `--remove` takes both out of the clone's own file, names each other file that still sets one, and keeps the logs and the counts.
 3. **The count** runs by itself, after each turn and at each start. A person can run it:
    ```bash
    sh "<plugin root>/scripts/count-costs.sh" --all
@@ -96,6 +96,6 @@ made on a forge's page, or one whose session started before the plugin was enabl
 compaction, which reach no transcript. It does not count a session whose transcript Claude Code's
 cleanup removed (30 days by default) before the window was counted. A cost is the list price, not a bill.
 
-Uninstall: run `sh "<plugin root>/scripts/setup-commit-log.sh" --remove` first, then remove the plugin.
+Uninstall: run `sh "<plugin root>/scripts/setup-commit-log.sh" --remove` first, then remove the plugin. A note it prints names a file that still sets a key, and git still reads it there.
 The logs and the counts stay in the git common directory; delete the folder `const-change-cost/` there
 to remove them. Trailers, blocks and notes already shared stay in history and mean what they said.

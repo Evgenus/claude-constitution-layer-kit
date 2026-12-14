@@ -1607,6 +1607,20 @@ J19_WRONG_TAIL = (
 )
 
 
+def remove_note(key: str, file: str | None) -> str:
+    """The note of `--remove` for a key that git still reads from `file`, or from the environment."""
+    if file is None:
+        return (
+            f"note: {key} is still set by a variable of this shell's environment, such as GIT_CONFIG_COUNT,"
+            " and git reads it there — unset that variable"
+        )
+    return (
+        f"note: {key} is still set in {file}, which --remove does not edit, and git reads it there — to take"
+        " it out for every repository that reads that file, run"
+        f' git config --file "{file}" --remove-section {key}'
+    )
+
+
 STANDS = "CHECK: both hooks of the commit log stand in git's configuration"
 
 
@@ -1945,6 +1959,43 @@ def test_setup(tmp_path: Path, clone: Clone, monkeypatch: pytest.MonkeyPatch) ->
     assert local_config(clone.root) == before
     assert len(log_lines(clone, "starts.jsonl")) == 1 and len(log_lines(clone, "commits.jsonl")) == 1
     assert setup_run(clone, "--remove").code == 0  # nothing to remove is done
+    # E4: a key that another file or the environment still sets is named, once for each hook and file
+    removed_line = removed.stdout.splitlines()
+    other = tmp_path / "global-hooks"
+    for key, event in ((HOOK_COMMIT, "post-commit"), (HOOK_MERGE, "post-merge")):
+        git_in(clone.root, "config", "--file", str(other), f"{key}.command", own_command(key), session=None)
+        git_in(clone.root, "config", "--file", str(other), f"{key}.event", event, session=None)
+    setup_run(clone)
+    in_global = clone.count("--remove", harness=HU, env={"GIT_CONFIG_GLOBAL": str(other)})
+    assert (in_global.code, in_global.stderr) == (0, "")
+    assert in_global.stdout.splitlines() == [
+        removed_line[0],
+        remove_note(HOOK_COMMIT, str(other)),
+        remove_note(HOOK_MERGE, str(other)),
+    ]
+    # a path git gives relative to the top folder is given whole, also from a folder below
+    included = clone.root / "caf\u00e9-hooks"
+    git_in(clone.root, "config", "--file", str(included), f"{HOOK_MERGE}.event", "post-merge", session=None)
+    git_in(clone.root, "config", "--local", "include.path", "../caf\u00e9-hooks", session=None)
+    sub = clone.root / "below"
+    sub.mkdir(exist_ok=True)
+    in_included = setup_run(clone, "--remove", cwd=sub)
+    assert in_included.stdout.splitlines() == [
+        removed_line[0],
+        remove_note(HOOK_MERGE, os.path.join(str(clone.root), ".git/../caf\u00e9-hooks")),
+    ]
+    git_in(clone.root, "config", "--local", "--unset", "include.path", session=None)
+    from_environment = clone.count(
+        "--remove",
+        harness=HU,
+        env={
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": f"{HOOK_MERGE}.event",
+            "GIT_CONFIG_VALUE_0": "post-merge",
+        },
+    )
+    assert from_environment.stdout.splitlines() == [removed_line[0], remove_note(HOOK_MERGE, None)]
+    assert setup_run(clone, "--remove").stdout.splitlines() == removed_line  # nothing left: J18 alone
     # a git older than 2.54 is refused, and nothing is written
     real = shutil.which("git")
     assert real

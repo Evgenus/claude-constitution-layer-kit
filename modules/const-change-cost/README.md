@@ -31,7 +31,7 @@ total, 2 counted commit(s): input 2,000, output 550, cache write 5,000, cache re
 
 **At turn end.** A background hook counts the commits of its own session whose window is complete. A window is the part of the session between one commit and the next. It is complete when the session wrote a record after the commit. Each count is one line, written once and never made again.
 
-**The setup command.** `setup-commit-log.sh` writes two hooks into the clone's git settings, one on commit and one on merge. Each appends the commit, the time and the session's id to a log. A person runs it, or a session when the person asks. It can check that the hooks stand and remove them, and it leaves the logs.
+**The setup command.** `setup-commit-log.sh` writes two hooks into the clone's git settings, one on commit and one on merge. Each appends the commit, the time and the session's id to a log. A person runs it, or a session when the person asks. It can check that the hooks stand and remove them from the clone's own settings, and it leaves the logs.
 
 **The count.** `count-costs.sh` copies one window of one session into a throwaway folder and runs the pinned ccusage over it. It keeps the four counts, their total, the cost and the number of replies. It also keeps the tokens of each model, the compactions it saw and the models with no price. A compaction is the moment Claude Code shortens a session's history. Its work reaches no transcript, so it is named and not counted. It runs after each turn and at each start, and a person can run it too.
 

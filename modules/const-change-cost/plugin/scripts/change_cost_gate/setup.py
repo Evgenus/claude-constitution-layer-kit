@@ -75,6 +75,12 @@ def run_remove(output: Output, directory: Path) -> int:
     for key in EVENT_OF:
         gitpart.remove_section(directory, common, key)
     output.out(messages.j18_removed(str(gitpart.config_file(common)), str(logs.folder_of(common))))
+    seen: set[tuple[str, str | None]] = set()
+    for held in gitpart.hook_values(directory):  # what git still reads, in git's order, once for each file
+        if (held.key, held.file) in seen:
+            continue
+        seen.add((held.key, held.file))
+        output.out(messages.j18_note(held.key, held.file))
     return 0
 
 
