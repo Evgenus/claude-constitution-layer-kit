@@ -32,7 +32,7 @@ Two skills load on their own. `record-decision` loads when a ruling is being mad
 
 **Before a write (hook on `PreToolUse`).** A hook runs before every `Write` and `Edit` of the platform's file tools. It reads the file as it would be after the write and finds whether a named record policy governs its path. It checks the three fields and lets the write through or refuses it. It cannot see a file written by a shell command, a script or another person. It does not judge the rest of the envelope, the body of the record, or whether a record was due at all.
 
-**At session start (hook on `SessionStart`).** A hook prints one line into the session's context while no record policy is named. The line says that no document is examined and which dial to write. Once a policy is named it prints nothing.
+**At session start (hook on `SessionStart`).** A hook prints one line into the session's context while no record policy is named. The line says that no document is examined and which dial to write. While a record policy is named and `constitution.yaml` names no root policy, the line says that instead, since no policy can be found without one. Once both are named it prints nothing.
 
 **The scan.** The same check over every Markdown file git lists, run from the command line. It reports every finding with exit code 2 and says how many records it examined. It prints a note, and stays green, for a record policy whose territory matches none of the files. Run it in CI and before a merge.
 

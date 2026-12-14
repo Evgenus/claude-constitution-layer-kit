@@ -149,7 +149,14 @@ def n4_note_dead_territory(policy_id: str, path: str, territory: Sequence[str]) 
 
 
 def z1_empty() -> str:
-    return f"{_ns()}: no document is examined — {_ns()}.record_policies is an empty list in {_file()}"
+    return f"{_ns()}: no document is examined — {_ns()}.record_policies is empty or absent in {_file()}"
+
+
+def z1_no_root_policy() -> str:
+    return (
+        f"{_ns()}: no document is examined — {_file()} names no root_policy, so no policy that"
+        f" {_ns()}.record_policies lists can be found"
+    )
 
 
 def z1_no_dials(root: str) -> str:

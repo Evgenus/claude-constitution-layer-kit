@@ -1,7 +1,7 @@
 """The session-start printer: one line while the record gate examines nothing — no repository, no
-dials file, the `record_policies` dial empty or absent — and nothing while a record policy is named.
-Advisory: it prints to the model's context and blocks nothing; a configuration failure is still exit 1
-with its line first, as every script of the kit."""
+dials file, the `record_policies` dial empty or absent, a record policy named and no `root_policy` — and
+nothing while a record policy and a root policy are named. Advisory: it prints to the model's context and
+blocks nothing; a configuration failure is still exit 1 with its line first, as every script of the kit."""
 
 from __future__ import annotations
 
@@ -41,6 +41,8 @@ def body(output: Output, argv: Sequence[str]) -> int:
         return 0
     if not own_dials.parse(target.dials.own).record_policies:
         output.out(messages.z1_empty())
+    elif target.dials.root_policy is None:  # no policy can be found, so the gate finds no record policy
+        output.out(messages.z1_no_root_policy())
     return 0
 
 
