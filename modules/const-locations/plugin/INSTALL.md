@@ -36,9 +36,10 @@ A line that starts `BROKEN: const-locations needs the Python package constitutio
    `id`, `type`, `title`, `status`, and any field the kind adds — with placeholders where the
    writer fills; its `type` decides the created document's type. The command writes `id`,
    `title` and `status` as values, and keeps every other envelope line and the whole body as they
-   stand. It says on its `TEMPLATE:` line which file it used. A key of this namespace that is
-   none of those above is refused with exit 1, `severity` among them. This plugin blocks
-   nothing, so the key has no meaning here.
+   stand. It says on its `TEMPLATE:` line which file it used. An entry whose policy does not
+   exist is refused with exit 1 when the kind being created has no entry of its own. A key of
+   this namespace that is none of those above is refused with exit 1, `severity` among them.
+   This plugin blocks nothing, so the key has no meaning here.
 3. The command, from inside the repository:
    ```bash
    sh <plugin root>/scripts/new-document.sh --kind <policy id> --stem <stem> --title '<title>' [--type <meta-type>] [--segment <segment>] [--id <id>] [--dry-run]

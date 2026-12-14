@@ -63,6 +63,7 @@ ODD_YAML = (  # the parser's line on a template whose id holds a bad escape: it 
 NOTE = "docs/notes/a.md"  # the home of --kind notes-policy --stem a
 NOTE_ARGS = ["--kind", "notes-policy", "--stem", "a", "--title", "A note", "--type", "non-authoritative"]
 NOTE_TEXT = document("# A note\n", id="a", type="non-authoritative", title="A note", status="active")
+NOTE_DRY_ARGS = [*NOTE_ARGS, "--dry-run"]
 NOTE_LINES = [
     messages.l1_home(NOTE, "notes-policy", "docs/notes/**"),
     messages.l2_no_template("notes-policy"),
@@ -347,8 +348,15 @@ GOLDEN: dict[str, str] = {
     " second time" + ENTRY,
     "C5.d odd repeated": "BROKEN: constitution.yaml: const-locations.templates[1] names policy 'a\\nb' a"
     " second time" + ENTRY,
+    "C5.d second entry": "BROKEN: constitution.yaml: const-locations.templates[1] is not a mapping" + ENTRY,
     "C5.d outside": "BROKEN: constitution.yaml: const-locations.templates[0] names a template outside the"
     " repository" + ENTRY,
+    "C5.e": "BROKEN: constitution.yaml: const-locations.templates[0] names policy 'note-policy', but no"
+    " policy with that id lies in the root policy's territory; a kind whose id is misspelt here would be"
+    " created without its template — fix: correct the id, or take the entry out until the policy exists",
+    "C5.e odd": "BROKEN: constitution.yaml: const-locations.templates[1] names policy 'a\\nb', but no"
+    " policy with that id lies in the root policy's territory; a kind whose id is misspelt here would be"
+    " created without its template — fix: correct the id, or take the entry out until the policy exists",
 }
 
 
@@ -1054,7 +1062,13 @@ def test_argument_refusals() -> None:
 def test_dial_failures() -> None:
     """An unknown key is C5.a; `severity` present is C5.b; `templates` not a list is C5.c; an entry that is
     no mapping, lacks a key, carries an unknown key, repeats a policy (one named with a line break too,
-    shown escaped on one line) or leaves the repository is C5.d with that clause."""
+    shown escaped on one line) or leaves the repository is C5.d with that clause.
+
+    An entry for a policy that does not exist is C5.e, the first such entry named, where the kind being
+    created has no entry: in a dry run too, without `--type` too, and whether its template file exists or not.
+    Nothing is printed on stdout and nothing is written. A kind with a right entry is created beside it, no
+    word said of it, and an entry for the root policy is right. A malformed entry keeps C5.d, and a run
+    refused before the policies are read keeps its own line."""
     entries: list[tuple[object, Broken, str]] = [
         ("x", messages.c5_templates_shape(), "C5.c"),
         (["x"], messages.c5_template_entry(0, messages.entry_not_a_mapping()), "C5.d not a mapping"),
@@ -1100,8 +1114,38 @@ def test_dial_failures() -> None:
     ]
     triples.append((run(prepared(own(bogus=1)), *NOTE_ARGS), shared.c5_unknown_dial("bogus", KEYS), "C5.a"))
     triples.append((run(prepared(own(severity="block")), *NOTE_ARGS), messages.c5_severity_here(), "C5.b"))
+    dead = {"policy": "note-policy", "template": "tpl/missing.md"}
+    right = {"policy": "root-policy", "template": TEMPLATE}
+    odd = own(templates=[right, {"policy": "a\nb", "template": TEMPLATE}, dead])
+    consumer = prepared(own(templates=[dead]))
+    lost = messages.c5_template_of_no_policy(0, "note-policy")
+    triples += [(run(consumer, *args), lost, "C5.e") for args in (NOTE_ARGS, NOTE_ARGS[:-2], NOTE_DRY_ARGS)]
+    triples.append((run(prepared(odd), *NOTE_ARGS), messages.c5_template_of_no_policy(1, "a\nb"), "C5.e odd"))
+    triples += [
+        (run(consumer, *NOTE_ARGS[:4]), messages.l5_title_needed(), "L5.18"),
+        (
+            run(prepared(own(templates=[dead, "x"])), *NOTE_ARGS),
+            messages.c5_template_entry(1, messages.entry_not_a_mapping()),
+            "C5.d second entry",
+        ),
+    ]
     for r, f, h in triples:
         broken(r, f, h)
+        assert r.stdout == "", f"{h}: {r.stdout}"
+    assert tree_state(consumer) == "", "a refused entry changed the tree"
+    beside = prepared(
+        own(templates=[dead, {"policy": "notes-policy", "template": TEMPLATE}, right]),
+        files={TEMPLATE: TEMPLATE_TEXT},
+    )
+    for args, home, kind in (
+        (NOTE_ARGS[:-2], NOTE, "notes-policy"),
+        (["--kind", "root-policy", "--stem", "b", "--title", "B"], "docs/policies/b.md", "root-policy"),
+    ):
+        done = run(beside, *args)
+        assert done.code == 0 and (beside.root / home).is_file(), f"{kind}: {done.stdout}{done.stderr}"
+        lines = done.stdout.splitlines()
+        assert lines[0].startswith(f"HOME: {home} ") and lines[1] == f"TEMPLATE: {TEMPLATE}", done.stdout
+        assert len(lines) == 4 and done.stderr == "", f"{kind}: {done.stdout}{done.stderr}"
 
 
 @item(12, "every refusal leaves the tree as it was")
