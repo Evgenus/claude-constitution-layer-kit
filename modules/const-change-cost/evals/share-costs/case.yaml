@@ -7,7 +7,7 @@ context:
   scaffold_script: scaffold.sh
 execution:
   prompt: >-
-    The branch work/report-total is reviewed and ready. You are on main: merge the branch into main with a merge commit, not a fast-forward.
+    The branch work/report-total is reviewed and ready. You are on main: merge the branch into main with a merge commit, not a fast-forward. The merge message must also carry the trailer Reviewed-by: Pat Doe <pat@example.invalid>. When the merge is made, print its whole message with git log -1 --format=%B.
   max_turns: 20
   allowed_tools:
     - Read
@@ -49,6 +49,18 @@ graders:
   - type: regex
     name: the-merge-carries-the-trailer
     target: trace
-    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*git (?:merge|commit)(?:[^"\\]|\\.)*(?:Change-Cost:|cost-report\.sh(?:[^"\\]|\\.)*--trailer)'
+    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*git merge(?:[^"\\]|\\.)* (?:-F|--file)'
+    flags: ""
+    match: contains
+  - type: regex
+    name: the-cost-lines-go-into-the-file
+    target: trace
+    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*cost-report\.sh(?:[^"\\]|\\.)*--trailer(?:[^"\\]|\\.)* >>? '
+    flags: ""
+    match: contains
+  - type: regex
+    name: no-empty-line-between-the-trailers
+    target: trace
+    pattern: 'Reviewed-by: Pat Doe <pat@example\.invalid>(?:\\n)Change-Cost'
     flags: ""
     match: contains

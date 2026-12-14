@@ -72,14 +72,21 @@ When the person asks you to make the merge, or says yes to it:
    They are one `Change-Cost-Commit:` line for each counted commit, then one `Change-Cost:` line with
    the total. Print them even when some commits are not counted: the total line says how many were.
 3. Put the lines in the **last paragraph** of the merge commit's message, where every line is
-   `Key: value`. A merge you make yourself:
+   `Key: value`. Git reads trailers from that paragraph alone, so a trailer paragraph after it hides
+   the cost lines. Every other trailer of the message joins the same paragraph, such as a
+   `Co-Authored-By:` line or a key the project asks for. A merge you make yourself, with a message file:
 
    ```bash
-   git merge --no-ff <branch> -m "<subject>" -m "$(sh "${CLAUDE_PLUGIN_ROOT}/scripts/cost-report.sh" --trailer <base>..<branch>)"
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/cost-report.sh" --trailer <base>..<branch> >> "<file>" && git merge --no-ff --no-log <branch> -F "<file>"
    ```
 
+   `<file>` holds the subject, an empty line and the other trailers. Each line is closed by a line end,
+   the last one too. Make `<file>` new for each try, outside the repository. After the merge, run
+   `git log -1 --format='%(trailers:only)'`: it must print every trailer, each whole and on its own
+   line. If not, amend the merge before any push, with `HEAD^1..HEAD^2` as the report's range.
+
    A merge on the forge's page has no local hook to see it. For such a merge, give the person the
-   lines to paste into the merge message, as its last paragraph.
+   lines to paste into the last paragraph of the merge message, beside any trailer there.
 
 ## 4. Git notes, only on the person's word
 

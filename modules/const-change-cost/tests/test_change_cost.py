@@ -21,6 +21,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -2623,6 +2624,48 @@ def test_trailer(tmp_path: Path) -> None:
         "input 1,000, output 200, cache write 300, cache read 4,500, total 6,000 tokens; $0.01 at list price;"
         f" 3 replies; models: {SONNET} 5,000, {OPUS} 1,000; compactions: 0; unpriced: none",
     ]
+
+
+def merge_form() -> str:
+    """The command of the one fenced block of the skill that holds `git merge`, as the skill writes it."""
+    text = SKILL_FILE.read_text(encoding="utf-8")
+    blocks: list[str] = re.findall(r"^ *```bash\n(.*?)^ *```$", text, re.S | re.M)
+    forms = [block.strip() for block in blocks if "git merge " in block]
+    assert len(forms) == 1, "one fenced block of the skill holds the merge"
+    return forms[0]
+
+
+@item(
+    35,
+    "the skill's merge form, run as written with two other trailers, one with an apostrophe, under merge.log:"
+    " git reads every trailer, the cost lines too",
+)
+def test_merge_form(tmp_path: Path) -> None:
+    clone, shas = report_rig(tmp_path)
+    branch = git_in(clone.root, "branch", "--show-current", session=None)
+    git_in(clone.root, "switch", "-q", "-c", "target", "base", session=None)
+    git_in(clone.root, "config", "merge.log", "true", session=None)  # git then adds a list of commits
+    others = [
+        "Reviewed-by: Pat O'Brien <pat@example.invalid>",
+        "Co-Authored-By: A Model <noreply@example.invalid>",
+    ]
+    message = tmp_path / "message"
+    message.write_text("Work: x\n\n" + "\n".join(others) + "\n", encoding="utf-8")
+    form = merge_form()
+    for name, value in (
+        ("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)),
+        ("<base>..<branch>", f"base..{branch}"),
+        ("<branch>", branch),
+        ("<file>", str(message)),
+    ):
+        form = form.replace(name, value)
+    env = {**os.environ, **GIT_ENV, **AUTHOR, **clone.environment()}
+    done = subprocess.run(
+        ["sh", "-c", form], cwd=clone.root, env=env, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    read = git_in(clone.root, "log", "-1", "--format=%(trailers:only)", session=None)
+    assert read.splitlines() == [*others, *trailer_lines(shas)]
 
 
 FAKE_GH = (

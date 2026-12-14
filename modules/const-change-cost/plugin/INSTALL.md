@@ -59,7 +59,8 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    ```
    The range is such as `main..HEAD`. The plain report lists each commit with its tokens and cost and
    names each commit that is not counted, with the reason. `--trailer` prints the lines for the last
-   paragraph of a merge commit's message. `--pr` writes a block into the pull request's description
+   paragraph of a merge commit's message. Every other trailer of that message joins the same paragraph.
+   `--pr` writes a block into the pull request's description
    through `gh`, and prints it where `gh` finds no pull request. `--notes` writes one git note for each
    counted commit under `refs/notes/change-cost`. The module never pushes: share the notes by
    `git push <remote> refs/notes/change-cost`, which publishes every count and cost. Every cost is the
