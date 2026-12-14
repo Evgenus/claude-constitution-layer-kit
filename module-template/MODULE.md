@@ -129,7 +129,7 @@ For each gate: the red→green fixture proving it (a fixture that fails without 
 
 **Rows** *(template rule)*. The acceptance table is `| item | kind | rows | what it proves |`. The reading of the columns, and what the kit's `scripts/check-aspects.py` holds of them, stand in [the rows paragraph](slot-guidance.md#s3).
 
-**Examined count** *(template rule)*. Every check reports how many items it examined in its green and red output alike. Zero is a visible count, never a failure and never a silent green. A check that inspected nothing must say so. A vacuous green read as permission is the failure this rule exists for. A grant is no check: it examines nothing and prints no count line, only its answer.
+**Examined count** *(template rule)*. Every check reports how many items it examined in its green and red output alike. Zero is a visible count and never a silent green. It is a finding only where [a pattern list matches none of the files it is read over](slot-guidance.md#s14). A check that inspected nothing must say so. A vacuous green read as permission is the failure this rule exists for. A grant is no check: it examines nothing and prints no count line, only its answer.
 
 <a id="t11"></a>
 ## 11. Siblings

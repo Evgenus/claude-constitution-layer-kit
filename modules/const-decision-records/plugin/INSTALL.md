@@ -17,9 +17,10 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Two hooks. At every session start — startup, resume, clear, compaction, fork — the
    plugin prints one line into the model's context while `record_policies` names nothing, saying so.
-   The transcript does not show it. Once a record policy is named, it prints nothing at session
-   start. The write-time hook fires on every `Write` and `Edit`. It examines Markdown files governed
-   by a record policy and nothing else.
+   It prints one too while a record policy is named and the file names no `root_policy`. The
+   transcript does not show it. Once both are named, it prints nothing at session start. The
+   write-time hook fires on every `Write` and `Edit`. It examines Markdown files governed by a record
+   policy and nothing else.
 2. **Switch the check on: name the record policy.** A document is a decision record because
    a policy for decision records governs it. The module ships no policy and guesses none:
    until `record_policies` names one, every run prints `0 documents examined` and says why.
@@ -58,7 +59,8 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
    ```bash
    sh <plugin root>/scripts/check-decision-record.sh --scan
    ```
-   Exit 0 green, 2 findings, 1 the checker could not run. The scan ignores `severity`.
+   Exit 0 green, 2 findings, 1 the checker could not run. The scan ignores `severity`. A record policy
+   whose territory matches none of the files scanned earns a note, and the exit code stays as it was.
 6. Output log: everything the gate prints is also appended to `const-decision-records.jsonl`,
    one JSON line per print (ts, module, gate, mode, session, path, transcript, stream, text). Blocked
    writes, warnings and configuration failures leave no trace in git, so this is where they

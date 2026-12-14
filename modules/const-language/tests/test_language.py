@@ -60,8 +60,8 @@ from constitution_layer_kit.testing.items import (
     tr_turn,
 )
 from language_gate import dials as own_dials
-from language_gate import effect_rules, messages, rules, start, vale
-from language_gate.model import Departure, Hit, Prepared, Rule
+from language_gate import effect_rules, messages, modes, rules, start, vale
+from language_gate.model import Departure, Hit, Key, Prepared, Rule
 from language_gate.prepare import prepare
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
@@ -225,7 +225,7 @@ def no_finding(text: str, dials_patch: dict[str, object] | None = None) -> None:
 
 
 def allow_typed(key: str) -> str:
-    """The closing clause of every fix but L6, typed by hand once, the rule key filled in."""
+    """The closing clause of every fix but L6's and L7's, typed by hand once, the rule key filled in."""
     return (
         "; for a document that must stand as written, declare the departure with its reason: add to"
         " const-language.departures in constitution.yaml an entry {paths: [<the file, or a pattern of the"
@@ -2306,8 +2306,8 @@ def test_effect_w5() -> None:
     "W6: the scan on each commit of the main branch in a throwaway clone: green applied, red bypassed by B4",
 )
 def test_effect_w6() -> None:
-    """Four commits of `main`: the fixture, the covered folder, a note with a word that has a plain one, and
-    the note fixed.
+    """Four commits of `main`: the fixture, the covered folder while it holds no document, a note with a word
+    that has a plain one, and the note fixed. The second and the third are red.
     The scan of the current plugin runs on a shared clone at each, outside the project, which stays as it
     was."""
     consumer = H.fresh_consumer()
@@ -2323,7 +2323,7 @@ def test_effect_w6() -> None:
         ["git", "status", "--porcelain", "--ignored"], cwd=root, capture_output=True, text=True, check=True
     ).stdout
     found = effect_lines(root, {})
-    assert "  W6 (pattern): 4 moment(s): 3 applied, 1 bypassed, 0 missed — B4 1" in found, found
+    assert "  W6 (pattern): 4 moment(s): 2 applied, 2 bypassed, 0 missed — B4 2" in found, found
     after = subprocess.run(
         ["git", "status", "--porcelain", "--ignored"], cwd=root, capture_output=True, text=True, check=True
     ).stdout
@@ -2412,6 +2412,210 @@ def test_t34() -> None:
     other = vale._hit({"Check": "Other.Rule", "Line": 1})  # noqa: SLF001 — an alert of no rule of the gate
     assert other is None, f"an alert of no rule of the gate is none: {other!r}"
     assert not wrong, "\n".join(wrong)
+
+
+@item(
+    35,
+    "red→green: a territories that matches no Markdown file is L7 in the scan; a live pattern beside a dead"
+    " one, and the key absent, are not",
+)
+def test_t35() -> None:
+    """The whole list against the files git lists. Red: one dead pattern over four files is the finding
+    whole, typed by hand, with the count line and F10, exit 2, and nothing else. So are two dead patterns,
+    the one of 105 characters cut at 80 with the cut said, a pattern in another case, a list whose negated
+    pattern takes every file out, the key under `severity: warn`, and the key set where git lists no Markdown
+    file, `*.md` among its values. Green: a dead pattern
+    beside a live one, the live one first or last; the key absent, with Markdown files and with none. A
+    document of the live pattern that is red is that finding alone. A stale departure stays a note, beside
+    a live list and beside a dead one. The hook's answer on a write under a dead list is the skip alone,
+    before the write and after it."""
+    dead = ["nowhere/*.md"]
+
+    def l7(shown: str, scanned: int, departures: int = 0) -> str:
+        return (
+            f"RED: constitution.yaml: const-language.territories {shown} matches no Markdown file git lists\n"
+            "  why: a scan that examines no document finds nothing, and its green would read as a checked"
+            " tree\n"
+            "  fix: correct the patterns, whose case counts, or remove the key to cover every Markdown file;"
+            " where the first document is still to come, the red ends once git lists it\n"
+            "RED: 1 finding(s) — 0 document(s) examined under a grade ceiling of 10 and 25 words per"
+            f" sentence and {departures} departure(s), {scanned} Markdown file(s) scanned\n{F10}\n"
+        )
+
+    def no_markdown(dials_patch: dict[str, object] | None = None) -> Result:
+        root = prepared(dials_patch)
+        for rel in list_markdown(root):
+            (root / rel).unlink()
+        return H.run_gate("", args=["--scan", str(root)])
+
+    doc = {DOC: SIMPLER_RED}
+    stale: dict[str, object] = {"paths": ["docs/gone/**"], "allow": ["grade"], "reason": "gone"}
+    stale_note = "note: const-language.departures entry 1 (docs/gone/**) matches no covered document; the documents it allowed were deleted or moved, or the pattern is wrong\n"  # noqa: E501 — a golden line is typed whole
+    one_dead = l7("['nowhere/*.md']", 4)
+    red: list[tuple[str, Result, str]] = [
+        ("one dead pattern", scan(doc, claim(dead)), one_dead),
+        ("under warn", scan(doc, own(territories=dead, severity="warn")), one_dead),
+        (
+            "two dead patterns",
+            scan(doc, claim([*dead, "gone/" + "p" * 100])),
+            l7("['nowhere/*.md', 'gone/" + "p" * 75 + "… [105 characters]']", 4),
+        ),
+        ("another case", scan(doc, claim(["Docs/**"])), l7("['Docs/**']", 4)),
+        ("every file taken out", scan(doc, claim(["*.md", "!*.md"])), l7("['*.md', '!*.md']", 4)),
+        ("no Markdown file", no_markdown(claim(dead)), l7("['nowhere/*.md']", 0)),
+        ("no Markdown file under the default written out", no_markdown(claim(["*.md"])), l7("['*.md']", 0)),
+        (
+            "a stale departure beside a dead list",
+            scan(doc, own(territories=dead, departures=[stale])),
+            stale_note + l7("['nowhere/*.md']", 4, departures=1),
+        ),
+    ]
+    wrong = [
+        f"{name}: exit {result.code}: {result.stdout.strip()}{result.stderr.strip()}"
+        for name, result, want in red
+        if (result.code, result.stdout, result.stderr) != (2, want, "")
+    ]
+    assert not wrong, "\n".join(wrong)
+    plain = {DOC: PLAIN}
+    live = "docs/notes/**"
+    green: list[tuple[str, Result, str]] = [
+        ("a dead pattern first", scan(plain, claim([*dead, live])), green_scan(1, 4)),
+        ("a dead pattern last", scan(plain, claim([live, *dead])), green_scan(1, 4)),
+        ("the key absent", scan(plain), green_scan(4)),
+        ("the key absent, no Markdown file", no_markdown(), green_scan(0)),
+        (
+            "a stale departure beside a live list",
+            scan(plain, own(territories=[live], departures=[stale])),
+            stale_note + green_scan(1, 4, departures=1),
+        ),
+    ]
+    wrong = [
+        f"{name}: exit {result.code}: {result.stdout.strip()}{result.stderr.strip()}"
+        for name, result, want in green
+        if (result.code, result.stdout, result.stderr) != (0, want + "\n", "")
+    ]
+    assert not wrong, "\n".join(wrong)
+    red_document = scan(doc, claim([*dead, live]))
+    assert red_document.code == 2 and headlines(red_document, "stdout") == [
+        f"RED: {DOC}:3: 'prior to' where the plain word is 'before'"
+    ], f"a live pattern's document is its own finding alone: {red_document.stdout}"
+    skip = (
+        f"GREEN: const-language: 0 documents examined — {DOC} is not covered (const-language.territories)\n"
+    )
+    before, root = gate_on(Write(DOC, SIMPLER_RED), claim(dead), files=doc)
+    for when, hooked in (("before", before), ("after", after_write(root, DOC))):
+        assert (hooked.code, hooked.stdout, hooked.stderr) == (0, skip, ""), f"{when} the write: {hooked}"
+
+
+@item(
+    36,
+    "red→green: after a write the notes take what the findings leave of 8,000 characters, and N5 counts the"
+    " rest; the scan gives them all",
+)
+def test_t36() -> None:
+    """The notes of a write under the cap the findings have. A passive sentence is one note and a `prior to`
+    one finding. 120 passive lines, green: the notes that fit, N5 typed whole, the green line. The same with
+    one finding, at `block` and at `warn`: the notes that fit beside it, N5, the finding, the count line and
+    F10, in that order, the warn note last at `warn`. The same with 60 findings at `warn`: the findings that
+    fit are those of a document with no note, and the notes that fit take the rest. Each whole text is under
+    10,000 characters. One passive line gives no N5. The scan prints every note and no N5. A falling grade is
+    the note N4 beside one finding. Beside 30 it is dropped, and N5 counts it. In process: a note of 8,000
+    characters with its line break fits and one of 8,001 does not; beside one finding, which counts its line
+    break too, a note of all it leaves fits and one a character longer does not; the first note that does not
+    fit ends the list; and a first finding of 9,000 characters leaves no note, N5 counting them all."""
+
+    def passive(line: int) -> str:
+        return (
+            f"note: {DOC}:{line}: passive voice — 'was walked' — reported, not red, while"
+            " const-language.levels.passive is warning"
+        )
+
+    def more(hidden: int) -> str:
+        return f"note: {hidden} more note(s) not shown — the scan reports them all"
+
+    def finding(line: int) -> str:
+        return messages.l4_simpler(DOC, line, "prior to", "before").render()
+
+    def fit_of(texts: Sequence[str], room: int) -> list[str]:
+        fit: list[str] = []
+        for text in texts:
+            room -= len(text) + 1
+            if room < 0:
+                break
+            fit.append(text)
+        return fit
+
+    def document(findings: int) -> str:
+        lines = ["The dog was walked by Ann."] * 120 + [""] + ["Do it prior to noon."] * findings
+        return "# T\n\n" + "\n".join(lines) + "\n"
+
+    notes = [passive(line) for line in range(3, 3 + 120)]
+    one, sixty = [finding(124)], [finding(line) for line in range(124, 184)]
+    count = f"RED: 1 finding(s) — 1 document examined ({DOC})"
+    warn = own(severity="warn")
+    shown = fit_of(sixty, 8000)
+    cut = f"RED: 60 finding(s), the first {len(shown)} shown — the scan lists them all — 1 document examined ({DOC})"  # noqa: E501 — a golden line is typed whole
+    alone, beside = fit_of(notes, 8000), fit_of(notes, 8000 - len(one[0]) - 1)
+    rest = fit_of(notes, 8000 - sum(len(found) + 1 for found in shown))
+    assert 0 < len(rest) < len(beside) < len(alone) < 120 and 0 < len(shown) < 60, "the cases cut"
+    green, root = gate_on(Write(DOC, document(0)), files={DOC: document(0)})
+    block, _ = gate_on(Write(DOC, document(1)))
+    under_warn, _ = gate_on(Write(DOC, document(1)), warn)
+    full, _ = gate_on(Write(DOC, document(60)), warn)
+    cases: list[tuple[str, Result, int, str, list[str]]] = [
+        ("green", context(green), 0, "stdout", [*alone, more(120 - len(alone)), green_hook()]),
+        ("block", block, 2, "stderr", [*beside, more(120 - len(beside)), *one, count, F10]),
+        (
+            "warn",
+            context(under_warn),
+            0,
+            "stdout",
+            [*beside, more(120 - len(beside)), *one, count, F10, shared.w1_warn_note()],
+        ),
+        (
+            "findings past the cap",
+            context(full),
+            0,
+            "stdout",
+            [*rest, more(120 - len(rest)), *shown, cut, F10, shared.w1_warn_note()],
+        ),
+    ]
+    wrong = []
+    for name, result, code, stream, want in cases:
+        said = (result.stdout if stream == "stdout" else result.stderr).rstrip("\n")
+        if result.code != code or said != "\n".join(want) or len(said) >= 10_000:
+            notes_shown = sum(line.startswith("note: ") for line in said.split("\n"))
+            wrong.append(f"{name}: exit {result.code}, {len(said)} characters, {notes_shown} note lines")
+    assert not wrong, "\n".join(wrong)
+    single, _ = gate_on(Write(DOC, "# T\n\nThe dog was walked by Ann.\n"))
+    assert context(single).stdout == f"{passive(3)}\n{green_hook()}", f"one note, no N5: {single.stdout}"
+    scanned = H.run_gate("", args=["--scan", str(root)])
+    assert (scanned.code, scanned.stdout.splitlines()) == (0, [*notes, green_scan(4)]), (
+        f"the scan is uncut: exit {scanned.code}, {len(scanned.stdout.splitlines())} lines"
+    )
+    falling = messages.n4_falling(DOC, GRADE_LOWER_VALUE, 10.0, GRADE_RED_VALUE)
+    for findings, hidden in ((1, 0), (30, 1)):
+        # the phrases stand in table cells, which the grade leaves out
+        table = "\n| a |\n|---|\n" + "| prior to |\n" * findings
+        result = write_over({DOC: GRADE_RED + table}, Write(DOC, GRADE_LOWER + table))
+        said_notes = [line for line in result.stderr.splitlines() if line.startswith("note: ")]
+        assert result.code == 2 and said_notes == ([more(hidden)] if hidden else [falling]), (
+            f"a falling grade beside {findings} finding(s): exit {result.code}, {said_notes}"
+        )
+    fits, over = "n" * 7999, "n" * 8000  # with its line break, 8,000 characters and 8,001
+    beside_one = messages.l4_simpler(DOC, 3, "prior to", "before")
+    taken = len(beside_one.render()) + 1  # a shown finding counts its line break too
+    in_process: list[tuple[str, list[str], list[Finding], list[str]]] = [
+        ("8,000 characters", [fits], [], [fits]),
+        ("8,001 characters", [over], [], [more(1)]),
+        ("a short note after a long one", ["a", over, "b"], [], ["a", more(2)]),
+        ("all that a finding leaves", [fits[taken:]], [beside_one], [fits[taken:]]),
+        ("one character more than a finding leaves", [over[taken:]], [beside_one], [more(1)]),
+        ("a first finding of 9,000", ["a", "b"], [Finding(Key.L4, "f" * 9000, "w", "x")], [more(2)]),
+    ]
+    for name, given, found, want in in_process:
+        got = modes._notes_that_fit(given, found)  # noqa: SLF001 — the cut alone, at its edges
+        assert got == want, f"{name}: {[text[:60] for text in got]}"
 
 
 # ---------------------------------------------------------------- the list

@@ -108,6 +108,11 @@ an open-question marker (`[decide:`, `TODO`, `TBD`, `FIXME` by default, outside 
 with the fix in the message. Or it is reported and let through, where the project set the hook to
 warn. The prose half is judgment.
 
+The scan may also report that `const-questions.territories` in `constitution.yaml` matches no
+Markdown file. Then correct the patterns, or remove the key. Where the patterns are right and the
+first document is still to come, the red ends once git lists it. Never write a document only to
+meet the finding.
+
 ## 6. What the answer leaves behind
 
 A routine answer is one line in the commit message saying what was chosen and why. A recorded

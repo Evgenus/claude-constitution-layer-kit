@@ -46,7 +46,8 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
    (`!dir/**`, not `!dir/`) until it is delivered. Examples are a template and a working document with
    inline `[decide: …]` slots. `boundary_examples` and `preferences` are read by the skill as written
    and validated by nobody. A key of this namespace that is none of the six above is refused with
-   exit 1. A misspelt dial is never a setting ignored in silence.
+   exit 1. A misspelt dial is never a setting ignored in silence. The scan is red where `territories`
+   is set and matches no Markdown file git lists.
 3. **Adoption** onto a repository whose documents already carry markers: run the scan (step 4),
    and resolve or exempt what it lists. Or set `severity: warn` meanwhile. The finding is then
    reported to the model and the user, and the write proceeds.

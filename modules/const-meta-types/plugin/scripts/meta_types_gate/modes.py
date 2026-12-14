@@ -17,7 +17,7 @@ from constitution_layer_kit.territory import Matcher
 
 from . import dials as own_dials
 from . import messages
-from .checks import check_root_policy, examine, id_owners, void_claims
+from .checks import check_root_policy, dead_territories, examine, id_owners, void_claims
 from .pointer import policy_pointer
 
 # configuration failures a write to the root policy can itself cause
@@ -88,6 +88,11 @@ def scan_mode(output: Output, start: Path) -> int:
                 continue
             examined += 1
             findings.extend(examination.findings)
-    notes = index.notes + [messages.n2_note_void_namespace(name) for name in sorted(void)]
+    notes = [
+        *index.notes,
+        *(messages.n2_note_void_namespace(name) for name in sorted(void)),
+        # the scan's alone: a note of the hook reaches the model on every write
+        *(messages.n4_note_dead_territory(policy.id, policy.territory) for policy in dead_territories(index)),
+    ]
     tail = messages.f9_scan_tail(examined, len(index.paths), len(index.policies))
     return pipeline.report_scan(output, findings, notes, tail)

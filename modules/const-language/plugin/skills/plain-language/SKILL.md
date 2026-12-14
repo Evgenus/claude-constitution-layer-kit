@@ -47,21 +47,27 @@ of the count.
 ## 3. Read a finding
 
 The check runs after every write of a covered document and in its scan, `check-language.sh
---scan`. Each finding names the file and line, why the rule exists and the fix:
+--scan`. Each finding in a document names the file and line, why the rule exists and the fix:
 
 - **Over the grade ceiling**, reported at line 1: shorten the long sentences first, then the
   long words. The check prints the grade after the next write. A long document may come down
   one edit at a time. While a write leaves it below its grade in the last commit, the check
-  after the write reports a note with both grades. The grade is then not red. The scan stays red
-  until the document is at or under the ceiling, so bring it there before the change is merged. A
-  new document has no committed grade. It stays red after each write until it is committed, or is
-  at or under the ceiling.
+  after the write reports a note with both grades. The grade is then not red. Where the
+  findings leave no room for that note, one line only counts it. The scan stays red until the
+  document is at or under the ceiling, so bring it there before the change is merged. A new
+  document has no committed grade. It stays red after each write until it is committed, or is at
+  or under the ceiling.
 - **A sentence over the limit**: split it where the finding's echo shows it starts.
 - **A construction plain language avoids**: say it in plain words, or drop it.
 - **A word with a plain replacement**: write the plain word the finding names.
 - **Passive voice**: reported as a note by default; name the actor where it helps.
 - **A Vale comment in the document**: remove it. Nothing in a document switches a rule off;
   the check blanks the comment before it reads, and reports it.
+
+The scan may also report that `const-language.territories` in `constitution.yaml` matches no
+Markdown file. Then correct the patterns, or remove the key. Where the patterns are right and the
+first document is still to come, the red ends once git lists it. Never write a document only to
+meet the finding.
 
 A phrase the project keeps on purpose — a term of art the plain word would change — is named
 in `const-language.exceptions` of `constitution.yaml`, one line per phrase. The check then stops

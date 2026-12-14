@@ -48,6 +48,8 @@ def scan_mode(output: Output, start: Path) -> int:
     with Matcher() as matcher:
         covered = sorted(matcher.match(dials.territories, paths))
     findings: list[Finding] = []
+    if "territories" in target.dials.own and not covered:  # the key as written: the default is never red
+        findings.append(messages.q2_territories(dials.territories))
     for rel in covered:
         text = read_text(target.root, rel)
         if text is None:  # a file git lists and nobody can read: a count that skipped it would lie

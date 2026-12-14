@@ -15,6 +15,7 @@ the shared items about the root policy and about an unreadable envelope are skip
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import shutil
@@ -27,11 +28,12 @@ from pathlib import Path
 
 import pytest
 import yaml
+from constitution_layer_kit.territory import Matcher
 from constitution_layer_kit.testing.acceptance import broken_first_line, check_case, expect, failure_of, item
 from constitution_layer_kit.testing.consumer import BASE_MARKDOWN, Consumer
 from constitution_layer_kit.testing.harness import Case, Harness, Result, Write, bash_json, red_lines
 from constitution_layer_kit.testing.items import EntryFile, PatternDial, Subject, fake_claude, tr_line
-from styling_gate import messages, start
+from styling_gate import messages, modes, start
 from styling_gate.model import Hit, Signature
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
@@ -572,14 +574,16 @@ def test_t11() -> None:
 @item(12, "territories: a negated pattern drops the count; a README at the top; guides validated")
 def test_t12() -> None:
     """Territories: a negated pattern takes a document out and the count drops; the default covers a
-    README at the top; the guides dial is validated and changes no verdict."""
+    README at the top; the guides dial is validated, and one that reaches its guide changes no verdict."""
     out = scan({"docs/notes/a.md": PLANTUML_FENCE}, own(territories=["*.md", "!docs/notes/**"]))
     expect(out, 0, green(BASE_MARKDOWN, scanned=BASE_MARKDOWN + 1), "stdout")
     one_finding(
         {"README.md": PLANTUML_FENCE},
         "README.md:3: PlantUML, where the shipped default is Mermaid — ```plantuml",
     )
-    no_finding({"docs/notes/a.md": MERMAID}, own(guides=["docs/style/**"]))
+    no_finding(
+        {"docs/notes/a.md": MERMAID, "docs/style/guide.md": "# Guide\n"}, own(guides=["docs/style/**"])
+    )
 
 
 @item(13, "this module's C5 lines typed by hand, each exit 1")
@@ -617,8 +621,8 @@ def test_t13() -> None:
         (
             own(guides="docs/style.md"),
             "BROKEN: constitution.yaml: const-styling.guides must be a list of path patterns — fix: write the"
-            ' patterns of the style guides, one per line under "- ", or leave the key out; the scan reads'
-            " nothing from them — the skill does",
+            ' patterns of the style guides, one per line under "- ", or leave the key out; the scan checks'
+            " that they match a file git lists, and the skill reads the guides",
         ),
         (
             own(departures="none"),
@@ -843,9 +847,9 @@ def test_t16() -> None:
 # ---------------------------------------------------------------- golden lines
 
 
-@item(19, "golden lines: the why and the fix of every finding typed whole")
+@item(19, "golden lines: the why and the fix of Y1 to Y12 typed whole")
 def test_t19() -> None:
-    """Golden lines: the why and the fix of every finding typed by hand — a fixture built from the
+    """Golden lines: the why and the fix of Y1 to Y12 typed by hand — a fixture built from the
     message functions cannot see a changed word — against the document of T15."""
     allow = (
         "or declare the departure with its reason: add to const-styling.departures in constitution.yaml an"
@@ -965,6 +969,191 @@ def test_t19() -> None:
     assert ok, "\n".join(f"{a}\n{b}" for a, b in zip(got, wanted, strict=False) if a != b)[:1500]
 
 
+# ---------------------------------------------------------------- the two findings on the dials file
+
+Y13 = [
+    "RED: constitution.yaml: const-styling.territories ['nowhere/*.md'] matches no Markdown file git lists",
+    "  why: a scan that examines no document finds nothing, and its green would read as a checked tree",
+    "  fix: correct the patterns, whose case counts, or remove the key to cover every Markdown file; where"
+    " the first document is still to come, the red ends once git lists it",
+]
+Y14 = [
+    "RED: constitution.yaml: const-styling.guides ['docs/style-guides.md'] matches no file git lists",
+    "  why: the style skill finds the guide through this key; with none found, it follows the shipped text"
+    " and may write a second guide",
+    "  fix: correct the patterns, whose case counts, or remove the key so that the skill looks for the"
+    " guide; where the guide is still to come, the red ends once git lists it",
+]
+LONG_PATTERN = "docs\\gone/" + "p" * 100  # 110 characters with a backslash: cut at 80, then escaped
+LONG_SHOWN = "docs\\\\gone/" + "p" * 70 + "… [110 characters]"
+CLEAN = "# T\n\n- a\n"
+GUIDED = {"docs/a.md": CLEAN, "docs/style-guide.md": "# Style guide\n"}
+
+
+def bare(files: dict[str, str], dials_patch: dict[str, object] | None = None) -> Path:
+    """A repository that holds its dials file, `files` and no policy, so that a case may have no Markdown
+    file at all and types its counts by hand."""
+    root = H.scratch_dir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    for rel, text in {"constitution.yaml": dials_text(dials_patch), **files}.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    return root
+
+
+def bare_scan(files: dict[str, str], dials_patch: dict[str, object] | None = None) -> Result:
+    return H.run_gate("", args=["--scan", str(bare(files, dials_patch))])
+
+
+def counted(findings: int, documents: int, scanned: int, departures: int = 0) -> str:
+    """The count line of a red, typed by hand."""
+    return (
+        f"RED: {findings} finding(s) — {documents} document(s) examined for 12 signature(s) under"
+        f" {departures} departure(s), {scanned} Markdown file(s) scanned"
+    )
+
+
+def passed(result: Result, documents: int, scanned: int) -> None:
+    line = (
+        f"GREEN: const-styling: {documents} document(s) examined for 12 signature(s) under 0 departure(s),"
+        f" {scanned} Markdown file(s) scanned\n"
+    )
+    assert result.code == 0 and result.stdout == line, f"exit {result.code}: {result.stdout}{result.stderr}"
+
+
+def said(result: Result, *lines: str) -> None:
+    """A red whose whole output is `lines` and the line that names the skill."""
+    wanted = "\n".join(lines) + "\n" + F10
+    assert result.code == 2 and result.stdout == wanted, f"exit {result.code}: {result.stdout}{result.stderr}"
+
+
+@item(39, "Y13: territories that match no Markdown file turn the scan red, until one pattern matches")
+def test_t39() -> None:
+    """A list that matches none of the Markdown files git lists: the finding whole, typed by hand, then the
+    count line and the line that names the skill, exit 2. A pattern in the wrong case gives it too, and
+    a long one beside it is shown cut. The corrected pattern is green."""
+    said(bare_scan({"docs/a.md": PLANTUML_FENCE}, own(territories=["nowhere/*.md"])), *Y13, counted(1, 0, 1))
+    cased = headlines(bare_scan({"docs/a.md": CLEAN}, own(territories=["Docs/*.md", LONG_PATTERN])))
+    wanted = (
+        f"RED: constitution.yaml: const-styling.territories ['Docs/*.md', '{LONG_SHOWN}'] matches no Markdown"
+        " file git lists"
+    )
+    assert cased == [wanted], cased
+    passed(bare_scan({"docs/a.md": CLEAN}, own(territories=["docs/*.md"])), 1, 1)
+
+
+@item(40, "Y13 reads the key and the whole list: absent, or one live pattern, never gives it")
+def test_t40() -> None:
+    """No Markdown file: the key absent is green, and the key set is red, the default's own pattern written
+    out included, and under a list of two dead patterns, both named. A dead pattern beside a live one leaves
+    the document's own finding alone."""
+    passed(bare_scan({}), 0, 0)
+    for patterns, shown in ((["*.md"], "['*.md']"), (["docs/**", "a.md"], "['docs/**', 'a.md']")):
+        dead = bare_scan({}, own(territories=patterns))
+        wanted = [
+            f"RED: constitution.yaml: const-styling.territories {shown} matches no Markdown file git lists",
+            counted(1, 0, 0),
+        ]
+        assert dead.code == 2 and red_lines(dead.stdout) == wanted, f"exit {dead.code}: {dead.stdout}"
+    beside = bare_scan({"docs/a.md": PLANTUML_FENCE}, own(territories=["nowhere/*.md", "docs/*.md"]))
+    wanted = [
+        "RED: docs/a.md:3: PlantUML, where the shipped default is Mermaid — ```plantuml",
+        counted(1, 1, 1),
+    ]
+    assert beside.code == 2 and red_lines(beside.stdout) == wanted, f"exit {beside.code}: {beside.stdout}"
+
+
+@item(41, "Y14: guides that match no file git lists turn the scan red, until one reaches its guide")
+def test_t41() -> None:
+    """A guides list one letter off: the finding whole, typed by hand, then the count line and the line that
+    names the skill, exit 2. A long pattern is shown cut. The corrected pattern is green, and so is one that
+    reaches a guide that is no Markdown. The key absent, an empty list, and a dead pattern beside a live one
+    are green."""
+    said(bare_scan(GUIDED, own(guides=["docs/style-guides.md"])), *Y14, counted(1, 2, 2))
+    cut = headlines(bare_scan(GUIDED, own(guides=[LONG_PATTERN])))
+    wanted = f"RED: constitution.yaml: const-styling.guides ['{LONG_SHOWN}'] matches no file git lists"
+    assert cut == [wanted], cut
+    passed(bare_scan(GUIDED, own(guides=["docs/style-guide.md"])), 2, 2)
+    passed(bare_scan({"docs/a.md": CLEAN, "docs/style.adoc": "= G\n"}, own(guides=["docs/style.adoc"])), 1, 1)
+    passed(bare_scan({"docs/a.md": CLEAN}), 1, 1)
+    passed(bare_scan({"docs/a.md": CLEAN}, own(guides=[])), 1, 1)
+    passed(bare_scan(GUIDED, own(guides=["docs/style-guides.md", "docs/style-guide.md"])), 2, 2)
+
+
+@item(42, "Y14 over what git lists: an ignored, a deleted or a submodule's guide is red; the order")
+def test_t42(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A guide git ignores is red, and so is one git still lists whose file is gone. A guide in a submodule
+    is red by each way to name it, and a Markdown file of the tree that links to it is green. A file whose
+    name is no UTF-8 stops nothing. Of two such names that read alike, one live is enough, whichever comes
+    first, and each is asked for by its own bytes: git's list and the disk are replaced there, since not
+    every file system holds such a name. The order on stdout: the note on a stale departure, Y13, Y14, then
+    the documents' findings."""
+    guides = own(guides=["docs/style-guides.md"])
+    ignored = bare_scan(
+        {"docs/a.md": CLEAN, "docs/style-guides.md": "# G\n", ".gitignore": "style*\n"}, guides
+    )
+    said(ignored, *Y14, counted(1, 1, 1))
+
+    def git(root: Path, *args: str) -> None:
+        identified = ["git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid"]
+        subprocess.run([*identified, *args], cwd=root, check=True, capture_output=True)
+
+    gone = bare({"docs/a.md": CLEAN, "docs/style-guides.md": "# G\n"}, guides)
+    git(gone, "add", "-A")
+    (gone / "docs" / "style-guides.md").unlink()
+    said(H.run_gate("", args=["--scan", str(gone)]), *Y14, counted(1, 1, 1))
+
+    root = bare({"docs/a.md": CLEAN, "docs/style.md": "# Style\n\n[guide](../shared/style-guide.md)\n"})
+    inner = root / "shared"
+    inner.mkdir()
+    (inner / "style-guide.md").write_text("# Style guide\n", encoding="utf-8")
+    git(inner, "init", "-q")
+    git(inner, "add", "-A")
+    git(inner, "commit", "-qm", "guide")
+    git(root, "add", "-A")  # git takes the inner repository in as a submodule's entry
+    for pattern in ("shared/style-guide.md", "shared", "shared/**"):
+        (root / "constitution.yaml").write_text(dials_text(own(guides=[pattern])), encoding="utf-8")
+        headline = f"RED: constitution.yaml: const-styling.guides ['{pattern}'] matches no file git lists"
+        found = headlines(H.run_gate("", args=["--scan", str(root)]))
+        assert found == [headline], f"{pattern}: {found}"
+    (root / "constitution.yaml").write_text(dials_text(own(guides=["docs/style.md"])), encoding="utf-8")
+    passed(H.run_gate("", args=["--scan", str(root)]), 2, 2)
+
+    odd = bare(GUIDED, own(guides=["docs/style-guide.md"]))
+    empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"  # git's name for an empty file
+    entry = f"100644 {empty}\t".encode() + b"docs/caf\xe9.txt\0"
+    subprocess.run(
+        ["git", "update-index", "-z", "--index-info"], cwd=odd, input=entry, check=True, capture_output=True
+    )
+    passed(H.run_gate("", args=["--scan", str(odd)]), 2, 2)
+
+    pair = [b"docs/caf\xe8.txt", b"docs/caf\xe9.txt"]  # both read `docs/caf\ufffd.txt`
+    alive: list[list[bytes]] = [pair[:1], pair[1:], []]
+
+    def lists_the_pair(args: list[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(args, 0, b"\0".join(pair) + b"\0", b"")
+
+    with monkeypatch.context() as replaced, Matcher() as matcher:
+        replaced.setattr(modes, "git", lists_the_pair)
+        reached = []
+        for live in alive:
+            on_disk = {os.fsdecode(raw) for raw in live}
+            replaced.setattr(modes, "listed_file", lambda _root, rel, held=on_disk: rel in held)
+            reached.append(modes._reach_a_file(matcher, ["docs/caf*"], odd))
+    assert reached == [True, True, False], reached
+
+    stale = departure("docs/gone/**", "formula", reason="was")
+    patch = own(territories=["nowhere/*.md"], guides=["docs/style-guides.md"], departures=[stale])
+    note = (
+        "note: const-styling.departures entry 1 (docs/gone/**) matches no covered document; the documents it"
+        " allowed were deleted or moved, or the pattern is wrong"
+    )
+    said(bare_scan({"docs/a.md": PLANTUML_FENCE}, patch), note, *Y13, *Y14, counted(2, 0, 1, 1))
+    before = bare_scan({"docs/a.md": PLANTUML_FENCE}, guides)
+    wanted = [Y14[0], "RED: docs/a.md:3: PlantUML, where the shipped default is Mermaid — ```plantuml"]
+    assert before.code == 2 and headlines(before) == wanted, f"exit {before.code}: {before.stdout}"
+
+
 # ---------------------------------------------------------------- the shipped files
 
 
@@ -999,7 +1188,8 @@ def test_t18() -> None:
     keys_ok = all(s.value in texts["INSTALL.md"] for s in Signature)
     if example:
         patch = yaml.safe_load(textwrap.dedent(example.group(1)))
-        result = scan({"docs/notes/a.md": MERMAID, ".gitignore": ""}, patch)
+        files = {"docs/notes/a.md": MERMAID, "docs/style-guide.md": "# Style guide\n", ".gitignore": ""}
+        result = scan(files, patch)
         example_ok = result.code == 0
     assert manifest_ok, "manifest names the plugin, a published version"
     assert example_ok, "the example is refused or missing"
@@ -1296,20 +1486,24 @@ def test_effect_switch_off() -> None:
 
 @item(36, "W2: the scan on each commit of main in a throwaway clone: green applied, a trace bypassed by B4")
 def test_effect_escape() -> None:
-    """Three commits of `main`: the fixture, a document that holds a PlantUML block (the scan is red there),
-    and the document without it. The module's own scan runs on a shared clone at each, outside the project,
-    which stays as it was. The line is typed by hand."""
+    """Five commits of `main`: the fixture, a document that holds a PlantUML block (the scan is red there),
+    the document without it, guides that match no file and territories that match none (red too). The
+    module's own scan runs on a shared clone at each, outside the project, which stays as it was. The line
+    is typed by hand."""
     consumer = H.fresh_consumer()
     consumer.git("branch", "-M", "main")
     consumer.write("docs/notes/a.md", PLANTUML_FENCE)
     consumer.commit()
     consumer.write("docs/notes/a.md", "# T\n\n- a\n")
     consumer.commit()
+    for dead in (own(guides=["nowhere/*.md"]), own(territories=["nowhere/*.md"])):
+        consumer.write_dials(dead)
+        consumer.commit()
     root = consumer.root
     status = ["git", "status", "--porcelain", "--ignored"]
     before = subprocess.run(status, cwd=root, capture_output=True, text=True)
     found = effect_lines(root, {}, no_plugins())
-    assert "  W2 (pattern): 3 moment(s): 2 applied, 1 bypassed, 0 missed — B4 1" in found, found
+    assert "  W2 (pattern): 5 moment(s): 2 applied, 3 bypassed, 0 missed — B4 3" in found, found
     after = subprocess.run(status, cwd=root, capture_output=True, text=True)
     assert after.stdout == before.stdout, (before.stdout, after.stdout)
 

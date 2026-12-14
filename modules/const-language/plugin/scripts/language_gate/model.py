@@ -57,6 +57,7 @@ class Key(StrEnum):
     L4 = "L4"  # a word with a plain replacement
     L5 = "L5"  # passive voice
     L6 = "L6"  # a Vale comment in the document
+    L7 = "L7"  # a territories that matches no Markdown file
 
 
 KEY_OF: dict[Rule, Key] = {

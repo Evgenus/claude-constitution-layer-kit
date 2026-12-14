@@ -26,7 +26,7 @@ from constitution_layer_kit import messages as shared
 from constitution_layer_kit.envelope import yaml_error_line
 from constitution_layer_kit.model import EnvelopeState
 from constitution_layer_kit.testing.acceptance import broken_first_line, check_case, expect, item
-from constitution_layer_kit.testing.consumer import BASE_MARKDOWN, Consumer, envelope
+from constitution_layer_kit.testing.consumer import BASE_MARKDOWN, ROOT_POLICY, Consumer, envelope
 from constitution_layer_kit.testing.harness import Case, Edit, Harness, Result, Write, event_json, red_lines
 from constitution_layer_kit.testing.items import (
     NO_ENVELOPE,
@@ -414,6 +414,69 @@ def test_record_policy_claims_nothing() -> None:
     expect(as_context(wide), 0, wide_note, "stdout")
 
 
+def dead_territory(policy: str, path: str, territory: str) -> str:
+    """The scan's note on a record policy whose territory matches no file, its fixed text typed by hand."""
+    return (
+        f"note: const-decision-records.record_policies names '{policy}' ({path}), whose territory {territory}"
+        " matches none of the Markdown files scanned, so the policy governs no document by path — right while"
+        " its kind has no document; if its documents lie elsewhere, correct the patterns in constitution.yaml"
+        " or move the documents"
+    )
+
+
+@item(70, "scan: a note per record policy whose territory matches none of the files scanned, exit 0")
+def test_scan_territory_reaches_no_file() -> None:
+    """One note per record policy with a territory and no file in it, in the dial's order, after the notes of
+    a dangling record policy and of one with no territory, before the verdict, which stays green; a record
+    that declares such a policy is examined and changes nothing. No note for a policy the dial does not name
+    or for one dead pattern beside a live one. A hook run on the same repository says no word of it."""
+    # an id only points, so the note cuts it at 80; the reader opens the path, so it stands whole
+    long_id = "b" * 100
+    long_path = "docs/policies/b\n" + "x" * 100 + ".md"
+    result, root = gate_on(
+        Write("docs/elsewhere/r.md", record(policy=RECORDS_POLICY)),
+        dials_patch={
+            RECORDS_POLICY: {"territory": ["docs/decision/**", "docs/ruling/**"]},
+            long_id: {"territory": ["docs/adr/**"]},
+            "bare-policy": {"territory": []},
+            NAMESPACE: {"record_policies": [RECORDS_POLICY, long_id, "bare-policy", "ghost-policy"]},
+        },
+        files={
+            long_path: envelope(long_id, "current-state"),
+            "docs/policies/bare-policy.md": envelope("bare-policy", "current-state"),
+            "docs/elsewhere/r.md": record(policy=RECORDS_POLICY),
+        },
+    )
+    scanned = H.run_gate("", args=["--scan", str(root)])
+    lines = scanned.stdout.splitlines()
+    wanted = [
+        dead_territory(
+            "records-policy", "docs/policies/records-policy.md", "['docs/decision/**', 'docs/ruling/**']"
+        ),
+        dead_territory(
+            "b" * 80 + "… [100 characters]",
+            "docs/policies/b\\n" + "x" * 100 + ".md",
+            "['docs/adr/**']",
+        ),
+    ]
+    first = [line.partition(",")[0] for line in lines[:2]]  # the notes both modes print stand before these
+    names = "note: const-decision-records.record_policies names "
+    assert first == [names + "'ghost-policy'", names + "'bare-policy' (docs/policies/bare-policy.md)"], lines
+    green = "GREEN: const-decision-records: 1 decision record(s) examined, "
+    ok = scanned.code == 0 and lines[2:-1] == wanted and lines[-1].startswith(green)
+    assert ok, f"wanted exit 0 and {wanted}; got exit {scanned.code}: {scanned.stdout}"
+    hooked = as_context(result)  # its context holds the two notes of both modes, and no other
+    assert hooked.code == 0 and "ghost-policy" in hooked.stdout, hooked.stdout
+    assert "matches none of the Markdown files" not in result.stdout + result.stderr, result.stdout
+
+    _, live = gate_on(
+        VALID, dials_patch={RECORDS_POLICY: {"territory": ["docs/decision/**", "docs/notes/**"]}}
+    )
+    Consumer(live).write("docs/notes/r.md", record())
+    quiet = H.run_gate("", args=["--scan", str(live)])
+    assert quiet.code == 0 and "note: " not in quiet.stdout, quiet.stdout
+
+
 @item(36, "C5: a key of the namespace that is no dial is refused, never ignored")
 def test_a_misspelt_dial() -> None:
     """A key of the namespace that is none of the six is refused, never a setting ignored in
@@ -756,32 +819,68 @@ def session_root(
 
 
 ZERO_LINE = (
-    "const-decision-records: no document is examined — const-decision-records.record_policies is an empty"
-    " list in constitution.yaml"
+    "const-decision-records: no document is examined — const-decision-records.record_policies is empty or"
+    " absent in constitution.yaml"
+)
+NO_ROOT_LINE = (
+    "const-decision-records: no document is examined — constitution.yaml names no root_policy, so no policy"
+    " that const-decision-records.record_policies lists can be found"
 )
 
 
-@item(38, "session start: nothing when named; the zero line when the dial is empty or absent")
+def rootless_dials(record_dials: dict[str, object], root: str) -> str:
+    """The consumer's dials file with its `root_policy` line replaced by `root`, under these own dials."""
+    text = dials_text({NAMESPACE: record_dials})
+    line = f"root_policy: {ROOT_POLICY}\n"
+    assert line in text, text
+    return text.replace(line, root)
+
+
+@item(38, "session start: nothing when both are named; the zero line; the line for a missing root policy")
 def test_session_start_zero_line() -> None:
-    """Nothing while a record policy is named; the zero line typed by hand when the dial is an empty
-    list and when it is absent, of the size the module document states."""
+    """Nothing while a record policy and a root policy are named; the zero line typed by hand when the dial
+    is an empty list, null and absent, with a root policy and without one; the line for a missing root
+    policy typed by hand when a record policy is named and `root_policy` is absent or null. Each line is of
+    the size the module document states."""
     # the printer is a hook: each of its git calls has the hook's budget, logged before the call is made
     # with no clock, so that a slow git on a loaded machine cuts none of them
     patch, log = git_patch(SESSION, unclocked=True)
     named = SESSION.run_gate(session_json(session_root()), env=patch)
     named_ok = named.code == 0 and named.stdout == "" and named.stderr == ""
+    # both named still: a record policy with no policy behind it, and a root policy whose file is absent
+    ghost = SESSION.run_gate(session_json(session_root({NAMESPACE: {"record_policies": ["ghost-policy"]}})))
+    gone = SESSION.run_gate(session_json(session_root(remove=ROOT_POLICY)))
+    silent_ok = all((run.code, run.stdout, run.stderr) == (0, "", "") for run in (ghost, gone))
     module_doc = (MODULE_ROOT / "MODULE.md").read_text(encoding="utf-8")
-    match = re.search(r"one line of ([0-9,]+) characters saying that no document is examined", module_doc)
-    stated = int(match.group(1).replace(",", "")) if match else -1
-    empty = SESSION.run_gate(session_json(session_root({NAMESPACE: {"record_policies": []}})))
-    empty_ok = empty.code == 0 and empty.stdout == ZERO_LINE + "\n" and empty.stderr == ""
-    absent = SESSION.run_gate(session_json(session_root({NAMESPACE: {}})))
-    absent_ok = absent.code == 0 and absent.stdout == ZERO_LINE + "\n"
+    unset: dict[str, dict[str, object]] = {
+        "an empty list": {"record_policies": []},
+        "a null dial": {"record_policies": None},
+        "an absent dial": {},
+    }
+    policies: dict[str, object] = {"record_policies": [RECORDS_POLICY]}
+    no_root = {"absent": "", "null": "root_policy:\n"}
+    raws = {name: (dials_text({NAMESPACE: own_dials}), ZERO_LINE) for name, own_dials in unset.items()}
+    raws["no namespace"] = (dials_text().partition(f"{NAMESPACE}:\n")[0], ZERO_LINE)
+    for state, root_line in no_root.items():
+        for name, own_dials in unset.items():  # both missing: the one line that names the dial, alone
+            raws[f"{name}, root_policy {state}"] = (rootless_dials(own_dials, root_line), ZERO_LINE)
+        raws[f"a named policy, root_policy {state}"] = (rootless_dials(policies, root_line), NO_ROOT_LINE)
+    said = {
+        name: SESSION.run_gate(session_json(session_root(raw_dials=raw))) for name, (raw, _) in raws.items()
+    }
+    wrong = {
+        name: (result.code, result.stdout, result.stderr)
+        for name, result in said.items()
+        if (result.code, result.stdout, result.stderr) != (0, raws[name][1] + "\n", "")
+    }
     assert named_ok, f"a named policy printed: {named.stdout!r} {named.stderr!r}"
+    assert silent_ok, f"a policy or a root with no file printed: {ghost.stdout!r} {gone.stdout!r}"
     hook_budget(git_timeouts(log))
-    assert empty_ok, f"an empty list got: {empty.stdout!r} {empty.stderr!r}"
-    assert absent_ok, f"an absent dial got: {absent.stdout!r} {absent.stderr!r}"
-    assert stated == len(ZERO_LINE), f"the document states {stated} characters, the line has {len(ZERO_LINE)}"
+    assert not wrong, "\n".join(f"{name} got: {got}" for name, got in wrong.items())
+    for line, what in ((ZERO_LINE, "no document is examined"), (NO_ROOT_LINE, "no root policy is named")):
+        match = re.search(rf"one line of ([0-9,]+) characters saying that {what}", module_doc)
+        stated = int(match.group(1).replace(",", "")) if match else -1
+        assert stated == len(line), f"the document states {stated} characters, the line has {len(line)}"
 
 
 def colon_dir() -> Path:

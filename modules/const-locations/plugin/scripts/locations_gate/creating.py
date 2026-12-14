@@ -5,6 +5,7 @@ it was. Only then is one file written."""
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 from constitution_layer_kit import pipeline
@@ -37,7 +38,7 @@ def act(output: Output, request: Request) -> int:
     if shared_dials.root_policy is None:
         raise ConfigurationFailure(messages.l5_no_root_policy())
     index, policy, (home, doc_id, pattern) = _locate(
-        output, request, root, shared_dials, shared_dials.root_policy
+        output, request, root, shared_dials, shared_dials.root_policy, dials.templates
     )
     if (root / home).exists():
         raise ConfigurationFailure(messages.l5_exists(home))
@@ -75,10 +76,16 @@ def _refuse_bad_values(request: Request) -> None:
 
 
 def _locate(
-    output: Output, request: Request, root: Path, shared_dials: Dials, root_policy: str
+    output: Output,
+    request: Request,
+    root: Path,
+    shared_dials: Dials,
+    root_policy: str,
+    templates: Mapping[str, str],
 ) -> tuple[Index, Policy, tuple[str, str, str]]:
     """The index, the kind's policy and the home it implies — the home, the id and the deciding
-    pattern — or the refusal of a kind that is no policy, has no territory or no home of its own."""
+    pattern — or the refusal of a kind that is no policy, of a template entry that may be this kind's,
+    misspelt, or of a kind that has no territory or no home of its own."""
     with Matcher() as matcher:
         index = build_index(root, shared_dials, root_policy, matcher)
         for note in index.notes:
@@ -86,11 +93,23 @@ def _locate(
         policy = index.policies.get(request.kind)
         if policy is None:
             raise ConfigurationFailure(messages.l5_not_a_policy(request.kind, sorted(index.policies)))
+        _refuse_template_of_no_policy(index, request.kind, templates)
         if not policy.territory:  # a policy with no territory line: the fix is the line, not a simpler one
             raise ConfigurationFailure(messages.l5_no_territory(request.kind))
         located = _home_of(request, policy.territory)
         _refuse_other_claims(matcher, index, request.kind, policy.territory, located[0])
     return index, policy, located
+
+
+def _refuse_template_of_no_policy(index: Index, kind: str, templates: Mapping[str, str]) -> None:
+    """Refuses the first template entry whose policy does not exist, where the kind has no entry of its
+    own: the entry may be the kind's, its id misspelt, and the document would be born without its template.
+    `templates` is in the file's order and holds each entry once, so a place in it is the entry's."""
+    if kind in templates:
+        return
+    for position, policy in enumerate(templates):
+        if policy not in index.policies:
+            raise ConfigurationFailure(messages.c5_template_of_no_policy(position, policy))
 
 
 def _refuse_other_claims(

@@ -5,11 +5,12 @@ context and blocks nothing.
 Events:   SessionStart, every source (hook mode); no other mode.
 Modes:    no arguments  read one SessionStart event on stdin and print one line when the gate
                         examines nothing in the session's repository — no repository, no
-                        constitution.yaml, an empty or absent record_policies dial — and
-                        nothing when a record policy is named.
-Reads:    from the event: cwd, session_id, transcript_path. From constitution.yaml: this module's dial
-          const-decision-records.record_policies, the whole namespace validated; the file as
-          a whole is validated as every gate does.
+                        constitution.yaml, an empty or absent record_policies dial, a record
+                        policy named and no root_policy in the file — and nothing when a record
+                        policy and a root policy are named.
+Reads:    from the event: cwd, session_id, transcript_path. From constitution.yaml: root_policy, and this
+          module's dial const-decision-records.record_policies, the whole namespace validated; the
+          file as a whole is validated as every gate does.
 Exit:     0 printed, or nothing to print; 1 configuration failure — the dials could not be
           read, said on stderr and in the log. Never a silent pass.
 Output:   stdout, which the platform adds to the model's context; configuration failures

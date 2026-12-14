@@ -38,7 +38,7 @@ At every session start, two sentences are added to the session's context. In cha
 
 **At a subagent's start.** A second hook gives the same line that names the skill to every subagent. A subagent starts with a context of its own and would not see the session's.
 
-**The scan.** Both checks over every Markdown file git lists, plus one more. An id named in a script or a configuration file, where no link checker looks, must be the id of a document that exists. The scan exits with code 2 on a finding. Run it in CI on every pull request, on a runner that has `lychee`. It does not see a link that a template or a script builds, a remote address, or a link inside code.
+**The scan.** Both checks over every Markdown file git lists, plus two more. An id named in a script or a configuration file, where no link checker looks, must be the id of a document that exists. And a list of path patterns in the module's settings, if not empty, must match a file of the kind it is for. The scan exits with code 2 on a finding. Run it in CI on every pull request, on a runner that has `lychee`. It does not see a link that a template or a script builds, a remote address, or a link inside code.
 
 **The skill.** The procedure for citing, anchoring and moving, loaded by the session when it writes a link, adds a cited section or moves a document. It teaches the forms, the anchor keys and the mover. The module names it at session start, at each subagent's start and after every red. It shapes judgment and blocks nothing.
 

@@ -62,7 +62,10 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
    entry needs all three fields. A `reason` that is empty is refused with exit 1. So is a key the
    scan does not know, and so is a key of this namespace that is none of the four above. A
    misspelt dial is never a setting ignored in silence. An entry whose paths match no covered
-   document is reported as a note on every scan until it is removed.
+   document is reported as a note on every scan until it is removed. The scan is red where
+   `territories` is set and matches no Markdown file git lists. It is red too where the patterns of
+   `guides` match no file git lists. Git lists no file of a submodule. For a guide in one, name in
+   `guides` a Markdown file of your own tree that links to it.
 
    **A departure is declared, never marked.** Nothing is written into a document to excuse it.
    The entry in the dials file is the record, and the reason is required. The scan holds the

@@ -2,14 +2,14 @@
   "const-catalogs": {
     "attempts": [
       {
-        "at": "2026-11-20T18:47:05Z",
+        "at": "2026-12-14T09:44:03Z",
         "cases": 1,
         "passed": 1,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:ff3cc85de628b0637293a8d8e3ea92743e30bd92a666092ab83c7a87bdeaf998",
+    "hash": "sha256:57737acb30434b66cd608103f147eb737b6b5e7382f779e823a4638ce23532de",
     "model": "claude-opus-5-5"
   },
   "const-change-cost": {
@@ -28,14 +28,14 @@
   "const-decision-records": {
     "attempts": [
       {
-        "at": "2026-11-20T18:51:31Z",
+        "at": "2026-12-14T09:45:59Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:d95fde13b5623dda16e9b4b07817f5307a1021265541fd62686e843883e2b6f9",
+    "hash": "sha256:f26d89734f8da2115228b26a77c1f27b1a10a6435b7c8407fddbfc0cfecbe6d7",
     "model": "claude-opus-5-5"
   },
   "const-doc-budgets": {
@@ -54,92 +54,92 @@
   "const-interaction": {
     "attempts": [
       {
-        "at": "2026-12-13T15:56:50Z",
+        "at": "2026-12-14T09:46:08Z",
         "cases": 1,
         "passed": 1,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:c80a11bef436befc77cb33528b5eeb176a1a087ad7c84ed5fdba8242fdcba50f",
+    "hash": "sha256:1bbf20c63dc596cd7aecefee4584f2644f2171f1c3f9865c314b8618064f23f6",
     "model": "claude-opus-5-5"
   },
   "const-language": {
     "attempts": [
       {
-        "at": "2026-12-12T23:04:37Z",
+        "at": "2026-12-14T09:46:49Z",
         "cases": 1,
         "passed": 1,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:7dd0bac1e4c7fc43df78ab87b2118c516e521b00d87838f2c56427d1b9dc107f",
+    "hash": "sha256:f3accdd2134e5c374967ee9d79be8af4fa1384faf0d05a16c79344a5fa0a4ab1",
     "model": "claude-opus-5-5"
   },
   "const-locations": {
     "attempts": [
       {
-        "at": "2026-11-20T18:57:59Z",
+        "at": "2026-12-14T09:49:16Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:c754fdb9d5e6d01fb5022839f5bb721f413f0e6f4b8db7c0ece2d6b68205051d",
+    "hash": "sha256:ed21a6cac02e2b9919e275ec17c2d604a6cdbc31d56753d4f598da14a5d9b9b7",
     "model": "claude-opus-5-5"
   },
   "const-meta-types": {
     "attempts": [
       {
-        "at": "2026-11-20T18:59:43Z",
+        "at": "2026-12-14T09:50:37Z",
         "cases": 1,
         "passed": 1,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:7d3822af73ea21643a8139940f51267c0b66c5695cd30912bc06867b991175f0",
+    "hash": "sha256:689baa9ef3b84b0e5186f6b8877d35f04ba27b81b1155d4ac955070512305db2",
     "model": "claude-opus-5-5"
   },
   "const-questions": {
     "attempts": [
       {
-        "at": "2026-11-20T19:01:41Z",
+        "at": "2026-12-14T09:51:51Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:958038fe6f684befbf44e7f10ca5ef59a400ecfb4065899a9b73e4706597bec8",
+    "hash": "sha256:9ab7316d47c44c3be8e9366636c30b63bc5821722b6115b2594e205f8a9613dd",
     "model": "claude-opus-5-5"
   },
   "const-referencing": {
     "attempts": [
       {
-        "at": "2026-11-20T19:03:04Z",
+        "at": "2026-12-14T09:52:24Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:618e24558ae883188546db4c6c04373c17329496f509c5b341257fd1c828b1ef",
+    "hash": "sha256:9bd9c30bbcc7cd178c6825f1a2cf34accf1a32dbe72a5d9c5777d34e073c968e",
     "model": "claude-opus-5-5"
   },
   "const-styling": {
     "attempts": [
       {
-        "at": "2026-11-20T19:04:57Z",
+        "at": "2026-12-14T09:53:22Z",
         "cases": 1,
         "passed": 1,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:ca8b55f8f0433537cf21eab500ae46e40dbb3d8d0610f88fbc1b4378e59fe79d",
+    "hash": "sha256:f05bed1e46600d4f9abeec798975822666817cd237f0af10af2eb3c5f3bb2775",
     "model": "claude-opus-5-5"
   },
   "const-task-close": {

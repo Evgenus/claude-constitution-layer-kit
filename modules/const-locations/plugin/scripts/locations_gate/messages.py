@@ -339,6 +339,15 @@ def c5_template_entry(position: int, what: str) -> Broken:
     )
 
 
+def c5_template_of_no_policy(position: int, policy: str) -> Broken:
+    return _c5(
+        f"{_ns()}.templates[{position}] names policy '{echoed(policy)}', but no policy with that id lies in"
+        " the root policy's territory; a kind whose id is misspelt here would be created without its"
+        " template",
+        "correct the id, or take the entry out until the policy exists",
+    )
+
+
 def entry_not_a_mapping() -> str:
     return "is not a mapping"
 

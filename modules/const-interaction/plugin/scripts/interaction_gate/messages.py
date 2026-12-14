@@ -4,7 +4,7 @@ shared package's messages module.
 
 Error messages are a teaching surface: a finding states what failed, why the rule exists
 (one clause), and the exact fix; a configuration failure is one self-sufficient line. Every
-function name starts with the stable key of its text (d1_, l1_, g1_, f9_, z1_, c5_, c12_), so a
+function name starts with the stable key of its text (d1_, l1_, l2_, g1_, f9_, z1_, c5_, c12_), so a
 text can be cited, reviewed and asserted by key. A reader must be able to act on a message
 without holding any other document: no text here cites one.
 """
@@ -15,7 +15,7 @@ import unicodedata
 from collections.abc import Callable, Sequence
 
 from constitution_layer_kit import identity
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import COMMAND_FLAG, Entry, Key, OptionFault, ReaderDial, ReaderField, Subcommand, Verbosity
@@ -58,6 +58,16 @@ def l1_list_item(rel: str, line: int, text: str) -> Finding:
         "open the item with a handle — a number, a letter or a short key such as R1 or Q-a — or add the"
         f" form the document uses to {_ns()}.handles in {_file()}, or take the document out of"
         f" {_ns()}.territories by a negated pattern",
+    )
+
+
+def l2_territories(territories: Sequence[str]) -> Finding:
+    return Finding(
+        Key.L2,
+        f"{_file()}: {_ns()}.territories {patterns(territories)} matches no Markdown file git lists",
+        "a scan that examines no document finds nothing, and its green would read as a checked tree",
+        "correct the patterns, whose case counts, or remove the key to cover every Markdown file; where the"
+        " first document is still to come, the red ends once git lists it",
     )
 
 

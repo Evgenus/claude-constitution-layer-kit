@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-catalogs`
 
-*Published at manifest version `0.1.3`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.4`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -50,6 +50,7 @@ People cite decisions, tasks and escalations by number — "see D41". The number
 11. [dec-0010-module-research-per-module](../../docs/decisions/dec-0010-module-research-per-module.md) — the mechanism choices of [§6](#t6) rest on this module's own dated comparison.
 12. [dec-0079-skills-named-at-their-moment](../../docs/decisions/dec-0079-skills-named-at-their-moment.md) — a skill is named where it applies. It is named after the count line of every red, and by a pointer line at session start and at each subagent's start.
 13. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry files import the Python package `constitution-layer-kit`, installed with pip. They stop with C15, C16 or C17 when the package is missing or its release does not serve the module. The tests keep their links.
+14. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the words of the zero line at session start.
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -91,7 +92,7 @@ The advisory rules beside it, under the handles `C-a` to `C-f`:
 
 - **Always-on content:** the whole always-on budget, in characters, counted as YAML loads each text.
   - The skill listing carries the description of `catalog-item`, 722 characters, its final line break included; the skill has no `when_to_use`.
-  - The `SessionStart` printer prints, while the `catalogs` dial is an empty list or absent, one line of 103 characters saying that no document is examined — `const-catalogs: no document is examined — const-catalogs.catalogs is an empty list in constitution.yaml`. Where the session's directory has no `constitution.yaml`, it prints `const-catalogs: no constitution.yaml in {root} — the catalog gate examines nothing there until the file lists a catalog in const-catalogs.catalogs`, 140 characters without `{root}`. Where the directory lies in no git repository, it prints `const-catalogs: {cwd} is not inside a git repository — the catalog gate examines nothing there`, 89 characters without `{cwd}`. A skip of another kind is printed whole after `const-catalogs: `. It prints nothing while a catalog is listed. The line reaches the model as context and the transcript never shows it. It stacks with what sibling modules print at session start, each sized in its own document. The fixture T74 pins the size of the first line to this sentence.
+  - The `SessionStart` printer prints, while the `catalogs` dial is empty or absent, one line of 105 characters saying that no document is examined — `const-catalogs: no document is examined — const-catalogs.catalogs is empty or absent in constitution.yaml`. Where the session's directory has no `constitution.yaml`, it prints `const-catalogs: no constitution.yaml in {root} — the catalog gate examines nothing there until the file lists a catalog in const-catalogs.catalogs`, 140 characters without `{root}`. Where the directory lies in no git repository, it prints `const-catalogs: {cwd} is not inside a git repository — the catalog gate examines nothing there`, 89 characters without `{cwd}`. A skip of another kind is printed whole after `const-catalogs: `. It prints nothing while a catalog is listed. The line reaches the model as context and the transcript never shows it. It stacks with what sibling modules print at session start, each sized in its own document. The fixture T74 pins the size of the first line to this sentence.
   - The pointer line, 226 characters, printed by the `SessionStart` hook at every session start and again by the `SubagentStart` hook at every subagent's start. So the same 226 characters are counted once per subagent start. It carries no rule: the rules a numbered document needs are taught by the skill it names, and by the gate's messages at the write. The fixture T78 pins the size to this sentence.
   - Pointer line: `const-catalogs (advisory): before creating a document of a kind the project numbers — a decision record, a task, an RFC — and when a write is blocked for its file name, id or number, load the skill const-catalogs:catalog-item.`
 - **Platform facts relied on:** each fact has its own date and the handle of its source. That is a handle of section 7 of [res-0003-const-catalogs](../../docs/research/res-0003-const-catalogs.md) unless another source is named.

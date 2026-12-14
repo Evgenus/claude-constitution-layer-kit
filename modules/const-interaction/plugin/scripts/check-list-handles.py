@@ -13,8 +13,9 @@ Reads:    from constitution.yaml: this module's dials const-interaction.territor
           forms of the module's document) and .log_dir; the other dials of the namespace are
           validated and unused here; the file as a whole is validated as every gate does. No
           policy is read; no envelope is judged.
-Exit:     0 green, or nothing to examine (the count line says which);
+Exit:     0 green, or nothing to examine and no finding (the count line says which);
           2 finding — a list has an item with no handle;
+            in the scan, a finding too where territories is set and matches no Markdown file git lists;
           1 configuration failure — the checker could not run. Never a silent pass.
 Output:   everything on stdout; configuration failures (BROKEN) on stderr. Every print is also
           appended, as one record, to the output log — under log_dir when set, else under the

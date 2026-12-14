@@ -461,6 +461,68 @@ def test_scan_green() -> None:
     assert ok, modules.stdout + narrowed.stdout
 
 
+def dead_territory(territory: str, policy: str) -> str:
+    """The scan's note on a policy whose territory matches no file, its fixed text typed by hand."""
+    return (
+        f"note: the territory {territory} of policy '{policy}' matches none of the Markdown files scanned, so"
+        " the policy governs no document by path — right while its kind has no document; if its documents lie"
+        " elsewhere, correct the patterns in constitution.yaml or move the documents"
+    )
+
+
+def notes_of(result: Result) -> list[str]:
+    return [line for line in result.stdout.splitlines() if line.startswith("note: ")]
+
+
+@item(63, "scan: a note per policy whose territory matches none of the files scanned, exit 0")
+def test_scan_territory_reaches_no_file() -> None:
+    """One note per policy with a territory and no file in it, sorted by the policy's id, after the note of a
+    void namespace and before the verdict, which stays green; a document that declares such a policy changes
+    nothing. No note for an empty territory, an absent namespace, one dead pattern beside a live one or the
+    root policy; a void namespace earns its own note alone. A red scan stays red beside the note. A hook run
+    on the same repository says no word of it."""
+    long_id = "z" * 100  # an id only points, so the note cuts it at 80 and says so
+    ghost = (
+        "note: namespace 'ghost' declares a territory but no policy with id 'ghost' lies in the root policy's"
+        " territory; it claims nothing until that policy exists"
+    )
+    void = {"ghost": {"territory": ["docs/ghost/**"]}}
+    dead = H.fresh_consumer()
+    dead.dials.update({**void, long_id: {"territory": ["docs/zeta/**", "docs/zet/**"]}})
+    dead.dials["notes-policy"] = {"territory": ["docs/note/**"]}
+    dead.build()
+    dead.write("docs/policies/a-first.md", envelope(long_id, "current-state"))  # first by path, last by id
+    dead.write(NOTE_A, envelope("note-a", policy="notes-policy"))
+    scanned = H.run_gate("", args=["--scan", str(dead.root)])
+    wanted = [
+        ghost,
+        dead_territory("['docs/note/**']", "notes-policy"),
+        dead_territory("['docs/notes/shared/**']", "shared-policy"),
+        dead_territory("['docs/zeta/**', 'docs/zet/**']", "z" * 80 + "… [100 characters]"),
+    ]
+    lines = scanned.stdout.splitlines()
+    ok = scanned.code == 0 and lines[:-1] == wanted and lines[-1].startswith("GREEN: const-meta-types: ")
+    assert ok, f"wanted exit 0 and {wanted}; got exit {scanned.code}: {scanned.stdout}"
+
+    silent = H.fresh_consumer()
+    silent.dials.update({**void, "shared-policy": {"territory": []}})
+    silent.dials["notes-policy"] = {"territory": ["docs/note/**", "docs/notes/**"]}
+    silent.build()
+    silent.write("docs/policies/bare-policy.md", envelope("bare-policy", "current-state"))  # no namespace
+    silent.write(NOTE_A, envelope("note-a"))
+    quiet = H.run_gate("", args=["--scan", str(silent.root)])
+    assert quiet.code == 0 and notes_of(quiet) == [ghost], quiet.stdout
+
+    red = _scan(bad=True)
+    shared_note = dead_territory("['docs/notes/shared/**']", "shared-policy")
+    assert red.code == 2 and shared_note in notes_of(red), f"exit {red.code}: {red.stdout}"
+
+    for text in (envelope("note-a", policy="notes-policy"), envelope("note-a")):  # governed, then outside
+        hooked = H.run_gate(event_json(dead.root, Write(NOTE_A, text)))
+        said = hooked.stdout + hooked.stderr
+        assert hooked.code == 0 and "matches none of the Markdown files" not in said, said
+
+
 @item(25, "scan: 300 documents in under 15 s, the green line whole")
 def test_scan_scales() -> None:
     """A few hundred documents take seconds, not minutes: the bound is the wall time, 15 s."""

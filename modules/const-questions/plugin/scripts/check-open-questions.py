@@ -18,9 +18,10 @@ The check: outside fenced code blocks and code spans, no line of a covered docum
           marker: a marker that begins or ends with a word character must stand at a word
           boundary there, and the match is case-sensitive. A marker inside code is a quotation.
           A deferred question written in prose carries no marker and is not seen.
-Exit:     0 green, or nothing to examine (the count line says which);
+Exit:     0 green, or nothing to examine and no finding (the count line says which);
           2 finding — in hook mode this blocks the write; with severity warn exit 0 with JSON
             carrying the finding to the model and the user;
+            in the scan, a finding too where territories is set and matches no Markdown file git lists;
           1 configuration failure — the checker could not run. Never a silent pass.
 Output:   hook, block: findings on stderr; hook, warn: one JSON object on stdout and nothing
           else; scan: everything on stdout. Green and skip lines on stdout. Configuration

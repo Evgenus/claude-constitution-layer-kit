@@ -4,15 +4,17 @@ package's messages module.
 
 Error messages are a teaching surface: a finding states what failed, why the rule exists (one
 clause), and the exact fix; a configuration failure is one self-sufficient line. Every function
-name starts with the stable key of its text (l1_ to l6_, n2_ to n4_, f9_, g1_, c2_, c5_, c12_), so a text
+name starts with the stable key of its text (l1_ to l7_, n2_ to n5_, f9_, g1_, c2_, c5_, c12_), so a text
 can be cited, reviewed and asserted by key. A reader must be able to act on a message without
 holding any other document: no text here cites one.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from constitution_layer_kit import identity
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import VALE_FLOOR, Departure, Hit, Key, Level, Rule
@@ -124,6 +126,17 @@ def l6_vale_comment(rel: str, line: int, text: str) -> Finding:
     )
 
 
+def l7_no_file(territories: Sequence[str]) -> Finding:
+    """The scan's alone: the dial is set, and its whole list matches none of the files git lists."""
+    return Finding(
+        Key.L7,
+        f"{_file()}: {_ns()}.territories {patterns(territories)} matches no Markdown file git lists",
+        "a scan that examines no document finds nothing, and its green would read as a checked tree",
+        "correct the patterns, whose case counts, or remove the key to cover every Markdown file; where the"
+        " first document is still to come, the red ends once git lists it",
+    )
+
+
 # ---------------------------------------------------------------- notes: a rule at warning, a falling grade
 
 
@@ -151,6 +164,11 @@ def n4_falling(rel: str, grade: float, ceiling: float, before: float) -> str:
         f" the grade falls: split the long sentences and prefer short words until it is at or under"
         f" {ceiling:g}; the scan stays red until then"
     )
+
+
+def n5_more_notes(hidden: int) -> str:
+    """After a write, the last of the notes: how many did not fit beside the findings."""
+    return f"note: {hidden} more note(s) not shown — the scan reports them all"
 
 
 # ---------------------------------------------------------------- count lines and skips

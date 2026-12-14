@@ -13,10 +13,13 @@ Modes:    --scan [DIR]   every covered Markdown file git lists in the repository
                          departure of the dials allows is a finding naming its line.
 Reads:    from constitution.yaml: this module's dials const-styling.territories (path patterns,
           default every Markdown file), .departures (entries of paths, allow and reason; default
-          none), .guides (validated, read by the skill alone) and .log_dir; the file as a whole
-          is validated as every gate does. No policy is read; no envelope is judged.
-Exit:     0 green, or nothing to examine (the count line says which);
+          none), .guides (path patterns, default none; where there are any, the scan checks that
+          they match a file git lists, and the skill reads the guides) and .log_dir; the file as a
+          whole is validated as every gate does. No policy is read; no envelope is judged.
+Exit:     0 green, or nothing to examine and no finding (the count line says which);
           2 finding — a document carries a signature no departure allows;
+            in the scan, a finding too where territories is set and matches no Markdown file git lists, or
+            where the patterns of guides match no file git lists;
           1 configuration failure — the checker could not run. Never a silent pass.
 Output:   everything on stdout; configuration failures (BROKEN) on stderr. Every print is also
           appended, as one record, to the output log — under log_dir when set, else under the

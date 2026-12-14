@@ -34,6 +34,16 @@ def other_files(root: Path) -> list[str]:
     ]
 
 
+def dead_files(files: Sequence[str], mentions: Sequence[Mention], matcher: Matcher) -> list[Finding]:
+    """A finding for each entry whose patterns match none of `files`, the files `other_files` gives, each
+    entry judged alone; one with no patterns reads them all and is never dead."""
+    return [
+        messages.r11_mention_files(position, mention.files)
+        for position, mention in enumerate(mentions, start=1)
+        if mention.files and not matcher.match(mention.files, files)
+    ]
+
+
 def examine(
     root: Path, files: Sequence[str], mentions: Sequence[Mention], ids: Ids, matcher: Matcher
 ) -> tuple[list[Finding], int]:

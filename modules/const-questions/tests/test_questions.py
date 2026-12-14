@@ -296,8 +296,9 @@ def test_own_markers() -> None:
 
 @item(11, "territories decide coverage; a top-level README is covered")
 def test_territories_decide_coverage() -> None:
-    """A document outside the territories is a visible skip naming the dial; a README at the top
-    is covered by the default and examined."""
+    """A document outside the territories is a visible skip naming the dial, also under a list that
+    matches no file at all, which only the scan reports; a README at the top is covered by the default
+    and examined."""
     result, _ = gate_on(TBD, dials_patch=claim(["docs/other/**"]))
     skip = shared.g1_green_skip(messages.g1_skip_not_covered(DOC))
     expect(result, 0, skip, "stdout")
@@ -625,6 +626,77 @@ def test_edit_removing_a_marker_passes() -> None:
     blocked(action, messages.q1_marker(DOC, line_of(two, "TBD two"), "TBD", "TBD two"), files={DOC: two})
 
 
+DEAD = [
+    "RED: constitution.yaml: const-questions.territories ['nowhere/*.md'] matches no Markdown file git lists",
+    "  why: a scan that examines no document finds nothing, and its green would read as a checked tree",
+    "  fix: correct the patterns, whose case counts, or remove the key to cover every Markdown file; where"
+    " the first document is still to come, the red ends once git lists it",
+]
+
+
+def bare_scan(files: dict[str, str], dials_patch: dict[str, object] | None = None) -> Result:
+    """The scan of a repository that holds its dials file, `files` and no policy, so that a case may have
+    no Markdown file at all."""
+    root = H.scratch_dir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    for rel, text in {"constitution.yaml": dials_text(dials_patch), **files}.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    return H.run_gate("", args=["--scan", str(root)])
+
+
+@item(29, "Q2: territories that match no Markdown file turn the scan red, until one pattern matches")
+def test_dead_territories() -> None:
+    """A list that matches none of the Markdown files git lists: the finding whole, typed by hand, then the
+    count line and the line that names the skill, and nothing else, exit 2, under severity warn too. The
+    corrected pattern is green. The case of a pattern counts, and one of 110 characters with a backslash is
+    shown cut at 80 with the cut said, then escaped."""
+    files = {"docs/a.md": "# A\n\nTBD\n"}
+    for severity in ("block", "warn"):
+        red = bare_scan(files, own(territories=["nowhere/*.md"], severity=severity))
+        lines = red.stdout.splitlines()
+        count = "RED: 1 finding(s) — 0 document(s) examined for 4 marker(s), 1 Markdown file(s) scanned"
+        assert red.code == 2 and lines[:4] == [*DEAD, count] and len(lines) == 5, (
+            f"exit {red.code}: {red.stdout}{red.stderr}"
+        )
+        assert "const-questions:ask-or-decide" in lines[4] and not red.stderr, red.stdout + red.stderr
+    long_pattern = "docs\\gone/" + "p" * 100
+    cased = bare_scan({"docs/a.md": "# A\n"}, own(territories=["Docs/*.md", long_pattern]))
+    headline = (
+        "RED: constitution.yaml: const-questions.territories ['Docs/*.md', 'docs\\\\gone/"
+        + "p" * 70
+        + "… [110 characters]'] matches no Markdown file git lists"
+    )
+    assert cased.code == 2 and cased.stdout.splitlines()[0] == headline, cased.stdout + cased.stderr
+    green = bare_scan({"docs/a.md": "# A\n"}, own(territories=["docs/*.md"]))
+    line = "GREEN: const-questions: 1 document(s) examined for 4 marker(s), 1 Markdown file(s) scanned"
+    expect(green, 0, line, "stdout")
+
+
+@item(30, "Q2 reads the key and the whole list: absent, or one live pattern, never gives it")
+def test_dead_territories_reads_the_whole_list() -> None:
+    """No Markdown file: the key absent is green, and the key set is red, the default's own pattern written
+    out included, and under a list of two dead patterns, both named. A dead pattern beside a live one leaves
+    the document's own finding alone. An empty list stays the configuration failure it was."""
+    none = "GREEN: const-questions: 0 document(s) examined for 4 marker(s), 0 Markdown file(s) scanned"
+    expect(bare_scan({}), 0, none, "stdout")
+    expect(bare_scan({}, own(markers=["TBD"])), 0, none.replace("4 marker", "1 marker"), "stdout")
+    for patterns, shown in ((["*.md"], "['*.md']"), (["docs/**", "a.md"], "['docs/**', 'a.md']")):
+        red = bare_scan({}, own(territories=patterns))
+        wanted = [
+            f"RED: constitution.yaml: const-questions.territories {shown} matches no Markdown file git lists",
+            "RED: 1 finding(s) — 0 document(s) examined for 4 marker(s), 0 Markdown file(s) scanned",
+        ]
+        assert red.code == 2 and red_lines(red.stdout) == wanted, f"exit {red.code}: {red.stdout}"
+    beside = bare_scan({"docs/a.md": "# A\n\nTBD\n"}, own(territories=["nowhere/*.md", "docs/*.md"]))
+    wanted = [
+        "RED: docs/a.md:3: open question marker 'TBD' — TBD",
+        "RED: 1 finding(s) — 1 document(s) examined for 4 marker(s), 1 Markdown file(s) scanned",
+    ]
+    assert beside.code == 2 and red_lines(beside.stdout) == wanted, f"exit {beside.code}: {beside.stdout}"
+    broken(bare_scan({}, own(territories=[])), messages.c5_territories())
+
+
 # ---------------------------------------------------------------- the effect report (items 21 to 28)
 # Each rule of the module's section "Effect" runs through the real entry `effect-report.sh` over transcripts
 # made by hand and, for the history rules, a scratch git repository. The lines asserted are typed by hand.
@@ -901,21 +973,23 @@ def test_effect_decision_shape() -> None:
     "W7: the scan on each commit of main in a throwaway clone: green applied, a marker bypassed by B4",
 )
 def test_effect_escape() -> None:
-    """Three commits of `main`: the fixture, a document that holds a `TBD` (the scan is red there), and the
-    document without it. The module's own scan runs on a shared clone at each, outside the project, which
-    stays as it was. The line is typed by hand."""
+    """Four commits of `main`: the fixture, a document that holds a `TBD` (the scan is red there), the
+    document without it, and territories that match no Markdown file (red too). The module's own scan runs
+    on a shared clone at each, outside the project, which stays as it was. The line is typed by hand."""
     consumer = H.fresh_consumer()
     consumer.git("branch", "-M", "main")
     consumer.write(DOC, note("TBD: who owns this\n"))
     consumer.commit()
     consumer.write(DOC, note("Done.\n"))
     consumer.commit()
+    consumer.write_dials(own(territories=["nowhere/*.md"]))
+    consumer.commit()
     root = consumer.root
     before = subprocess.run(
         ["git", "status", "--porcelain", "--ignored"], cwd=root, capture_output=True, text=True
     )
     found = effect_lines(root, {}, no_plugins())
-    assert "  W7 (pattern): 3 moment(s): 2 applied, 1 bypassed, 0 missed — B4 1" in found, found
+    assert "  W7 (pattern): 4 moment(s): 2 applied, 2 bypassed, 0 missed — B4 2" in found, found
     after = subprocess.run(
         ["git", "status", "--porcelain", "--ignored"], cwd=root, capture_output=True, text=True
     )

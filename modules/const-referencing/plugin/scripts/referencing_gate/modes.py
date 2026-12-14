@@ -116,8 +116,10 @@ def scan_mode(output: Output, start: Path, verdict: Callable[[], None] | None = 
         ids = ids_of(texts)
         others = mentions.other_files(target.root) if dials.mentions else []
         named, read = mentions.examine(target.root, others, dials.mentions, ids, matcher)
+        findings = _dead_territories(matcher, dials, target, paths, covered)
+        findings += _dead_homes(matcher, dials.lanes, paths)
+        findings += mentions.dead_files(others, dials.mentions, matcher)
     in_tree, _ = tree.examine(target.root, texts, dials.heading_anchors, None, None)
-    findings: list[Finding] = []
     links = 0
     for rel in covered:
         found, count = _examine(rel, texts, ids, lanes[rel], dials)
@@ -176,6 +178,31 @@ def _lanes_abroad(matcher: Matcher, dials: ReferencingDials, paths: Sequence[str
             if path not in at_home:
                 abroad[path].append(lane)
     return abroad
+
+
+def _dead_territories(
+    matcher: Matcher,
+    dials: ReferencingDials,
+    target: ScanTarget,
+    paths: Sequence[str],
+    covered: Sequence[str],
+) -> list[Finding]:
+    """The finding where the project sets `territories` and the whole list matches no listed file. The key's
+    presence is asked of the namespace, since a written default reads like an absent one; the match is the
+    territories' own, since under governed_only they may hold files that no policy governs."""
+    if "territories" not in target.dials.own or covered or matcher.match(dials.territories, paths):
+        return []
+    return [messages.r9_territories(dials.territories)]
+
+
+def _dead_homes(matcher: Matcher, lanes: Sequence[Lane], paths: Sequence[str]) -> list[Finding]:
+    """A finding for each lane whose home is not empty and matches no listed file, covered or not: a home
+    the territories leave out is a right one."""
+    return [
+        messages.r10_lane_home(position, lane.home)
+        for position, lane in enumerate(lanes, start=1)
+        if lane.home and not matcher.match(lane.home, paths)
+    ]
 
 
 def ids_of(texts: dict[str, str]) -> Ids:

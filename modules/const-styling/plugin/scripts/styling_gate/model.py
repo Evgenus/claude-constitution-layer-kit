@@ -28,7 +28,7 @@ class Signature(StrEnum):
 
 
 class Key(StrEnum):
-    """Stable handles of this module's findings, one per signature."""
+    """Stable handles of this module's findings: one per signature, then two on the dials file."""
 
     Y1 = "Y1"  # plantuml
     Y2 = "Y2"  # formula
@@ -42,6 +42,8 @@ class Key(StrEnum):
     Y10 = "Y10"  # underscore-emphasis
     Y11 = "Y11"  # table-columns
     Y12 = "Y12"  # table-empty-cell
+    Y13 = "Y13"  # the dial territories is set and matches no Markdown file git lists
+    Y14 = "Y14"  # the dial guides is not empty and matches no file git lists
 
 
 KEY_OF: dict[Signature, Key] = {

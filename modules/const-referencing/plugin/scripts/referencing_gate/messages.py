@@ -14,7 +14,7 @@ import shlex
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
-from constitution_layer_kit.messages import echoed, escaped, reason_fix
+from constitution_layer_kit.messages import echoed, escaped, patterns, reason_fix
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import ActKey, Key, ToolKey
@@ -148,6 +148,41 @@ def r8_unknown_mention(rel: str, line: int, match: str) -> Finding:
         "outside Markdown no link checker follows a name, so it dangles unseen once the document is"
         " renamed or deleted",
         "correct the name, or drop the mention and state the rule in words",
+    )
+
+
+# ---------------------------------------------------------------- findings: a dial that reaches no file
+
+
+def r9_territories(territories: Sequence[str]) -> Finding:
+    return Finding(
+        Key.R9,
+        f"{_file()}: {_ns()}.territories {patterns(territories)} matches no Markdown file git lists",
+        "a scan that examines no document checks no link, and its green would read as a checked tree",
+        "correct the patterns, whose case counts, or remove the key, whose default is every Markdown file;"
+        " where the first document is still to come, the red ends once git lists it",
+    )
+
+
+def r10_lane_home(position: int, home: Sequence[str]) -> Finding:
+    return Finding(
+        Key.R10,
+        f"{_file()}: {_ns()}.lanes[{position}].home {patterns(home)} matches no Markdown file git lists",
+        "a lane is silent at home; with a home that matches nothing, a bare form in a covered home document"
+        " gets a wrong fix",
+        "correct the patterns, whose case counts, before any bare handle of this lane is rewritten as a"
+        " link, or remove home where no document keeps the form bare",
+    )
+
+
+def r11_mention_files(position: int, files: Sequence[str]) -> Finding:
+    return Finding(
+        Key.R11,
+        f"{_file()}: {_ns()}.mentions[{position}].files {patterns(files)} matches no file the scan reads for"
+        " mentions: one git lists that is no Markdown, no link and not binary",
+        "a mention that reads no file finds no dangling name, and its green would read as checked files",
+        "correct the patterns, whose case counts, or remove files to read every such file; where the first"
+        " such file the patterns match is still to come, the red ends once git lists it",
     )
 
 
