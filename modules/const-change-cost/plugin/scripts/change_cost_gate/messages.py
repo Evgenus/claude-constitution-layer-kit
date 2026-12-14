@@ -318,6 +318,22 @@ def j1_start_line(keys: Sequence[str], root: str) -> str:
     )
 
 
+def _wrong_keys(wrong: Sequence[tuple[str, str | None]]) -> str:
+    """The keys set otherwise than the setup sets them, each with the file of its last value."""
+    return " and ".join(
+        f"{key} in {escaped(file) if file is not None else 'the environment'}" for key, file in wrong
+    )
+
+
+def j1_wrong_line(wrong: Sequence[tuple[str, str | None]], root: str) -> str:
+    return (
+        f"{_ns()} (advisory): this clone may leave commits unlogged, so they may get no count — git's"
+        f" configuration sets {_wrong_keys(wrong)} otherwise than setup-commit-log.sh does. Load"
+        f" the skill {_ns()}:share-costs, tell the person, and run"
+        f' sh "{escaped(root)}/scripts/setup-commit-log.sh" only when they ask.'
+    )
+
+
 def j2_not_logged() -> str:
     return f"BROKEN: {_ns()} could not log this session's start — its commits will get no count"
 
@@ -344,6 +360,14 @@ def j19_check(missing: Sequence[str]) -> str:
     if not missing:
         return "CHECK: both hooks of the commit log stand in git's configuration"
     return f"CHECK: git's configuration lacks {' and '.join(missing)} — setup-commit-log.sh writes them"
+
+
+def j19_wrong(wrong: Sequence[tuple[str, str | None]]) -> str:
+    return (
+        f"CHECK: git's configuration sets {_wrong_keys(wrong)} otherwise than setup-commit-log.sh does, so a"
+        " commit may go unlogged — run setup-commit-log.sh, and where this line still comes after that, take"
+        " the key out of the place it names"
+    )
 
 
 # ---------------------------------------------------------------- a commit that has no kept line (J11)

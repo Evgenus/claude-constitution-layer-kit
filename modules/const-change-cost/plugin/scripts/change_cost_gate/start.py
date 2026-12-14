@@ -190,9 +190,11 @@ def _start(argv: Sequence[str], output: Output) -> int:
         logs.folder_of(common) / STARTS,
         {"session": session, "ms": started, "source": source, "transcript_path": transcript},
     )
-    missing = gitpart.missing_hooks(directory)
+    missing, wrong = setup.judge_hooks(directory)
     if missing:
         output.out(messages.j1_start_line(missing, str(SESSION.plugin_root)))
+    if wrong:
+        output.out(messages.j1_wrong_line(wrong, str(SESSION.plugin_root)))
     return 0
 
 

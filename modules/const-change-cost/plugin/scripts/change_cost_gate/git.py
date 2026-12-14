@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from constitution_layer_kit import messages as shared
@@ -82,25 +83,44 @@ def is_old(directory: Path) -> bool:
     return found is None or found < GIT_MINIMUM
 
 
-def stands(directory: Path, key: str, event: str) -> bool:
-    """Whether the hook `key` stands in git's configuration: a command, and the event it runs on."""
-    done = git(["config", "--get-regexp", f"^{re.escape(key)}\\.(command|event)$"], directory)
+@dataclass(frozen=True)
+class HookValue:
+    """One value that git reads for a key of the two hooks: the hook's key, the part after it (`command` or
+    `event`), the value, and the whole path of the file that sets it, None where a `-c` option or the
+    environment does."""
+
+    key: str
+    name: str
+    value: str
+    file: str | None
+
+
+def hook_values(directory: Path) -> list[HookValue]:
+    """Each `command` and `event` value that git reads for the two hooks, in git's order, with its file. The
+    read is `--show-origin -z`: without `-z`, git quotes a path with a letter such as `é`. A path git gives
+    relative is taken from the top folder, where git gives it from, and made whole."""
+    names = "|".join(re.escape(key) for key, _ in HOOKS)
+    done = git(["config", "--show-origin", "-z", "--get-regexp", f"^({names})\\.(command|event)$"], directory)
     if done.returncode != 0:
-        return False
-    command = False
-    on_event = False
-    for line in done.stdout.decode("utf-8", "replace").splitlines():
-        name, _, value = line.partition(" ")
-        if name.lower() == f"{key}.command".lower() and value.strip():
-            command = True
-        if name.lower() == f"{key}.event".lower() and value.strip() == event:
-            on_event = True
-    return command and on_event
-
-
-def missing_hooks(directory: Path) -> list[str]:
-    """The keys of the commit log's hooks that git's configuration lacks, in the order of `HOOKS`."""
-    return [key for key, event in HOOKS if not stands(directory, key, event)]
+        return []
+    fields = done.stdout.decode("utf-8", "replace").split("\0")
+    values: list[HookValue] = []
+    for origin, entry in zip(fields[0::2], fields[1::2], strict=False):
+        name, _, value = entry.partition("\n")  # a key with no value has no line break
+        key, _, part = name.rpartition(".")
+        file = origin.removeprefix("file:") if origin.startswith("file:") else None
+        values.append(HookValue(key, part.lower(), value, file))
+    if any(held.file is not None and not os.path.isabs(held.file) for held in values):
+        top = git(["rev-parse", "--show-toplevel"], directory)
+        base = top.stdout.decode("utf-8", "replace").strip() if top.returncode == 0 else ""
+        if base:
+            values = [
+                held
+                if held.file is None or os.path.isabs(held.file)
+                else HookValue(held.key, held.name, held.value, os.path.join(base, held.file))
+                for held in values
+            ]
+    return values
 
 
 def config_file(common: Path) -> Path:

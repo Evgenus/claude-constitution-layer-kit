@@ -11,6 +11,9 @@ configuration."""
 
 from __future__ import annotations
 
+import os
+import shlex
+import shutil
 from pathlib import Path
 
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -75,7 +78,52 @@ def run_remove(output: Output, directory: Path) -> int:
     return 0
 
 
+def is_own_command(text: str, name: str) -> bool:
+    """Whether `text` is the command the setup writes for the event `name`: three words, `python3` or the
+    full path of a program that can be run, then `-c`, then the setup's program. A text that holds a line
+    break, or that `shlex.split` cannot split, such as one that lost its closing quote, is not."""
+    if "\n" in text or "\r" in text:
+        return False
+    try:
+        words = shlex.split(text)
+    except ValueError:
+        return False
+    if len(words) != 3 or words[1] != "-c" or words[2] != program(name):
+        return False
+    return words[0] == "python3" or (os.path.isabs(words[0]) and shutil.which(words[0]) is not None)
+
+
+def judge_hooks(directory: Path) -> tuple[list[str], list[tuple[str, str | None]]]:
+    """What git's configuration holds of the two hooks: the keys that are missing, and the keys that are set
+    otherwise than the setup sets them, each with the file of its last value, None for the environment. A hook
+    is missing where its `command` or its `event` is set nowhere. Git acts on the last `command`, and on all
+    `event` values, an empty one clearing those before it."""
+    values = gitpart.hook_values(directory)
+    missing: list[str] = []
+    wrong: list[tuple[str, str | None]] = []
+    for key, (git_event, name) in EVENT_OF.items():
+        commands = [held for held in values if held.key == key and held.name == "command"]
+        events = [held for held in values if held.key == key and held.name == "event"]
+        if not commands or not events:
+            missing.append(key)
+            continue
+        if not is_own_command(commands[-1].value, name):
+            wrong.append((f"{key}.command", commands[-1].file))
+        counted: list[str] = []
+        for held in events:
+            counted = [] if held.value == "" else [*counted, held.value]
+        if git_event not in counted:
+            wrong.append((f"{key}.event", events[-1].file))
+    return missing, wrong
+
+
 def run_check(output: Output, directory: Path) -> int:
     gitpart.common_directory(directory)
-    output.out(messages.j19_check(gitpart.missing_hooks(directory)))
+    missing, wrong = judge_hooks(directory)
+    if wrong:
+        if missing:
+            output.out(messages.j19_check(missing))
+        output.out(messages.j19_wrong(wrong))
+    else:
+        output.out(messages.j19_check(missing))
     return 0

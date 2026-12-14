@@ -5,7 +5,8 @@ Events:   none: a person runs it in the clone, and a session runs it only when t
 Modes:    no argument  write hook.const-change-cost-commit on post-commit and hook.const-change-cost-merge
                        on post-merge into the clone's git configuration;
           --remove     remove both, and keep the logs and the counts;
-          --check      say whether both stand, and exit 0 whether they do or not.
+          --check      say whether both stand, and name each key that git's configuration sets otherwise
+                       than the setup does, with its file; exit 0 whether they stand or not.
           Each hook is one whole command of git's own configuration that appends the commit's SHA, the time
           in milliseconds, CLAUDE_CODE_SESSION_ID and its event to commits.jsonl in the folder
           const-change-cost/ of the git common directory. It refuses a git older than 2.54.

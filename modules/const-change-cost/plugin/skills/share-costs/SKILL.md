@@ -19,10 +19,13 @@ safe to run. Its range is the commits of the change, such as `main..HEAD` or `<b
 ## 1. The start line says this clone logs no commit
 
 The start line of this plugin appears at session start while git's configuration lacks one of its two
-hooks of the commit log. Commits made before the hooks stand are never logged, and never counted.
+hooks of the commit log. It also appears while a key of a hook is set otherwise than the setup sets it,
+such as a command that logs nothing. Then it says the clone may leave commits unlogged. Commits made
+before the hooks stand are never logged, and never counted.
 
-1. Tell the person, once, in plain words: this clone logs no commit, so its commits get no count.
-   Tell them that `setup-commit-log.sh` writes the two hooks. Tell them also that git's configuration
+1. Tell the person, once, in plain words: this clone logs no commit, or may leave commits unlogged, so
+   its commits get no count. Tell them that `setup-commit-log.sh` writes the two hooks, and replaces
+   a command the person wrote. Tell them also that git's configuration
    changes only at a person's word: a person runs the script, or a session when the person asks.
 2. Run the setup only when the person asks for it:
 
@@ -31,7 +34,9 @@ hooks of the commit log. Commits made before the hooks stand are never logged, a
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/setup-commit-log.sh" --check
    ```
 
-   The check prints whether both hooks stand. Never write the keys with `git config` by hand.
+   The check prints whether both hooks stand. Where it still names a key after the setup, that key is
+   set in another place, which the line names. Tell the person; take the key out only at their word.
+   Never write the keys with `git config` by hand.
 3. When the person says this clone should not log commits, leave it, and do not raise it again in the
    session. When no person watches the session, say it in the final reply; a missing person is not a
    yes.

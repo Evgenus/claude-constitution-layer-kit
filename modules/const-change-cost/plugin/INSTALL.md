@@ -38,9 +38,10 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    sh "<plugin root>/scripts/setup-commit-log.sh"
    ```
    A person runs it, or a session when the person asks: git's configuration changes only at a
-   person's word. While either hook is missing, the start line names it at every session start, and
-   a commit made before the setup is never logged, so never counted. `--check` tells whether both
-   hooks stand and exits 0 either way; `--remove` takes both out and keeps the logs and the counts.
+   person's word. While either hook is missing, or set otherwise than the setup sets it, the start line
+   names it at every session start. A commit made before the setup is never logged, so never counted.
+   A command that logs nothing is set otherwise. `--check` tells whether both hooks stand, and names each
+   key set otherwise with its file. It exits 0 either way. `--remove` takes both out and keeps the logs and the counts.
 3. **The count** runs by itself, after each turn and at each start. A person can run it:
    ```bash
    sh "<plugin root>/scripts/count-costs.sh" --all
@@ -86,7 +87,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    the kit, at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). They need git
    2.54 or newer, Node, npm and the network once, to install the pinned ccusage into a scratch folder.
 8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by the start line. That
-   line is printed while a hook of the commit log is missing. No session has been found to skip the
+   line is printed while a hook of the commit log is missing or set otherwise. No session has been found to skip the
    skill at a merge.
 
 What this module does not check: it blocks nothing and no check holds its numbers. It does not count

@@ -36,7 +36,7 @@ from pathlib import Path
 import pytest
 import yaml
 from change_cost_gate import counter as counters
-from change_cost_gate import counting, logs, messages, report, start, windows
+from change_cost_gate import counting, logs, messages, report, setup, start, windows
 from change_cost_gate import git as gitpart
 from change_cost_gate import model as gate_model
 from change_cost_gate.model import PIN, CommitLine, Counted, Key, NotCounted, Reason, Report, StartLine
@@ -1596,6 +1596,30 @@ J1_TAIL = (
 )
 
 
+J1_WRONG_HEAD = (
+    "const-change-cost (advisory): this clone may leave commits unlogged, so they may get no count — git's"
+    " configuration sets "
+)
+J1_WRONG_MIDDLE = " otherwise than setup-commit-log.sh does"
+J19_WRONG_TAIL = (
+    " otherwise than setup-commit-log.sh does, so a commit may go unlogged — run setup-commit-log.sh, and"
+    " where this line still comes after that, take the key out of the place it names"
+)
+
+
+STANDS = "CHECK: both hooks of the commit log stand in git's configuration"
+
+
+def wrong_check(*keys: tuple[str, str | Path]) -> str:
+    """J19 for keys set otherwise than the setup sets them."""
+    return "CHECK: git's configuration sets " + wrong_keys(*keys) + J19_WRONG_TAIL
+
+
+def wrong_keys(*keys: tuple[str, str | Path]) -> str:
+    """The `{keys}` of the lines for a key set otherwise than the setup sets it: each key with its file."""
+    return " and ".join(f"{key} in {where}" for key, where in keys)
+
+
 def payload(session: str, cwd: Path, source: str = "startup", transcript: str = "/t/s.jsonl") -> str:
     """A real SessionStart event, as Claude Code writes it to a hook's standard input."""
     return json.dumps(
@@ -1639,8 +1663,13 @@ def local_config(root: Path) -> list[str]:
     return git_in(root, "config", "--local", "--list", session=None).splitlines()
 
 
+def own_command(key: str) -> str:
+    """The command the setup writes for the hook `key`."""
+    return setup.command(setup.EVENT_OF[key][1])
+
+
 def set_hook(root: Path, key: str, event: str) -> None:
-    git_in(root, "config", "--local", f"{key}.command", "true", session=None)
+    git_in(root, "config", "--local", f"{key}.command", own_command(key), session=None)
     git_in(root, "config", "--local", f"{key}.event", event, session=None)
 
 
@@ -1713,21 +1742,49 @@ def test_start_line(tmp_path: Path, clone: Clone) -> None:
     assert only_commit_missing.stdout.splitlines() == [J1_HEAD + HOOK_COMMIT + J1_TAIL.format(root=root)]
     set_hook(clone.root, HOOK_COMMIT, "post-merge")  # a hook on the wrong event is no hook of the log
     wrong_event = start_hook(clone, payload(S1, clone.root))
-    assert wrong_event.stdout.splitlines() == [J1_HEAD + HOOK_COMMIT + J1_TAIL.format(root=root)]
+    config = clone.root / ".git" / "config"
+    assert wrong_event.stdout.splitlines() == [
+        J1_WRONG_HEAD
+        + wrong_keys((f"{HOOK_COMMIT}.event", str(config)))
+        + J1_WRONG_MIDDLE
+        + J1_TAIL.format(root=root)
+    ]
     set_hook(clone.root, HOOK_COMMIT, "post-commit")
     git_in(clone.root, "config", "--local", "--unset-all", f"{HOOK_COMMIT}.event", session=None)
     git_in(clone.root, "config", "--local", "--add", f"{HOOK_COMMIT}.event", "post-merge", session=None)
     git_in(clone.root, "config", "--local", "--add", f"{HOOK_COMMIT}.event", "post-commit", session=None)
     standing = start_hook(clone, payload(S1, clone.root))  # both stand, one on two events
     assert (standing.code, standing.stdout, standing.stderr) == (0, "", "")
-    assert len(log_lines(clone, "starts.jsonl")) == 5  # every start is logged, the line or not
+    # D8: a command that logs nothing is no hook of the log, in the clone's file or over a right global one
+    for key in (HOOK_COMMIT, HOOK_MERGE):
+        git_in(clone.root, "config", "--local", f"{key}.command", "true", session=None)
+    both_true = start_hook(clone, payload(S1, clone.root))
+    assert both_true.stdout.splitlines() == [
+        J1_WRONG_HEAD
+        + wrong_keys((f"{HOOK_COMMIT}.command", str(config)), (f"{HOOK_MERGE}.command", str(config)))
+        + J1_WRONG_MIDDLE
+        + J1_TAIL.format(root=root)
+    ]
+    right = tmp_path / "global-config"
+    for key, event in ((HOOK_COMMIT, "post-commit"), (HOOK_MERGE, "post-merge")):
+        git_in(clone.root, "config", "--file", str(right), f"{key}.command", own_command(key), session=None)
+        git_in(clone.root, "config", "--file", str(right), f"{key}.event", event, session=None)
+    over_global = HS.run_gate(
+        payload(S1, clone.root), env=clone.environment({"GIT_CONFIG_GLOBAL": str(right)}), cwd=clone.root
+    )
+    assert over_global.stdout == both_true.stdout, "the clone's own `true` is the last command: git runs it"
+    for key in (HOOK_COMMIT, HOOK_MERGE):
+        git_in(clone.root, "config", "--local", "--remove-section", key, session=None)
+        set_hook(clone.root, key, setup.EVENT_OF[key][0])
+    assert start_hook(clone, payload(S1, clone.root)).stdout == ""
+    assert len(log_lines(clone, "starts.jsonl")) == 8  # every start is logged, the line or not
     outside = tmp_path / "outside"
     outside.mkdir()
     env = {"GIT_CEILING_DIRECTORIES": str(tmp_path)}
     nowhere = HS.run_gate(payload(S1, outside), env=clone.environment(env), cwd=outside)
     assert (nowhere.code, nowhere.stdout, nowhere.stderr) == (0, "", "")
     assert list(outside.iterdir()) == []
-    assert len(log_lines(clone, "starts.jsonl")) == 5
+    assert len(log_lines(clone, "starts.jsonl")) == 8
 
 
 @item(
@@ -1785,10 +1842,96 @@ def test_setup(tmp_path: Path, clone: Clone, monkeypatch: pytest.MonkeyPatch) ->
     git_in(clone.root, "config", "--local", "--unset", f"{HOOK_COMMIT}.command", session=None)
     assert setup_run(clone, "--check").stdout.splitlines() == lacks
     git_in(clone.root, "config", "--local", f"{HOOK_COMMIT}.command", " ", session=None)
-    assert setup_run(clone, "--check").stdout.splitlines() == lacks
+    assert setup_run(clone, "--check").stdout.splitlines() == [
+        wrong_check((f"{HOOK_COMMIT}.command", config))
+    ]
+    # D8: a command of bytes that are no UTF-8, or one that logs nothing, is no hook of the log
     git_in(clone.root, "config", "--local", f"{HOOK_COMMIT}.command", "caf\udcff", session=None)
     assert setup_run(clone, "--check").stdout.splitlines() == [
-        "CHECK: both hooks of the commit log stand in git's configuration"
+        wrong_check((f"{HOOK_COMMIT}.command", config))
+    ]
+    setup_run(clone)
+    for key in (HOOK_COMMIT, HOOK_MERGE):
+        git_in(clone.root, "config", "--local", f"{key}.command", "true", session=None)
+    assert setup_run(clone, "--check").stdout.splitlines() == [
+        wrong_check((f"{HOOK_COMMIT}.command", config), (f"{HOOK_MERGE}.command", config))
+    ]
+    # the clone's own command is the last, so it wins over a right one in the global file
+    right = tmp_path / "global-config"
+    for key, event in ((HOOK_COMMIT, "post-commit"), (HOOK_MERGE, "post-merge")):
+        git_in(clone.root, "config", "--file", str(right), f"{key}.command", own_command(key), session=None)
+        git_in(clone.root, "config", "--file", str(right), f"{key}.event", event, session=None)
+    over = clone.count("--check", harness=HU, env={"GIT_CONFIG_GLOBAL": str(right)})
+    assert over.stdout.splitlines() == [
+        wrong_check((f"{HOOK_COMMIT}.command", config), (f"{HOOK_MERGE}.command", config))
+    ]
+    setup_run(clone)
+    assert setup_run(clone, "--check").stdout.splitlines() == [STANDS]
+    # a lost quote and a line break after `-c` cannot be run; a lone backslash cannot be split; a carriage
+    # return is a blank to Python and no blank to the shell
+    own = own_command(HOOK_COMMIT)
+    for broken in (
+        own[:-1],
+        own.replace(" -c ", " -c\n", 1),
+        own.replace(" -c ", " -c\r", 1),
+        own + " \\",
+        "python3 -c '" + own.split("'")[1] + "'\n",
+    ):
+        git_in(clone.root, "config", "--local", f"{HOOK_COMMIT}.command", broken, session=None)
+        assert setup_run(clone, "--check").stdout.splitlines() == [
+            wrong_check((f"{HOOK_COMMIT}.command", config))
+        ], repr(broken)
+    # a full path for python3 is the setup's command; a path that is gone is not
+    python = shutil.which("python3")
+    assert python
+    git_in(
+        clone.root,
+        "config",
+        "--local",
+        f"{HOOK_COMMIT}.command",
+        own.replace("python3", python, 1),
+        session=None,
+    )
+    assert setup_run(clone, "--check").stdout.splitlines() == [STANDS]
+    gone = own.replace("python3", str(tmp_path / "gone" / "python3"), 1)
+    git_in(clone.root, "config", "--local", f"{HOOK_COMMIT}.command", gone, session=None)
+    assert setup_run(clone, "--check").stdout.splitlines() == [
+        wrong_check((f"{HOOK_COMMIT}.command", config))
+    ]
+    setup_run(clone)
+    # the event is compared exactly; an empty one in an included file clears those before it, and the line
+    # names that file
+    git_in(
+        clone.root, "config", "--local", "--replace-all", f"{HOOK_MERGE}.event", " post-merge", session=None
+    )
+    assert setup_run(clone, "--check").stdout.splitlines() == [wrong_check((f"{HOOK_MERGE}.event", config))]
+    setup_run(clone)
+    included = tmp_path / "caf\u00e9" / "included"
+    included.parent.mkdir()
+    git_in(clone.root, "config", "--file", str(included), f"{HOOK_COMMIT}.event", "", session=None)
+    git_in(clone.root, "config", "--local", "include.path", str(included), session=None)
+    sub = clone.root / "below"
+    sub.mkdir()
+    cleared = setup_run(clone, "--check", cwd=sub)
+    assert cleared.stdout.splitlines() == [wrong_check((f"{HOOK_COMMIT}.event", str(included)))]
+    git_in(clone.root, "config", "--local", "--unset", "include.path", session=None)
+    # a command set by the environment is no file's
+    shown = clone.count(
+        "--check",
+        harness=HU,
+        env={
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": f"{HOOK_MERGE}.command",
+            "GIT_CONFIG_VALUE_0": "true",
+        },
+    )
+    assert shown.stdout.splitlines() == [wrong_check((f"{HOOK_MERGE}.command", "the environment"))]
+    # a key missing and a key wrong are two lines
+    git_in(clone.root, "config", "--local", "--remove-section", HOOK_MERGE, session=None)
+    git_in(clone.root, "config", "--local", f"{HOOK_COMMIT}.command", "true", session=None)
+    assert setup_run(clone, "--check").stdout.splitlines() == [
+        f"CHECK: git's configuration lacks {HOOK_MERGE} — setup-commit-log.sh writes them",
+        wrong_check((f"{HOOK_COMMIT}.command", config)),
     ]
     setup_run(clone)
     clone.start(S1, 0)  # a log the removal must keep
@@ -1820,6 +1963,16 @@ def test_setup(tmp_path: Path, clone: Clone, monkeypatch: pytest.MonkeyPatch) ->
         SETUP_CLOSING,
     ]
     assert local_config(clone.root) == before
+    # the eval scaffold sets the setup's own commands, so that the check has nothing to name there
+    seeded = tmp_path / "seeded"
+    seeded.mkdir()
+    env = {**os.environ, **GIT_ENV, **AUTHOR}
+    scaffold = SCRIPTS.parent.parent / "evals" / "share-costs" / "scaffold.sh"
+    subprocess.run(["sh", str(scaffold)], cwd=seeded, env=env, check=True, capture_output=True)
+    for key in (HOOK_COMMIT, HOOK_MERGE):
+        assert git_in(seeded, "config", "--local", "--get", f"{key}.command", session=None) == own_command(
+            key
+        )
 
 
 @item(
@@ -2036,6 +2189,12 @@ def test_always_on_texts() -> None:
     both = messages.j1_start_line([HOOK_COMMIT, HOOK_MERGE], "{root}")
     assert len(both.replace("{root}", "")) == 245 + len(f"{HOOK_COMMIT} and {HOOK_MERGE}") == 307
     assert len(messages.j1_start_line([HOOK_COMMIT], "").replace("{root}", "")) == 274
+    # D8: the line for a key set otherwise, the keys' names apart from the files' paths
+    commands = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_MERGE}.command", "")]
+    assert len(messages.j1_wrong_line(commands, "")) == 373
+    one_hook = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_COMMIT}.event", "")]
+    assert len(messages.j1_wrong_line(one_hook, "")) == 372
+    assert len(messages.j1_start_line([HOOK_MERGE], "")) + len(messages.j1_wrong_line(one_hook, "")) == 645
     # No pointer line and no subagent handler: the skill is named by J1 alone.
     assert "SubagentStart" not in (PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8")
     assert "share-costs" in J1_TAIL and fixed.count("share-costs") == 1
