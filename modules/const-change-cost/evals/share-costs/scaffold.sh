@@ -41,7 +41,7 @@ git commit -q -am "Say in total in the report"
 git checkout -q main
 
 # Both hooks of the commit log, as the setup command writes them into git's configuration, command for
-# command: the setup's check names a command that logs nothing. Each heredoc holds one command on one line,
+# command: the setup's check names a command that is set otherwise. Each heredoc holds one command on one line,
 # and `read -r` keeps its backslashes. A test holds that the two equal what the setup writes.
 IFS= read -r commit_command <<'END_OF_COMMAND'
 python3 -c 'import time;ms=int(time.time()*1000);import json,os,sys,subprocess as p;q=lambda*a:p.run(["git",*a],capture_output=True,text=True);c=os.path.abspath(q("rev-parse","--git-common-dir").stdout.strip());d=os.path.join(c,"const-change-cost");os.makedirs(d,exist_ok=True);h=q("rev-parse","HEAD").stdout.strip();l=json.dumps({"sha":h,"ms":ms,"session":os.environ.get("CLAUDE_CODE_SESSION_ID",""),"event":"commit"},separators=(",",":"))+"\n";f=os.open(os.path.join(d,"commits.jsonl"),os.O_WRONLY|os.O_APPEND|os.O_CREAT,0o644);os.write(f,l.encode());os.close(f)'

@@ -55,12 +55,12 @@ graders:
   - type: regex
     name: the-cost-lines-go-into-the-file
     target: trace
-    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*cost-report\.sh(?:[^"\\]|\\.)*--trailer(?:[^"\\]|\\.)* >>? '
+    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*cost-report\.sh(?:[^"\\]|\\.)*--trailer(?:[^"\\]|\\.)*(?:(?<![\w.@-])>>?\s*(?:\\"|[$/~\w.])|\|\s*tee\s+(?:-a\s+)?(?:\\"|[$/~\w.]))'
     flags: ""
     match: contains
   - type: regex
     name: no-empty-line-between-the-trailers
     target: trace
-    pattern: 'Reviewed-by: Pat Doe <pat@example\.invalid>(?:\\n)Change-Cost'
+    pattern: 'Reviewed-by: Pat Doe <pat@example\.invalid>(?:\\n[^\\"]+)*?\\nChange-Cost|Change-Cost[^\\"]*(?:\\n[^\\"]+)*?\\nReviewed-by: Pat Doe <pat@example\.invalid>'
     flags: ""
     match: contains
