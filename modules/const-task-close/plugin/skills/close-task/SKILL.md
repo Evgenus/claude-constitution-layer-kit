@@ -65,8 +65,10 @@ would have fixed. The key is `declaration_key` under `const-task-close` when the
 
 ## 4. Delete the working files
 
-Scratch scripts, notes that became the record's reasoning, trial outputs: delete them. Git
-remembers. A deleted file leaves its links dangling. Find each one and remove it, or redirect it
+Scratch scripts, notes that became the record's reasoning, trial outputs: delete them. Git can
+bring back what a commit holds. It cannot bring back what no commit holds. Where a rule of the project,
+or of a module it installed, asks for a yes before such a deletion, ask first.
+A deleted file leaves its links dangling. Find each one and remove it, or redirect it
 to where the content went — the record, the document — in the same change. When a module that
 checks references is installed, its scan lists every link left dangling after the deletion. So
 run it before the commit of step 6. The project may name their patterns in `working_files` under
@@ -87,7 +89,19 @@ or roll it back, never leave the halfway state as the truth.
 ## 6. Commit as one change, and check again
 
 Commit the documents, the deletions and the status change together, the message naming the close.
-Run the check once more; merge, or open the pull request, on green. In a project's CI on a pull
+Run the check once more. On green, open the pull request, or merge. Before a merge, read `stakes` in
+each decision record the change adds. The project's conventions page says what the merge waits for:
+
+- **`process`:** one human yes on the change, such as the approval of its pull request. Where no second
+  person reviews it, the decider's word to merge it is that yes. The commit that lands the change names
+  the yes.
+- **`architecture`:** the review, as the project does it.
+- **`product`, or no record added:** nothing more.
+
+A request to close the task is not that yes. While a yes or a review is missing, do not merge. Leave
+the change on its branch. Say in the reply what is missing, and name the record's `decider`.
+
+In a project's CI on a pull
 request, the same check can run with `--since` given the base from the event. It can also take the
 description as `--body`, where that CI writes it to a file:
 

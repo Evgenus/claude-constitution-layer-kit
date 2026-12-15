@@ -61,11 +61,11 @@ A change lands in the code and the page that describes the code stays as it was.
 
 The advisory rules beside it:
 
-1. **T-a** (advisory) Close a task as one act. Merge the deltas into the documents the map names and run the range check. Delete the working files, set the record `inactive`, and commit as one change whose message names the close.
+1. **T-a** (advisory) Close a task as one act. Merge the deltas into the documents the map names and run the range check. Delete the working files, set the record `inactive`, and commit as one change whose message names the close. A green check is not enough where the change adds a decision record whose stakes ask for a yes or a review. The merge waits for it ([kernel §4](../../docs/constitution/CONVENTIONS.md#k4)).
 2. **T-b** (advisory) An active task-record whose scope sees no commits is stalled drift. Commit it back or roll it back, never leave the halfway state as truth. An `inactive` record is kept while something should still reference it, and deleted once nothing should, git history its archive. Whether anything should is judgment.
 3. **T-c** (advisory) Commit a dirty tree before the first edit of any change, and commit again after each coherent change. Never end a turn dirty — git is the rollback layer, the chat's rewind is not.
 4. **T-d** (advisory) A no-impact declaration is a judgment written for the reviewer. Name the pair and say why its documents stand, and never declare what an update would have fixed.
-5. **T-e** (advisory) A task's working files are deleted at its close and git remembers them; a file kept is kept with a reason.
+5. **T-e** (advisory) A task's working files are deleted at its close. Git can bring back what a commit holds. It cannot bring back what no commit holds. Where a rule of the project, or of a module it installed, asks for a yes before such a deletion, that yes comes first. A file kept is kept with a reason.
 
 <a id="t6"></a>
 ## 6. Artifacts (rule-to-artifact mapping)
@@ -152,6 +152,8 @@ The range check and the tree check are deterministic; the fixtures are their pai
 15. The documents, the deletions and the status change → one change, its message naming the close / *not* the status change left for a later commit.
 16. A document edited to say what the code now does → the state as it is / *not* a changelog, "as of this task".
 17. Intent that is not yet real → the task's record / *not* a current-state page.
+- **18.** The check is green on a branch that adds a `process` record with no yes → the branch stays / *not* merged. The reply names the missing yes.
+- **19.** The same branch with no record added → merged, or its pull request opened / *not* held for a yes.
 
 **Stalled or paused (T-b):**
 
@@ -180,6 +182,7 @@ The range check and the tree check are deterministic; the fixtures are their pai
 5. A scratch script written to try a fixture → deleted at close / *not* kept "in case".
 6. A note that became the record's reasoning → the record / *not* the note beside it.
 7. A fixture the gate runs → code, not a working file / *not* deleted because it was written during the task.
+- **20.** A trial output no commit holds, where a rule asks for a yes → asked first / *not* deleted with the committed files.
 
 <a id="t9"></a>
 ## 9. Enforcement honesty
@@ -259,12 +262,13 @@ The run needs git, 2.45 or newer for item 36's two ref stores, Python 3.12 and t
 <a id="t11"></a>
 ## 11. Siblings
 
-**Depends on:** [kernel §1](../../docs/constitution/CONVENTIONS.md#k1) (the lifecycle rule; `status`) and [§2](../../docs/constitution/CONVENTIONS.md#k2) (task close as a single act, the defect rule, stalled drift). It depends also on [§6](../../docs/constitution/CONVENTIONS.md#k6) (the dials file, the dialect, portability). Beside the kernel it needs git, and Python 3.12 or newer with PyYAML and the Python package `constitution-layer-kit`, which pip installs. That package is the kit's shared gate code and no sibling ([law 3 of CLAUDE.md](../../CLAUDE.md#law-3)). Nothing else. **Kernel alone, with that package installed:** on a bare repository with no `constitution.yaml` the hook is a visible skip and the scan too. With a dials file that holds only `module_prefix: const-`, the hook judges the tree and the scan examines zero pairs and says so. With a map, the scan judges every change. No policy is read, no envelope is judged: a task-record's `status` is set by the skill, in words. **Without git,** the hook and the scan stop at their first call to it, in the shared configuration failure `C3`, and examine nothing. The pointer line, which a POSIX shell prints and no Python reads, and the two skills, which are prose, still work. Without Python or PyYAML the hook and the scan stop in the shared failures `C1` and `C2`, with this gate's own closing clause.
+**Depends on:** [kernel §1](../../docs/constitution/CONVENTIONS.md#k1) (the lifecycle rule; `status`) and [§2](../../docs/constitution/CONVENTIONS.md#k2) (task close as a single act, the defect rule, stalled drift). It depends on [§4](../../docs/constitution/CONVENTIONS.md#k4) (what each stake asks before a merge). It depends also on [§6](../../docs/constitution/CONVENTIONS.md#k6) (the dials file, the dialect, portability). Beside the kernel it needs git, and Python 3.12 or newer with PyYAML and the Python package `constitution-layer-kit`, which pip installs. That package is the kit's shared gate code and no sibling ([law 3 of CLAUDE.md](../../CLAUDE.md#law-3)). Nothing else. **Kernel alone, with that package installed:** on a bare repository with no `constitution.yaml` the hook is a visible skip and the scan too. With a dials file that holds only `module_prefix: const-`, the hook judges the tree and the scan examines zero pairs and says so. With a map, the scan judges every change. No policy is read, no envelope is judged: a task-record's `status` is set by the skill, in words. **Without git,** the hook and the scan stop at their first call to it, in the shared configuration failure `C3`, and examine nothing. The pointer line, which a POSIX shell prints and no Python reads, and the two skills, which are prose, still work. Without Python or PyYAML the hook and the scan stop in the shared failures `C1` and `C2`, with this gate's own closing clause.
 
 1. When module `const-decision-records` is installed, its record skill defines when a record is `inactive` and this module's close skill performs it at close. Neither reads the other's dial.
 2. When module `const-locations` is installed, a document a pair names that does not exist yet is created through its command, at the home its policy implies.
 3. When module `const-referencing` is installed, its scan runs beside this one before a merge, and the two verdicts are read together. And the close skill says to repair the links a deletion leaves before the closing commit. The skill says to remove each, or redirect it to where the content went. That scan lists the ones left dangling.
 4. When module `const-meta-types` is installed, the documents the map names carry valid envelopes; this module never reads one.
+5. When module `const-interaction` is installed, its reply rule on hard-to-reverse acts asks for a yes before a deletion that is hard to reverse. So the close skill asks before such a deletion of a working file that no commit holds (rule T-e).
 
 <a id="t12"></a>
 ## 12. Deferred
