@@ -1,6 +1,8 @@
 # Install — const-doc-budgets
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3` or library is
 reported by the check with the fix on its first line; nothing is silently skipped.
 
@@ -13,11 +15,17 @@ A line that starts `BROKEN: const-doc-budgets needs the Python package constitut
 `BROKEN: const-doc-budgets needs constitution-layer-kit` or
 `BROKEN: const-doc-budgets was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). One hook after every write, one line at session start while nothing is measured, one
    scan, one history report, one skill. The hook runs after every `Write` and `Edit` of a Markdown
    document a ceiling holds and hands an excess back to the model. It never refuses a write. The
    skill, `set-ceilings`, is offered to the model when a ceiling is set and when a finding is read.
+
+<a id="dials"></a>
+## Settings
+
 2. **Switch the check on: zero configuration measures nothing.** With no ceiling set, the hook skips
    every write and says why, and the scan counts zero. With no ceiling set, one line at session
    start also says that no document is measured. A number no data stand behind would be a target,
@@ -77,10 +85,32 @@ A line that starts `BROKEN: const-doc-budgets needs the Python package constitut
    named in `departures` with its reason. Nothing is marked in the document, and no pattern hides
    it from its ceiling. A departure can lift nothing — its paths match no document that a ceiling
    it names holds. Such a departure is a note on every scan until it is removed.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Measure a group of documents.** Add an entry to `ceilings`, with its `name`, `paths`, `max`,
+  `level` and `window` (steps 2, 4 and 5).
+- **Change a ceiling's number.** Set the `max` of its entry in `ceilings` (step 4).
+- **Make an excess a note, or a finding.** Set the `level` of the entry to `warning` or `error`.
+  Level `error` needs 30 days of data in its `window` (step 6).
+- **Let one document stand over its ceiling.** Add an entry to `departures`: the paths, the
+  ceilings it lifts and the reason (step 7).
+- **Get a finding as context, not as a block.** Set `severity` to `warn` (step 8). The write is made
+  either way.
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 10).
+
+After a change, run the scan of step 9. It refuses a key the module does not know.
+
+## Adopt on a repository with findings
+
 8. Adoption: `severity: warn` hands a finding of a ceiling at level `error` to the model as
    context and lets the turn go on. It serves while the documents over their ceilings are cut or
    declared. `block` is the default and hands it beside the tool result. Either way the write is
    already made. The scan ignores the dial.
+
+## Run and observe
+
 9. **Run the scan in CI and before a merge**, from anywhere in the repository:
    ```bash
    sh <plugin root>/scripts/check-budgets.sh --scan
@@ -102,12 +132,19 @@ A line that starts `BROKEN: const-doc-budgets needs the Python package constitut
     happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
     it could not run.
 12. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-doc-budgets/tests -p no:cacheprovider` — all green.
+
+## CLAUDE.md line
+
 13. CLAUDE.md line: none. The rules ride on the check and the skill.
+
+## What it does not check
 
 What this module does not check: whether a long document says what it needs to. It does not check
 whether the window a ceiling declares is the data its number came from. Nor does it check how much
 one write made a document longer. It does not check a file written by a shell command or another
 program, which the hook does not see and the scan does. It does not check a document no ceiling
 holds.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-doc-budgets:` namespace from `constitution.yaml`.

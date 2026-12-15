@@ -1,6 +1,8 @@
 # Install — const-referencing
 
-Requires: git. It requires Python 3.12 or newer as `python3`, with the libraries in `requirements.txt`
+## Requires
+
+The module needs git. It requires Python 3.12 or newer as `python3`, with the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). It also requires `lychee` 0.24.2 or newer on
 `PATH` (<https://lychee.cli.rs/installation/>), in every session and on the CI runner.
 That binary is needed there, since the check after a write and the scan both ask it whether links resolve. A missing `python3` or
@@ -19,6 +21,8 @@ A line that starts `BROKEN: const-referencing needs the Python package constitut
 `BROKEN: const-referencing needs constitution-layer-kit` or
 `BROKEN: const-referencing was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). It has five hooks. Before every `Write` and `Edit` of a Markdown file the forms of its
    references are checked, and a finding blocks the write. After it the whole tree is checked
@@ -26,6 +30,10 @@ A line that starts `BROKEN: const-referencing needs the Python package constitut
    session start two sentences about references in chat are added to the session's context. A
    pointer line that names the skill `referencing` is added at session start and at each subagent's
    start.
+
+<a id="dials"></a>
+## Settings
+
 2. **Zero configuration works** in a repository whose `constitution.yaml` has `module_prefix`,
    whatever else it says: every Markdown file git lists is covered. Without that file every run is a visible
    skip naming it; `module_prefix: const-` alone is enough. Covered documents are checked for three forms. The first is a
@@ -74,11 +82,35 @@ A line that starts `BROKEN: const-referencing needs the Python package constitut
    `files` every file git lists that is no Markdown, no link and not binary is read.
    Where the patterns of `files` match none of those, the scan is red.
    Fixtures and examples are read too, so name the places that mean it.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!vendor/**"`.
+- **Check only the documents a policy governs.** Set `governed_only` to `true`. It needs `root_policy`.
+- **Let links go through headings.** Set `heading_anchors` to `allow` (step 4).
+- **Let an id stand bare where it is an everyday word.** Set `bare_ids` to `allow`.
+- **Show a home directory in a document.** Set `local_paths` to `allow`.
+- **Let a write through while old documents are fixed.** Set `severity` to `warn` (step 4).
+- **Hold a form of the project's own to a link.** Add an entry to `lanes`: its pattern, its
+  names, its fix and, where it has them, its home documents.
+- **Find ids that scripts and configuration name.** Add an entry to `mentions`. It works in the
+  scan only.
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).
+
+After a change, run the scan of step 5. It refuses a key the module does not know.
+
+## Adopt on a repository with findings
+
 4. Adopting a repository whose links already exist: set `severity: warn` so that nothing is
    blocked. Set `heading_anchors: allow` too if its links go through headings, as most repositories'
    do. Run the scan; repair what does not resolve first. Then convert heading links at your own
    pace — an `<a id="key"></a>` line before the heading, the key cited — and remove `allow`
    when the scan is green without it.
+
+## Run and observe
+
 5. Backstop for what the hooks cannot see: `git mv`, shell edits, other tools and other people.
    The scan is that backstop, and also **the gate for whether references resolve**. Run the scan on demand, and in CI on every
    pull request, on a runner with `lychee` installed:
@@ -113,14 +145,21 @@ A line that starts `BROKEN: const-referencing needs the Python package constitut
    happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
    it could not run.
 9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command is `python3 -m pytest <kit clone>/modules/const-referencing/tests -p no:cacheprovider`, and all are green.
+
+## CLAUDE.md line
+
 10. CLAUDE.md line: none. The rule about chat arrives through the session-start hook. The skill
    is named by a pointer line of 209 characters printed at session start. The same line names it at the
    start of every subagent. The line after the count line of every red of the gate names it too.
+
+## What it does not check
 
 This module does not check remote links, since the check is offline. It does not check links inside code, or links
 a template or a script assembles. It does not check whether a path link should have been an id link. It does not check anchors
 inside files that are not covered Markdown, or the rest of a document's YAML block. It does not check chat
 replies themselves: the two sentences shape them, and nothing inspects them.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-referencing:` namespace from
 `constitution.yaml`. Documents keep their links and anchors.

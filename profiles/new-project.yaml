@@ -20,6 +20,10 @@
 # with its documents; `ceilings` of const-doc-budgets, set from the project's own history;
 # `deciders` of const-decision-records and `preferences` of const-questions, which name the
 # project's people.
+#
+# Where the dials are listed: each module's INSTALL.md, at the root of its plugin, lists the
+# module's dials under "Settings" and says what to set for a given need. In the project,
+# `claude plugin list --json` gives each plugin's root as `installPath`.
 
 # --- kernel-owned keys ---
 

@@ -1,6 +1,8 @@
 # Install — const-interaction
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3` or library is
 reported on the first shell command of a session and at session start. Each report has the fix on the
 first line. Nothing is silently skipped.
@@ -14,6 +16,8 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
 `BROKEN: const-interaction needs constitution-layer-kit` or
 `BROKEN: const-interaction was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Two hooks. At every session start — startup, resume, clear, compaction, fork — the plugin
    prints its rules for every reply into the model's context. They are about 2,400 characters with the verbosity line, and the
@@ -25,6 +29,10 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    reason, labelled with the plugin's name. The reason says what matched, why the act is hard to reverse
    and the reversible alternative. You confirm at the prompt, once per command. Where no prompt can be shown, in a
    headless session, the platform denies the command with that reason and the model waits.
+
+<a id="dials"></a>
+## Settings
+
 2. **Zero configuration works** in a repository whose `constitution.yaml`
    has `module_prefix` and no key of this namespace. There the default list gates a forced push, `git push --delete`, a hard reset, a forced checkout, `git checkout --`, a forced `git switch`, `git restore`,
    `git clean -f`, `git branch -D` and `-f`, `git stash drop` and `clear`, `git rebase`, `git filter-branch`,
@@ -75,10 +83,38 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    is refused, since it would examine nothing or find everything red in silence. A key of this
    namespace that is none of the nine above is refused with exit 1. A misspelt dial is never a
    setting ignored in silence.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Gate another command, or none.** Give `destructive` a list of entries, which replaces the default
+  list. An empty list gates nothing.
+- **Read a program the gate does not see through.** Add an entry to `wrappers`, or to `shells` for a
+  shell, with its command words. A shell's entry also names its `command_flags`.
+- **Stop reading a default wrapper or shell.** Add an entry to `wrappers` or `shells` with the
+  command and `drop: true`.
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!docs/archive/**"`.
+- **Count another form as a list item's handle.** Set `handles` to the whole list of forms: the
+  defaults and yours, each a regular expression in single quotes. A list replaces the defaults.
+- **Print the project's own pairs at session start.** List them in `boundary_examples`.
+- **Nothing to change yet.** The dial `verbosity` takes one value, `triggered`, which is the
+  default.
+- **Let a command run while old scripts are fixed.** Set `severity` to `warn` (step 4).
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).
+
+After a change, run the scan of step 5. It refuses a key the module does not know and names the
+keys it reads.
+
+## Adopt on a repository with findings
+
 4. **Adoption** onto a repository whose scripts the list would stop at every turn: set
    `severity: warn` meanwhile. The match is then reported to the model and the user, and the
    command runs. Session start says so. Or tune `destructive`. Onto a repository whose documents carry unhandled lists:
    run the scan (step 5), fix or exempt what it lists.
+
+## Run and observe
+
 5. **Run the list scan in CI and before a merge**, from anywhere in the repository:
    ```bash
    sh <plugin root>/scripts/check-list-handles.sh --scan
@@ -107,6 +143,8 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    nothing and is never red: exit 0 once printed, 1 when it could not run.
 9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-interaction/tests -p no:cacheprovider` — all green.
 
+## What it does not check
+
 What this module does not check: a command given to the `PowerShell` tool, since the gate is wired
 to `Bash` alone. It does not check a destructive act the list does not name. Such an act is an interpreter
 one-liner, a script file, a shell function or alias. It is also a deletion through a file tool, or a database
@@ -114,6 +152,8 @@ statement inside a quoted argument. It does not check a pattern that needs an ar
 value, such as `git checkout` of any path. It does not check whether a reply matched its question's shape, listed its assumptions or softened a
 finding. Nor does it check an item keyed by prose alone, or by a form the `handles` dial does not name, or a document
 outside `territories`.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-interaction:` namespace from `constitution.yaml`. Remove
 any copy of `rules.txt` from `CLAUDE.md` too.

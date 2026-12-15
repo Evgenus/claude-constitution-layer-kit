@@ -1,6 +1,8 @@
 # Install — const-styling
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3` or library is
 reported by the scan with the fix on its first line. Nothing is silently skipped.
 
@@ -13,11 +15,17 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
 `BROKEN: const-styling needs constitution-layer-kit` or
 `BROKEN: const-styling was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). One skill, one scan, and two advisory hooks that name the skill. The skill, `style-defaults`, reads the project's style guide.
    The model is offered it before a diagram, a table, a formula or a heading below level three is
    written. It is also offered before a callout, a fenced block or a template is written. The scan reads the covered Markdown
    files for twelve traces of the defaults and reports each that no departure allows.
+
+<a id="dials"></a>
+## Settings
+
 2. **The style guide,** when the project keeps one. A project that decided to keep none follows
    the shipped guide, as step 3 of this note says, and creates nothing. Create the project's guide from
    `skills/style-defaults/style-guide.md`.
@@ -74,6 +82,23 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
    signature over your whole tree, with the reason naming the guide's entry. The scan then stops
    checking that signature and does not check your new value; the guide's entry and review hold
    it.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!docs/archive/**"`.
+  An empty list is refused.
+- **Name the project's style guide.** Add its path to `guides` (step 2). The skill reads it, and
+  the scan is red where the list matches no file.
+- **Let one kind of document keep a form.** Add an entry to `departures`: the paths, the signature
+  keys allowed there and the reason, one line.
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 6).
+
+After a change, run the scan of step 5. It refuses a key the module does not know.
+
+## Run and observe
+
 5. **Run the scan in CI and before a merge**, from anywhere in the repository:
    ```bash
    sh <plugin root>/scripts/check-style.sh --scan
@@ -96,11 +121,16 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
    happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
    it could not run.
 8. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command `python3 -m pytest <kit clone>/modules/const-styling/tests -p no:cacheprovider` runs them, all green.
+
+## CLAUDE.md line
+
 9. CLAUDE.md line: none. The skill is named by a pointer line of 196 characters, advisory, that the
    plugin prints at session start. The plugin also gives that line to every subagent at its start.
    The last line of every red of the scan names the skill too. The defaults ride on the skill and
    the traces on the scan. The scan itself
    runs no hook.
+
+## What it does not check
 
 This module does not check whether prose, a list or a table was the right form. It does not
 check whether a drawing is trivial, or whether a key column is first or a heading is in sentence
@@ -110,6 +140,8 @@ does it check a heading, an item or a fence indented four spaces or more outside
 not check a table whose header is not followed by a delimiter row, which is not a table. It does
 not check a fence that is never closed, which hides everything after it. Nor does it check a
 document that `territories` does not cover.
+
+## Uninstall
 
 Uninstall: remove the plugin, and remove the `const-styling:` namespace from `constitution.yaml`.
 The style guide stays, since it is the project's document.
