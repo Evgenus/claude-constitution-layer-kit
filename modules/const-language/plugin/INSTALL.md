@@ -40,6 +40,7 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    reported as a finding: nothing in a document switches a rule off. The check reads only the
    configuration it generates (`--config`, `--no-global`) and never a `.vale.ini` or a
    `StylesPath` of the repository. So Vale run by hand beside it sees a second configuration.
+
 <a id="dials"></a>
 ## Settings
 
@@ -85,7 +86,8 @@ A line that starts `BROKEN: const-language needs the Python package constitution
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.
 
-- **Check fewer documents.** Add a negated pattern to `territories`, such as `"!docs/archive/**"`.
+- **Check fewer documents.** Set `territories` to the default `"*.md"` and a negated pattern, such as
+  `"!docs/archive/**"`.
 - **Allow harder prose.** Raise `grade_ceiling`.
 - **Allow longer sentences.** Raise `sentence_words`.
 - **Make one rule a note, or switch it off.** Set its key under `levels` to `warning` or `off`.
@@ -112,6 +114,7 @@ keys it reads.
    rest. A departure is declared, never marked. An exception, a level, a threshold and a departure
    all stand in the dials file, where every reader sees them. A Vale comment in a document,
    outside a fence or a code span, is a finding.
+
 ## Run and observe
 
 4. **Run the scan in CI and before a merge**, from anywhere in the repository:
@@ -138,6 +141,7 @@ keys it reads.
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The
    command is `python3 -m pytest <kit clone>/modules/const-language/tests -p no:cacheprovider` —
    all green. The tests need `vale` on PATH like the check.
+
 ## CLAUDE.md line
 
 8. CLAUDE.md line: none. The skill is named by the pointer line at session start and by the same

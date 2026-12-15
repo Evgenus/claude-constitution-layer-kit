@@ -3234,7 +3234,13 @@ def install_settings() -> tuple[set[str], str]:
                 inside = None
             elif inside is not None and indent == inside + 2:
                 shown.update(re.findall(r"^(?:# )?([a-z_]+):", stripped))
-    return shown, section.split(LIST_MARK, 1)[1]
+    items: list[str] = []
+    for line in section.split(LIST_MARK, 1)[1].splitlines():
+        if line.startswith(("- ", "  ")):
+            items.append(line)
+        elif items and line.strip():
+            break  # the sentence that closes the list is no item of it
+    return shown, "\n".join(items)
 
 
 @item(47, "the gate's dial keys, the dials table and the install note's settings agree")

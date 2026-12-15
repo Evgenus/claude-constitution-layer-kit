@@ -47,6 +47,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    `--check` tells whether both hooks stand, and names each
    key set otherwise with its file. It exits 0 either way. `--remove` takes both out of the clone's own file, and keeps the logs and the counts. It names each
    other file, or the environment, that still sets one.
+
 <a id="dials"></a>
 ## Settings
 
@@ -100,6 +101,7 @@ This module has no dials of its own, and step 6 says what its effect report read
    `python3 -m pytest <kit clone>/modules/const-change-cost/tests -p no:cacheprovider` from a clone of
    the kit, at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). They need git
    2.54 or newer, Node, npm and the network once, to install the pinned ccusage into a scratch folder.
+
 ## CLAUDE.md line
 
 8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by the start line. That

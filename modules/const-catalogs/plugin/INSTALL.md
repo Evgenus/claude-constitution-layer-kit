@@ -1,6 +1,8 @@
 # Install — const-catalogs
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3` or library is
 reported at session start and on the first `Write` or `Edit` of any file. A missing git is reported
 on the first one of a Markdown file. Each report has the fix on its first line. Nothing is silently
@@ -15,12 +17,18 @@ A line that starts `BROKEN: const-catalogs needs the Python package constitution
 `BROKEN: const-catalogs needs constitution-layer-kit` or
 `BROKEN: const-catalogs was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Four hooks. At every session start — startup, resume, clear, compaction, fork — the
    plugin prints one line into the model's context while `catalogs` lists nothing. The line says
    so (the transcript does not show it). It prints no such line once a catalog is listed. It also prints, at every
    session start and at every subagent's start, one line naming the skill (step 8). The write-time hook fires on
    every `Write` and `Edit`. It examines Markdown files in a listed catalog's territory and nothing else.
+
+<a id="dials"></a>
+## Settings
+
 2. **Switch the check on: list the catalogs.** A kind is numbered because an entry here says
    so. The module guesses none: until `catalogs` lists one, every run prints
    `0 documents examined` and says why. In the project's `constitution.yaml`:
@@ -49,6 +57,22 @@ A line that starts `BROKEN: const-catalogs needs the Python package constitution
    `"<dir>/*"` — not `"<dir>/"`, which names the directory itself. For a file deeper down, the
    territory must match files, not directories — `"<dir>/**/*.md"` rather than `"<dir>/**"`.
    This is because git re-includes nothing under a directory a pattern has excluded.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Number a new kind of document.** Add an entry to `catalogs`: its `prefix` and its `territory`.
+- **Share the territory with the kind's policy.** Write the patterns once and use YAML's alias (step 2).
+- **Take a file out of a territory.** Add a negated pattern to the entry's `territory`.
+- **Change the digits of a number.** Set `width` in the entry, from 1 to 9. It is 4 when absent. A
+  catalog that already has items renames each of them once.
+- **Let a write through while old documents are renamed.** Set `severity` to `warn` (step 3).
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
+
+After a change, run the scan of step 4. It refuses a key the module does not know.
+
+## Adopt on a repository with findings
+
 3. Adopting a kind that already has documents: every one of them is renamed once, with every
    link to it. Rename with `git mv`, which also works where the file system ignores case. Set
    `severity: warn` until that is done. The scan lists what is left. It tells each document whose
@@ -56,6 +80,9 @@ A line that starts `BROKEN: const-catalogs needs the Python package constitution
    items are numbered above every number a name shows, renamed yet or not. A dated legacy name
    under width 4 — `<prefix>-2026-09-22-<slug>` — already has the form. It is an item numbered
    by its year. Once it is committed, its year stays in the advice.
+
+## Run and observe
+
 4. A backstop covers what the hook cannot see: `git mv`, shell edits, other tools, other people,
    and two branches that took one number. Run the scan on demand, and in CI on every pull
    request, where the checkout is the merge of both branches:
@@ -83,13 +110,19 @@ A line that starts `BROKEN: const-catalogs needs the Python package constitution
    happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
    it could not run.
 7. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-catalogs/tests -p no:cacheprovider` — all green.
+## CLAUDE.md line
+
 8. CLAUDE.md line: none. The skill `/const-catalogs:catalog-item` is named at the moments it
    applies. A pointer line names it at every session start and at every subagent's start (226
    characters, advisory). A line after every red of the gate names it too.
 
+## What it does not check
+
 What this module does not check: the rest of the envelope, and which policy governs a document.
 Nor does it check whether a number was skipped (a gap is legitimate), or a file that carries a
 catalog's prefix outside its territory.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-catalogs:` namespace from `constitution.yaml`.
 The files keep their names.

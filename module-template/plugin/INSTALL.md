@@ -24,6 +24,7 @@ A line that starts `BROKEN: const-<aspect-name> needs the Python package constit
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session), then one sentence on each hook, scan and skill it brings.
+
 <a id="dials"></a>
 ## Settings
 
@@ -49,6 +50,7 @@ For a module with no dial, write under this heading one sentence that says so, a
 
 3. Adoption, for a module with a hook gate: `severity: warn` reports a finding and lets the write
    through, while the documents written before the module are fixed. The default is `block`.
+
 ## Run and observe
 
 4. Run the scan in CI and before a merge, from anywhere in the repository:
@@ -71,6 +73,7 @@ For a module with no dial, write under this heading one sentence that says so, a
 7. Optional, the fixtures: the install holds no tests. Run them from a clone of the kit at the
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`),
    `python3 -m pytest <kit clone>/modules/const-<aspect-name>/tests -p no:cacheprovider`.
+
 ## CLAUDE.md line
 
 8. CLAUDE.md line, at most one, only where MODULE.md declares one: `<the line>`, or

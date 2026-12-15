@@ -1,6 +1,8 @@
 # Install — const-decision-records
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing one is reported at session
 start and on the first `Write` or `Edit` of any file, with the fix on the first line. Nothing is silently
 skipped.
@@ -14,6 +16,8 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
 `BROKEN: const-decision-records needs constitution-layer-kit` or
 `BROKEN: const-decision-records was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Two hooks. At every session start — startup, resume, clear, compaction, fork — the
    plugin prints one line into the model's context while `record_policies` names nothing, saying so.
@@ -21,6 +25,10 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
    transcript does not show it. Once both are named, it prints nothing at session start. The
    write-time hook fires on every `Write` and `Edit`. It examines Markdown files governed by a record
    policy and nothing else.
+
+<a id="dials"></a>
+## Settings
+
 2. **Switch the check on: name the record policy.** A document is a decision record because
    a policy for decision records governs it. The module ships no policy and guesses none:
    until `record_policies` names one, every run prints `0 documents examined` and says why.
@@ -51,9 +59,32 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
        architecture: [<person or role>]
      note_trailer: <Trailer-Key>    # if routine notes carry a theme trailer in commit messages
    ```
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Switch the check on.** Add the id of the decision-record policy to `record_policies` (step 2).
+  Until then nothing is examined.
+- **Let a write through while old records are fixed.** Set `severity` to `warn` (step 4).
+  The default is `block`.
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 6).
+- **Give the skills the project's own examples.** Add pairs of a routine call and its recorded
+  neighbour to `boundary_examples`. The skills read it, not the gate.
+- **Name who decides at each stakes level.** Set `deciders` per level. The skills read it,
+  not the gate. Where a level is empty, the skill asks who decides.
+- **Name the trailer of routine notes.** Set `note_trailer` to the trailer key. The promotion
+  skill reads it, not the gate.
+
+After a change, run the scan of step 5. It refuses a key the module does not know.
+
+## Adopt on a repository with findings
+
 4. Adoption, onto a repository that already holds records: `severity: warn` reports a finding
    to Claude and to the user and lets the write through. Set it while the records written before
    the module are fixed. `block` is the default.
+
+## Run and observe
+
 5. Backstop for writes the hook cannot see (shell edits, other tools, other people): run the
    scan on demand and in CI:
    ```bash
@@ -79,13 +110,20 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
    subscription login. It blocks nothing and is never red: exit 0 once printed, 1 when it could not
    run.
 8. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-decision-records/tests -p no:cacheprovider` — all green.
+
+## CLAUDE.md line
+
 9. CLAUDE.md line: none. The skills `/const-decision-records:record-decision` and
    `/const-decision-records:promote-recurring-notes` load on their own when a ruling is
    being made or commit notes are being reviewed.
 
+## What it does not check
+
 What this module does not check: the rest of the envelope (`id`, `title`, `status`) and
 which policy governs a document. When module `const-meta-types` is installed beside this
 one, both are guarded there; alone, this gate lets a record with a malformed `id` through.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-decision-records:` namespace from
 `constitution.yaml` if present.

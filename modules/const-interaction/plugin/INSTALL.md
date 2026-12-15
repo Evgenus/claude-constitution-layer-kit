@@ -93,7 +93,8 @@ then the dial that gives it.
   shell, with its command words.
 - **Stop reading a default wrapper or shell.** Add an entry to `wrappers` or `shells` with the
   command and `drop: true`.
-- **Check fewer documents, or other ones.** Set `territories` to patterns, such as `"!docs/archive/**"`.
+- **Check fewer documents.** Set `territories` to the default `"*.md"` and a negated pattern, such as
+  `"!docs/archive/**"`.
 - **Count another form as a list item's handle.** Set `handles` to the whole list of forms: the
   defaults and yours, each a regular expression in single quotes. A list replaces the defaults.
 - **Print the project's own pairs at session start.** List them in `boundary_examples`.

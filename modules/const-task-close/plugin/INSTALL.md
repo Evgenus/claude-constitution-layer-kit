@@ -1,6 +1,8 @@
 # Install — const-task-close
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3` or library is
 reported at the first turn end, a missing git too, each with the fix on the first line. Nothing is
 silently skipped.
@@ -14,6 +16,8 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
 `BROKEN: const-task-close needs constitution-layer-kit` or
 `BROKEN: const-task-close was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Two hooks print the pointer line, below, at session start and at each subagent's start. The third: at the end of every turn the working tree of the session's repository is
    examined. A dirty tree — any tracked change or untracked file git does not ignore — is
@@ -24,6 +28,10 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
    that agent's files. The first turn end with none running reports the tree. The scan, step 5,
    examines a change before a merge. The skill `commit-before-edit` teaches when to commit, and the
    skill `close-task` how to close a task.
+
+<a id="dials"></a>
+## Settings
+
 2. **Zero configuration works** in a repository whose `constitution.yaml` has `module_prefix`,
    whatever else it says. The turn-end hook judges the tree, and the range check examines zero pairs and says so.
    Without that file every run is a visible skip naming it; `module_prefix: const-` alone is enough.
@@ -53,6 +61,24 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
    directory an earlier pattern excluded. A document listed under `docs` that also matches the pair's `code` is
    not its own trigger. Each document is an existing file at HEAD. A path that does not exist, or
    that names a directory, is a configuration failure, not a finding.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Check that code and its documents change together.** Add a pair to `coverage` (step 3): the
+  code patterns, and the current-state documents that describe them.
+- **Name the branch that changes land on.** Set `trunk`. A scan with no base reads from it.
+- **Read the trunk from another remote.** Set `trunk_remote` to that remote's name.
+- **Declare no impact under another trailer key.** Set `declaration_key` to that key.
+- **List the working files of a task.** Add patterns to `working_files`. A tracked match is a note.
+- **Let a turn end without a request to commit.** Set `severity` to `warn` (step 4). The range
+  check ignores it.
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).
+
+After a change, run the scan of step 5. It refuses a key the module does not know.
+
+## Adopt on a repository with findings
+
 4. **Adoption.** `severity: warn` shows the turn-end finding to the user as a notice and lets the
    turn end, the model seeing nothing. Use it in a session that must not be asked to commit. In a session that
    cannot ask — `claude -p`, `dontAsk`, `--permission-prompts none` — a block costs that one
@@ -60,6 +86,9 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
    finding teaches is allowed. That commit is the compound `git add -A && git commit …`, and
    a rule must match each part on its own. So both `Bash(git add *)` and `Bash(git commit *)`
    go in `permissions.allow` or `--allowedTools`; or set `severity: warn`. The range check ignores `severity` and always reports.
+
+## Run and observe
+
 5. **Run the range check before a merge**, from anywhere in the repository:
    ```bash
    sh <plugin root>/scripts/check-task-close.sh --scan
@@ -106,9 +135,13 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
 9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-task-close/tests -p no:cacheprovider` — all green. The fixtures need
    git 2.45 or newer, since one of them builds a repository in each ref store. On an older git that fixture
    is red and the rest run.
+## CLAUDE.md line
+
 10. CLAUDE.md line: none. The skills `/const-task-close:close-task` and
    `/const-task-close:commit-before-edit` are named at their moment. The pointer line printed at
    session start and at each subagent's start names them (326 characters, advisory). So does the line after the count line of every red of the turn-end hook the model reads, and of the scan.
+
+## What it does not check
 
 This module does not check whether a document update is right, or whether a declaration is
 true. It does not check whether a file is a working file (a `working_files` match is a note). It
@@ -118,6 +151,8 @@ commit of the same change updated it. It does not check a turn ended by an inter
 subagent's own turn end. It does not check a tree in a session that has not loaded the plugin.
 Nor does it check whose the dirty files are while an agent of the session runs. Your own
 uncommitted work waits with that agent's, and a session closed while its agents run gets no report.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-task-close:` namespace from `constitution.yaml`.
 The trailers stay in history and mean what they said.
