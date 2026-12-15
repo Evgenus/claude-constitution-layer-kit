@@ -64,6 +64,7 @@ Homed elsewhere: [A6.6](../../docs/requirements.md#a6-6), the restatement that o
 20. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry files import the Python package `constitution-layer-kit`, installed with pip. They stop with C15, C16 or C17 when it is missing or its release does not serve the module. The tests keep their links.
 21. [dec-0144-destructive-gate-dials-and-default-list](../../docs/decisions/dec-0144-destructive-gate-dials-and-default-list.md) — a flag the gate never matches and a `handles` pattern with a control character are refused. Session start names what a `destructive` list lets pass. The default list holds seventeen entries, reversing in part R8 of [dec-0042-interaction-module-rulings](../../docs/decisions/dec-0042-interaction-module-rulings.md#r8).
 22. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when the list `territories` matches no file.
+23. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — the reading taken of an unclear request may stand before the answer.
 
 <a id="t5"></a>
 ## 5. Invariant

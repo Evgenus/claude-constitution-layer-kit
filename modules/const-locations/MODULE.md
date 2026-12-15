@@ -51,6 +51,7 @@ Aspect A2 rows homed elsewhere: [A2.1](../../docs/requirements.md#a2-1) and [A2.
 15. [dec-0110-new-document-command-granted-by-a-hook](../../docs/decisions/dec-0110-new-document-command-granted-by-a-hook.md) — the grant. It is a hook that answers `allow` for the module's own command and nothing else. There are no `allowed-tools` in either skill. It is the kind `grant` of row E4.
 16. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the refusal C5.e. It stops a kind with no entry of its own.
 17. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — the words of L5.6, the refusal of a territory with no wildcard.
+18. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — the created document's `status`. The command writes `active`, or what `--status` says. The session asks for another one only where the conventions page, or the kind's policy or procedure, says so. A `--type` equal to the template's is taken.
 
 <a id="t5"></a>
 ## 5. Invariant

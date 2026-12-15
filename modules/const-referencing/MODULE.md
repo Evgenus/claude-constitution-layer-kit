@@ -54,6 +54,7 @@ A document is moved, a heading is reworded, a record is deleted. Every link that
 13. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when `territories`, a lane's `home` or a mention's `files` matches no file.
 14. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — an `<a href>` link is judged by its text.
 15. [dec-0149-link-definition-ends-at-its-path-or-title](../../docs/decisions/dec-0149-link-definition-ends-at-its-path-or-title.md) — which lines are a reference definition.
+16. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — an item's bare prefix and number may stand in a document's prose, unless a lane refuses it. This module's mover makes the rename at a renumbering.
 
 <a id="t5"></a>
 ## 5. Invariant

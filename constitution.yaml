@@ -952,8 +952,9 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 30 days of data, error in the change that brings the group under its number). The change that makes the re-set
     # writes its day and its reason in this comment. A change of this entry by another measure, such as a number set from
     # a shortened document, is priced by its stakes like any other change.
-    # 2026-12-15: re-set again by that rule, from the 30 days of its window: the longest, modules/const-referencing/MODULE.md
-    # at 99,986 characters, plus 10 %, rounded up to 1,000. A change to several module documents needs the room.
+    # 2026-12-15: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # modules/const-referencing/MODULE.md at 99,986 characters, plus 10 %, rounded up to 1,000. This change makes several
+    # module documents longer, that one among them, and needs the room.
     - name: module-documents
       paths: *module_documents
       max: 110000
