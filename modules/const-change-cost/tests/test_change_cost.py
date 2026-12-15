@@ -1597,6 +1597,10 @@ J1_HEAD = (
     "const-change-cost (advisory): this clone logs no commit, so none of its commits is counted — git's"
     " configuration lacks "
 )
+J1_ONE_HEAD = (
+    "const-change-cost (advisory): this clone may leave commits unlogged, so they may get no count — git's"
+    " configuration lacks "
+)
 J1_TAIL = (
     ". Load the skill const-change-cost:share-costs, tell the person, and run sh"
     ' "{root}/scripts/setup-commit-log.sh" only when they ask.'
@@ -1756,11 +1760,11 @@ def test_start_line(tmp_path: Path, clone: Clone) -> None:
     ]
     set_hook(clone.root, HOOK_COMMIT, "post-commit")
     only_merge_missing = start_hook(clone, payload(S1, clone.root))
-    assert only_merge_missing.stdout.splitlines() == [J1_HEAD + HOOK_MERGE + J1_TAIL.format(root=root)]
+    assert only_merge_missing.stdout.splitlines() == [J1_ONE_HEAD + HOOK_MERGE + J1_TAIL.format(root=root)]
     git_in(clone.root, "config", "--local", "--remove-section", HOOK_COMMIT, session=None)
     set_hook(clone.root, HOOK_MERGE, "post-merge")
     only_commit_missing = start_hook(clone, payload(S1, clone.root))
-    assert only_commit_missing.stdout.splitlines() == [J1_HEAD + HOOK_COMMIT + J1_TAIL.format(root=root)]
+    assert only_commit_missing.stdout.splitlines() == [J1_ONE_HEAD + HOOK_COMMIT + J1_TAIL.format(root=root)]
     set_hook(clone.root, HOOK_COMMIT, "post-merge")  # a hook on the wrong event is no hook of the log
     wrong_event = start_hook(clone, payload(S1, clone.root))
     config = clone.root / ".git" / "config"
@@ -1797,7 +1801,7 @@ def test_start_line(tmp_path: Path, clone: Clone) -> None:
     git_in(clone.root, "config", "--local", "--remove-section", HOOK_MERGE, session=None)
     one_of_each = start_hook(clone, payload(S1, clone.root))  # a hook missing and one wrong are two lines
     assert one_of_each.stdout.splitlines() == [
-        J1_HEAD + HOOK_MERGE + J1_TAIL.format(root=root),
+        J1_ONE_HEAD + HOOK_MERGE + J1_TAIL.format(root=root),
         J1_WRONG_HEAD
         + wrong_keys((f"{HOOK_COMMIT}.command", str(config)))
         + J1_WRONG_MIDDLE
@@ -2224,7 +2228,8 @@ SKILL_ADVISORY = "Advisory: it shapes what is shared and when; no gate holds it,
 @item(
     26,
     "the always-on texts, shipped and read as written: the skill's description at 620 characters, opening"
-    " with its order and closing with its advisory line, J1's fixed text at 245 characters",
+    " with its order and closing with its advisory line, J1 and its line for a key set otherwise at the"
+    " sizes the document states",
 )
 def test_always_on_texts() -> None:
     text = SKILL_FILE.read_text(encoding="utf-8")
@@ -2250,18 +2255,18 @@ def test_always_on_texts() -> None:
         assert (SCRIPTS / command).is_file(), command
     for kit_word in ("MODULE.md", "dec-0", "res-0", "requirements.md", "docs/", "rollout"):
         assert kit_word not in text, kit_word
-    # J1's fixed text, the names and the placeholder apart, is the size the document states.
+    # J1 has the sizes the document states, with the hooks' names and without the placeholder
     fixed = J1_HEAD + J1_TAIL.format(root="")
-    assert len(fixed) == 245
     both = messages.j1_start_line([HOOK_COMMIT, HOOK_MERGE], "{root}")
-    assert len(both.replace("{root}", "")) == 245 + len(f"{HOOK_COMMIT} and {HOOK_MERGE}") == 307
-    assert len(messages.j1_start_line([HOOK_COMMIT], "").replace("{root}", "")) == 274
+    assert len(both.replace("{root}", "")) == 307
+    assert len(messages.j1_start_line([HOOK_COMMIT], "").replace("{root}", "")) == 277
+    assert len(messages.j1_start_line([HOOK_MERGE], "").replace("{root}", "")) == 276
     # the line for a key set otherwise, the keys' names apart from the files' paths
     commands = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_MERGE}.command", "")]
     assert len(messages.j1_wrong_line(commands, "")) == 373
     one_hook = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_COMMIT}.event", "")]
     assert len(messages.j1_wrong_line(one_hook, "")) == 372
-    assert len(messages.j1_start_line([HOOK_MERGE], "")) + len(messages.j1_wrong_line(one_hook, "")) == 645
+    assert len(messages.j1_start_line([HOOK_MERGE], "")) + len(messages.j1_wrong_line(one_hook, "")) == 648
     # No pointer line and no subagent handler: the skill is named by J1 alone.
     assert "SubagentStart" not in (PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8")
     assert "share-costs" in J1_TAIL and fixed.count("share-costs") == 1
