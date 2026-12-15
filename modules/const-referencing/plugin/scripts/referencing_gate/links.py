@@ -22,8 +22,19 @@ _INLINE = re.compile(
     r"\(\s*(?P<dest><[^<>\n]{0,2000}>|(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.){0,500}\)){0,2000})"
     r"(?:\s+(?:\"[^\"]{0,1000}\"|'[^']{0,1000}'))?\s*\)"
 )
+# A definition ends where its line does, after the path or after one whole title: with other words behind the
+# path the line is prose. A path ends at a space, a tab or a line end alone: a no-break space is part of it.
+# The runs are possessive, so none is tried again shorter, which would end a title at an escaped mark. They
+# are bounded, so a mark that never closes is not searched for to the end of the file.
+_TITLE = "|".join(
+    rf"{opens}(?:\\.|(?!\n[ \t\r]*\n)[^{inside}]){{0,1000}}+{closes}"
+    for opens, inside, closes in (('"', '"', '"'), ("'", "'", "'"), (r"\(", "()", r"\)"))
+)
 _DEFINITION = re.compile(
-    r"^ {0,3}\[(?!\^)(?P<text>[^\]\n]{1,1000})\]:[ \t]*(?P<dest><[^<>\n]{0,2000}>|\S{1,2000})", re.MULTILINE
+    r"^ {0,3}\[(?!\^)(?P<text>[^\]\n]{1,1000})\]:[ \t]*"
+    r"(?P<dest><(?:\\[^\r\n]|[^<>\r\n\\]){0,2000}+>|(?!<)[^ \t\r\n]{1,2000}+)"
+    rf"(?=(?:[ \t]++(?:{_TITLE}))?+[ \t]*+(?:[\r\n]|\Z))",
+    re.MULTILINE,
 )
 # [text][label], [label][] and [label] — told from an inline link by what follows the bracket
 _USAGE = re.compile(rf"\[(?!\^)(?P<text>{_TEXT}{{1,1000}})\](?:\[(?P<label>[^\[\]\n]{{0,1000}})\])?(?![\[(])")
