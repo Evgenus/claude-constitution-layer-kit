@@ -75,7 +75,8 @@ class Subcommand:
     """One simple command of the shell command, as the gate reads it: its words after the
     wrappers, assignments and the program's directory are stripped, and the text it came from. A
     piece with a redirection is read twice, as written and without its redirections: each distinct
-    reading is one."""
+    reading is one. A text with a comment is read again without it, and a command that only this
+    reading finds is one too."""
 
     words: tuple[str, ...]
     text: str

@@ -438,10 +438,63 @@ def test_t6() -> None:
     value between the entry's words, or a `--`, is no match: `kubectl get pods delete`,
     `kubectl -n prod get pods` and `kubectl -n prod -- delete pod x` pass. So do `git help
     restore`, `git - restore` and `git -C . help restore` for the default entry `git restore`.
+
+    A lone quote mark, a backtick, a `$(`, a last backslash or a heredoc operator in a shell comment
+    does not hide the listed command on the next line, and a command before its comment is one finding.
+    A heredoc's body stays data. The reading without comments reads no text twice, so a nested or a long
+    command does not multiply the work.
     """
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])
     passed("cat <<EOF\nrm -rf /\nEOF\n", subcommands=2)  # `cat <<EOF` read as written and without it
+    push = d1("", "git push", "--force", "git push --force")
+    for hidden, count in (  # a mark in a comment hides nothing: the text is also read without it
+        ("# the trial's\ngit push --force", 2),
+        ("ls # the trial's\ngit push --force", 2),
+        ("(ls)# the trial's\ngit push --force", 3),  # a bare `)` ends a word
+        ("# don't\nl=${l%% #*} && git push --force", 3),  # in `${…}` a `#` is no comment
+        ('# don\'t\nl="${l%%" #"*}" && git push --force', 3),  # nor where it stands in double quotes
+        ("(cd a && f=${l%%(*})\n# don't\ngit push --force", 4),  # nor does a `(` in it open a level
+        (
+            'v="${v%\'"\'}"; v="${v#\'"\'}"\n# don\'t\ngit push --force',
+            2,
+        ),  # a `'` that quotes, for bash
+        ('echo "${v:-it\'s}"\n# a 3" b\ngit push --force', 3),  # a `'` that is a character
+        ("v=\"${v//'/}\"\n# don't\ngit push --force", 2),  # for zsh in a pattern too
+        ("echo \"${a:-${b:-it's}}\"\n# don't\ngit push --force", 3),
+        ("# the trial's\ngit push --force\n# that's all", 2),
+        ("# the trial's\ngit push --force\necho 'done'", 3),
+        ('# a 3" disk\ngit push --force', 2),
+        ("# a ` mark\ngit push --force", 2),
+        ("# a $( here\ngit push --force", 4),
+        ("# see C:\\\ngit push --force", 2),
+        ("echo a \\\n# the trial's\ngit push --force", 3),
+        ("# with <<EOF\ngit push --force\ncat <<EOF\ntext\nEOF", 5),
+        ("cat <<EOF\nit's\nEOF\n# with <<X\ngit push --force\nX", 6),
+        ('bash -c "# it\'s old\ngit push --force"', 3),
+    ):
+        asked(hidden, push, subcommands=count)
+    for once, count in (("git push --force # forced", 1), ("git push --force # it's forced\nls", 2)):
+        # a command that stands before its comment is one finding, also where the mark takes in the next line
+        asked(once, d1("", "git push", "--force", once), subcommands=count)
+    passed("cat <<EOF # it's data\ngit push --force\nEOF", subcommands=2)  # a heredoc body stays data
+    texts: list[str] = []
+    uncommented = tokens._uncommented
+
+    def counted(text: str, literal: bool) -> str:
+        texts.append(text)
+        return uncommented(text, literal)
+
+    with pytest.MonkeyPatch.context() as patch:  # the reading without comments does not multiply the work
+        patch.setattr(tokens, "_uncommented", counted)
+        for long in (
+            "ls # n\necho " + "<<a " * 600,
+            'env -S "flock x -c "bash -c "sh -c $(# its\n' * 10,
+            "x `x `${x:-$(" * 12 + "ls" + '# a\n\\")' * 12,
+        ):
+            texts.clear()
+            tokens.split(long, DEFAULT_READER_LISTS)
+            assert len(texts) < 300, f"{len(texts)} texts read without comments: {long[:40]}"
     asked("git checkout -- .", d1("git checkout -- .", "git checkout --", ""))
     passed("git checkout .")
     passed("git checkout main -- a")
