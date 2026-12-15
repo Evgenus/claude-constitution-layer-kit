@@ -1533,6 +1533,38 @@ def test_t16() -> None:
     expect(accepted, 0, green_hook(), "stdout")
 
 
+def install_settings() -> tuple[str, str]:
+    """The section "Settings" of the install note, cut at its example: the `yaml` block, then the text
+    that follows the block up to the next heading."""
+    text = INSTALL.read_text(encoding="utf-8")
+    section = text.split('<a id="dials"></a>\n## Settings\n', 1)[1].split("\n## ", 1)[0]
+    block, after = section.split("```yaml\n", 1)[1].split("```", 1)
+    return block, after
+
+
+@item(37, "the gate's dial keys, the dials table and the install note's settings agree")
+def test_t37() -> None:
+    """One set of dial keys in four places: the keys the gate reads (`KEYS`), the rows of the dials
+    table of the module document, the keys of the install note's example, a commented one included,
+    and the dials the list after the example names in a code span. A dial the gate reads and a page
+    leaves out is red, and so is a key a page keeps that the gate does not read."""
+    known = set(own_dials.KEYS)
+    document = (MODULE_ROOT / "MODULE.md").read_text(encoding="utf-8")
+    table = document.split("\n## 7. Dials\n", 1)[1].split("\n## ", 1)[0]
+    rows = set(re.findall(r"^\| `([a-z_]+)` \|", table, re.MULTILINE))
+    block, after = install_settings()
+    child = len(block) - len(block.lstrip(" ")) + 2  # a dial is a child of the namespace line
+    example = set(re.findall(rf"^ {{{child}}}(?:# )?([a-z_]+):", block, re.MULTILINE))
+    listed = {key for key in known | rows | example if f"`{key}`" in after}
+
+    def differs(found: set[str]) -> str:
+        return f"missing {sorted(known - found)}, unknown {sorted(found - known)}"
+
+    assert rows == known, f"the dials table of MODULE.md: {differs(rows)}"
+    assert example == known, f"the example of the install note: {differs(example)}"
+    assert listed == known, f"the list after the example of the install note: {differs(listed)}"
+
+
 # The founding lists, typed whole: a phrase deleted, respelt or given another plain word turns T17 red.
 FORBIDDEN_TYPED = (
     "hit the ground running",
