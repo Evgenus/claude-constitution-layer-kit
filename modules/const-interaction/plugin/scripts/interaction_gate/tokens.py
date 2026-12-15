@@ -3,9 +3,9 @@ match its permission rules; this module repeats that split on the raw text so th
 or a subshell does not hide the program; the options between a program and its verb stay in the
 words, and the entry's matching steps over them. Where the reader cannot split a text
 cleanly it errs toward examining more — the text is one subcommand of its words; what it does
-not see at all — a verb built from a variable, an `eval`, a heredoc fed to a shell, a quote
-opened on an earlier line, a wrapper flag the lists it is given omit — is stated as its limit in the
-module's document."""
+not see at all — a verb built from a variable, an `eval`, a heredoc fed to a shell, a heredoc operator
+inside a quote opened on an earlier line, a wrapper flag the lists it is given omit — is stated as its
+limit in the module's document."""
 
 from __future__ import annotations
 
@@ -31,16 +31,96 @@ REDIRECTIONS = ("&>>", "&>", "<<<", "<<-", "<<", "<>", "<&", ">>", ">&", ">|", "
 BLANKS = frozenset(" \t\n")
 
 
+@dataclass(slots=True)
+class _Uncommented:
+    """A reading without comments: the texts it has read, none of them read again, and how it takes a `'`
+    in a `${…}` that stands in double quotes. Shells differ there, and by the operator: in `"${v%'"'}"`
+    it quotes for bash, in `"${v//'/}"` it is a character for zsh. So one reading takes each."""
+
+    literal: bool  # such a `'` is a character, else it quotes
+    read: set[str] = field(default_factory=set)
+
+
 def split(command: str, lists: ReaderLists) -> list[Subcommand]:
     """Every simple command of the text, in order of appearance: the top-level ones, then the
     contents of each `$(…)` and backtick substitution, then the string a shell is told to run
     with its command options (`-c`, fish's `-C`) or that a wrapper's command option names (`env -S`)
     with the words after it, each split in turn. A heredoc's body is data and is dropped. A piece that
     holds a redirection is read as written and without its redirections, each distinct reading one
-    subcommand of the same piece (`Subcommand.piece`). The wrappers and the shells are those of `lists`."""
+    subcommand of the same piece (`Subcommand.piece`). A text with a `#` is read again without its
+    comments, and what that finds is added: nothing the first reading found is taken away. It is read so
+    with the lines kept that a heredoc operator in a comment would drop, and with them dropped, since an
+    earlier quote can make a true operator look like one in a comment. The wrappers and the shells are
+    those of `lists`."""
+    text = _drop_heredocs(command, None)
     found: list[Subcommand] = []
-    _collect(_drop_heredocs(command), found, lists)
+    _collect(text, found, lists, None)
+    if "#" in command:
+        for literal in (False, True) if "${" in command and "'" in command else (False,):
+            again = _Uncommented(literal)
+            _add(text, found, lists, again)
+            _add(_drop_heredocs(command, again), found, lists, again)
     return found
+
+
+def _add(text: str, found: list[Subcommand], lists: ReaderLists, again: _Uncommented) -> None:
+    """The text read without its comments: each command joins those found, unless one found before has
+    the same words, alone or before its first word that opens with a `#`. Every entry that matches the new one
+    matches that one too, so leaving it out hides nothing, and `git push -f # why` is mostly one finding."""
+    known = {one.words for one in found}
+    for one in found:
+        comment = next((index for index, word in enumerate(one.words) if word.startswith("#")), None)
+        known.add(one.words[:comment])
+    added: list[Subcommand] = []
+    _collect(text, added, lists, again)
+    after = found[-1].piece + 1 if found else 0
+    found += [Subcommand(one.words, one.text, after + one.piece) for one in added if one.words not in known]
+
+
+def _uncommented(text: str, literal: bool) -> str:
+    """The text without its comments, as a POSIX shell reads them: an unquoted `#` that starts a word,
+    to the end of its line, the line break kept. A `$(` opens a context of its own, in double quotes
+    too, and its `)` continues the word; a bare `)` ends one. In a `${…}` no `#` is a comment and a `(` is
+    a character; `literal` is that of `_Uncommented`."""
+    out: list[str] = []
+    quote: str | None = None
+    # for each `$(`, `(` and `${`: what closes it, the quote it interrupted, and whether the word
+    # goes on after it; then whether it is a `${` in double quotes, or in such a one
+    opened: list[tuple[str, str | None, bool, bool]] = []
+    in_word = False
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        size = 1
+        in_braces = bool(opened) and opened[-1][0] == "}"
+        if quote not in ("'", "`") and text.startswith("$(", i):
+            opened.append((")", quote, True, False))
+            quote, in_word, size = None, False, 2
+        elif quote not in ("'", "`") and text.startswith("${", i):
+            opened.append(("}", quote, True, quote == '"' or (in_braces and opened[-1][3])))
+            quote, in_word, size = None, True, 2
+        elif ch == "\\" and quote != "'":
+            size = 2
+            in_word = in_word if text.startswith("\\\n", i) else True  # an escaped line break is no character
+        elif quote:
+            quote = None if ch == quote else quote
+            in_word = True
+        elif ch in ('"', "`") or (ch == "'" and not (literal and opened and opened[-1][3])):
+            quote, in_word = ch, True
+        elif ch == "#" and not in_word and not in_braces:
+            end = text.find("\n", i)
+            i = len(text) if end == -1 else end
+            continue
+        elif ch == "(" and not in_braces:
+            opened.append((")", None, False, False))
+            in_word = False
+        elif opened and ch == opened[-1][0]:
+            _, quote, in_word, _ = opened.pop()
+        else:
+            in_word = ch not in " \t\n;&|<>)"
+        out.append(text[i : i + size])
+        i += size
+    return "".join(out)
 
 
 def reading(words: Sequence[str], lists: ReaderLists) -> list[str] | None:
@@ -53,19 +133,26 @@ def reading(words: Sequence[str], lists: ReaderLists) -> list[str] | None:
     return None if inner else rest
 
 
-def _collect(text: str, found: list[Subcommand], lists: ReaderLists) -> None:
+def _collect(text: str, found: list[Subcommand], lists: ReaderLists, again: _Uncommented | None) -> None:
+    """The subcommands of the text and of each text in it: its comments read as text where `again` is
+    None, else left out."""
+    if again is not None:
+        if text in again.read:
+            return
+        again.read.add(text)
+        text = _uncommented(text, again.literal)
     for piece in _separate(text):
         stripped = piece.strip()
         if not stripped:
             continue
         for inner in _substitutions(stripped):
-            _collect(inner, found, lists)
+            _collect(inner, found, lists, again)
         # The piece as written, and, where it holds a redirection, the piece without it: each distinct
         # reading is a subcommand, so the pass can add a reading and never take one away. A string both
         # readings hand on alike is read once; one handed on in two forms is read as two strings.
         unredirected = _unredirected(stripped)
         texts = (stripped,) if unredirected == stripped else (stripped, unredirected)
-        place = len(found)  # the piece's number, shared by its readings
+        place = found[-1].piece + 1 if found else 0  # the piece's number, shared by its readings
         readings: list[tuple[str, ...]] = []
         handed_on: list[str] = []
         for text_read in texts:
@@ -79,13 +166,14 @@ def _collect(text: str, found: list[Subcommand], lists: ReaderLists) -> None:
             handed_on += [inner for inner in inner_commands if inner not in handed_on]
         found.extend(Subcommand(words, stripped, place) for words in readings)
         for inner_command in handed_on:
-            _collect(inner_command, found, lists)
+            _collect(inner_command, found, lists, again)
 
 
-def _drop_heredocs(text: str) -> str:
+def _drop_heredocs(text: str, again: _Uncommented | None) -> str:
     """A heredoc's body is data: the lines after an operator `<<WORD` that stands outside quotes,
     up to the line that is exactly WORD, are dropped — only when that line exists; an operator
-    with no terminator drops nothing, so nothing is hidden by a marker inside a string."""
+    with no terminator drops nothing, so nothing is hidden by a marker inside a string. An operator in
+    a comment counts where `again` is None, so where the comments are read as text."""
     lines = text.split("\n")
     kept: list[str] = []
     skip_until: str | None = None
@@ -95,10 +183,13 @@ def _drop_heredocs(text: str) -> str:
                 skip_until = None
             continue
         kept.append(line)
+        end = (
+            len(line) if again is None else len(_uncommented(line, again.literal))
+        )  # where the line's comment starts
         for match in HEREDOC.finditer(line):
             word = match.group(2)
             terminated = any(later.strip() == word for later in lines[index + 1 :])
-            if terminated and not _inside_quotes(line, match.start()):
+            if terminated and match.start() < end and not _inside_quotes(line, match.start()):
                 skip_until = word
                 break
     return "\n".join(kept)
