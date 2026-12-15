@@ -317,10 +317,10 @@ def closing(result: Result) -> str:
     return result.stdout.splitlines()[-1]
 
 
-def counted_line(counted: int, before: int, waiting: int, never: int) -> str:
+def counted_line(counted: int, before: int, waiting: int, uncountable: int) -> str:
     return (
         f"COUNTED: {counted} commit(s) counted now, {before} counted before, {waiting} waiting for a later"
-        f" record, {never} never to be counted — cost-report.sh shows them"
+        f" record, {uncountable} that cannot be counted — cost-report.sh shows them"
     )
 
 
@@ -1235,19 +1235,24 @@ def test_session_and_all(clone: Clone) -> None:
     assert (own.code, closing(own)) == (0, counted_line(1, 0, 0, 0)), own.stderr
     assert [held["session"] for held in clone.kept()] == [S2]
     # no variable, as a caller that runs the hook outside Claude Code has it: the event on stdin names S1
-    event = json.dumps({"hook_event_name": "Stop", "session_id": S1, "cwd": str(clone.root)})
+    event = json.dumps(stop_event(clone, str(clone.transcript(S1))))
     hooked = H.run_gate(event, args=["--session"], env=clone.environment(None), cwd=clone.root)
     assert (hooked.code, closing(hooked)) == (0, counted_line(1, 0, 0, 0)), hooked.stderr
     assert sorted(str(held["session"]) for held in clone.kept()) == [S1, S2]
     everything = clone.count("--all")
     assert (everything.code, closing(everything)) == (0, counted_line(0, 2, 0, 0)), everything.stderr
     assert sorted(str(held["session"]) for held in clone.kept()) == [S1, S2]
-    # D4: the records of a --session run carry the session; those of --all name none
+    # D4: the records of a --session run carry the session, and the transcript where an event names it; those
+    # of --all name none
     said = [
         json.loads(raw)
         for raw in (clone.data / "const-change-cost.jsonl").read_text(encoding="utf-8").splitlines()
     ]
-    assert [held["session"] for held in said if held["text"].startswith("COUNTED")] == [S2, S1, ""]
+    assert [(held["session"], held["transcript"]) for held in said if held["text"].startswith("COUNTED")] == [
+        (S2, ""),
+        (S1, str(clone.transcript(S1))),
+        ("", ""),
+    ]
     # no session is made up where there is none: an event on stdin that is no JSON, a closed standard
     # input, and a variable that is unset and not only empty
     garbled = H.run_gate("not json", args=["--session"], env=clone.environment(None), cwd=clone.root)
@@ -2363,14 +2368,15 @@ def test_start_without_a_transcript_path(clone: Clone) -> None:
     commits, _ = logs.read_commits(clone.folder)
     starts, _ = logs.read_starts(clone.folder)
     tally = counting.Tally()
-    counting.count_session(S1, commits, starts, set(), None, clone.folder, tally)
+    own_starts = [line for line in starts if line.session == S1]
+    counting.count_session(S1, commits, own_starts, set(), None, clone.folder, tally)
     assert tally.not_counted == [NotCounted("a" * 40, Reason.NO_TRANSCRIPT, S1, "")]
     commit_of = {line.sha: line for line in commits}
-    assert report.reason_of("a" * 40, commit_of, {S1: starts}) == NotCounted(
+    assert report.reason_of("a" * 40, commit_of, {S1: own_starts}) == NotCounted(
         "a" * 40, Reason.NO_TRANSCRIPT, S1, ""
     )
-    # the printed lines: the count's closing line above holds the commit among those never to be counted and
-    # prints no J11 line; the report prints J11.5 in its form for a start event that carried no path
+    # the printed lines: the count's closing line holds the commit among those that cannot be counted, and the
+    # count prints no J11 line; the report prints J11.5 in its form for a start event that carried no path
     git_in(clone.root, "commit", "--allow-empty", "-q", "-m", "one", session=None)
     git_in(clone.root, "commit", "--allow-empty", "-q", "-m", "two", session=None)
     sha = git_in(clone.root, "rev-parse", "HEAD", session=None)
@@ -2384,6 +2390,23 @@ def test_start_without_a_transcript_path(clone: Clone) -> None:
         "total, 0 counted commit(s): input 0, output 0, cache write 0, cache read 0, total 0 tokens; $0.00 at"
         " list price; 0 replies; models: none; compactions: 0; unpriced: none",
     ]
+    # a later line of the session has a path, and nothing stands there: both reports give the reason of a
+    # logged path, with the earliest one, not that of a start without one
+    for ms, path in ((later + 2, "/gone/late.jsonl"), (later + 1, "/gone/early.jsonl")):
+        clone.append_line(
+            "starts.jsonl", {"session": S1, "ms": ms, "source": "stop", "transcript_path": path}
+        )
+    shown = run_report(clone, "HEAD~1..HEAD")
+    assert shown.stdout.splitlines()[1] == (
+        f"{sha[:12]}: not counted — no transcript of session {S1} stands at /gone/early.jsonl: swept by"
+        " Claude Code's cleanup, never kept, or moved: the session's next start or turn end in this clone"
+        " logs its new place"
+    )
+    block = report.block_of(report.select(Said(), clone.root, "HEAD~1..HEAD")).splitlines()
+    assert block[-2] == (
+        f"- {sha[:12]}: not counted — no transcript of its session was found: swept by Claude Code's cleanup,"
+        " never kept, or moved"
+    )
 
 
 def turn_end(clone: Clone, event: object, env: Mapping[str, str] | None = None, session: str = S1) -> Result:
@@ -2523,6 +2546,12 @@ def test_moved_transcript(tmp_path: Path, installed: Path) -> None:
     ):
         done = turn_end(clone, event)
         assert (done.code, logged_places(clone), totals(clone)) == (0, places, [5737]), label + done.stderr
+    # another session's event stamps no record of the output log with its transcript
+    stamped = (clone.data / "const-change-cost.jsonl").read_text(encoding="utf-8").splitlines()
+    assert {(held["session"], held["transcript"]) for held in map(json.loads, stamped)} == {
+        (S1, str(clone.transcript(S1))),
+        (S1, ""),
+    }
     # no start is made up: a session with no logged start gets no line and no count
     clone = Clone.make(tmp_path / "nostart", installed)
     clone.append_record(S1, 14)
@@ -2577,7 +2606,7 @@ NOT_COUNTED = {
     "waiting": "its window may not be complete, or no pass has counted it yet; run count-costs.sh --all,"
     " which counts it or names what stops it",
 }
-IN_BLOCK = {  # the block's own words: what a pull request shows names no session and no path
+IN_BLOCK = {  # the block's own words: its reasons name no session and no path
     **NOT_COUNTED,
     "nostart": "its session has no start in the start log, or the commit was made before the session's"
     " first logged start: it started before the plugin was enabled, or in another folder",

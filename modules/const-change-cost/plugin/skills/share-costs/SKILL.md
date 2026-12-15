@@ -131,8 +131,8 @@ The report names each one, with the reason. Say what the line says; do not guess
   moved. After a move, the session's next start or turn end in this clone logs its new place.
 
 Share the block and the trailers as the commands print them. The block runs from its first marker to its
-last. Paste no line of the report run with no flag, and no note of --pr, into a pull request. Such a line
-can name a session or a path of the person's machine. Do not hold the trailers back until every commit is counted.
+last. Paste nothing else that this plugin's commands print into a pull request. It can name a session or a
+path of the person's machine. Do not hold the trailers back until every commit is counted.
 
 ## What this skill does not do
 

@@ -69,10 +69,10 @@ def _seconds(seconds: float) -> str:
 # ---------------------------------------------------------------- the lines of the count
 
 
-def j3_counted(counted: int, before: int, waiting: int, never: int) -> str:
+def j3_counted(counted: int, before: int, waiting: int, uncountable: int) -> str:
     return (
         f"COUNTED: {counted} commit(s) counted now, {before} counted before, {waiting} waiting for a later"
-        f" record, {never} never to be counted — cost-report.sh shows them"
+        f" record, {uncountable} that cannot be counted — cost-report.sh shows them"
     )
 
 

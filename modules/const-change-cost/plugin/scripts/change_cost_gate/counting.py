@@ -3,13 +3,13 @@
 It runs under the lock on the file of counts, so two counts at once keep each commit once. Per session it
 finds the earliest start its start log holds, orders the session's commits by time, and surveys the session's
 transcript, at each path the start log holds, and everything under the folder named after it. A pass over one
-session first logs the transcript's new place, where a hook event names one. A window is complete once any of
-those files holds a record dated after the commit; a commit whose window is not complete waits for a later
+session first logs the path its hook event names, where no start line holds it. A window is complete once any
+of those files holds a record dated after the commit; a commit whose window is not complete waits for a later
 pass. A complete window is copied into a throwaway folder, counted by ccusage, and the folder removed. The
 kept line is appended whole after the count, so a count that is killed first leaves none. A commit whose
 session has no logged start, or that was made before the session's first logged start, is never counted: no
 start is made up from other sessions' transcripts. The count prints no J11 line for it, only the tally of
-commits never to be counted in its closing line; the report names the commit, J11.3."""
+commits that cannot be counted in its closing line; the report names the commit, J11.3."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ class Tally:
         return sum(1 for held in self.not_counted if held.reason is Reason.WAITING)
 
     @property
-    def never(self) -> int:
+    def uncountable(self) -> int:
         return len(self.not_counted) - self.waiting
 
 
@@ -145,8 +145,7 @@ def count_session(
         files += windows.transcripts_of(Path(path))
     if not files:
         tally.not_counted += [
-            NotCounted(commit.sha, Reason.NO_TRANSCRIPT, session, first_start.transcript_path)
-            for commit in pending
+            NotCounted(commit.sha, Reason.NO_TRANSCRIPT, session, logs.place_of(starts)) for commit in pending
         ]
         return
     found = windows.survey(files, session, first_start.ms)
@@ -237,5 +236,5 @@ def run(output: Output, scope: Scope, directory: Path) -> int:
         else:
             output.out(messages.j5_2_lock_held())
             tally = count_all(output, scope, folder, None)
-    output.out(messages.j3_counted(tally.counted, tally.before, tally.waiting, tally.never))
+    output.out(messages.j3_counted(tally.counted, tally.before, tally.waiting, tally.uncountable))
     return 0

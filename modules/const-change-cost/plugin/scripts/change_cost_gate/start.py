@@ -18,7 +18,7 @@ from constitution_layer_kit import messages as shared
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.events import read_event
 from constitution_layer_kit.identity import HOOK_SECONDS, Identity
-from constitution_layer_kit.model import KERNEL_KEYS, Mode
+from constitution_layer_kit.model import KERNEL_KEYS, Mode, ToolEvent
 from constitution_layer_kit.output import Output
 
 from . import counting, logs, messages, report, setup
@@ -109,17 +109,16 @@ def make_count_parser() -> CountParser:
     return parser
 
 
-def _stop_event() -> dict[object, object]:
+def _stop_event() -> ToolEvent | None:
     """The hook event on stdin. Its `session_id` equals CLAUDE_CODE_SESSION_ID in Claude Code's own hooks: a
-    caller that runs the hook without the variable still names the session. Empty where stdin is a terminal,
-    which a run by hand has, or holds no JSON object."""
+    caller that runs the hook without the variable still names the session. None where stdin is a terminal,
+    which a run by hand has, or holds no event that can be read."""
     if sys.stdin is None or sys.stdin.isatty():
-        return {}
+        return None
     try:
-        loaded: object = json.loads(sys.stdin.read())
-    except (ValueError, RecursionError):  # no JSON, or JSON nested too deep to read
-        return {}
-    return loaded if isinstance(loaded, dict) else {}
+        return read_event(sys.stdin)
+    except (ConfigurationFailure, RecursionError):  # no JSON object, or JSON nested too deep to read
+        return None
 
 
 def _count(argv: Sequence[str], output: Output) -> int:
@@ -130,13 +129,16 @@ def _count(argv: Sequence[str], output: Output) -> int:
     named = os.environ.get(SESSION_VARIABLE, "")
     # A hook has CLAUDE_PLUGIN_DATA. A run by hand in a session's shell has the session's variable alone, and
     # must not wait for a standard input that nobody closes.
-    event = _stop_event() if os.environ.get("CLAUDE_PLUGIN_DATA") or not named else {}
-    told = _optional_text(event, "session_id")
-    session = named or told
+    event = _stop_event() if os.environ.get("CLAUDE_PLUGIN_DATA") or not named else None
+    session = named or (event.session_id if event is not None else "")
     if not session:
         raise ConfigurationFailure(messages.j6_8_no_session())
-    output.session = session  # the records of the output log name the session, as rule 12 asks
-    transcript = _optional_text(event, "transcript_path") if told == session else ""
+    # the records of the output log name the session, and the transcript its own event names, as rule 12 asks
+    output.session = session
+    transcript = ""
+    if event is not None and event.session_id == session:
+        output.stamp(event)
+        transcript = event.transcript_path
     return counting.run(output, counting.Scope(session, transcript), Path.cwd())
 
 

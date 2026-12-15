@@ -12,7 +12,7 @@ import json
 import os
 import stat
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -229,6 +229,13 @@ def append_place(folder: Path, session: str, transcript: str) -> None:
     if own and transcript and all(line.transcript_path != transcript for line in own):
         ms = max(int(time.time() * 1000), min(line.ms for line in own))
         append_start(folder, StartLine(session, ms, STOP, transcript))
+
+
+def place_of(starts: Sequence[StartLine]) -> str:
+    """The place J11.5 names where no transcript of a session stands: the path of its earliest start line that
+    has one; empty where none has."""
+    placed = [line for line in starts if line.transcript_path]
+    return min(placed, key=lambda line: line.ms).transcript_path if placed else ""
 
 
 def append_kept(folder: Path, kept: Kept) -> None:
