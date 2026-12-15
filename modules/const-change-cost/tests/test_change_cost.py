@@ -46,7 +46,15 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import Finding, Mode
 from constitution_layer_kit.output import Output
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import Edit, Harness, Result, Write, fake_program, fake_signer
+from constitution_layer_kit.testing.harness import (
+    SIGNER,
+    Edit,
+    Harness,
+    Result,
+    Write,
+    fake_program,
+    fake_signer,
+)
 from constitution_layer_kit.testing.items import EntryFile, Subject, fake_claude, tr_line
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
@@ -4006,6 +4014,8 @@ def test_effect_trailer_on_merge(tmp_path: Path) -> None:
             (tmp_path / "signer").mkdir()
             fake_signer(tmp_path / "signer", alone.root)
         land(alone, "w", message, True)
+        if signed:  # the case cannot pass for want of a check
+            assert SIGNER in git_in(alone.root, "log", "-1", "--format=%h", session=None), name
         form = "--format=%(trailers:key=Change-Cost,valueonly)"
         kept = git_in(alone.root, "-c", "log.showSignature=false", "log", "-1", form)
         assert bool(kept) == read, (name, kept)
