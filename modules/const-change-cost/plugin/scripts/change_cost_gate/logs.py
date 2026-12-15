@@ -222,11 +222,13 @@ def append_start(folder: Path, line: StartLine) -> None:
 
 def append_place(folder: Path, session: str, transcript: str) -> None:
     """Adds a start line, source `stop`, for a transcript whose path no start line of the session holds. A
-    session with no start line gets none: no start is made up. Two passes at once may each add the line; the
-    readers take each path once."""
-    held = {line.transcript_path for line in read_starts(folder)[0] if line.session == session}
-    if held and transcript and transcript not in held:
-        append_start(folder, StartLine(session, int(time.time() * 1000), STOP, transcript))
+    session with no start line gets none: no start is made up. Nor is the line dated before the session's
+    start, which a clock set back would do: the earliest line is the start, and a fork would then own its
+    parent's records. Two passes at once may each add the line; the readers take each path once."""
+    own = [line for line in read_starts(folder)[0] if line.session == session]
+    if own and transcript and all(line.transcript_path != transcript for line in own):
+        ms = max(int(time.time() * 1000), min(line.ms for line in own))
+        append_start(folder, StartLine(session, ms, STOP, transcript))
 
 
 def append_kept(folder: Path, kept: Kept) -> None:

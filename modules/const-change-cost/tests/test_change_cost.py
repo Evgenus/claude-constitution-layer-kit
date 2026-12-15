@@ -2467,6 +2467,41 @@ def test_moved_transcript(tmp_path: Path, installed: Path) -> None:
             assert list(line) == ["session", "ms", "source", "transcript_path"]
             assert before <= int(str(line["ms"])) <= after
     assert got == wanted
+    # both places logged by a start, as a resume after the move logs the second: still one compaction
+    clone = one_commit(tmp_path / "both", installed)
+    place = moved(clone, "two whole copies")
+    clone.start(S1, 1, "resume", place)
+    done = turn_end(clone, stop_event(clone, str(place)))
+    assert [(held["total"], held["compactions"]) for held in clone.kept()] == [(5737, 1)], done.stderr
+    assert [held[1] for held in logged_places(clone)] == ["startup", "resume"]
+    # the clock went back after the start: the added line is never dated before it, or it would be the
+    # session's start, and the parent's reply that this fork copied in would be counted as its own
+    clone = Clone.make(tmp_path / "clock", installed)
+    ahead = time.time() - BASE.timestamp() + 3600  # an hour after now, in the fixture's seconds
+    copied = assistant_record(S3, ahead - 1800, "msg_parent", 5000)
+    own_work = assistant_record(S3, ahead + 1, "msg_own", 7)
+    place = clone.transcript(S3)
+    place.write_text(copied + own_work + user_record(S3, ahead + 9), encoding="utf-8")
+    clone.start(S3, ahead, "fork", clone.tmp / "gone" / f"{S3}.jsonl")
+    clone.commit("a" * 40, ahead + 5, S3)
+    done = turn_end(clone, stop_event(clone, str(place), S3), session=S3)
+    assert (done.code, totals(clone)) == (0, [7]), done.stderr
+    assert [held["ms"] for held in log_lines(clone, "starts.jsonl")] == [at(ahead)] * 2
+    # a start log that cannot be written, or a path that cannot be encoded, costs the line and not the count
+    clone = one_commit(tmp_path / "unwritable", installed)
+    places = logged_places(clone)
+    place = moved(clone, "two whole copies")
+    (clone.folder / "starts.jsonl").chmod(0o444)
+    done = turn_end(clone, stop_event(clone, str(place)))
+    assert (done.code, done.stderr, totals(clone)) == (0, "", [5737])
+    said = start_hook(clone, payload(S1, clone.root, "resume", str(place)))  # the start hook reports the log
+    assert said.code == 1 and "PermissionError" in first_line(said), said.stderr
+    assert said.stderr.splitlines()[1] == START_CLOSING
+    assert logged_places(clone) == places
+    clone = one_commit(tmp_path / "unencoded", installed)
+    places = logged_places(clone)
+    done = turn_end(clone, stop_event(clone, "/t/\ud800.jsonl"))
+    assert (done.code, done.stderr, totals(clone), logged_places(clone)) == (0, "", [5737], places), done
     # a caller that has neither variable: the event names the session and the place
     clone = one_commit(tmp_path / "bare", installed)
     (clone.folder / "plugin-data").write_text(str(clone.data), encoding="utf-8")
@@ -2484,6 +2519,7 @@ def test_moved_transcript(tmp_path: Path, installed: Path) -> None:
         ("another session's event", stop_event(clone, str(other), S2)),
         ("an event of no session", {"transcript_path": str(other)}),
         ("no JSON", "not json"),
+        ("JSON nested too deep to read", "[" * 200_000),
     ):
         done = turn_end(clone, event)
         assert (done.code, logged_places(clone), totals(clone)) == (0, places, [5737]), label + done.stderr

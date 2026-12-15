@@ -117,7 +117,7 @@ def _stop_event() -> dict[object, object]:
         return {}
     try:
         loaded: object = json.loads(sys.stdin.read())
-    except ValueError:
+    except (ValueError, RecursionError):  # no JSON, or JSON nested too deep to read
         return {}
     return loaded if isinstance(loaded, dict) else {}
 

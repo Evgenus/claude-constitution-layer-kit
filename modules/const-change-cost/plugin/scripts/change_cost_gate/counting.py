@@ -19,7 +19,7 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -217,7 +217,10 @@ def run(output: Output, scope: Scope, directory: Path) -> int:
         logs.record_plugin_data(folder, named)
     data = Path(named) if named else logs.recorded_plugin_data(folder)
     if scope.session is not None:  # before the wait for the lock, which a hook may not outlive
-        logs.append_place(folder, scope.session, scope.transcript)
+        # A line that cannot be written must not cost the count. Nothing is printed here: the start hook
+        # writes the same log, and where it cannot, it says so on stderr at each start.
+        with suppress(OSError, ValueError):
+            logs.append_place(folder, scope.session, scope.transcript)
     with logs.locked(folder, model.LOCK_SECONDS) as held:
         if held:
             found: list[counters.Ccusage | None] = []
