@@ -1,13 +1,13 @@
 ---
 id: dec-0148-cost-block-without-paths-and-moved-transcripts-logged
 type: task-record
-title: The cost block of a pull request names no session and no path, and the Stop hook logs a transcript's new place
+title: The reasons in a pull request's cost block name no session and no path, and the Stop hook logs a transcript's new place
 status: inactive
 stakes: process
 decider: Eugene Chernyshov
 ---
 
-# The cost block of a pull request names no session and no path, and the Stop hook logs a transcript's new place
+# The reasons in a pull request's cost block name no session and no path, and the Stop hook logs a transcript's new place
 
 A review of the modules in December 2026 found two faults in module [`const-change-cost`](../requirements.md#const-change-cost). It showed each by a run. The commits of this record's branch give the red and the green of both.
 
@@ -28,11 +28,11 @@ Each fault left one choice. Each was put to the decider in a message of its own,
   - **Pros:** it is all that the earlier ruling asks of the block, and no later reason can leak.
   - **Cons:** the reviewer does not read why, and the author needs a second command.
 
-The session recommended C, since no later change can then leak. The decider picked B in chat on 2026-12-15, with the words "B, reason only". The pick differs from the recommendation. The record keeps the objection: a later reason can leak again. A fixture of the module now types each reason by hand and looks for an id or a path in it.
+The session recommended C, since no later change can then leak. The decider picked B in chat on 2026-12-15, with the words "B, reason only". The pick differs from the recommendation. The record keeps the objection: a later reason can leak again. A fixture of the module now types each reason by hand, so a changed reason turns it red.
 
 <a id="r1"></a>**R1.** The block of `--pr` gives each commit of the range with no count one line, with its reason. The line holds no session id and no path.
 
-<a id="r2"></a>**R2.** Where the block is printed and not written, standard output holds the block alone. The note that says why it is printed goes to standard error. A session pastes neither that note nor a line of the plain report into a pull request.
+<a id="r2"></a>**R2.** Where the block is printed and not written, standard output holds the block alone. The note that says why it is printed goes to standard error. Of what the module's commands print, a session pastes the block alone into a pull request.
 
 <a id="r3"></a>**R3.** The plain report, run with no flag, still names the session and the path.
 
@@ -48,7 +48,7 @@ The session recommended C, since no later change can then leak. The decider pick
   - **Pros:** it misses least.
   - **Cons:** it has the costs of the two.
 
-The session recommended B, with A as the way back if a `Stop` event did not name the new place. The decider picked that in chat on 2026-12-15, with the words "As recommended B with fallback to A". On the same day a live session entered a worktree and ended a turn. Its `Stop` event named the new place, so A was not built.
+The session recommended B, with A as the way back if a `Stop` event did not name the new place. The decider picked that in chat on 2026-12-15, with the words "As recommended B with fallback to A". On the same day a live session, with the fix loaded, entered a worktree, committed and ended its turn. The start log gained the new place, and the commit was counted.
 
 <a id="r4"></a>**R4.** At a turn's end, the count of that session reads the transcript's path from the hook's event. Where no start line of the session holds that path, it adds one, with the source `stop`. The count and the report read every logged place.
 
@@ -56,11 +56,13 @@ The session recommended B, with A as the way back if a `Stop` event did not name
 
 <a id="r6"></a>**R6.** What this way misses is a limit the module states. The report names each commit that is left with no count.
 
+<a id="r7"></a>**R7.** Option A was the way back for the case that a live `Stop` event did not name the new place. The event named it, so A was not built.
+
 ## Earlier rulings added to
 
-<a id="r7"></a>**R7.** R14 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r14) puts the counted commits and their total into the block. R1 of this record adds a line for each commit with no count. The rest of that ruling stands.
+<a id="r8"></a>**R8.** R14 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r14) puts the counted commits and their total into the block. R1 of this record adds a line for each commit with no count. The rest of that ruling stands.
 
-<a id="r8"></a>**R8.** R7 of [dec-0116-tokens-per-commit-counted-by-ccusage](dec-0116-tokens-per-commit-counted-by-ccusage.md#r7) has the `SessionStart` hook write the start log. By R4 of this record the `Stop` hook adds a line to it too. The rest of that ruling stands.
+<a id="r9"></a>**R9.** R7 of [dec-0116-tokens-per-commit-counted-by-ccusage](dec-0116-tokens-per-commit-counted-by-ccusage.md#r7) has the `SessionStart` hook write the start log. By R4 of this record the `Stop` hook adds a line to it too. The rest of that ruling stands.
 
 ## Applied
 
@@ -71,7 +73,8 @@ The commits of this record's branch apply every item, so the record is born `ina
 1. R1 — [the module's reading of row A15.7](../../modules/const-change-cost/MODULE.md#t3); [its messages](../../modules/const-change-cost/MODULE.md#t6), row J14.
 2. R2 — [the module's messages](../../modules/const-change-cost/MODULE.md#t6), row J15; [its skill](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), section 6.
 3. R3 — [the module's messages](../../modules/const-change-cost/MODULE.md#t6), row J11.
-4. R4 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [its package](../../modules/const-change-cost/MODULE.md#t6), the part `counting`; [requirement A15.5](../requirements.md#a15-5).
+4. R4 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [its package](../../modules/const-change-cost/MODULE.md#t6), the part `counting`; [requirement A15.5](../requirements.md#a15-5); [the report's code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/report.py), `reason_of`.
 5. R5 — [the module's reading of row A15.5](../../modules/const-change-cost/MODULE.md#t3); [its fixture](../../modules/const-change-cost/MODULE.md#t10), row T36; [the code](../../modules/const-change-cost/plugin/scripts/change_cost_gate/logs.py), `append_place`.
 6. R6 — [the module's limits](../../modules/const-change-cost/MODULE.md#t9), limit 25.
-7. R7, R8 — history only: they name the parts of two rulings that R1 and R4 add to.
+7. R7 — history only: a way back whose condition was tested once and did not occur.
+8. R8, R9 — history only: they name the parts of two rulings that R1 and R4 add to.
