@@ -18,7 +18,7 @@ The history gave four facts.
 1. The policy said this from its first day, 2026-10-01. Its first commit had "which the guide links", and a second commit of that day made it "which it links".
 2. No commit of the guide ever held a link to a module's install note.
 3. R7 of [dec-0062-install-guide-governed-kind](dec-0062-install-guide-governed-kind.md#r7) rules that the guide leaves those things "to the module's own `INSTALL.md`". It says nothing of a link.
-4. Since the change of dec-0147, the step "Calibrate" of the guide links the module table of the root README. That table links each module's install note at its anchor `dials`.
+4. Since the change of dec-0147, the step "Calibrate" of the guide links the root README and names its module table. That table links each module's install note at its anchor `dials`.
 
 The record of fact 3 makes an edit of the guide routine, and a change to a rule of its policy `process`. So the two ways to end the disagreement differ in ceremony and in result, and the session put them to the decider.
 
@@ -33,7 +33,7 @@ The record of fact 3 makes an edit of the guide routine, and a change to a rule 
 
 ## Recommendation
 
-A, by the session. The words "which it links" were the policy's own and were never ruled. The guide cannot link a module's note in general without a list of every module. Such a list would be a second index beside the README's table. R9 of [dec-0147-install-pages-give-dial-guidance-under-headings](dec-0147-install-pages-give-dial-guidance-under-headings.md#r9) made that table the place to start from.
+A, by the session. The words on a link were the policy's own, in both wordings, and were never ruled. The guide cannot link a module's note in general without a list of every module. Such a list would be a second index beside the README's table. R9 of [dec-0147-install-pages-give-dial-guidance-under-headings](dec-0147-install-pages-give-dial-guidance-under-headings.md#r9) made that table the place to start from.
 
 ## Choice
 
