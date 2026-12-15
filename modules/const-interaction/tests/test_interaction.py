@@ -52,6 +52,7 @@ from constitution_layer_kit.testing.items import (
     tr_line,
     tr_turn,
 )
+from interaction_gate import dials as own_dials
 from interaction_gate import effect_rules, messages, start, tokens
 from interaction_gate.model import (
     DEFAULT_DESTRUCTIVE,
@@ -3209,6 +3210,52 @@ def test_t41() -> None:
         accepted = result.code == 0
     ok = manifest["name"] == NAMESPACE and accepted
     assert ok, f"manifest {manifest['name']!r}; accepted {accepted}"
+
+
+INSTALL = PLUGIN_ROOT / "INSTALL.md"
+SETTINGS_MARK = '<a id="dials"></a>\n## Settings\n'
+LIST_MARK = "A change of the module's behaviour is a change of one dial."
+
+
+def install_settings() -> tuple[set[str], str]:
+    """The section "Settings" of the install note: the dial keys that its `yaml` examples show under the
+    module's namespace, a commented key included, and the list that follows the sentence opening it."""
+    text = INSTALL.read_text(encoding="utf-8")
+    section = text.split(SETTINGS_MARK, 1)[1].split("\n## ", 1)[0]
+    shown: set[str] = set()
+    for block in re.findall(r"```yaml\n(.*?)```", section, re.DOTALL):
+        inside = None
+        for line in block.splitlines():
+            stripped = line.lstrip(" ")
+            indent = len(line) - len(stripped)
+            if stripped.split("#")[0].rstrip() == f"{NAMESPACE}:":
+                inside = indent
+            elif inside is not None and stripped and indent <= inside:
+                inside = None
+            elif inside is not None and indent == inside + 2:
+                shown.update(re.findall(r"^(?:# )?([a-z_]+):", stripped))
+    return shown, section.split(LIST_MARK, 1)[1]
+
+
+@item(47, "the gate's dial keys, the dials table and the install note's settings agree")
+def test_t47() -> None:
+    """One set of dial keys in four places: the keys the gate reads (`KEYS`), the rows of the dials
+    table of the module document, the keys the install note's examples show, a commented one included,
+    and the dials the list after the examples names in a code span. A dial the gate reads and a page
+    leaves out is red, and so is a key a page keeps that the gate does not read."""
+    known = set(own_dials.KEYS)
+    document = (MODULE_ROOT / "MODULE.md").read_text(encoding="utf-8")
+    table = document.split("\n## 7. Dials\n", 1)[1].split("\n## ", 1)[0]
+    rows = set(re.findall(r"^\| `([a-z_]+)` \|", table, re.MULTILINE))
+    shown, listing = install_settings()
+    listed = {key for key in known | rows | shown if f"`{key}`" in listing}
+
+    def differs(found: set[str]) -> str:
+        return f"missing {sorted(known - found)}, unknown {sorted(found - known)}"
+
+    assert rows == known, f"the dials table of MODULE.md: {differs(rows)}"
+    assert shown == known, f"the examples of the install note: {differs(shown)}"
+    assert listed == known, f"the list after the examples of the install note: {differs(listed)}"
 
 
 SHELL_CLOSING = "until then shell commands pass unchecked"
