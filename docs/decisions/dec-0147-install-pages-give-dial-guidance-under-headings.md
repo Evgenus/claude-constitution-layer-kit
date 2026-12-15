@@ -2,7 +2,7 @@
 id: dec-0147-install-pages-give-dial-guidance-under-headings
 type: task-record
 title: Install pages give dial guidance under headings, and a fixture holds their dial keys
-status: active
+status: inactive
 stakes: process
 decider: Eugene Chernyshov
 ---
@@ -124,7 +124,11 @@ A, by the decider, in chat on 2026-12-15.
 
 ## Applied
 
-The commit that creates this record follows two commits of its branch. They gave the shape of R3 to R5 to two install notes: the template's and that of module [`const-language`](../requirements.md#const-language). They also gave that module the fixture item of R1. The creating commit states R1 to R5 in the template's guidance. The other modules, R6 to R9 and each module's version are still to come on the branch, so the record is born `active`.
+The branch of this record applies every item. All twelve install notes and the template's note have the shape of R3 to R5. Eleven modules have dials, and each has the fixture item of R1. In module [`const-referencing`](../requirements.md#const-referencing) the comparison stands in an item the module already had, since its own numbers end at 100. Eight of the eleven hand an example to their gate, as R2 asks. The other three show examples with placeholders.
+
+The profiles and the install guide carry R7. The README, the install guide and the module-development page carry R8 and R9. The ceiling of R6 is 14,000 characters. Two more ceilings, `readme` and `install-guide`, were set again by the same rule. The dials file calls such a re-set routine, and each entry's comment names the day and the reason. Each module's manifest version is raised by one, since the install note ships in the plugin.
+
+The record was born `active`, while its change was made. It is `inactive` from the commit that raised the versions.
 
 ## Carry list
 
