@@ -51,7 +51,8 @@ class Transcript:
 @dataclass(slots=True)
 class Survey:
     """What one pass over a session's files finds: the first record of each reply, the newest record of any
-    kind, and the time of each compaction; records before the start are not in it, bar the newest."""
+    kind, and the time of each compaction, once where two copies hold it; records before the start are not in
+    it, bar the newest."""
 
     first: dict[ReplyKey, int] = field(default_factory=dict)
     newest_ms: int | None = None
@@ -148,7 +149,7 @@ def survey(files: list[Transcript], session: str, start_ms: int) -> Survey:
                     record.key not in found.first or record.ms < found.first[record.key]
                 ):
                     found.first[record.key] = record.ms
-                if record.compaction:
+                if record.compaction and record.ms not in found.compactions:  # two copies hold it twice
                     found.compactions.append(record.ms)
     return found
 

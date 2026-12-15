@@ -26,7 +26,8 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    session's id, its start time, its source and its transcript's path to the start log. At each start
    it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
-   the same after each turn, for its own session only. The skill `share-costs` tells a session how to put the counts into a pull
+   the same after each turn, for its own session only. Where Claude Code has moved that session's
+   transcript, it first logs the new place in the start log. The skill `share-costs` tells a session how to put the counts into a pull
    request and a merge commit. It tells the session to share them only when a person starts it. A person starts
    it by a command, or by asking the session to open a pull request or make a merge. A hook never
    starts it. The pinned ccusage comes with the plugin as a manifest and a lockfile in its folder
@@ -75,10 +76,10 @@ This module has no dials of its own, and step 6 says what its effect report read
    names each commit that is not counted, with the reason. `--trailer` prints the lines for the last
    paragraph of a merge commit's message. Every other trailer of that message joins the same paragraph.
    `--pr` writes a block into the pull request's description
-   through `gh`, and prints it where `gh` finds no pull request. `--notes` writes one git note for each
-   counted commit under `refs/notes/change-cost`. The module never pushes: share the notes by
-   `git push <remote> refs/notes/change-cost`, which publishes every count and cost. Every cost is the
-   list price of ccusage's table at the pinned version, not what anyone paid.
+   through `gh`, and prints it where `gh` finds no pull request. Its reasons name no session and no path.
+   `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
+   The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
+   publishes every count and cost. Every cost is the list price of ccusage's table at the pinned version, not what anyone paid.
 5. Where the logs live: the two logs and the file of counts, in the folder `const-change-cost/` of the
    clone's git common directory. Every worktree of the clone shares them: the start log, the commit log
    and the file of counts. They are never committed or pushed, and the module writes no file in the working tree.
@@ -114,7 +115,8 @@ What this module does not check: it blocks nothing and no check holds its number
 a commit made before the setup, or one made by a tool that runs no git hook. Nor does it count one
 made on a forge's page, or one whose session started before the plugin was enabled. It does not count the tokens of a
 compaction, which reach no transcript. It does not count a session whose transcript Claude Code's
-cleanup removed (30 days by default) before the window was counted. A cost is the list price, not a bill.
+cleanup removed (30 days by default) before the window was counted. Nor does it count one whose transcript
+moved, until the session's next start or turn end in this clone logs its new place. A cost is the list price, not a bill.
 
 ## Uninstall
 

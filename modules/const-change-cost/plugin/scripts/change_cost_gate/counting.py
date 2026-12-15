@@ -2,13 +2,14 @@
 
 It runs under the lock on the file of counts, so two counts at once keep each commit once. Per session it
 finds the earliest start its start log holds, orders the session's commits by time, and surveys the session's
-transcript and everything under the folder named after it. A window is complete once any of those files holds
-a record dated after the commit; a commit whose window is not complete waits for a later pass. A complete
-window is copied into a throwaway folder, counted by ccusage, and the folder removed. The kept line is
-appended whole after the count, so a count that is killed first leaves none. A commit whose session has no
-logged start, or that was made before the session's first logged start, is never counted: no start is made up
-from other sessions' transcripts. The count prints no J11 line for it, only the tally of commits never to be
-counted in its closing line; the report names the commit, J11.3."""
+transcript, at each path the start log holds, and everything under the folder named after it. A pass over one
+session first logs the path its hook event names, where no start line holds it. A window is complete once any
+of those files holds a record dated after the commit; a commit whose window is not complete waits for a later
+pass. A complete window is copied into a throwaway folder, counted by ccusage, and the folder removed. The
+kept line is appended whole after the count, so a count that is killed first leaves none. A commit whose
+session has no logged start, or that was made before the session's first logged start, is never counted: no
+start is made up from other sessions' transcripts. The count prints no J11 line for it, only the tally of
+commits that cannot be counted in its closing line; the report names the commit, J11.3."""
 
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -57,15 +58,17 @@ class Tally:
         return sum(1 for held in self.not_counted if held.reason is Reason.WAITING)
 
     @property
-    def never(self) -> int:
+    def uncountable(self) -> int:
         return len(self.not_counted) - self.waiting
 
 
 @dataclass(frozen=True, slots=True)
 class Scope:
-    """Which sessions a pass counts: one, or every session in the logs."""
+    """Which sessions a pass counts: one, or every session in the logs. For the one, `transcript` is where
+    its hook event says the transcript stands; empty where no event says so."""
 
     session: str | None
+    transcript: str = ""
 
 
 def commits_of(commits: Sequence[CommitLine]) -> dict[str, list[CommitLine]]:
@@ -142,8 +145,7 @@ def count_session(
         files += windows.transcripts_of(Path(path))
     if not files:
         tally.not_counted += [
-            NotCounted(commit.sha, Reason.NO_TRANSCRIPT, session, first_start.transcript_path)
-            for commit in pending
+            NotCounted(commit.sha, Reason.NO_TRANSCRIPT, session, logs.place_of(starts)) for commit in pending
         ]
         return
     found = windows.survey(files, session, first_start.ms)
@@ -213,6 +215,11 @@ def run(output: Output, scope: Scope, directory: Path) -> int:
     if named:  # in a hook: keep the folder for a run by hand, whose shell has no such variable
         logs.record_plugin_data(folder, named)
     data = Path(named) if named else logs.recorded_plugin_data(folder)
+    if scope.session is not None:  # before the wait for the lock, which a hook may not outlive
+        # A line that cannot be written must not cost the count. Nothing is printed here: the start hook
+        # writes the same log, and where it cannot, it says so on stderr at each start.
+        with suppress(OSError, ValueError):
+            logs.append_place(folder, scope.session, scope.transcript)
     with logs.locked(folder, model.LOCK_SECONDS) as held:
         if held:
             found: list[counters.Ccusage | None] = []
@@ -229,5 +236,5 @@ def run(output: Output, scope: Scope, directory: Path) -> int:
         else:
             output.out(messages.j5_2_lock_held())
             tally = count_all(output, scope, folder, None)
-    output.out(messages.j3_counted(tally.counted, tally.before, tally.waiting, tally.never))
+    output.out(messages.j3_counted(tally.counted, tally.before, tally.waiting, tally.uncountable))
     return 0

@@ -12,7 +12,7 @@ import json
 import os
 import stat
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -26,6 +26,7 @@ from .model import (
     LOCK,
     PLUGIN_DATA,
     STARTS,
+    STOP,
     CommitLine,
     Kept,
     ModelTokens,
@@ -205,6 +206,36 @@ def append_line(path: Path, line: Mapping[str, object]) -> None:
         os.write(descriptor, data)
     finally:
         os.close(descriptor)
+
+
+def append_start(folder: Path, line: StartLine) -> None:
+    append_line(
+        folder / STARTS,
+        {
+            "session": line.session,
+            "ms": line.ms,
+            "source": line.source,
+            "transcript_path": line.transcript_path,
+        },
+    )
+
+
+def append_place(folder: Path, session: str, transcript: str) -> None:
+    """Adds a start line, source `stop`, for a transcript whose path no start line of the session holds. A
+    session with no start line gets none: no start is made up. Nor is the line dated before the session's
+    start, which a clock set back would do: the earliest line is the start, and a fork would then own its
+    parent's records. Two passes at once may each add the line; the readers take each path once."""
+    own = [line for line in read_starts(folder)[0] if line.session == session]
+    if own and transcript and all(line.transcript_path != transcript for line in own):
+        ms = max(int(time.time() * 1000), min(line.ms for line in own))
+        append_start(folder, StartLine(session, ms, STOP, transcript))
+
+
+def place_of(starts: Sequence[StartLine]) -> str:
+    """The place J11.5 names where no transcript of a session stands: the path of its earliest start line that
+    has one; empty where none has."""
+    placed = [line for line in starts if line.transcript_path]
+    return min(placed, key=lambda line: line.ms).transcript_path if placed else ""
 
 
 def append_kept(folder: Path, kept: Kept) -> None:

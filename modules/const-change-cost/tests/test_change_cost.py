@@ -29,7 +29,7 @@ import time
 from bisect import bisect_left
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -317,10 +317,10 @@ def closing(result: Result) -> str:
     return result.stdout.splitlines()[-1]
 
 
-def counted_line(counted: int, before: int, waiting: int, never: int) -> str:
+def counted_line(counted: int, before: int, waiting: int, uncountable: int) -> str:
     return (
         f"COUNTED: {counted} commit(s) counted now, {before} counted before, {waiting} waiting for a later"
-        f" record, {never} never to be counted — cost-report.sh shows them"
+        f" record, {uncountable} that cannot be counted — cost-report.sh shows them"
     )
 
 
@@ -821,7 +821,8 @@ def test_commits_not_counted(clone: Clone) -> None:
         f"{sha}: not counted — its window may not be complete, or no pass has counted it yet; run"
         " count-costs.sh --all, which counts it or names what stops it",
         f"{sha}: not counted — no transcript of session {S1} stands at /x/s.jsonl: swept by Claude Code's"
-        " cleanup, or never kept",
+        " cleanup, never kept, or moved: the session's next start or turn end in this clone logs its new"
+        " place",
     ]
 
 
@@ -1234,19 +1235,24 @@ def test_session_and_all(clone: Clone) -> None:
     assert (own.code, closing(own)) == (0, counted_line(1, 0, 0, 0)), own.stderr
     assert [held["session"] for held in clone.kept()] == [S2]
     # no variable, as a caller that runs the hook outside Claude Code has it: the event on stdin names S1
-    event = json.dumps({"hook_event_name": "Stop", "session_id": S1, "cwd": str(clone.root)})
+    event = json.dumps(stop_event(clone, str(clone.transcript(S1))))
     hooked = H.run_gate(event, args=["--session"], env=clone.environment(None), cwd=clone.root)
     assert (hooked.code, closing(hooked)) == (0, counted_line(1, 0, 0, 0)), hooked.stderr
     assert sorted(str(held["session"]) for held in clone.kept()) == [S1, S2]
     everything = clone.count("--all")
     assert (everything.code, closing(everything)) == (0, counted_line(0, 2, 0, 0)), everything.stderr
     assert sorted(str(held["session"]) for held in clone.kept()) == [S1, S2]
-    # D4: the records of a --session run carry the session; those of --all name none
+    # D4: the records of a --session run carry the session, and the transcript where an event names it; those
+    # of --all name none
     said = [
         json.loads(raw)
         for raw in (clone.data / "const-change-cost.jsonl").read_text(encoding="utf-8").splitlines()
     ]
-    assert [held["session"] for held in said if held["text"].startswith("COUNTED")] == [S2, S1, ""]
+    assert [(held["session"], held["transcript"]) for held in said if held["text"].startswith("COUNTED")] == [
+        (S2, ""),
+        (S1, str(clone.transcript(S1))),
+        ("", ""),
+    ]
     # no session is made up where there is none: an event on stdin that is no JSON, a closed standard
     # input, and a variable that is unset and not only empty
     garbled = H.run_gate("not json", args=["--session"], env=clone.environment(None), cwd=clone.root)
@@ -2362,14 +2368,15 @@ def test_start_without_a_transcript_path(clone: Clone) -> None:
     commits, _ = logs.read_commits(clone.folder)
     starts, _ = logs.read_starts(clone.folder)
     tally = counting.Tally()
-    counting.count_session(S1, commits, starts, set(), None, clone.folder, tally)
+    own_starts = [line for line in starts if line.session == S1]
+    counting.count_session(S1, commits, own_starts, set(), None, clone.folder, tally)
     assert tally.not_counted == [NotCounted("a" * 40, Reason.NO_TRANSCRIPT, S1, "")]
     commit_of = {line.sha: line for line in commits}
-    assert report.reason_of("a" * 40, commit_of, {S1: starts}) == NotCounted(
+    assert report.reason_of("a" * 40, commit_of, {S1: own_starts}) == NotCounted(
         "a" * 40, Reason.NO_TRANSCRIPT, S1, ""
     )
-    # the printed lines: the count's closing line above holds the commit among those never to be counted and
-    # prints no J11 line; the report prints J11.5 in its form for a start event that carried no path
+    # the printed lines: the count's closing line holds the commit among those that cannot be counted, and the
+    # count prints no J11 line; the report prints J11.5 in its form for a start event that carried no path
     git_in(clone.root, "commit", "--allow-empty", "-q", "-m", "one", session=None)
     git_in(clone.root, "commit", "--allow-empty", "-q", "-m", "two", session=None)
     sha = git_in(clone.root, "rev-parse", "HEAD", session=None)
@@ -2383,6 +2390,207 @@ def test_start_without_a_transcript_path(clone: Clone) -> None:
         "total, 0 counted commit(s): input 0, output 0, cache write 0, cache read 0, total 0 tokens; $0.00 at"
         " list price; 0 replies; models: none; compactions: 0; unpriced: none",
     ]
+    # a later line of the session has a path, and nothing stands there: both reports give the reason of a
+    # logged path, with the earliest one, not that of a start without one
+    for ms, path in ((later + 2, "/gone/late.jsonl"), (later + 1, "/gone/early.jsonl")):
+        clone.append_line(
+            "starts.jsonl", {"session": S1, "ms": ms, "source": "stop", "transcript_path": path}
+        )
+    shown = run_report(clone, "HEAD~1..HEAD")
+    assert shown.stdout.splitlines()[1] == (
+        f"{sha[:12]}: not counted — no transcript of session {S1} stands at /gone/early.jsonl: swept by"
+        " Claude Code's cleanup, never kept, or moved: the session's next start or turn end in this clone"
+        " logs its new place"
+    )
+    block = report.block_of(report.select(Said(), clone.root, "HEAD~1..HEAD")).splitlines()
+    assert block[-2] == (
+        f"- {sha[:12]}: not counted — no transcript of its session was found: swept by Claude Code's cleanup,"
+        " never kept, or moved"
+    )
+
+
+def turn_end(clone: Clone, event: object, env: Mapping[str, str] | None = None, session: str = S1) -> Result:
+    """The `Stop` hook's command as Claude Code runs it: the session in the variable, the event on stdin."""
+    stdin = event if isinstance(event, str) else json.dumps(event)
+    given = clone.environment({"CLAUDE_CODE_SESSION_ID": session, **(env or {})})
+    return H.run_gate(stdin, args=["--session"], env=given, cwd=clone.root)
+
+
+def stop_event(clone: Clone, transcript: object, session: str = S1) -> dict[str, object]:
+    return {
+        "session_id": session,
+        "transcript_path": transcript,
+        "cwd": str(clone.root),
+        "hook_event_name": "Stop",
+        "stop_hook_active": False,
+    }
+
+
+def one_commit(parent: Path, installed: Path) -> Clone:
+    """S1 with a logged start, one commit whose window is complete, and one compaction in that window."""
+    clone = Clone.make(parent, installed)
+    with clone.transcript(S1).open("a", encoding="utf-8") as handle:
+        handle.write(
+            line_of({"type": "system", "subtype": "compact_boundary", "timestamp": stamp(8), "sessionId": S1})
+        )
+        handle.write(user_record(S1, 14))
+    clone.start(S1, 0)
+    clone.commit("a" * 40, 13, S1)
+    return clone
+
+
+def logged_places(clone: Clone) -> list[tuple[object, object, object]]:
+    return [
+        (held["session"], held["source"], held["transcript_path"])
+        for held in log_lines(clone, "starts.jsonl")
+    ]
+
+
+@item(
+    36,
+    "a transcript that moved: the turn's end logs its new place once, and the commit gets its whole count; no"
+    " line for a known path, an empty one, another session's event or a session with no logged start",
+)
+def test_moved_transcript(tmp_path: Path, installed: Path) -> None:
+    """The transcript and the agents' files under the folder named after the session may move together or
+    apart, and an old copy may stay. Each form gives the known 5,737 tokens and one compaction."""
+
+    def moved(clone: Clone, how: str) -> Path:
+        old, new = clone.projects, clone.projects.parent / "q"
+        new.mkdir()
+        if how in ("all moved", "the transcript alone"):
+            (old / f"{S1}.jsonl").rename(new / f"{S1}.jsonl")
+        else:
+            shutil.copyfile(old / f"{S1}.jsonl", new / f"{S1}.jsonl")
+        if how in ("all moved", "an old copy left"):
+            (old / S1).rename(new / S1)
+        if how == "an old copy left":  # it ends before the commit, as a copy that stopped growing
+            lines = (old / f"{S1}.jsonl").read_text(encoding="utf-8").splitlines(keepends=True)
+            (old / f"{S1}.jsonl").write_text("".join(lines[:2]), encoding="utf-8")
+        if how == "two whole copies":
+            shutil.copytree(old / S1, new / S1)
+        return new / f"{S1}.jsonl"
+
+    got: dict[str, object] = {}
+    wanted: dict[str, object] = {}
+    for number, how in enumerate(
+        ("all moved", "the transcript alone", "an old copy left", "two whole copies")
+    ):
+        clone = one_commit(tmp_path / f"move{number}", installed)
+        first, place = clone.transcript(S1), moved(clone, how)
+        before = int(time.time() * 1000)
+        done = turn_end(clone, stop_event(clone, str(place)))
+        after = int(time.time() * 1000)
+        assert done.code == 0, done.stderr
+        again = turn_end(clone, stop_event(clone, str(place)))  # the next turn's end adds nothing
+        assert again.code == 0, again.stderr
+        got[how] = ([(held["total"], held["compactions"]) for held in clone.kept()], logged_places(clone))
+        wanted[how] = ([(5737, 1)], [(S1, "startup", str(first)), (S1, "stop", str(place))])
+        for line in log_lines(clone, "starts.jsonl")[1:]:
+            assert list(line) == ["session", "ms", "source", "transcript_path"]
+            assert before <= int(str(line["ms"])) <= after
+    assert got == wanted
+    # both places logged by a start, as a resume after the move logs the second: still one compaction
+    clone = one_commit(tmp_path / "both", installed)
+    place = moved(clone, "two whole copies")
+    clone.start(S1, 1, "resume", place)
+    done = turn_end(clone, stop_event(clone, str(place)))
+    assert [(held["total"], held["compactions"]) for held in clone.kept()] == [(5737, 1)], done.stderr
+    assert [held[1] for held in logged_places(clone)] == ["startup", "resume"]
+    # the clock went back after the start: the added line is never dated before it, or it would be the
+    # session's start, and the parent's reply that this fork copied in would be counted as its own
+    clone = Clone.make(tmp_path / "clock", installed)
+    ahead = time.time() - BASE.timestamp() + 3600  # an hour after now, in the fixture's seconds
+    copied = assistant_record(S3, ahead - 1800, "msg_parent", 5000)
+    own_work = assistant_record(S3, ahead + 1, "msg_own", 7)
+    place = clone.transcript(S3)
+    place.write_text(copied + own_work + user_record(S3, ahead + 9), encoding="utf-8")
+    clone.start(S3, ahead, "fork", clone.tmp / "gone" / f"{S3}.jsonl")
+    clone.commit("a" * 40, ahead + 5, S3)
+    done = turn_end(clone, stop_event(clone, str(place), S3), session=S3)
+    assert (done.code, totals(clone)) == (0, [7]), done.stderr
+    assert [held["ms"] for held in log_lines(clone, "starts.jsonl")] == [at(ahead)] * 2
+    # a start log that cannot be written, or a path that cannot be encoded, costs the line and not the count
+    clone = one_commit(tmp_path / "unwritable", installed)
+    places = logged_places(clone)
+    place = moved(clone, "two whole copies")
+    (clone.folder / "starts.jsonl").chmod(0o444)
+    done = turn_end(clone, stop_event(clone, str(place)))
+    assert (done.code, done.stderr, totals(clone)) == (0, "", [5737])
+    said = start_hook(clone, payload(S1, clone.root, "resume", str(place)))  # the start hook reports the log
+    assert said.code == 1 and "PermissionError" in first_line(said), said.stderr
+    assert said.stderr.splitlines()[1] == START_CLOSING
+    assert logged_places(clone) == places
+    clone = one_commit(tmp_path / "unencoded", installed)
+    places = logged_places(clone)
+    done = turn_end(clone, stop_event(clone, "/t/\ud800.jsonl"))
+    assert (done.code, done.stderr, totals(clone), logged_places(clone)) == (0, "", [5737], places), done
+    # a caller that has neither variable: the event names the session and the place
+    clone = one_commit(tmp_path / "bare", installed)
+    (clone.folder / "plugin-data").write_text(str(clone.data), encoding="utf-8")
+    place = moved(clone, "all moved")
+    done = turn_end(clone, stop_event(clone, str(place)), {"CLAUDE_PLUGIN_DATA": ""}, session="")
+    assert (done.code, totals(clone), len(logged_places(clone))) == (0, [5737], 2), done.stderr
+    # events that add no line, and the count goes on
+    clone = one_commit(tmp_path / "same", installed)
+    places = logged_places(clone)
+    other = clone.transcript(S2)
+    for label, event in (
+        ("a known path", stop_event(clone, str(clone.transcript(S1)))),
+        ("an empty path", stop_event(clone, "")),
+        ("a path that is no string", stop_event(clone, 7)),
+        ("another session's event", stop_event(clone, str(other), S2)),
+        ("an event of no session", {"transcript_path": str(other)}),
+        ("no JSON", "not json"),
+        ("JSON nested too deep to read", "[" * 200_000),
+    ):
+        done = turn_end(clone, event)
+        assert (done.code, logged_places(clone), totals(clone)) == (0, places, [5737]), label + done.stderr
+    # another session's event stamps no record of the output log with its transcript
+    stamped = (clone.data / "const-change-cost.jsonl").read_text(encoding="utf-8").splitlines()
+    assert {(held["session"], held["transcript"]) for held in map(json.loads, stamped)} == {
+        (S1, str(clone.transcript(S1))),
+        (S1, ""),
+    }
+    # no start is made up: a session with no logged start gets no line and no count
+    clone = Clone.make(tmp_path / "nostart", installed)
+    clone.append_record(S1, 14)
+    clone.start(S2, 20)
+    clone.commit("a" * 40, 13, S1)
+    done = turn_end(clone, stop_event(clone, str(clone.transcript(S1))))
+    assert (done.code, closing(done)) == (0, counted_line(0, 0, 0, 1)), done.stderr
+    assert [held[0] for held in logged_places(clone)] == [S2]
+    # the place is logged even by a pass that cannot take the lock, so a later pass finds the transcript
+    clone = one_commit(tmp_path / "locked", installed)
+    place = moved(clone, "all moved")
+    (clone.tmp / "sitecustomize.py").write_text(
+        "import time\nreal = time.monotonic\ntime.monotonic = lambda: real() * 1000.0\n", encoding="utf-8"
+    )
+    descriptor = os.open(clone.folder / "counts.lock", os.O_RDWR | os.O_CREAT)
+    fcntl.flock(descriptor, fcntl.LOCK_EX)
+    try:
+        done = turn_end(clone, stop_event(clone, str(place)), {"PYTHONPATH": str(clone.tmp)})
+    finally:
+        os.close(descriptor)
+    assert (done.code, closing(done)) == (0, counted_line(0, 0, 1, 0)), done.stderr
+    assert logged_places(clone)[1:] == [(S1, "stop", str(place))]
+    later = clone.count("--all")
+    assert (later.code, totals(clone)) == (0, [5737]), later.stderr
+    # a run by hand in a session's shell has no data folder: it does not wait for a standard input left open
+    by_hand = H.environment(clone.environment({"CLAUDE_CODE_SESSION_ID": S1}))
+    del by_hand["CLAUDE_PLUGIN_DATA"]
+    with subprocess.Popen(
+        [H.sh, str(H.wrapper), "--session"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=by_hand,
+        cwd=clone.root,
+    ) as held:
+        try:
+            assert held.wait(timeout=60) == 0
+        finally:
+            held.kill()
 
 
 # ------------------------------------------------------------------ T15 to T18: the report and its exports
@@ -2393,10 +2601,17 @@ NOT_COUNTED = {
     "nosession": "the commit log names no session: made outside Claude Code",
     "nostart": f"session {S3} has no start in the start log, or the commit was made before the session's"
     " first logged start: it started before the plugin was enabled, or in another folder",
-    "notranscript": f"no transcript of session {S4} stands at {{gone}}: swept by Claude Code's cleanup, or"
-    " never kept",
+    "notranscript": f"no transcript of session {S4} stands at {{gone}}: swept by Claude Code's cleanup,"
+    " never kept, or moved: the session's next start or turn end in this clone logs its new place",
     "waiting": "its window may not be complete, or no pass has counted it yet; run count-costs.sh --all,"
     " which counts it or names what stops it",
+}
+IN_BLOCK = {  # the block's own words: its reasons name no session and no path
+    **NOT_COUNTED,
+    "nostart": "its session has no start in the start log, or the commit was made before the session's"
+    " first logged start: it started before the plugin was enabled, or in another folder",
+    "notranscript": "no transcript of its session was found: swept by Claude Code's cleanup, never kept, or"
+    " moved",
 }
 F1 = (
     "input 1,000, output 200, cache write 300, cache read 4,500, total 6,000 tokens; $0.01 at list price;"
@@ -2598,8 +2813,10 @@ def mixed_report(tmp_path: Path) -> None:
         "| total, 2 of 2 | 300 | 100 | 0 | 0 | 400 | at least $0.02 | 4 | alpha\\|x 200, zeta 200 | 0 |"
         " alpha\\|x, zeta |",
         "<!-- /const-change-cost -->",
-        "note: gh is not on PATH — the block above is printed for a person to paste",
     ], piped.stderr
+    assert piped.stderr.splitlines() == [
+        "note: gh is not on PATH — the block above is printed for a person to paste"
+    ]
 
 
 def trailer_lines(shas: Mapping[str, str]) -> list[str]:
@@ -2705,7 +2922,7 @@ def tool_folder(parent: Path, gh: str | None = None) -> Path:
     return folder
 
 
-def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = None) -> list[str]:
+def block_of_the_rig(shas: Mapping[str, str], upto: str | None = None) -> list[str]:
     one, three = short(shas, "counted"), short(shas, "unpriced")
     if upto == "nolog":
         return [
@@ -2720,7 +2937,7 @@ def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = N
             f"| total, 1 of 2 | 1,000 | 200 | 300 | 4,500 | 6,000 | $0.01 | 3 | {SONNET} 5,000, {OPUS}"
             " 1,000 | 0 | none |",
             "",
-            *(f"- {line}" for line in reason_lines(clone, shas, ["nolog"])),
+            f"- {short(shas, 'nolog')}: not counted — {IN_BLOCK['nolog']}",
             "<!-- /const-change-cost -->",
         ]
     return [
@@ -2737,7 +2954,7 @@ def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = N
         f"| total, 2 of 7 | 124,456 | 2,200 | 300 | 4,500 | 131,456 | at least $0.42 | 5 | claude-imaginary-9"
         f" 125,456, {SONNET} 5,000, {OPUS} 1,000 | 1 | claude-imaginary-9 |",
         "",
-        *(f"- {line}" for line in reason_lines(clone, shas, UNCOUNTED)),
+        *(f"- {short(shas, name)}: not counted — {IN_BLOCK[name]}" for name in UNCOUNTED),
         "<!-- /const-change-cost -->",
     ]
 
@@ -2745,11 +2962,11 @@ def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = N
 @item(
     17,
     "--pr: no gh prints the block and J15.2; a fake gh gets it between its markers, J15.1, a rerun replaces"
-    " it; a gh answer with no number is J15.3; a failing gh is J6.13",
+    " it; a gh answer with no number is J15.3; a failing gh is J6.13; no block names a session or a path",
 )
 def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     clone, shas = report_rig(tmp_path / "rig")
-    block = block_of_the_rig(clone, shas)
+    block = block_of_the_rig(shas)
     head = git_in(
         clone.root, "rev-parse", "--abbrev-ref", "HEAD", session=None
     )  # the branch `base..HEAD` ends at
@@ -2757,23 +2974,23 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     j15_4 = f"note: gh found no pull request of {head} — the block above is printed for a person to paste"
     # no gh on PATH: the block is printed, nothing is changed
     without = run_report(clone, "--pr", "base..HEAD", path=tool_folder(tmp_path / "none"))
-    assert without.code == 0 and without.stderr == "", without.stderr
-    assert without.stdout.splitlines() == [*block, j15_2]
+    assert without.code == 0 and without.stdout.splitlines() == block, without.stderr
+    assert without.stderr.splitlines() == [j15_2]  # a file made of the standard output holds no note
     # a gh that finds no pull request: asked once, nothing written
     log, body, view = tmp_path / "gh.log", tmp_path / "body.txt", tmp_path / "view.json"
     env = {"GH_LOG": str(log), "GH_BODY": str(body), "GH_VIEW": str(view)}
     view.write_text(json.dumps({"number": 7, "body": "Description.\n"}), encoding="utf-8")
     tools = tool_folder(tmp_path / "fake", FAKE_GH)
     absent = run_report(clone, "--pr", "base..HEAD", path=tools, env={**env, "GH_NO_PR": "1"})
-    assert absent.code == 0 and absent.stdout.splitlines() == [*block, j15_4], absent.stderr
+    assert absent.code == 0 and absent.stdout.splitlines() == block, absent.stderr
+    assert absent.stderr.splitlines() == [j15_4]
     assert log.read_text(encoding="utf-8").splitlines() == [f"pr view {head} --json number,body"]
     assert not body.exists()
     # a gh that fails for another cause is told from one that finds no pull request, with its first line
     log.unlink()
     broken = run_report(clone, "--pr", "base..HEAD", path=tools, env={**env, "GH_VIEW_FAIL": "HTTP 401: Bad"})
-    assert broken.code == 0 and broken.stderr == "", broken.stderr
-    assert broken.stdout.splitlines() == [
-        *block,
+    assert broken.code == 0 and broken.stdout.splitlines() == block, broken.stderr
+    assert broken.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: HTTP 401: Bad — the block above is"
         " printed for a person to paste",
     ]
@@ -2782,9 +2999,8 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     log.unlink()
     view.write_text(json.dumps({"body": "Description.\n"}), encoding="utf-8")
     numberless = run_report(clone, "--pr", "base..HEAD", path=tools, env=env)
-    assert numberless.code == 0 and numberless.stderr == "", numberless.stderr
-    assert numberless.stdout.splitlines() == [
-        *block,
+    assert numberless.code == 0 and numberless.stdout.splitlines() == block, numberless.stderr
+    assert numberless.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: its answer is no pull request with a"
         " number — the block above is printed for a person to paste",
     ]
@@ -2817,7 +3033,7 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     again = run_report(clone, "--pr", f"{shas['base']}..{shas['nolog']}", path=tools, env=env)
     assert again.code == 0, again.stderr
     assert body.read_text(encoding="utf-8") == (
-        "Description.\n\n" + "\n".join(block_of_the_rig(clone, shas, "nolog")) + "\n\nFooter.\n"
+        "Description.\n\n" + "\n".join(block_of_the_rig(shas, "nolog")) + "\n\nFooter.\n"
     )
     assert body.read_text(encoding="utf-8").count("<!-- const-change-cost -->") == 1
     # a gh that fails to write: the block is printed above J6.13, and exit 1
@@ -2841,7 +3057,7 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         view.write_text(json.dumps({"number": 7, "body": text}), encoding="utf-8")
         assert run_report(clone, "--pr", "base..HEAD", path=tools, env=env).code == 0
         assert body.read_text(encoding="utf-8") == wanted, text
-    earlier = "\n".join(block_of_the_rig(clone, shas, "nolog"))
+    earlier = "\n".join(block_of_the_rig(shas, "nolog"))
     view.write_text(
         json.dumps({"number": 7, "body": f"A\n\n{earlier}\n\nB\n\n{earlier}\n"}), encoding="utf-8"
     )
@@ -2869,15 +3085,15 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (garbage / "gh").write_bytes(b"\x00\x01 not a program\n")
     (garbage / "gh").chmod(0o755)
     unstartable = run_report(clone, "--pr", "base..HEAD", path=garbage, env=env)
-    assert unstartable.code == 0 and unstartable.stdout.splitlines() == [
-        *block,
+    assert unstartable.code == 0 and unstartable.stdout.splitlines() == block, unstartable.stderr
+    assert unstartable.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: [Errno 8] Exec format error: 'gh' — the"
         " block above is printed for a person to paste",
     ]
     silent_view = tool_folder(tmp_path / "silent-view", 'echo "$*" >> "$GH_LOG"\nexit 1\n')
     quiet = run_report(clone, "--pr", "base..HEAD", path=silent_view, env=env)
-    assert quiet.code == 0 and quiet.stdout.splitlines() == [
-        *block,
+    assert quiet.code == 0 and quiet.stdout.splitlines() == block, quiet.stderr
+    assert quiet.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: no message — the block above is printed"
         " for a person to paste",
     ]
@@ -2894,6 +3110,35 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         REPORT_CLOSING,
     ]
     gh_silent(clone, tmp_path, monkeypatch)
+    no_leak()
+
+
+def no_leak() -> None:
+    """The block of a commit not counted, for each reason, with a logged path and with none: it holds the
+    reason, typed by hand, and no part of the session's id or of the path. The fields are listed, so that a
+    new one is looked at here for what the block would make public."""
+    assert [field.name for field in fields(NotCounted)] == ["sha", "reason", "session", "path"]
+    session = "5e55a001-5e55-4b02-8c03-5e55a0000004"
+    path = f"/made-up-person/projects/-work-made-up-client/{session}.jsonl"
+    words = {
+        Reason.NO_LOG: IN_BLOCK["nolog"],
+        Reason.NO_SESSION: IN_BLOCK["nosession"],
+        Reason.NO_START: IN_BLOCK["nostart"],
+        Reason.WAITING: IN_BLOCK["waiting"],
+        Reason.NO_TRANSCRIPT: IN_BLOCK["notranscript"],
+    }
+    pathless = {
+        **words,
+        Reason.NO_TRANSCRIPT: "no transcript of its session was found: the session's first logged start"
+        " carried no transcript path",
+    }
+    for reason in Reason:
+        for logged, wanted in ((path, words[reason]), ("", pathless[reason])):
+            held = NotCounted("f" * 40, reason, session, logged)
+            block = report.block_of(report.Selection("base..HEAD", [held]))
+            assert f"- ffffffffffff: not counted — {wanted}" in block.splitlines(), reason
+            for part in (*session.split("-"), *Path(path).parts[1:], ".jsonl"):
+                assert part not in block, (reason, part)
 
 
 class Said(Output):
@@ -2919,8 +3164,9 @@ def gh_silent(clone: Clone, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("PATH", str(slow))
     said = Said()
     assert report.run_pr(said, clone.root, "base..HEAD") == 0
+    assert [stream for stream, _ in said.lines] == ["out", "err"]
     assert said.lines[-1] == (
-        "out",
+        "err",
         f"note: gh failed when asked for the pull request of {head}: no answer in 30 s — the block above is"
         " printed for a person to paste",
     )

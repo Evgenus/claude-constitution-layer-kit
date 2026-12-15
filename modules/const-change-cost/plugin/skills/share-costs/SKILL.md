@@ -127,9 +127,12 @@ The report names each one, with the reason. Say what the line says; do not guess
   it began before enabling the plugin. Or it began in another folder. No start is ever made up.
 - **Its window may not be complete, or no pass has counted it yet:** run
   `sh "${CLAUDE_PLUGIN_ROOT}/scripts/count-costs.sh" --all`, which counts it or names what stops it.
-- **No transcript of the session stands:** Claude Code's cleanup swept it, or it was never kept.
+- **No transcript of the session stands:** Claude Code's cleanup swept it, it was never kept, or it
+  moved. After a move, the session's next start or turn end in this clone logs its new place.
 
-Share the report with the names in it. Do not hold the trailers back until every commit is counted.
+Share the block and the trailers as the commands print them. The block runs from its first marker to its
+last. Paste nothing else that this plugin's commands print into a pull request. It can name a session or a
+path of the person's machine. Do not hold the trailers back until every commit is counted.
 
 ## What this skill does not do
 

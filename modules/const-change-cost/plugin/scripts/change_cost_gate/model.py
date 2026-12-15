@@ -3,8 +3,9 @@ count, a ccusage report, the reasons a commit is not counted, and the keys of it
 
 The two logs and the file of counts stand in the folder FOLDER of git's common directory, each line one
 compact JSON object: the start log (a session's id, its start in milliseconds, its source and its
-transcript's path), the commit log (a commit's SHA, the time in milliseconds, the session that made it, the
-event that logged it) and the file of counts (one kept line per counted commit)."""
+transcript's path; a line with the source `stop` adds a path that no start line of the session held), the
+commit log (a commit's SHA, the time in milliseconds, the session that made it, the event that logged it) and
+the file of counts (one kept line per counted commit)."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ PIN = (
 )
 FOLDER = "const-change-cost"  # the folder of the logs in git's common directory
 STARTS = "starts.jsonl"
+STOP = "stop"  # the source of a start line that adds a path no other start line of the session holds
 COMMITS = "commits.jsonl"
 COUNTS = "counts.jsonl"
 LOCK = "counts.lock"
