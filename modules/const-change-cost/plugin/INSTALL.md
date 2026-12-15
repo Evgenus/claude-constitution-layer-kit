@@ -1,6 +1,8 @@
 # Install — const-change-cost
 
-Requires: git 2.54 or newer, which runs hooks set in its configuration. The module also needs Node and npm,
+## Requires
+
+The module needs git 2.54 or newer, which runs hooks set in its configuration. The module also needs Node and npm,
 which run the pinned ccusage that counts the tokens. It needs Python 3.12 or newer as `python3`, and
 the libraries in `requirements.txt` (`python3 -m pip install -r <plugin root>/requirements.txt`). The GitHub command
 line `gh` is optional, for `cost-report.sh --pr` alone. A missing `python3`, library, Node or npm is
@@ -16,6 +18,8 @@ python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer
 A line that starts `BROKEN: const-change-cost needs the Python package constitution-layer-kit`,
 `BROKEN: const-change-cost needs constitution-layer-kit` or
 `BROKEN: const-change-cost was written for constitution-layer-kit` points here.
+
+## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Three hooks and one skill come with it. At every session start, a hook appends the
@@ -43,6 +47,14 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    `--check` tells whether both hooks stand, and names each
    key set otherwise with its file. It exits 0 either way. `--remove` takes both out of the clone's own file, and keeps the logs and the counts. It names each
    other file, or the environment, that still sets one.
+<a id="dials"></a>
+## Settings
+
+This module has no dials of its own, and step 6 says what its effect report reads from
+`constitution.yaml`.
+
+## Run and observe
+
 3. **The count** runs by itself, after each turn and at each start. A person can run it:
    ```bash
    sh "<plugin root>/scripts/count-costs.sh" --all
@@ -88,15 +100,21 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    `python3 -m pytest <kit clone>/modules/const-change-cost/tests -p no:cacheprovider` from a clone of
    the kit, at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). They need git
    2.54 or newer, Node, npm and the network once, to install the pinned ccusage into a scratch folder.
+## CLAUDE.md line
+
 8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by the start line. That
    line is printed while a hook of the commit log is missing or set otherwise. No session has been found to skip the
    skill at a merge.
+
+## What it does not check
 
 What this module does not check: it blocks nothing and no check holds its numbers. It does not count
 a commit made before the setup, or one made by a tool that runs no git hook. Nor does it count one
 made on a forge's page, or one whose session started before the plugin was enabled. It does not count the tokens of a
 compaction, which reach no transcript. It does not count a session whose transcript Claude Code's
 cleanup removed (30 days by default) before the window was counted. A cost is the list price, not a bill.
+
+## Uninstall
 
 Uninstall: run `sh "<plugin root>/scripts/setup-commit-log.sh" --remove` first, then remove the plugin.
 The logs and the counts stay in the git common directory; delete the folder `const-change-cost/` there

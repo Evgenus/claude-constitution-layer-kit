@@ -54,6 +54,7 @@ These steps are written for a repository with no documents of its own. For one t
    Record both answers, with the guide's recommendation, in decision record #1 (step 7). Then write the dials file at the repository's root. The block shows the file as step 6 leaves it, for the answer no to both questions, each policy's territory under its id:
    ```yaml check=dials
    # constitution.yaml
+   # each module's dials: "Settings" in the INSTALL.md at its plugin's root, `installPath` in `claude plugin list --json`
    root_policy: docs/policies/root-policy.md
    module_prefix: const-
    root-policy:
@@ -117,7 +118,7 @@ Each module is one plugin named `const-<aspect>`. It works with its defaults alo
        }
      }
      ```
-2. **Calibrate.** Add the module's namespace, which equals the plugin's name, to `constitution.yaml`, the file that names `module_prefix` (step 4 of [§2](#s2) shows it). The module's defaults apply while its own namespace is absent. Three dials switch a check on: `record_policies` of [`const-decision-records`](docs/requirements.md#const-decision-records), `catalogs` of [`const-catalogs`](docs/requirements.md#const-catalogs), and `coverage` of [`const-task-close`](docs/requirements.md#const-task-close). The module's `INSTALL.md` lists its dials.
+2. **Calibrate.** Add the module's namespace, which equals the plugin's name, to `constitution.yaml`, the file that names `module_prefix` (step 4 of [§2](#s2) shows it). The module's defaults apply while its own namespace is absent. Three dials switch a check on: `record_policies` of [`const-decision-records`](docs/requirements.md#const-decision-records), `catalogs` of [`const-catalogs`](docs/requirements.md#const-catalogs), and `coverage` of [`const-task-close`](docs/requirements.md#const-task-close). The module's `INSTALL.md` lists its dials under "Settings", and says what to set for a given need. The module table of the [README](README.md) links the settings of every module.
 3. **The `CLAUDE.md` pointer.** Only if the module's `MODULE.md` declares one: the single line its `INSTALL.md` gives, never more than one line per module.
 4. **Verify.** `claude plugin list`, from a terminal, shows the module enabled, its skills appear as `/const-<aspect>:<skill>` under `/help`, and its scan, as its `INSTALL.md` names it, exits 0 from the project's root. Optionally, its fixtures are green when run from your clone. Run them at the commit the install records or, for a module loaded from the clone, as it is, with `python3 -m pytest ~/dev/claude-constitution-layer-kit/modules/const-<aspect>/tests -p no:cacheprovider`.
 5. **Commit** `constitution.yaml`, `.claude/settings.json` and any `CLAUDE.md` line, the install noted in the message: routine, no record.
