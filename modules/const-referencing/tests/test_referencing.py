@@ -4348,15 +4348,18 @@ PROSE = {
 }
 
 
-def definition_paths(rest: str) -> list[str]:
-    shown = f"# F\n\n[r]: {rest}"  # no line end: a definition may be the last thing in a file
-    found = links.find_links(shown, masking.mask(shown))
-    return [link.destination for link in found if link.kind is LinkKind.DEFINITION]
+def definition_paths(rest: str) -> list[list[str]]:
+    """The paths read on the line twice: as the last thing in a file, and with a line end after it."""
+    read = []
+    for shown in (f"# F\n\n[r]: {rest}", f"# F\n\n[r]: {rest}\n"):
+        found = links.find_links(shown, masking.mask(shown))
+        read.append([link.destination for link in found if link.kind is LinkKind.DEFINITION])
+    return read
 
 
 def check_definition_lines() -> None:
-    lost = [name for name, (rest, path) in DEFINED.items() if definition_paths(rest) != [path]]
-    taken = [name for name, rest in PROSE.items() if definition_paths(rest)]
+    lost = [name for name, (rest, path) in DEFINED.items() if definition_paths(rest) != [[path], [path]]]
+    taken = [name for name, rest in PROSE.items() if definition_paths(rest) != [[], []]]
     assert not lost and not taken, f"definitions read otherwise: {lost}; prose read as a definition: {taken}"
 
 
