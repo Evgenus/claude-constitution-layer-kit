@@ -57,7 +57,8 @@ sh ${CLAUDE_PLUGIN_ROOT}/scripts/new-document.sh --kind <policy id> --stem <stem
 
 - **`--type`** `current-state | task-record | non-authoritative` when the kind has no template in
   `const-locations.templates` of `constitution.yaml`: the policy says which its kind is. With a
-  template, the template's own `type` decides and `--type` is not taken.
+  template, the template's own `type` decides: leave `--type` out. The command refuses a `--type`
+  other than the template's.
 - **`--dry-run`** prints the home and the template and writes nothing. Use it first when another
   procedure writes the file itself — a record's procedure, a numbered kind's — and hand it the
   `HOME:` line.

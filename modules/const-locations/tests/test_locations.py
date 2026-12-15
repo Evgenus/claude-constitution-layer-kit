@@ -573,7 +573,7 @@ def test_from_template() -> None:
     a closing line with no ending at the text's end left so, each expected file typed by hand. A blank line
     that opens the block is kept, a field of the template's own that goes on over a second line keeps it, and
     a title's line that opens with a tab goes with the title. The command's title is written as typed: one
-    that ends in `X`, and one past ASCII. The command
+    that ends in `X`, and one past ASCII. A `--type` equal to the template's gives the same file. The command
     itself reads a template with `read_text`, which turns CRLF and a lone carriage return into LF, so those
     two endings reach the generator in this item only."""
     dials = own(templates=[{"policy": "notes-policy", "template": TEMPLATE}])
@@ -604,6 +604,11 @@ def test_from_template() -> None:
     created(consumer, NOTE, expected, result, [messages.l2_template(TEMPLATE)])
     assert spaced != TEMPLATE_TEXT, "the closer with a trailing space was not made"
     created(spaced_consumer, NOTE, expected, spaced_result, [messages.l2_template(TEMPLATE)])
+    # a `--type` equal to the template's is taken: the same file
+    equal_consumer = prepared(dials, files={TEMPLATE: TEMPLATE_TEXT})
+    equal_args = ("--kind", "notes-policy", "--stem", "a", "--title", 'A ruling: "quoted"')
+    equal_result = run(equal_consumer, *equal_args, "--type", "task-record")
+    created(equal_consumer, NOTE, expected, equal_result, [messages.l2_template(TEMPLATE)])
     failed = [evidence for ok, evidence in from_text_in_process() if not ok]
     assert not failed, "; ".join(failed)
 
@@ -683,11 +688,12 @@ def from_text_in_process() -> list[tuple[bool, str]]:
     " template, one not UTF-8",
 )
 def test_template_refusals() -> None:
-    """No template and no `--type` is L5.13; a template and `--type` is L5.14; a template whose `type` is no
-    meta-type is L5.17, and so is one with no type line; a template without an envelope is L5.16, and so
-    is one with a form feed before its closer or one followed by text on the closer's line, since a line
-    ends at a line break and nowhere else and YAML refuses the character; a missing template is L5.15, and
-    a template that is not UTF-8 is L5.15's second form, `cannot be read`, the tree left as it was."""
+    """No template and no `--type` is L5.13; a template and another `--type` is L5.14; a template whose
+    `type` is no meta-type is L5.17, and so is one with no type line; a template without an envelope is
+    L5.16, and so is one with a form feed before its closer or one followed by text on the closer's line,
+    since a line ends at a line break and nowhere else and YAML refuses the character; a missing template is
+    L5.15, and a template that is not UTF-8 is L5.15's second form, `cannot be read`, the tree left as it
+    was."""
     with_template = own(templates=[{"policy": "notes-policy", "template": TEMPLATE}])
     bad_type = TEMPLATE_TEXT.replace("type: task-record", "type: ruling")
     no_type = TEMPLATE_TEXT.replace("type: task-record\n", "")
