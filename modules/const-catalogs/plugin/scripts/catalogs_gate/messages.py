@@ -44,6 +44,7 @@ def _form(catalog: Catalog) -> str:
 
 _SLUG = "the slug is lowercase words and digits joined by '-'"
 _THEN_ID = "then set id to that name without .md"
+_WITH = "with the mover of a module that moves documents, where one is installed, else with git mv"
 
 
 def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
@@ -63,7 +64,7 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
         case Advice.KEEP:
             name = catalog.written(take.number or 0)
             return (
-                f"rename the file with git mv to {name}-<slug>.md: it keeps its number, which others may"
+                f"rename the file to {name}-<slug>.md {_WITH}: it keeps its number, which others may"
                 f" already cite, written in lowercase with exactly {catalog.width} digit(s), zero-padded;"
                 f" {_SLUG}; {_THEN_ID}, and rewrite the links to the old name"
             )
@@ -72,7 +73,7 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
             return (
                 f"the name shows number {take.number}, and so does {escaped(take.other)}: only one of the"
                 f" two can be {name}. The one that others already cite by that number keeps it — rename it"
-                f" with git mv to {name}-<slug>.md; the other takes one more than the highest the catalog has"
+                f" to {name}-<slug>.md {_WITH}; the other takes one more than the highest the catalog has"
                 f" held, which the scan's last line names; {_SLUG}; {_THEN_ID}"
             )
         case Advice.WIDE:

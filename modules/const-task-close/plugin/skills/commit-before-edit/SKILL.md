@@ -46,7 +46,7 @@ yours, so commit your own work all the same. Whether a commit is coherent, and w
    is another case. A commit or a stash would act before the answer. Leave it, commit the rest by
    path, and say so in the reply. The hook reports it at each turn's end until it is settled.
    A commit also takes what is staged already. So first run `git reset -q -- <paths>` for what does
-   not belong in it. Name both paths of a rename. A clean tree is silent at the hook.
+   not belong in it, with both paths of a rename. A clean tree is silent at the hook.
 
 ## Rolling back
 

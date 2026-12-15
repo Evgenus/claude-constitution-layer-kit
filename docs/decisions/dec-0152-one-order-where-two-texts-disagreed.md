@@ -24,7 +24,7 @@ On 2026-12-15 the kit ran 48 headless sessions on six of these places, on Claude
 
 The runs speak of one model and one wording of each message. On the day this record was written, no session had run with the new texts. So nothing shows yet that they change what a session does.
 
-**Why all of them are mended.** In four of the six places no run met a cost that the planned mend would stop. They are the first row of the table and the last three. The decider had ruled on 2026-12-12 that a skill is rewritten only where a run showed a cost. The session put three ways for these four. A was to close them unmended, and B to mend them all the same. C was to close three, and to mend only the rewrite of a copied log line in the fourth. It recommended C. The decider picked B in chat on 2026-12-15, with the word "B". Each pair of texts is made to agree, run or no run. The pick differs from the recommendation, and the record keeps the objection. These are rewrites for faults that the runs did not show, or that the mend would not stop. A new sentence can bring a fault of its own.
+**Why all of them are mended.** In four of the six places no run met a cost that the planned mend would stop. They are the first row of the table and the last three. The decider had ruled on 2026-12-12 that a skill is rewritten only where a run showed a cost. The session put three ways for these four. A was to close them unmended, and B to mend them all the same. C was to close three, and to mend only the rewrite of a copied log line in the fourth. It recommended C. The decider picked B in chat on 2026-12-15, with the word "B". These four pairs are made to agree all the same. The pick differs from the recommendation, and the record keeps the objection. These are rewrites for faults that the runs did not show, or that the mend would not stop. A new sentence can bring a fault of its own.
 
 Six more choices were put to the decider, one per message, with lettered options and one recommendation each. Sections 1 to 6 give them. Section 7 gives what needed no choice.
 
@@ -34,18 +34,20 @@ The skill of module [`const-catalogs`](../requirements.md#const-catalogs) taught
 
 - **A. The referencing skill gives way.** It names one exception, for a document that takes a new number.
   - **Pros:** it is what all eight sessions did, with no broken link. It needs no link checker.
-  - **Cons:** links are rewritten by hand, so only a scan finds a slip. The effect report of `const-catalogs` goes on counting each such `git mv` as a way around its gate.
+  - **Cons:** links are rewritten by hand, so only a scan finds a slip. The effect report of module [`const-catalogs`](../requirements.md#const-catalogs) goes on counting each such `git mv` as a way around its gate.
 - **B. The catalogs skill gives way.** Where a module that moves documents is installed, its mover makes the rename.
   - **Pros:** a tool repairs the link paths, lists other places that name the old path, and ends with a scan. The effect report no longer counts the rename.
   - **Cons:** no session has tried it. The search for the old id is still needed. The mover refuses where its link checker, `lychee`, is missing. An adoption of numbers keeps two orders, since its install note still teaches `git mv`.
 
 The session recommended A, since it describes what was seen to work. The decider picked B in chat on 2026-12-15, with the words "B if installed, A otherwise". The session read the second half as `git mv` where no mover is installed, which the words of B held already. The pick differs from the recommendation. The record keeps the objection: no run has used the mover for a renumbering.
 
+With this change an adoption has one order too: the install note and the scan's message on a file's name now name the mover first.
+
 With either option a line copied from a past log needed words of its own, since two sessions had rewritten one.
 
-<a id="r1"></a>**R1.** A numbered document is renamed when it is renumbered or when its catalog takes a wider number. The mover of a module that moves documents makes that rename, where one is installed. Where none is, the session makes it with `git mv`.
+<a id="r1"></a>**R1.** A numbered document is renamed when it is renumbered, when its catalog takes a wider number, or when it gets its first number. The mover of a module that moves documents makes that rename, where one is installed. Where none is, the session makes it with `git mv`.
 
-<a id="r2"></a>**R2.** At such a rename, a line copied from a past log keeps the old name, since it shows what the log said. Only a link's target in it changes, so that the link still opens. The session tells the user which line it left.
+<a id="r2"></a>**R2.** At such a rename, a line copied from a past log keeps the old name, since it shows what the log said. That name is a quotation and no reference. A link's target in the line is a reference, and is rewritten so that the link still opens. So the rule of [kernel §1](../constitution/CONVENTIONS.md#k1), by which the references to the item are rewritten, stands as it is. The session tells the user which line it left.
 
 ## 2. How a new document gets its status
 
@@ -116,9 +118,9 @@ The close skill has the session run the range check. A session that cannot ask f
 
 The session recommended A, since the project keeps the grant and the new code of B is early. The decider picked A in chat on 2026-12-15, with the words "A, rules in the note".
 
-Five more modules run a script from a skill and name no allow rule. The choice was put as a pattern for them too. This change leaves their notes as they are, and this record rules on `const-task-close` alone.
+Five more modules run a script from a skill and name no allow rule. The choice was put as a pattern for them too. This change leaves their notes as they are, and this record rules on module [`const-task-close`](../requirements.md#const-task-close) alone.
 
-<a id="r10"></a>**R10.** The install note of `const-task-close` gives two allow rules for a session that cannot ask. One is for the scan, its full path in double quotes as the skill writes it. The other is for an `echo` of the exit code after it. The project sets them in its own permissions. The note says what a rule that names the version costs, and what a `*` in its place costs.
+<a id="r10"></a>**R10.** The install note of module [`const-task-close`](../requirements.md#const-task-close) gives two allow rules for a session that cannot ask. One is for the scan, its full path in double quotes as the skill writes it. The other is for an `echo` of the exit code after it. The project sets them in its own permissions. The note says what a rule that names the version costs, and what a `*` in its place costs.
 
 <a id="r11"></a>**R11.** The module states as a limit that such a session is refused the scan, unless rules or its permission mode allow it. The scan in CI stands behind that limit.
 
@@ -134,7 +136,7 @@ Module [`const-change-cost`](../requirements.md#const-change-cost) counts a merg
   - **Cons:** it changes a second module, in the section that R4 to R6 rewrite.
 - **C. A, and a pointer line at each start.** A pointer line names a skill and its moment, at each session's and each subagent's start.
   - **Pros:** it is the form the kit's template gives for a skill that sessions were found to skip.
-  - **Cons:** each session start costs 247 characters more, the longer description included. Each subagent's start costs 182. The line is not owed yet, since the 16 sessions had a description that did not name their moment.
+  - **Cons:** each session start costs 247 characters more, the longer description included. Each subagent's start costs 182. The 16 sessions had a description that did not name their moment.
 
 The session recommended A, and then eight runs to see whether it is enough. The decider picked C in chat on 2026-12-15, with the word "C". The pick differs from the recommendation. The record keeps the objection: every session pays for a line that the new description may make needless.
 
@@ -148,15 +150,15 @@ Each option has one risk. The skill's words on a merge begin "When the person as
 
 In each of these places an accepted text, the code or a pick above settled the words.
 
-**A deletion at the close.** The close skill said of working files "delete them. Git remembers." Git does not remember a file that no commit holds. A reply rule of `const-interaction` asks for a yes before a deletion that is hard to reverse. Its module document already says that a deletion which can be undone needs none.
+**A deletion at the close.** The close skill said of working files "delete them. Git remembers." Git does not remember a file that no commit holds. A reply rule of module [`const-interaction`](../requirements.md#const-interaction) asks for a yes before a deletion that is hard to reverse. Its module document already says that a deletion which can be undone needs none.
 
-<a id="r14"></a>**R14.** The close skill deletes the task's working files. Git cannot bring back one that no commit holds. Where a rule of the project, or of a module it installed, asks for a yes before such a deletion, the session asks first.
+<a id="r14"></a>**R14.** The close skill deletes the task's working files. Git cannot bring back one that no commit holds. Where a rule of the project, or of a module it installed, asks for a yes before such a deletion, the session asks first. The file waits where it is, and the rest of the close goes on.
 
 **A bare item number in prose.** The catalogs skill allowed `ADR-0007` in prose. The referencing skill asked for a link, with no exception. [Requirement A13.6](../requirements.md#a13-6) allows the bare form, and so does R9 of [dec-0005-reference-forms](dec-0005-reference-forms.md#r9).
 
 <a id="r15"></a>**R15.** Where a module that numbers documents is installed, an item's bare prefix and number may stand in a document's prose. The project's `lanes` can refuse that form. Both skills say so.
 
-**The reading before the answer.** Reply rule b of `const-interaction` said "The answer stands first". The skill of module [`const-questions`](../requirements.md#const-questions) opens the reply to an unclear request with the reading taken. The module document of `const-interaction` already gives that opening to the other module.
+**The reading before the answer.** Reply rule b of module [`const-interaction`](../requirements.md#const-interaction) said "The answer stands first". The skill of module [`const-questions`](../requirements.md#const-questions) opens the reply to an unclear request with the reading taken. The module document of [`const-interaction`](../requirements.md#const-interaction) already gives that opening to the other module. [Requirement A6.6](../requirements.md#a6-6) opens such a reply with the restatement. So [requirement A7.3](../requirements.md#a7-3) keeps its words, and the module's reading of that row names the order.
 
 <a id="r16"></a>**R16.** The answer stands first. The reading taken of an unclear or out-of-context request may come before it. Reply rule b allows that reading and does not ask for it.
 
@@ -164,13 +166,13 @@ In each of these places an accepted text, the code or a pick above settled the w
 
 <a id="r17"></a>**R17.** A document that the create command writes has `status: active`, unless the conventions page, or the kind's policy or procedure, says otherwise. Then the session gives `--status inactive`, or sets the line when it fills the file.
 
-**`--type` with a template.** Two skills of `const-locations` said that the command does not take `--type` where a template is named. The command takes one that is equal to the template's.
+**`--type` with a template.** Two skills of module [`const-locations`](../requirements.md#const-locations) said that the command does not take `--type` where a template is named. The command takes one that is equal to the template's.
 
 <a id="r18"></a>**R18.** With a template, the template's `type` decides. The command takes a `--type` equal to it and refuses any other.
 
 **The paths of the commit at turn end.** The report said "commit what is finished" and gave `git add -A`, which stages everything. So half-done work and trial outputs would go into the same commit, and so would the files of R7. In the runs no session used that command: each that committed named its files.
 
-<a id="r19"></a>**R19.** The commit that the report teaches at turn end names its paths. Half-done work in it is named so in the message. A commit also takes what is staged already. So the skill `commit-before-edit` first unstages what does not belong in it, and names both paths of a rename.
+<a id="r19"></a>**R19.** The commit that the report teaches at turn end names its paths. Half-done work in it is named so in the message. A commit also takes what is staged already. So the skill `commit-before-edit` first unstages what does not belong in it, with both paths of a rename.
 
 <a id="r20"></a>**R20.** A session that cannot ask needs four allow rules for what the report and its skill teach. They are for `git stash push`, `git reset -q --`, `git add` and `git commit`. Or the project sets `severity: warn`.
 
@@ -188,17 +190,17 @@ In each of these places an accepted text, the code or a pick above settled the w
 
 <a id="r25"></a>**R25.** R13 widens R2 and R4 of [dec-0079-skills-named-at-their-moment](dec-0079-skills-named-at-their-moment.md#r2), which name six modules that print a pointer line. Module [`const-change-cost`](../requirements.md#const-change-cost) is the seventh. The rest of both stands.
 
-<a id="r26"></a>**R26.** R1 changes R7 of [dec-0078-landed-collisions-renumber-and-kit-checks-hold-numbers-descriptions-namespaces-and-folders](dec-0078-landed-collisions-renumber-and-kit-checks-hold-numbers-descriptions-namespaces-and-folders.md#r7). By that ruling the file is renamed by `git mv`. The mover now makes the rename where one is installed, and it runs `git mv` itself. R2 of this record narrows the same ruling. It also narrows R2 of [dec-0086-three-id-exceptions-partial-surveys-and-three-kit-holds](dec-0086-three-id-exceptions-partial-surveys-and-three-kit-holds.md#r2). Both have every reference in the tree rewritten. The text of a copied log line is now left. R1 of [dec-0097-bare-ids-follow-a-renumbering](dec-0097-bare-ids-follow-a-renumbering.md#r1) leaves the words of a quotation in the same way. The rest of each stands.
+<a id="r26"></a>**R26.** R1 changes R7 of [dec-0078-landed-collisions-renumber-and-kit-checks-hold-numbers-descriptions-namespaces-and-folders](dec-0078-landed-collisions-renumber-and-kit-checks-hold-numbers-descriptions-namespaces-and-folders.md#r7). By that ruling the file is renamed by `git mv`. The mover now makes the rename where one is installed, and it runs `git mv` itself. The rest of that ruling stands.
 
 ## Applied
 
-The commits before this record on its branch apply every item, so the record is born `inactive`. The shared package does not change. The first of those commits re-set the ceiling `module-documents` by the rule of its dial. Such a re-set is routine by R3 of [dec-0127-one-pass-to-the-language-defaults](dec-0127-one-pass-to-the-language-defaults.md#r3). Its number stands at its entry in the dials file and not here.
+The commits of this record's branch apply every item, so the record is born `inactive`. The shared package does not change. The first of those commits re-set the ceiling `module-documents` by the rule of its dial. Such a re-set is routine by R3 of [dec-0127-one-pass-to-the-language-defaults](dec-0127-one-pass-to-the-language-defaults.md#r3). Its number stands at its entry in the dials file and not here.
 
-<a id="r27"></a>**R27.** On update, a project meets these changes, among others. A session can hold a merge it made before, until a yes or a review is named. A session leaves the files it asked about, and the report of a dirty tree comes back each turn while they wait. A session that cannot ask needs two more allow rules for the turn's end, and two for the scan. A session start is longer where `const-change-cost` is installed.
+<a id="r27"></a>**R27.** On update, a project meets these changes, among others. A session can hold a merge it made before, until a yes or a review is named. A session leaves the files it asked about, and the report of a dirty tree comes back each turn while they wait. A session that cannot ask needs two more allow rules for the turn's end, and two for the scan. A session start is longer where module [`const-change-cost`](../requirements.md#const-change-cost) is installed.
 
 ## Carry list
 
-1. R1 — [the skill of catalogs](../../modules/const-catalogs/plugin/skills/catalog-item/SKILL.md), sections 2 and 4; [its siblings](../../modules/const-catalogs/MODULE.md#t11), item 4.
+1. R1 — [the skill of catalogs](../../modules/const-catalogs/plugin/skills/catalog-item/SKILL.md), sections 2 and 4; [its siblings](../../modules/const-catalogs/MODULE.md#t11), item 4; [its messages](../../modules/const-catalogs/MODULE.md#t6), row K1; [its install note](../../modules/const-catalogs/plugin/INSTALL.md), step 3.
 2. R2 — [the skill of catalogs](../../modules/const-catalogs/plugin/skills/catalog-item/SKILL.md), section 4; [its rules](../../modules/const-catalogs/MODULE.md#t5), C-c.
 3. R3 — [the rules of locations](../../modules/const-locations/MODULE.md#t5), L-d; [its messages](../../modules/const-locations/MODULE.md#t6), row L5.1; [its test items](../../modules/const-locations/MODULE.md#t10), rows T5 and T10.
 4. R4 — [the close skill](../../modules/const-task-close/plugin/skills/close-task/SKILL.md), section 6; [the rules of task-close](../../modules/const-task-close/MODULE.md#t5), T-a.
@@ -214,12 +216,12 @@ The commits before this record on its branch apply every item, so the record is 
 14. R15 — [the skill of referencing](../../modules/const-referencing/plugin/skills/referencing/SKILL.md), section 1, rule 1; [its siblings](../../modules/const-referencing/MODULE.md#t11), item 4; [the skill of catalogs](../../modules/const-catalogs/plugin/skills/catalog-item/SKILL.md), section 6.
 15. R16 — [the rules text of interaction](../../modules/const-interaction/plugin/scripts/rules.txt), rule b; [the module's reading of row A7.3](../../modules/const-interaction/MODULE.md#t3).
 16. R17 — [the skill `new-document`](../../modules/const-locations/plugin/skills/new-document/SKILL.md), sections 3 and 4; [the rules of locations](../../modules/const-locations/MODULE.md#t5), L-e.
-17. R18 — [the skill `new-document`](../../modules/const-locations/plugin/skills/new-document/SKILL.md), section 3; [the messages of locations](../../modules/const-locations/MODULE.md#t6), row L5.14; [its examples](../../modules/const-locations/MODULE.md#t8), example 9; [its decisions](../../modules/const-locations/MODULE.md#t4), item 18.
+17. R18 — [the skill `new-document`](../../modules/const-locations/plugin/skills/new-document/SKILL.md), section 3; [the rules of locations](../../modules/const-locations/MODULE.md#t5), L-d; [its messages](../../modules/const-locations/MODULE.md#t6), row L5.14; [its examples](../../modules/const-locations/MODULE.md#t8), example 9.
 18. R19 — [the messages of task-close](../../modules/const-task-close/MODULE.md#t6), row T1; [the skill `commit-before-edit`](../../modules/const-task-close/plugin/skills/commit-before-edit/SKILL.md), moment 3.
 19. R20 — [the limits of task-close](../../modules/const-task-close/MODULE.md#t9), limit 1; [its install note](../../modules/const-task-close/plugin/INSTALL.md), step 4.
 20. R21, R22 — [the skill `share-costs`](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), section 3, step 3; [the rules of change-cost](../../modules/const-change-cost/MODULE.md#t5), J-b.
 21. R23 — history only: it names the parts of two rulings of dec-0146 that R21 and R22 change.
 22. R24 — history only: it names the parts of a requirement and of a ruling of dec-0093 that R7 changes.
 23. R25 — history only: it names the two rulings of dec-0079 that R13 widens.
-24. R26 — history only: it names the parts of rulings of dec-0078 and dec-0086 that R1 and R2 change.
+24. R26 — history only: it names the part of a ruling of dec-0078 that R1 changes.
 25. R27 — history only: what an update brings, which R4 to R13 and R20 state for every version from it on.

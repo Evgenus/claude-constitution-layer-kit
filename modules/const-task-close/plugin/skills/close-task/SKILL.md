@@ -68,6 +68,7 @@ would have fixed. The key is `declaration_key` under `const-task-close` when the
 Scratch scripts, notes that became the record's reasoning, trial outputs: delete them. Git can
 bring back what a commit holds. It cannot bring back what no commit holds. Where a rule of the project,
 or of a module it installed, asks for a yes before such a deletion, ask first.
+Such a file waits where it is for the answer, and the rest of the close goes on.
 A deleted file leaves its links dangling. Find each one and remove it, or redirect it
 to where the content went — the record, the document — in the same change. When a module that
 checks references is installed, its scan lists every link left dangling after the deletion. So

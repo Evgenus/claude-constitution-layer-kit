@@ -162,8 +162,8 @@ items. The one that landed second gives way, and a reference anywhere in the tre
 
 - **Machine surfaces.** Where a machine reads the reference — an envelope field, a link target — write the **full
   name**: `<prefix>-<number>-<slug>`. It stays unambiguous whatever happens to the number.
-- **In prose** the bare form is fine, in either case: `ADR-0007`, `adr-0007`. It resolves by the
-  command in section 5. When a module that checks references is installed, the project may
+- **In a document's prose** the bare form is fine, in either case: `ADR-0007`, `adr-0007`. It resolves
+  by the command in section 5. When a module that checks references is installed, the project may
   refuse it.
 - **Cite by number** only what has landed on the main branch.
 
