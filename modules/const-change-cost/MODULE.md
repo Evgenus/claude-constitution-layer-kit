@@ -51,6 +51,7 @@ A person asks what a change cost in tokens. Claude Code writes each reply of the
 12. [dec-0026-imports-at-the-top](../../docs/decisions/dec-0026-imports-at-the-top.md) — every import of a Python script at the top, save the marked ones.
 13. [dec-0114-module-effect-report-design](../../docs/decisions/dec-0114-module-effect-report-design.md) — the design of the effect report: the module's own rules handed to the shared runner.
 14. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — which hook command stands, the notes of `--remove`, and one paragraph for every trailer of a merge.
+15. [dec-0148-cost-block-without-paths-and-moved-transcripts-logged](../../docs/decisions/dec-0148-cost-block-without-paths-and-moved-transcripts-logged.md) — the block's reasons hold no session and no path. The `Stop` hook logs the place of a moved transcript.
 
 <a id="t5"></a>
 ## 5. Invariant
