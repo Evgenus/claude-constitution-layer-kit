@@ -119,14 +119,14 @@
   "const-referencing": {
     "attempts": [
       {
-        "at": "2026-12-14T19:41:23Z",
+        "at": "2026-12-15T14:08:39Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:229cecccbbbbf071fdbd0eb6059605e2e46a895dd3d4106a5d4f0a34801e2422",
+    "hash": "sha256:f10dba8ab2f4b5116bd774761540f5340cefbcbafd9f18f48097ff9ed880a091",
     "model": "claude-opus-5-5"
   },
   "const-styling": {
