@@ -56,7 +56,7 @@ The decider picked A in chat on 2026-12-15, with the words "A, add a reading".
 
 <a id="r5"></a>**R5.** A command found again is left out where one found before has the same words, alone or before its first word that opens with a `#`. So one command above or beside its comment is mostly one finding.
 
-<a id="r6"></a>**R6.** A command that needs a `'` read in one way at one place and in the other way at another can stay hidden. The module's document states this as a limit.
+<a id="r6"></a>**R6.** A command that needs a `'` read in one way at one place and in the other way at another can stay hidden. So can one below a comment that holds a lone mark inside backticks in double quotes. The module's document states both as limits.
 
 <a id="r7"></a>**R7.** R11 of [dec-0066-interaction-reader-dials-and-entry-matching](dec-0066-interaction-reader-dials-and-entry-matching.md#r11) stands. A comment is still read as text too, and one that holds a separator and a listed command still prompts.
 
@@ -64,10 +64,13 @@ The decider picked A in chat on 2026-12-15, with the words "A, add a reading".
 
 The commits of this record's branch apply every item, so the record is born `inactive`. The module takes a new version, and the shared package does not change.
 
+<a id="r8"></a>**R8.** No new survey is made. Section 4 of [res-0012-const-interaction](../research/res-0012-const-interaction.md) surveyed where a `#` begins a comment, which forms are none and what other guards do. This change rests on it, and its verdict that the reading stays still holds.
+
 ## Carry list
 
 1. R1 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `split`.
-2. R2 — [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `_uncommented` and `_drop_heredocs`.
-3. R3, R4 — [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `_Uncommented`.
-4. R5 — [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `_add`.
+2. R2 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `_uncommented` and `_drop_heredocs`.
+3. R3, R4 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `_Uncommented`.
+4. R5 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `_add`.
 5. R6, R7 — [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
+6. R8 — history only: why this change made no survey.

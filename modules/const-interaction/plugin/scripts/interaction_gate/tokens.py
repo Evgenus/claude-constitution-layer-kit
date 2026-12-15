@@ -48,8 +48,10 @@ def split(command: str, lists: ReaderLists) -> list[Subcommand]:
     with the words after it, each split in turn. A heredoc's body is data and is dropped. A piece that
     holds a redirection is read as written and without its redirections, each distinct reading one
     subcommand of the same piece (`Subcommand.piece`). A text with a `#` is read again without its
-    comments, and what that finds is added: nothing the first reading found is taken away. The wrappers
-    and the shells are those of `lists`."""
+    comments, and what that finds is added: nothing the first reading found is taken away. It is read so
+    with the lines kept that a heredoc operator in a comment would drop, and with them dropped, since an
+    earlier quote can make a true operator look like one in a comment. The wrappers and the shells are
+    those of `lists`."""
     text = _drop_heredocs(command, None)
     found: list[Subcommand] = []
     _collect(text, found, lists, None)

@@ -103,7 +103,7 @@ def _entry(command: str, flags: tuple[str, ...], teach: str, alternative: str) -
 
 
 # The default list: each entry with the reversible alternative it teaches. What it leaves out is
-# said in the module's document and in the install note.
+# said in the module's document.
 DEFAULT_DESTRUCTIVE: tuple[Entry, ...] = (
     _entry(
         "git push",
