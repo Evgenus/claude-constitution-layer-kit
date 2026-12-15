@@ -72,8 +72,7 @@ marked `(full: the width can write no higher number)`, stop and tell the user: a
 renames every item.
 
 If the user widens the catalog, every item takes the new width once. Rename each file with
-the mover of a module that moves documents, when one is installed, else with `git mv`. Set
-its `id` to the new name. Then rewrite every reference to it in the whole
+the tool that section 4 names. Set its `id` to the new name. Then rewrite every reference to it in the whole
 tree, as for two landed items in section 4. An old id is never given to another item. Where
 the project accepts items by a trailer naming the id, accept each renamed item again in the
 change that renames it.
@@ -105,15 +104,18 @@ decides the steps. In each case a line copied from a past log keeps the old name
 shows what the log said. Change only a link's target in it, so that the link still opens.
 Tell the user which line you left.
 
+**The tool of the rename.** Before you rename, look in your list of skills for one that moves or
+renames documents. Where there is one, load it and rename with its mover. Where there is none,
+use `git mv`. It also works where the file system ignores case, as a plain write to the new name
+does not.
+
 **One item is on the main branch, the other is not yet.**
 
 1. **The item already on the main branch keeps its number.** The other one renumbers — yours,
    if your branch is the one not yet landed.
 2. Bring your branch up to date with the main branch, then take the number again as in
    section 2.
-3. Rename the file with the mover of a module that moves documents, when one is installed,
-   else with `git mv`. `git mv` also works where the file system ignores case, as a plain
-   write to the new name does not. Then set its `id` to the new name.
+3. Rename the file with that tool. Then set its `id` to the new name.
 4. Rewrite the references **made on your own branch**, and only those. The command
    `{ git diff -z --name-only "$(git merge-base <main branch> HEAD)"; git ls-files -z --others --exclude-standard; } | xargs -0 -r git grep -n -i --untracked '<prefix>-<old number>' --`
    finds both the full name and the bare form, in every file your branch touched. Those files
@@ -129,8 +131,7 @@ items. The one that landed second gives way, and a reference anywhere in the tre
    The item with the later line landed second. It renumbers; the other keeps its number.
 2. Take the number again as in section 2: one more than the highest the scan's line names,
    history included.
-3. Rename the file with the mover of a module that moves documents, when one is installed,
-   else with `git mv`. Set its `id` to the new name.
+3. Rename the file with that tool. Then set its `id` to the new name.
 4. Rewrite the references in the **whole tree**, not only in the files of your branch. The
    command is:
    `git grep -n -i --untracked '<prefix>-<old number>' --`
