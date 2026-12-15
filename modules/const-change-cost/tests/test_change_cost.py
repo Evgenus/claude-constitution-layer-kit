@@ -1015,6 +1015,15 @@ FAKE_NPM = fake_npm_of("20.0.48")
     " J5.3, J5.4 and J6.1 to J6.6, J6.16",
 )
 def test_finding_ccusage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ccusage found in the data folder alone. It is installed there by `npm ci --ignore-scripts` from
+    the lockfile of `ccusage/` once when the lockfile copy differs, `node_modules` is gone or another
+    version stands. It is not installed when all is as pinned (a fake npm logs its calls). A ccusage
+    under the plugin root is not used. A run with no `CLAUDE_PLUGIN_DATA` finds the folder a hook
+    recorded. A second process holding the install lock gives J5.4 after the wait, with no npm call
+    and, though ccusage is already installed, no count. A lock let go after that process installed the
+    pinned version runs no npm. A fake ccusage finds the lock held while it runs. J5.3 and J6.1 to J6.6
+    and J6.16 are typed by hand. J6.3 is typed in its one form, J6.4 after an install, J6.5 in its two
+    forms and J6.6 with `no answer in 60 s`."""
     fake = tmp_path / "fake-ccusage"
     fake_program(fake, FAKE_REPORT)
     # in the data folder with the plugin's lockfile copy: used, no npm call
@@ -2177,7 +2186,7 @@ def test_commit_log(tmp_path: Path, clone: Clone) -> None:
 
 @item(
     24,
-    "the hooks file: three handlers in exec form, integer timeouts, async on two, no matcher, no other event",
+    "the hooks file: five handlers in exec form, integer timeouts, async on two, no matcher, no other event",
 )
 def test_hooks_file() -> None:
     text = (PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8")
@@ -2202,14 +2211,18 @@ def test_hooks_file() -> None:
         "async": True,
         "timeout": 600,
     }
+    script = "${CLAUDE_PLUGIN_ROOT}/scripts/print-skill-pointer.sh"
+    pointer = {"type": "command", "command": "sh", "args": [script], "timeout": 5}
+    pointer_subagent = pointer | {"args": [script, "--subagent"]}
     assert hooks == {
         "hooks": {
-            "SessionStart": [{"hooks": [start_handler, count_all]}],
+            "SessionStart": [{"hooks": [start_handler, count_all, pointer]}],
             "Stop": [{"hooks": [count_session]}],
+            "SubagentStart": [{"hooks": [pointer_subagent]}],
         }
     }
     handlers = [h for groups in hooks["hooks"].values() for group in groups for h in group["hooks"]]
-    assert len(handlers) == 3 and "matcher" not in text
+    assert len(handlers) == 5 and "matcher" not in text
     for handler in handlers:
         assert type(handler["timeout"]) is int and handler["command"] == "sh"
         assert (PLUGIN / handler["args"][0].replace("${CLAUDE_PLUGIN_ROOT}/", "")).is_file()
@@ -2223,7 +2236,7 @@ SKILL_ADVISORY = "Advisory: it shapes what is shared and when; no gate holds it,
 
 @item(
     26,
-    "the always-on texts, shipped and read as written: the skill's description at 620 characters, opening"
+    "the always-on texts, shipped and read as written: the skill's description at 685 characters, opening"
     " with its order and closing with its advisory line, J1's fixed text at 245 characters",
 )
 def test_always_on_texts() -> None:
@@ -2234,8 +2247,11 @@ def test_always_on_texts() -> None:
     assert sorted(front) == ["description", "name"], "no when_to_use and no other key"
     assert front["name"] == "share-costs"
     description = front["description"]
-    assert len(description) == 620
-    assert description.startswith(SKILL_ORDER + "a pull request is opened or merged in a clone where ")
+    assert len(description) == 685
+    assert description.startswith(
+        SKILL_ORDER + "a pull request is opened or merged, or a work branch is merged into the main branch"
+        " with git merge, in a clone where "
+    )
     assert " — every time, whether or not the cost seems wanted. It shares what each commit cost: " in (
         description
     )
@@ -2259,11 +2275,11 @@ def test_always_on_texts() -> None:
     # the line for a key set otherwise, the keys' names apart from the files' paths
     commands = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_MERGE}.command", "")]
     assert len(messages.j1_wrong_line(commands, "")) == 373
+    events = [(f"{HOOK_COMMIT}.event", ""), (f"{HOOK_MERGE}.event", "")]
+    assert len(messages.j1_wrong_line(commands + events, "")) == 460
     one_hook = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_COMMIT}.event", "")]
     assert len(messages.j1_wrong_line(one_hook, "")) == 372
     assert len(messages.j1_start_line([HOOK_MERGE], "")) + len(messages.j1_wrong_line(one_hook, "")) == 645
-    # No pointer line and no subagent handler: the skill is named by J1 alone.
-    assert "SubagentStart" not in (PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8")
     assert "share-costs" in J1_TAIL and fixed.count("share-costs") == 1
 
 
@@ -2591,6 +2607,41 @@ def test_moved_transcript(tmp_path: Path, installed: Path) -> None:
             assert held.wait(timeout=60) == 0
         finally:
             held.kill()
+
+
+# The pointer to the module's skill, typed by hand: printed at session start and as the context a
+# subagent starts with.
+POINTER = (
+    "const-change-cost (advisory): before a pull request is opened or merged, or a work branch is merged into"
+    " the main branch with git merge, load the skill const-change-cost:share-costs."
+)
+
+
+@item(
+    37,
+    "the skill pointer: the line as typed, its SubagentStart form, its size stated, its moment the skill's",
+)
+def test_skill_pointer_printed() -> None:
+    """The pointer line: exit 0, the line as typed here and a line break, nothing on stderr; with
+    --subagent one JSON object whose hookSpecificOutput is exactly the SubagentStart event name and the
+    line. The line's size is the one the module document and the install note state. The skill it names
+    is a folder under skills/, and its moment stands word for word in the skill's description."""
+    script = str(SCRIPTS / "print-skill-pointer.sh")
+    plain = subprocess.run([H.sh, script], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert (plain.returncode, plain.stdout, plain.stderr) == (0, POINTER + "\n", "")
+    sub = subprocess.run(
+        [H.sh, script, "--subagent"], capture_output=True, text=True, encoding="utf-8", check=False
+    )
+    assert (sub.returncode, sub.stderr, sub.stdout.count("\n")) == (0, "", 1)
+    expected = {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": POINTER}}
+    assert json.loads(sub.stdout) == expected
+    document = (PLUGIN.parent / "MODULE.md").read_text(encoding="utf-8")
+    assert f"The pointer line, {len(POINTER)} characters," in document and f"`{POINTER}`" in document
+    assert f"{len(POINTER)} characters each time" in (PLUGIN / "INSTALL.md").read_text(encoding="utf-8")
+    named = re.search(r"before (.*), load the skill const-change-cost:([a-z0-9-]+)\.$", POINTER)
+    assert named is not None and (PLUGIN / "skills" / named.group(2) / "SKILL.md").is_file()
+    description = yaml.safe_load(SKILL_FILE.read_text(encoding="utf-8").split("---\n", 2)[1])["description"]
+    assert f"before {named.group(1)}, in a clone" in description
 
 
 # ------------------------------------------------------------------ T15 to T18: the report and its exports
@@ -2965,6 +3016,14 @@ def block_of_the_rig(shas: Mapping[str, str], upto: str | None = None) -> list[s
     " it; a gh answer with no number is J15.3; a failing gh is J6.13; no block names a session or a path",
 )
 def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--pr`: with no `gh`, the block J14 alone on standard output and J15.2 on standard error, as
+    J15.3 and J15.4 are. For each reason, with a logged path and with none, the block holds it and no
+    part of a session id or a path. With a fake `gh`, the block written between its markers and J15.1,
+    a second run replacing it and keeping the rest. The pull request is that of the range's head,
+    whether or not that branch is checked out. A `gh` that finds none is J15.4, and one that fails is
+    J15.3 with its first line. One that answers JSON with no number is J15.3 with the detail `its
+    answer is no pull request with a number`. A failing edit is J6.13. No answer in time is J15.3 for
+    the view and J6.13 for the edit. Both have `no answer in 30 s` typed by hand."""
     clone, shas = report_rig(tmp_path / "rig")
     block = block_of_the_rig(shas)
     head = git_in(
