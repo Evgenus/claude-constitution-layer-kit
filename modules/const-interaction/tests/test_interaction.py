@@ -440,7 +440,8 @@ def test_t6() -> None:
     restore`, `git - restore` and `git -C . help restore` for the default entry `git restore`.
 
     A lone quote mark, a backtick, a `$(`, a last backslash or a heredoc operator in a shell comment
-    does not hide the listed command on the next line, and a command before its comment is one finding.
+    does not hide the listed command on the next line, also in the string of `bash -c` and beside a
+    `${…}` that holds a `#`, a `(` or a `'`. A command before its comment is one finding.
     A heredoc's body stays data. The reading without comments reads no text twice, so a nested or a long
     command does not multiply the work.
     """

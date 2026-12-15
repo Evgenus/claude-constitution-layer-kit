@@ -63,7 +63,7 @@ def split(command: str, lists: ReaderLists) -> list[Subcommand]:
 
 def _add(text: str, found: list[Subcommand], lists: ReaderLists, again: _Uncommented) -> None:
     """The text read without its comments: each command joins those found, unless one found before has
-    the same words, alone or before its first word with a `#`. Every entry that matches the new one
+    the same words, alone or before its first word that opens with a `#`. Every entry that matches the new one
     matches that one too, so leaving it out hides nothing, and `git push -f # why` is mostly one finding."""
     known = {one.words for one in found}
     for one in found:
