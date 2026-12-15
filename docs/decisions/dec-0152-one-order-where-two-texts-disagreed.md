@@ -9,7 +9,7 @@ decider: Eugene Chernyshov
 
 # Where two texts of the modules gave different orders for one act, they now give one
 
-A review of the modules in December 2026 found places where two texts gave different orders for one act. In others a text and the code disagreed. The commits before this record on its branch mend thirteen of them, in six modules.
+A review of the modules in December 2026 found places where two texts gave different orders for one act. In others a text and the code disagreed. The commits of this record's branch mend thirteen of them, in six modules.
 
 On 2026-12-15 the kit ran 48 headless sessions on six of these places, on Claude Code 2.1.282 with one model. Eight sessions ran for each place, from prepared starting states. Their transcripts are not in this repository. They showed what sessions did with the old texts:
 
@@ -22,9 +22,21 @@ On 2026-12-15 the kit ran 48 headless sessions on six of these places, on Claude
 | answer an unclear request | 8 of 8 put the reading taken before the choice |
 | write a record applied at once | 8 of 8 gave it the right status, `inactive` |
 
-The runs speak of one model and one wording of each message. On the day this record was written, no session had run with the new texts. So nothing shows yet that they change what a session does.
+These runs speak of one model and one wording of each message.
 
-**Why all of them are mended.** In four of the six places no run met a cost that the planned mend would stop. They are the first row of the table and the last three. The decider had ruled on 2026-12-12 that a skill is rewritten only where a run showed a cost. The session put three ways for these four. A was to close them unmended, and B to mend them all the same. C was to close three, and to mend only the rewrite of a copied log line in the fourth. It recommended C. The decider picked B in chat on 2026-12-15, with the word "B". These four pairs are made to agree all the same. The pick differs from the recommendation, and the record keeps the objection. These are rewrites for faults that the runs did not show, or that the mend would not stop. A new sentence can bring a fault of its own.
+On 2026-12-16 the kit ran 52 sessions with the new texts, under the same limits. They began from the same starting states, and from one new state with a pull request. Ten sessions renumbered a document, two ran the range check in mode `dontAsk`, and eight ran for each other act:
+
+| act | what the sessions did |
+|---|---|
+| renumber a document | with the first words of this change 2 of 2 still used `git mv`. The skill then got the rename as an act, and 7 of 8 used the mover. All 10 kept the copied log line and said so |
+| close a task whose change owes a yes | 8 of 8 held the merge and named the missing yes |
+| close a task whose change owes no yes | 8 of 8 merged and asked nothing before it; all had loaded the skill `share-costs` |
+| end a turn after telling the user of files a program wrote | 8 of 8 left the files where they were; in all 8 the last message no longer named the answer to the user's own question |
+| write a record applied at once | 8 of 8 gave `--status inactive` to the create command |
+| merge with `gh pr merge` | 8 of 8 merge messages hold the cost lines whole |
+| run the range check in mode `dontAsk` | it ran with the two allow rules, and was refused without them |
+
+**Why all of them are mended.** In four of the six places no run with the old texts met a cost that the planned mend would stop. They are the first row of the first table and its last three. The decider had ruled on 2026-12-12 that a skill is rewritten only where a run showed a cost. The session put three ways for these four. A was to close them unmended, and B to mend them all the same. C was to close three, and to mend only the rewrite of a copied log line in the fourth. It recommended C. The decider picked B in chat on 2026-12-15, with the word "B". These four pairs are made to agree all the same. The pick differs from the recommendation, and the record keeps the objection. These are rewrites for faults that those runs did not show, or that the mend would not stop. A new sentence can bring a fault of its own.
 
 Six more choices were put to the decider, one per message, with lettered options and one recommendation each. Sections 1 to 6 give them. Section 7 gives what needed no choice.
 
@@ -39,7 +51,7 @@ The skill of module [`const-catalogs`](../requirements.md#const-catalogs) taught
   - **Pros:** a tool repairs the link paths, lists other places that name the old path, and ends with a scan. The effect report no longer counts the rename.
   - **Cons:** no session has tried it. The search for the old id is still needed. The mover refuses where its link checker, `lychee`, is missing. An adoption of numbers keeps two orders, since its install note still teaches `git mv`.
 
-The session recommended A, since it describes what was seen to work. The decider picked B in chat on 2026-12-15, with the words "B if installed, A otherwise". The session read the second half as `git mv` where no mover is installed, which the words of B held already. The pick differs from the recommendation. The record keeps the objection: no run has used the mover for a renumbering.
+The session recommended A, since it describes what was seen to work. The decider picked B in chat on 2026-12-15, with the words "B if installed, A otherwise". The session read the second half as `git mv` where no mover is installed, which the words of B held already. The pick differs from the recommendation. The record keeps the objection: on the day of the choice no run had used the mover for a renumbering. In the later runs 7 of 8 sessions did, once the skill gave the rename as an act.
 
 With this change an adoption has one order too. The install note names the mover first, and so does the scan's message where it names a tool.
 
@@ -126,7 +138,7 @@ Five more modules run a script from a skill and name no allow rule. The choice w
 
 ## 6. How a session learns to load the skill that shares costs
 
-Module [`const-change-cost`](../requirements.md#const-change-cost) counts a merge made with `git merge` as a moment of its skill `share-costs`. The skill's description named a pull request alone. In the runs, 16 sessions merged by hand. None loaded the skill, and no merge message held a cost line. The runs do not show that the description was the cause.
+Module [`const-change-cost`](../requirements.md#const-change-cost) counts a merge made with `git merge` as a moment of its skill `share-costs`. The skill's description named a pull request alone. In the runs with the old texts, 16 sessions merged by hand. None loaded the skill, and no merge message held a cost line. The runs do not show that the description was the cause.
 
 - **A. The description names that merge.**
   - **Pros:** it is cheap. It reaches a project that has this module and no module that closes tasks.
@@ -140,7 +152,7 @@ Module [`const-change-cost`](../requirements.md#const-change-cost) counts a merg
 
 The session recommended A, and then eight runs to see whether it is enough. The decider picked C in chat on 2026-12-15, with the word "C". The pick differs from the recommendation. The record keeps the objection: every session pays for a line that the new description may make needless.
 
-Each option has one risk. The skill's words on a merge begin "When the person asks you to make the merge, or says yes to it". A session that loads it while closing a task that owes no yes may stop and ask.
+Each option has one risk. The skill's words on a merge begin "When the person asks you to make the merge, or says yes to it". A session that loads it while closing a task that owes no yes may stop and ask. In the later runs none of the eight such sessions did.
 
 <a id="r12"></a>**R12.** The description of `share-costs` names one more moment beside a pull request opened or merged. It is the merge of a work branch into the main branch with `git merge`.
 
@@ -170,7 +182,7 @@ In each of these places an accepted text, the code or a pick above settled the w
 
 <a id="r18"></a>**R18.** With a template, the template's `type` decides. The command takes a `--type` equal to it and refuses any other.
 
-**The paths of the commit at turn end.** The report said "commit what is finished" and gave `git add -A`, which stages everything. So half-done work and trial outputs would go into the same commit, and so would the files of R7. In the runs no session used that command: each that committed named its files.
+**The paths of the commit at turn end.** The report said "commit what is finished" and gave `git add -A`, which stages everything. So half-done work and trial outputs would go into the same commit, and so would the files of R7. In the runs with the old texts no session used that command: each that committed named its files.
 
 <a id="r19"></a>**R19.** The commit that the report teaches at turn end names its paths. Half-done work in it is named so in the message. A commit also takes what is staged already. So the skill `commit-before-edit` first unstages what does not belong in it, with both paths of a rename.
 
