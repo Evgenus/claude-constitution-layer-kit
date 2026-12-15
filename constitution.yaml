@@ -975,13 +975,16 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 30 days of data, error in the change that brings the group under its number). The change that makes the re-set
     # writes its day and its reason in this comment. A change of this entry by another measure, such as a number set from
     # a shortened document, is priced by its stakes like any other change.
+    # 2026-12-15: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest, the guide at 29,373
+    # characters, plus 10 %, rounded up to 1,000. The change of decision dec-0147-install-pages-give-dial-guidance-under-headings
+    # added the comment of the dials example and the pointer of the step "Calibrate", which took the guide over the 29,000 the ceiling stood at.
     - name: install-guide
       paths: *install_guide
-      max: 29000
+      max: 33000
       level: error
       window:
-        from: 2026-10-09
-        to: 2026-11-08
+        from: 2026-11-15
+        to: 2026-12-15
     - name: intent
       paths: *intent
       max: 8000
@@ -1059,14 +1062,17 @@ const-doc-budgets:                    # a character ceiling per group of documen
       window:
         from: 2026-11-09
         to: 2026-11-09
+    # readme, 2026-12-15: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest, the README at
+    # 9,505 characters, plus 10 %, rounded up to 1,000. The change of decision dec-0147-install-pages-give-dial-guidance-under-headings
+    # added the column "Settings" to the module table, which took the README over the 9,000 the ceiling stood at.
     - name: readme
       paths:
         - "/README.md"
-      max: 9000
+      max: 11000
       level: error
       window:
-        from: 2026-10-09
-        to: 2026-11-08
+        from: 2026-11-15
+        to: 2026-12-15
     - name: module-skills   # every file of a module's skills, SKILL.md and the files beside it
       paths:
         - "modules/*/plugin/skills/**/*.md"
@@ -1078,15 +1084,19 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # install-notes, 2026-12-13: re-set by the rule at the key `ceilings` from the 30 days of its window. The longest note,
     # the install note of module const-interaction, stood 9 characters under the old number, and the change that corrects
     # that module's destructive-command gate adds to it.
+    # 2026-12-15: re-set again by that rule, from the 30 days of its window: the longest, the install note of module
+    # const-interaction at 12,539 characters, plus 10 %, rounded up to 1,000. The change of
+    # decision dec-0147-install-pages-give-dial-guidance-under-headings put every install note under headings and gave each a
+    # list of what to set, which took three notes over the 11,000 the ceiling stood at (R6 of that record).
     - name: install-notes
       paths:
         - "modules/*/plugin/INSTALL.md"
         - "/scripts/layered-fixture/plugin/INSTALL.md"   # the install note the fixture gate's failure lines name, the same role
-      max: 11000
+      max: 14000
       level: error
       window:
-        from: 2026-11-13
-        to: 2026-12-13
+        from: 2026-11-15
+        to: 2026-12-15
     # module-readmes, first set 2026-10-09 on the pages' second day, at 8,000; 2026-11-08: re-set by the rule at the key
     # `ceilings` from the 30 days of its window, and moved to error.
     # By decision dec-0118-two-ceilings-follow-the-dials-file, the number, the level and the window of this ceiling are
