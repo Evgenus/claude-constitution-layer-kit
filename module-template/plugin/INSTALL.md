@@ -1,8 +1,10 @@
 # Install — const-<aspect-name>
 
 The headings below stand in every install note, in this order. Delete a heading whose steps the
-module does not need. A step keeps its number and its place under its heading. The anchor line
-above "Settings" stays as it is: `dials` is the one place another page links for the module's dials.
+module does not need. Putting a step under a heading changes neither its number nor its place. A
+step that stands out of this order stays where it is, under the heading of the step before it. The
+anchor line above "Settings" stays as it is: `dials` is the one place another page links for the
+module's dials.
 
 ## Requires
 
@@ -37,20 +39,25 @@ A line that starts `BROKEN: const-<aspect-name> needs the Python package constit
    its line. A dial that cannot stand in an example the gate accepts is a commented line.
 
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
-then the dial that gives it. Keep those two sentences as they are
-written: the module's fixture finds the list by the first. A fixture item of the module holds four
-sets of dial keys equal. They are the keys the gate reads and the rows of section 7 of the module
-document. They are also the keys the examples show and the dials this list names. A key that an
-example shows as a commented line counts. A fixture item also hands to the gate each example that
-the gate can read as it stands. An example with a placeholder in the place of a value the gate reads
-is refused, so the comparison alone holds it. Write one item for each thing a project
-can change. Name every dial of the module in a code span in at least one item.
+then the dial that gives it. Keep the first of those two sentences as it is written: the module's
+fixture finds the list by it. A fixture item of the module holds four sets of dial keys equal. They
+are the keys the gate reads and the rows of section 7 of the module document. They are also the keys
+the examples show and the dials this list names. A key that an example shows as a commented line
+counts. The comparison holds keys alone: a default or a meaning in a comment stays with review. A
+fixture item also hands to the gate each example that holds no placeholder, and the gate accepts it
+as it stands. An example with a placeholder is held by the comparison alone, unless the module hands
+it to the gate too. Write one item for each thing a project can change. Name every dial of the
+module in a code span in at least one item.
 
 - **<What the project wants, as a short imperative>.** Set `<dial>` to <the value or the form>, and
   one clause on what then changes.
 - **<The next one>.** <…>
 
-For a module with no dial, write under this heading one sentence that says so, and nothing else.
+After a change, run the scan of step 4. It refuses a key the module does not know.
+
+That sentence closes the list and is no item of it. Keep it for a module with a scan, and name the
+scan's own step. For a module with no dial, write under this heading one sentence that says so, in
+place of the examples and the list.
 
 ## Adopt on a repository with findings
 

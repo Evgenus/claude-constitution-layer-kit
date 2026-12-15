@@ -3248,7 +3248,7 @@ def test_t47() -> None:
     """One set of dial keys in four places: the keys the gate reads (`KEYS`), the rows of the dials
     table of the module document, the keys the install note's examples show, a commented one included,
     and the dials the list after the examples names in a code span. A dial the gate reads and a page
-    leaves out is red, and so is a key a page keeps that the gate does not read."""
+    leaves out is red, and so is a key the table or an example keeps that the gate does not read."""
     known = set(own_dials.KEYS)
     document = (MODULE_ROOT / "MODULE.md").read_text(encoding="utf-8")
     table = document.split("\n## 7. Dials\n", 1)[1].split("\n## ", 1)[0]

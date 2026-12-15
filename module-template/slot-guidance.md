@@ -112,8 +112,6 @@ The text of the row "install note" of the table of [section 6](MODULE.md#t6) of 
 
 Its steps follow the order of the template's install note. A step the module does not need is deleted, and the steps after it are numbered on. A step the module needs beyond them stands where its subject belongs. A step an accepted record cites keeps its number and its place, and the order yields there ([§10](MODULE.md#t10), the handles). Always-on rules ship via a `SessionStart` hook (see hook row), never via a pointer or a plugin-root `CLAUDE.md` (not loaded). A copy-into-CLAUDE.md fallback may be offered, labeled as manual and version-drifting
 
-The steps stand under level-two headings, in the template's order. The template's install note names them. A heading whose steps the module lacks is deleted. No heading changes a step's number or place, so a step out of that order stays with its neighbours. "Settings" carries the anchor `dials`. Its examples show every dial of the module between them. After them, a fixed sentence opens a list. Each item names a thing a project may want to change and the dial that gives it. Every dial stands there in a code span. A module with no dial says so in one sentence. One fixture item holds four sets of dial keys equal: the gate's, the rows of [§7](MODULE.md#t7), the examples' and the list's. A fixture item hands the gate each example it can read; the template's note has the rest.
-
 <a id="s11"></a>
 ## The rule on references from installed components
 

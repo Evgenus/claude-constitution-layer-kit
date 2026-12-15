@@ -49,7 +49,7 @@ A, by the decider, in chat on 2026-12-15.
 
 <a id="r1"></a>**R1.** A module with dials has one fixture item that holds four sets of dial keys equal. The first two are the keys its gate reads and the rows of the dials table of its module document. The third is the keys that the examples of its install note show under the module's namespace. The fourth is the dials that the list after the examples names. A key that stands in an example as a commented line counts.
 
-<a id="r2"></a>**R2.** A module with dials has a fixture item that hands an example of its install note to the gate. The gate accepts it as it stands. This holds for an example that the gate can read as it stands. Some examples hold a placeholder in angle brackets in the place of a value the gate reads. The gate refuses such an example, and R1 alone holds it. The session narrowed this item while it applied it, and the decider may override it.
+<a id="r2"></a>**R2.** A module with dials has a fixture item that hands an example of its install note to the gate. The gate accepts it as it stands. This is owed for an example that holds no placeholder in angle brackets. An example with a placeholder is held by R1 alone, unless its module hands it to the gate too. The session narrowed this item while it applied it, and the decider may override it.
 
 ## 2. How a reader finds the dials, and how the guidance reads
 
@@ -81,7 +81,7 @@ C, by the decider, in chat on 2026-12-15. It differs from the recommendation. Th
 
 ### Ruling
 
-<a id="r3"></a>**R3.** The steps of an install note stand under level-two headings, in the order of the template's install note. The headings are Requires, Install, Settings, Adopt on a repository with findings, Run and observe, CLAUDE.md line, What it does not check and Uninstall. A heading whose steps a module lacks is deleted. No heading changes a step's number or its place. A step that stands out of the template's order stays with its neighbours, under their heading.
+<a id="r3"></a>**R3.** The steps of an install note stand under level-two headings, in the order of the template's install note. The headings are Requires, Install, Settings, Adopt on a repository with findings, Run and observe, CLAUDE.md line, What it does not check and Uninstall. A heading whose steps a module lacks is deleted. No heading changes a step's number or its place. A step that stands out of the template's order stays where it is, under the heading of the step before it.
 
 <a id="r4"></a>**R4.** The heading "Settings" carries the explicit anchor `dials`. It is the one place that another page links for a module's dials.
 
@@ -124,7 +124,7 @@ A, by the decider, in chat on 2026-12-15.
 
 ## Applied
 
-The branch of this record applies every item. All twelve install notes and the template's note have the shape of R3 to R5. Eleven modules have dials, and each has the fixture item of R1. In module [`const-referencing`](../requirements.md#const-referencing) the comparison stands in an item the module already had, since its own numbers end at 100. Eight of the eleven hand an example to their gate, as R2 asks. The other three show examples with placeholders that their gates refuse.
+The branch of this record applies every item. All twelve install notes and the template's note have the shape of R3 to R5. Eleven modules have dials, and each has the fixture item of R1. In module [`const-referencing`](../requirements.md#const-referencing) the comparison stands in an item the module already had, since its own numbers end at 100. Eight of the eleven hand an example to their gate, as R2 asks. The other three show only examples with placeholders.
 
 The profiles and the install guide carry R7. The README, the install guide and the module-development page carry R8 and R9. The ceiling of R6 is 14,000 characters. Two more ceilings, `readme` and `install-guide`, were set again by the same rule. The dials file calls such a re-set routine, and each entry's comment names the day and the reason. Each module's manifest version is raised by one, since the install note ships in the plugin.
 
@@ -132,7 +132,7 @@ The record was born `active`, while its change was made. It is `inactive` from t
 
 ## Carry list
 
-1. R1, R2, R3, R4, R5 — [the install note row of the template's guidance](../../module-template/slot-guidance.md#s10); [the template's install note](../../module-template/plugin/INSTALL.md), its headings and its section "Settings".
+1. R1, R2, R3, R4, R5 — [the template's install note](../../module-template/plugin/INSTALL.md), its opening note, its headings and its section "Settings".
 2. R6 — [the kit's dials file](../../constitution.yaml), the comment above the entry `install-notes` of `const-doc-budgets.ceilings`.
 3. R7 — [the install guide](../../INSTALL.md#s2), step 4; [the profile for a new project](../../profiles/new-project.yaml); [the profile for an existing repository](../../profiles/existing-repository.yaml).
 4. R8, R9 — [the install guide](../../INSTALL.md#s3), step 2 of "Install one module"; [the module-development page](../guide/developing-a-module.md#s1), step 1, which names the lists a new module joins.

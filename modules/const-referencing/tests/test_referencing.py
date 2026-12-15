@@ -2294,8 +2294,9 @@ def test_install_note_example_is_accepted() -> None:
     The same item holds one set of dial keys in four places: the keys the gate reads (`KEYS`), the rows
     of the dials table of the module document, the keys the install note's examples show, a commented
     one included, and the dials the list after the examples names in a code span. A dial the gate reads
-    and a page leaves out is red, and so is a key a page keeps that the gate does not read. The module's
-    own numbers end at 100, so the comparison stands in this item and takes none of its own."""
+    and a page leaves out is red, and so is a key the table or an example keeps that the gate does not
+    read. The module's own numbers end at 100, so the comparison stands in this item and takes none of
+    its own."""
     note_text = (PLUGIN / "INSTALL.md").read_text()
     block = note_text.split("```yaml\n")[1].split("```")[0]
     dials = yaml.safe_load("\n".join(line[3:] for line in block.splitlines()))
