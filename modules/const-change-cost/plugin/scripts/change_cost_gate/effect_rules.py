@@ -7,7 +7,6 @@ rule is judged by a pattern."""
 
 from __future__ import annotations
 
-import re
 import shlex
 from bisect import bisect_right
 from collections.abc import Sequence
@@ -32,7 +31,6 @@ MERGE_STOPS = ("--abort", "--continue", "--quit")
 COMMIT_STOPS = ("--dry-run",)
 OPENERS = {("gh", "pr", "create"), ("gh", "pr", "merge")}
 MAIN_REFS = ("origin/HEAD", "main", "master")
-TRAILER = re.compile(r"^Change-Cost:[ \t]+\S", re.MULTILINE)
 WHERE_CHARS = 80
 
 
@@ -161,16 +159,17 @@ def _out(args: list[str], root: Path) -> str | None:
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
 
 
-def _carries_trailer(message: str) -> bool:
-    """Whether the last paragraph of a commit message holds a `Change-Cost:` trailer."""
-    paragraphs = re.split(r"\n[ \t]*\n", message.strip())
-    return bool(paragraphs) and TRAILER.search(paragraphs[-1]) is not None
+def _carries_trailer(sha: str, root: Path) -> bool:
+    """Whether git reads a `Change-Cost:` trailer in the message of the commit `sha`. The `-c` keeps the check
+    of a signature, which a set `log.showSignature` has `git log` print first, out of the answer."""
+    form = "--format=%(trailers:key=Change-Cost,valueonly)"
+    return bool((_out(["-c", "log.showSignature=false", "log", "-1", form, sha], root) or "").strip())
 
 
 def merges_that_land_counts(history: History) -> list[Moment]:
     """W3: a moment for each first-parent merge commit of the main branch in the window whose merged side
-    holds a commit with a kept line: applied where its message's last paragraph holds the `Change-Cost:`
-    trailer, missed by B6 where it does not. A merge that lands no counted commit is no moment."""
+    holds a commit with a kept line: applied where git reads a `Change-Cost:` trailer in its message,
+    missed by B6 where it does not. A merge that lands no counted commit is no moment."""
     root = history.root
     common = gitpart.common_or_none(root)
     branch = _main_branch(root)
@@ -190,8 +189,7 @@ def merges_that_land_counts(history: History) -> list[Moment]:
         side = _out(["rev-list", sha, "--not", f"{sha}^1"], root)
         if side is None or not counted.intersection(side.split()):
             continue
-        message = _out(["log", "-1", "--format=%B", sha], root) or ""
-        if _carries_trailer(message):
+        if _carries_trailer(sha, root):
             found.append(Moment("", at, sha[:12], Outcome.APPLIED))
         else:
             found.append(Moment("", at, sha[:12], Outcome.MISSED, Way.B6))

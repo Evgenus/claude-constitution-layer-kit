@@ -46,7 +46,7 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import Finding, Mode
 from constitution_layer_kit.output import Output
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import Edit, Harness, Result, Write, fake_program
+from constitution_layer_kit.testing.harness import Edit, Harness, Result, Write, fake_program, fake_signer
 from constitution_layer_kit.testing.items import EntryFile, Subject, fake_claude, tr_line
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
@@ -3906,14 +3906,17 @@ def land(clone: Clone, name: str, message: str, counted: bool, onto: str = "main
     return git_in(root, "rev-parse", "HEAD", session=None)
 
 
-@item(29, "W3: a merge commit of main that lands a counted commit carries Change-Cost, else missed by B6")
+@item(29, "W3: a merge of main that lands a counted commit is applied if git reads Change-Cost, else missed")
 def test_effect_trailer_on_merge(tmp_path: Path) -> None:
     """Seven merges on main, each of one branch with one commit. Applied: a counted commit and the trailer
     `Change-Cost:` in the last paragraph. Missed: a counted commit and no trailer; one with only
     `Change-Cost-Commit:` trailers; two with the trailer in the first paragraph and a last paragraph
     without, which a test of the first paragraph in the place of the last would count applied. No moment:
     a merge that lands no counted commit, with or without the trailer. A counted commit committed on main
-    itself is no merge. `--since` keeps the merges at or after its day."""
+    itself is no merge. `--since` keeps the merges at or after its day. Four more merges, each in a clone
+    of its own: the trailer with a `# Conflicts:` paragraph after it is applied; one beside a line of
+    prose, one right under the subject, and a signed merge with none under `log.showSignature` are
+    missed, as git reads them."""
     clone = bare_clone(tmp_path)
     root = clone.root
     git_in(root, "checkout", "-q", "-b", "main", session=None)
@@ -3983,6 +3986,26 @@ def test_effect_trailer_on_merge(tmp_path: Path) -> None:
     land(edge, "w", "Work: w", True, date="2026-03-10T01:00:00+05:00")
     early = effect_run(edge, args=["--since", "2026-03-10"], env={"TZ": "UTC"})
     assert rule_line("W3", 0, 0, 0) in early.stdout.splitlines(), early.stdout
+    # the trailer is the one git reads: each message has a clone of its own, since the cases cancel out
+    shapes = (
+        ("conflicts", f"Work: c\n\n{trailer}\n\n# Conflicts:\n#\tf", False, True),  # git skips `#` lines
+        ("prose", f"Work: p\n\nA closing line.\n{trailer}", False, False),  # a line of prose: git reads none
+        ("subject", f"Work: s\n{trailer}", False, False),  # right under the subject: git reads none
+        ("signed", "Work: g", True, False),  # git prints the check of a signature before the formatted line
+    )
+    for name, message, signed, read in shapes:
+        alone = bare_clone(tmp_path / f"alone-{name}")
+        git_in(alone.root, "checkout", "-q", "-b", "main", session=None)
+        git_in(alone.root, "commit", "--allow-empty", "-q", "-m", "base", session=None)
+        if signed:
+            (tmp_path / "signer").mkdir()
+            fake_signer(tmp_path / "signer", alone.root)
+        land(alone, "w", message, True)
+        form = "--format=%(trailers:key=Change-Cost,valueonly)"
+        kept = git_in(alone.root, "-c", "log.showSignature=false", "log", "-1", form)
+        assert bool(kept) == read, (name, kept)
+        expected = rule_line("W3", 1, 0, 0) if read else rule_line("W3", 0, 0, 1, "B6 1")
+        assert expected in effect_lines(alone), name
 
 
 @item(30, "W4: a fake claude listing the plugin enabled is applied, disabled bypassed by B2")
