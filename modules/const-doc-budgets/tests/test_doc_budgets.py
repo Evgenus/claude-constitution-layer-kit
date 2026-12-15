@@ -29,6 +29,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from budgets_gate import dials as own_dials
 from budgets_gate import effect_rules, messages, start
 from budgets_gate.model import Key, characters, longest, rule_of_thumb
 from constitution_layer_kit import messages as shared
@@ -68,6 +69,7 @@ SESSION = Harness(SCRIPTS, "session-start.sh", "session-start.py", start.GATE.na
 NAMESPACE = start.GATE.namespace
 SKILL = PLUGIN_ROOT / "skills" / "set-ceilings" / "SKILL.md"
 MANIFEST = PLUGIN_ROOT / ".claude-plugin" / "plugin.json"
+INSTALL = PLUGIN_ROOT / "INSTALL.md"
 HOOKS = PLUGIN_ROOT / "hooks" / "hooks.json"
 
 NOTES: dict[str, object] = {  # the fixtures' one ceiling: 100 characters over docs/notes, 31 days of data
@@ -1401,6 +1403,72 @@ def test_t21() -> None:
     assert shape, "SessionStart without matcher, PostToolUse on Write|Edit, exec form, timeouts"
     assert listing <= 1536, f"the skill's listing text is {listing} characters, within 1,536"
     assert manifest["name"] == NAMESPACE, f"the manifest names {manifest['name']}"
+
+
+SETTINGS_MARK = '<a id="dials"></a>\n## Settings\n'
+LIST_MARK = "A change of the module's behaviour is a change of one dial."
+
+
+def install_settings() -> tuple[set[str], str]:
+    """The section "Settings" of the install note: the dial keys that its `yaml` examples show under the
+    module's namespace, a commented key included, and the list that follows the sentence opening it."""
+    text = INSTALL.read_text(encoding="utf-8")
+    section = text.split(SETTINGS_MARK, 1)[1].split("\n## ", 1)[0]
+    shown: set[str] = set()
+    for block in re.findall(r"```yaml\n(.*?)```", section, re.DOTALL):
+        inside = None
+        for line in block.splitlines():
+            stripped = line.lstrip(" ")
+            indent = len(line) - len(stripped)
+            if stripped.split("#")[0].rstrip() == f"{NAMESPACE}:":
+                inside = indent
+            elif inside is not None and stripped and indent <= inside:
+                inside = None
+            elif inside is not None and indent == inside + 2:
+                shown.update(re.findall(r"^(?:# )?([a-z_]+):", stripped))
+    items: list[str] = []
+    for line in section.split(LIST_MARK, 1)[1].splitlines():
+        if line.startswith(("- ", "  ")):
+            items.append(line)
+        elif items and line.strip():
+            break  # the sentence that closes the list is no item of it
+    return shown, "\n".join(items)
+
+
+@item(29, "the gate's dial keys, the dials table and the install note's settings agree")
+def test_t29() -> None:
+    """One set of dial keys in four places: the keys the gate reads (`KEYS`), the rows of the dials
+    table of the module document, the keys the install note's examples show, a commented one included,
+    and the dials the list after the examples names in a code span. A dial the gate reads and a page
+    leaves out is red, and so is a key the table or an example keeps that the gate does not read."""
+    known = set(own_dials.KEYS)
+    document = (MODULE_ROOT / "MODULE.md").read_text(encoding="utf-8")
+    table = document.split("\n## 7. Dials\n", 1)[1].split("\n## ", 1)[0]
+    rows = set(re.findall(r"^\| `([a-z_]+)` \|", table, re.MULTILINE))
+    shown, listing = install_settings()
+    listed = {key for key in known | rows | shown if f"`{key}`" in listing}
+
+    def differs(found: set[str]) -> str:
+        return f"missing {sorted(known - found)}, unknown {sorted(found - known)}"
+
+    assert rows == known, f"the dials table of MODULE.md: {differs(rows)}"
+    assert shown == known, f"the examples of the install note: {differs(shown)}"
+    assert listed == known, f"the list after the examples of the install note: {differs(listed)}"
+
+
+@item(30, "the install note's calibration example is accepted by the gate as it stands")
+def test_t30() -> None:
+    """The `yaml` example of the install note, loaded and handed to the gate as the module's dials, is
+    no configuration failure: a scan over a repository whose documents are all under their ceilings is
+    green, and the hook passes a write of a document no ceiling holds."""
+    text = INSTALL.read_text(encoding="utf-8")
+    example = yaml.safe_load(text.split("```yaml\n", 1)[1].split("```", 1)[0])
+    assert set(example) == {NAMESPACE}, f"the example's top keys: {sorted(example)}"
+    root = prepared(example, files={"docs/notes/ok.md": doc(40)})
+    scanned = scan(root)
+    assert scanned.code == 0, f"scan exit {scanned.code}: {scanned.stderr or scanned.stdout}"
+    hook, _ = gate_on(Write("docs/notes/ok.md", doc(40)), dials_patch=example)
+    assert hook.code == 0, f"hook exit {hook.code}: {hook.stderr or hook.stdout}"
 
 
 # ---------------------------------------------------------------- the effect report (items 25 to 28)

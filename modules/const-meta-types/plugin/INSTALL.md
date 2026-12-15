@@ -1,6 +1,8 @@
 # Install — const-meta-types
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing one is reported on the
 first `Write` or `Edit` of any file, with the fix on the first line; nothing is silently skipped.
 
@@ -12,6 +14,8 @@ python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer
 A line that starts `BROKEN: const-meta-types needs the Python package constitution-layer-kit`,
 `BROKEN: const-meta-types needs constitution-layer-kit` or
 `BROKEN: const-meta-types was written for constitution-layer-kit` points here.
+
+## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). It brings four parts.
@@ -29,6 +33,10 @@ A line that starts `BROKEN: const-meta-types needs the Python package constituti
      repository and policy, remembered in the memo of step 5. With no log location, or an event that
      names no session, there is no memo entry and nothing is pointed.
    - The skill `choose-meta-type`, which helps to pick the type of a document.
+
+<a id="dials"></a>
+## Settings
+
 2. Optional calibration in the project's `constitution.yaml`; defaults apply otherwise.
    The module works with zero configuration (with no `constitution.yaml`, or no
    `root_policy` in one that names `module_prefix`, nothing is claimed and nothing is checked):
@@ -37,9 +45,24 @@ A line that starts `BROKEN: const-meta-types needs the Python package constituti
      severity: block      # block (default) | warn — warn reports the finding and lets the write through
      # log_dir: .gate-logs   # optional, and the directory must be git-ignored; see step 5
    ```
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Let a write through while old documents are fixed.** Set `severity` to `warn` (step 3).
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
+
+After a change, run the scan of step 4. It refuses a key the module does not know and names the
+keys it reads.
+
+## Adopt on a repository with findings
+
 3. Adoption: on a repository with documents written before the module, set `severity: warn`. The
    gate then reports each finding and lets the write through, while the old documents are fixed;
    `block` is the default.
+
+## Run and observe
+
 4. Backstop for writes the hook cannot see (shell edits, other tools, other people). Run the
    scan on demand and in CI and before a merge, from anywhere in the repository:
    ```bash
@@ -68,8 +91,13 @@ A line that starts `BROKEN: const-meta-types needs the Python package constituti
 7. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`),
    `python3 -m pytest <kit clone>/modules/const-meta-types/tests -p no:cacheprovider` — all green.
+
+## CLAUDE.md line
+
 8. CLAUDE.md line: none. The session-start hook already names the skill in every session and
    every subagent, so no line in the project's `CLAUDE.md` is needed.
+
+## What it does not check
 
 What this module does not check: a Markdown file written by a shell command, a script or
 another person is seen only by the scan. A file outside every territory that declares no policy
@@ -77,6 +105,8 @@ is left alone. The module does not check whether a document's type is the right 
 which the skill helps with. Nor does it check whether a `policy:` declaration in an envelope is
 still needed. It does not check an id reused in the past either, since only the present files are
 compared.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-meta-types:` namespace from
 `constitution.yaml` if present.

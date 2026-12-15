@@ -59,6 +59,7 @@ from constitution_layer_kit.testing.items import (
     tr_line,
 )
 from referencing_gate import anchors, links, lint, lychee, masking, mentions, messages, start
+from referencing_gate import dials as gate_dials
 from referencing_gate.closing import Closing, _indexed
 from referencing_gate.closing import where as where_it_stands
 
@@ -2254,11 +2255,48 @@ def test_skill_description_fits() -> None:
     assert not problems, "; ".join(problems)
 
 
+SETTINGS_MARK = '<a id="dials"></a>\n## Settings\n'
+LIST_MARK = "A change of the module's behaviour is a change of one dial."
+
+
+def install_settings() -> tuple[set[str], str]:
+    """The section "Settings" of the install note: the dial keys that its `yaml` examples show under the
+    module's namespace, a commented key included, and the list that follows the sentence opening it."""
+    text = (PLUGIN / "INSTALL.md").read_text(encoding="utf-8")
+    section = text.split(SETTINGS_MARK, 1)[1].split("\n## ", 1)[0]
+    shown: set[str] = set()
+    for block in re.findall(r"```yaml\n(.*?)```", section, re.DOTALL):
+        inside = None
+        for line in block.splitlines():
+            stripped = line.lstrip(" ")
+            indent = len(line) - len(stripped)
+            if stripped.split("#")[0].rstrip() == f"{NAMESPACE}:":
+                inside = indent
+            elif inside is not None and stripped and indent <= inside:
+                inside = None
+            elif inside is not None and indent == inside + 2:
+                shown.update(re.findall(r"^(?:# )?([a-z_]+):", stripped))
+    items: list[str] = []
+    for line in section.split(LIST_MARK, 1)[1].splitlines():
+        if line.startswith(("- ", "  ")):
+            items.append(line)
+        elif items and line.strip():
+            break  # the sentence that closes the list is no item of it
+    return shown, "\n".join(items)
+
+
 @item(73, "the install note's calibration example is accepted by the gate as it stands")
 def test_install_note_example_is_accepted() -> None:
     """The calibration block of the install note, handed to the gate as it stands: it parses, and its
     lane fires on the form it declares. That double quotes make a backslash escape a control
-    character is item 6's, run through the gate."""
+    character is item 6's, run through the gate.
+
+    The same item holds one set of dial keys in four places: the keys the gate reads (`KEYS`), the rows
+    of the dials table of the module document, the keys the install note's examples show, a commented
+    one included, and the dials the list after the examples names in a code span. A dial the gate reads
+    and a page leaves out is red, and so is a key the table or an example keeps that the gate does not
+    read. The module's own numbers end at 100, so the comparison stands in this item and takes none of
+    its own."""
     note_text = (PLUGIN / "INSTALL.md").read_text()
     block = note_text.split("```yaml\n")[1].split("```")[0]
     dials = yaml.safe_load("\n".join(line[3:] for line in block.splitlines()))
@@ -2267,6 +2305,20 @@ def test_install_note_example_is_accepted() -> None:
     raw = yaml.safe_dump({**Consumer(Path()).dials, **dials}, sort_keys=False)
     result, _ = gate_on(wrote(body("See REQ-7.")), raw_dials=raw)
     expect(result, 2, finding.render(), "stderr")
+
+    known = set(gate_dials.KEYS)
+    document = (PLUGIN.parent / "MODULE.md").read_text(encoding="utf-8")
+    table = document.split("\n## 7. Dials\n", 1)[1].split("\n## ", 1)[0]
+    rows = set(re.findall(r"^\| `([a-z_]+)` \|", table, re.MULTILINE))
+    shown, listing = install_settings()
+    listed = {key for key in known | rows | shown if f"`{key}`" in listing}
+
+    def differs(found: set[str]) -> str:
+        return f"missing {sorted(known - found)}, unknown {sorted(found - known)}"
+
+    assert rows == known, f"the dials table of MODULE.md: {differs(rows)}"
+    assert shown == known, f"the examples of the install note: {differs(shown)}"
+    assert listed == known, f"the list after the examples of the install note: {differs(listed)}"
 
 
 # ------------------------------------------------------------------ found by the first validation

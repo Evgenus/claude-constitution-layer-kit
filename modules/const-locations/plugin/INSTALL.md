@@ -1,6 +1,8 @@
 # Install — const-locations
 
-Requires: git; Python 3.12 or newer as `python3`, with the libraries in `requirements.txt`
+## Requires
+
+The module needs git; Python 3.12 or newer as `python3`, with the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3`, library or git
 is reported by the command with the fix on its first line and nothing is written; nothing is
 silently skipped.
@@ -14,11 +16,17 @@ A line that starts `BROKEN: const-locations needs the Python package constitutio
 `BROKEN: const-locations needs constitution-layer-kit` or
 `BROKEN: const-locations was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). The plugin ships two skills, one command and one hook, and nothing here blocks a
    write. The skill `new-document` has the session create a document through the script; the
    skill `new-kind` carries the procedure for a kind no policy covers yet. The hook is a grant:
    it approves the plugin's own script, as step 3 says, and nothing else.
+
+<a id="dials"></a>
+## Settings
+
 2. Calibration, optional: **zero configuration works** in a repository whose `constitution.yaml`
    names `module_prefix`, a `root_policy` and the policies' territories. Every kind whose
    territory is `<dir>/**`, `<dir>/**/*.md` or `<dir>/*/NAME.md` gets its documents created at
@@ -40,6 +48,19 @@ A line that starts `BROKEN: const-locations needs the Python package constitutio
    exist is refused with exit 1 when the kind being created has no entry of its own. A key of
    this namespace that is none of those above is refused with exit 1, `severity` among them.
    This plugin blocks nothing, so the key has no meaning here.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Give a kind a template of its own.** Add an entry to `templates`: the policy's id and the
+  path of the template.
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
+
+After a change, run the command of step 3 with `--dry-run`. It refuses a key the module does not
+know and writes nothing.
+
+## Run and observe
+
 3. The command, from inside the repository:
    ```bash
    sh <plugin root>/scripts/new-document.sh --kind <policy id> --stem <stem> --title '<title>' [--type <meta-type>] [--segment <segment>] [--id <id>] [--dry-run]
@@ -89,9 +110,14 @@ A line that starts `BROKEN: const-locations needs the Python package constitutio
 7. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`),
    `python3 -m pytest <kit clone>/modules/const-locations/tests -p no:cacheprovider` — all green.
+
+## CLAUDE.md line
+
 8. CLAUDE.md line: none. The skill's description is in the session's skill listing. The
    skill loads on its own when a document is about to be created, and its command needs no
    allow rule (step 3).
+
+## What it does not check
 
 What this module does not check: a document written without the command — a heredoc, a
 `Write`, an editor. The write-time gate of module `const-meta-types` catches such a document when
@@ -101,6 +127,8 @@ territory of two patterns, a negation or a `*` inside a file name. Nor does it d
 folder with no wildcard. The command refuses and names the shapes that work. It does not check or fill the body, edit `constitution.yaml`, or
 allocate a number for a numbered kind. There is no scan, and no `severity: warn` step: the module
 blocks nothing.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-locations:` namespace from
 `constitution.yaml`. Documents keep their homes.

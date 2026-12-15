@@ -31,22 +31,22 @@ flowchart TB
 
 ## The modules
 
-Every gate's error message says what failed, why the rule exists, and the exact fix. A gate is deterministic, and red means fix. A skill shapes judgment and checks nothing. A grant is a hook that lets the module's own command run without a prompt. It judges nothing and blocks nothing. The Module column links each module's own page. That page says in plain language what it gives you, why, how a session behaves with it, how it works and how to get it.
+Every gate's error message says what failed, why the rule exists, and the exact fix. A gate is deterministic, and red means fix. A skill shapes judgment and checks nothing. A grant is a hook that lets the module's own command run without a prompt. It judges nothing and blocks nothing. The Module column links each module's own page. That page says in plain language what it gives you, why, how a session behaves with it, how it works and how to get it. The Settings column links each module's dials: what a project can set, and what to set for a given need.
 
-| No. | Module | What it holds | Gate | Advisory |
-|---|---|---|---|---|
-| 1 | [`const-meta-types`](modules/const-meta-types/README.md) | every document in claimed territory carries the envelope and has exactly one governing policy | at write time and in a scan | choosing a meta-type |
-| 2 | [`const-decision-records`](modules/const-decision-records/README.md) | a decision record carries its type, stakes and decider | at write time and in a scan | pricing and recording a decision |
-| 3 | [`const-catalogs`](modules/const-catalogs/README.md) | a numbered document's file name, id and number agree, and no number repeats | at write time and in a scan | taking a number, renumbering |
-| 4 | [`const-locations`](modules/const-locations/README.md) | a document is born in its canonical home, from its kind's template | none; a grant for its own command | creating documents, introducing a kind |
-| 5 | [`const-referencing`](modules/const-referencing/README.md) | references a machine can follow and a move can repair | at write time and in a scan | citing, anchoring, moving |
-| 6 | [`const-task-close`](modules/const-task-close/README.md) | a change to described code updates its documents or declares no impact | a range check; a dirty tree at turn end | closing a task, committing |
-| 7 | [`const-questions`](modules/const-questions/README.md) | no open question inside a delivered document | at write time and in a scan | when to ask, and the shape of a question |
-| 8 | [`const-interaction`](modules/const-interaction/README.md) | a prompt before a listed destructive command; every list item addressable | a shell hook and a scan | the shape of every reply |
-| 9 | [`const-styling`](modules/const-styling/README.md) | one style guide, a departure declared with its reason | a scan | the style defaults |
-| 10 | [`const-language`](modules/const-language/README.md) | plain prose under a grade ceiling and a sentence limit | after every write and in a scan | writing plain English |
-| 11 | [`const-doc-budgets`](modules/const-doc-budgets/README.md) | a character ceiling per group of documents, set from history | after every write and in a scan | setting a ceiling |
-| 12 | [`const-change-cost`](modules/const-change-cost/README.md) | the tokens a session spent on each commit, counted from its own records and kept in the clone | none | sharing what a change cost |
+| No. | Module | What it holds | Gate | Advisory | Settings |
+|---|---|---|---|---|---|
+| 1 | [`const-meta-types`](modules/const-meta-types/README.md) | every document in claimed territory carries the envelope and has exactly one governing policy | at write time and in a scan | choosing a meta-type | [dials](modules/const-meta-types/plugin/INSTALL.md#dials) |
+| 2 | [`const-decision-records`](modules/const-decision-records/README.md) | a decision record carries its type, stakes and decider | at write time and in a scan | pricing and recording a decision | [dials](modules/const-decision-records/plugin/INSTALL.md#dials) |
+| 3 | [`const-catalogs`](modules/const-catalogs/README.md) | a numbered document's file name, id and number agree, and no number repeats | at write time and in a scan | taking a number, renumbering | [dials](modules/const-catalogs/plugin/INSTALL.md#dials) |
+| 4 | [`const-locations`](modules/const-locations/README.md) | a document is born in its canonical home, from its kind's template | none; a grant for its own command | creating documents, introducing a kind | [dials](modules/const-locations/plugin/INSTALL.md#dials) |
+| 5 | [`const-referencing`](modules/const-referencing/README.md) | references a machine can follow and a move can repair | at write time and in a scan | citing, anchoring, moving | [dials](modules/const-referencing/plugin/INSTALL.md#dials) |
+| 6 | [`const-task-close`](modules/const-task-close/README.md) | a change to described code updates its documents or declares no impact | a range check; a dirty tree at turn end | closing a task, committing | [dials](modules/const-task-close/plugin/INSTALL.md#dials) |
+| 7 | [`const-questions`](modules/const-questions/README.md) | no open question inside a delivered document | at write time and in a scan | when to ask, and the shape of a question | [dials](modules/const-questions/plugin/INSTALL.md#dials) |
+| 8 | [`const-interaction`](modules/const-interaction/README.md) | a prompt before a listed destructive command; every list item addressable | a shell hook and a scan | the shape of every reply | [dials](modules/const-interaction/plugin/INSTALL.md#dials) |
+| 9 | [`const-styling`](modules/const-styling/README.md) | one style guide, a departure declared with its reason | a scan | the style defaults | [dials](modules/const-styling/plugin/INSTALL.md#dials) |
+| 10 | [`const-language`](modules/const-language/README.md) | plain prose under a grade ceiling and a sentence limit | after every write and in a scan | writing plain English | [dials](modules/const-language/plugin/INSTALL.md#dials) |
+| 11 | [`const-doc-budgets`](modules/const-doc-budgets/README.md) | a character ceiling per group of documents, set from history | after every write and in a scan | setting a ceiling | [dials](modules/const-doc-budgets/plugin/INSTALL.md#dials) |
+| 12 | [`const-change-cost`](modules/const-change-cost/README.md) | the tokens a session spent on each commit, counted from its own records and kept in the clone | none | sharing what a change cost | [none](modules/const-change-cost/plugin/INSTALL.md#dials) |
 
 ## What a gate says
 

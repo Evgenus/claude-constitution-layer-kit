@@ -1,6 +1,8 @@
 # Install — const-questions
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3` or library is
 reported on the first `Write` or `Edit` of any file. A missing git is reported on the first one of a
 Markdown file. Each is reported with the fix on the first line. Nothing is silently skipped.
@@ -14,6 +16,8 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
 `BROKEN: const-questions needs constitution-layer-kit` or
 `BROKEN: const-questions was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Two hooks. The shape of a decision message is printed into the session's context at
    every session start. That holds after a resume, a compaction and a clear too. The text is 648
@@ -23,6 +27,10 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
    the write is checked for open-question markers. A finding blocks the write. The skill
    `ask-or-decide` decides whether a choice is the user's, and how to put it. The scan, step 4, checks
    the whole tree for markers.
+
+<a id="dials"></a>
+## Settings
+
 2. Calibration, all optional, in the project's `constitution.yaml`. **Zero configuration works** in a
    repository whose `constitution.yaml` has `module_prefix` and no key of this namespace. There every
    Markdown file git lists is covered. There the markers looked for are `[decide:`, `TODO`, `TBD` and
@@ -48,9 +56,32 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
    and validated by nobody. A key of this namespace that is none of the six above is refused with
    exit 1. A misspelt dial is never a setting ignored in silence. The scan is red where `territories`
    is set and matches no Markdown file git lists.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!drafts/**"`.
+- **Look for other markers.** Set `markers` to the whole list of texts that mark an open question. A
+  list replaces the defaults, and an empty list is refused.
+- **Let a write through while old markers are resolved.** Set `severity` to `warn` (step 3).
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
+- **Give the skill the project's own ask and decide pairs.** Set `boundary_examples` to them. They
+  stand in place of the skill's own pairs. The skill reads this dial, and the gate does not.
+- **Say what a decider wants.** Add an entry to `preferences`: the decider, the topics to ask, the
+  topics to decide and how a pick is taken. The skill reads this dial, and the gate does not.
+
+After a change, run the scan of step 4. It refuses a key the module does not know. Nothing
+validates the shape of `boundary_examples` or `preferences`.
+
+## Adopt on a repository with findings
+
 3. **Adoption** onto a repository whose documents already carry markers: run the scan (step 4),
    and resolve or exempt what it lists. Or set `severity: warn` meanwhile. The finding is then
    reported to the model and the user, and the write proceeds.
+
+## Run and observe
+
 4. **Run the scan in CI and before a merge**, from anywhere in the repository:
    ```bash
    sh <plugin root>/scripts/check-open-questions.sh --scan
@@ -73,15 +104,22 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
    it should be. `--reader` lets a language model judge it, on your own subscription login. It
    blocks nothing and is never red: exit 0 once printed, 1 when it could not run.
 7. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), with `python3 -m pytest <kit clone>/modules/const-questions/tests -p no:cacheprovider` — all green.
+
+## CLAUDE.md line
+
 8. CLAUDE.md line: none. The session-start text carries the shape of a decision message in
    every session. The skill `/const-questions:ask-or-decide` carries the rest. Its description asks
    for it to be loaded before any message that puts a choice to the user. The rest is whether to
    ask at all, the tool or the letter, and the project's preferences. The rest also covers the open slots a
    question comes from, and the named blocker in place of a deferred question.
 
+## What it does not check
+
 This module does not check whether a question should have been asked or decided. It does not check
 the shape of a decision message, or a deferred question written in prose. It does not check a document
 written through the shell or by a script, until the next scan. It does not check markers inside code,
 which are quotations, or a document outside `territories`.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-questions:` namespace from `constitution.yaml`.

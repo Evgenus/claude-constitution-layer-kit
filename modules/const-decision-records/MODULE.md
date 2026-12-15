@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-decision-records`
 
-*Published at manifest version `0.1.4`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.5`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -212,7 +212,7 @@ Exit codes of both modes: `0` green or nothing examined (the count line says whi
 <a id="t10"></a>
 ## 10. Acceptance
 
-Runner: `python3 -m pytest tests` from the module's folder, the run the kit makes through `scripts/check-aspects.py --run --module const-decision-records`; it needs git, Python 3.12 and the declared libraries. The items T1–T28, T30–T33, T35–T49, T70 and S101–S158, S160, S162–S197, S203–S206 carry their tests' numbers.
+Runner: `python3 -m pytest tests` from the module's folder, the run the kit makes through `scripts/check-aspects.py --run --module const-decision-records`; it needs git, Python 3.12 and the declared libraries. The items T1–T28, T30–T33, T35–T49, T70, T71 and S101–S158, S160, S162–S197, S203–S206 carry their tests' numbers.
 
 The runner builds the shared three-policy consumer in a temporary git repository, fresh for every half of every case. It adds a record policy and names it in the dial. It drives the real entry point — POSIX wrapper, stdin, exit code — with real `PreToolUse` events. A red→green case fails when its red half does not exit 2. It fails when red does not teach the expected message — all three lines, compared with what the `messages` function returns. It fails too when red prints any `RED` line but that finding's headline and the count line. And it fails when its green half does not print the whole green line, whose words the case types by hand. A configuration failure requires exit 1 and its `BROKEN` line first on stderr. Record documents are rendered through the YAML dumper, malformed ones typed on purpose.
 
@@ -243,6 +243,7 @@ The runner builds the shared three-policy consumer in a temporary git repository
 | T47 | fixture, red→green | [A14.1](../../docs/requirements.md#a14-1), [A14.2](../../docs/requirements.md#a14-2) | W6: the module's own scan on a throwaway clone at each commit of `main`: green applied, a record with no envelope bypassed by B4. The project is left as it was |
 | T48 | fixture, assertion | [A14.1](../../docs/requirements.md#a14-1), [A14.2](../../docs/requirements.md#a14-2), [A14.3](../../docs/requirements.md#a14-3) | W7, a reader rule: a human turn that answers lettered options with one of their letters is a moment. A long argument, a turn with no letter and a letter after a message with no options are none. A letter not among the options and a second turn are none too. Without `--reader` the moments are counted and not judged. A turn of 300 characters naming B and a lowercase `b, go ahead.` of 12 are answers; turns of 301 and 13 are none. A fake reader that answers APPLIED judges them, given the rule's text |
 | T49 | fixture, assertion | [A3.4](../../docs/requirements.md#a3-4) | the counts follow the shared consumer. With one more Markdown file in every consumer and in its base count, T21, T26 and T28 stay green. T25 and T27 type their count lines whole, and those lines change by hand |
+| T71 | fixture, assertion | none | one set of dial keys stands in four places. The first two are the keys the gate reads and the rows of the table of [§7](#t7). The third is the keys of the install note's examples, a commented one included. The fourth is the dials that the list after the examples names. A dial that a page leaves out is red. So is a key that the table or an example keeps and the gate does not read |
 | S101–S158, S160, S162–S197, S203–S206 | fixture, shared | [A3.4](../../docs/requirements.md#a3-4) | the shared acceptance items of [kit-shared-gate-code §5](../../shared/ITEMS.md#g5), run through this module's entry point. They cover the exit-code split, absence of each tool and of the shared package, invocation and input, and paths and skips. They also cover `warn`, the output log and declared dependencies. They also cover the budget of a git call in a hook (S165) and the skill a red names after the count line (S166) |
 | T50 | kit check | [A3.4](../../docs/requirements.md#a3-4) | `scripts/check-schema-mirror.py` in the kit: the mirror gives the kernel record schema's verdict on the record fields of every case. It is stricter in one place on purpose — a decider of blanks. The check is red when that exemption stops holding, the rule lost or the schema caught up |
 | T51 | live | [A3.4](../../docs/requirements.md#a3-4) | done 2026-09-19, Claude Code 2.1.251: the scan over this repository (consumer zero): every kit decision record green, counts printed |
