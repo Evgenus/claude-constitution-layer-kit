@@ -66,7 +66,7 @@ The advisory rules beside it:
 2. **T-b** (advisory) An active task-record whose scope sees no commits is stalled drift. Commit it back or roll it back, never leave the halfway state as truth. An `inactive` record is kept while something should still reference it, and deleted once nothing should, git history its archive. Whether anything should is judgment.
 3. **T-c** (advisory) Commit a dirty tree before the first edit of any change, and commit again after each coherent change. Never end a turn dirty — git is the rollback layer, the chat's rewind is not. A file outside the change that the user was asked what to do with waits for the answer.
 4. **T-d** (advisory) A no-impact declaration is a judgment written for the reviewer. Name the pair and say why its documents stand, and never declare what an update would have fixed.
-5. **T-e** (advisory) A task's working files are deleted at its close. Git can bring back what a commit holds. It cannot bring back what no commit holds. Where a rule of the project, or of a module it installed, asks for a yes before such a deletion, that yes comes first. The file waits where it is, and the rest of the close goes on. A file kept is kept with a reason.
+5. **T-e** (advisory) A task's working files are deleted at its close. Git can bring back what a commit holds. It cannot bring back what no commit holds. Where a rule of the project, or of a module it installed, asks for a yes before such a deletion, that yes comes first. Such a file is outside the change: it waits where it is for the answer, and the rest of the close goes on. A file kept is kept with a reason.
 
 <a id="t6"></a>
 ## 6. Artifacts (rule-to-artifact mapping)

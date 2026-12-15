@@ -68,7 +68,8 @@ would have fixed. The key is `declaration_key` under `const-task-close` when the
 Scratch scripts, notes that became the record's reasoning, trial outputs: delete them. Git can
 bring back what a commit holds. It cannot bring back what no commit holds. Where a rule of the project,
 or of a module it installed, asks for a yes before such a deletion, ask first.
-Such a file waits where it is for the answer, and the rest of the close goes on.
+Such a file is outside the change: it waits where it is for the answer, and the rest of the close
+goes on.
 A deleted file leaves its links dangling. Find each one and remove it, or redirect it
 to where the content went — the record, the document — in the same change. When a module that
 checks references is installed, its scan lists every link left dangling after the deletion. So
@@ -99,7 +100,7 @@ each decision record the change adds. The project's conventions page says what t
 - **`architecture`:** the review, as the project does it.
 - **`product`, or no record added:** nothing more.
 
-A request to close the task is not that yes. While a yes or a review is missing, do not merge. Leave
+A request to close the task is not that yes. While that yes or a review is missing, do not merge. Leave
 the change on its branch. Say in the reply what is missing, and name the record's `decider`.
 
 In a project's CI on a pull

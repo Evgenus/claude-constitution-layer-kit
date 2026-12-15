@@ -41,13 +41,13 @@ The skill of module [`const-catalogs`](../requirements.md#const-catalogs) taught
 
 The session recommended A, since it describes what was seen to work. The decider picked B in chat on 2026-12-15, with the words "B if installed, A otherwise". The session read the second half as `git mv` where no mover is installed, which the words of B held already. The pick differs from the recommendation. The record keeps the objection: no run has used the mover for a renumbering.
 
-With this change an adoption has one order too: the install note and the scan's message on a file's name now name the mover first.
+With this change an adoption has one order too. The install note names the mover first, and so does the scan's message where it names a tool.
 
 With either option a line copied from a past log needed words of its own, since two sessions had rewritten one.
 
 <a id="r1"></a>**R1.** A numbered document is renamed when it is renumbered, when its catalog takes a wider number, or when it gets its first number. The mover of a module that moves documents makes that rename, where one is installed. Where none is, the session makes it with `git mv`.
 
-<a id="r2"></a>**R2.** At such a rename, a line copied from a past log keeps the old name, since it shows what the log said. That name is a quotation and no reference. A link's target in the line is a reference, and is rewritten so that the link still opens. So the rule of [kernel §1](../constitution/CONVENTIONS.md#k1), by which the references to the item are rewritten, stands as it is. The session tells the user which line it left.
+<a id="r2"></a>**R2.** At a renumbering or a widening, a line copied from a past log keeps the old name, since it shows what the log said. That name is a quotation and no reference. A link's target in the line is a reference, and is rewritten so that the link still opens. So the rule of [kernel §1](../constitution/CONVENTIONS.md#k1), by which the references to the item are rewritten, stands as it is. The session tells the user which line it left.
 
 ## 2. How a new document gets its status
 
@@ -81,7 +81,7 @@ The session recommended A, since B opens both risks for a plain request to close
 
 <a id="r5"></a>**R5.** A request to close the task is not that yes. Where no second person reviews the change, the decider's word to merge it is. The commit that lands the change names the yes.
 
-<a id="r6"></a>**R6.** While a yes or a review is missing, the session does not merge, and the change stays on its branch. The reply says what is missing and names the record's `decider`.
+<a id="r6"></a>**R6.** While that yes or a review is missing, the session does not merge, and the change stays on its branch. The reply says what is missing and names the record's `decider`.
 
 ## 4. Where files wait while the user's answer is open
 
@@ -136,7 +136,7 @@ Module [`const-change-cost`](../requirements.md#const-change-cost) counts a merg
   - **Cons:** it changes a second module, in the section that R4 to R6 rewrite.
 - **C. A, and a pointer line at each start.** A pointer line names a skill and its moment, at each session's and each subagent's start.
   - **Pros:** it is the form the kit's template gives for a skill that sessions were found to skip.
-  - **Cons:** each session start costs 247 characters more, the longer description included. Each subagent's start costs 182. The 16 sessions had a description that did not name their moment.
+  - **Cons:** each session start costs 247 characters more, the longer description included. Each subagent's start costs 182.
 
 The session recommended A, and then eight runs to see whether it is enough. The decider picked C in chat on 2026-12-15, with the word "C". The pick differs from the recommendation. The record keeps the objection: every session pays for a line that the new description may make needless.
 
@@ -152,7 +152,7 @@ In each of these places an accepted text, the code or a pick above settled the w
 
 **A deletion at the close.** The close skill said of working files "delete them. Git remembers." Git does not remember a file that no commit holds. A reply rule of module [`const-interaction`](../requirements.md#const-interaction) asks for a yes before a deletion that is hard to reverse. Its module document already says that a deletion which can be undone needs none.
 
-<a id="r14"></a>**R14.** The close skill deletes the task's working files. Git cannot bring back one that no commit holds. Where a rule of the project, or of a module it installed, asks for a yes before such a deletion, the session asks first. The file waits where it is, and the rest of the close goes on.
+<a id="r14"></a>**R14.** The close skill deletes the task's working files. Git cannot bring back one that no commit holds. Where a rule of the project, or of a module it installed, asks for a yes before such a deletion, the session asks first. Such a file is outside the change: it waits where it is for the answer, and the rest of the close goes on.
 
 **A bare item number in prose.** The catalogs skill allowed `ADR-0007` in prose. The referencing skill asked for a link, with no exception. [Requirement A13.6](../requirements.md#a13-6) allows the bare form, and so does R9 of [dec-0005-reference-forms](dec-0005-reference-forms.md#r9).
 
