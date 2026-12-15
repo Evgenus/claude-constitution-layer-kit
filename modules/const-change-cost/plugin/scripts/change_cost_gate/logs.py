@@ -26,6 +26,7 @@ from .model import (
     LOCK,
     PLUGIN_DATA,
     STARTS,
+    STOP,
     CommitLine,
     Kept,
     ModelTokens,
@@ -205,6 +206,27 @@ def append_line(path: Path, line: Mapping[str, object]) -> None:
         os.write(descriptor, data)
     finally:
         os.close(descriptor)
+
+
+def append_start(folder: Path, line: StartLine) -> None:
+    append_line(
+        folder / STARTS,
+        {
+            "session": line.session,
+            "ms": line.ms,
+            "source": line.source,
+            "transcript_path": line.transcript_path,
+        },
+    )
+
+
+def append_place(folder: Path, session: str, transcript: str) -> None:
+    """Adds a start line, source `stop`, for a transcript whose path no start line of the session holds. A
+    session with no start line gets none: no start is made up. Two passes at once may each add the line; the
+    readers take each path once."""
+    held = {line.transcript_path for line in read_starts(folder)[0] if line.session == session}
+    if held and transcript and transcript not in held:
+        append_start(folder, StartLine(session, int(time.time() * 1000), STOP, transcript))
 
 
 def append_kept(folder: Path, kept: Kept) -> None:

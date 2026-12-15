@@ -22,7 +22,8 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    session's id, its start time, its source and its transcript's path to the start log. At each start
    it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
-   the same after each turn, for its own session only. The skill `share-costs` tells a session how to put the counts into a pull
+   the same after each turn, for its own session only. Where Claude Code has moved that session's
+   transcript, it first logs the new place in the start log. The skill `share-costs` tells a session how to put the counts into a pull
    request and a merge commit. It tells the session to share them only when a person starts it. A person starts
    it by a command, or by asking the session to open a pull request or make a merge. A hook never
    starts it. The pinned ccusage comes with the plugin as a manifest and a lockfile in its folder
@@ -96,7 +97,8 @@ What this module does not check: it blocks nothing and no check holds its number
 a commit made before the setup, or one made by a tool that runs no git hook. Nor does it count one
 made on a forge's page, or one whose session started before the plugin was enabled. It does not count the tokens of a
 compaction, which reach no transcript. It does not count a session whose transcript Claude Code's
-cleanup removed (30 days by default) before the window was counted. A cost is the list price, not a bill.
+cleanup removed (30 days by default) before the window was counted. Nor does it count one whose transcript
+moved, until the session's next start or turn end in this clone logs its new place. A cost is the list price, not a bill.
 
 Uninstall: run `sh "<plugin root>/scripts/setup-commit-log.sh" --remove` first, then remove the plugin.
 The logs and the counts stay in the git common directory; delete the folder `const-change-cost/` there

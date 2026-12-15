@@ -423,7 +423,8 @@ def j11_5_no_transcript(session: str, path: str) -> str:
         )
     return (
         f"no transcript of session {escaped(session)} stands at {escaped(path)}: swept by Claude Code's"
-        " cleanup, or never kept"
+        " cleanup, never kept, or moved: the session's next start or turn end in this clone logs its new"
+        " place"
     )
 
 

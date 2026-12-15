@@ -29,7 +29,7 @@ total, 2 counted commit(s): input 2,000, output 550, cache write 5,000, cache re
 
 **At session start.** One hook appends the session's id, its start time, how it began and where its transcript is to a log in the clone's git folder. It prints the line about the missing or wrong git hooks while there are any, and nothing otherwise. It reads nothing else, and outside a git repository it does nothing. A second hook, in the background, counts every commit whose count is ready.
 
-**At turn end.** A background hook counts the commits of its own session whose window is complete. A window is the part of the session between one commit and the next. It is complete when the session wrote a record after the commit. Each count is one line, written once and never made again.
+**At turn end.** A background hook counts the commits of its own session whose window is complete. A window is the part of the session between one commit and the next. It is complete when the session wrote a record after the commit. Each count is one line, written once and never made again. Claude Code can move a session's transcript, such as when the session enters a worktree. The hook then logs the new place, so the count finds it.
 
 **The setup command.** `setup-commit-log.sh` writes two hooks into the clone's git settings, one on commit and one on merge. Each appends the commit, the time and the session's id to a log. A person runs it, or a session when the person asks. It can check that the hooks stand and remove them from the clone's own settings, and it leaves the logs.
 

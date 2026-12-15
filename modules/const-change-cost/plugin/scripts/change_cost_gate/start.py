@@ -23,7 +23,7 @@ from constitution_layer_kit.output import Output
 
 from . import counting, logs, messages, report, setup
 from . import git as gitpart
-from .model import STARTS
+from .model import StartLine
 
 if TYPE_CHECKING:
     from constitution_layer_kit.effect import Rule
@@ -109,18 +109,17 @@ def make_count_parser() -> CountParser:
     return parser
 
 
-def _hook_session() -> str:
-    """The `session_id` of the hook event on stdin, which equals CLAUDE_CODE_SESSION_ID in Claude Code's own
-    hooks: a caller that runs the hook without the variable still names the session. "" where stdin is a
-    terminal, which a run by hand has, or holds no such event."""
+def _stop_event() -> dict[object, object]:
+    """The hook event on stdin. Its `session_id` equals CLAUDE_CODE_SESSION_ID in Claude Code's own hooks: a
+    caller that runs the hook without the variable still names the session. Empty where stdin is a terminal,
+    which a run by hand has, or holds no JSON object."""
     if sys.stdin is None or sys.stdin.isatty():
-        return ""
+        return {}
     try:
-        loaded: object = json.loads(sys.stdin.read() or "null")
+        loaded: object = json.loads(sys.stdin.read())
     except ValueError:
-        return ""
-    value = loaded.get("session_id") if isinstance(loaded, dict) else None
-    return value if isinstance(value, str) else ""
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
 
 
 def _count(argv: Sequence[str], output: Output) -> int:
@@ -128,11 +127,17 @@ def _count(argv: Sequence[str], output: Output) -> int:
     preflight.check()
     if args.all:
         return counting.run(output, counting.Scope(None), Path.cwd())
-    session = os.environ.get(SESSION_VARIABLE, "") or _hook_session()
+    named = os.environ.get(SESSION_VARIABLE, "")
+    # A hook has CLAUDE_PLUGIN_DATA. A run by hand in a session's shell has the session's variable alone, and
+    # must not wait for a standard input that nobody closes.
+    event = _stop_event() if os.environ.get("CLAUDE_PLUGIN_DATA") or not named else {}
+    told = _optional_text(event, "session_id")
+    session = named or told
     if not session:
         raise ConfigurationFailure(messages.j6_8_no_session())
     output.session = session  # the records of the output log name the session, as rule 12 asks
-    return counting.run(output, counting.Scope(session), Path.cwd())
+    transcript = _optional_text(event, "transcript_path") if told == session else ""
+    return counting.run(output, counting.Scope(session, transcript), Path.cwd())
 
 
 def count_main(argv: Sequence[str]) -> int:
@@ -186,10 +191,7 @@ def _start(argv: Sequence[str], output: Output) -> int:
     named = os.environ.get("CLAUDE_PLUGIN_DATA")
     if named:  # kept for a run by hand, whose shell has no such variable
         logs.record_plugin_data(logs.folder_of(common), named)
-    logs.append_line(
-        logs.folder_of(common) / STARTS,
-        {"session": session, "ms": started, "source": source, "transcript_path": transcript},
-    )
+    logs.append_start(logs.folder_of(common), StartLine(session, started, source, transcript))
     missing, wrong = setup.judge_hooks(directory)
     if missing:
         output.out(messages.j1_start_line(missing, str(SESSION.plugin_root)))
