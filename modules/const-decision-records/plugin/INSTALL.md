@@ -68,14 +68,16 @@ then the dial that gives it.
 - **Let a write through while old records are fixed.** Set `severity` to `warn` (step 4).
   The default is `block`.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 6).
-- **Give the skills the project's own examples.** Add pairs of a routine call and its recorded
-  neighbour to `boundary_examples`. The skills read it, not the gate.
+- **Give the skills the project's own examples.** Set `boundary_examples` to pairs of a routine call
+  and its recorded neighbour. They stand in place of the skill's own pairs. The skills read it, not
+  the gate.
 - **Name who decides at each stakes level.** Set `deciders` per level. The skills read it,
   not the gate. Where a level is empty, the skill asks who decides.
 - **Name the trailer of routine notes.** Set `note_trailer` to the trailer key. The promotion
   skill reads it, not the gate.
 
-After a change, run the scan of step 5. It refuses a key the module does not know.
+After a change, run the scan of step 5. Once the dials file names `root_policy`, it refuses a key
+the module does not know.
 
 ## Adopt on a repository with findings
 

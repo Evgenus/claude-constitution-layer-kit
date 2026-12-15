@@ -110,6 +110,7 @@ After a change, run the scan of step 4. It refuses a key the module does not kno
    happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
    it could not run.
 7. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-catalogs/tests -p no:cacheprovider` — all green.
+
 ## CLAUDE.md line
 
 8. CLAUDE.md line: none. The skill `/const-catalogs:catalog-item` is named at the moments it

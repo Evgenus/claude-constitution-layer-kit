@@ -90,15 +90,16 @@ then the dial that gives it.
 - **Gate another command, or none.** Give `destructive` a list of entries, which replaces the default
   list. An empty list gates nothing.
 - **Read a program the gate does not see through.** Add an entry to `wrappers`, or to `shells` for a
-  shell, with its command words.
+  shell, with its command words. A shell's entry also names its `command_flags`.
 - **Stop reading a default wrapper or shell.** Add an entry to `wrappers` or `shells` with the
   command and `drop: true`.
-- **Check fewer documents.** Set `territories` to the default `"*.md"` and a negated pattern, such as
-  `"!docs/archive/**"`.
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!docs/archive/**"`.
 - **Count another form as a list item's handle.** Set `handles` to the whole list of forms: the
   defaults and yours, each a regular expression in single quotes. A list replaces the defaults.
 - **Print the project's own pairs at session start.** List them in `boundary_examples`.
-- **Name the session-start verbosity.** Set `verbosity` to `triggered`, its one value, which is the default.
+- **Nothing to change yet.** The dial `verbosity` takes one value, `triggered`, which is the
+  default.
 - **Let a command run while old scripts are fixed.** Set `severity` to `warn` (step 4).
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).
 

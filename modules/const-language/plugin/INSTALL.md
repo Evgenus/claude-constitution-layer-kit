@@ -83,20 +83,23 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    misspelt dial is never a setting ignored in silence. A departure
    whose paths match no covered document is reported as a note on every scan until it is removed.
    The scan is red where `territories` is set and matches no Markdown file git lists.
+
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.
 
-- **Check fewer documents.** Set `territories` to the default `"*.md"` and a negated pattern, such as
-  `"!docs/archive/**"`.
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!docs/archive/**"`.
 - **Allow harder prose.** Raise `grade_ceiling`.
 - **Allow longer sentences.** Raise `sentence_words`.
 - **Make one rule a note, or switch it off.** Set its key under `levels` to `warning` or `off`.
-- **Keep a phrase the check reports.** Name it in `exceptions`.
+- **Keep a phrase that the two lists report.** Name it in `exceptions`. It takes a phrase of the
+  forbidden list or of the simpler list, and no other.
 - **Forbid a phrase of the project's own.** Add it to `forbidden`.
 - **Name the plain word for a formal one.** Add the pair to `simpler`, the formal word as the key.
 - **Let one document, or one kind, stand as written.** Add an entry to `departures`: the paths,
   the rules allowed there and the reason.
-- **Let a write through while old documents are fixed.** Set `severity` to `warn` (step 3).
+- **Get a finding as context, not as a block.** Set `severity` to `warn` (step 3). The write is made
+  either way.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
 
 After a change, run the scan of step 4. It refuses a key the module does not know and names the

@@ -85,6 +85,7 @@ A line that starts `BROKEN: const-doc-budgets needs the Python package constitut
    named in `departures` with its reason. Nothing is marked in the document, and no pattern hides
    it from its ceiling. A departure can lift nothing — its paths match no document that a ceiling
    it names holds. Such a departure is a note on every scan until it is removed.
+
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.
 
@@ -95,7 +96,8 @@ then the dial that gives it.
   Level `error` needs 30 days of data in its `window` (step 6).
 - **Let one document stand over its ceiling.** Add an entry to `departures`: the paths, the
   ceilings it lifts and the reason (step 7).
-- **Let a write go on while documents are cut.** Set `severity` to `warn` (step 8).
+- **Get a finding as context, not as a block.** Set `severity` to `warn` (step 8). The write is made
+  either way.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 10).
 
 After a change, run the scan of step 9. It refuses a key the module does not know.

@@ -86,15 +86,15 @@ A line that starts `BROKEN: const-referencing needs the Python package constitut
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.
 
-- **Check fewer documents.** Set `territories` to the default `"*.md"` and a negated pattern, such as
-  `"!vendor/**"`.
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!vendor/**"`.
 - **Check only the documents a policy governs.** Set `governed_only` to `true`. It needs `root_policy`.
 - **Let links go through headings.** Set `heading_anchors` to `allow` (step 4).
 - **Let an id stand bare where it is an everyday word.** Set `bare_ids` to `allow`.
 - **Show a home directory in a document.** Set `local_paths` to `allow`.
 - **Let a write through while old documents are fixed.** Set `severity` to `warn` (step 4).
 - **Hold a form of the project's own to a link.** Add an entry to `lanes`: its pattern, its
-  names, its fix and its home documents.
+  names, its fix and, where it has them, its home documents.
 - **Find ids that scripts and configuration name.** Add an entry to `mentions`. It works in the
   scan only.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).

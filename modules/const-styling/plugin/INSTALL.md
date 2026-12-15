@@ -86,11 +86,11 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.
 
-- **Check fewer documents.** Set `territories` to the default `"*.md"` and a negated pattern, such as
-  `"!docs/archive/**"`.
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!docs/archive/**"`.
   An empty list is refused.
 - **Name the project's style guide.** Add its path to `guides` (step 2). The skill reads it, and
-  the scan is red where no listed file matches.
+  the scan is red where the list matches no file.
 - **Let one kind of document keep a form.** Add an entry to `departures`: the paths, the signature
   keys allowed there and the reason, one line.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 6).

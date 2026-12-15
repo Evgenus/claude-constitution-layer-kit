@@ -56,17 +56,18 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
    and validated by nobody. A key of this namespace that is none of the six above is refused with
    exit 1. A misspelt dial is never a setting ignored in silence. The scan is red where `territories`
    is set and matches no Markdown file git lists.
+
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.
 
-- **Check fewer documents.** Set `territories` to the default `"*.md"` and a negated pattern, such as
-  `"!drafts/**"`.
-- **Look for other markers.** Set `markers` to the texts that mark an open question in the project.
-  An empty list is refused.
+- **Check fewer documents.** Set `territories` to a list: the default `"*.md"` and a negated
+  pattern, such as `"!drafts/**"`.
+- **Look for other markers.** Set `markers` to the whole list of texts that mark an open question. A
+  list replaces the defaults, and an empty list is refused.
 - **Let a write through while old markers are resolved.** Set `severity` to `warn` (step 3).
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
-- **Give the skill the project's own ask and decide pairs.** Add them to `boundary_examples`. The
-  skill reads this dial, and the gate does not.
+- **Give the skill the project's own ask and decide pairs.** Set `boundary_examples` to them. They
+  stand in place of the skill's own pairs. The skill reads this dial, and the gate does not.
 - **Say what a decider wants.** Add an entry to `preferences`: the decider, the topics to ask, the
   topics to decide and how a pick is taken. The skill reads this dial, and the gate does not.
 

@@ -1,7 +1,8 @@
 # Install — const-<aspect-name>
 
 The headings below stand in every install note, in this order. Delete a heading whose steps the
-module does not need. A step keeps its number and its place under its heading.
+module does not need. A step keeps its number and its place under its heading. The anchor line
+above "Settings" stays as it is: `dials` is the one place another page links for the module's dials.
 
 ## Requires
 
@@ -37,7 +38,12 @@ A line that starts `BROKEN: const-<aspect-name> needs the Python package constit
 
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it. Keep those two sentences as they are
-written: the module's fixture finds the list by the first. Write one item for each thing a project
+written: the module's fixture finds the list by the first. A fixture item of the module holds four
+sets of dial keys equal. They are the keys the gate reads and the rows of section 7 of the module
+document. They are also the keys the examples show and the dials this list names. A key that an
+example shows as a commented line counts. A fixture item also hands to the gate each example that
+the gate can read as it stands. An example with a placeholder in the place of a value the gate reads
+is refused, so the comparison alone holds it. Write one item for each thing a project
 can change. Name every dial of the module in a code span in at least one item.
 
 - **<What the project wants, as a short imperative>.** Set `<dial>` to <the value or the form>, and

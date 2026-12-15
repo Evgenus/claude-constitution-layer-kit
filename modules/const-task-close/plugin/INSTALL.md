@@ -135,6 +135,7 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
 9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-task-close/tests -p no:cacheprovider` — all green. The fixtures need
    git 2.45 or newer, since one of them builds a repository in each ref store. On an older git that fixture
    is red and the rest run.
+
 ## CLAUDE.md line
 
 10. CLAUDE.md line: none. The skills `/const-task-close:close-task` and
