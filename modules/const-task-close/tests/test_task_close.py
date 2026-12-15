@@ -1770,7 +1770,7 @@ def test_golden_lines() -> None:
             tree,
         ),
         (
-            "  fix: commit what is finished: git add -A && git commit -m '<what changed and why>' — stash or discard what is not; this is asked once per turn",  # noqa: E501 — a golden line is typed whole
+            "  fix: leave files outside your change that you asked the user what to do with, and say so; stash other files that must not be committed: git stash push -u -m '<why>' -- <paths>; commit the rest, half-done work named so in the message: git add <paths> && git commit -m '<what changed and why>'; this is asked once per turn",  # noqa: E501 — a golden line is typed whole
             tree,
         ),
         ("RED: 1 finding — the working tree examined (1 path(s) dirty)\n" + POINTER_HOOK, tree),

@@ -22,7 +22,7 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
    session). Two hooks print the pointer line, below, at session start and at each subagent's start. The third: at the end of every turn the working tree of the session's repository is
    examined. A dirty tree — any tracked change or untracked file git does not ignore — is
    reported once. Under the default `severity: block` the model receives the finding and the
-   turn continues once, for the commit. Under `warn` the user is shown the finding as a notice
+   turn continues once, to commit or stash. Under `warn` the user is shown the finding as a notice
    and the model sees nothing. The second stop of a turn always lets it end. While a subagent,
    a teammate or a workflow of the session still runs, the report waits, since the tree may hold
    that agent's files. The first turn end with none running reports the tree. The scan, step 5,
@@ -82,10 +82,12 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
 4. **Adoption.** `severity: warn` shows the turn-end finding to the user as a notice and lets the
    turn end, the model seeing nothing. Use it in a session that must not be asked to commit. In a session that
    cannot ask — `claude -p`, `dontAsk`, `--permission-prompts none` — a block costs that one
-   continuation. In such a session the block leaves the tree dirty unless the commit the
-   finding teaches is allowed. That commit is the compound `git add -A && git commit …`, and
-   a rule must match each part on its own. So both `Bash(git add *)` and `Bash(git commit *)`
-   go in `permissions.allow` or `--allowedTools`; or set `severity: warn`. The range check ignores `severity` and always reports.
+   continuation. In such a session the block leaves the tree dirty unless the commands that
+   the finding and its skill teach at turn end are allowed. They are `git stash push …`,
+   `git reset -q -- …` and the compound `git add … && git commit …`, and a rule must match
+   each part on its own. So `Bash(git stash push *)`, `Bash(git reset -q -- *)`,
+   `Bash(git add *)` and `Bash(git commit *)` go in `permissions.allow` or `--allowedTools`; or set `severity: warn`. The `reset` rule lets a
+   session unstage any file. It changes no file in the folder. The range check ignores `severity` and always reports.
 
 ## Run and observe
 

@@ -116,9 +116,9 @@ def _turn_end_red(history: History, event: object) -> HookRun | None:
 
 
 def after_turn_end_red(history: History) -> list[Moment]:
-    """W2: a moment for each red of the turn-end hook. The taught fix is to commit what is finished and stash
-    or discard what is not, so any acts may come between: applied where a `git commit` or `git stash` comes
-    before the next human turn, bypassed by B3 where that turn, or the end of the session, comes with none."""
+    """W2: a moment for each red of the turn-end hook. The taught fix is in T1's fix line, a stash and a
+    commit, so any acts may come between: applied where a `git commit` or `git stash` comes before the next
+    human turn, bypassed by B3 where that turn, or the end of the session, comes with none."""
     found: list[Moment] = []
     for session in history.sessions:
         for index, event in enumerate(session.events):
