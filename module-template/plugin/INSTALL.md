@@ -1,7 +1,7 @@
 # Install — const-<aspect-name>
 
 The headings below stand in every install note, in this order. Delete a heading whose steps the
-module does not need. A step keeps its number under its heading.
+module does not need. A step keeps its number and its place under its heading.
 
 ## Requires
 
@@ -30,12 +30,14 @@ A line that starts `BROKEN: const-<aspect-name> needs the Python package constit
 2. Calibration: add a `const-<aspect-name>:` namespace to the project's `constitution.yaml`.
    Defaults apply otherwise — the module works in a repository whose `constitution.yaml` names
    `module_prefix`. For a module whose defaults examine nothing until a dial is set, this step is
-   "Switch the check on" and names that dial. Show the namespace as one `yaml` block that holds
-   every dial of the module. Each dial has its default and its meaning in a comment on its line.
+   "Switch the check on" and names that dial. Show the namespace in `yaml` examples that hold
+   every dial of the module between them. Each dial has its default and its meaning in a comment on
+   its line. A dial that cannot stand in an example the gate accepts is a commented line.
 
-A change of the module's behaviour is a change of one dial. Each item below names what a project
-may want, then the dial that gives it. Write one item for each thing a project can change, and
-name every dial of the block in at least one item.
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it. Keep those two sentences as they are
+written: the module's fixture finds the list by the first. Write one item for each thing a project
+can change. Name every dial of the module in a code span in at least one item.
 
 - **<What the project wants, as a short imperative>.** Set `<dial>` to <the value or the form>, and
   one clause on what then changes.

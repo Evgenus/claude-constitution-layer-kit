@@ -47,9 +47,9 @@ A, by the decider, in chat on 2026-12-15.
 
 ### Ruling
 
-<a id="r1"></a>**R1.** A module with dials has one fixture item that holds four sets of dial keys equal. The first two are the keys its gate reads and the rows of the dials table of its module document. The third is the keys of its install note's example. The fourth is the dials that the list after the example names. A key that stands in the example as a commented line counts.
+<a id="r1"></a>**R1.** A module with dials has one fixture item that holds four sets of dial keys equal. The first two are the keys its gate reads and the rows of the dials table of its module document. The third is the keys that the examples of its install note show under the module's namespace. The fourth is the dials that the list after the examples names. A key that stands in an example as a commented line counts.
 
-<a id="r2"></a>**R2.** A module with dials has a fixture item that hands the example of its install note to the gate. The gate accepts the example as it stands.
+<a id="r2"></a>**R2.** A module with dials has a fixture item that hands an example of its install note to the gate. The gate accepts it as it stands. This holds for an example with no placeholder. An example that holds a placeholder in angle brackets, which no gate accepts, is held by R1 alone. The session narrowed this item while it applied it, and the decider may override it.
 
 ## 2. How a reader finds the dials, and how the guidance reads
 
@@ -81,11 +81,11 @@ C, by the decider, in chat on 2026-12-15. It differs from the recommendation. Th
 
 ### Ruling
 
-<a id="r3"></a>**R3.** The steps of an install note stand under level-two headings, in the order of the template's install note. The headings are Requires, Install, Settings, Adopt on a repository with findings, Run and observe, CLAUDE.md line, What it does not check and Uninstall. A heading whose steps a module lacks is deleted. No heading changes a step's number or its place.
+<a id="r3"></a>**R3.** The steps of an install note stand under level-two headings, in the order of the template's install note. The headings are Requires, Install, Settings, Adopt on a repository with findings, Run and observe, CLAUDE.md line, What it does not check and Uninstall. A heading whose steps a module lacks is deleted. No heading changes a step's number or its place. A step that stands out of the template's order stays with its neighbours, under their heading.
 
 <a id="r4"></a>**R4.** The heading "Settings" carries the explicit anchor `dials`. It is the one place that another page links for a module's dials.
 
-<a id="r5"></a>**R5.** Under that heading, the calibration step shows one `yaml` block that holds every dial of the module. After the block, a list names each thing a project may want to change and the dial that gives it. Every dial of the block stands in a code span in at least one item. A module with no dial says so in one sentence under the heading.
+<a id="r5"></a>**R5.** Under that heading, the `yaml` examples of the steps show every dial of the module between them. After them, one fixed sentence opens a list: "A change of the module's behaviour is a change of one dial." Each item of the list names a thing a project may want to change and the dial that gives it. Every dial of the module stands in a code span in at least one item. A module with no dial says so in one sentence under the heading.
 
 <a id="r6"></a>**R6.** Once every note has the shape of R3 to R5, the ceiling `install-notes` of the kit's dials file is set again. The rule at its key `ceilings` gives the number.
 

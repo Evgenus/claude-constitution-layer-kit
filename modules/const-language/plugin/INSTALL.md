@@ -82,8 +82,8 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    misspelt dial is never a setting ignored in silence. A departure
    whose paths match no covered document is reported as a note on every scan until it is removed.
    The scan is red where `territories` is set and matches no Markdown file git lists.
-A change of the module's behaviour is a change of one dial of the block above. Each item names
-what a project may want, then the dial that gives it.
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
 
 - **Check fewer documents.** Add a negated pattern to `territories`, such as `"!docs/archive/**"`.
 - **Allow harder prose.** Raise `grade_ceiling`.
