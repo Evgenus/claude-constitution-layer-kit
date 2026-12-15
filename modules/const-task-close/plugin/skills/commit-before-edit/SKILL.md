@@ -37,7 +37,7 @@ yours, so commit your own work all the same. Whether a commit is coherent, and w
    ```
 2. **After each coherent change.** One commit per thing that is done: a fix, a section, a fixture.
    The message says what changed and why, in the project's own conventions.
-3. **At the end of a turn.** Never leave a dirty tree, save files that wait for the user's answer.
+3. **At the end of a turn.** Never leave a dirty tree, except for files that wait for the user's answer.
    A change that is done is committed. A change
    that is half-done is committed as work in progress, its message saying so — or stashed, and the
    reply says so. A change that waits for a human yes is committed too, on its own branch. The

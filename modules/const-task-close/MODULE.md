@@ -191,7 +191,7 @@ The range check and the tree check are deterministic; the fixtures are their pai
 
 | # | artifact | kind |
 |---|---|---|
-| E1 | `Stop` hook + `check-task-close` (hook mode): T1 | `gate`, severity dial `severity` — deterministic; under `block` red means commit, save files that wait for the user's answer, and the turn continues once. A dirty tree at a turn's first stop is green, with the held line, while an agent of the session still runs |
+| E1 | `Stop` hook + `check-task-close` (hook mode): T1 | `gate`, severity dial `severity` — deterministic; under `block` red means commit or stash, except for files that wait for the user's answer, and the turn continues once. A dirty tree at a turn's first stop is green, with the held line, while an agent of the session still runs |
 | E2 | `check-task-close --scan`: T2–T4, with notes N2–N3 | `gate`, always exit 2 on a finding, ignores `severity` |
 | E3 | the skill `close-task` | `advisory` |
 | E4 | the skill `commit-before-edit` | `advisory` |
