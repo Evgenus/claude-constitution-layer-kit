@@ -22,10 +22,12 @@ _INLINE = re.compile(
     r"\(\s*(?P<dest><[^<>\n]{0,2000}>|(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.){0,500}\)){0,2000})"
     r"(?:\s+(?:\"[^\"]{0,1000}\"|'[^']{0,1000}'))?\s*\)"
 )
-# A definition ends where its line does, after the path or after one whole title: with other words behind the
-# path the line is prose. A path ends at a space, a tab or a line end alone: a no-break space is part of it.
-# The runs are possessive, so none is tried again shorter, which would end a title at an escaped mark. They
-# are bounded, so a mark that never closes is not searched for to the end of the file.
+# A definition ends after its path, or after one whole title, which may run on over lines but over no blank
+# one. With other words behind the path the line is prose, and a link on it is a link of its own. A path
+# ends at a space, a tab or a line end alone: a no-break space is part of it. In angle brackets it may hold
+# a space, and one that opens with `<` and never closes is no path. The runs are possessive, so none is
+# tried again shorter, which would end a title at an escaped mark. They are bounded, so a mark that never
+# closes is not searched for to the end of the file.
 _TITLE = "|".join(
     rf"{opens}(?:\\.|(?!\n[ \t\r]*\n)[^{inside}]){{0,1000}}+{closes}"
     for opens, inside, closes in (('"', '"', '"'), ("'", "'", "'"), (r"\(", "()", r"\)"))

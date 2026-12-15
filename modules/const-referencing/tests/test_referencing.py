@@ -4335,6 +4335,9 @@ PROSE = {
     "a title whose closing quote is escaped": r'b.md "T\"',
     "a title over a blank line": 'b.md "T\n\nU"',
     "a title over a blank line, with Windows line ends": 'b.md "T\r\n\r\nU"\r',
+    "a title over a line of blanks": 'b.md "T\n \t\nU"',
+    "a title right after angle brackets": '<b.md>"T"',
+    "an angle bracket inside angle brackets": "<b<c.md>",
     "a title over its bound": f'b.md "{"t" * 1001}"',
     "an angle bracket never closed": "<b.md",
     "angle brackets over their bound": f"<{'b' * 2001}>",
@@ -4346,7 +4349,7 @@ PROSE = {
 
 
 def definition_paths(rest: str) -> list[str]:
-    shown = f"# F\n\n[r]: {rest}\n"
+    shown = f"# F\n\n[r]: {rest}"  # no line end: a definition may be the last thing in a file
     found = links.find_links(shown, masking.mask(shown))
     return [link.destination for link in found if link.kind is LinkKind.DEFINITION]
 

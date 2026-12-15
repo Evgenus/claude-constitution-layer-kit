@@ -59,6 +59,6 @@ The commits of this record's branch apply every item, so the record is born `ina
 ## Carry list
 
 1. R1 — [the module's reading of row A5.1](../../modules/const-referencing/MODULE.md#t3); [the reading of links](../../modules/const-referencing/plugin/scripts/referencing_gate/links.py), `_TITLE` and `_DEFINITION`.
-2. R2, R3 — [the reading of links](../../modules/const-referencing/plugin/scripts/referencing_gate/links.py), `_DEFINITION` and the comment above it.
+2. R2, R3 — [the reading of links](../../modules/const-referencing/plugin/scripts/referencing_gate/links.py), `_TITLE`, `_DEFINITION` and the comment above them.
 3. R4 — [the module's limit 5](../../modules/const-referencing/MODULE.md#t9).
 4. R5 — history only: what an update brings, which R1 states for every version from it on.
