@@ -105,8 +105,8 @@ def l9_input() -> str:
 # ---------------------------------------------------------------- refusals
 
 _USAGE = (
-    "--kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--segment <segment>]"
-    " [--id <id>] [--dry-run]"
+    "--kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--status <active or inactive>]"
+    " [--segment <segment>] [--id <id>] [--dry-run]"
 )
 
 

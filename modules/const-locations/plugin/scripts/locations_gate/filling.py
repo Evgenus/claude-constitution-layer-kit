@@ -21,9 +21,9 @@ def _line(key: str, value: str) -> str:
     return yaml.safe_dump({key: value}, allow_unicode=True, width=10_000).rstrip("\n")
 
 
-def from_envelope_alone(doc_id: str, meta_type: MetaType, title: str) -> str:
+def from_envelope_alone(doc_id: str, meta_type: MetaType, title: str, status: Status) -> str:
     block = yaml.safe_dump(
-        {"id": doc_id, "type": meta_type.value, "title": title, "status": Status.ACTIVE.value},
+        {"id": doc_id, "type": meta_type.value, "title": title, "status": status.value},
         sort_keys=False,
         allow_unicode=True,
         width=10_000,
@@ -31,14 +31,16 @@ def from_envelope_alone(doc_id: str, meta_type: MetaType, title: str) -> str:
     return f"---\n{block}---\n\n# {title}\n"
 
 
-def from_template(template: str, path: str, doc_id: str, title: str, given_type: MetaType | None) -> str:
+def from_template(
+    template: str, path: str, doc_id: str, title: str, given_type: MetaType | None, status: Status
+) -> str:
     """The template with its envelope's id, title and status replaced by values; the body verbatim."""
     envelope = parse_envelope(template)
     if envelope.state is not EnvelopeState.OK:
         detail = envelope.detail or envelope.state.value
         raise ConfigurationFailure(messages.l5_template_no_envelope(path, detail))
     _refuse_type(envelope, path, given_type)
-    values = {"id": doc_id, "title": title, "status": Status.ACTIVE.value}
+    values = {"id": doc_id, "title": title, "status": status.value}
     bounds = envelope_bounds(template)
     if bounds is None or bounds.yaml_end is None or bounds.end is None:  # unreachable: read OK above
         raise ConfigurationFailure(messages.l5_template_no_envelope(path, envelope.state.value))

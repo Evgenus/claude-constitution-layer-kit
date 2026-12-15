@@ -16,7 +16,7 @@ from constitution_layer_kit import cli, preflight
 from constitution_layer_kit import messages as shared_messages
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.identity import HOOK_SECONDS, Identity
-from constitution_layer_kit.model import KERNEL_KEYS, MetaType, Mode
+from constitution_layer_kit.model import KERNEL_KEYS, MetaType, Mode, Status
 from constitution_layer_kit.output import Output
 
 from . import granting, messages
@@ -69,6 +69,7 @@ def make_parser() -> Parser:
     parser.add_argument("--stem")
     parser.add_argument("--title")
     parser.add_argument("--type", dest="meta_type", choices=[t.value for t in MetaType])
+    parser.add_argument("--status", choices=[s.value for s in Status], default=Status.ACTIVE.value)
     parser.add_argument("--segment")
     parser.add_argument("--id", dest="doc_id")
     parser.add_argument("--dry-run", action="store_true")
@@ -87,6 +88,7 @@ def _body(argv: Sequence[str], output: Output) -> int:
         stem=args.stem,
         title=args.title,
         meta_type=MetaType(args.meta_type) if args.meta_type else None,
+        status=Status(args.status),
         segment=args.segment,
         doc_id=args.doc_id,
         dry_run=args.dry_run,
