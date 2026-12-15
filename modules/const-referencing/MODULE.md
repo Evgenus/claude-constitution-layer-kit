@@ -62,7 +62,7 @@ A document is moved, a heading is reworded, a record is deleted. Every link that
 
 The advisory rules beside it:
 
-1. **F-a** — advisory. Cite a governed document by its id as link text wherever it has one.
+1. **F-a** — advisory. Cite a governed document by its id as link text wherever it has one. The one exception is item 4 of [§11](#t11).
 2. **F-b** — advisory. Give every citable unit an explicit anchor with a short fixed key, never rely on a heading's generated name, never change a key once cited.
 3. **F-c** — advisory. Cite code by symbol name, file-qualified — a line range only as a pointer that is not meant to last.
 4. **F-d** — advisory. A commit hash belongs in a commit message, a record's body, a dated comparison, a dated statement of evidence or of done work, or chat. It never belongs in a sentence that states how things are. A pull request is cited by its repository-qualified number, `owner/repo#n`, never a bare `#n`.
@@ -293,6 +293,7 @@ The run builds the shared consumer in a temporary git repository, fresh for ever
 1. When module `const-catalogs` is installed, renumbering an item moves its file. That rename may be made by this module's move act, which rewrites the links to the path. The act leaves a link's text as it stands. The new `id` and the rewrite of the old id are the steps of that module's skill.
 2. When module `const-decision-records` is installed, the links to a record about to be deleted are what the scan reports after the deletion.
 3. When module `const-meta-types` is installed, the envelopes R2 and R3 read are well-formed. Alone, an unreadable envelope carries no id, so R2 and R3 do not know it as a document. Its own references are judged like any other document's.
+4. When module `const-catalogs` is installed, an item's bare prefix and number may stand in a document's prose, as [A13.6](../../docs/requirements.md#a13-6) says. A `lanes` entry for the prefix refuses that form.
 
 <a id="t12"></a>
 ## 12. Deferred

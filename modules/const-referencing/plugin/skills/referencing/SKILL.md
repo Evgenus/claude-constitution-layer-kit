@@ -38,7 +38,9 @@ The rest of this page is about them.
 1. A document that opens with a YAML block carrying an `id` is cited by that id as the link's
    text: `[the-id](relative/path.md)`. Or it is cited as `[the-id][label]` with the path in a reference
    definition, which is judged the same. Not a description as the text: the id is what the id
-   repair of section 4 works from, and what a reader can search for.
+   repair of section 4 works from, and what a reader can search for. When a module that
+   numbers documents is installed, an item's prefix and number, `ADR-0007`, may stand in a
+   document's prose. The project's `lanes` can refuse that form.
 2. A file with no id — a script, a configuration file — is cited by its relative path, as a link.
 3. A place inside a document is cited by path and anchor, with the place's own handle as the
    text: `[rule 3](policy.md#r3)`.
