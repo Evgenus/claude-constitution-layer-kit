@@ -87,6 +87,16 @@ When the person asks you to make the merge, or says yes to it:
    `git log -1 --format='%(trailers:only)'`: it must print every trailer, each whole and on its own
    line. If not, amend the merge before any push, with `HEAD^1..HEAD^2` as the report's range.
 
+   A merge made with `gh pr merge` takes the same file, without the subject and the empty line after it:
+
+   ```bash
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/cost-report.sh" --trailer <base>..<branch> >> "<file>" && gh pr merge <number> --merge --subject "<subject>" --body-file "<file>"
+   ```
+
+   This merge stands on the remote alone. Once it has landed, run `git fetch`, and end the `git log` command
+   above with the remote's branch, such as `origin/main`. Do not amend this merge: tell the person which
+   trailer is missing or broken.
+
    A merge on the forge's page has no local hook to see it. For such a merge, give the person the
    lines to paste into the last paragraph of the merge message, beside any trailer there.
 

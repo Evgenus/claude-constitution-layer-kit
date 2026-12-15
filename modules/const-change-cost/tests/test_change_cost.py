@@ -2903,12 +2903,12 @@ def test_trailer(tmp_path: Path) -> None:
     ]
 
 
-def merge_form() -> str:
-    """The command of the one fenced block of the skill that holds `git merge`, as the skill writes it."""
+def merge_form(command: str = "git merge ") -> str:
+    """The command of the one fenced block of the skill that holds `command`, as the skill writes it."""
     text = SKILL_FILE.read_text(encoding="utf-8")
     blocks: list[str] = re.findall(r"^ *```bash\n(.*?)^ *```$", text, re.S | re.M)
-    forms = [block.strip() for block in blocks if "git merge " in block]
-    assert len(forms) == 1, "one fenced block of the skill holds the merge"
+    forms = [block.strip() for block in blocks if command in block]
+    assert len(forms) == 1, f"one fenced block of the skill holds `{command.strip()}`"
     return forms[0]
 
 
@@ -2943,6 +2943,67 @@ def test_merge_form(tmp_path: Path) -> None:
     assert done.returncode == 0, done.stderr
     read = git_in(clone.root, "log", "-1", "--format=%(trailers:only)", session=None)
     assert read.splitlines() == [*others, *trailer_lines(shas)]
+
+
+@item(
+    38,
+    "the skill's form for gh pr merge, run as written with a fake gh: the strategy, the subject and the"
+    " message file as flags, and git reads every trailer of the subject, an empty line and the file",
+)
+def test_gh_merge_form(tmp_path: Path) -> None:
+    """The one fenced block of the skill that holds `gh pr merge`, filled in and run with a fake `gh` that
+    logs its arguments and keeps the body file it is given. The arguments are the number, `--merge`, the
+    subject and the message file, nothing else. The message `gh` makes is the subject, an empty line and
+    that file: git reads from it the one other trailer and every cost line."""
+    clone, shas = report_rig(tmp_path / "rig")
+    branch = git_in(clone.root, "branch", "--show-current", session=None)
+    other = "Reviewed-by: Pat O'Brien <pat@example.invalid>"
+    message = tmp_path / "message"
+    message.write_text(other + "\n", encoding="utf-8")
+    log, body = tmp_path / "gh-arguments", tmp_path / "gh-body"
+    fake = (
+        'printf \'%s\\n\' "$@" > "$GH_LOG"\n'
+        "while [ $# -gt 0 ]; do\n"
+        '  case $1 in --body-file) /bin/cat "$2" > "$GH_BODY"; shift ;; esac\n'
+        "  shift\n"
+        "done\n"
+    )
+    tools = tool_folder(tmp_path / "tools", fake)
+    form = merge_form("gh pr merge ")
+    for name, value in (
+        ("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)),
+        ("<base>..<branch>", f"base..{branch}"),
+        ("<number>", "7"),
+        ("<subject>", "Work: x"),
+        ("<file>", str(message)),
+    ):
+        form = form.replace(name, value)
+    fakes = {"PATH": str(tools), "GH_LOG": str(log), "GH_BODY": str(body)}
+    env = HR.environment({**GIT_ENV, **AUTHOR, **clone.environment(), **fakes})
+    done = subprocess.run(
+        [str(tools / "sh"), "-c", form], cwd=clone.root, env=env, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    assert log.read_text(encoding="utf-8").splitlines() == [
+        "pr",
+        "merge",
+        "7",
+        "--merge",
+        "--subject",
+        "Work: x",
+        "--body-file",
+        str(message),
+    ]
+    sent = "Work: x\n\n" + body.read_text(encoding="utf-8")
+    parsed = subprocess.run(
+        ["git", "interpret-trailers", "--parse"],
+        input=sent,
+        env=HR.environment(GIT_ENV),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert parsed.stdout.splitlines() == [other, *trailer_lines(shas)]
 
 
 FAKE_GH = (
