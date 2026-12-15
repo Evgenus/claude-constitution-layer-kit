@@ -20,7 +20,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). Three hooks and one skill come with it. At every session start, a hook appends the
    session's id, its start time, its source and its transcript's path to the start log. At each start
-   it also prints a line, below, while this clone logs no commit. A second `SessionStart` hook runs in
+   it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
    the same after each turn, for its own session only. The skill `share-costs` tells a session how to put the counts into a pull
    request and a merge commit. It tells the session to share them only when a person starts it. A person starts
@@ -32,15 +32,17 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    the same ccusage.
 2. **Once per clone, a person runs the setup command.** It writes two hooks into the clone's git
    configuration. They are `hook.const-change-cost-commit` on `post-commit` and
-   `hook.const-change-cost-merge` on `post-merge`, which log every commit with the session that made
-   it:
+   `hook.const-change-cost-merge` on `post-merge`, which log each commit git runs them for, with the
+   session that made it:
    ```bash
    sh "<plugin root>/scripts/setup-commit-log.sh"
    ```
    A person runs it, or a session when the person asks: git's configuration changes only at a
-   person's word. While either hook is missing, the start line names it at every session start, and
-   a commit made before the setup is never logged, so never counted. `--check` tells whether both
-   hooks stand and exits 0 either way; `--remove` takes both out and keeps the logs and the counts.
+   person's word. While either hook is missing, or set otherwise than the setup sets it, the start line
+   names it at every session start. A commit made before the setup is never logged, so never counted.
+   `--check` tells whether both hooks stand, and names each
+   key set otherwise with its file. It exits 0 either way. `--remove` takes both out of the clone's own file, and keeps the logs and the counts. It names each
+   other file, or the environment, that still sets one.
 3. **The count** runs by itself, after each turn and at each start. A person can run it:
    ```bash
    sh "<plugin root>/scripts/count-costs.sh" --all
@@ -58,7 +60,8 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    ```
    The range is such as `main..HEAD`. The plain report lists each commit with its tokens and cost and
    names each commit that is not counted, with the reason. `--trailer` prints the lines for the last
-   paragraph of a merge commit's message. `--pr` writes a block into the pull request's description
+   paragraph of a merge commit's message. Every other trailer of that message joins the same paragraph.
+   `--pr` writes a block into the pull request's description
    through `gh`, and prints it where `gh` finds no pull request. `--notes` writes one git note for each
    counted commit under `refs/notes/change-cost`. The module never pushes: share the notes by
    `git push <remote> refs/notes/change-cost`, which publishes every count and cost. Every cost is the
@@ -86,7 +89,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    the kit, at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). They need git
    2.54 or newer, Node, npm and the network once, to install the pinned ccusage into a scratch folder.
 8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by the start line. That
-   line is printed while a hook of the commit log is missing. No session has been found to skip the
+   line is printed while a hook of the commit log is missing or set otherwise. No session has been found to skip the
    skill at a merge.
 
 What this module does not check: it blocks nothing and no check holds its numbers. It does not count

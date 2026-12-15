@@ -129,7 +129,7 @@ def _home_of(request: Request, territory: tuple[str, ...]) -> tuple[str, str, st
     rule = homes.rule_of(territory)
     kind = request.kind
     if rule.kind is HomeClass.SINGLE:
-        raise ConfigurationFailure(messages.l5_single_path(kind, rule.pattern))
+        raise ConfigurationFailure(messages.l5_no_wildcard(kind, rule.pattern))
     if rule.kind is HomeClass.NONE:
         raise ConfigurationFailure(messages.l5_no_home(kind, territory))
     if rule.kind is HomeClass.SEGMENT:

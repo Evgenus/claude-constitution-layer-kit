@@ -19,10 +19,12 @@ safe to run. Its range is the commits of the change, such as `main..HEAD` or `<b
 ## 1. The start line says this clone logs no commit
 
 The start line of this plugin appears at session start while git's configuration lacks one of its two
-hooks of the commit log. Commits made before the hooks stand are never logged, and never counted.
+hooks of the commit log. It also appears where a key of a hook is set otherwise than the setup sets it. Commits made before the
+hooks stand are never logged, and never counted.
 
-1. Tell the person, once, in plain words: this clone logs no commit, so its commits get no count.
-   Tell them that `setup-commit-log.sh` writes the two hooks. Tell them also that git's configuration
+1. Tell the person, once, in plain words: this clone logs no commit, or may leave commits unlogged, so
+   its commits get no count. Tell them that `setup-commit-log.sh` writes the two hooks, and replaces
+   a command the person wrote. Tell them also that git's configuration
    changes only at a person's word: a person runs the script, or a session when the person asks.
 2. Run the setup only when the person asks for it:
 
@@ -31,12 +33,16 @@ hooks of the commit log. Commits made before the hooks stand are never logged, a
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/setup-commit-log.sh" --check
    ```
 
-   The check prints whether both hooks stand. Never write the keys with `git config` by hand.
+   The check prints whether both hooks stand. Where it still names a key after the setup, that key is
+   set in another place, which the line names. Tell the person. Where that place is a file,
+   `git config --file "<file>" --unset-all <key>` takes the key out; run it only at their word. Where
+   it is the environment, the person unsets the variable. Never write a value with `git config` by hand.
 3. When the person says this clone should not log commits, leave it, and do not raise it again in the
    session. When no person watches the session, say it in the final reply; a missing person is not a
    yes.
 
-`setup-commit-log.sh --remove` takes the two hooks out again. The logs and the counts stay.
+`setup-commit-log.sh --remove` takes the two hooks out of the clone's own file, and names each other file,
+or the environment, that still sets one. The logs and the counts stay. Run the command a note names only when the person asks.
 
 ## 2. Before a pull request is opened
 
@@ -66,14 +72,22 @@ When the person asks you to make the merge, or says yes to it:
    They are one `Change-Cost-Commit:` line for each counted commit, then one `Change-Cost:` line with
    the total. Print them even when some commits are not counted: the total line says how many were.
 3. Put the lines in the **last paragraph** of the merge commit's message, where every line is
-   `Key: value`. A merge you make yourself:
+   `Key: value`. Git reads trailers from that paragraph alone, so a trailer paragraph after it hides
+   the cost lines. Every other trailer of the message joins the same paragraph, such as a
+   `Co-Authored-By:` line or a key the project asks for. A merge you make yourself, with a message file:
 
    ```bash
-   git merge --no-ff <branch> -m "<subject>" -m "$(sh "${CLAUDE_PLUGIN_ROOT}/scripts/cost-report.sh" --trailer <base>..<branch>)"
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/cost-report.sh" --trailer <base>..<branch> >> "<file>" && git merge --no-ff --no-log <branch> -F "<file>"
    ```
 
+   `<file>` holds the subject, an empty line and the other trailers. Each line is closed by a line end,
+   the last one too. The merge runs only when the report succeeds. Each try adds its lines to the end,
+   so make `<file>` new for each, outside the repository. After the merge, run
+   `git log -1 --format='%(trailers:only)'`: it must print every trailer, each whole and on its own
+   line. If not, amend the merge before any push, with `HEAD^1..HEAD^2` as the report's range.
+
    A merge on the forge's page has no local hook to see it. For such a merge, give the person the
-   lines to paste into the merge message, as its last paragraph.
+   lines to paste into the last paragraph of the merge message, beside any trailer there.
 
 ## 4. Git notes, only on the person's word
 

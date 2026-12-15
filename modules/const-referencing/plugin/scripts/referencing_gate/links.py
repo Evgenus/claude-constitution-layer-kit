@@ -27,9 +27,15 @@ _DEFINITION = re.compile(
 )
 # [text][label], [label][] and [label] — told from an inline link by what follows the bracket
 _USAGE = re.compile(rf"\[(?!\^)(?P<text>{_TEXT}{{1,1000}})\](?:\[(?P<label>[^\[\]\n]{{0,1000}})\])?(?![\[(])")
+# An `<a href>` runs on to the first `</a>`: its text is what stands between, without the tags inside it. The
+# text holds no other `<a`, so two links on a line stay two. With no such end tag the match stops at the
+# destination's closing quote, and the text stays empty.
 _HREF = re.compile(
-    r"<a\b[^<>]{0,2000}?\bhref\s*=\s*(?P<quote>[\"'])(?P<dest>[^\"'<>\n]{0,2000})(?P=quote)", re.IGNORECASE
+    r"<a\b[^<>]{0,2000}?\bhref\s*=\s*(?P<quote>[\"'])(?P<dest>[^\"'<>\n]{0,2000})(?P=quote)"
+    r"(?:[^<>]{0,2000}+>(?P<text>(?s:(?!<a\b|</a\s*>).){0,1000}+)</a\s*>)?",
+    re.IGNORECASE,
 )
+_TAG = re.compile(r"<[^<>]*>")
 
 
 def find_links(document: str, masked: Masked) -> list[Link]:
@@ -48,15 +54,22 @@ def find_links(document: str, masked: Masked) -> list[Link]:
             at, until = match.span("dest")
             if document[at:until].startswith("<"):
                 at, until = at + 1, until - 1
-            text = match["text"] if kind is not LinkKind.HREF else ""
-            found.append(Link(kind, text, document[at:until], match.start(), match.end(), at, until))
+            end = (
+                until + 1 if kind is LinkKind.HREF else match.end()
+            )  # an href's own end is its closing quote
+            text = _TAG.sub("", match["text"] or "") if kind is LinkKind.HREF else match["text"]
+            found.append(Link(kind, text, document[at:until], match.start(), end, at, until, match.end()))
     defined = {_label(link.text): link.destination for link in found if link.kind is LinkKind.DEFINITION}
     taken = sorted(Span(link.start, link.end) for link in found)
     for match in _USAGE.finditer(masked.blocks) if defined else ():
         destination = defined.get(_label(match["label"] or match["text"]))
         inside = holder(masked.spans, match.start()) or holder(taken, match.start())
         if destination is not None and inside is None:
-            found.append(Link(LinkKind.USAGE, match["text"], destination, match.start(), match.end(), 0, 0))
+            found.append(
+                Link(
+                    LinkKind.USAGE, match["text"], destination, match.start(), match.end(), 0, 0, match.end()
+                )
+            )
     return sorted(found, key=lambda link: link.start)
 
 
@@ -66,10 +79,11 @@ def _label(text: str) -> str:
 
 
 def without_links(masked: Masked, links: list[Link]) -> str:
-    """The masked text with every link blanked whole, so a handle is left only where it is bare."""
+    """The masked text with every link blanked whole, an `<a href>`'s text too, so a handle is left only
+    where it is bare."""
     chars = list(masked.text)
     for link in links:
-        for i in range(link.start, link.end):
+        for i in range(link.start, link.reach):
             if chars[i] != "\n":
                 chars[i] = " "
     return "".join(chars)

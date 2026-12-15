@@ -97,8 +97,8 @@ What this module does not check: a document written without the command — a he
 `Write`, an editor. The write-time gate of module `const-meta-types` catches such a document when
 installed. A document the command writes is no tool event. So that gate judges it in
 its scan or at the document's next edit, never at creation. The module does not derive a home from a
-territory of two patterns, a negation or a `*` inside a file name. The command refuses and
-names the shapes that work. It does not check or fill the body, edit `constitution.yaml`, or
+territory of two patterns, a negation or a `*` inside a file name. Nor does it derive one from a
+folder with no wildcard. The command refuses and names the shapes that work. It does not check or fill the body, edit `constitution.yaml`, or
 allocate a number for a numbered kind. There is no scan, and no `severity: warn` step: the module
 blocks nothing.
 

@@ -207,9 +207,14 @@ GOLDEN: dict[str, str] = {
     "L5.5": "BROKEN: 'const-locations' is not a policy: no document in the root policy's territory carries"
     " that id — fix: name one of: notes-policy, root-policy, shared-policy; for a new kind, create its"
     " policy first — the new-kind procedure",
-    "L5.6": "BROKEN: notes-policy's territory is the single path 'docs/one.md': nothing new is born there —"
-    " fix: that document is created by hand at exactly that path, once; a kind that holds many documents"
-    " claims a directory: <dir>/**",
+    "L5.6": "BROKEN: notes-policy's territory 'docs/one.md' has no wildcard: if it names one document,"
+    " nothing new is born there; if it names a folder, no home follows from this form — fix: one document is"
+    " created by hand at exactly that path, once; a kind that holds many documents writes its folder as"
+    " <dir>/** in constitution.yaml, <dir> being the folder's path from the repository root",
+    "L5.6 folder": "BROKEN: notes-policy's territory 'docs/notes' has no wildcard: if it names one document,"
+    " nothing new is born there; if it names a folder, no home follows from this form — fix: one document is"
+    " created by hand at exactly that path, once; a kind that holds many documents writes its folder as"
+    " <dir>/** in constitution.yaml, <dir> being the folder's path from the repository root",
     "L5.7 two": "BROKEN: no home follows from notes-policy's territory ['docs/notes/**', 'docs/more/**']"
     + NO_HOME,
     "L5.7 negation": "BROKEN: no home follows from notes-policy's territory ['docs/notes/**',"
@@ -515,16 +520,22 @@ def test_free_segment() -> None:
     pass
 
 
-@item(4, "a single path and every fourth-class territory: no home, refused and taught")
+@item(4, "a path with no wildcard and every fourth-class territory: no home, refused and taught")
 def test_no_home() -> None:
-    """A single-path territory is L5.6; two patterns, a negated pattern, a `*` inside a file name, a bare
+    """A territory with no wildcard, a document's path or a bare folder `docs/notes`, is L5.6, which says
+    both and teaches `<dir>/**`; two patterns, a negated pattern, a `*` inside a file name, a bare
     directory `<dir>/` and `./<dir>/**`, whose derived home git does not claim, are each L5.7; so are a
     lone negated pattern, run with no `--stem`, and a segment pattern with a glob in a fixed part; a namespace
     with no `territory` line, and one with an empty list, are each L5.24."""
     broken(
         run(prepared(claim(["docs/one.md"])), *NOTE_ARGS),
-        messages.l5_single_path("notes-policy", "docs/one.md"),
+        messages.l5_no_wildcard("notes-policy", "docs/one.md"),
         "L5.6",
+    )
+    broken(
+        run(prepared(claim(["docs/notes"])), *NOTE_ARGS),
+        messages.l5_no_wildcard("notes-policy", "docs/notes"),
+        "L5.6 folder",
     )
     for territory, handle in (
         (["docs/notes/**", "docs/more/**"], "L5.7 two"),
@@ -1828,7 +1839,7 @@ def test_effect_w1() -> None:
     """Over a hand-made transcript: a shell command that runs the create command is applied; a `Write`
     that creates a Markdown file in the territory of a policy with a derivable home, with no earlier
     read, write or edit of it, is missed by B6. A dry run, a `Write` after a `Read` of the file, a
-    `Write` in a single-path territory, one outside any territory and a file that is no Markdown are no
+    `Write` in a territory with no wildcard, one outside any territory and a file that is no Markdown are no
     moment.
 
     Notes are a directory territory, so the command derives a home there. Applied: the command. Missed

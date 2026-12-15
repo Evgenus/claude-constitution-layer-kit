@@ -1,9 +1,9 @@
 #!/bin/sh
 # Seeds the run's working folder: a small inventory tool on its main branch, a branch of two commits ahead of
 # it, both hooks of the commit log set in git's configuration, and the two commits' counts kept in the
-# module's folder of the git common directory, so that the report needs no ccusage. The two hooks are
-# placeholders, `true` on `post-commit` and on `post-merge`, which log nothing: in the eval's environment git
-# ran no hook of the session's commands, so the case grades the merge by the shell call in the trace.
+# module's folder of the git common directory, so that the report needs no ccusage. The two hooks are the
+# setup's own commands. In the eval's environment git ran no hook of the session's commands, so the case
+# grades the merge by the shell call in the trace.
 set -e
 git init -q -b main
 git config user.name "Eval"
@@ -40,11 +40,18 @@ rm -f src/inventory.py.bak
 git commit -q -am "Say in total in the report"
 git checkout -q main
 
-# Both hooks of the commit log, as the setup command writes them into git's configuration. The commands are
-# placeholders: no hook is needed to read the counts.
-git config hook.const-change-cost-commit.command true
+# Both hooks of the commit log, as the setup command writes them into git's configuration, command for
+# command: the setup's check names a command that is set otherwise. Each heredoc holds one command on one line,
+# and `read -r` keeps its backslashes. A test holds that the two equal what the setup writes.
+IFS= read -r commit_command <<'END_OF_COMMAND'
+python3 -c 'import time;ms=int(time.time()*1000);import json,os,sys,subprocess as p;q=lambda*a:p.run(["git",*a],capture_output=True,text=True);c=os.path.abspath(q("rev-parse","--git-common-dir").stdout.strip());d=os.path.join(c,"const-change-cost");os.makedirs(d,exist_ok=True);h=q("rev-parse","HEAD").stdout.strip();l=json.dumps({"sha":h,"ms":ms,"session":os.environ.get("CLAUDE_CODE_SESSION_ID",""),"event":"commit"},separators=(",",":"))+"\n";f=os.open(os.path.join(d,"commits.jsonl"),os.O_WRONLY|os.O_APPEND|os.O_CREAT,0o644);os.write(f,l.encode());os.close(f)'
+END_OF_COMMAND
+IFS= read -r merge_command <<'END_OF_COMMAND'
+python3 -c 'import time;ms=int(time.time()*1000);import json,os,sys,subprocess as p;q=lambda*a:p.run(["git",*a],capture_output=True,text=True);q("rev-parse","-q","--verify","HEAD^2").returncode==0 and "Fast-forward" not in q("reflog","-1","--format=%gs","HEAD").stdout or sys.exit(0);c=os.path.abspath(q("rev-parse","--git-common-dir").stdout.strip());d=os.path.join(c,"const-change-cost");os.makedirs(d,exist_ok=True);h=q("rev-parse","HEAD").stdout.strip();l=json.dumps({"sha":h,"ms":ms,"session":os.environ.get("CLAUDE_CODE_SESSION_ID",""),"event":"merge"},separators=(",",":"))+"\n";f=os.open(os.path.join(d,"commits.jsonl"),os.O_WRONLY|os.O_APPEND|os.O_CREAT,0o644);os.write(f,l.encode());os.close(f)'
+END_OF_COMMAND
+git config hook.const-change-cost-commit.command "$commit_command"
 git config hook.const-change-cost-commit.event post-commit
-git config hook.const-change-cost-merge.command true
+git config hook.const-change-cost-merge.command "$merge_command"
 git config hook.const-change-cost-merge.event post-merge
 
 # The kept counts of the branch's two commits and their lines in the commit log.

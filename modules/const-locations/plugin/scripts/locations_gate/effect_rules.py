@@ -36,7 +36,7 @@ _HOMED: dict[str, bool] = {}  # by root and path
 
 def homed_territories(root: Path) -> list[tuple[str, ...]]:
     """The territories of the project's policies at whose paths the create command derives a home: one
-    pattern, a folder or a segment. A territory of a single path, or of several patterns, gets no home from
+    pattern, a folder or a segment. A territory with no wildcard, or of several patterns, gets no home from
     the command, so a Write there is no bypass of it. A project with no readable dials claims nothing."""
     key = str(root)
     if key not in _TERRITORIES:

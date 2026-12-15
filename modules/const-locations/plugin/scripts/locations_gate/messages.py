@@ -149,11 +149,13 @@ def l5_not_a_policy(kind: str, ids: Sequence[str]) -> Broken:
     )
 
 
-def l5_single_path(kind: str, pattern: str) -> Broken:
+def l5_no_wildcard(kind: str, pattern: str) -> Broken:
     return _refused(
-        f"{echoed(kind)}'s territory is the single path '{echoed(pattern)}': nothing new is born there",
-        "that document is created by hand at exactly that path, once; a kind that holds many"
-        " documents claims a directory: <dir>/**",
+        f"{echoed(kind)}'s territory '{echoed(pattern)}' has no wildcard: if it names one document,"
+        " nothing new is born there; if it names a folder, no home follows from this form",
+        "one document is created by hand at exactly that path, once; a kind that holds many"
+        f" documents writes its folder as <dir>/** in {_file()}, <dir> being the folder's path"
+        " from the repository root",
     )
 
 

@@ -163,8 +163,8 @@ def _event(text: str) -> dict[object, object]:
 
 
 def _start(argv: Sequence[str], output: Output) -> int:
-    """Logs this session's start, and names the hooks of the commit log while one is missing. The clock is
-    taken first, so that the start is the moment the hook ran."""
+    """Logs this session's start, and names each hook of the commit log that is missing and each key of one
+    that is set otherwise. The clock is taken first, so that the start is the moment the hook ran."""
     started = int(time.time() * 1000)
     if argv:
         raise ConfigurationFailure(
@@ -190,9 +190,11 @@ def _start(argv: Sequence[str], output: Output) -> int:
         logs.folder_of(common) / STARTS,
         {"session": session, "ms": started, "source": source, "transcript_path": transcript},
     )
-    missing = gitpart.missing_hooks(directory)
+    missing, wrong = setup.judge_hooks(directory)
     if missing:
         output.out(messages.j1_start_line(missing, str(SESSION.plugin_root)))
+    if wrong:
+        output.out(messages.j1_wrong_line(wrong, str(SESSION.plugin_root)))
     return 0
 
 

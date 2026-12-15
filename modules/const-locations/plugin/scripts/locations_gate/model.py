@@ -20,7 +20,7 @@ class HomeClass(StrEnum):
 
     DIRECTORY = "directory"  # <dir>/** or <dir>/**/*.md: the home is <dir>/<stem>.md
     SEGMENT = "segment"  # <dir>/*/NAME.md: one free segment, the file name fixed
-    SINGLE = "single"  # one path, no glob: nothing new is born there
+    SINGLE = "single"  # no glob: one document, where nothing new is born, or a bare folder
     NONE = "none"  # anything else: no home follows
 
 

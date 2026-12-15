@@ -79,14 +79,15 @@ class ReferencingDials:
 class LinkKind(StrEnum):
     INLINE = "inline"  # [text](destination), an image included
     DEFINITION = "definition"  # [label]: destination
-    HREF = "href"  # <a href="destination">
+    HREF = "href"  # <a href="destination">text</a>
     USAGE = "usage"  # [text][label], opening what the definition of the label names; nothing to rewrite
 
 
 @dataclass(frozen=True, slots=True)
 class Link:
-    """One link of a document. `start` and `end` bound the whole link in the text, `at` and
-    `until` its destination alone — what a repair rewrites."""
+    """One link of a document. `start` and `end` bound the link where its destination closes, `at` and
+    `until` its destination alone — what a repair rewrites. `reach` bounds the whole link: for an
+    `<a href>` it lies after `</a>`, and only R1 and R2 read it; for any other link it is `end`."""
 
     kind: LinkKind
     text: str
@@ -95,6 +96,7 @@ class Link:
     end: int
     at: int
     until: int
+    reach: int
 
 
 @dataclass(frozen=True, slots=True)

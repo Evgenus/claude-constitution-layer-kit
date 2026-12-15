@@ -51,7 +51,11 @@ def id_links(rel: str, document: str, ids: Ids) -> Rewritten:
     exactly one does. This needs no knowledge of what moved: the envelope says where it is."""
 
     def aim(link: Link) -> str | None:
-        owners = ids.owners_of(link.text.strip().strip("`").strip()) if link.kind is LinkKind.INLINE else ()
+        owners = (
+            ids.owners_of(link.text.strip().strip("`").strip())
+            if link.kind is not LinkKind.DEFINITION
+            else ()
+        )
         return owners[0] if len(owners) == 1 else None
 
     return _rewrite(rel, document, aim)

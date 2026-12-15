@@ -4,8 +4,11 @@
 Events:   none: a person runs it in the clone, and a session runs it only when the person asks.
 Modes:    no argument  write hook.const-change-cost-commit on post-commit and hook.const-change-cost-merge
                        on post-merge into the clone's git configuration;
-          --remove     remove both, and keep the logs and the counts;
-          --check      say whether both stand, and exit 0 whether they do or not.
+          --remove     remove both from the clone's own file, and keep the logs and the counts; then print
+                       one note: line for each hook and file that git still reads a key of, which it does
+                       not edit, or for a variable of the environment;
+          --check      say whether both stand, and name each key that git's configuration sets otherwise
+                       than the setup does, with its file; exit 0 whether they stand or not.
           Each hook is one whole command of git's own configuration that appends the commit's SHA, the time
           in milliseconds, CLAUDE_CODE_SESSION_ID and its event to commits.jsonl in the folder
           const-change-cost/ of the git common directory. It refuses a git older than 2.54.
@@ -14,7 +17,7 @@ Writes:   the two hooks' keys, command and event, in the clone's own git configu
           else into git's configuration; --remove deletes them.
 Exit:     0 done, its line saying what stands; 1 a configuration failure — git too old, no git repository,
           a key git could not write, a misuse. Never 2: it has no finding.
-Output:   SET, REMOVED or CHECK on stdout; BROKEN lines on stderr. Every print is also appended, as one
+Output:   SET, REMOVED, note: or CHECK on stdout; BROKEN lines on stderr. Every print is also appended, as one
           record, to the output log, under CLAUDE_PLUGIN_DATA, else nowhere. The dials: none.
 
 This file stays parseable by any Python 3 so that an interpreter below the floor gets the

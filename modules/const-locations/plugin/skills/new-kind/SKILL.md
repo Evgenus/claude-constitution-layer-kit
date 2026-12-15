@@ -57,9 +57,11 @@ with one `territory` line:
 
 The pattern is gitignore syntax, relative to the repository root. Write it as `<dir>/**` (or
 `<dir>/**/*.md`) so that a home follows from it for every new document. A territory of one
-path holds one document and nothing is born there. It must not overlap any other territory —
-the root's included: two policies claiming one path is a defect every check reports. Do not
-rewrite the file with a script: a YAML round trip loses its comments and renames its anchors.
+document's path holds that document, and nothing is born there. A folder with no wildcard,
+`docs/notes`, is refused too, so write it as `docs/notes/**`. It must not overlap any other
+territory — the root's included: two policies claiming one path is a defect every check
+reports. Do not rewrite the file with a script: a YAML round trip loses its comments and renames
+its anchors.
 Every check that reads the file validates it at its next run; if one reports the namespace,
 the message names the line.
 
