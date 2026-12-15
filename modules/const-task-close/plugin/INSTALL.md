@@ -100,6 +100,19 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    `--since <ref>` names the base; `--change <commit>` examines one landed change — a merge by its
    first-parent diff. Exit 0 green, 2 findings, 1 the checker could not run. The check compares
    commits: an update still sitting in the working tree does not count until it is committed.
+   The skill `close-task` runs this check too. A session that cannot ask (step 4) is refused it
+   unless rules or its permission mode allow it. These two rules do, set where step 4 sets its own:
+   ```text
+   Bash(sh "<plugin root>/scripts/check-task-close.sh" *)
+   Bash(echo "*$?*")
+   ```
+   The first holds the full path in double quotes, as the skill writes it. The second is for a session that
+   adds `echo "exit $?"` to the call: without it the rules do not allow the call. In a settings file, write
+   each `"` inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule
+   in single quotes.
+   In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
+   matching at every update. A rule with `*` in that folder's place goes on matching. It also allows any
+   script that a path with `..` reaches from there.
    Declare no impact where it is true, with one line per pair. The line is a trailer on a commit of
    the change, in the message's last paragraph. In that paragraph every line is `Key: value`, and one line without
    a colon can hide the whole paragraph from git. Or the line stands on its own line in the pull request's
