@@ -4412,7 +4412,65 @@ def test_r4_more_shapes() -> None:
     passes(body("A user's directory alone is a route: C:/Users/ann and C:\\Users\\ann\\ are one."))
 
 
-@item(77, "a mention ends where the name does; an href is rewritten, not listed")
+# A text of docs/notes/top.md where a link stands inside another link, the mover's paths beside that file, and
+# the same text after the act, whole and typed by hand: the paths replaced, every other character kept.
+NESTED = '[see <a href="note-b.md">b</a>](note-b.md)\n\nThe next paragraph.\n'
+INSIDE_A_LINK = {
+    "links to the moved document, the new path shorter": (
+        NESTED,
+        ("note-b.md", "m.md"),
+        '[see <a href="m.md">b</a>](m.md)\n\nThe next paragraph.\n',
+    ),
+    "links to the moved document, the new path longer": (
+        NESTED,
+        ("note-b.md", "archive/note-b.md"),
+        '[see <a href="archive/note-b.md">b</a>](archive/note-b.md)\n\nThe next paragraph.\n',
+    ),
+    "the moved document's own links": (
+        '[see <a href="note-b.md">b</a>](c.md)\n\nThe next paragraph.\n',
+        ("top.md", "sub/top.md"),
+        '[see <a href="../note-b.md">b</a>](../c.md)\n\nThe next paragraph.\n',
+    ),
+    "a link right after a label, whole, over two lines, with words after it, and an href": (
+        "[1]: [Smith](https://example.com/smith)\n\n[2]: [Smith\nand Jones](note-b.md)\n\n"
+        '[3]: [Smith Jones](https://example.com/jones), page 4\n\n[4]: <a href="note-b.md">\nb</a>\n',
+        ("top.md", "sub/top.md"),
+        "[1]: [Smith](https://example.com/smith)\n\n[2]: [Smith\nand Jones](../note-b.md)\n\n"
+        '[3]: [Smith Jones](https://example.com/jones), page 4\n\n[4]: <a href="../note-b.md">\nb</a>\n',
+    ),
+    "the repair by id, a link in a title": (
+        '<a title="[doc-b](c.md)" href="c.md">doc-b</a>\n\nThe next paragraph.\n',
+        ("--ids",),
+        '<a title="[doc-b](note-b.md)" href="note-b.md">doc-b</a>\n\nThe next paragraph.\n',
+    ),
+    "links side by side, and one in the text of an href": (
+        '[b](note-b.md), <a href="note-b.md">b</a>, [b][r] and <a href="note-b.md">[b](note-b.md)</a>\n\n'
+        "[r]: note-b.md\n\nThe next paragraph.\n",
+        ("note-b.md", "m.md"),
+        '[b](m.md), <a href="m.md">b</a>, [b][r] and <a href="m.md">[b](m.md)</a>\n\n'
+        "[r]: m.md\n\nThe next paragraph.\n",
+    ),
+}
+
+
+def check_links_inside_links() -> None:
+    wrong: dict[str, str] = {}
+    for name, (before, paths, after) in INSIDE_A_LINK.items():
+        consumer = H.fresh_consumer(
+            (
+                Write("docs/notes/note-b.md", note("# B\n", "doc-b")),
+                Write("docs/notes/c.md", note("# C\n", "note-c")),
+                Write("docs/notes/top.md", note(before, "note-top")),
+            )
+        )
+        done = mover(consumer, *paths, cwd="docs/notes")
+        top = consumer.root / "docs/notes" / (paths[1] if paths[0] == "top.md" else "top.md")
+        if done.code != 0 or top.read_text() != note(after, "note-top"):
+            wrong[name] = f"exit {done.code}: {top.read_text().split('---', 2)[2]}"
+    assert not wrong, f"a text not as it should be: {wrong}"
+
+
+@item(77, "a mention ends where the name does; an href is rewritten, not listed; a link inside a link")
 def test_a_mention_ends_where_the_name_does() -> None:
     consumer = H.fresh_consumer(
         (
@@ -4426,6 +4484,7 @@ def test_a_mention_ends_where_the_name_does() -> None:
     b = (consumer.root / "docs/notes/b.md").read_text()
     assert messages.v4_count(1, 1, 0) in done.stdout, done.stdout
     assert '<a href="h/a.md">' in b, f"the href: {b}"
+    check_links_inside_links()
 
 
 @item(78, "after a write, an older heading link elsewhere is not repeated")
