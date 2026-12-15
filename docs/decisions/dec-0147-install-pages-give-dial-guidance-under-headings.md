@@ -81,11 +81,11 @@ C, by the decider, in chat on 2026-12-15. It differs from the recommendation. Th
 
 ### Ruling
 
-<a id="r3"></a>**R3.** The steps of an install note stand under level-two headings, in the order of the template's install note. The headings are Requires, Install, Settings, Adopt on a repository with findings, Run and observe, CLAUDE.md line, What it does not check and Uninstall. A heading that no step of a module stands under is deleted. No heading changes a step's number or its place. A step that stands out of the template's order stays where it is, under the heading of the step before it.
+<a id="r3"></a>**R3.** The steps of an install note stand under level-two headings, in the order of the template's install note. The headings are Requires, Install, Settings, Adopt on a repository with findings, Run and observe, CLAUDE.md line, What it does not check and Uninstall. A heading under which a module has nothing is deleted. No heading changes a step's number or its place. A step that stands out of the template's order stays where it is, under the heading of the step before it.
 
 <a id="r4"></a>**R4.** The heading "Settings" carries the explicit anchor `dials`. It is the one place that another page links for a module's dials.
 
-<a id="r5"></a>**R5.** Under that heading, the `yaml` examples of the steps show every dial of the module between them. After them, one fixed sentence opens a list: "A change of the module's behaviour is a change of one dial." Each item of the list names a thing a project may want to change and the dial that gives it. Every dial of the module stands in a code span in at least one item. A module with no dial says so in one sentence under the heading.
+<a id="r5"></a>**R5.** Under that heading, the `yaml` examples of the steps show every dial of the module between them. After them, one fixed sentence opens a list: "A change of the module's behaviour is a change of one dial." Each item of the list names a thing a project may want to change and the dial that gives it. Every dial of the module stands in a code span in at least one item. A module with no dial says so in one sentence under the heading, and the section holds nothing else.
 
 <a id="r6"></a>**R6.** Once every note has the shape of R3 to R5, the ceiling `install-notes` of the kit's dials file is set again. The rule at its key `ceilings` gives the number.
 
