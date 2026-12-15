@@ -129,7 +129,9 @@ The report names each one, with the reason. Say what the line says; do not guess
   `sh "${CLAUDE_PLUGIN_ROOT}/scripts/count-costs.sh" --all`, which counts it or names what stops it.
 - **No transcript of the session stands:** Claude Code's cleanup swept it, or it was never kept.
 
-Share the report with the names in it. Do not hold the trailers back until every commit is counted.
+Share the block and the trailers as the commands print them. The block runs from its first marker to its
+last. Paste no line of the report run with no flag, and no note of --pr, into a pull request. Such a line
+can name a session or a path of the person's machine. Do not hold the trailers back until every commit is counted.
 
 ## What this skill does not do
 

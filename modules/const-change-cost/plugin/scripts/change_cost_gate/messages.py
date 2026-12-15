@@ -398,11 +398,14 @@ def j11_2_no_session() -> str:
     return "the commit log names no session: made outside Claude Code"
 
 
+_NO_START = (
+    "has no start in the start log, or the commit was made before the session's first logged start: it"
+    " started before the plugin was enabled, or in another folder"
+)
+
+
 def j11_3_no_start(session: str) -> str:
-    return (
-        f"session {escaped(session)} has no start in the start log, or the commit was made before the"
-        " session's first logged start: it started before the plugin was enabled, or in another folder"
-    )
+    return f"session {escaped(session)} {_NO_START}"
 
 
 def j11_4_waiting() -> str:
@@ -540,6 +543,35 @@ def _cells(label: str, shown: Figures) -> list[str]:
     ]
 
 
+def j14_reason(reason: Reason, path_logged: bool) -> str:
+    """Why a commit has no count, in the block's words. A pull request can be public, so this function is
+    handed neither the session's id nor the path, and no text here may name one."""
+    match reason:
+        case Reason.NO_LOG:
+            return j11_1_no_log()
+        case Reason.NO_SESSION:
+            return j11_2_no_session()
+        case Reason.NO_START:
+            return f"its session {_NO_START}"
+        case Reason.WAITING:
+            return j11_4_waiting()
+        case Reason.NO_TRANSCRIPT:
+            if path_logged:
+                return (
+                    "no transcript of its session was found: swept by Claude Code's cleanup, never kept, or"
+                    " moved"
+                )
+            return (
+                "no transcript of its session was found: the session's first logged start carried no"
+                " transcript path"
+            )
+
+
+def j14_not_counted(not_counted: NotCounted) -> str:
+    reason = j14_reason(not_counted.reason, bool(not_counted.path))
+    return f"- {sha12(not_counted.sha)}: not counted — {reason}"
+
+
 def j14_block(
     rows: Sequence[tuple[str, Figures]],
     total: Figures,
@@ -557,7 +589,7 @@ def j14_block(
         _row(_cells(f"total, {len(rows)} of {shown}", total)),
     ]
     if not_counted:
-        lines += ["", *(f"- {j11_not_counted(held)}" for held in not_counted)]
+        lines += ["", *(j14_not_counted(held) for held in not_counted)]
     lines.append(MARK_CLOSE)
     return "\n".join(lines)
 

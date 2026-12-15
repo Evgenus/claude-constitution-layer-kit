@@ -8,7 +8,8 @@ Modes:    [<range>]          the report: with no range every kept line; with a r
           --trailer <range>  one Change-Cost-Commit trailer for each counted commit, then one Change-Cost
                              trailer with the total, for the last paragraph of a merge commit's message;
           --pr <range>       the block of the pull request's description, written between its markers through
-                             gh where gh finds the branch's pull request, else printed;
+                             gh where gh finds the branch's pull request, else printed. It gives a commit not
+                             counted its reason, with no session id and no path;
           --notes <range>    one git note for each counted commit under refs/notes/change-cost.
           Every figure comes from the file of counts: input, output, cache write and cache read apart, their
           total, the cost at list price ("at least" where a model has no price), the replies, the tokens of
@@ -21,8 +22,9 @@ Writes:   --pr: the pull request's description, through gh; --notes: the notes r
 Exit:     0 done, the head line or the trailers saying how many commits were counted; 1 a configuration
           failure — a range git cannot read, no repository, a write that failed, a misuse. Never 2: it has
           no finding.
-Output:   the report, the trailers, the block or the notes line on stdout; BROKEN lines on stderr. Every print
-          is also appended, as one record, to the output log, under CLAUDE_PLUGIN_DATA, else nowhere.
+Output:   the report, the trailers, the block, the PR: line or the NOTES: line on stdout; each note: line and
+          the BROKEN lines on stderr. Every print is also appended, as one record, to the output log, under
+          CLAUDE_PLUGIN_DATA, else nowhere.
           The dials: none.
 
 This file stays parseable by any Python 3 so that an interpreter below the floor gets the

@@ -29,7 +29,7 @@ import time
 from bisect import bisect_left
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -2398,6 +2398,13 @@ NOT_COUNTED = {
     "waiting": "its window may not be complete, or no pass has counted it yet; run count-costs.sh --all,"
     " which counts it or names what stops it",
 }
+IN_BLOCK = {  # the block's own words: what a pull request shows names no session and no path
+    **NOT_COUNTED,
+    "nostart": "its session has no start in the start log, or the commit was made before the session's"
+    " first logged start: it started before the plugin was enabled, or in another folder",
+    "notranscript": "no transcript of its session was found: swept by Claude Code's cleanup, never kept, or"
+    " moved",
+}
 F1 = (
     "input 1,000, output 200, cache write 300, cache read 4,500, total 6,000 tokens; $0.01 at list price;"
     f" 3 replies; models: {SONNET} 5,000, {OPUS} 1,000; compactions: 0; unpriced: none"
@@ -2598,8 +2605,10 @@ def mixed_report(tmp_path: Path) -> None:
         "| total, 2 of 2 | 300 | 100 | 0 | 0 | 400 | at least $0.02 | 4 | alpha\\|x 200, zeta 200 | 0 |"
         " alpha\\|x, zeta |",
         "<!-- /const-change-cost -->",
-        "note: gh is not on PATH — the block above is printed for a person to paste",
     ], piped.stderr
+    assert piped.stderr.splitlines() == [
+        "note: gh is not on PATH — the block above is printed for a person to paste"
+    ]
 
 
 def trailer_lines(shas: Mapping[str, str]) -> list[str]:
@@ -2705,7 +2714,7 @@ def tool_folder(parent: Path, gh: str | None = None) -> Path:
     return folder
 
 
-def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = None) -> list[str]:
+def block_of_the_rig(shas: Mapping[str, str], upto: str | None = None) -> list[str]:
     one, three = short(shas, "counted"), short(shas, "unpriced")
     if upto == "nolog":
         return [
@@ -2720,7 +2729,7 @@ def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = N
             f"| total, 1 of 2 | 1,000 | 200 | 300 | 4,500 | 6,000 | $0.01 | 3 | {SONNET} 5,000, {OPUS}"
             " 1,000 | 0 | none |",
             "",
-            *(f"- {line}" for line in reason_lines(clone, shas, ["nolog"])),
+            f"- {short(shas, 'nolog')}: not counted — {IN_BLOCK['nolog']}",
             "<!-- /const-change-cost -->",
         ]
     return [
@@ -2737,7 +2746,7 @@ def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = N
         f"| total, 2 of 7 | 124,456 | 2,200 | 300 | 4,500 | 131,456 | at least $0.42 | 5 | claude-imaginary-9"
         f" 125,456, {SONNET} 5,000, {OPUS} 1,000 | 1 | claude-imaginary-9 |",
         "",
-        *(f"- {line}" for line in reason_lines(clone, shas, UNCOUNTED)),
+        *(f"- {short(shas, name)}: not counted — {IN_BLOCK[name]}" for name in UNCOUNTED),
         "<!-- /const-change-cost -->",
     ]
 
@@ -2745,11 +2754,11 @@ def block_of_the_rig(clone: Clone, shas: Mapping[str, str], upto: str | None = N
 @item(
     17,
     "--pr: no gh prints the block and J15.2; a fake gh gets it between its markers, J15.1, a rerun replaces"
-    " it; a gh answer with no number is J15.3; a failing gh is J6.13",
+    " it; a gh answer with no number is J15.3; a failing gh is J6.13; no block names a session or a path",
 )
 def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     clone, shas = report_rig(tmp_path / "rig")
-    block = block_of_the_rig(clone, shas)
+    block = block_of_the_rig(shas)
     head = git_in(
         clone.root, "rev-parse", "--abbrev-ref", "HEAD", session=None
     )  # the branch `base..HEAD` ends at
@@ -2757,23 +2766,23 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     j15_4 = f"note: gh found no pull request of {head} — the block above is printed for a person to paste"
     # no gh on PATH: the block is printed, nothing is changed
     without = run_report(clone, "--pr", "base..HEAD", path=tool_folder(tmp_path / "none"))
-    assert without.code == 0 and without.stderr == "", without.stderr
-    assert without.stdout.splitlines() == [*block, j15_2]
+    assert without.code == 0 and without.stdout.splitlines() == block, without.stderr
+    assert without.stderr.splitlines() == [j15_2]  # a file made of the standard output holds no note
     # a gh that finds no pull request: asked once, nothing written
     log, body, view = tmp_path / "gh.log", tmp_path / "body.txt", tmp_path / "view.json"
     env = {"GH_LOG": str(log), "GH_BODY": str(body), "GH_VIEW": str(view)}
     view.write_text(json.dumps({"number": 7, "body": "Description.\n"}), encoding="utf-8")
     tools = tool_folder(tmp_path / "fake", FAKE_GH)
     absent = run_report(clone, "--pr", "base..HEAD", path=tools, env={**env, "GH_NO_PR": "1"})
-    assert absent.code == 0 and absent.stdout.splitlines() == [*block, j15_4], absent.stderr
+    assert absent.code == 0 and absent.stdout.splitlines() == block, absent.stderr
+    assert absent.stderr.splitlines() == [j15_4]
     assert log.read_text(encoding="utf-8").splitlines() == [f"pr view {head} --json number,body"]
     assert not body.exists()
     # a gh that fails for another cause is told from one that finds no pull request, with its first line
     log.unlink()
     broken = run_report(clone, "--pr", "base..HEAD", path=tools, env={**env, "GH_VIEW_FAIL": "HTTP 401: Bad"})
-    assert broken.code == 0 and broken.stderr == "", broken.stderr
-    assert broken.stdout.splitlines() == [
-        *block,
+    assert broken.code == 0 and broken.stdout.splitlines() == block, broken.stderr
+    assert broken.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: HTTP 401: Bad — the block above is"
         " printed for a person to paste",
     ]
@@ -2782,9 +2791,8 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     log.unlink()
     view.write_text(json.dumps({"body": "Description.\n"}), encoding="utf-8")
     numberless = run_report(clone, "--pr", "base..HEAD", path=tools, env=env)
-    assert numberless.code == 0 and numberless.stderr == "", numberless.stderr
-    assert numberless.stdout.splitlines() == [
-        *block,
+    assert numberless.code == 0 and numberless.stdout.splitlines() == block, numberless.stderr
+    assert numberless.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: its answer is no pull request with a"
         " number — the block above is printed for a person to paste",
     ]
@@ -2817,7 +2825,7 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     again = run_report(clone, "--pr", f"{shas['base']}..{shas['nolog']}", path=tools, env=env)
     assert again.code == 0, again.stderr
     assert body.read_text(encoding="utf-8") == (
-        "Description.\n\n" + "\n".join(block_of_the_rig(clone, shas, "nolog")) + "\n\nFooter.\n"
+        "Description.\n\n" + "\n".join(block_of_the_rig(shas, "nolog")) + "\n\nFooter.\n"
     )
     assert body.read_text(encoding="utf-8").count("<!-- const-change-cost -->") == 1
     # a gh that fails to write: the block is printed above J6.13, and exit 1
@@ -2841,7 +2849,7 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         view.write_text(json.dumps({"number": 7, "body": text}), encoding="utf-8")
         assert run_report(clone, "--pr", "base..HEAD", path=tools, env=env).code == 0
         assert body.read_text(encoding="utf-8") == wanted, text
-    earlier = "\n".join(block_of_the_rig(clone, shas, "nolog"))
+    earlier = "\n".join(block_of_the_rig(shas, "nolog"))
     view.write_text(
         json.dumps({"number": 7, "body": f"A\n\n{earlier}\n\nB\n\n{earlier}\n"}), encoding="utf-8"
     )
@@ -2869,15 +2877,15 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (garbage / "gh").write_bytes(b"\x00\x01 not a program\n")
     (garbage / "gh").chmod(0o755)
     unstartable = run_report(clone, "--pr", "base..HEAD", path=garbage, env=env)
-    assert unstartable.code == 0 and unstartable.stdout.splitlines() == [
-        *block,
+    assert unstartable.code == 0 and unstartable.stdout.splitlines() == block, unstartable.stderr
+    assert unstartable.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: [Errno 8] Exec format error: 'gh' — the"
         " block above is printed for a person to paste",
     ]
     silent_view = tool_folder(tmp_path / "silent-view", 'echo "$*" >> "$GH_LOG"\nexit 1\n')
     quiet = run_report(clone, "--pr", "base..HEAD", path=silent_view, env=env)
-    assert quiet.code == 0 and quiet.stdout.splitlines() == [
-        *block,
+    assert quiet.code == 0 and quiet.stdout.splitlines() == block, quiet.stderr
+    assert quiet.stderr.splitlines() == [
         f"note: gh failed when asked for the pull request of {head}: no message — the block above is printed"
         " for a person to paste",
     ]
@@ -2894,6 +2902,35 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         REPORT_CLOSING,
     ]
     gh_silent(clone, tmp_path, monkeypatch)
+    no_leak()
+
+
+def no_leak() -> None:
+    """The block of a commit not counted, for each reason, with a logged path and with none: it holds the
+    reason, typed by hand, and no part of the session's id or of the path. The fields are listed, so that a
+    new one is looked at here for what the block would make public."""
+    assert [field.name for field in fields(NotCounted)] == ["sha", "reason", "session", "path"]
+    session = "5e55a001-5e55-4b02-8c03-5e55a0000004"
+    path = f"/made-up-person/projects/-work-made-up-client/{session}.jsonl"
+    words = {
+        Reason.NO_LOG: IN_BLOCK["nolog"],
+        Reason.NO_SESSION: IN_BLOCK["nosession"],
+        Reason.NO_START: IN_BLOCK["nostart"],
+        Reason.WAITING: IN_BLOCK["waiting"],
+        Reason.NO_TRANSCRIPT: IN_BLOCK["notranscript"],
+    }
+    pathless = {
+        **words,
+        Reason.NO_TRANSCRIPT: "no transcript of its session was found: the session's first logged start"
+        " carried no transcript path",
+    }
+    for reason in Reason:
+        for logged, wanted in ((path, words[reason]), ("", pathless[reason])):
+            held = NotCounted("f" * 40, reason, session, logged)
+            block = report.block_of(report.Selection("base..HEAD", [held]))
+            assert f"- ffffffffffff: not counted — {wanted}" in block.splitlines(), reason
+            for part in (*session.split("-"), *Path(path).parts[1:], ".jsonl"):
+                assert part not in block, (reason, part)
 
 
 class Said(Output):
@@ -2919,8 +2956,9 @@ def gh_silent(clone: Clone, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("PATH", str(slow))
     said = Said()
     assert report.run_pr(said, clone.root, "base..HEAD") == 0
+    assert [stream for stream, _ in said.lines] == ["out", "err"]
     assert said.lines[-1] == (
-        "out",
+        "err",
         f"note: gh failed when asked for the pull request of {head}: no answer in 30 s — the block above is"
         " printed for a person to paste",
     )

@@ -5,7 +5,8 @@ The report reads the file of counts, and the commit log and the start log to nam
 kept line; it reads no transcript and runs no ccusage. With no range it shows every kept line. With a range
 it shows each commit of the range, counted or not, in the range's order, and the total. The cost is the list
 price of ccusage's table, and every line says so. `--pr` writes its block through `gh` where `gh` finds the
-pull request of the range's head, the branch the range ends at, and prints it with the reason otherwise;
+pull request of the range's head, the branch the range ends at. Otherwise it prints the block on stdout and
+the reason on stderr, so stdout is what a person pastes. The block names no session and no path.
 `--notes` writes under the module's notes ref. The module never pushes."""
 
 from __future__ import annotations
@@ -264,7 +265,7 @@ def run_pr(output: Output, directory: Path, range_text: str) -> int:
     found = pull_request(directory, gitpart.branch_of(directory, head_of(range_text)))
     if isinstance(found, str):
         output.out(block)
-        output.out(found)
+        output.err(found)
         return 0
     done = _gh(
         directory, ["pr", "edit", str(found.number), "--body-file", "-"], with_block(found.body, block)

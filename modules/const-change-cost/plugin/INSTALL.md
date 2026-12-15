@@ -62,10 +62,10 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    names each commit that is not counted, with the reason. `--trailer` prints the lines for the last
    paragraph of a merge commit's message. Every other trailer of that message joins the same paragraph.
    `--pr` writes a block into the pull request's description
-   through `gh`, and prints it where `gh` finds no pull request. `--notes` writes one git note for each
-   counted commit under `refs/notes/change-cost`. The module never pushes: share the notes by
-   `git push <remote> refs/notes/change-cost`, which publishes every count and cost. Every cost is the
-   list price of ccusage's table at the pinned version, not what anyone paid.
+   through `gh`, and prints it where `gh` finds no pull request. The block names no session and no path.
+   `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
+   The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
+   publishes every count and cost. Every cost is the list price of ccusage's table at the pinned version, not what anyone paid.
 5. Where the logs live: the two logs and the file of counts, in the folder `const-change-cost/` of the
    clone's git common directory. Every worktree of the clone shares them: the start log, the commit log
    and the file of counts. They are never committed or pushed, and the module writes no file in the working tree.
