@@ -1,6 +1,11 @@
 # Install — const-<aspect-name>
 
-Requires: git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
+The headings below stand in every install note, in this order. Delete a heading whose steps the
+module does not need. A step keeps its number under its heading.
+
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, and the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`). A missing `python3` or library is
 reported by the check with the fix on its first line; nothing is silently skipped. Name only what
 the module needs; for a module with no script, delete this paragraph.
@@ -15,14 +20,35 @@ A line that starts `BROKEN: const-<aspect-name> needs the Python package constit
 `BROKEN: const-<aspect-name> needs constitution-layer-kit` or
 `BROKEN: const-<aspect-name> was written for constitution-layer-kit` points here.
 
+## Install
+
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session), then one sentence on each hook, scan and skill it brings.
+<a id="dials"></a>
+## Settings
+
 2. Calibration: add a `const-<aspect-name>:` namespace to the project's `constitution.yaml`.
    Defaults apply otherwise — the module works in a repository whose `constitution.yaml` names
    `module_prefix`. For a module whose defaults examine nothing until a dial is set, this step is
-   "Switch the check on" and names that dial.
+   "Switch the check on" and names that dial. Show the namespace as one `yaml` block that holds
+   every dial of the module. Each dial has its default and its meaning in a comment on its line.
+
+A change of the module's behaviour is a change of one dial. Each item below names what a project
+may want, then the dial that gives it. Write one item for each thing a project can change, and
+name every dial of the block in at least one item.
+
+- **<What the project wants, as a short imperative>.** Set `<dial>` to <the value or the form>, and
+  one clause on what then changes.
+- **<The next one>.** <…>
+
+For a module with no dial, write under this heading one sentence that says so, and nothing else.
+
+## Adopt on a repository with findings
+
 3. Adoption, for a module with a hook gate: `severity: warn` reports a finding and lets the write
    through, while the documents written before the module are fixed. The default is `block`.
+## Run and observe
+
 4. Run the scan in CI and before a merge, from anywhere in the repository:
    `sh <plugin root>/scripts/<entry>.sh --scan`. Exit 0 green, 2 findings, 1 the checker could not
    run. Delete this step for a module with no scan.
@@ -43,9 +69,15 @@ A line that starts `BROKEN: const-<aspect-name> needs the Python package constit
 7. Optional, the fixtures: the install holds no tests. Run them from a clone of the kit at the
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`),
    `python3 -m pytest <kit clone>/modules/const-<aspect-name>/tests -p no:cacheprovider`.
+## CLAUDE.md line
+
 8. CLAUDE.md line, at most one, only where MODULE.md declares one: `<the line>`, or
    "CLAUDE.md line: none" with its reason.
 
+## What it does not check
+
 What this module does not check: the paths its gate does not see, in plain words.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the namespace from `constitution.yaml`; remove the CLAUDE.md line.

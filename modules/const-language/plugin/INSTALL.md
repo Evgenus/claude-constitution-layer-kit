@@ -1,6 +1,8 @@
 # Install — const-language
 
-Requires: git, Python 3.12 or newer as `python3`, the libraries in `requirements.txt`
+## Requires
+
+The module needs git, Python 3.12 or newer as `python3`, the libraries in `requirements.txt`
 (`python3 -m pip install -r <plugin root>/requirements.txt`), and Vale 3.23.0 or newer as
 `vale` on PATH. On macOS or Linuxbrew that is `brew install vale`, and the other routes are at
 https://vale.sh/docs/install. A missing `python3`, library or `vale`, or a `vale` below the
@@ -14,6 +16,8 @@ python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer
 A line that starts `BROKEN: const-language needs the Python package constitution-layer-kit`,
 `BROKEN: const-language needs constitution-layer-kit` or
 `BROKEN: const-language was written for constitution-layer-kit` points here.
+
+## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). One check hook, one scan, one skill, and two pointer hooks. The check hook runs after
@@ -36,6 +40,9 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    reported as a finding: nothing in a document switches a rule off. The check reads only the
    configuration it generates (`--config`, `--no-global`) and never a `.vale.ini` or a
    `StylesPath` of the repository. So Vale run by hand beside it sees a second configuration.
+<a id="dials"></a>
+## Settings
+
 2. **Zero configuration works** in a repository whose `constitution.yaml` has `module_prefix`
    and no key of this namespace. Then every Markdown file git lists is covered, and the ceiling is
    grade 10. The limit is 25 words, the four rules are red and the passive is a note. Without that
@@ -75,6 +82,26 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    misspelt dial is never a setting ignored in silence. A departure
    whose paths match no covered document is reported as a note on every scan until it is removed.
    The scan is red where `territories` is set and matches no Markdown file git lists.
+A change of the module's behaviour is a change of one dial of the block above. Each item names
+what a project may want, then the dial that gives it.
+
+- **Check fewer documents.** Add a negated pattern to `territories`, such as `"!docs/archive/**"`.
+- **Allow harder prose.** Raise `grade_ceiling`.
+- **Allow longer sentences.** Raise `sentence_words`.
+- **Make one rule a note, or switch it off.** Set its key under `levels` to `warning` or `off`.
+- **Keep a phrase the check reports.** Name it in `exceptions`.
+- **Forbid a phrase of the project's own.** Add it to `forbidden`.
+- **Name the plain word for a formal one.** Add the pair to `simpler`, the formal word as the key.
+- **Let one document, or one kind, stand as written.** Add an entry to `departures`: the paths,
+  the rules allowed there and the reason.
+- **Let a write through while old documents are fixed.** Set `severity` to `warn` (step 3).
+- **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
+
+After a change, run the scan of step 4. It refuses a key the module does not know and names the
+keys it reads.
+
+## Adopt on a repository with findings
+
 3. **Adoption onto a repository with many findings:** set `severity: warn` while the documents
    written before the module are fixed. A finding then reaches the session as context, and the
    write goes through. `block` is the default. Set `grade_ceiling` and `sentence_words` to what
@@ -85,6 +112,8 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    rest. A departure is declared, never marked. An exception, a level, a threshold and a departure
    all stand in the dials file, where every reader sees them. A Vale comment in a document,
    outside a fence or a code span, is a finding.
+## Run and observe
+
 4. **Run the scan in CI and before a merge**, from anywhere in the repository:
    ```bash
    sh <plugin root>/scripts/check-language.sh --scan
@@ -109,9 +138,13 @@ A line that starts `BROKEN: const-language needs the Python package constitution
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The
    command is `python3 -m pytest <kit clone>/modules/const-language/tests -p no:cacheprovider` —
    all green. The tests need `vale` on PATH like the check.
+## CLAUDE.md line
+
 8. CLAUDE.md line: none. The skill is named by the pointer line at session start and by the same
    line at every subagent's start. The line after the count line of every red of the check names
    it too. So no line in CLAUDE.md is needed to reach it. The rules ride on the check and the skill.
+
+## What it does not check
 
 This module does not check whether a term is defined at first use. It does not check whether a
 sentence under the limit holds one idea, or whether a passive was chosen. It does not check a
@@ -121,5 +154,7 @@ a shell command or another program, which the hook does not see and the scan doe
 check a document outside `territories`, or chat, which is no document. Two words that only look
 like a passive — "is red", "is indeed" — are reported by the passive rule. That is why it is a
 note by default.
+
+## Uninstall
 
 Uninstall: remove the plugin; remove the `const-language:` namespace from `constitution.yaml`.
