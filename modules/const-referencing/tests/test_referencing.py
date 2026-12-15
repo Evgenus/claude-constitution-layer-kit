@@ -62,6 +62,7 @@ from referencing_gate import anchors, links, lint, lychee, masking, mentions, me
 from referencing_gate import dials as gate_dials
 from referencing_gate.closing import Closing, _indexed
 from referencing_gate.closing import where as where_it_stands
+from referencing_gate.model import LinkKind
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
 
@@ -4354,7 +4355,67 @@ def test_footnotes_are_no_links() -> None:
     )
 
 
-@item(75, "labels fold case; a usage inside a link's text is none; one R7 per definition")
+# What follows `[r]: ` on a line that is a definition, typed by hand, and the path it names.
+DEFINED = {
+    "a path alone": ("b.md", "b.md"),
+    "blanks after the path": ("b.md \t ", "b.md"),
+    "a title in double quotes": ('b.md "T"', "b.md"),
+    "a title in single quotes, then blanks": ("b.md 'T' \t", "b.md"),
+    "a title in round brackets, after a tab": ("b.md\t(T)", "b.md"),
+    "a title over two lines": ('b.md "T\nU"', "b.md"),
+    "an escaped quote in a title": (r'b.md "T \" U"', "b.md"),
+    "a title at its bound": (f'b.md "{"t" * 1000}"', "b.md"),
+    "a Windows line end": ("b.md\r", "b.md"),
+    "a title, then a Windows line end": ('b.md "T"\r', "b.md"),
+    "angle brackets with a space": ("<b c.md>", "b c.md"),
+    "angle brackets with an escaped one inside": (r"<b\<c.md>", r"b\<c.md"),
+    "angle brackets at their bound": (f"<{'b' * 2000}>", "b" * 2000),
+    "a no-break space in the path": ("b\u00a0c.md", "b\u00a0c.md"),
+    "a line separator in the path": ("b\u2028c.md", "b\u2028c.md"),
+    "a form feed in the path": ("b\fc.md", "b\fc.md"),
+    "an opening bracket in the path": ("(b.md", "(b.md"),
+    "a path at its bound": ("b" * 2000, "b" * 2000),
+}
+# What follows `[r]: ` on a line that is prose, typed by hand.
+PROSE = {
+    "words after the path": "see the page",
+    "words after angle brackets": "<b.md> says so",
+    "words after a title": 'b.md "T" says so',
+    "a quote inside a title": 'b.md "the "big" one"',
+    "an attribute after a title": 'b.md "T" {#id}',
+    "a title never closed": 'b.md "T',
+    "a title whose closing quote is escaped": r'b.md "T\"',
+    "a title over a blank line": 'b.md "T\n\nU"',
+    "a title over a blank line, with Windows line ends": 'b.md "T\r\n\r\nU"\r',
+    "a title over a line of blanks": 'b.md "T\n \t\nU"',
+    "a title right after angle brackets": '<b.md>"T"',
+    "an angle bracket inside angle brackets": "<b<c.md>",
+    "a title over its bound": f'b.md "{"t" * 1001}"',
+    "an angle bracket never closed": "<b.md",
+    "angle brackets over their bound": f"<{'b' * 2001}>",
+    "a path over its bound": "b" * 2001,
+    "a link of several words": "[Smith Jones](b.md)",
+    "a link, then words": "[Smith](b.md), page 4",
+    "a word, then a link": "Smith, [Title](b.md)",
+}
+
+
+def definition_paths(rest: str) -> list[list[str]]:
+    """The paths read on the line twice: as the last thing in a file, and with a line end after it."""
+    read = []
+    for shown in (f"# F\n\n[r]: {rest}", f"# F\n\n[r]: {rest}\n"):
+        found = links.find_links(shown, masking.mask(shown))
+        read.append([link.destination for link in found if link.kind is LinkKind.DEFINITION])
+    return read
+
+
+def check_definition_lines() -> None:
+    lost = [name for name, (rest, path) in DEFINED.items() if definition_paths(rest) != [[path], [path]]]
+    taken = [name for name, rest in PROSE.items() if definition_paths(rest) != [[], []]]
+    assert not lost and not taken, f"definitions read otherwise: {lost}; prose read as a definition: {taken}"
+
+
+@item(75, "labels fold case; a usage in a link's text is none; one R7 per definition; words after a path")
 def test_labels_fold_case_and_nest() -> None:
     passes(f"# Fixture\nSee [`{OWNER_ID}`][O].\n\n[o]: {TO_OWNER}\n")
     expect(tree_scan("See [x [o] y](t.md#k1).\n\n[o]: t.md\n"), 0, "and 2 link(s)", "stdout")
@@ -4363,6 +4424,38 @@ def test_labels_fold_case_and_nest() -> None:
     once = tree_scan("See [via][h] and [again][h].\n\n[h]: t.md#first-section\n")
     expect(once, 2, via_label.render(), "stdout")
     expect(once, 2, "1 finding(s)", "stdout")
+    check_definition_lines()
+    # a link on a line of prose that opens like a definition is whole: the id in its text is no bare one
+    whole = (
+        f"[Note]: [the record `{OWNER_ID}`]({TO_OWNER})",
+        f"[1]: [Smith (2020), see `{OWNER_ID}`]({TO_OWNER})",
+        f'[1]: [the "big" record `{OWNER_ID}`]({TO_OWNER})',
+    )
+    for line in whole:
+        passes(body(line))
+    expect(tree_scan("\n\n".join(whole)), 0, "and 3 link(s)", "stdout")
+    # such a line defines no label, so nothing is judged by it
+    passes(body(f"[{OWNER_ID}][Note]\n\n[Note]: ../policies/root-policy.md says so"))
+    expect(tree_scan("See [Note].\n\n[Note]: t.md#first-section says so"), 0, "and 0 link(s)", "stdout")
+    # what stands bare on it is judged as prose is, and a usage on it as a usage
+    blocks(body(f"[Note]: `{OWNER_ID}` says so"), R2)
+    blocks(body("[Note]: REQ-7 says so"), r1())
+    blocks(body(f"[1]: [{OWNER_ID}][2], page 4\n\n[2]: ../policies/root-policy.md"), R3)
+    # a definition with a title is still one, and an id where two links cross is still bare
+    blocks(body(f'[{OWNER_ID}][r]\n\n[r]: ../policies/root-policy.md "T"'), R3)
+    blocks(body(f'<a href="{TO_OWNER}">x [y</a> `{OWNER_ID}`](t.md)'), R2)
+    blocks(body(f'[x <a href="{TO_OWNER}">y](t.md) `{OWNER_ID}`</a>'), R2)
+    # the mover leaves the prose as it was, and writes the path of each definition
+    shown = "# B\n\n[Note]: see the page\n\n[1]: [B C][2], page 4\n\n[2]: {0}a.md\n[3]: {0}a.md 'T'\n"
+    consumer = H.fresh_consumer(
+        (
+            Write("docs/notes/a.md", note("# A\n", "note-a")),
+            Write("docs/notes/b.md", note(shown.format(""), "note-b")),
+        )
+    )
+    moved = mover(consumer, "docs/notes/b.md", "docs/notes/h/b.md")
+    assert (consumer.root / "docs/notes/h/b.md").read_text() == note(shown.format("../"), "note-b")
+    expect(moved, 0, "GREEN: ", "stdout")
 
 
 @item(76, "R4: a PATH entry and C:/Users/ann/x are red; C:/Users/ann alone and tilde paths are not")
@@ -4377,7 +4470,65 @@ def test_r4_more_shapes() -> None:
     passes(body("A user's directory alone is a route: C:/Users/ann and C:\\Users\\ann\\ are one."))
 
 
-@item(77, "a mention ends where the name does; an href is rewritten, not listed")
+# A text of docs/notes/top.md where a link stands inside another link, the mover's paths beside that file, and
+# the same text after the act, whole and typed by hand: the paths replaced, every other character kept.
+NESTED = '[see <a href="note-b.md">b</a>](note-b.md)\n\nThe next paragraph.\n'
+INSIDE_A_LINK = {
+    "links to the moved document, the new path shorter": (
+        NESTED,
+        ("note-b.md", "m.md"),
+        '[see <a href="m.md">b</a>](m.md)\n\nThe next paragraph.\n',
+    ),
+    "links to the moved document, the new path longer": (
+        NESTED,
+        ("note-b.md", "archive/note-b.md"),
+        '[see <a href="archive/note-b.md">b</a>](archive/note-b.md)\n\nThe next paragraph.\n',
+    ),
+    "the moved document's own links": (
+        '[see <a href="note-b.md">b</a>](c.md)\n\nThe next paragraph.\n',
+        ("top.md", "sub/top.md"),
+        '[see <a href="../note-b.md">b</a>](../c.md)\n\nThe next paragraph.\n',
+    ),
+    "a link right after a label, whole, over two lines, with words after it, and an href": (
+        "[1]: [Smith](https://example.com/smith)\n\n[2]: [Smith\nand Jones](note-b.md)\n\n"
+        '[3]: [Smith Jones](https://example.com/jones), page 4\n\n[4]: <a href="note-b.md">\nb</a>\n',
+        ("top.md", "sub/top.md"),
+        "[1]: [Smith](https://example.com/smith)\n\n[2]: [Smith\nand Jones](../note-b.md)\n\n"
+        '[3]: [Smith Jones](https://example.com/jones), page 4\n\n[4]: <a href="../note-b.md">\nb</a>\n',
+    ),
+    "the repair by id, a link in a title": (
+        '<a title="[doc-b](c.md)" href="c.md">doc-b</a>\n\nThe next paragraph.\n',
+        ("--ids",),
+        '<a title="[doc-b](note-b.md)" href="note-b.md">doc-b</a>\n\nThe next paragraph.\n',
+    ),
+    "links side by side, and one in the text of an href": (
+        '[b](note-b.md), <a href="note-b.md">b</a>, [b][r] and <a href="note-b.md">[b](note-b.md)</a>\n\n'
+        "[r]: note-b.md\n\nThe next paragraph.\n",
+        ("note-b.md", "m.md"),
+        '[b](m.md), <a href="m.md">b</a>, [b][r] and <a href="m.md">[b](m.md)</a>\n\n'
+        "[r]: m.md\n\nThe next paragraph.\n",
+    ),
+}
+
+
+def check_links_inside_links() -> None:
+    wrong: dict[str, str] = {}
+    for name, (before, paths, after) in INSIDE_A_LINK.items():
+        consumer = H.fresh_consumer(
+            (
+                Write("docs/notes/note-b.md", note("# B\n", "doc-b")),
+                Write("docs/notes/c.md", note("# C\n", "note-c")),
+                Write("docs/notes/top.md", note(before, "note-top")),
+            )
+        )
+        done = mover(consumer, *paths, cwd="docs/notes")
+        top = consumer.root / "docs/notes" / (paths[1] if paths[0] == "top.md" else "top.md")
+        if done.code != 0 or top.read_text() != note(after, "note-top"):
+            wrong[name] = f"exit {done.code}: {top.read_text().split('---', 2)[2]}"
+    assert not wrong, f"a text not as it should be: {wrong}"
+
+
+@item(77, "a mention ends where the name does; an href is rewritten, not listed; a link inside a link")
 def test_a_mention_ends_where_the_name_does() -> None:
     consumer = H.fresh_consumer(
         (
@@ -4391,6 +4542,7 @@ def test_a_mention_ends_where_the_name_does() -> None:
     b = (consumer.root / "docs/notes/b.md").read_text()
     assert messages.v4_count(1, 1, 0) in done.stdout, done.stdout
     assert '<a href="h/a.md">' in b, f"the href: {b}"
+    check_links_inside_links()
 
 
 @item(78, "after a write, an older heading link elsewhere is not repeated")

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from bisect import bisect_left
 from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -81,9 +82,17 @@ def _rewrite(rel: str, document: str, aim: Callable[[Link], str | None]) -> Rewr
     destination keeps its form: what follows the path — a fragment, a query — a leading slash,
     and angle brackets, inside which a space needs no escaping."""
     text, count = document, 0
-    for link in reversed(find_links(document, mask(document))):
-        wanted = aim(link) if link.kind is not LinkKind.USAGE else None  # its definition is the link
+    # a usage has no path of its own: its definition is the link
+    links = [link for link in find_links(document, mask(document)) if link.kind is not LinkKind.USAGE]
+    # A link may stand inside another one. So the paths are written from the last to the first, by the place
+    # of the path and not of the link: then no rewrite moves the place of one still to come. And a path that
+    # holds the start or the path of another link is left: the inner link is rewritten by itself.
+    marks = sorted(place for link in links for place in (link.start, link.at))
+    for link in sorted(links, key=lambda link: link.at, reverse=True):
+        wanted = aim(link)
         if wanted is None or target_of(rel, link.destination) in (None, wanted):
+            continue
+        if bisect_left(marks, link.until) - bisect_left(marks, link.at) > 1:
             continue
         path_end = min(
             (i for i in (link.destination.find("#"), link.destination.find("?")) if i != -1),
