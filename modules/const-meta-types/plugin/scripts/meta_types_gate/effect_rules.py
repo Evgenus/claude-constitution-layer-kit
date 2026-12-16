@@ -71,7 +71,7 @@ def taught(red: ways.Red, act: ToolCall) -> bool:
     written there under the same file name. A red for an id that another file carries teaches to move that
     file here."""
     twin = TWIN.search(red.text)
-    if twin is not None and (twin[1], red.path) in ways.moves(red.history, act):
+    if twin is not None and dataclasses.replace(red, path=twin[1]).moved_to(act) == red.path:
         return True
     written = red.written_to(act)
     same = written is not None and os.path.basename(written) == os.path.basename(red.path)

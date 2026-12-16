@@ -92,9 +92,9 @@ After the pick of section 1, runs of the same day showed that such a rule also l
 
 The session recommended B. It keeps the pick of section 1 true in practice, and its failure is a refused command, not an open door. Where projects update plugins often and nobody watches their CI, A is the more comfortable one. The decider picked B in chat on 2026-12-16, with the words "B, drop it".
 
-<a id="r8"></a>**R8.** No install note offers a `*` for the version in an allow rule. Each of the five notes, and that of module [`const-task-close`](../requirements.md#const-task-close), says to write the rule anew at every update. It says that with a `*` other scripts can run too.
+<a id="r8"></a>**R8.** The five notes, and that of module [`const-task-close`](../requirements.md#const-task-close), offer no `*` for the version in an allow rule. Each says to write the rule anew at every update, and that with a `*` other scripts can run too.
 
-<a id="r9"></a>**R9.** R8 replaces the last part of R10 of [dec-0152-one-order-where-two-texts-disagreed](dec-0152-one-order-where-two-texts-disagreed.md#r10), "and what a `*` in its place costs". The rest of that ruling stands.
+<a id="r9"></a>**R9.** R8 narrows the last part of R10 of [dec-0152-one-order-where-two-texts-disagreed](dec-0152-one-order-where-two-texts-disagreed.md#r10), "and what a `*` in its place costs". The note still says what one costs, and no longer offers it. The rest of that ruling stands.
 
 ## Applied
 
@@ -107,4 +107,4 @@ The commits of this record's branch apply every item, so the record is born `ina
 3. R4 — [the install note of referencing](../../modules/const-referencing/plugin/INSTALL.md), step 6; [the limits of referencing](../../modules/const-referencing/MODULE.md#t9), limit 17.
 4. R6 — [the limits of catalogs](../../modules/const-catalogs/MODULE.md#t9), limit 15; [the limits of change-cost](../../modules/const-change-cost/MODULE.md#t9), limit 27. Also [the limits of decision-records](../../modules/const-decision-records/MODULE.md#t9), limit 9; [the limits of meta-types](../../modules/const-meta-types/MODULE.md#t9), limit 7; [the limits of referencing](../../modules/const-referencing/MODULE.md#t9), limits 16 and 17.
 5. R7, R8 — the five notes of item 1, at the same steps. Also [the install note of task-close](../../modules/const-task-close/plugin/INSTALL.md), step 5.
-6. R9 — history only: it names the part of a ruling of dec-0152 that R8 replaces.
+6. R9 — history only: it names the part of a ruling of dec-0152 that R8 narrows.

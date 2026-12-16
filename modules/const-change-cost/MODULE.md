@@ -54,7 +54,7 @@ A person asks what a change cost in tokens. Claude Code writes each reply of the
 15. [dec-0148-cost-block-without-paths-and-moved-transcripts-logged](../../docs/decisions/dec-0148-cost-block-without-paths-and-moved-transcripts-logged.md) — the block's reasons hold no session and no path. The `Stop` hook logs the place of a moved transcript.
 16. [dec-0153-effect-report-asks-git-for-the-cost-trailer](../../docs/decisions/dec-0153-effect-report-asks-git-for-the-cost-trailer.md) — rule W3 counts the trailer that git reads in a merge message.
 17. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — a merge made with `gh pr merge`: its message file, its trailers read back from the remote, and no amend. A merge made by hand is named in the skill's description, and in a pointer line at each start.
-18. [dec-0156-allow-rules-in-five-install-notes](../../docs/decisions/dec-0156-allow-rules-in-five-install-notes.md) — the allow rules of `--trailer` and `--pr` for a session that cannot ask. The install note gives them, and names the commands that get none.
+18. [dec-0156-allow-rules-in-five-install-notes](../../docs/decisions/dec-0156-allow-rules-in-five-install-notes.md) — the allow rules of `--trailer` and `--pr` for a session that cannot ask. The install note gives them, and names three commands that get none.
 
 <a id="t5"></a>
 ## 5. Invariant
