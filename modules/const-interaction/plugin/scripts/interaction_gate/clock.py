@@ -23,9 +23,9 @@ cut stands there.
 
 So five of the kit's gate-script rules have an exception here, for one reason: the shared package and the
 gate's own code are not all loaded yet, and their import is what a slow machine spends its time on. This
-module is imported before the version check (rule 16). Its early answer can come before the preflight of the
-libraries (rule 6), ends the process by itself (rule 3) and is in no output log (rule 12). And the late texts
-stand here and not in `messages`, which cannot be imported without the shared package (rule 2)."""
+module is imported before the version check (rule 16). An answer it writes by itself can come before the
+preflight of the libraries (rule 6), ends the process (rule 3) and is in no output log (rule 12). And the
+late texts stand here and not in `messages`, which cannot be imported without the shared package (rule 2)."""
 
 from __future__ import annotations
 

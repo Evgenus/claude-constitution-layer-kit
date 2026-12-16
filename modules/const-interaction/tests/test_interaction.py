@@ -33,12 +33,14 @@ from constitution_layer_kit.testing import items as shared_items
 from constitution_layer_kit.testing.acceptance import broken_first_line, expect, failure_of, item
 from constitution_layer_kit.testing.consumer import Consumer
 from constitution_layer_kit.testing.harness import (
+    UNCLOCKED_GIT,
     Harness,
     Result,
     Write,
     ask_reason,
     bash_json,
     event_json,
+    fake_program,
     red_lines,
 )
 from constitution_layer_kit.testing.items import (
@@ -3839,9 +3841,12 @@ calls = []
 
 
 def setitimer(which, first, *again):  # the clock's own two times, scaled down; else it never rings
-    calls.append(first)
+    calls.append((first, *again))
     if place == "git" and len(calls) == 2:  # the first ring was taken, and the clock set for the last
-        open(os.environ["RING_TAKEN"], "w").close()
+        taken = os.environ["RING_TAKEN"]
+        with open(taken + ".part", "w") as part:
+            part.write(repr(calls))
+        os.rename(taken + ".part", taken)  # whole at once, since the fake git rings again when it sees it
     return timer(which, first * float(seconds) if seconds else 0, *(0.5 for _ in again))
 
 
@@ -3873,7 +3878,9 @@ class Finder:
             from interaction_gate import clock, tokens
 
             out, err, split, stop = output.Output.out, output.Output.err, tokens.split, clock.stop
-            if place == "read":
+            if place in ("written", "told"):  # and again once the line is written, the late one at `told`
+                output.Output.out = lambda self, text: (out(self, text), sys.stdout.flush(), ring())[0]
+            if place in ("read", "told"):
                 tokens.split = lambda *given: (ring(), split(*given))[1]
             elif place == "again":  # and once more before the gate has stopped the clock
                 clock.stop = lambda: (ring(), stop())[1]
@@ -3884,8 +3891,6 @@ class Finder:
             elif place == "known":
                 know = clock.know
                 clock.know = lambda stands: (know(stands), ring())[0]
-            elif place == "written":
-                output.Output.out = lambda self, text: (out(self, text), sys.stdout.flush(), ring())[0]
         return None
 
 
@@ -3911,9 +3916,10 @@ PUSH_ASKS = "RED: destructive command: 'git push --force' matches the entry git 
 
 
 def rung(root: Path, place: str, **env: str) -> Result:
-    """The shell gate on a forced push, its clock rung at `place`, twice where `RINGS` is not given."""
+    """The shell gate on a forced push, its clock rung at `place`, twice where `RINGS` is not given. Git is
+    asked with no clock, as in every run of the harness."""
     folder = H.scratch_dir()
-    (folder / "sitecustomize.py").write_text(RINGS, encoding="utf-8")
+    (folder / "sitecustomize.py").write_text(UNCLOCKED_GIT + RINGS, encoding="utf-8")
     given = {"PYTHONPATH": str(folder), "RING": place, **env}
     return H.run_gate(bash_json(root, "git push --force"), env=given, cwd=root)
 
@@ -3923,15 +3929,16 @@ def test_late_gate() -> None:
     """The question typed whole, for a run caught at the import of the shared package, at the import of the
     modes under the shared guard, while the command is read, and while git gives no answer; that git is then
     gone. By the real clock too, its times scaled down. The question is in the output log once the gate's own
-    code runs. A signal that was handed on blocked still rings. A further ring adds nothing, after the early
-    answer or while the gate handles the last. A defect of the gate is the guard's line, and no ring cuts it.
+    code runs. A signal that was handed on blocked still rings. A further ring adds nothing, after a late
+    answer or while the gate handles the last. The clock is set for 30 s and then for 20 s more, each time
+    with a repeat after 5 s. A defect of the gate is the guard's line, and no ring cuts it.
     A verdict that is written stands alone, wherever the clock rings after it. Where the system has no
     interval timer, the gate answers as ever. The hooks file gives the gate more time than the clock's last
     ring, and so does the gate's own hook budget."""
     root = prepared()
     runs: list[tuple[str, dict[str, str]]]
     runs = [("import", {}), ("blocked", {}), ("guard", {}), ("read", {}), ("answered", {}), ("again", {})]
-    runs += [("import", {"RING_SECONDS": "0.01"}), ("read", {"RING_SECONDS": "0.03"})]
+    runs += [("told", {}), ("import", {"RING_SECONDS": "0.01"}), ("read", {"RING_SECONDS": "0.03"})]
     for place, env in runs:
         result = rung(root, place, **env)
         assert (result.code, result.stderr) == (0, ""), f"{place}: {result}"
@@ -3942,14 +3949,14 @@ def test_late_gate() -> None:
     assert len(logged) == 1 and "late gate" in logged[0], logged
 
     hung = H.scratch_dir()
-    (hung / "git").write_text(
-        f"#!/bin/sh\necho $$ > '{hung}/pid'\nkill -ALRM $PPID\n"
+    fake_program(
+        hung / "git",
+        f"echo $$ > '{hung}/pid'\nkill -ALRM $PPID\n"
         f"while [ ! -e '{hung}/taken' ]; do sleep 0.05; done\nkill -ALRM $PPID\nexec sleep 600\n",
-        encoding="utf-8",
     )
-    (hung / "git").chmod(0o755)
     result = rung(root, "git", RING_TAKEN=f"{hung}/taken", PATH=f"{hung}{os.pathsep}{os.environ['PATH']}")
     assert ask_reason(result) == LATE, result
+    assert (hung / "taken").read_text() == "[(30.0, 5.0), (20.0, 5.0)]"
     with pytest.raises(ProcessLookupError):
         os.kill(int((hung / "pid").read_text()), 0)
 
@@ -3965,7 +3972,8 @@ def test_late_gate() -> None:
     assert (ask_reason(result) or "").startswith(PUSH_ASKS), result
 
     bare = H.scratch_dir()
-    (bare / "sitecustomize.py").write_text("import signal\ndel signal.setitimer\n", encoding="utf-8")
+    without = UNCLOCKED_GIT + "import signal\ndel signal.setitimer\n"
+    (bare / "sitecustomize.py").write_text(without, encoding="utf-8")
     result, _ = gate_on(command("git status"), env={"PYTHONPATH": str(bare)})
     assert result.stdout == SUBJECT.green + "\n", result
     hooks = json.loads((PLUGIN_ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]

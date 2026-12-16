@@ -26,7 +26,7 @@ Exit:     0 green, or nothing to examine (the count line says which) — and als
             severity block: the verdict is then one JSON object on stdout asking the platform
             to prompt the user, the finding its reason, exit 0 because the yes is the
             platform's prompt, not this process's; where no prompt can be shown the platform
-            denies the call with that reason;
+            denies the call with that reason; and a late run, whether or not it asks;
           2 finding in the scan — the command matches an entry, or cannot be read within the bounds
             where the dial lists anything;
           1 configuration failure — the checker could not run. Never a silent pass.
@@ -35,8 +35,8 @@ Output:   hook, block: one JSON object on stdout; hook, warn: one JSON object on
           Green and skip lines on stdout. Configuration failures (BROKEN) on stderr in both
           modes. Every print is also appended, as one record, to the output log — under
           log_dir when set, else under the directory the platform names in the environment
-          variable CLAUDE_PLUGIN_DATA, else nowhere. The answer of a late run that comes before
-          the gate's own code runs is in no log.
+          variable CLAUDE_PLUGIN_DATA, else nowhere. An answer that the clock writes by itself
+          is in no log.
 
 This file stays parseable by any Python 3 so that an interpreter below the floor gets the
 teaching message rather than a syntax error. It states the release of the Python package

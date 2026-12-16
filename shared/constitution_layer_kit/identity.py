@@ -44,7 +44,7 @@ from .errors import ConfigurationFailure
 from .model import PREFIX_KEY, Broken, Mode
 
 # The seconds one hook run may take in all, from the opening of its scope: the default of
-# `Identity.hook_seconds`, and the handlers' 30 s less `LEFT_FOR_THE_REST`.
+# `Identity.hook_seconds`, and most handlers' 30 s less `LEFT_FOR_THE_REST`.
 HOOK_SECONDS: float = 25
 # The seconds a handler's timeout keeps over a hook's budget, for the interpreter's start, which the
 # deadline does not count, and for the reads and writes after the last wait.
@@ -167,8 +167,8 @@ def remaining(cap: float, before: str) -> float:
     """The seconds a wait of a hook run may take: the smaller of its own `cap` and what is left of the
     run's deadline. Where the run has no deadline — a scan, an act, a scope opened with no mode, or no scope —
     the cap, unchanged. Where nothing is left, a configuration failure that names the wait it ended
-    before (`before`, e.g. "git ls-files answered"): the hook's budget is spent, and the gate says so
-    ahead of the platform's cut, which says nothing. The caller asks at the moment it begins to wait."""
+    before (`before`, e.g. "git ls-files answered"): the hook's budget is spent. The caller asks
+    at the moment it begins to wait."""
     declaration = _declaration.get(None)
     if declaration is None or declaration.deadline is None:
         return cap
