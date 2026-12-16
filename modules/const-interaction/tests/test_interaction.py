@@ -3867,11 +3867,11 @@ SUBJECT = Subject(
 @item(48, "a command past the bounds of the reading asks, in the hook and in the scan")
 def test_unread_command() -> None:
     """D2 typed whole, for a nest whose texts grow at each level, closed and valid for the shells; for one
-    with unclosed quotes; for a nest of `${…}` past Python's recursion; and for one quoted word that holds a
-    heredoc operator 13,500 times, with no nest. Each is past a bound of the reading. The same texts, a few
-    levels or operators long, are read and ask for the listed command before them. The scan exits 2. With an
-    empty list nothing is gated. First the reader is run alone with a count that stops it, so a lost bound
-    is red and never runs on."""
+    with unclosed quotes; for a nest of `${…}` past Python's recursion limit; and for one quoted word that
+    holds a heredoc operator 13,500 times, with no nest. Each is past a bound of the reading. The same texts,
+    a few levels or operators long, are read and ask for the listed command before them. The scan exits 2.
+    With an empty list nothing is gated. First the reader is run alone with a count that stops it, so a lost
+    bound is red and never runs on."""
     push = "git push --force\n"
 
     def closed(levels: int) -> str:

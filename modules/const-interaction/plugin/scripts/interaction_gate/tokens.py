@@ -39,7 +39,7 @@ MOST_READ = 500_000
 
 
 class Unread(Exception):
-    """The command cannot be read to its end within the bounds: `MOST_READ`, and Python's recursion."""
+    """The command cannot be read to its end within the bounds: `MOST_READ`, and Python's recursion limit."""
 
 
 @dataclass(slots=True)

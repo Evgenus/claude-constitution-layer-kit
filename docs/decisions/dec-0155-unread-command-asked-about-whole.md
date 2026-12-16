@@ -17,7 +17,7 @@ The gate reads a command, and then each text inside it, such as a `$(…)` or th
 
 - **A text was read more than once.** Two ways could lead to one text, and each text inside it was then read twice too.
 - **A text grew.** The gate quotes the string of `env -S` again. In one nest a command of 386 characters became a text of 1.3 million.
-- **A line was walked again for each heredoc operator in it.** One quoted word with 13,500 times `<<a`, 40,530 characters, was enough.
+- **A line was walked again for each heredoc operator in it.** One quoted word with 24,000 times `<<a`, 72,030 characters, was enough.
 
 A review of the kit in December 2026 found it. A script fed the gate's hook made-up commands, each with `git push --force` on its first line, and stopped it at 30 seconds. On four of them, of 467 to 72,030 characters, it was stopped with no question. A nest that ends in Python's recursion error passed too, with exit 1.
 
@@ -40,11 +40,11 @@ No real command came near it. The reader was run over about 130,000 different sh
 
 The session recommended A, since the gate then asks for every nest that was tried, at no cost to a real command. The decider picked A in chat on 2026-12-16, with the words "A, bound and ask". D is a question for all the gates of the kit, and this record does not rule on it.
 
-<a id="r1"></a>**R1.** The readings of one command go through 500,000 characters at most, beside five times its length. A walk over a line to a heredoc operator counts for a fiftieth of its characters, each later line as one more.
+<a id="r1"></a>**R1.** The readings of one command go through 500,000 characters at most, beside five times its length. A walk over a line to a heredoc operator counts for a fiftieth of its characters and the later lines together, each line as one.
 
 The number rests on a run of the bounded reader over 130,830 different commands of the same sessions. The most that one took is 22,200.
 
-<a id="r2"></a>**R2.** A command past that bound, or past Python's recursion, is not read to its end. The gate asks about it as a whole, with a message of its own, and the scan is red on it. At `severity: warn` the gate reports it and lets it run. Where the list `destructive` is empty, the gate asks nothing and the scan is not red.
+<a id="r2"></a>**R2.** A command past that bound, or past Python's recursion limit, is not read to its end. The gate asks about it as a whole, with a message of its own, and the scan is red on it. At `severity: warn` the gate reports it and lets it run. Where the list `destructive` is empty, the gate asks nothing and the scan is not red.
 
 <a id="r3"></a>**R3.** Each way of reading, the one as written too, reads no text twice. So two equal findings may become one, and the gate still asks.
 
@@ -59,7 +59,7 @@ A check of the fix built a command of 62,097 characters on which the hook was st
   - **Pros:** no code; the text is true on a slower machine too.
   - **Cons:** such a command still runs with no question.
 
-The session first recommended A and then B. Between the two, the decider had picked a clock for this gate, a change that is not made here. The decider picked B in chat on 2026-12-16, with the words "B, correct the text".
+The session first recommended A. It then recommended B, since the decider had by then picked another change to this hook. That change is a clock that asks when the hook is late, and such a clock would cover each slow form. The clock is a change of its own, and this record rules nothing on it. The decider picked B in chat on 2026-12-16, with the words "B, correct the text".
 
 <a id="r4"></a>**R4.** A long crafted command can still outlast the hook, and then no question is asked. The module's document says so as a limit and gives no length.
 
