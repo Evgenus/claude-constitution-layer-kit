@@ -48,7 +48,7 @@ A session opens a research note, a stale structure description, or a half-migrat
 12. [dec-0099-shared-code-installed-as-a-pip-package](../../docs/decisions/dec-0099-shared-code-installed-as-a-pip-package.md) — the plugin holds no shared code. The entry file imports the Python package `constitution-layer-kit`, installed with pip. It stops with C15, C16 or C17 when it is missing or its release does not serve the module. The tests keep their links. The same record makes `module_prefix` a required key of the dials file, which this module reads to leave a module's namespace out of its note N2.
 13. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the note N4: a policy's territory matches none of the files scanned.
 14. [dec-0156-allow-rules-in-five-install-notes](../../docs/decisions/dec-0156-allow-rules-in-five-install-notes.md) — the allow rules of the scan for a session that cannot ask. The install note gives them.
-15. [dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts](../../docs/decisions/dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts.md) — the taught fix in row W3 of [§13](#t13). It is the place the red names, and never a change of a dial.
+15. [dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts](../../docs/decisions/dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts.md) — the taught fix in row W3 of [§13](#t13). It is the place the red names, or the other file moved here, and never a change of a dial.
 
 <a id="t5"></a>
 ## 5. Invariant

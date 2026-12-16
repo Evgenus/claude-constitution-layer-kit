@@ -11,7 +11,7 @@ decider: Eugene Chernyshov
 
 ## Context
 
-The skills of five modules have a session run a script of their module. Four of them run a scan, which only reads. The skill of module [`const-change-cost`](../requirements.md#const-change-cost) runs the cost report. The skill of module [`const-referencing`](../requirements.md#const-referencing) also runs the mover, the script that moves a document and repairs its links.
+Beside modules [`const-locations`](../requirements.md#const-locations) and [`const-task-close`](../requirements.md#const-task-close), the skills of five modules have a session run a script by its path in the plugin. Four of them run a scan, which only reads. The skill of module [`const-change-cost`](../requirements.md#const-change-cost) runs the cost report. The skill of module [`const-referencing`](../requirements.md#const-referencing) also runs the mover, the script that moves a document and repairs its links.
 
 On 2026-12-16 the kit tried these commands on Claude Code 2.1.282, with a stub server in the model's place. In mode `dontAsk` each was refused. In `claude -p` with no mode named, the scans and `cost-report.sh --trailer` were refused too. The five install notes named no allow rule for them, and no hook grants them.
 
@@ -88,7 +88,7 @@ After the pick of section 1, runs of the same day showed that such a rule also l
   - **Cons:** a project that copies it can open the way to the mover, which the pick of section 1 wanted closed. Only a warning stands against that.
 - **B. Drop it.**
   - **Pros:** a project that follows the notes cannot open the mover this way. A forgotten update fails safely, since the command is then refused.
-  - **Cons:** one more step at every plugin update. Automatic runs lose these commands until someone does it. One sentence of dec-0152 is replaced.
+  - **Cons:** one more step at every plugin update. Automatic runs lose these commands until someone does it. One sentence of dec-0152 is narrowed.
 
 The session recommended B. It keeps the pick of section 1 true in practice, and its failure is a refused command, not an open door. Where projects update plugins often and nobody watches their CI, A is the more comfortable one. The decider picked B in chat on 2026-12-16, with the words "B, drop it".
 
