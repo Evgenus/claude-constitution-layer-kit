@@ -442,8 +442,9 @@ def test_t6() -> None:
     A lone quote mark, a backtick, a `$(`, a last backslash or a heredoc operator in a shell comment
     does not hide the listed command on the next line, also in the string of `bash -c` and beside a
     `${…}` that holds a `#`, a `(` or a `'`. A command before its comment is mostly one finding.
-    A heredoc's body stays data. The reading without comments reads no text twice, so a nested or a long
-    command does not multiply the work.
+    A heredoc's body stays data. No way of reading reads a text twice, so a nested or a long command does
+    not multiply the work: fewer than 300 texts are cut, or read without comments, for each of five. And
+    `bash -c "$(git push --force)"` is one command and one finding.
     """
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])
@@ -479,6 +480,23 @@ def test_t6() -> None:
         # a command that stands before its comment is one finding, also where the mark takes in the next line
         asked(once, d1("", "git push", "--force", once), subcommands=count)
     passed("cat <<EOF # it's data\ngit push --force\nEOF", subcommands=2)  # a heredoc body stays data
+    cut: list[str] = []
+    separate = tokens._separate
+
+    def cut_once(text: str) -> list[str]:
+        cut.append(text)
+        return separate(text)
+
+    closed = "ls"
+    for _ in range(14):
+        closed = f'flock l -c "x $({closed})" > o'
+    with pytest.MonkeyPatch.context() as patch:  # nor does the reading of the text as written
+        patch.setattr(tokens, "_separate", cut_once)
+        for nest in (closed, 'env -S "flock x -c "bash -c "sh -c $(' * 10):
+            cut.clear()
+            tokens.split(nest, DEFAULT_READER_LISTS)
+            assert len(cut) < 300, f"{len(cut)} texts cut: {nest[:40]}"
+    asked('bash -c "$(git push --force)"', push, subcommands=3)  # one command, however it is reached
     texts: list[str] = []
     uncommented = tokens._uncommented
 
@@ -3844,3 +3862,68 @@ SUBJECT = Subject(
     entries=ENTRY_FILES,
     effect_clause="until then the effect report is not made",  # its C2 clause, typed by hand
 )
+
+
+@item(48, "a command past the bounds of the reading asks, in the hook and in the scan")
+def test_unread_command() -> None:
+    """D2 typed whole, for a nest whose texts grow at each level, closed and valid for the shells; for one
+    with unclosed quotes; for a nest of `${…}` past Python's recursion; and for one quoted word that holds a
+    heredoc operator 13,500 times, with no nest. Each is past a bound of the reading. The same texts, a few
+    levels or operators long, are read and ask for the listed command before them. The scan exits 2. With an
+    empty list nothing is gated. First the reader is run alone with a count that stops it, so a lost bound
+    is red and never runs on."""
+    push = "git push --force\n"
+
+    def closed(levels: int) -> str:
+        return push + 'a=$(x env -S "x $(a=$(' * levels + "ls" + "))\n#\" 'a')" * levels
+
+    def unclosed(levels: int) -> str:
+        return push + '\nflock l -c "$(x sh -c "$(\'"$(a=' * levels + "ls" + "\";$'$(x " * levels
+
+    def braces(levels: int) -> str:
+        return push + "echo ${x:-" * levels + "ls" + "}" * levels
+
+    def operators(many: int) -> str:
+        return push + "echo '" + "<<a" * many + "' # n\na"
+
+    went = [0]
+    separate, inside = tokens._separate, tokens._inside_quotes
+
+    def cut(text: str) -> list[str]:
+        went[0] += len(text)
+        assert went[0] < 1_000_000, "the readings go on past their bound"
+        return separate(text)
+
+    def looked(line: str, position: int) -> bool:
+        went[0] += position // 50
+        assert went[0] < 1_000_000, "the readings go on past their bound"
+        return inside(line, position)
+
+    nests = ((closed, 4, 40), (unclosed, 4, 40), (braces, 10, 900), (operators, 10, 13_500))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(tokens, "_separate", cut)
+        patch.setattr(tokens, "_inside_quotes", looked)
+        for nest, _, many in nests:
+            went[0] = 0
+            with pytest.raises(tokens.Unread):
+                tokens.split(nest(many), DEFAULT_READER_LISTS)
+    for nest, few, many in nests:
+        result, _ = gate_on(command(nest(few)))
+        asks = ask_reason(result) or ""
+        assert asks.startswith("RED: destructive command: 'git push --force' matches"), asks[:200]
+        result, _ = gate_on(command(nest(many)))
+        head, _, rest = (ask_reason(result) or "").partition("' cannot be read to its end")
+        assert head.startswith("RED: unread command: 'git push --force\\n"), head[:200]
+        assert rest == (
+            " within the gate's bounds\n"
+            "  why: a hook that outlasts its time asks nothing, so the gate stops at a bound, not knowing"
+            " whether a listed command follows\n"
+            "  fix: write it as commands one after another, each a call of its own; to run it as written,"
+            " confirm at the prompt — where no prompt can be shown, get the user's yes in chat and run it"
+            " again\n"
+            "RED: 1 finding(s) — 1 command examined (0 subcommand(s))"
+        ), rest
+    scan = H.run_gate("", args=["--scan", str(prepared()), "--command", closed(40)])
+    assert scan.code == 2 and "RED: unread command: " in scan.stdout, scan.stdout[:200]
+    nothing, _ = gate_on(command(closed(40)), dials_patch=own(destructive=[]))
+    assert nothing.code == 0 and ask_reason(nothing) is None, nothing.stdout[:200]

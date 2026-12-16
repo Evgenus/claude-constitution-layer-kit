@@ -31,14 +31,35 @@ REDIRECTIONS = ("&>>", "&>", "<<<", "<<-", "<<", "<>", "<&", ">>", ">&", ">|", "
 BLANKS = frozenset(" \t\n")
 
 
-@dataclass(slots=True)
-class _Uncommented:
-    """A reading without comments: the texts it has read, none of them read again, and how it takes a `'`
-    in a `${…}` that stands in double quotes. Shells differ there, and by the operator: in `"${v%'"'}"`
-    it quotes for bash, in `"${v//'/}"` it is a character for zsh. So one reading takes each."""
+# The characters the readings of one command may go through, beside five times its own length, which the
+# readings of the whole text take. Of about 130,000 commands of real sessions none came to 25,000. A nest
+# whose texts grow at each level comes to millions, and so does a long line of heredoc operators. Long
+# enough, both outlast the hook.
+MOST_READ = 500_000
 
-    literal: bool  # such a `'` is a character, else it quotes
+
+class Unread(Exception):
+    """The command cannot be read to its end within the bounds: `MOST_READ`, and Python's recursion."""
+
+
+@dataclass(slots=True)
+class _Reading:
+    """One way of reading: the texts it has read, none of them read again; whether it reads the comments as
+    text or leaves them out; and, where it leaves them out, how it takes a `'` in a `${…}` that stands in
+    double quotes. Shells differ there, and by the operator: in `"${v%'"'}"` it quotes for bash, in
+    `"${v//'/}"` it is a character for zsh. So one reading without comments takes each."""
+
+    comments: bool  # the comments are read as text
+    literal: bool = False  # without comments: such a `'` is a character, else it quotes
     read: set[str] = field(default_factory=set)
+    # one number, shared by all readings of the command: the characters they may still go through
+    left: list[int] = field(default_factory=list)
+
+    def spend(self, characters: int) -> None:
+        """Takes the characters off what is left; `Unread` where nothing is."""
+        self.left[0] -= characters
+        if self.left[0] < 0:
+            raise Unread
 
 
 def split(command: str, lists: ReaderLists) -> list[Subcommand]:
@@ -51,19 +72,27 @@ def split(command: str, lists: ReaderLists) -> list[Subcommand]:
     comments, and what that finds is added: nothing the first reading found is taken away. It is read so
     with the lines kept that a heredoc operator in a comment would drop, and with them dropped, since an
     earlier quote can make a true operator look like one in a comment. The wrappers and the shells are
-    those of `lists`."""
-    text = _drop_heredocs(command, None)
+    those of `lists`. `Unread` past the bounds."""
+    try:
+        return _split(command, lists, [MOST_READ + 5 * len(command)])
+    except RecursionError:
+        raise Unread from None
+
+
+def _split(command: str, lists: ReaderLists, left: list[int]) -> list[Subcommand]:
+    written = _Reading(comments=True, left=left)
+    text = _drop_heredocs(command, written)
     found: list[Subcommand] = []
-    _collect(text, found, lists, None)
+    _collect(text, found, lists, written)
     if "#" in command:
         for literal in (False, True) if "${" in command and "'" in command else (False,):
-            again = _Uncommented(literal)
+            again = _Reading(comments=False, literal=literal, left=left)
             _add(text, found, lists, again)
             _add(_drop_heredocs(command, again), found, lists, again)
     return found
 
 
-def _add(text: str, found: list[Subcommand], lists: ReaderLists, again: _Uncommented) -> None:
+def _add(text: str, found: list[Subcommand], lists: ReaderLists, again: _Reading) -> None:
     """The text read without its comments: each command joins those found, unless one found before has
     the same words, alone or before its first word that opens with a `#`. Every entry that matches the new one
     matches that one too, so leaving it out hides nothing, and `git push -f # why` is mostly one finding."""
@@ -81,7 +110,7 @@ def _uncommented(text: str, literal: bool) -> str:
     """The text without its comments, as a POSIX shell reads them: an unquoted `#` that starts a word,
     to the end of its line, the line break kept. A `$(` opens a context of its own, in double quotes
     too, and its `)` continues the word; a bare `)` ends one. In a `${…}` no `#` is a comment and a `(` is
-    a character; `literal` is that of `_Uncommented`."""
+    a character; `literal` is that of `_Reading`."""
     out: list[str] = []
     quote: str | None = None
     # for each `$(`, `(` and `${`: what closes it, the quote it interrupted, and whether the word
@@ -133,13 +162,14 @@ def reading(words: Sequence[str], lists: ReaderLists) -> list[str] | None:
     return None if inner else rest
 
 
-def _collect(text: str, found: list[Subcommand], lists: ReaderLists, again: _Uncommented | None) -> None:
-    """The subcommands of the text and of each text in it: its comments read as text where `again` is
-    None, else left out."""
-    if again is not None:
-        if text in again.read:
-            return
-        again.read.add(text)
+def _collect(text: str, found: list[Subcommand], lists: ReaderLists, again: _Reading) -> None:
+    """The subcommands of the text and of each text in it, in the one way that `again` says. A text met
+    twice in one way is read once. `Unread` where the readings have gone through all they may."""
+    if text in again.read:
+        return
+    again.read.add(text)
+    again.spend(len(text))
+    if not again.comments:
         text = _uncommented(text, again.literal)
     for piece in _separate(text):
         stripped = piece.strip()
@@ -169,11 +199,11 @@ def _collect(text: str, found: list[Subcommand], lists: ReaderLists, again: _Unc
             _collect(inner_command, found, lists, again)
 
 
-def _drop_heredocs(text: str, again: _Uncommented | None) -> str:
+def _drop_heredocs(text: str, again: _Reading) -> str:
     """A heredoc's body is data: the lines after an operator `<<WORD` that stands outside quotes,
     up to the line that is exactly WORD, are dropped — only when that line exists; an operator
     with no terminator drops nothing, so nothing is hidden by a marker inside a string. An operator in
-    a comment counts where `again` is None, so where the comments are read as text."""
+    a comment counts where the comments are read as text."""
     lines = text.split("\n")
     kept: list[str] = []
     skip_until: str | None = None
@@ -183,10 +213,11 @@ def _drop_heredocs(text: str, again: _Uncommented | None) -> str:
                 skip_until = None
             continue
         kept.append(line)
-        end = (
-            len(line) if again is None else len(_uncommented(line, again.literal))
-        )  # where the line's comment starts
+        # where the line's comment starts
+        end = len(line) if again.comments else len(_uncommented(line, again.literal))
         for match in HEREDOC.finditer(line):
+            # the two walks below, at each operator: a step of them takes a fiftieth of reading a character
+            again.spend((match.start() + len(lines) - index) // 50)
             word = match.group(2)
             terminated = any(later.strip() == word for later in lines[index + 1 :])
             if terminated and match.start() < end and not _inside_quotes(line, match.start()):
