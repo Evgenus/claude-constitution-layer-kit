@@ -4,7 +4,7 @@ shared package's messages module.
 
 Error messages are a teaching surface: a finding states what failed, why the rule exists
 (one clause), and the exact fix; a configuration failure is one self-sufficient line. Every
-function name starts with the stable key of its text (d1_, l1_, l2_, g1_, f9_, z1_, c5_, c12_), so a
+function name starts with the stable key of its text (d1_, d2_, l1_, l2_, g1_, f9_, z1_, c5_, c12_), so a
 text can be cited, reviewed and asserted by key. A reader must be able to act on a message
 without holding any other document: no text here cites one.
 """
@@ -47,6 +47,17 @@ def d1_destructive(entry: Entry, subcommand: Subcommand, matched: str) -> Findin
         f"{escaped(entry.alternative)}; to run it as written, confirm at the prompt — where no prompt can be"
         " shown, get the user's yes in chat and run it again, one yes per command; to stop gating it,"
         f" remove the entry from {_ns()}.destructive in {_file()}",
+    )
+
+
+def d2_unread(command: str) -> Finding:
+    return Finding(
+        Key.D2,
+        f"unread command: '{echoed(command)}' cannot be read to its end within the gate's bounds",
+        "a hook that outlasts its time asks nothing, so the gate stops at a bound, not knowing whether a"
+        " listed command follows",
+        "write it as commands one after another, each a call of its own; to run it as written, confirm at the"
+        " prompt — where no prompt can be shown, get the user's yes in chat and run it again",
     )
 
 

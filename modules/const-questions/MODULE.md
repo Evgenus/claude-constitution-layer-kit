@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-questions`
 
-*Published at manifest version `0.1.5`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.6`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -143,7 +143,7 @@ The gate validates the two dials it reads at each read. A key of this namespace 
 <a id="t8"></a>
 ## 8. Boundary examples
 
-The test behind every pair: is the call the user's to make? That is, is it at recorded stakes, or a fact only the user holds that the work cannot proceed without? The pairs are the definition and are carried by the skill. The project's own arrive through the preferences dial ([§7](#t7)).
+The test behind every pair: is the call the user's to make? That is, is it at recorded stakes, or a fact only the user holds that the work cannot proceed without? The pairs are the definition and are carried by the skill. The project's own arrive through `boundary_examples` ([§7](#t7)).
 
 **Q-a and Q-i — ask or decide** (this module's slice of the routine/recorded line of [kernel §4](../../docs/constitution/CONVENTIONS.md#k4)). The slice is aligned with the pairs of module `const-decision-records` where installed. The two modules share the triage, this one asking the question and that one writing the answer. Pairs 1 to 3 read *decide and note / ask*:
 

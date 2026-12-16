@@ -27,7 +27,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    pairs. Before every `Bash` command the gate reads the command.
    Where a subcommand matches a listed destructive pattern, it asks the platform to prompt you with the
    reason, labelled with the plugin's name. The reason says what matched, why the act is hard to reverse
-   and the reversible alternative. You confirm at the prompt, once per command. Where no prompt can be shown, in a
+   and the reversible alternative. The gate also asks about a command it cannot read to its end within its bounds. You confirm at the prompt, once per command. Where no prompt can be shown, in a
    headless session, the platform denies the command with that reason and the model waits.
 
 <a id="dials"></a>
@@ -48,7 +48,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    `bash`, `sh`, `zsh`, `dash`, `ksh`, `fish`, `ash`, `mksh`, `yash`, `posh`, `csh` and `tcsh`, each
    read with its own options. A command built from a variable, an `eval`, a
    here-string or an interpreter's `-c` string hides its verb. So does a wrapper or a shell no
-   dial names, such as `uv run`. The explain (step 5) shows any reading. A flag matches anywhere after the words and before a `--`: a short one
+   dial names, such as `uv run`. The explain (step 5) shows the reading. A flag matches anywhere after the words and before a `--`: a short one
    inside a cluster (`rm -rf`), a long one as the whole token (`--force`, never
    `--force-with-lease`).
 3. Calibration, all optional, in the project's `constitution.yaml`:
