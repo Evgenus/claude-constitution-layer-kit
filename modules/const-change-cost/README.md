@@ -17,7 +17,7 @@ With the module installed, each session's start and each commit are logged as th
 <a id="a3"></a>
 ## How Claude behaves with it
 
-At every session start the module logs the session. While your clone does not log commits yet, one line names the git hooks that are missing. Another line names a hook set otherwise than the setup sets it. The session then tells you, instead of changing your git settings. When you ask to open or merge a pull request, or to merge a branch by hand, the skill `share-costs` loads. The session then runs the report for the branch. It puts the block in the pull request's description. It puts the trailer lines in the last paragraph of the merge commit's message. It writes git notes, and pushes them, only when you say so. It reads every cost as a list price, and every figure as a lower bound where a compaction or an unpriced model is named.
+At every session start the module logs the session. While a git hook of the commit log is missing, one line names it. Another line names a hook set otherwise than the setup sets it. The session then tells you, instead of changing your git settings. When you ask to open or merge a pull request, or to merge a branch by hand, the skill `share-costs` loads. The session then runs the report for the branch. It puts the block in the pull request's description. It puts the trailer lines in the last paragraph of the merge commit's message. It writes git notes, and pushes them, only when you say so. It reads every cost as a list price, and every figure as a lower bound where a compaction or an unpriced model is named.
 
 ```text
 CHANGE-COST: 2 commit(s) of main..work/report-total, 2 counted, 0 not counted — tokens counted by ccusage 20.0.48, cost at its list price

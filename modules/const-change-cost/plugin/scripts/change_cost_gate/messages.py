@@ -311,8 +311,13 @@ def detail_event_field(name: str) -> str:
 
 
 def j1_start_line(keys: Sequence[str], root: str) -> str:
+    opening = (
+        "this clone logs no commit, so none of its commits is counted"
+        if len(keys) > 1
+        else "this clone may leave commits unlogged, so they may get no count"
+    )
     return (
-        f"{_ns()} (advisory): this clone logs no commit, so none of its commits is counted — git's"
+        f"{_ns()} (advisory): {opening} — git's"
         f" configuration lacks {' and '.join(keys)}. Load the skill {_ns()}:share-costs, tell the person,"
         f' and run sh "{escaped(root)}/scripts/setup-commit-log.sh" only when they ask.'
     )
