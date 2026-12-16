@@ -19,11 +19,11 @@ safe to run. Its range is the commits of the change, such as `main..HEAD` or `<b
 ## 1. The start line says this clone logs no commit
 
 The start line of this plugin appears at session start while git's configuration lacks one of its two
-hooks of the commit log. It also appears where a key of a hook is set otherwise than the setup sets it. Commits made before the
-hooks stand are never logged, and never counted.
+hooks of the commit log. It also appears where a key of a hook is set otherwise than the setup sets it.
+A commit made while its hook is missing is never logged, and never counted.
 
-1. Tell the person, once, in plain words: this clone logs no commit, or may leave commits unlogged, so
-   its commits get no count. Tell them that `setup-commit-log.sh` writes the two hooks, and replaces
+1. Tell the person, once, in plain words: this clone logs no commit, or may leave commits unlogged, and a
+   commit not logged gets no count. Tell them that `setup-commit-log.sh` writes the two hooks, and replaces
    a command the person wrote. Tell them also that git's configuration
    changes only at a person's word: a person runs the script, or a session when the person asks.
 2. Run the setup only when the person asks for it:
