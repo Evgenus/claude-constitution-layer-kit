@@ -1,7 +1,7 @@
 ---
 name: share-costs
 description: >-
-  Load this skill first, before a pull request is opened or merged in a clone where const-change-cost counts commits — every time, whether or not the cost seems wanted. It shares what each commit cost: the block of cost-report.sh --pr in the pull request's description, the lines of cost-report.sh --trailer in the merge commit's message, and git notes only on the person's word. Use when asked what a branch or a commit cost, when the session-start line says this clone logs no commit, or when a cost reads short. Advisory: it shapes what is shared and when; no gate holds it, and the module's commands make every figure.
+  Load this skill first, before a pull request is opened or merged, or a work branch is merged into the main branch with git merge, in a clone where const-change-cost counts commits — every time, whether or not the cost seems wanted. It shares what each commit cost: the block of cost-report.sh --pr in the pull request's description, the lines of cost-report.sh --trailer in the merge commit's message, and git notes only on the person's word. Use when asked what a branch or a commit cost, when the session-start line says this clone logs no commit, or when a cost reads short. Advisory: it shapes what is shared and when; no gate holds it, and the module's commands make every figure.
 ---
 
 # Share what a change cost
@@ -58,11 +58,12 @@ second run replaces the block and keeps the rest. Where there is no pull request
 printed with a note that says which. In that case, put the block in the description you give to the
 forge, for example with `gh pr create --body-file`. Never type a cost by hand.
 
-## 3. Before a pull request is merged
+## 3. Before a pull request or a branch is merged
 
 When the person asks you to make the merge, or says yes to it:
 
-1. Run `--pr <base>..<branch>` again, so the block holds every commit made since it was written.
+1. Where there is a pull request, run `--pr <base>..<branch>` again, so the block holds every commit made
+   since it was written.
 2. Make the trailer lines:
 
    ```bash
@@ -85,6 +86,16 @@ When the person asks you to make the merge, or says yes to it:
    so make `<file>` new for each, outside the repository. After the merge, run
    `git log -1 --format='%(trailers:only)'`: it must print every trailer, each whole and on its own
    line. If not, amend the merge before any push, with `HEAD^1..HEAD^2` as the report's range.
+
+   A merge made with `gh pr merge` takes the same file, without the subject and the empty line after it:
+
+   ```bash
+   sh "${CLAUDE_PLUGIN_ROOT}/scripts/cost-report.sh" --trailer <base>..<branch> >> "<file>" && gh pr merge <number> --merge --subject "<subject>" --body-file "<file>"
+   ```
+
+   This merge stands on the remote alone. Once it has landed, run `git fetch`, and end the `git log` command
+   above with the remote's branch, such as `origin/main`. Do not amend this merge: tell the person which
+   trailer is missing or broken.
 
    A merge on the forge's page has no local hook to see it. For such a merge, give the person the
    lines to paste into the last paragraph of the merge message, beside any trailer there.

@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-referencing`
 
-*Published at manifest version `0.1.7`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.8`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -54,6 +54,7 @@ A document is moved, a heading is reworded, a record is deleted. Every link that
 13. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when `territories`, a lane's `home` or a mention's `files` matches no file.
 14. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — an `<a href>` link is judged by its text.
 15. [dec-0149-link-definition-ends-at-its-path-or-title](../../docs/decisions/dec-0149-link-definition-ends-at-its-path-or-title.md) — which lines are a reference definition.
+16. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — an item's bare prefix and number may stand in a document's prose, unless a lane refuses it. This module's mover makes the rename when an item takes a new form or number.
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -62,7 +63,7 @@ A document is moved, a heading is reworded, a record is deleted. Every link that
 
 The advisory rules beside it:
 
-1. **F-a** — advisory. Cite a governed document by its id as link text wherever it has one.
+1. **F-a** — advisory. Cite a governed document by its id as link text wherever it has one. The one exception is item 4 of [§11](#t11).
 2. **F-b** — advisory. Give every citable unit an explicit anchor with a short fixed key, never rely on a heading's generated name, never change a key once cited.
 3. **F-c** — advisory. Cite code by symbol name, file-qualified — a line range only as a pointer that is not meant to last.
 4. **F-d** — advisory. A commit hash belongs in a commit message, a record's body, a dated comparison, a dated statement of evidence or of done work, or chat. It never belongs in a sentence that states how things are. A pull request is cited by its repository-qualified number, `owner/repo#n`, never a bare `#n`.
@@ -290,9 +291,10 @@ The run builds the shared consumer in a temporary git repository, fresh for ever
 
 **Depends on:** [kernel §1](../../docs/constitution/CONVENTIONS.md#k1) (the envelope's `id`), [§3](../../docs/constitution/CONVENTIONS.md#k3) (territories; policies only under `governed_only`), [§6](../../docs/constitution/CONVENTIONS.md#k6) (the dials file). Beside the kernel it needs the Python package `constitution-layer-kit`, which pip installs, as it needs Python and PyYAML. That package is the kit's shared gate code and no sibling ([law 3 of CLAUDE.md](../../CLAUDE.md#law-3)). The external tools its gates preflight are git and `lychee` 0.24.2 or newer. Without git, every run reports it with the fix on its first line and examines nothing. Without `lychee` or with an older one, the lint before a write (R1–R4) still runs and blocks. Resolution (R5–R7) is then reported as not checked by X1 or X2 on every write and in the scan. In that case the mover refuses before it moves anything. **Kernel alone, with that package installed:** in a repository whose dials file names `module_prefix` and says nothing about this module, every Markdown file is covered. There R2–R7 run, and the move acts work. With no dials file at all the run is the visible skip every gate makes, naming the file to create. A repository with no envelopes has no ids, so R2 and R3 find nothing, and say nothing.
 
-1. When module `const-catalogs` is installed, renumbering an item moves its file. That rename may be made by this module's move act, which rewrites the links to the path. The act leaves a link's text as it stands. The new `id` and the rewrite of the old id are the steps of that module's skill.
+1. When module `const-catalogs` is installed, an item's file moves at a renumbering, a widening or a first numbering. That module's skill or install note sends the rename to this module's move act, which rewrites the links to the path. The act leaves a link's text as it stands. The new `id` and the rewrite of the old id are the steps of that skill.
 2. When module `const-decision-records` is installed, the links to a record about to be deleted are what the scan reports after the deletion.
 3. When module `const-meta-types` is installed, the envelopes R2 and R3 read are well-formed. Alone, an unreadable envelope carries no id, so R2 and R3 do not know it as a document. Its own references are judged like any other document's.
+4. When module `const-catalogs` is installed, an item's bare prefix and number may stand in a document's prose, as [A13.6](../../docs/requirements.md#a13-6) says. A `lanes` entry for the prefix refuses that form.
 
 <a id="t12"></a>
 ## 12. Deferred

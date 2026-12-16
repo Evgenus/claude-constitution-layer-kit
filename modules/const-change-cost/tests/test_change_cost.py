@@ -1023,6 +1023,15 @@ FAKE_NPM = fake_npm_of("20.0.48")
     " J5.3, J5.4 and J6.1 to J6.6, J6.16",
 )
 def test_finding_ccusage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ccusage found in the data folder alone. It is installed there by `npm ci --ignore-scripts` from
+    the lockfile of `ccusage/` once when the lockfile copy differs, `node_modules` is gone or another
+    version stands. It is not installed when all is as pinned (a fake npm logs its calls). A ccusage
+    under the plugin root is not used. A run with no `CLAUDE_PLUGIN_DATA` finds the folder a hook
+    recorded. A second process holding the install lock gives J5.4 after the wait, with no npm call
+    and, though ccusage is already installed, no count. A lock let go after that process installed the
+    pinned version runs no npm. A fake ccusage finds the lock held while it runs. J5.3 and J6.1 to J6.6
+    and J6.16 are typed by hand. J6.3 is typed in its one form, J6.4 after an install, J6.5 in its two
+    forms and J6.6 with `no answer in 60 s`."""
     fake = tmp_path / "fake-ccusage"
     fake_program(fake, FAKE_REPORT)
     # in the data folder with the plugin's lockfile copy: used, no npm call
@@ -2189,7 +2198,7 @@ def test_commit_log(tmp_path: Path, clone: Clone) -> None:
 
 @item(
     24,
-    "the hooks file: three handlers in exec form, integer timeouts, async on two, no matcher, no other event",
+    "the hooks file: five handlers in exec form, integer timeouts, async on two, no matcher, no other event",
 )
 def test_hooks_file() -> None:
     text = (PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8")
@@ -2214,14 +2223,18 @@ def test_hooks_file() -> None:
         "async": True,
         "timeout": 600,
     }
+    script = "${CLAUDE_PLUGIN_ROOT}/scripts/print-skill-pointer.sh"
+    pointer = {"type": "command", "command": "sh", "args": [script], "timeout": 5}
+    pointer_subagent = pointer | {"args": [script, "--subagent"]}
     assert hooks == {
         "hooks": {
-            "SessionStart": [{"hooks": [start_handler, count_all]}],
+            "SessionStart": [{"hooks": [start_handler, count_all, pointer]}],
             "Stop": [{"hooks": [count_session]}],
+            "SubagentStart": [{"hooks": [pointer_subagent]}],
         }
     }
     handlers = [h for groups in hooks["hooks"].values() for group in groups for h in group["hooks"]]
-    assert len(handlers) == 3 and "matcher" not in text
+    assert len(handlers) == 5 and "matcher" not in text
     for handler in handlers:
         assert type(handler["timeout"]) is int and handler["command"] == "sh"
         assert (PLUGIN / handler["args"][0].replace("${CLAUDE_PLUGIN_ROOT}/", "")).is_file()
@@ -2235,7 +2248,7 @@ SKILL_ADVISORY = "Advisory: it shapes what is shared and when; no gate holds it,
 
 @item(
     26,
-    "the always-on texts, shipped and read as written: the skill's description at 620 characters, opening"
+    "the always-on texts, shipped and read as written: the skill's description at 685 characters, opening"
     " with its order and closing with its advisory line, J1 and its line for a key set otherwise at the"
     " sizes the document states",
 )
@@ -2247,8 +2260,11 @@ def test_always_on_texts() -> None:
     assert sorted(front) == ["description", "name"], "no when_to_use and no other key"
     assert front["name"] == "share-costs"
     description = front["description"]
-    assert len(description) == 620
-    assert description.startswith(SKILL_ORDER + "a pull request is opened or merged in a clone where ")
+    assert len(description) == 685
+    assert description.startswith(
+        SKILL_ORDER + "a pull request is opened or merged, or a work branch is merged into the main branch"
+        " with git merge, in a clone where "
+    )
     assert " — every time, whether or not the cost seems wanted. It shares what each commit cost: " in (
         description
     )
@@ -2272,11 +2288,11 @@ def test_always_on_texts() -> None:
     # the line for a key set otherwise, the keys' names apart from the files' paths
     commands = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_MERGE}.command", "")]
     assert len(messages.j1_wrong_line(commands, "")) == 373
+    events = [(f"{HOOK_COMMIT}.event", ""), (f"{HOOK_MERGE}.event", "")]
+    assert len(messages.j1_wrong_line(commands + events, "")) == 460
     one_hook = [(f"{HOOK_COMMIT}.command", ""), (f"{HOOK_COMMIT}.event", "")]
     assert len(messages.j1_wrong_line(one_hook, "")) == 372
     assert len(messages.j1_start_line([HOOK_MERGE], "")) + len(messages.j1_wrong_line(one_hook, "")) == 648
-    # No pointer line and no subagent handler: the skill is named by J1 alone.
-    assert "SubagentStart" not in (PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8")
     assert "share-costs" in J1_TAIL and fixed.count("share-costs") == 1
 
 
@@ -2606,6 +2622,41 @@ def test_moved_transcript(tmp_path: Path, installed: Path) -> None:
             held.kill()
 
 
+# The pointer to the module's skill, typed by hand: printed at session start and as the context a
+# subagent starts with.
+POINTER = (
+    "const-change-cost (advisory): before a pull request is opened or merged, or a work branch is merged into"
+    " the main branch with git merge, load the skill const-change-cost:share-costs."
+)
+
+
+@item(
+    37,
+    "the skill pointer: the line as typed, its SubagentStart form, its size stated, its moment the skill's",
+)
+def test_skill_pointer_printed() -> None:
+    """The pointer line: exit 0, the line as typed here and a line break, nothing on stderr; with
+    --subagent one JSON object whose hookSpecificOutput is exactly the SubagentStart event name and the
+    line. The line's size is the one the module document and the install note state. The skill it names
+    is a folder under skills/, and its moment stands word for word in the skill's description."""
+    script = str(SCRIPTS / "print-skill-pointer.sh")
+    plain = subprocess.run([H.sh, script], capture_output=True, text=True, encoding="utf-8", check=False)
+    assert (plain.returncode, plain.stdout, plain.stderr) == (0, POINTER + "\n", "")
+    sub = subprocess.run(
+        [H.sh, script, "--subagent"], capture_output=True, text=True, encoding="utf-8", check=False
+    )
+    assert (sub.returncode, sub.stderr, sub.stdout.count("\n")) == (0, "", 1)
+    expected = {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": POINTER}}
+    assert json.loads(sub.stdout) == expected
+    document = (PLUGIN.parent / "MODULE.md").read_text(encoding="utf-8")
+    assert f"The pointer line, {len(POINTER)} characters," in document and f"`{POINTER}`" in document
+    assert f"{len(POINTER)} characters each time" in (PLUGIN / "INSTALL.md").read_text(encoding="utf-8")
+    named = re.search(r"before (.*), load the skill const-change-cost:([a-z0-9-]+)\.$", POINTER)
+    assert named is not None and (PLUGIN / "skills" / named.group(2) / "SKILL.md").is_file()
+    description = yaml.safe_load(SKILL_FILE.read_text(encoding="utf-8").split("---\n", 2)[1])["description"]
+    assert f"before {named.group(1)}, in a clone" in description
+
+
 # ------------------------------------------------------------------ T15 to T18: the report and its exports
 
 NOT_COUNTED = {
@@ -2865,12 +2916,12 @@ def test_trailer(tmp_path: Path) -> None:
     ]
 
 
-def merge_form() -> str:
-    """The command of the one fenced block of the skill that holds `git merge`, as the skill writes it."""
+def merge_form(command: str = "git merge ") -> str:
+    """The command of the one fenced block of the skill that holds `command`, as the skill writes it."""
     text = SKILL_FILE.read_text(encoding="utf-8")
     blocks: list[str] = re.findall(r"^ *```bash\n(.*?)^ *```$", text, re.S | re.M)
-    forms = [block.strip() for block in blocks if "git merge " in block]
-    assert len(forms) == 1, "one fenced block of the skill holds the merge"
+    forms = [block.strip() for block in blocks if command in block]
+    assert len(forms) == 1, f"one fenced block of the skill holds `{command.strip()}`"
     return forms[0]
 
 
@@ -2905,6 +2956,67 @@ def test_merge_form(tmp_path: Path) -> None:
     assert done.returncode == 0, done.stderr
     read = git_in(clone.root, "log", "-1", "--format=%(trailers:only)", session=None)
     assert read.splitlines() == [*others, *trailer_lines(shas)]
+
+
+@item(
+    38,
+    "the skill's form for gh pr merge, run as written with a fake gh: the strategy, the subject and the"
+    " message file as flags, and git reads every trailer of the subject, an empty line and the file",
+)
+def test_gh_merge_form(tmp_path: Path) -> None:
+    """The one fenced block of the skill that holds `gh pr merge`, filled in and run with a fake `gh` that
+    logs its arguments and keeps the body file it is given. The arguments are the number, `--merge`, the
+    subject and the message file, nothing else. The message `gh` makes is the subject, an empty line and
+    that file: git reads from it the one other trailer and every cost line."""
+    clone, shas = report_rig(tmp_path / "rig")
+    branch = git_in(clone.root, "branch", "--show-current", session=None)
+    other = "Reviewed-by: Pat O'Brien <pat@example.invalid>"
+    message = tmp_path / "message"
+    message.write_text(other + "\n", encoding="utf-8")
+    log, body = tmp_path / "gh-arguments", tmp_path / "gh-body"
+    fake = (
+        'printf \'%s\\n\' "$@" > "$GH_LOG"\n'
+        "while [ $# -gt 0 ]; do\n"
+        '  case $1 in --body-file) /bin/cat "$2" > "$GH_BODY"; shift ;; esac\n'
+        "  shift\n"
+        "done\n"
+    )
+    tools = tool_folder(tmp_path / "tools", fake)
+    form = merge_form("gh pr merge ")
+    for name, value in (
+        ("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)),
+        ("<base>..<branch>", f"base..{branch}"),
+        ("<number>", "7"),
+        ("<subject>", "Work: x"),
+        ("<file>", str(message)),
+    ):
+        form = form.replace(name, value)
+    fakes = {"PATH": str(tools), "GH_LOG": str(log), "GH_BODY": str(body)}
+    env = HR.environment({**GIT_ENV, **AUTHOR, **clone.environment(), **fakes})
+    done = subprocess.run(
+        [str(tools / "sh"), "-c", form], cwd=clone.root, env=env, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    assert log.read_text(encoding="utf-8").splitlines() == [
+        "pr",
+        "merge",
+        "7",
+        "--merge",
+        "--subject",
+        "Work: x",
+        "--body-file",
+        str(message),
+    ]
+    sent = "Work: x\n\n" + body.read_text(encoding="utf-8")
+    parsed = subprocess.run(
+        ["git", "interpret-trailers", "--parse"],
+        input=sent,
+        env=HR.environment(GIT_ENV),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert parsed.stdout.splitlines() == [other, *trailer_lines(shas)]
 
 
 FAKE_GH = (
@@ -2978,6 +3090,14 @@ def block_of_the_rig(shas: Mapping[str, str], upto: str | None = None) -> list[s
     " it; a gh answer with no number is J15.3; a failing gh is J6.13; no block names a session or a path",
 )
 def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--pr`: with no `gh`, the block J14 alone on standard output and J15.2 on standard error, as
+    J15.3 and J15.4 are. For each reason, with a logged path and with none, the block holds it and no
+    part of a session id or a path. With a fake `gh`, the block written between its markers and J15.1,
+    a second run replacing it and keeping the rest. The pull request is that of the range's head,
+    whether or not that branch is checked out. A `gh` that finds none is J15.4, and one that fails is
+    J15.3 with its first line. One that answers JSON with no number is J15.3 with the detail `its
+    answer is no pull request with a number`. A failing edit is J6.13. No answer in time is J15.3 for
+    the view and J6.13 for the edit. Both have `no answer in 30 s` typed by hand."""
     clone, shas = report_rig(tmp_path / "rig")
     block = block_of_the_rig(shas)
     head = git_in(

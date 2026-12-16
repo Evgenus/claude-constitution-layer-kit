@@ -57,7 +57,10 @@ sh ${CLAUDE_PLUGIN_ROOT}/scripts/new-document.sh --kind <policy id> --stem <stem
 
 - **`--type`** `current-state | task-record | non-authoritative` when the kind has no template in
   `const-locations.templates` of `constitution.yaml`: the policy says which its kind is. With a
-  template, the template's own `type` decides and `--type` is not taken.
+  template, the template's own `type` decides: leave `--type` out. The command refuses a `--type`
+  other than the template's.
+- **`--status inactive`** when the document is born `inactive`. Section 4 names the texts that say
+  so. Without the flag the command writes `active`, whatever the template says.
 - **`--dry-run`** prints the home and the template and writes nothing. Use it first when another
   procedure writes the file itself — a record's procedure, a numbered kind's — and hand it the
   `HOME:` line.
@@ -78,8 +81,9 @@ another stem.
 
 ## 4. Fill the body
 
-Open the created file. The envelope is done: leave `id`, `type` and `status` as they are, and
-change `title` only if the title was wrong. The body carries the template's placeholders — the
+Open the created file. The envelope is done: leave `id` and `type` as they are. Leave `status` at
+`active` unless the constitution's conventions page the project adopted, or the kind's policy or
+procedure, says otherwise. Change `title` only if the title was wrong. The body carries the template's placeholders — the
 `<…>` prose — where you write. Fill each, delete the alternatives the template marks for
 deletion, and add nothing the template does not ask for. Where the kind has no template, the
 body is the title's heading: write beneath it in the shape the policy describes. A kind whose

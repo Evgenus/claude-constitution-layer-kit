@@ -1281,7 +1281,7 @@ GOLDEN = {
     "K4 why": "  why: a number cites one item; two items under one number make every reference to it"
     " ambiguous",
     "K4 fix": f"  fix: {ITEM_A} keeps its number; name the file itm-0002-<slug>.md:",
-    "keep": "  fix: rename the file with git mv to itm-0006-<slug>.md: it keeps its number,",
+    "keep": "  fix: rename the file to itm-0006-<slug>.md with the mover of a module that moves documents,",
     "contested": f"  fix: the name shows number 6, and so does {at('itm-0006-new')}: only one of the two",
     "contested path": f"  fix: the name shows number 6, and so does {WEIRD}/itm-0006-new.md: only one of"
     " the two",
@@ -1311,28 +1311,32 @@ GOLDEN_LINES = {
         " in time, or a git that gave no list), so check that no deleted item went higher; " + SLUG_THEN_ID
     ),
     "keep": (
-        "  fix: rename the file with git mv to itm-0006-<slug>.md: it keeps its number, which others may"
-        " already cite, written in lowercase with exactly 4 digit(s), zero-padded; the slug is lowercase"
-        " words and digits joined by '-'; then set id to that name without .md, and rewrite the links to"
-        " the old name"
+        "  fix: rename the file to itm-0006-<slug>.md with the mover of a module that moves documents,"
+        " where one is installed, else with git mv: it keeps its number, which others may already cite,"
+        " written in lowercase with exactly 4 digit(s), zero-padded; the slug is lowercase words and"
+        " digits joined by '-'; then set id to that name without .md, and rewrite the links to the old"
+        " name"
     ),
     "keep zero": (
-        "  fix: rename the file with git mv to itm-0000-<slug>.md: it keeps its number, which others may"
-        " already cite, written in lowercase with exactly 4 digit(s), zero-padded; the slug is lowercase"
-        " words and digits joined by '-'; then set id to that name without .md, and rewrite the links to"
-        " the old name"
+        "  fix: rename the file to itm-0000-<slug>.md with the mover of a module that moves documents,"
+        " where one is installed, else with git mv: it keeps its number, which others may already cite,"
+        " written in lowercase with exactly 4 digit(s), zero-padded; the slug is lowercase words and"
+        " digits joined by '-'; then set id to that name without .md, and rewrite the links to the old"
+        " name"
     ),
     "contested": (
         f"  fix: the name shows number 6, and so does {at('itm-0006-new')}: only one of the two can be"
-        " itm-0006. The one that others already cite by that number keeps it — rename it with git mv to"
-        " itm-0006-<slug>.md; the other takes one more than the highest the catalog has held, which the"
-        f" scan's last line names; {SLUG_THEN_ID}"
+        " itm-0006. The one that others already cite by that number keeps it — rename it to"
+        " itm-0006-<slug>.md with the mover of a module that moves documents, where one is installed, else"
+        " with git mv; the other takes one more than the highest the catalog has held, which the scan's last"
+        f" line names; {SLUG_THEN_ID}"
     ),
     "contested zero": (
         f"  fix: the name shows number 0, and so does {at('itm-0000-new')}: only one of the two can be"
-        " itm-0000. The one that others already cite by that number keeps it — rename it with git mv to"
-        " itm-0000-<slug>.md; the other takes one more than the highest the catalog has held, which the"
-        f" scan's last line names; {SLUG_THEN_ID}"
+        " itm-0000. The one that others already cite by that number keeps it — rename it to"
+        " itm-0000-<slug>.md with the mover of a module that moves documents, where one is installed, else"
+        " with git mv; the other takes one more than the highest the catalog has held, which the scan's last"
+        f" line names; {SLUG_THEN_ID}"
     ),
     "K2 unterminated": (
         f"RED: {ITEM_A}: id cannot be read: the file's YAML block is opened with '---' but never closed"

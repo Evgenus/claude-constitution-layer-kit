@@ -74,7 +74,8 @@ After a change, run the scan of step 4. It refuses a key the module does not kno
 ## Adopt on a repository with findings
 
 3. Adopting a kind that already has documents: every one of them is renamed once, with every
-   link to it. Rename with `git mv`, which also works where the file system ignores case. Set
+   link to it. Rename with the mover of a module that moves documents, where one is installed, else
+   with `git mv`, which also works where the file system ignores case. Set
    `severity: warn` until that is done. The scan lists what is left. It tells each document whose
    name shows a number to keep it, and names the other file where two show the same one. New
    items are numbered above every number a name shows, renamed yet or not. A dated legacy name

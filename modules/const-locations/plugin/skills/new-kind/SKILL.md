@@ -37,8 +37,8 @@ the root policy being its kind. The root policy is the file `root_policy` names 
 sh ${CLAUDE_PLUGIN_ROOT}/scripts/new-document.sh --kind <root policy id> --stem <policy stem> --title '<Kind> policy' --type current-state
 ```
 
-(`--type` is not taken when the project's `const-locations.templates` names a template for
-the root policy's kind; the template decides.) Run it alone, each value plain or in single
+(When the project's `const-locations.templates` names a template for the root policy's kind,
+the template decides: leave `--type` out. The command refuses a `--type` other than the template's.) Run it alone, each value plain or in single
 quotes: this plugin approves that form and no other. Fill the body: one paragraph saying which kind
 it governs, then its rules, one per numbered item. The rules cover the envelope its documents carry, their
 shape, and when they are created and changed. They also say what is enforced by which check and what is

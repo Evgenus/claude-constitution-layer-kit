@@ -22,7 +22,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 ## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
-   session). Three hooks and one skill come with it. At every session start, a hook appends the
+   session). Five hooks and one skill come with it. Two of them print the pointer line of step 8. At every session start, a hook appends the
    session's id, its start time, its source and its transcript's path to the start log. At each start
    it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
@@ -105,9 +105,9 @@ This module has no dials of its own, and step 6 says what its effect report read
 
 ## CLAUDE.md line
 
-8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by the start line. That
-   line is printed while a hook of the commit log is missing or set otherwise. No session has been found to skip the
-   skill at a merge.
+8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by a pointer line. It is
+   printed at every session start and given to every subagent at its start, 182 characters each time. The start
+   line of step 2 names the skill too.
 
 ## What it does not check
 

@@ -72,7 +72,7 @@ marked `(full: the width can write no higher number)`, stop and tell the user: a
 renames every item.
 
 If the user widens the catalog, every item takes the new width once. Rename each file with
-`git mv` and set its `id` to the new name. Then rewrite every reference to it in the whole
+the tool that section 4 names. Set its `id` to the new name. Then rewrite every reference to it in the whole
 tree, as for two landed items in section 4. An old id is never given to another item. Where
 the project accepts items by a trailer naming the id, accept each renamed item again in the
 change that renames it.
@@ -100,7 +100,14 @@ count.
 
 The scan reports it, usually at a pull request: two branches each took the next number. It
 reports it on the main branch too, when both branches have merged. Which case you are in
-decides the steps.
+decides the steps. In each case a line copied from a past log keeps the old name, since it
+shows what the log said. Change only a link's target in it, so that the link still opens.
+Tell the user which line you left.
+
+**The tool of the rename.** Before you rename, look in your list of skills for one that moves or
+renames documents. Where there is one, load it and rename with its mover. Where there is none,
+use `git mv`. It also works where the file system ignores case, as a plain write to the new name
+does not.
 
 **One item is on the main branch, the other is not yet.**
 
@@ -108,8 +115,7 @@ decides the steps.
    if your branch is the one not yet landed.
 2. Bring your branch up to date with the main branch, then take the number again as in
    section 2.
-3. Rename the file with `git mv`. It also works where the file system ignores case, as a
-   plain write to the new name does not. Then set its `id` to the new name.
+3. Rename the file with that tool. Then set its `id` to the new name.
 4. Rewrite the references **made on your own branch**, and only those. The command
    `{ git diff -z --name-only "$(git merge-base <main branch> HEAD)"; git ls-files -z --others --exclude-standard; } | xargs -0 -r git grep -n -i --untracked '<prefix>-<old number>' --`
    finds both the full name and the bare form, in every file your branch touched. Those files
@@ -125,15 +131,16 @@ items. The one that landed second gives way, and a reference anywhere in the tre
    The item with the later line landed second. It renumbers; the other keeps its number.
 2. Take the number again as in section 2: one more than the highest the scan's line names,
    history included.
-3. Rename the file with `git mv` and set its `id` to the new name.
+3. Rename the file with that tool. Then set its `id` to the new name.
 4. Rewrite the references in the **whole tree**, not only in the files of your branch. The
    command is:
    `git grep -n -i --untracked '<prefix>-<old number>' --`
    The full old name, slug included, means the item that renumbers. Rewrite it to the new
    name. The bare form, `<PREFIX>-<old number>`, may mean either item: read each place and
    rewrite only what means the item that renumbers. Commit messages stay as they are.
-5. Run the scan again, and run the grep once more: it must find the old number only where it
-   means the item that kept it.
+5. Run the scan again, and run the grep once more. It must find the old number only where it
+   means the item that kept it, or in a line copied from a past log. Each link in such a line
+   must still open.
 6. Where the project accepts items by a trailer naming the id, the old trailer now names an
    id that no longer exists. Accept the renumbered item again under its new id, in the change
    that renumbers it.
@@ -156,8 +163,9 @@ items. The one that landed second gives way, and a reference anywhere in the tre
 
 - **Machine surfaces.** Where a machine reads the reference — an envelope field, a link target — write the **full
   name**: `<prefix>-<number>-<slug>`. It stays unambiguous whatever happens to the number.
-- **In prose** the bare form is fine, in either case: `ADR-0007`, `adr-0007`. It resolves by the
-  command in section 5.
+- **In a document's prose** the bare form is fine, in either case: `ADR-0007`, `adr-0007`. It resolves
+  by the command in section 5. When a module that checks references is installed, the project may
+  refuse it.
 - **Cite by number** only what has landed on the main branch.
 
 ## 7. Before you finish

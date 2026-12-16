@@ -44,7 +44,8 @@ A line that starts `BROKEN: const-locations needs the Python package constitutio
    `id`, `type`, `title`, `status`, and any field the kind adds — with placeholders where the
    writer fills; its `type` decides the created document's type. The command writes `id`,
    `title` and `status` as values, and keeps every other envelope line and the whole body as they
-   stand. It says on its `TEMPLATE:` line which file it used. An entry whose policy does not
+   stand. So a template's own `status` is never kept: the document gets `active`, or what
+   `--status` says. It says on its `TEMPLATE:` line which file it used. An entry whose policy does not
    exist is refused with exit 1 when the kind being created has no entry of its own. A key of
    this namespace that is none of those above is refused with exit 1, `severity` among them.
    This plugin blocks nothing, so the key has no meaning here.
@@ -63,10 +64,12 @@ know and writes nothing.
 
 3. The command, from inside the repository:
    ```bash
-   sh <plugin root>/scripts/new-document.sh --kind <policy id> --stem <stem> --title '<title>' [--type <meta-type>] [--segment <segment>] [--id <id>] [--dry-run]
+   sh <plugin root>/scripts/new-document.sh --kind <policy id> --stem <stem> --title '<title>' [--type <meta-type>] [--status <active or inactive>] [--segment <segment>] [--id <id>] [--dry-run]
    ```
    `--kind` is a policy's id. `--stem` is the file name without `.md`, kebab-case, also the id
-   unless `--id` is given. `--type` is the meta-type when the kind has no template. `--segment` stands in
+   unless `--id` is given. `--type` is the meta-type when the kind has no template. `--status` is the
+   document's status, `active` when not given; section 4 of the skill `new-document` says which texts
+   make it `inactive`. `--segment` stands in
    place of `--stem` for a territory with one free segment (`<dir>/*/NAME.md`). `--dry-run`
    prints the home and the template and writes nothing. Exit 0 created or dry run; 1 refused
    before anything was written, or the command could not run. It never exits 2: a generator has

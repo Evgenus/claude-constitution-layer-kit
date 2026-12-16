@@ -155,7 +155,7 @@ const-referencing:                    # the kit's own reference forms (requireme
       files: []
 
 const-task-close:                     # task close as one act: a change that touches described code updates its documents or declares no impact
-  severity: block                     # values: block | warn — the turn-end hook: block asks the model to commit once; the kit's rule is never to end a turn dirty
+  severity: block                     # values: block | warn — the turn-end hook: block asks the model to commit once; the kit's rule is never to end a turn dirty; a file outside the change that the user was asked what to do with waits for the answer
   log_dir: local/gate-logs
   trunk: main                         # the branch changes land on: the base of a bare scan on a work/* branch; on main, the last landed change
   trunk_remote: origin                # values: the name of a git remote — the one whose tracking branch of the trunk is read beside the local one, and the trunk when git finds the local one its ancestor or equal to it, or finds none; default origin
@@ -952,13 +952,16 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 30 days of data, error in the change that brings the group under its number). The change that makes the re-set
     # writes its day and its reason in this comment. A change of this entry by another measure, such as a number set from
     # a shortened document, is priced by its stakes like any other change.
+    # 2026-12-15: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # modules/const-referencing/MODULE.md at 99,986 characters, plus 10 %, rounded up to 1,000. This change makes several
+    # module documents longer, that one among them, and needs the room.
     - name: module-documents
       paths: *module_documents
-      max: 100000
+      max: 110000
       level: error
       window:
-        from: 2026-10-13
-        to: 2026-11-12
+        from: 2026-11-15
+        to: 2026-12-15
     - name: kernel
       paths: *kernel
       max: 16000

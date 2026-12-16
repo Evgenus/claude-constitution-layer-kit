@@ -4,7 +4,8 @@
 A generator, never a gate: it writes one file, and it refuses before writing anything.
 
 Act:      --kind <policy id> --stem <stem> --title <text>
-              [--type <meta-type>] [--segment <segment>] [--id <id>] [--dry-run]
+              [--type <meta-type>] [--status <active or inactive>] [--segment <segment>]
+              [--id <id>] [--dry-run]
           Derives the home from the policy's territory — <dir>/** or <dir>/**/*.md gives
           <dir>/<stem>.md; a pattern with one free segment, <dir>/*/NAME.md, gives the path
           with --segment filled and the file name the pattern fixes, --stem not taken; a
@@ -13,6 +14,7 @@ Act:      --kind <policy id> --stem <stem> --title <text>
           id, then writes the document: from the kind's template when the dials name one,
           with id, title and status as values and everything else as the template has it;
           from the envelope alone otherwise, --type saying which meta-type the kind is.
+          The status is active, or what --status says; a template's own status is never kept.
           The id is the stem, or name-<segment> for a free-segment kind — the fixed file name
           lower-cased — or --id.
           --dry-run prints the home and the template and writes nothing.

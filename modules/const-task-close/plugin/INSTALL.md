@@ -22,7 +22,7 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
    session). Two hooks print the pointer line, below, at session start and at each subagent's start. The third: at the end of every turn the working tree of the session's repository is
    examined. A dirty tree — any tracked change or untracked file git does not ignore — is
    reported once. Under the default `severity: block` the model receives the finding and the
-   turn continues once, for the commit. Under `warn` the user is shown the finding as a notice
+   turn continues once, to commit or stash. Under `warn` the user is shown the finding as a notice
    and the model sees nothing. The second stop of a turn always lets it end. While a subagent,
    a teammate or a workflow of the session still runs, the report waits, since the tree may hold
    that agent's files. The first turn end with none running reports the tree. The scan, step 5,
@@ -82,10 +82,12 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
 4. **Adoption.** `severity: warn` shows the turn-end finding to the user as a notice and lets the
    turn end, the model seeing nothing. Use it in a session that must not be asked to commit. In a session that
    cannot ask — `claude -p`, `dontAsk`, `--permission-prompts none` — a block costs that one
-   continuation. In such a session the block leaves the tree dirty unless the commit the
-   finding teaches is allowed. That commit is the compound `git add -A && git commit …`, and
-   a rule must match each part on its own. So both `Bash(git add *)` and `Bash(git commit *)`
-   go in `permissions.allow` or `--allowedTools`; or set `severity: warn`. The range check ignores `severity` and always reports.
+   continuation. In such a session the block leaves the tree dirty unless the commands that
+   the finding and its skill teach at turn end are allowed. They are `git stash push …`,
+   `git reset -q -- …` and the compound `git add … && git commit …`, and a rule must match
+   each part on its own. So `Bash(git stash push *)`, `Bash(git reset -q -- *)`,
+   `Bash(git add *)` and `Bash(git commit *)` go in `permissions.allow` or `--allowedTools`; or set `severity: warn`. The `reset` rule lets a
+   session unstage any file. It changes no file in the folder. The range check ignores `severity` and always reports.
 
 ## Run and observe
 
@@ -98,6 +100,19 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    `--since <ref>` names the base; `--change <commit>` examines one landed change — a merge by its
    first-parent diff. Exit 0 green, 2 findings, 1 the checker could not run. The check compares
    commits: an update still sitting in the working tree does not count until it is committed.
+   The skill `close-task` runs this check too. A session that cannot ask (step 4) is refused it
+   unless rules or its permission mode allow it. These two rules do, set where step 4 sets its own:
+   ```text
+   Bash(sh "<plugin root>/scripts/check-task-close.sh" *)
+   Bash(echo "*$?*")
+   ```
+   The first holds the full path in double quotes, as the skill writes it. The second is for a session that
+   adds `echo "exit $?"` to the call: without it the rules do not allow the call. In a settings file, write
+   each `"` inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule
+   in single quotes.
+   In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
+   matching at every update. A rule with `*` in that folder's place goes on matching. It also allows any
+   script that a path with `..` reaches from there.
    Declare no impact where it is true, with one line per pair. The line is a trailer on a commit of
    the change, in the message's last paragraph. In that paragraph every line is `Key: value`, and one line without
    a colon can hide the whole paragraph from git. Or the line stands on its own line in the pull request's
