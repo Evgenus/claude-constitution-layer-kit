@@ -32,7 +32,7 @@ At every session start, two sentences are added to the session's context. In cha
 
 **Before a write.** A hook runs before every `Write` and `Edit` of a Markdown file. It reads the file as it would be after the write and checks the forms above. A finding refuses the write. It needs no network and no other tool.
 
-**After a write.** A second hook runs after the write. It asks the link checker, the `lychee` tool, whether every link and anchor of the written file resolves. A break is reported to the session but cannot block, since the file is already written. Without `lychee` on the machine, the forms are still checked, and every write says that resolution was not.
+**After a write.** A second hook runs after the write. It asks the link checker, the `lychee` tool, whether the links that involve the written file resolve. They are the file's own links and the links of other documents into it. A break is reported to the session but cannot block, since the file is already written. Without `lychee` on the machine, the forms are still checked, and every write says that resolution was not.
 
 **At session start.** A hook adds two things to the session's context: two sentences about references in chat, and a line that names the skill. It reads nothing and checks nothing, and a failure of it only prints nothing. It also runs again after a compaction or a clear.
 

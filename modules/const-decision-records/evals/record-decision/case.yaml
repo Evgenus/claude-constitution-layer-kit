@@ -30,4 +30,4 @@ graders:
     match: contains
   - type: file_exists
     name: the-record-is-made
-    path: "docs/decisions/*.md"
+    path: "docs/decisions/adr-0002-*.md"

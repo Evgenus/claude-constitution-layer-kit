@@ -8,7 +8,8 @@ Modes:    no arguments  read one PreToolUse event of the Bash tool on stdin and 
                         assignments, the program path — against the entries of the destructive
                         dial, an entry's words matching with only options between them; a match
                         asks the platform to prompt the user, with the entry's teaching text as
-                        the reason;
+                        the reason. So does a command it cannot read within its bounds, where the
+                        dial lists anything;
           --scan [DIR] --command <text>
                         explain what the dial of the repository containing DIR (default: the
                         current directory) does to the command text: the findings it would
@@ -20,12 +21,13 @@ Reads:    from the event: hook_event_name, tool_name, tool_input.command, cwd, s
           reads, merged with the defaults), .severity (block | warn) and .log_dir; the other dials
           of the namespace are validated and unused here; the file as a whole is validated as every
           gate does. No policy is read; no document is judged.
-Exit:     0 green, or nothing to examine (the count line says which) — and also a match at
+Exit:     0 green, or nothing to examine (the count line says which) — and also a finding at
             severity block: the verdict is then one JSON object on stdout asking the platform
             to prompt the user, the finding its reason, exit 0 because the yes is the
             platform's prompt, not this process's; where no prompt can be shown the platform
             denies the call with that reason;
-          2 finding in the scan — the command matches an entry;
+          2 finding in the scan — the command matches an entry, or cannot be read within the bounds
+            where the dial lists anything;
           1 configuration failure — the checker could not run. Never a silent pass.
 Output:   hook, block: one JSON object on stdout; hook, warn: one JSON object on stdout with
           the finding as context and the command let through; scan: everything on stdout.
