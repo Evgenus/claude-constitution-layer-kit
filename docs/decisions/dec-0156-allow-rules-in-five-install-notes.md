@@ -43,7 +43,7 @@ The refused calls join the command to another one, or hold its path in a shell v
 
 No `Edit` deny rule stops the mover. A rule held to the paths of one folder did not stop it. An allow rule for `git mv` opens as much.
 
-**A `*` for the version opens more than it names.** A rule that names the plugin's version stops matching at every update, and a `*` in that place goes on matching. In runs of 2026-12-16 such a rule also let other scripts of the same plugin run. Under the scan's rule the mover moved a file. Under the rules of the cost report, `--notes`, `setup-commit-log.sh` and `count-costs.sh --all` ran. With the version named, the same calls were refused.
+**A `*` for the version opens more than it names.** A rule that names the plugin's version stops matching at every update, and a `*` in that place goes on matching. In runs of 2026-12-16 such a rule also let through other scripts of the same plugin. Under the scan's rule the mover moved a file. Under the rules of the cost report, Claude Code let through `--notes`, `setup-commit-log.sh` and `count-costs.sh --all`. Their own check of the arguments then stopped them, and none did its work. With the version named, the same calls were refused. This was found after the pick: the decider was told of it in chat that day, and has not answered on it.
 
 **The folder must be trusted.** The rules in a project's committed `.claude/settings.json` did not count until a person had trusted the folder. The same rules after `--allowedTools` needed no trust. The note of module [`const-task-close`](../requirements.md#const-task-close) did not say so.
 
@@ -55,7 +55,7 @@ No `Edit` deny rule stops the mover. A rule held to the paths of one folder did 
   - **Pros:** a session that cannot ask can rename a document. Without the rule it is refused `git mv` too.
   - **Cons:** the rule opens a way past the project's own denials. Only the note's warning stands against it.
 - **B. `--pr` gets one, the mover none.**
-  - **Pros:** a cost report that stands alone runs, at a small risk. While the rules name the version, the mover cannot reach the permission file or git's hooks.
+  - **Pros:** a cost report that stands alone runs, at a small risk. While every allow rule names the version, the mover cannot reach the permission file or git's hooks.
   - **Cons:** the rule of `--pr` helps no call of the earlier sessions. A person makes each move, or the project writes a rule itself.
 - **C. Neither.**
   - **Pros:** no command that changes a file or a forge gets a rule. No call of the earlier sessions loses by it against B.
