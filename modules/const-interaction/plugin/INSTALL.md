@@ -29,6 +29,9 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    reason, labelled with the plugin's name. The reason says what matched, why the act is hard to reverse
    and the reversible alternative. The gate also asks about a command it cannot read to its end within its bounds. You confirm at the prompt, once per command. Where no prompt can be shown, in a
    headless session, the platform denies the command with that reason and the model waits.
+   On a busy machine the gate may have no answer in time, 30 to 50 seconds. Then it asks about the command
+   unread, a harmless one too. With `severity: warn`, an empty `destructive` list or no `constitution.yaml`
+   it does not ask, if it has seen that by then.
 
 <a id="dials"></a>
 ## Settings

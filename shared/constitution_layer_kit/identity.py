@@ -23,8 +23,8 @@ its kernel keys alone and keeps the run's mode and its deadline.
 A hook run has one deadline, `hook_seconds` of the identity from the moment its scope opens, and every wait
 of the run takes the smaller of its own cap and what is left of it (`remaining`, and `left_of` for a wait no
 verdict depends on); a scan, an act and a scope opened with no mode have no deadline. The handler's timeout
-in the plugin's hooks file stays `hook_seconds` and `LEFT_FOR_THE_REST` above it, so that a spent deadline
-ends with the gate's own line before the platform cuts the hook.
+in the plugin's hooks file stays `hook_seconds` and `LEFT_FOR_THE_REST` above it, so that a deadline spent
+in waits ends with the gate's own line before the cut, where the scope opened within that margin.
 
 No state of a gate lives in a module-level name of this package; the output module still switches off a
 process-wide flag of `logging`.

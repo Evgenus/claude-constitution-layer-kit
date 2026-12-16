@@ -13,7 +13,7 @@ from constitution_layer_kit import cli
 from constitution_layer_kit.identity import HOOK_SECONDS, Identity
 from constitution_layer_kit.model import KERNEL_KEYS
 
-from . import session
+from . import clock, session
 from .model import COMMAND_FLAG
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ GATE = Identity(
     plugin_root=PLUGIN_ROOT,
     dials_file="constitution.yaml",
     kernel_keys=KERNEL_KEYS,
-    hook_seconds=HOOK_SECONDS,
+    hook_seconds=clock.LAST + clock.AGAIN,  # past the clock, which asks where the deadline would not
     until_installed="until then shell commands pass unchecked",
 )
 LISTS = Identity(
