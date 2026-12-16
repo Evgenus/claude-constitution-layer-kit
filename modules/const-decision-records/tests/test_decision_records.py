@@ -1226,9 +1226,9 @@ def test_effect_after_red() -> None:
 
     Then a block for a routine ruling, its text made by its own message: the file deleted, or a refused Write
     and a commit after it, is applied. The file written by the shell and committed, the ruling written to
-    another document, or to a text file of its name, before the commit, a commit after an Edit, and a commit
-    after a block of another kind are bypassed. So are a program that names the file before the commit, the
-    file taken out of the index alone, and the file deleted and written again."""
+    another document, by a Write or by the shell, or to a text file of its name, before the commit, a commit
+    after an Edit, and a commit after a block of another kind are bypassed. So are a program that names the
+    file before the commit, the file taken out of the index alone, and the file deleted and written again."""
     effect_no_record()
     root = record_root()
     doc = root / RECORD_A
@@ -1288,6 +1288,7 @@ def effect_no_record() -> None:
         case(routine, "Write", f"python3 gen.py {RECORD_A} && {commit}"),
         case(routine, "Write", f"python3 - <<'E'\np = '{RECORD_A}'\nopen(p, 'w')\nE\n{commit}"),
         case(routine, "Write", "python3 gen.py", f"git add {RECORD_A} && {commit}"),
+        case(routine, "Write", "printf x > docs/notes/ruling.md", commit),
         case(routine, "Write", commit, write=RECORD_A.replace(".md", ".txt")),
         case(routine, "Edit", f"git rm -q --cached {RECORD_A}"),
         case(routine, "Edit", f"rm {RECORD_A} && printf x > {RECORD_A}"),
@@ -1295,7 +1296,7 @@ def effect_no_record() -> None:
     good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)}, no_plugins())
     assert "  W3 (pattern): 3 moment(s): 3 applied, 0 bypassed, 0 missed" in good, good
     bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)}, no_plugins())
-    assert "  W3 (pattern): 10 moment(s): 0 applied, 10 bypassed, 0 missed — B3 10" in bad, bad
+    assert "  W3 (pattern): 11 moment(s): 0 applied, 11 bypassed, 0 missed — B3 11" in bad, bad
 
 
 @item(

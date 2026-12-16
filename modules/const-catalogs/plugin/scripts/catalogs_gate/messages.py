@@ -46,6 +46,8 @@ def _form(catalog: Catalog) -> str:
 NAME_THE_FILE = "name the file"
 RENAME = "rename"
 DIFFERS = "differs from the file name"
+FORM_OF = "the form of catalog"
+OTHER_NUMBER = "give this document a number the width can write"
 
 _SLUG = "the slug is lowercase words and digits joined by '-'"
 _THEN_ID = "then set id to that name without .md"
@@ -85,7 +87,7 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
             return (
                 f"no name can be given: the name shows number {take.number}, which {catalog.width}"
                 " digit(s) cannot write. A wider width renames every item and every link to one — settle"
-                " that with the project, or give this document a number the width can write"
+                f" that with the project, or {OTHER_NUMBER}"
             )
         case Advice.FULL:
             return (
@@ -105,7 +107,7 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
 def k1_name_without_form(rel: str, stem: str, catalog: Catalog, take: NameToTake) -> Finding:
     return Finding(
         Key.K1,
-        f"{escaped(rel)}: file name '{echoed(stem)}' is not {_form(catalog)}, the form of catalog"
+        f"{escaped(rel)}: file name '{echoed(stem)}' is not {_form(catalog)}, {FORM_OF}"
         f" '{catalog.prefix}', whose territory holds this file",
         "an item of a numbered kind is cited by its number, and a citation resolves only when the"
         " number stands in the file's name, in one form for the whole catalog",

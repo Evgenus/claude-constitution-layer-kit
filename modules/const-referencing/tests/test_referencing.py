@@ -5360,9 +5360,9 @@ def w3_w4_lines() -> list[str]:
 def effect_taught_elsewhere() -> None:
     """W3 on the fixes a red teaches outside the document, each red's text made by its own message. The anchor
     added in the file a link cites, both anchors of two findings, and the mover run for a moved target are
-    applied. An edit there with no anchor, one anchor of two, the anchor added where a second finding asks for
-    a write of the document, and the mover run for a red that does not name it or for another file are
-    bypassed."""
+    applied. An edit there with no anchor, the anchor added in another file, one anchor of two, or both with
+    the first edit failed, the anchor added where a second finding asks for a write of the document, and the
+    mover run for a red that does not name it or for another file are bypassed."""
     root = H.fresh_consumer().root
 
     def no_anchor(key: str) -> str:
@@ -5388,8 +5388,13 @@ def effect_taught_elsewhere() -> None:
         case(f"{no_anchor('k1')}\n{no_anchor('k2')}", first, second),
         case(gone, mover),
     ]
+    elsewhere = {"file_path": str(root / "docs/d.md"), "old_string": "x", "new_string": first}
+    failed = {"type": "tool_result", "tool_use_id": "a0", "is_error": True, "content": "no such text"}
+    refused = tr_line("user", "s", root, WAY_AT, message={"role": "user", "content": [failed]})
     rounds = [
         case(no_anchor("k1"), "y"),
+        [*case(no_anchor("k1")), tr_tool("s", root, "a0", "Edit", **elsewhere)],
+        [*case(f"{no_anchor('k1')}\n{no_anchor('k2')}", first, second), refused],
         case(f"{no_anchor('k1')}\n{no_anchor('k2')}", first),
         case(f"{no_anchor('k1')}\n{bare}", first),
         case(bare, mover),
@@ -5398,7 +5403,7 @@ def effect_taught_elsewhere() -> None:
     good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)}, no_plugins())
     assert "  W3 (pattern): 3 moment(s): 3 applied, 0 bypassed, 0 missed" in good, good
     bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)}, no_plugins())
-    assert "  W3 (pattern): 5 moment(s): 0 applied, 5 bypassed, 0 missed — B3 5" in bad, bad
+    assert "  W3 (pattern): 7 moment(s): 0 applied, 7 bypassed, 0 missed — B3 7" in bad, bad
 
 
 def w5_lines() -> list[str]:

@@ -34,7 +34,7 @@ from .history import AssistantText, HookRun, HumanTurn, Session, ToolCall
 
 WRITES = ("Write", "Edit")  # the platform's tools that write one file by its `file_path`, as the hooks match
 FILE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-ACTS = (*FILE_TOOLS, "Bash")  # the tool calls that change something
+ACTS = (*FILE_TOOLS, "Bash")  # the tool calls that may change something
 GIT_SECONDS = 60.0
 LIST_SECONDS = 60.0
 CLONE_SECONDS = 600.0
@@ -69,7 +69,7 @@ GIT_READERS = frozenset("blame cat-file diff grep log ls-files rev-parse show st
 ADDRESS = r"(?:\d+|\$|\x2f[^\x2f]*\x2f)"  # a line of a sed script: its number, the last one, or a pattern
 SED_PRINT = re.compile(rf"(?:{ADDRESS}(?:,{ADDRESS})?p;?)+")  # a sed script that only prints
 MOVER = re.compile(r"(?:^|[-_.])(?:mv|move|mover|rename)(?:[-_.]|$)")  # a program whose name says it moves
-# the options of `git mv` and `git rm` that leave the file where it is
+# the options with which a move or a deletion leaves the file where it is
 NOT_DONE = re.compile(r"-[a-zA-Z]*n[a-zA-Z]*|--dry-run|--cached")
 INTERPRETERS = frozenset(("sh", "bash", "zsh", "python", "python3"))
 WORKTREE = re.compile(r"/\.claude/worktrees/[^/]+/")
@@ -147,10 +147,9 @@ def _without_comments(command: str) -> tuple[str, bool]:
 
 
 def _simple_commands(command: str) -> list[list[str]] | None:
-    """The words of each simple command of a shell line, quotes undone, each operator a word of its own
-    before the command it opens; None where the line cannot be split. A redirect stays in its command's
-    words. A quoted operator alone in its quotes reads as one, which makes a read look like a change and
-    never the other way round."""
+    """The words of each simple command of a shell line, quotes undone; None where the line cannot be split.
+    The operators of BETWEEN end a command and are left out; a redirect or a parenthesis stays among its
+    words. A quoted operator alone in its quotes reads as one, which makes a read look like a change."""
     lexer = shlex.shlex(_without_comments(command)[0], posix=True, punctuation_chars=OPERATORS)
     lexer.whitespace, lexer.commenters, lexer.whitespace_split = " \t", "", True
     try:
@@ -170,8 +169,8 @@ def _only_reads(command: str) -> bool:
     """Whether a shell command changes no file, as far as a closed list can tell: each of its commands is a
     program of READERS, a `sed -n` that only prints or a git call of GIT_READERS, with no redirect but into
     /dev/null, no here-document and no substitution. A gate's script run with `--scan` judges and changes no
-    file. A loop or a condition over such commands reads too. What
-    is not known to read is taken for a change."""
+    file. A loop or a condition over such commands reads too. What is not known to read is taken for a
+    change."""
     commands = _simple_commands(command)
     if not commands or _without_comments(command)[1] or "GIT_EXTERNAL_DIFF=" in command:
         return False
@@ -370,8 +369,8 @@ def _touching(history: History, act: ToolCall, path: str) -> int:
 
 def _file_commands(history: History, act: ToolCall) -> Iterator[tuple[str, list[str], str]]:
     """Each simple command of a shell act as its program, an interpreter before it left out and `git mv` read
-    as `mv`, its words that are no option, and the folder those are read from. None of a git call that only
-    tries or only changes the index, and none where `||` may hide a failure."""
+    as `mv`, its words that are no option, and the folder those are read from. None of one that only tries or
+    only changes the index, and none where `||` may hide a failure."""
     for line, folder in _placed(history, act) if act.name == "Bash" and "||" not in act.names() else ():
         words, _ = _redirects(line)
         if not words:
@@ -382,8 +381,8 @@ def _file_commands(history: History, act: ToolCall) -> Iterator[tuple[str, list[
         elif name == "git":
             below, name, rest = _git_call(rest)
             folder = os.path.join(folder, below)
-            if any(NOT_DONE.fullmatch(word) for word in rest):
-                continue
+        if os.path.basename(words[0]) != "mv" and any(NOT_DONE.fullmatch(word) for word in rest):
+            continue  # a plain `mv -n` is no trial: it moves, unless it would overwrite
         yield name, [word for word in rest if not word.startswith("-")], folder
 
 

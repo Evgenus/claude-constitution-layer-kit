@@ -672,6 +672,7 @@ CHANGES = (
     "git diff --output=docs/notes/a.md",
     "python3 x.py docs/notes/a.md",
     "sort -uo docs/notes/a.md docs/notes/b.md",
+    "sort --compress-program=./x docs/notes/a.md",
     "uniq docs/notes/b.md docs/notes/a.md",
     "sort docs/notes/b.md | uniq - docs/notes/a.md",
     "# it's the old text\nsed -i '' 's/a/b/' docs/notes/a.md\n# that's it",
@@ -758,6 +759,7 @@ def after_red_taught() -> None:
         "git -C docs mv notes/a.md x.md && git add -A",
         "cd docs/notes && mv a.md ../x.md",
         f'sh "/p/scripts/move-document.sh" {here} docs/x.md',
+        f"mv -n {here} docs/x.md",  # it overwrites nothing, and moves the file
     ):
         assert outcomes(shell(command)) == [Outcome.APPLIED], command
     for command in (
@@ -766,6 +768,8 @@ def after_red_taught() -> None:
         f"sh remove.sh {here} docs/x.md",
         f"git mv docs/notes/b.md docs/x.md; touch {here}",
         f"git mv -fn {here} docs/x.md",
+        f"git mv --dry-run {here} docs/x.md",
+        f'sh "/p/scripts/move-document.sh" --dry-run {here} docs/x.md',
         f"git mv {here} docs/x.md || true",
         f"git mv {here} docs/x.md && echo x > {here}",
         f"git mv {here} docs/x.md && python3 y.py {here}",

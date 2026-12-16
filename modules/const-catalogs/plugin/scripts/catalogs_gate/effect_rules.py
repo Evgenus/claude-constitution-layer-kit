@@ -17,7 +17,7 @@ from constitution_layer_kit.repository import repo_root
 from constitution_layer_kit.territory import Matcher
 
 from .dials import parse
-from .messages import DIFFERS, NAME_THE_FILE, RENAME
+from .messages import DIFFERS, FORM_OF, NAME_THE_FILE, OTHER_NUMBER, RENAME
 from .model import Catalog
 
 SKILL = "catalog-item"
@@ -40,6 +40,7 @@ W6_TEXT = "The main branch holds no item whose name or id is not its catalog's f
 NAME = r"([a-z0-9]+)-(\d+|<number>)-<slug>\.md"
 NEW = re.compile(f"{NAME_THE_FILE} {NAME}")
 OLD = re.compile(f"{RENAME} (?:the file|it) to {NAME}")
+WIDE = re.compile(f"{FORM_OF} '([^']+)'.*{OTHER_NUMBER}", re.DOTALL)
 ID = re.compile(f"id '([^']+)' {DIFFERS}")
 
 
@@ -71,22 +72,24 @@ def _carries(path: str | None, prefix: str, number: str = "") -> bool:
     return any(
         catalog.prefix == prefix
         and catalog.number_of(stem) is not None
-        and stem.startswith(f"{prefix}-{number}-" if number else prefix)
+        and (not number or stem.startswith(f"{prefix}-{number}-"))
         for catalog in _catalogs()
     )
 
 
 def taught(red: ways.Red, act: ToolCall) -> bool:
     """W3: whether an act gives the document the name its block teaches. A new file is written under the
-    number the block names. An old one is moved to it; where the block leaves the number open, or names a
-    rival that may keep it, any number of the catalog will do. A file whose id differs from its name takes
-    the id for its name."""
+    number the block names. An old one is moved to it; where the block leaves the number open, names a rival
+    that may keep it or asks for one the width can write, any number of the catalog will do. A file whose id
+    differs from its name takes the id for its name."""
     written, moved = red.written_to(act), red.moved_to(act)
     if (new := NEW.search(red.text)) is not None:
         return _carries(written, new[1], new[2])
     if (old := OLD.search(red.text)) is not None:
         open_number = old[2] == "<number>" or f" it to {old[1]}-{old[2]}-" in red.text
         return _carries(moved, old[1], "" if open_number else old[2])
+    if (wide := WIDE.search(red.text)) is not None:
+        return _carries(moved, wide[1])
     if (named := ID.search(red.text)) is not None:
         path = moved or written
         return path is not None and PurePosixPath(path).stem == named[1] and in_territory(path)

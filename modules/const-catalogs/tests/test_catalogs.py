@@ -1844,10 +1844,11 @@ def test_effect_after_red() -> None:
     Then the fixes a block teaches beside a write of the file, each block's text made by its own message. A
     new file written under the number named, and one whose id differs, written under that id. An old file
     moved to the number named, by `git mv`, from its own folder and by a mover; to any number where the text
-    leaves it open or names a rival; and to its id. All are applied. Bypassed are: another free number, a name
-    outside the territory, another item beside the old file, a copy, a move to another number or to a file
-    that is no Markdown, a move only tried, one that failed or may have failed, one with the old file written
-    again, and the right write after a human turn."""
+    leaves it open, names a rival or says that the width cannot write the old one; and to its id. All are
+    applied. Bypassed are: another free number, a name outside the territory, another item beside the old
+    file, a copy, a move to another number, to a name without the catalog's form or to a file that is no
+    Markdown, a move only tried, one that failed or may have failed, one with the old file written again, and
+    the right write after a human turn."""
     effect_taught_names()
     root = H.fresh_consumer().root
     doc = root / "docs" / "items" / "first.md"
@@ -1907,6 +1908,7 @@ def effect_taught_names() -> None:
         return lines
 
     named = "docs/items/itm-0002-second.md"
+    wide = formless(NameToTake(Advice.WIDE, 123456))
     contested = formless(NameToTake(Advice.CONTESTED, 2, other="docs/items/itm-2-x.md"))
     fixes = [
         case(taken, "Write", new, ("Write", "docs/items/itm-0005-new.md")),
@@ -1922,6 +1924,7 @@ def effect_taught_names() -> None:
             ("Bash", f"git mv {old} docs/items/itm-0003-x.md"),
         ),
         case(other_id, "Edit", wrong, ("Bash", f"git mv {wrong} docs/items/itm-0007-bar.md")),
+        case(wide, "Edit", old, ("Bash", f"git mv {old} docs/items/itm-0003-x.md")),
     ]
     failed = {"type": "tool_result", "tool_use_id": "a0", "is_error": True, "content": "Exit code 128"}
     refused = tr_line("user", "s", root, WAY_AT, message={"role": "user", "content": [failed]})
@@ -1931,6 +1934,9 @@ def effect_taught_names() -> None:
         case(keep, "Edit", old, ("Write", named)),
         case(keep, "Edit", old, ("Bash", f"cp {old} {named}")),
         case(keep, "Edit", old, ("Bash", f"git mv {old} docs/items/itm-0002-second.txt")),
+        case(keep, "Edit", old, ("Bash", f"git mv {old} docs/items/itm-0002-Second_x.md")),
+        case(other_id, "Edit", wrong, ("Bash", f"git mv {wrong} docs/other/itm-0007-bar.md")),
+        case(wide, "Edit", old, ("Bash", f"git mv {old} docs/items/itm-123456-x.md")),
         case(keep, "Edit", old, ("Bash", f"git mv -n {old} {named}")),
         case(keep, "Edit", old, ("Bash", f"git mv {old} {named} || true")),
         case(keep, "Edit", old, ("Bash", f"git mv {old} {named} && cp {named} {old}")),
@@ -1946,9 +1952,9 @@ def effect_taught_names() -> None:
         ),
     ]
     good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)}, no_plugins())
-    assert "  W3 (pattern): 8 moment(s): 8 applied, 0 bypassed, 0 missed" in good, good
+    assert "  W3 (pattern): 9 moment(s): 9 applied, 0 bypassed, 0 missed" in good, good
     bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)}, no_plugins())
-    assert "  W3 (pattern): 11 moment(s): 0 applied, 11 bypassed, 0 missed — B3 11" in bad, bad
+    assert "  W3 (pattern): 14 moment(s): 0 applied, 14 bypassed, 0 missed — B3 14" in bad, bad
 
 
 @acceptance_item(

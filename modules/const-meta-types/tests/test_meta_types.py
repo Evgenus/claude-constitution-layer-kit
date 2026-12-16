@@ -1591,6 +1591,7 @@ def effect_taught_places() -> None:
         case(out.render(), "Write", plan, "Write", f"{NOTES_DIR}/other.md"),
         case(into.render(), "Edit", plan, "Bash", f"git mv {plan} {policies}/plan2.md"),
         case(place.render(), "Edit", "free/a.md", "Write", note),
+        case(place.render(), "Write", "free/a.md", "Write", "loose/a.md"),
         case(out.render(), "Edit", plan, "Bash", f"git mv {plan} {NOTES_DIR}/plan.txt"),
         case(twin.render(), "Write", note, "Bash", f"git mv free/third.md {note}"),
         case(bare.render(), "Edit", plan, "Bash", f"git mv {plan} {NOTES_DIR}/plan.md"),
@@ -1598,7 +1599,7 @@ def effect_taught_places() -> None:
     good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)})
     assert "  W3 (pattern): 5 moment(s): 5 applied, 0 bypassed, 0 missed" in good, good
     bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)})
-    assert "  W3 (pattern): 7 moment(s): 0 applied, 7 bypassed, 0 missed — B3 7" in bad, bad
+    assert "  W3 (pattern): 8 moment(s): 0 applied, 8 bypassed, 0 missed — B3 8" in bad, bad
 
 
 @item(
