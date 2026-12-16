@@ -53,6 +53,7 @@ People cite decisions, tasks and escalations by number — "see D41". The number
 14. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the words of the zero line at session start.
 15. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — what renames an item that takes a new form or number. It is the mover of a module that moves documents, where one is installed, else `git mv`. A line copied from a past log keeps the old name.
 16. [dec-0156-allow-rules-in-five-install-notes](../../docs/decisions/dec-0156-allow-rules-in-five-install-notes.md) — the allow rules of the scan for a session that cannot ask. The install note gives them.
+17. [dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts](../../docs/decisions/dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts.md) — the taught fix in row W3 of [§13](#t13). It is the name the block gives the file.
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -316,7 +317,7 @@ This section is what the module counts of its own effect in a project that insta
 |---|---|---|---|---|
 | W1 | a Markdown document in a catalog's territory is written through a Write or an Edit that its hook examines | each Write or Edit of a Markdown file in the territory of a listed catalog, and each shell command that changes one | `pattern` | B1 |
 | W2 | the module stays on, with `severity` block and every catalog and territory as strict | the plugin in the project's plugin list, and each commit that changes the module's namespace in the dials file. Loosened: severity to warn, a catalog unlisted, a territory pattern dropped or a negated one added | `pattern` | B2 |
-| W3 | after a block for a name, an id or a number the document is fixed and the check is not walked around | each block of the hook on a write, when an act follows before a human turn | `pattern` | B3 |
+| W3 | after a block for a name, an id or a number the document is fixed and the check is not walked around | each block of the hook on a write, when an act follows before a human turn. A write of the file is a fix. So is the name the block teaches: a new file written under it, or an old one moved to it | `pattern` | B3 |
 | W4 | after a block, the skill `catalog-item` that the block names is loaded before the file is touched | each block whose text names the skill | `pattern` | B5 |
 | W5 | the skill `catalog-item` is loaded before a numbered document is written | each Write of a Markdown file in the territory of a listed catalog | `pattern` | B5 |
 | W6 | the main branch holds no item whose name or id is not its catalog's form, and no number twice | each first-parent commit of the main branch in the window, the last 50, scanned by the module's `--scan` | `pattern` | B4 |
@@ -325,4 +326,4 @@ This section is what the module counts of its own effect in a project that insta
 
 **Ways** *(template rule)*. The ways B1 to B6 as [template §13](../../module-template/MODULE.md#t13) defines them.
 
-**Code** *(template rule)*. As [template §13](../../module-template/MODULE.md#t13) says: the rules in `catalogs_gate/effect_rules.py`, built by the helpers of `constitution_layer_kit.ways` with this module's territories, loosened dials and scan. W5 is built by a helper called on the history it is asked about. The entry is E7 of [§9](#t9), `REQUIRES` `2.6.2`.
+**Code** *(template rule)*. As [template §13](../../module-template/MODULE.md#t13) says: the rules in `catalogs_gate/effect_rules.py`, built by the helpers of `constitution_layer_kit.ways` with this module's territories, loosened dials and scan. W3 gives its helper a `taught` of its own. W5 is built by a helper called on the history it is asked about. The entry is E7 of [§9](#t9), `REQUIRES` `2.6.2`.

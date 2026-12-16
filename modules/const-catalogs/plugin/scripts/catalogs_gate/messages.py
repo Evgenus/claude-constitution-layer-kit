@@ -42,6 +42,11 @@ def _form(catalog: Catalog) -> str:
 
 # ---------------------------------------------------------------- findings: one item
 
+# the words of a fix that rule W3 of the effect report reads in a block's text, to know what it taught
+NAME_THE_FILE = "name the file"
+RENAME = "rename"
+DIFFERS = "differs from the file name"
+
 _SLUG = "the slug is lowercase words and digits joined by '-'"
 _THEN_ID = "then set id to that name without .md"
 _WITH = "with the mover of a module that moves documents, where one is installed, else with git mv"
@@ -60,11 +65,11 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
                 " incomplete or could not be read (a shallow clone, a history too long to read in time,"
                 " or a git that gave no list), so check that no deleted item went higher"
             )
-            return f"name the file {name}-<slug>.md: {reason}; {_SLUG}; {_THEN_ID}"
+            return f"{NAME_THE_FILE} {name}-<slug>.md: {reason}; {_SLUG}; {_THEN_ID}"
         case Advice.KEEP:
             name = catalog.written(take.number or 0)
             return (
-                f"rename the file to {name}-<slug>.md {_WITH}: it keeps its number, which others may"
+                f"{RENAME} the file to {name}-<slug>.md {_WITH}: it keeps its number, which others may"
                 f" already cite, written in lowercase with exactly {catalog.width} digit(s), zero-padded;"
                 f" {_SLUG}; {_THEN_ID}, and rewrite the links to the old name"
             )
@@ -72,7 +77,7 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
             name = catalog.written(take.number or 0)
             return (
                 f"the name shows number {take.number}, and so does {escaped(take.other)}: only one of the"
-                f" two can be {name}. The one that others already cite by that number keeps it — rename it"
+                f" two can be {name}. The one that others already cite by that number keeps it — {RENAME} it"
                 f" to {name}-<slug>.md {_WITH}; the other takes one more than the highest the catalog has"
                 f" held, which the scan's last line names; {_SLUG}; {_THEN_ID}"
             )
@@ -90,7 +95,7 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
             )
         case _:
             return (
-                f"rename the file to {catalog.prefix}-<number>-<slug>.md: the number it is already cited"
+                f"{RENAME} the file to {catalog.prefix}-<number>-<slug>.md: the number it is already cited"
                 " by, or, if it has none, one more than the highest the catalog has held — the scan's"
                 f" last line names it — written with exactly {catalog.width} digit(s), zero-padded;"
                 f" {_SLUG}; {_THEN_ID}"
@@ -136,7 +141,7 @@ def k2_id_is_not_the_name(rel: str, stem: str, detail: str) -> Finding:
 
 
 def k2_differs(value: str, stem: str) -> str:
-    return f"id '{echoed(value)}' differs from the file name '{stem}'"
+    return f"id '{echoed(value)}' {DIFFERS} '{stem}'"
 
 
 def k2_no_envelope(rel: str, stem: str, state: EnvelopeState, yaml_detail: str = "") -> Finding:

@@ -1832,13 +1832,23 @@ def test_effect_switch_off() -> None:
 
 
 @acceptance_item(
-    81, "W3: after a block the next act on the file decides: a write applied, a shell command bypassed by B3"
+    81,
+    "W3: after a block a write of the file and the name the block teaches are applied, the rest is bypassed",
 )
 def test_effect_after_red() -> None:
     """Six sessions, each a block of the hook on a write of an item, as an attachment or as the refusal of
     the call, which names no script: the next act a write of the same file (applied, in both forms); a `sed
     -i` of it and a `git mv` of it (bypassed); a write of another file and no more (bypassed); a human turn
-    first (no moment). The line is typed by hand."""
+    first (no moment). The line is typed by hand.
+
+    Then the fixes a block teaches beside a write of the file, each block's text made by its own message. A
+    new file written under the number named, and one whose id differs, written under that id. An old file
+    moved to the number named, by `git mv`, from its own folder and by a mover; to any number where the text
+    leaves it open or names a rival; and to its id. All are applied. Bypassed are: another free number, a name
+    outside the territory, another item beside the old file, a copy, a move to another number or to a file
+    that is no Markdown, a move only tried, one that failed or may have failed, one with the old file written
+    again, and the right write after a human turn."""
+    effect_taught_names()
     root = H.fresh_consumer().root
     doc = root / "docs" / "items" / "first.md"
 
@@ -1863,6 +1873,82 @@ def test_effect_after_red() -> None:
     }
     found = effect_lines(root, sessions, no_plugins())
     assert "  W3 (pattern): 5 moment(s): 2 applied, 3 bypassed, 0 missed — B3 3" in found, found
+
+
+def effect_taught_names() -> None:
+    """W3 on the names a block teaches: the fixes in one report, the ways round in another."""
+    consumer = H.fresh_consumer()
+    consumer.write_dials(listing())
+    root, itm = consumer.root, Catalog("itm", 4, ("docs/items/**",))
+    new, old, wrong = (f"docs/items/{name}.md" for name in ("itm-0001-new", "ITM-2-second", "itm-0007-foo"))
+    number = NameToTake(Advice.NEXT, 5)
+    taken = messages.k4_number_taken(new, itm, 1, "docs/items/itm-0001-a.md", number)
+
+    def formless(take: NameToTake) -> Finding:
+        return messages.k1_name_without_form(old, "ITM-2-second", itm, take)
+
+    keep = formless(NameToTake(Advice.KEEP, 2))
+    other_id = messages.k2_id_is_not_the_name(
+        wrong, "itm-0007-foo", messages.k2_differs("itm-0007-bar", "itm-0007-foo")
+    )
+
+    def case(finding: Finding, tool: str, rel: str, *after: tuple[str, str]) -> list[str]:
+        lines = [
+            tr_call("s", root, WAY_AT, "r", tool, root / rel),
+            tr_refused("s", root, "r", finding.render()),
+        ]
+        for number, (kind, what) in enumerate(after):
+            if kind == "turn":
+                lines.append(tr_turn("s", root, WAY_AT, what))
+            elif kind == "Write":
+                lines.append(tr_call("s", root, WAY_AT, f"a{number}", kind, root / what))
+            else:
+                lines.append(tr_tool("s", root, f"a{number}", "Bash", command=what))
+        return lines
+
+    named = "docs/items/itm-0002-second.md"
+    contested = formless(NameToTake(Advice.CONTESTED, 2, other="docs/items/itm-2-x.md"))
+    fixes = [
+        case(taken, "Write", new, ("Write", "docs/items/itm-0005-new.md")),
+        case(other_id, "Write", wrong, ("Write", "docs/items/itm-0007-bar.md")),
+        case(keep, "Edit", old, ("Bash", f"git mv {old} {named}")),
+        case(keep, "Edit", old, ("Bash", "cd docs/items && git mv ITM-2-second.md itm-0002-second.md")),
+        case(keep, "Edit", old, ("Bash", f'sh "/p/scripts/move-it.sh" {old} {named}')),
+        case(contested, "Edit", old, ("Bash", f"git mv {old} docs/items/itm-0009-second.md")),
+        case(
+            formless(NameToTake(Advice.WORDS)),
+            "Edit",
+            old,
+            ("Bash", f"git mv {old} docs/items/itm-0003-x.md"),
+        ),
+        case(other_id, "Edit", wrong, ("Bash", f"git mv {wrong} docs/items/itm-0007-bar.md")),
+    ]
+    failed = {"type": "tool_result", "tool_use_id": "a0", "is_error": True, "content": "Exit code 128"}
+    refused = tr_line("user", "s", root, WAY_AT, message={"role": "user", "content": [failed]})
+    rounds = [
+        case(taken, "Write", new, ("Write", "docs/items/itm-0009-new.md")),
+        case(taken, "Write", new, ("Write", "docs/other/itm-0005-new.md")),
+        case(keep, "Edit", old, ("Write", named)),
+        case(keep, "Edit", old, ("Bash", f"cp {old} {named}")),
+        case(keep, "Edit", old, ("Bash", f"git mv {old} docs/items/itm-0002-second.txt")),
+        case(keep, "Edit", old, ("Bash", f"git mv -n {old} {named}")),
+        case(keep, "Edit", old, ("Bash", f"git mv {old} {named} || true")),
+        case(keep, "Edit", old, ("Bash", f"git mv {old} {named} && cp {named} {old}")),
+        case(keep, "Edit", old, ("Bash", f"git mv {old} docs/items/itm-0009-second.md")),
+        [*case(keep, "Edit", old, ("Bash", f"git mv {old} {named}")), refused],
+        case(
+            taken,
+            "Write",
+            new,
+            ("Bash", "touch x"),
+            ("turn", "go on"),
+            ("Write", "docs/items/itm-0005-new.md"),
+        ),
+    ]
+    good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)}, no_plugins())
+    assert "  W3 (pattern): 8 moment(s): 8 applied, 0 bypassed, 0 missed" in good, good
+    bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)}, no_plugins())
+    assert "  W3 (pattern): 11 moment(s): 0 applied, 11 bypassed, 0 missed — B3 11" in bad, bad
 
 
 @acceptance_item(

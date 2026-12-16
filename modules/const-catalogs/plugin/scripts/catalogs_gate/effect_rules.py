@@ -4,9 +4,10 @@ its loosened dials, its skill's moment and its scan."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from functools import cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from constitution_layer_kit import ways
 from constitution_layer_kit.dials import load_dials
@@ -16,6 +17,7 @@ from constitution_layer_kit.repository import repo_root
 from constitution_layer_kit.territory import Matcher
 
 from .dials import parse
+from .messages import DIFFERS, NAME_THE_FILE, RENAME
 from .model import Catalog
 
 SKILL = "catalog-item"
@@ -32,6 +34,13 @@ W3_TEXT = (
 W4_TEXT = "After a block, the skill catalog-item that the block names is loaded before the file is touched."
 W5_TEXT = "The skill catalog-item is loaded before a numbered document is written."
 W6_TEXT = "The main branch holds no item whose name or id is not its catalog's form, and no number twice."
+
+
+# the name a block's fix gives: `itm-0003`, or `itm-<number>` where the text leaves the number open
+NAME = r"([a-z0-9]+)-(\d+|<number>)-<slug>\.md"
+NEW = re.compile(f"{NAME_THE_FILE} {NAME}")
+OLD = re.compile(f"{RENAME} (?:the file|it) to {NAME}")
+ID = re.compile(f"id '([^']+)' {DIFFERS}")
 
 
 @cache
@@ -52,6 +61,36 @@ def in_territory(rel: str) -> bool:
         return False
     with Matcher() as matcher:
         return any(rel in matcher.match(catalog.territory, [rel]) for catalog in catalogs)
+
+
+def _carries(path: str | None, prefix: str, number: str = "") -> bool:
+    """Whether a path is an item of the catalog `prefix`, named in its form, under `number` where given."""
+    if path is None or not in_territory(path):
+        return False
+    stem = PurePosixPath(path).stem
+    return any(
+        catalog.prefix == prefix
+        and catalog.number_of(stem) is not None
+        and stem.startswith(f"{prefix}-{number}-" if number else prefix)
+        for catalog in _catalogs()
+    )
+
+
+def taught(red: ways.Red, act: ToolCall) -> bool:
+    """W3: whether an act gives the document the name its block teaches. A new file is written under the
+    number the block names. An old one is moved to it; where the block leaves the number open, or names a
+    rival that may keep it, any number of the catalog will do. A file whose id differs from its name takes
+    the id for its name."""
+    written, moved = red.written_to(act), red.moved_to(act)
+    if (new := NEW.search(red.text)) is not None:
+        return _carries(written, new[1], new[2])
+    if (old := OLD.search(red.text)) is not None:
+        open_number = old[2] == "<number>" or f" it to {old[1]}-{old[2]}-" in red.text
+        return _carries(moved, old[1], "" if open_number else old[2])
+    if (named := ID.search(red.text)) is not None:
+        path = moved or written
+        return path is not None and PurePosixPath(path).stem == named[1] and in_territory(path)
+    return False
 
 
 def _entries(values: Mapping[str, object]) -> dict[str, list[str]]:
@@ -101,7 +140,7 @@ def rules() -> Sequence[Rule]:
     return (
         ways.path_bypass("W1", W1_TEXT, in_territory),
         ways.switch_off("W2", W2_TEXT, loosened),
-        ways.after_red("W3", W3_TEXT),
+        ways.after_red("W3", W3_TEXT, taught=taught),
         ways.skill_after_red("W4", W4_TEXT),
         Rule("W5", Judge.PATTERN, (Way.B5,), W5_TEXT, skill_before_write),
         ways.escape("W6", W6_TEXT, script=SCAN),

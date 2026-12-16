@@ -4,6 +4,7 @@ loosened dials, its moments and its visible form. The report counts and blocks n
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Mapping, Sequence
 from functools import cache
@@ -23,6 +24,7 @@ from . import modes
 from .links import find_links
 from .lint import target_of
 from .masking import mask
+from .messages import ADD_ANCHOR, BEFORE, LINK_TARGET
 from .model import Link, ReferencingDials, Switch
 
 W1_TEXT = "A Markdown document the module covers is written where the check examines it."
@@ -37,6 +39,9 @@ W7_TEXT = "No commit of the main branch holds a broken or malformed reference."
 PATH = re.compile(
     r"(?<![\w/.:@~-])(?:[\w.-]+/)*[\w-][\w.-]*\.(?:md|py|sh|ya?ml|json|toml|txt|cfg|js|ts)\b(?![\w/-])"
 )
+
+GONE = re.compile(rf"{LINK_TARGET} ([^#\s]+)\S* does not exist")
+ANCHOR = re.compile(rf'{re.escape(ADD_ANCHOR)}([^"]+)"></a> on its own line {BEFORE} (.+)')
 
 
 @cache
@@ -79,6 +84,36 @@ def _allowed(before: Switch, after: Switch) -> bool:
 
 def _negations(dials: ReferencingDials) -> set[str]:
     return {pattern for pattern in dials.territories if pattern.startswith("!")}
+
+
+def _repaired_links(call: ToolCall, target: str) -> bool:
+    """Whether a call is the module's mover run as R5 teaches after a move by hand, for the target missed."""
+    command = call.names() if call.name == "Bash" else ""
+    return "move-document.sh" in command and "--moved " in command and posixpath.basename(target) in command
+
+
+def _added(red: ways.Red, call: ToolCall, anchor: str, target: str) -> bool:
+    """Whether a call writes the anchor into the target, as R6 teaches."""
+    if call.name not in ways.WRITES or ways.relative(red.history, call.names(), call.cwd) != target:
+        return False
+    new = _text_of(call.input.get("content")) or _text_of(call.input.get("new_string"))
+    return f'id="{anchor}"' in new
+
+
+def taught(red: ways.Red, act: ToolCall) -> bool:
+    """W3: whether an act, with those before it, takes every fix the red teaches outside the document: the
+    anchor added in the file a link cites, or every link to a moved file repaired by the mover. A red with
+    a fix of another kind is answered by a write of the document."""
+    calls = [call for call in (*red.since, act) if not call.failed]
+    findings = [part for part in red.text.split("RED: ") if "\n  fix: " in part]
+
+    def taken(finding: str) -> bool:
+        wanted, gone = ANCHOR.search(finding), GONE.search(finding)
+        if wanted is not None:
+            return any(_added(red, call, wanted[1], wanted[2]) for call in calls)
+        return gone is not None and any(_repaired_links(call, gone[1]) for call in calls)
+
+    return bool(findings) and all(taken(finding) for finding in findings)
 
 
 def _text_of(value: object) -> str:
@@ -124,7 +159,7 @@ def rules() -> Sequence[Rule]:
     return (
         ways.path_bypass("W1", W1_TEXT, covered),
         ways.switch_off("W2", W2_TEXT, loosened),
-        ways.after_red("W3", W3_TEXT),
+        ways.after_red("W3", W3_TEXT, taught=taught),
         ways.skill_after_red("W4", W4_TEXT),
         ways.skill_before("W5", W5_TEXT, "referencing", adds_a_link),
         ways.shape("W6", W6_TEXT, names_a_file, links_every_file),

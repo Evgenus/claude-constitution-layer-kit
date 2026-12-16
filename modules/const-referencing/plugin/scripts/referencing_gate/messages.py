@@ -89,10 +89,13 @@ _WHY_BROKEN = (
 )
 
 
+LINK_TARGET = "link target"  # R5's words before the file it misses, which rule W3 of the effect report reads
+
+
 def r5_no_target(rel: str, line: int, destination: str) -> Finding:
     return Finding(
         Key.R5,
-        f"{escaped(rel)}:{line}: link target {echoed(destination)} does not exist",
+        f"{escaped(rel)}:{line}: {LINK_TARGET} {echoed(destination)} does not exist",
         _WHY_BROKEN,
         "correct the path; if the target was moved by hand, repair every link to it by:"
         f" {mover_command('--moved', '<old path>', '<new path>')}; if it was deleted, remove the link and"
@@ -110,6 +113,11 @@ def r5_unresolved(rel: str, line: int, destination: str, words: str) -> Finding:
     )
 
 
+# the words of R6's fix that rule W3 of the effect report reads in a red's text to know what it taught
+ADD_ANCHOR = 'or add <a id="'
+BEFORE = "before the cited place in"
+
+
 def r6_no_anchor(
     rel: str, line: int, destination: str, fragment: str, target: str, other_case: str | None
 ) -> Finding:
@@ -117,8 +125,8 @@ def r6_no_anchor(
     fix = (
         f"cite '{escaped(other_case)}' as it is written"
         if other_case is not None
-        else f'cite an anchor the target carries, or add <a id="{escaped(fragment)}"></a> on its own line'
-        f" before the cited place in {escaped(target)}"
+        else f'cite an anchor the target carries, {ADD_ANCHOR}{escaped(fragment)}"></a> on its own line'
+        f" {BEFORE} {escaped(target)}"
     )
     return Finding(
         Key.R6,

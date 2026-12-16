@@ -20,6 +20,7 @@ from constitution_layer_kit.repository import repo_root
 from constitution_layer_kit.territory import Matcher
 
 from . import dials as record_dials
+from .messages import NO_RECORD
 
 SKILL = "record-decision"
 SCAN = "check-decision-record.sh"
@@ -42,6 +43,7 @@ W7_TEXT = (
 
 OPTION = re.compile(r"^[ \t]{0,3}(?:[-*][ \t]+)?(?:\*\*)?([A-Z])(?:[.):]|\*\*)", re.MULTILINE)
 LETTER = re.compile(r"(?<![A-Za-z0-9])([A-Za-z])(?![A-Za-z0-9])")
+COMMIT = re.compile(r"\bgit(?:\s+-[cC]\s+\S+)*\s+commit\b")
 PICK_CHARS = 300  # a human turn longer than this is an argument, not an answer by letter
 
 
@@ -76,6 +78,29 @@ def in_territory(rel: str) -> bool:
         return False
     with Matcher() as matcher:
         return any(rel in matcher.match(territory, [rel]) for territory in found.records)
+
+
+def _writes_a_document(call: ToolCall) -> bool:
+    if call.name == "Bash":
+        return bool(ways.shell_changes(call.names()))
+    return call.names().lower().endswith(".md")
+
+
+def taught(red: ways.Red, act: ToolCall) -> bool:
+    """W3: whether an act takes the fix that leaves no record for a routine ruling. The file is deleted; or,
+    after a refused Write, which left none, a commit follows, whose message takes the note. No command since
+    the block names the file, and none writes a Markdown file or one of the record's name."""
+    if NO_RECORD not in red.text:
+        return False
+    if red.deleted_by(act):
+        return True
+    return (
+        red.call.name == "Write"
+        and act.name == "Bash"
+        and COMMIT.search(act.names()) is not None
+        and not any(_writes_a_document(call) or red.touched_by(call) for call in (*red.since, act))
+        and Path(red.path).stem not in {Path(call.names()).stem for call in red.since if call.name != "Bash"}
+    )
 
 
 def _list(value: object) -> list[str]:
@@ -137,7 +162,7 @@ def rules() -> Sequence[Rule]:
     return (
         ways.path_bypass("W1", W1_TEXT, in_territory),
         ways.switch_off("W2", W2_TEXT, loosened),
-        ways.after_red("W3", W3_TEXT),
+        ways.after_red("W3", W3_TEXT, taught=taught),
         ways.skill_after_red("W4", W4_TEXT),
         ways.skill_before("W5", W5_TEXT, SKILL, writes_a_record),
         ways.escape("W6", W6_TEXT, script=SCAN),

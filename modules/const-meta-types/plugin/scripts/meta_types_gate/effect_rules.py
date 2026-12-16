@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -19,41 +20,70 @@ from constitution_layer_kit.index import build_index
 from constitution_layer_kit.repository import repo_root
 from constitution_layer_kit.territory import Matcher
 
+from .messages import CARRIED_BY, MOVE_INTO, MOVE_OUT, PLACE
+
 SKILL = "choose-meta-type"
 SCRIPT = "check-governed-document.sh"
-_TERRITORIES: dict[Path, list[tuple[str, ...]]] = {}  # the territories of one run, by root
+INTO = re.compile(f"{MOVE_INTO} '([^']+)'")
+TWIN = re.compile(f"{CARRIED_BY} (.+)")
+# the territories of one run, by root: each with its policy's id, the root policy's first
+_TERRITORIES: dict[Path, list[tuple[str, tuple[str, ...]]]] = {}
 _CLAIMED: dict[str, bool] = {}  # the answers of one run, by root and path
 
 
-def _territories(root: Path) -> list[tuple[str, ...]]:
-    """The root policy's territory and the territory of every policy it holds, on the current tree. A
-    project with no dials file, no readable root policy or a malformed file claims nothing."""
+def _territories(root: Path) -> list[tuple[str, tuple[str, ...]]]:
+    """The root policy's territory and the territory of every policy it holds, on the current tree, each
+    with the policy's id, empty for the root. A project with no dials file, no readable root policy or a
+    malformed file claims nothing."""
     if root not in _TERRITORIES:
-        found: list[tuple[str, ...]] = []
+        found: list[tuple[str, tuple[str, ...]]] = []
         try:
             loaded = load_dials(root)
             if loaded is not None and loaded.root_policy is not None:
                 with Matcher() as matcher:
                     index = build_index(root, loaded, loaded.root_policy, matcher)
-                found = [index.root_territory, *(policy.territory for policy in index.policies.values())]
+                held = [(name, policy.territory) for name, policy in index.policies.items()]
+                found = [("", index.root_territory), *held]
         except ConfigurationFailure:
             found = []
         _TERRITORIES[root] = found
     return _TERRITORIES[root]
 
 
-def claimed(rel: str) -> bool:
+def claimed(rel: str, policy: str | None = None) -> bool:
     """Whether some policy's territory, or the root policy's, claims the file `rel`, relative to the root:
-    the hook's own notion of claimed territory, read on the current tree."""
+    the hook's own notion of claimed territory, read on the current tree. With `policy`, whether that one
+    claims it, the empty id for the root policy."""
     root = repo_root(Path(os.getcwd()).resolve())
     if root is None:
         return False
-    key = f"{root}\0{rel}"
+    key = f"{root}\0{policy}\0{rel}"
     if key not in _CLAIMED:
-        territories = [territory for territory in _territories(root) if territory]
+        territories = [found for name, found in _territories(root) if found and policy in (None, name)]
         with Matcher() as matcher:
             _CLAIMED[key] = any(matcher.match(territory, [rel]) for territory in territories)
     return _CLAIMED[key]
+
+
+def taught(red: ways.Red, act: ToolCall) -> bool:
+    """W3: whether an act places the document where its red's text says: out of the root policy's territory,
+    in the territory of the policy it declares, or in a claimed one. The document is moved, or a new one is
+    written there under the same file name. A red for an id that another file carries teaches to move that
+    file here."""
+    twin = TWIN.search(red.text)
+    if twin is not None and (twin[1], red.path) in ways.moves(red.history, act):
+        return True
+    written = red.written_to(act)
+    same = written is not None and os.path.basename(written) == os.path.basename(red.path)
+    place = red.moved_to(act) or (written if same else None)
+    if place is None:
+        return False
+    into = INTO.search(red.text)
+    return (
+        (MOVE_OUT in red.text and not claimed(place, ""))
+        or (into is not None and claimed(place, into[1]))
+        or (PLACE in red.text and claimed(place))
+    )
 
 
 def writes_a_claimed_document(history_of: Callable[[], History]) -> Callable[[ToolCall, Session], bool]:
@@ -98,7 +128,7 @@ def rules() -> Sequence[Rule]:
         # the module's one dial that takes strictness away is `severity`, which the helper judges alone:
         # the commit that adds the namespace lowers nothing, so a project may adopt the module at warn
         ways.switch_off("W2", W2_TEXT),
-        ways.after_red("W3", W3_TEXT),
+        ways.after_red("W3", W3_TEXT, taught=taught),
         ways.skill_after_red("W4", W4_TEXT),
         skill_before_governed_write(),
         ways.escape("W6", W6_TEXT, script=SCRIPT),

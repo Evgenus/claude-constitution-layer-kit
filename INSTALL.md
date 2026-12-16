@@ -125,7 +125,7 @@ Each module is one plugin named `const-<aspect>`. It works with its defaults alo
 <a id="s4"></a>
 ## Update
 
-Modules are versioned, and a project takes a new version without editing anything of its own. For a published module, refresh the marketplace and update each plugin, then run `/reload-plugins` in a session:
+Modules are versioned, and a project takes a new version without editing anything of its own. First install the release of the shared package that [prerequisite 3](#s1) names on the kit's `main` branch. Then, for a published module, refresh the marketplace and update each plugin, and run `/reload-plugins` in a session:
 
 ```bash check=update
 claude plugin marketplace update claude-constitution-layer-kit && for m in ~/dev/claude-constitution-layer-kit/modules/const-*; do claude plugin update "$(basename "$m")@claude-constitution-layer-kit" --scope project; done

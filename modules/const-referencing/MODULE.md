@@ -56,6 +56,7 @@ A document is moved, a heading is reworded, a record is deleted. Every link that
 15. [dec-0149-link-definition-ends-at-its-path-or-title](../../docs/decisions/dec-0149-link-definition-ends-at-its-path-or-title.md) — which lines are a reference definition.
 16. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — an item's bare prefix and number may stand in a document's prose, unless a lane refuses it. This module's mover makes the rename when an item takes a new form or number.
 17. [dec-0156-allow-rules-in-five-install-notes](../../docs/decisions/dec-0156-allow-rules-in-five-install-notes.md) — the allow rules of the scan for a session that cannot ask. The install note gives them, and gives none for the mover.
+18. [dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts](../../docs/decisions/dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts.md) — the taught fix in row W3 of [§13](#t13). It is the anchor added in the cited file, or the links repaired by the mover.
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -324,7 +325,7 @@ What the module counts of its own effect in a project that installs it, [aspect 
 |---|---|---|---|---|
 | W1 | A Markdown document the module covers is written where the check examines it. | a `Write` or `Edit` of a Markdown file in the module's territories, or a shell command that seems to change one | `pattern` | B1 |
 | W2 | The module stays on, and no dial that judges a reference is loosened. | the plugin's state for the project, and each commit of the dials file that changes the module's namespace. Such a change is `severity` from `block` to `warn`, a switch turned to `allow`, a lane removed, a pattern that takes documents out of the territories added | `pattern` | B2 |
-| W3 | After a red, the document is fixed as the finding teaches. | a blocked run of the check on a write, with an act after it and no human turn between | `pattern` | B3 |
+| W3 | After a red, the document is fixed as the finding teaches. | a blocked run of the check on a write, with an act after it and no human turn between. A write of the document is a fix. So is what the red teaches elsewhere: the anchor added in the cited file, or the mover run with `--moved` | `pattern` | B3 |
 | W4 | After a red, the skill it names is loaded before the document is touched. | a blocked run whose text names the skill `referencing` | `pattern` | B5 |
 | W5 | Before a write that adds a link to a document, the skill `referencing` is loaded. | a `Write` or `Edit` of a Markdown file whose new text holds a link to a file that the replaced text did not hold | `pattern` | B5 |
 | W6 | In chat, every reference to a file is a markdown link. | a text of the assistant that names a file outside fenced code | `pattern` | B6 |
