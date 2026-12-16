@@ -20,7 +20,7 @@ Reads:    from the event: hook_event_name, tool_name, tool_input.command, cwd, s
           reads, merged with the defaults), .severity (block | warn) and .log_dir; the other dials
           of the namespace are validated and unused here; the file as a whole is validated as every
           gate does. No policy is read; no document is judged.
-Exit:     0 green, or nothing to examine (the count line says which) — and also a match at
+Exit:     0 green, or nothing to examine (the count line says which) — and also a finding at
             severity block: the verdict is then one JSON object on stdout asking the platform
             to prompt the user, the finding its reason, exit 0 because the yes is the
             platform's prompt, not this process's; where no prompt can be shown the platform

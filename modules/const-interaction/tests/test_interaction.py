@@ -3927,3 +3927,5 @@ def test_unread_command() -> None:
     assert scan.code == 2 and "RED: unread command: " in scan.stdout, scan.stdout[:200]
     nothing, _ = gate_on(command(closed(40)), dials_patch=own(destructive=[]))
     assert nothing.code == 0 and ask_reason(nothing) is None, nothing.stdout[:200]
+    ungated = H.run_gate("", args=["--scan", str(prepared(own(destructive=[]))), "--command", closed(40)])
+    assert ungated.code == 0 and "RED:" not in ungated.stdout, ungated.stdout[:200]
