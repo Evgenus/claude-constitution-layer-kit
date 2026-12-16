@@ -5361,8 +5361,8 @@ def effect_taught_elsewhere() -> None:
     """W3 on the fixes a red teaches outside the document, each red's text made by its own message. The anchor
     added in the file a link cites, both anchors of two findings, and the mover run for a moved target are
     applied. An edit there with no anchor, one anchor of two, the anchor added where a second finding asks for
-    a write of the document, and the mover run for a red that does not name it or for
-    another file are bypassed."""
+    a write of the document, and the mover run for a red that does not name it or for another file are
+    bypassed."""
     root = H.fresh_consumer().root
 
     def no_anchor(key: str) -> str:
@@ -5485,10 +5485,9 @@ def test_effect_rules() -> None:
     The histories: W1, a write examined, one not, a shell redirect, a path outside the territories and
     a file that is no Markdown. W2, seven changes of the dials, and the plugin enabled and disabled. W3,
     a fix and a `sed -i`, and the cases of `effect_taught_elsewhere`. W4, the skill loaded and not. W5,
-    a write that adds a link, one that does not,
-    one that keeps a link and an address. W6, a path linked, bare, as the text of an `<a href>`, in a
-    code span, in a fence and in an address. W7, a clean commit, a red one and the
-    fix. Each rule was seen red under one mutation of its own code."""
+    a write that adds a link, one that does not, one that keeps a link and an address. W6, a path linked,
+    bare, as the text of an `<a href>`, in a code span, in a fence and in an address. W7, a clean commit, a
+    red one and the fix. Each rule was seen red under one mutation of its own code."""
     count = "  {key} (pattern): {n} moment(s): {a} applied, {b} bypassed, {m} missed{by}"
     wanted = {
         "W1": count.format(key="W1", n=3, a=1, b=2, m=0, by=" — B1 2"),

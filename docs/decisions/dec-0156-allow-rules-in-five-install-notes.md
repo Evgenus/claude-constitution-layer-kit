@@ -90,7 +90,7 @@ After the pick of section 1, runs of the same day showed that such a rule also l
   - **Pros:** a project that follows the notes cannot open the mover this way. A forgotten update fails safely, since the command is then refused.
   - **Cons:** one more step at every plugin update. Automatic runs lose these commands until someone does it. One sentence of dec-0152 is replaced.
 
-The session recommended B, since the pick of section 1 wanted the mover closed. The decider picked B in chat on 2026-12-16, with the words "B, drop it".
+The session recommended B. It keeps the pick of section 1 true in practice, and its failure is a refused command, not an open door. Where projects update plugins often and nobody watches their CI, A is the more comfortable one. The decider picked B in chat on 2026-12-16, with the words "B, drop it".
 
 <a id="r8"></a>**R8.** No install note offers a `*` for the version in an allow rule. Each of the five notes, and that of module [`const-task-close`](../requirements.md#const-task-close), says to write the rule anew at every update. It says that with a `*` other scripts can run too.
 

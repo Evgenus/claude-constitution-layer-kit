@@ -1226,10 +1226,9 @@ def test_effect_after_red() -> None:
 
     Then a block for a routine ruling, its text made by its own message: the file deleted, or a refused Write
     and a commit after it, is applied. The file written by the shell and committed, the ruling written to
-    another document, or to a text file of its
-    name, before the commit, a commit after an Edit, and a commit after a block of another kind are
-    bypassed. So are a program that names the file before the commit, the file taken out of the index alone,
-    and the file deleted and written again."""
+    another document, or to a text file of its name, before the commit, a commit after an Edit, and a commit
+    after a block of another kind are bypassed. So are a program that names the file before the commit, the
+    file taken out of the index alone, and the file deleted and written again."""
     effect_no_record()
     root = record_root()
     doc = root / RECORD_A
