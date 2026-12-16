@@ -26,7 +26,8 @@ Exit:     0 green, or nothing to examine (the count line says which) — and als
             severity block: the verdict is then one JSON object on stdout asking the platform
             to prompt the user, the finding its reason, exit 0 because the yes is the
             platform's prompt, not this process's; where no prompt can be shown the platform
-            denies the call with that reason; and a late run, whether or not it asks;
+            denies the call with that reason; and a run that the clock ends, whether or not
+            it asks;
           2 finding in the scan — the command matches an entry, or cannot be read within the bounds
             where the dial lists anything;
           1 configuration failure — the checker could not run. Never a silent pass.

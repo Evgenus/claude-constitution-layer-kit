@@ -3949,10 +3949,10 @@ def test_late_gate() -> None:
     assert len(logged) == 1 and "late gate" in logged[0], logged
 
     hung = H.scratch_dir()
-    fake_program(
+    fake_program(  # it rings last a second later, when the gate waits for it and is not still starting it
         hung / "git",
         f"echo $$ > '{hung}/pid'\nkill -ALRM $PPID\n"
-        f"while [ ! -e '{hung}/taken' ]; do sleep 0.05; done\nkill -ALRM $PPID\nexec sleep 600\n",
+        f"while [ ! -e '{hung}/taken' ]; do sleep 0.05; done\nsleep 1\nkill -ALRM $PPID\nexec sleep 600\n",
     )
     result = rung(root, "git", RING_TAKEN=f"{hung}/taken", PATH=f"{hung}{os.pathsep}{os.environ['PATH']}")
     assert ask_reason(result) == LATE, result

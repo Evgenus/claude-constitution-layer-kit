@@ -11,7 +11,7 @@ This module imports nothing that has to be installed, and the entry file starts 
 import: on a slow machine most of a run is the import of the shared package. The clock is the system's
 interval timer, so it costs no process. Until the gate's own code runs, the ring answers by itself and ends
 the process: no answer is written by then and no child runs. From `take_over` on it raises `Late` in the code
-that runs then, and the gate answers, so that its log holds the answer and a git call is killed by
+that runs then, and the gate answers, so that its log holds the answer and a git it waits for is killed by
 `subprocess.run`. `Late` is no `Exception`, so nothing takes it for a failure of the gate. Python drops what
 is raised in a destructor, so the clock rings again `AGAIN` seconds later, and that ring answers by itself.
 
@@ -21,11 +21,12 @@ shared deadline does not end a late run before it, with no question. An interrup
 ends the run as before. A system with no interval timer, such as Windows, has no clock, and the platform's
 cut stands there.
 
-So five of the kit's gate-script rules have an exception here, for one reason: the shared package and the
-gate's own code are not all loaded yet, and their import is what a slow machine spends its time on. This
-module is imported before the version check (rule 16). An answer it writes by itself can come before the
-preflight of the libraries (rule 6), ends the process (rule 3) and is in no output log (rule 12). And the
-late texts stand here and not in `messages`, which cannot be imported without the shared package (rule 2)."""
+So five of the kit's gate-script rules have an exception here: the shared package and the gate's own code are
+not all loaded yet, and their import is what a slow machine spends its time on. At a later ring, the gate did
+not answer the one before. This module is imported before the version check (rule 16). An answer it writes by
+itself can come before the preflight of the libraries (rule 6), ends the process (rule 3) and is in no output
+log (rule 12). And the late texts stand here and not in `messages`, which cannot be imported without the
+shared package (rule 2)."""
 
 from __future__ import annotations
 

@@ -58,7 +58,7 @@ The price is a needless question in a project that set `severity: warn`, that sw
 
 <a id="r6"></a>**R6.** A timeout is non-blocking in hook mode, as limit 2 of the shared limits says. For this gate the clock ends the run with a question before that. The reason: the limit's backstop is a later scan, and a shell command has none. A configuration failure still lets the command run, as R4 of [dec-0084-one-deadline-per-hook-run](dec-0084-one-deadline-per-hook-run.md#r4) says of one.
 
-<a id="r7"></a>**R7.** The gate departs from five of the gate-script rules of the template, in the clock alone. The reason is one: the shared package and the gate's own code are not all loaded yet. Their import is what a slow machine spends its time on. The rules stay as they are. Their page names this one exception.
+<a id="r7"></a>**R7.** The gate departs from five of the gate-script rules of the template, in the clock alone. The reason: the shared package and the gate's own code are not all loaded yet. Their import is what a slow machine spends its time on. At a later ring, the gate did not answer the one before. The rules stay as they are. Their page names this one exception.
 
 - **Rule 2, one messages module.** The late texts stand in the module `clock`.
 - **Rule 3, one exit.** An answer that the clock writes by itself ends the process there.
@@ -74,7 +74,7 @@ The price is a needless question in a project that set `severity: warn`, that sw
 
 ## Applied
 
-The commits of this record's branch apply every item, so the record is born `inactive`. Three module documents and two comments of the shared package also lose the words that a spent deadline always ends before the platform's cut. The decider chose in chat on 2026-12-16 to send the change out on this branch.
+The commits of this record's branch apply every item, so the record is born `inactive`. Three module documents and comments of the shared package also lose the words that a spent deadline always ends before the platform's cut. The decider chose in chat on 2026-12-16 to send the change out on this branch.
 
 ## Carry list
 
