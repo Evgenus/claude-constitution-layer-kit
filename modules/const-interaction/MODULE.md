@@ -66,6 +66,7 @@ Homed elsewhere: [A6.6](../../docs/requirements.md#a6-6), the restatement that o
 22. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the scan is red when the list `territories` matches no file.
 23. [dec-0151-shell-comment-read-both-ways](../../docs/decisions/dec-0151-shell-comment-read-both-ways.md) — a command is also read without its shell comments, and what that finds is added.
 24. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — the reading taken of an unclear request may stand before the answer.
+25. [dec-0155-unread-command-asked-about-whole](../../docs/decisions/dec-0155-unread-command-asked-about-whole.md) — the shell gate stops reading at a bound and asks about the whole command.
 
 <a id="t5"></a>
 ## 5. Invariant
