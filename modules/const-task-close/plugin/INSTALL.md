@@ -113,9 +113,9 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
    trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
    Both hold for the rules of step 4 too.
-   In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
-   matching at every update. A rule with `*` in that folder's place goes on matching. It can also
-   let the plugin's other scripts run, and any script that a path with `..` reaches from there.
+   In a marketplace install the last folder of `<plugin root>` is the version, so the first rule stops
+   matching at every update. Write it anew then, with the new version. With `*` in that folder's place other
+   scripts can run too.
    Declare no impact where it is true, with one line per pair. The line is a trailer on a commit of
    the change, in the message's last paragraph. In that paragraph every line is `Key: value`, and one line without
    a colon can hide the whole paragraph from git. Or the line stands on its own line in the pull request's

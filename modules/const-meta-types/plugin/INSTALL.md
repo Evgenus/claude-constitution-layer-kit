@@ -85,9 +85,9 @@ keys it reads.
    single quotes.
    In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
    trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
-   In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
-   matching at every update. A rule with `*` in that folder's place goes on matching. It can also
-   let the plugin's other scripts run, and any script that a path with `..` reaches from there.
+   In a marketplace install the last folder of `<plugin root>` is the version, so the first rule stops
+   matching at every update. Write it anew then, with the new version. With `*` in that folder's place other
+   scripts can run too.
 5. Output log: everything the gate prints is also appended to `const-meta-types.jsonl`, one JSON
    line per print (ts, module, gate, mode, session, path, transcript, stream, text). Blocked writes,
    warnings and configuration failures leave no trace in git, so this is where they
