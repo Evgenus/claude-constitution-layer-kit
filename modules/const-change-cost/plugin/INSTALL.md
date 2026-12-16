@@ -95,17 +95,18 @@ This module has no dials of its own, and step 6 says what its effect report read
    In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
    trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
    In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
-   matching at every update. A rule with `*` in that folder's place goes on matching. It also allows any
-   script that a path with `..` reaches from there.
+   matching at every update. A rule with `*` in that folder's place goes on matching. It can also
+   let the plugin's other scripts run, and any script that a path with `..` reaches from there. So it can let
+   through `--notes`, `setup-commit-log.sh` and `count-costs.sh --all`, which get no rule here.
    The rule of `--pr` lets the session write the costs into a pull request, where others read them. Leave it
    out where the session must not.
    The skill's merge command also writes the lines into a file with `>>`, and then merges. Each of the two
    needs a rule of its own. The file needs an `Edit` rule for its folder, where a full path starts with two
    slashes: `Edit(//srv/messages/**)` for the folder `/srv/messages`. The merge needs `Bash(git merge *)` or
    `Bash(gh pr merge *)`.
-   Three commands get no rule here. `--notes` and `setup-commit-log.sh` wait for a person's word.
-   `count-costs.sh --all` can install ccusage with `npm`. Without it, the lines leave out each commit that no
-   pass has counted yet, such as one made in the same turn. Their last line says how many were counted.
+   `--notes` and `setup-commit-log.sh` get no rule, since they wait for a person's word. `count-costs.sh --all`
+   gets none, since it can install ccusage with `npm`. Without it, the lines leave out each commit that no pass
+   has counted yet, such as one made in the same turn. Their last line says how many were counted.
 5. Where the logs live: the two logs and the file of counts, in the folder `const-change-cost/` of the
    clone's git common directory. Every worktree of the clone shares them: the start log, the commit log
    and the file of counts. They are never committed or pushed, and the module writes no file in the working tree.

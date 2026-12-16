@@ -43,6 +43,8 @@ The refused calls join the command to another one, or hold its path in a shell v
 
 No `Edit` deny rule stops the mover. A rule held to the paths of one folder did not stop it. An allow rule for `git mv` opens as much.
 
+**A `*` for the version opens more than it names.** A rule that names the plugin's version stops matching at every update, and a `*` in that place goes on matching. In runs of 2026-12-16 such a rule also let other scripts of the same plugin run. Under the scan's rule the mover moved a file. Under the rules of the cost report, `--notes`, `setup-commit-log.sh` and `count-costs.sh --all` ran. With the version named, the same calls were refused.
+
 **The folder must be trusted.** The rules in a project's committed `.claude/settings.json` did not count until a person had trusted the folder. The same rules after `--allowedTools` needed no trust. The note of module [`const-task-close`](../requirements.md#const-task-close) did not say so.
 
 **Not tested:** a session with a real model under these rules, and what it does after a refusal. Nor was a real pull request or a real marketplace install.
@@ -53,7 +55,7 @@ No `Edit` deny rule stops the mover. A rule held to the paths of one folder did 
   - **Pros:** a session that cannot ask can rename a document. Without the rule it is refused `git mv` too.
   - **Cons:** the rule opens a way past the project's own denials. Only the note's warning stands against it.
 - **B. `--pr` gets one, the mover none.**
-  - **Pros:** a cost report that stands alone runs, at a small risk. The mover cannot reach the permission file or git's hooks.
+  - **Pros:** a cost report that stands alone runs, at a small risk. While the rules name the version, the mover cannot reach the permission file or git's hooks.
   - **Cons:** the rule of `--pr` helps no call of the earlier sessions. A person makes each move, or the project writes a rule itself.
 - **C. Neither.**
   - **Pros:** no command that changes a file or a forge gets a rule. No call of the earlier sessions loses by it against B.
@@ -69,13 +71,13 @@ The decider picked B in chat on 2026-12-16, with the words "B, cost block only".
 
 ## Ruling
 
-<a id="r1"></a>**R1.** Five modules give allow rules in their install notes, for a session that cannot ask. The rules are for what their skills run. The modules are [`const-catalogs`](../requirements.md#const-catalogs), [`const-change-cost`](../requirements.md#const-change-cost), [`const-decision-records`](../requirements.md#const-decision-records), [`const-meta-types`](../requirements.md#const-meta-types) and [`const-referencing`](../requirements.md#const-referencing). This is the pattern of R10 of [dec-0152-one-order-where-two-texts-disagreed](dec-0152-one-order-where-two-texts-disagreed.md#r10). The project writes the rules into its own permissions. No hook grants them.
+<a id="r1"></a>**R1.** Five modules give allow rules in their install notes, for a session that cannot ask. The rules are for what their skills run. The modules are [`const-catalogs`](../requirements.md#const-catalogs), [`const-change-cost`](../requirements.md#const-change-cost), [`const-decision-records`](../requirements.md#const-decision-records), [`const-meta-types`](../requirements.md#const-meta-types) and [`const-referencing`](../requirements.md#const-referencing). This is the pattern of R10 of [dec-0152-one-order-where-two-texts-disagreed](dec-0152-one-order-where-two-texts-disagreed.md#r10). The project writes the rules into its own permissions. A note that offers a `*` for the version says that it can also let the plugin's other scripts run.
 
 <a id="r2"></a>**R2.** A command that only reads gets a rule: the four scans, and `cost-report.sh --trailer`. Beside it stands the rule for an `echo` of the exit code.
 
 <a id="r3"></a>**R3.** `cost-report.sh --pr` gets a rule too. It writes between its two markers in one pull request's description, and the note says that others read it.
 
-<a id="r4"></a>**R4.** The mover of module [`const-referencing`](../requirements.md#const-referencing) gets no rule. Under one, a session could replace the project's own permission file, or put a script among git's own hooks. It could then run by them, and no `Edit` deny rule stops it. The note says so.
+<a id="r4"></a>**R4.** The mover of module [`const-referencing`](../requirements.md#const-referencing) gets no rule. Under one, a session could replace the project's own permission file, or put a script among git's own hooks. It could then run by them, and no `Edit` deny rule stops it. The note says so. It offers no `*` for the version, since the scan's rule could then let the mover run too.
 
 <a id="r5"></a>**R5.** `cost-report.sh --notes` and `setup-commit-log.sh` get no rule, since they wait for a person's word. `count-costs.sh --all` gets none, since it can install ccusage with `npm`.
 
@@ -89,8 +91,8 @@ The commits of this record's branch apply every item, so the record is born `ina
 
 ## Carry list
 
-1. R1, R2 — [the install note of catalogs](../../modules/const-catalogs/plugin/INSTALL.md), step 4; [the install note of change-cost](../../modules/const-change-cost/plugin/INSTALL.md), step 4. Also [the install note of decision-records](../../modules/const-decision-records/plugin/INSTALL.md), step 5; [the install note of meta-types](../../modules/const-meta-types/plugin/INSTALL.md), step 4; [the install note of referencing](../../modules/const-referencing/plugin/INSTALL.md), step 5.
+1. R1, R2 — [the install note of catalogs](../../modules/const-catalogs/plugin/INSTALL.md), step 4; [the install note of change-cost](../../modules/const-change-cost/plugin/INSTALL.md), step 4. Also [the install note of decision-records](../../modules/const-decision-records/plugin/INSTALL.md), step 5; [the install note of meta-types](../../modules/const-meta-types/plugin/INSTALL.md), step 4; [the install note of referencing](../../modules/const-referencing/plugin/INSTALL.md), step 5. For the `*` also [the install note of task-close](../../modules/const-task-close/plugin/INSTALL.md), step 5.
 2. R3, R5 — [the install note of change-cost](../../modules/const-change-cost/plugin/INSTALL.md), step 4; [the limits of change-cost](../../modules/const-change-cost/MODULE.md#t9), limit 27.
-3. R4 — [the install note of referencing](../../modules/const-referencing/plugin/INSTALL.md), step 6; [the limits of referencing](../../modules/const-referencing/MODULE.md#t9), limit 17.
+3. R4 — [the install note of referencing](../../modules/const-referencing/plugin/INSTALL.md), steps 5 and 6; [the limits of referencing](../../modules/const-referencing/MODULE.md#t9), limit 17.
 4. R6 — [the limits of catalogs](../../modules/const-catalogs/MODULE.md#t9), limit 15; [the limits of change-cost](../../modules/const-change-cost/MODULE.md#t9), limit 27. Also [the limits of decision-records](../../modules/const-decision-records/MODULE.md#t9), limit 9; [the limits of meta-types](../../modules/const-meta-types/MODULE.md#t9), limit 7; [the limits of referencing](../../modules/const-referencing/MODULE.md#t9), limits 16 and 17.
 5. R7 — the five notes of item 1, at the same steps. Also [the install note of task-close](../../modules/const-task-close/plugin/INSTALL.md), step 5.

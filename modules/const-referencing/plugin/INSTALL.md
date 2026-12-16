@@ -135,9 +135,9 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    single quotes.
    In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
    trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
-   In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
-   matching at every update. A rule with `*` in that folder's place goes on matching. It also allows any
-   script that a path with `..` reaches from there.
+   In a marketplace install the last folder of `<plugin root>` is the version, so the rule stops matching at
+   every update. Write it anew then, with the new version. With `*` in that folder's place the rule can let
+   the mover run too, and step 6 says what that opens.
 6. Moving or renaming a document: `sh <plugin root>/scripts/move-document.sh <old> <new>` moves
    it with `git mv`. It repairs every covered document's links to it and its own. It lists, and does
    not change, what names the old path elsewhere in any text file git lists, covered or not.
