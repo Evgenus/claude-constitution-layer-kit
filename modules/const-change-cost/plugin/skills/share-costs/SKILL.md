@@ -100,6 +100,11 @@ When the person asks you to make the merge, or says yes to it:
    A merge on the forge's page has no local hook to see it. For such a merge, give the person the
    lines to paste into the last paragraph of the merge message, beside any trailer there.
 
+   Where either merge goes through a merge queue, GitHub ignores the message given, and the queue sets
+   its own. So none of these trailers reaches the merge commit. `gh pr merge` shows a queue by its
+   warning `The merge strategy for <branch> is set by the merge queue`. Tell the person that the trailers
+   are lost, and that the pull request's block holds the figures.
+
 ## 4. Git notes, only on the person's word
 
 When the person asks to share each commit's count with the team:
