@@ -164,7 +164,9 @@ def _plan(
     if template is None:
         if request.meta_type is None and not request.dry_run:
             raise ConfigurationFailure(messages.l5_type_needed(request.kind, policy_path))
-        text = filling.from_envelope_alone(doc_id, request.meta_type, title) if request.meta_type else ""
+        text = ""  # a dry run may have no type: nothing is filled then
+        if request.meta_type is not None:
+            text = filling.from_envelope_alone(doc_id, request.meta_type, title, request.status)
         return Plan(home, pattern, None, text)
     path = root / template
     if not path.is_file():
@@ -173,9 +175,8 @@ def _plan(
         source = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ConfigurationFailure(messages.l5_template_unreadable(request.kind, template, str(exc))) from exc
-    return Plan(
-        home, pattern, template, filling.from_template(source, template, doc_id, title, request.meta_type)
-    )
+    text = filling.from_template(source, template, doc_id, title, request.meta_type, request.status)
+    return Plan(home, pattern, template, text)
 
 
 def _write(root: Path, plan: Plan) -> None:

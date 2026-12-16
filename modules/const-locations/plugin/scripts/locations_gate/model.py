@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
-from constitution_layer_kit.model import MetaType
+from constitution_layer_kit.model import MetaType, Status
 
 
 class ActKey(StrEnum):
@@ -51,6 +51,7 @@ class Request:
     stem: str | None
     title: str | None
     meta_type: MetaType | None
+    status: Status  # what the new document's envelope says, `active` when the command line names none
     segment: str | None
     doc_id: str | None
     dry_run: bool

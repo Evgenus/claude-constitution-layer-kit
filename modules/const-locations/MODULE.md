@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-locations`
 
-*Published at manifest version `0.1.6`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.7`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -51,6 +51,7 @@ Aspect A2 rows homed elsewhere: [A2.1](../../docs/requirements.md#a2-1) and [A2.
 15. [dec-0110-new-document-command-granted-by-a-hook](../../docs/decisions/dec-0110-new-document-command-granted-by-a-hook.md) — the grant. It is a hook that answers `allow` for the module's own command and nothing else. There are no `allowed-tools` in either skill. It is the kind `grant` of row E4.
 16. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the refusal C5.e. It stops a kind with no entry of its own.
 17. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — the words of L5.6, the refusal of a territory with no wildcard.
+18. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — the created document's `status`. The command writes `active`, or what `--status` says. The session asks for another one only where the conventions page, or the kind's policy or procedure, says so. A `--type` equal to the template's is taken.
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -60,8 +61,8 @@ None: an advisory module claims no invariant. In its place, the rules, each `adv
 - **L-a.** A governed document is created through the command, never written blind. The command derives the home, proves it, and writes the envelope; the writer fills the body. *Advisory.*
 - **L-b.** A document of a kind no policy covers is not created until the kind has its policy. The steps are the decision, the policy, the territory line, then the document, in that order. *Advisory.*
 - **L-c.** The home follows from the territory and from nothing else. `<dir>/**` or `<dir>/**/*.md` gives `<dir>/<stem>.md` as the home. A pattern with one free segment, `<dir>/*/NAME.md`, gives the path with the segment filled and the file name the pattern fixes. A territory of one path, with no wildcard and no slash at its end, has no home. It names one document, where nothing new is born, or a folder, from which no home follows in this form. Any other territory, such as `docs/notes/` or two patterns, has no home and the command says so. *Advisory in the skill; the command refuses what it cannot derive.*
-- **L-d.** A template is the command's input, never an exemplar. The envelope's `id`, `title` and `status` are the command's values, and `type` is the template's. Every other field and the whole body are copied as they stand for the writer to fill. The rewritten block is written with line feeds and no byte-order mark before it, and the body is written as the command read it. *Advisory.*
-- **L-e.** What another kind's procedure owns stays there. A numbered kind's stem comes from the catalog's allocation. A record's `stakes`, `decider` and body come from the record's procedure. This command takes the stem and gives the place. *Advisory.*
+- **L-d.** A template is the command's input, never an exemplar. The envelope's `id`, `title` and `status` are the command's values, and `type` is the template's, which an equal `--type` may repeat. The `status` is `active`, or what `--status` says. Every other field and the whole body are copied as they stand for the writer to fill. The rewritten block is written with line feeds and no byte-order mark before it, and the body is written as the command read it. *Advisory.*
+- **L-e.** What another kind's procedure owns stays there. A numbered kind's stem comes from the catalog's allocation. A record's `stakes`, `decider` and body come from the record's procedure. A `status` other than `active` comes from the conventions page, or the kind's policy or procedure. This command takes the stem and gives the place. *Advisory.*
 - **L-f.** The dials file is edited by hand. It gets one namespace, keyed by the policy's id, with one `territory` line, at the end of the file. The readers validate it at the next write. *Advisory.*
 
 <a id="t6"></a>
@@ -76,7 +77,7 @@ None: an advisory module claims no invariant. In its place, the rules, each `adv
 | command | none | a command file is the legacy form of a skill and cannot carry the named arguments. |
 | agent | none | creating a document is one step of the dialog that asked for it, not a delegation. |
 | script (sh) | `plugin/scripts/new-document.sh` | POSIX entry point: finds `python3`, exits 1 with the fix when it is missing, otherwise hands the arguments on. Reads no YAML. |
-| script (py) | `plugin/scripts/new-document.py` | Thin entry point of the generator, parseable by any Python 3: the interpreter floor, the shared package, then the module's `start`. One act, `--kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--segment <segment>] [--id <id>] [--dry-run]`, run from inside the repository. Its docstring is the contract. Steps down from a platform component because none reads YAML or evaluates a gitignore pattern. |
+| script (py) | `plugin/scripts/new-document.py` | Thin entry point of the generator, parseable by any Python 3: the interpreter floor, the shared package, then the module's `start`. One act, `--kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--status <active or inactive>] [--segment <segment>] [--id <id>] [--dry-run]`, run from inside the repository. Its docstring is the contract. Steps down from a platform component because none reads YAML or evaluates a gitignore pattern. |
 | script (sh) | `plugin/scripts/grant-new-document.sh` | POSIX entry point of the grant: finds `python3`, exits 1 with the fix and the grant's closing line when it is missing, otherwise hands over. Reads no YAML. |
 | script (py) | `plugin/scripts/grant-new-document.py` | Thin entry point of the grant, parseable by any Python 3: the interpreter floor, the shared package, then the module's `start`. It reads one `PreToolUse` event on stdin and no dials file and no repository; its output log is the platform's data directory, else nowhere. It runs the preflight of the declared libraries only once a call is its own command. It prints the answer alone and no count line, since it examines nothing. Its docstring is the contract. |
 | effect entry | `plugin/scripts/effect-report.sh` + `plugin/scripts/effect-report.py`, and the rules in `locations_gate/effect_rules.py` | The report of [§13](#t13): the code that finds each rule's moments and their outcomes, handed to the shared runner. The shell entry finds `python3` as the grant's does; the Python entry states `REQUIRES = "2.6.2"`, then hands `start.load_rules`, which imports `effect_rules` after the preflight, to `effect.run`. `advisory`: row E5 of [§9](#t9). |
@@ -109,7 +110,7 @@ None: an advisory module claims no invariant. In its place, the rules, each `adv
 | L2 | `TEMPLATE: {path}` / `TEMPLATE: none — {kind} names no template in const-locations.templates; the envelope alone is written, and the body is the title's heading` | — | — |
 | L3 | `CREATED: {home}` | — | — |
 | L4 | count: `1 document created ({home}) — fill the body where the template says, then commit` / dry run: `0 documents created — dry run: the lines above are what a write would use` / the closing line of every refusal: `BROKEN: the document could not be created — nothing was written` | — | — |
-| L5.1 | `misinvocation: {detail}` | — | `run it with --kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--segment <segment>] [--id <id>] [--dry-run]` |
+| L5.1 | `misinvocation: {detail}` | — | `run it with --kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--status <active or inactive>] [--segment <segment>] [--id <id>] [--dry-run]` |
 | L5.2 | `{directory} is not inside a git repository` | — | `run it from inside the repository the document belongs to` |
 | L5.3 | `no constitution.yaml in {root}` | `no kind is declared` | `a document is created into a policy's territory; declare the root policy and the kind's policy first — the new-kind procedure` |
 | L5.4 | `constitution.yaml names no root_policy` | `no policy claims anything` | `set root_policy: <path of the policy for policies>` |
@@ -176,7 +177,7 @@ Namespace `const-locations`. No `severity`: this module blocks nothing. The key 
 
 **L-d — a template is input, never an exemplar.**
 
-7. *Violates:* after the command, the session rewrites the envelope's `id`, `type` or `status`. *Complies:* it leaves them as they are, and changes `title` only if the title was wrong.
+7. *Violates:* after the command, the session rewrites the envelope's `id` or `type`. *Complies:* it leaves them as they are. It sets another `status` only where the conventions page, or the kind's policy or procedure, says so, and changes `title` only if the title was wrong.
 8. *Violates:* the session adds sections the template does not ask for. *Complies:* it fills each placeholder, deletes the alternatives the template marks for deletion, and adds nothing else.
 9. *Violates:* the kind has a template that fixes its `type`, and the session passes `--type` with another value. *Complies:* it drops `--type` and the template decides.
 
@@ -219,6 +220,7 @@ Namespace `const-locations`. No `severity`: this module blocks nothing. The key 
 12. **The shared package must be installed for `python3`,** since the plugin carries none (shared limit 3). Backstop: `C15`, `C16` and `C17` say so, exit 1, and point at the plugin's `INSTALL.md`, where the install command stands.
 13. **The grant runs on every shell call that starts a subcommand with `sh `,** and on every call whose subcommands the platform cannot tell. That is because its `if` filter is best-effort (platform fact 8). Each such run costs a Python start (cost and budget in [§6](#t6)). Where `python3`, the shared package or, on a match, PyYAML is missing, each such call shows the grant's failure line, and nothing is granted. Backstop: the failure line names the fix.
 14. **The kit's eval cannot prove the grant.** `claude plugin eval` removes a tool its run is not granted, and it honours its own grants alone. With the shell granted for `git status` only, the hook answered `allow` for the command. The run still refused it for its "don't ask" mode (platform fact 8). The module's cases grant the shell in full. So they prove that the skill is loaded and the command run, not that the grant approved it. Backstop: the fixtures T20–T27 prove the grant's answer; that the platform honours it rests on the live item V7 alone.
+15. **The `status` is not checked against the rule that sets it.** The command cannot read the rule that makes a document `inactive` at birth. So without `--status inactive` such a document stands `active`, and no line the command prints says so. Backstop: section 4 of the skill `new-document`, where the session fills the file, and review.
 
 Exit codes of the command: `0` the document was created, or a dry run printed what a write would use. `1` refused, or the command could not run: the shared failures and C5. Every refusal is asked before anything is written, so the closing line says nothing was written. Never `2`: a generator has no findings. Exit codes of the grant: `0` the answer was given, or the call is not the module's command and nothing is printed. `1` the grant could not run, and nothing is granted. Never `2`: a grant has no findings.
 
@@ -231,16 +233,16 @@ Runner: `python3 -m pytest tests` from the module's folder, which the kit runs t
 
 | item | kind | rows | what it proves |
 |---|---|---|---|
-| T1 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a directory-prefix territory creates its document with exactly the four-field envelope and the heading body, and prints L1–L4 word for word. The cases are the docstring of `test_directory_prefix` |
+| T1 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a directory-prefix territory creates its document with exactly the four-field envelope and the heading body, and prints L1–L4 word for word. The `status` is `active`, or what `--status` says. The cases are the docstring of `test_directory_prefix` |
 | T2 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | `<dir>/**/*.md` is a directory prefix too; a leading `/` on the pattern is not part of the home |
 | T3 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | one free segment: the home is filled and the id derived. `--stem` and `--segment` are refused where not taken (L5.8, L5.9, L5.21). The cases are the docstring of `test_free_segment` |
 | T4 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | L5.6 for a territory of one path, with no wildcard and no slash at its end. L5.7 for every territory of the fourth class, `docs/notes/` and two patterns among them. L5.24 for a namespace with no territory. The cases are the docstring of `test_no_home` |
-| T5 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a template: the created document carries the command's `id`, `title` and `status`, and the template's `type` and every other envelope field verbatim. It carries the template's body byte for byte, whatever the line endings of Markdown. The cases are the docstring of `test_from_template` |
+| T5 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a template: the created document carries the command's `id`, `title` and `status`, and the template's `type` and every other envelope field verbatim. A template's own `status` is never kept. It carries the template's body byte for byte, whatever the line endings of Markdown. The cases are the docstring of `test_from_template` |
 | T6 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | the template refusals L5.13 to L5.17, the tree left as it was. The cases are the docstring of `test_template_refusals` |
 | T7 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a home another policy also claims is L5.12; a home that exists is L5.11; an id another document carries is L5.19 |
-| T8 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | `--dry-run` writes nothing, prints L1, L2 and the dry-run L4; git status unchanged |
+| T8 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | `--dry-run` writes nothing, prints L1, L2 and the dry-run L4; git status unchanged. With `--status` given it prints the same |
 | T9 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a namespace with no policy document is L5.5 naming the policy ids. No dials file is L5.3. No `root_policy` is L5.4. A working directory outside any repository is L5.2 |
-| T10 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a bad stem, segment, id or title, a missing stem, title or `--kind`, and a flag cut short are refused. They are L5.1, L5.10, L5.18, L5.22 and L5.23, the tree untouched. The cases are the docstring of `test_argument_refusals` |
+| T10 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a bad stem, segment, id or title, a missing stem, title or `--kind`, a flag cut short and a `--status` of another value are refused. They are L5.1, L5.10, L5.18, L5.22 and L5.23, the tree untouched. The cases are the docstring of `test_argument_refusals` |
 | T11 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | the dials: an unknown key is C5.a, `severity` C5.b, `templates` not a list C5.c, a bad entry C5.d with its clause. An entry for a policy that does not exist is C5.e. A kind with a right entry is created beside it. The cases are the docstring of `test_dial_failures` |
 | T12 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | a refusal leaves the tree as it was: `git status` is empty and no directory was made. The cases are the docstring of `test_refusals_leave_the_tree` |
 | T13 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | golden lines: L1–L4, the refusal L5.11 and the closing line, and every L5 and C5 line the runner reaches. They stand as literals keyed by their handle, character for character against what the command printed. The cases are the docstring of `test_golden_lines` |
@@ -282,7 +284,7 @@ Runner: `python3 -m pytest tests` from the module's folder, which the kit runs t
 **Optional enhancements:**
 
 1. When module `const-meta-types` is installed, a document born outside the command is caught at write time and in the scan. The command's own check is the proof either way. A document born by the command is judged by that gate only in its scan or at its next edit ([§9](#t9), limit 11).
-2. When module `const-decision-records` is installed, its skill creates records, and this command offers it the place. The dry run names the home, or the command writes the file from the record template the dial names. That skill fills `stakes`, `decider` and the body. This module reads nothing of that module's dial.
+2. When module `const-decision-records` is installed, its skill creates records, and this command offers it the place. The dry run names the home, or the command writes the file from the record template the dial names. That skill fills `stakes`, `decider` and the body, and says when `status` is `inactive`. This module reads nothing of that module's dial.
 3. When module `const-catalogs` is installed, the stem of a numbered kind — prefix, number, slug — comes from that module's procedure. It is given as `--stem`, and this module reads nothing of that module's dial.
 4. When module `const-referencing` is installed, its scan shows what a template's relative links break at the home's depth ([§9](#t9), limit 7).
 

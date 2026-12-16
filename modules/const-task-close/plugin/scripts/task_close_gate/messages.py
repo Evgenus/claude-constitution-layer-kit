@@ -59,8 +59,10 @@ def t1_dirty_tree(lines: Sequence[str]) -> Finding:
         f"the working tree is dirty at turn end — {len(lines)} path(s): {_some(lines, SHOWN_LINES, echoed)}",
         "rollback points live in git, not in the chat's rewind, which does not see edits made through"
         " the shell, a script or a subagent — work not committed did not happen",
-        "commit what is finished: git add -A && git commit -m '<what changed and why>' — stash or discard"
-        " what is not; this is asked once per turn",
+        "leave files outside your change that you asked the user what to do with, and say so; stash other"
+        " files that must not be committed: git stash push -u -m '<why>' -- <paths>; commit the rest,"
+        " half-done work named so in the message: git add <paths> && git commit -m '<what changed and why>';"
+        " this is asked once per turn",
     )
 
 

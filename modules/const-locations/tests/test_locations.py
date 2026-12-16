@@ -29,7 +29,7 @@ from pathlib import Path
 import pytest
 import yaml
 from constitution_layer_kit import messages as shared
-from constitution_layer_kit.model import Broken, Finding, MetaType
+from constitution_layer_kit.model import Broken, Finding, MetaType, Status
 from constitution_layer_kit.testing.acceptance import broken_first_line, expect, failure_of, item
 from constitution_layer_kit.testing.consumer import ROOT_POLICY, Consumer, document, envelope
 from constitution_layer_kit.testing.harness import Edit, Harness, Result, Write, interrupt_at
@@ -181,13 +181,14 @@ ENTRY = (
 # too, so a slip inside a function is red only here.
 GOLDEN: dict[str, str] = {
     "L5.1 kind": "BROKEN: misinvocation: the following arguments are required: --kind — fix: run it with"
-    " --kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--segment <segment>] [--id <id>]"
-    " [--dry-run]",
+    " --kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--status <active or inactive>]"
+    " [--segment <segment>] [--id <id>] [--dry-run]",
     "L5.1 abbreviated": "BROKEN: misinvocation: unrecognized arguments: --dry — fix: run it with"
-    " --kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--segment <segment>] [--id <id>]"
-    " [--dry-run]",
+    " --kind <policy id> --stem <stem> --title <text> [--type <meta-type>] [--status <active or inactive>]"
+    " [--segment <segment>] [--id <id>] [--dry-run]",
     "L5.1": "BROKEN: misinvocation: --stem was not given — fix: run it with --kind <policy id> --stem <stem>"
-    " --title <text> [--type <meta-type>] [--segment <segment>] [--id <id>] [--dry-run]",
+    " --title <text> [--type <meta-type>] [--status <active or inactive>] [--segment <segment>] [--id <id>]"
+    " [--dry-run]",
     "L5.2 odd": f"BROKEN: {AT}/l" + WEIRD_DIR_SHOWN + " is not inside a git repository — fix: run it from"
     " inside the repository the document belongs to",
     "L5.2": f"BROKEN: {AT} is not inside a git repository — fix: run it from inside the repository the"
@@ -416,9 +417,13 @@ def test_directory_prefix() -> None:
     """A directory-prefix territory: `--kind notes-policy --stem a --title 'A note' --type non-authoritative`
     creates `docs/notes/a.md` with exactly the four-field envelope and the heading body, and prints L1, L2
     (none), L3 and L4 word for word. A title past ASCII stands in the envelope as
-    typed."""
+    typed. `--status inactive` and `--status active` each stand in the envelope, the rest the same."""
     consumer = prepared()
     created(consumer, NOTE, NOTE_TEXT, run(consumer, *NOTE_ARGS), NOTE_LINES)
+    for status in ("inactive", "active"):
+        given = prepared()
+        given_text = NOTE_TEXT.replace("status: active", f"status: {status}")
+        created(given, NOTE, given_text, run(given, *NOTE_ARGS, "--status", status), NOTE_LINES)
     # A home over 80 characters is a path the next step opens, so its lines show it whole — never cut
     stem = "a" * 90
     long_home = f"docs/notes/{stem}.md"
@@ -437,7 +442,7 @@ def test_directory_prefix() -> None:
     # A title past ASCII stands in the envelope as typed
     wrong = []
     for title in ("Café — x",):
-        alone = filling.from_envelope_alone("a", MetaType.NON_AUTHORITATIVE, title)
+        alone = filling.from_envelope_alone("a", MetaType.NON_AUTHORITATIVE, title, Status.ACTIVE)
         typed = f"---\nid: a\ntype: non-authoritative\ntitle: {title}\nstatus: active\n---\n\n# {title}\n"
         if alone != typed:
             wrong.append(f"{title[:20]!r}: {alone[:200]!r}")
@@ -573,7 +578,8 @@ def test_from_template() -> None:
     a closing line with no ending at the text's end left so, each expected file typed by hand. A blank line
     that opens the block is kept, a field of the template's own that goes on over a second line keeps it, and
     a title's line that opens with a tab goes with the title. The command's title is written as typed: one
-    that ends in `X`, and one past ASCII. The command
+    that ends in `X`, and one past ASCII. A `--type` equal to the template's gives the same file. A
+    template's own `status` is never kept: `active` is written over it, or what `--status` says. The command
     itself reads a template with `read_text`, which turns CRLF and a lone carriage return into LF, so those
     two endings reach the generator in this item only."""
     dials = own(templates=[{"policy": "notes-policy", "template": TEMPLATE}])
@@ -604,6 +610,22 @@ def test_from_template() -> None:
     created(consumer, NOTE, expected, result, [messages.l2_template(TEMPLATE)])
     assert spaced != TEMPLATE_TEXT, "the closer with a trailing space was not made"
     created(spaced_consumer, NOTE, expected, spaced_result, [messages.l2_template(TEMPLATE)])
+    # a `--type` equal to the template's is taken: the same file
+    equal_consumer = prepared(dials, files={TEMPLATE: TEMPLATE_TEXT})
+    equal_args = ("--kind", "notes-policy", "--stem", "a", "--title", 'A ruling: "quoted"')
+    equal_result = run(equal_consumer, *equal_args, "--type", "task-record")
+    created(equal_consumer, NOTE, expected, equal_result, [messages.l2_template(TEMPLATE)])
+    for own_status, given, status in (
+        ("inactive", None, "active"),
+        ("inactive", "active", "active"),
+        ("active", "inactive", "inactive"),
+    ):
+        flag = ["--status", given] if given else []
+        template = TEMPLATE_TEXT.replace("status: <active | inactive>", f"status: {own_status}")
+        status_consumer = prepared(dials, files={TEMPLATE: template})
+        status_text = expected.replace("status: active", f"status: {status}")
+        status_result = run(status_consumer, *equal_args, *flag)
+        created(status_consumer, NOTE, status_text, status_result, [messages.l2_template(TEMPLATE)])
     failed = [evidence for ok, evidence in from_text_in_process() if not ok]
     assert not failed, "; ".join(failed)
 
@@ -666,13 +688,13 @@ def from_text_in_process() -> list[tuple[bool, str]]:
     results: list[tuple[bool, str]] = []
     for name, template, expected in FROM_TEXT:
         try:
-            got = filling.from_template(template, TEMPLATE, "a", "N", None)
+            got = filling.from_template(template, TEMPLATE, "a", "N", None, Status.ACTIVE)
         except Exception as error:  # the old reader met a lone CR as no closing line at all
             results.append((False, f"{name}: {type(error).__name__} {error}"))
             continue
         results.append((got == expected, f"{name}: gave {got!r}, expected {expected!r}"))
     for title, expected in FROM_TITLE:
-        got = filling.from_template(SHORT_TEMPLATE, TEMPLATE, "a", title, None)
+        got = filling.from_template(SHORT_TEMPLATE, TEMPLATE, "a", title, None, Status.ACTIVE)
         results.append((got == expected, f"title {title[:20]!r}: gave {got[:200]!r}"))
     return results
 
@@ -683,11 +705,12 @@ def from_text_in_process() -> list[tuple[bool, str]]:
     " template, one not UTF-8",
 )
 def test_template_refusals() -> None:
-    """No template and no `--type` is L5.13; a template and `--type` is L5.14; a template whose `type` is no
-    meta-type is L5.17, and so is one with no type line; a template without an envelope is L5.16, and so
-    is one with a form feed before its closer or one followed by text on the closer's line, since a line
-    ends at a line break and nowhere else and YAML refuses the character; a missing template is L5.15, and
-    a template that is not UTF-8 is L5.15's second form, `cannot be read`, the tree left as it was."""
+    """No template and no `--type` is L5.13; a template and another `--type` is L5.14; a template whose
+    `type` is no meta-type is L5.17, and so is one with no type line; a template without an envelope is
+    L5.16, and so is one with a form feed before its closer or one followed by text on the closer's line,
+    since a line ends at a line break and nowhere else and YAML refuses the character; a missing template is
+    L5.15, and a template that is not UTF-8 is L5.15's second form, `cannot be read`, the tree left as it
+    was."""
     with_template = own(templates=[{"policy": "notes-policy", "template": TEMPLATE}])
     bad_type = TEMPLATE_TEXT.replace("type: task-record", "type: ruling")
     no_type = TEMPLATE_TEXT.replace("type: task-record\n", "")
@@ -915,6 +938,10 @@ def test_dry_run() -> None:
         own(templates=[{"policy": "notes-policy", "template": TPL_ODD}]), files={TPL_ODD: TEMPLATE_TEXT}
     )
     odd_result = run(odd, "--kind", "notes-policy", "--stem", "a", "--dry-run")
+    dry_args = ["--kind", "notes-policy", "--stem", "a", "--status", "inactive", "--dry-run"]
+    for dry_consumer, plain in ((consumer, result), (odd, odd_result)):
+        given = run(dry_consumer, *dry_args)
+        assert (given.code, given.stdout) == (0, plain.stdout), f"a dry run with --status: {given}"
     odd_line = "TEMPLATE: tpl/w\\nx\\\\y" + "t" * 80 + ".md"
     ok = (
         result.code == 0
@@ -979,7 +1006,9 @@ def test_argument_refusals() -> None:
     line break or a carriage return too, shown escaped and cut at 80 characters, the tree untouched; no
     `--title` is L5.18; an empty title and one of whitespace are L5.22, in a dry run too, and one holding a
     line break or a lone carriage return is L5.23, each leaving the tree as it was; no `--stem` on a
-    directory-prefix kind is L5.1, and so are no `--kind` and a flag cut short, `--dry`, which is no flag."""
+    directory-prefix kind is L5.1, and so are no `--kind` and a flag cut short, `--dry`, which is no flag. A
+    `--status` of another value is L5.1, in a dry run too, the tree as it was; the list of values is Python's
+    own text and is not held."""
     pairs = [
         (
             run(prepared(), "--kind", "notes-policy", "--stem", "Bad_Stem", "--title", "T"),
@@ -1025,6 +1054,16 @@ def test_argument_refusals() -> None:
             "L5.1 abbreviated",
         ),
     ]
+    status_head = "BROKEN: misinvocation: argument --status: invalid choice: 'superseded' (choose from "
+    status_fix = GOLDEN["L5.1"][GOLDEN["L5.1"].index(" — fix: ") :]
+    wrong_status = prepared()
+    for arguments in (NOTE_ARGS, NOTE_DRY_ARGS):
+        refused = run(wrong_status, *arguments, "--status", "superseded")
+        first, _, rest = refused.stderr.partition("\n")
+        held = first.startswith(status_head) and first.endswith(status_fix)
+        assert held and refused.code == 1, f"a status of another value: {refused}"
+        assert rest == messages.l4_nothing_written() + "\n", f"no closing line after: {refused}"
+    assert tree_state(wrong_status) == "", "a refused status changed the tree"
     broke = prepared()
     for stem, handle in (("abc\n", "L5.10 stem break"), ("abc\r", "L5.10 stem cr")):
         pairs.append(
@@ -1474,6 +1513,7 @@ GRANTED = [
     OWN,
     f"{OWN} --dry-run --kind notes-policy --stem a",
     f"{OWN} --kind notes-policy --stem a --title 'A note' --type non-authoritative",
+    f"{OWN} --kind notes-policy --stem a --title 'A note' --type task-record --status inactive",
     f"{OWN} --kind plc-0005-research --stem comparison-x"
     " --title 'Comparison — const-x (2026-11-02): a; b & c | d $e `f` \"g\" *'",
     f"{OWN} --kind p --segment alpha --id readme-alpha --title ''",
@@ -1531,9 +1571,10 @@ EXCLUDED_ROOT = [c for c in string.printable + "\u00a0" if c not in PLAIN - {":"
 def test_grant_allows_its_own_command() -> None:
     """Each form the allowlist names gets the one JSON object and exit 0, nothing on stderr — a trailing
     slash on the root changes nothing. GRANTED holds the forms: the module's own command alone, with a dry
-    run, with plain values, with single-quoted values holding a space, a dash, a separator, a `$`, a
-    backtick, a double quote and a glob, and an empty one. A root that ends in a letter the slash is
-    stripped beside, `/p/pluginX`, grants its own command whole: the strip takes the slash alone."""
+    run, with plain values, with `--status inactive`, with single-quoted values holding a space, a dash, a
+    separator, a `$`, a backtick, a double quote and a glob, and an empty one. A root that ends in a letter
+    the slash is stripped beside, `/p/pluginX`, grants its own command whole: the strip takes the slash
+    alone."""
     wrong = []
     for command in GRANTED:
         for root in (str(PLUGIN), f"{PLUGIN}/"):

@@ -22,7 +22,9 @@ from . import git as gitpart
 from . import logs
 
 W1_TEXT = "Every commit a session makes is logged in the clone's commit log."
-W2_TEXT = "Load the skill share-costs before a pull request is opened or merged."
+W2_TEXT = (
+    "Load the skill share-costs before a pull request is opened or merged, or a branch is merged by hand."
+)
 W3_TEXT = "A merge commit that lands counted commits carries the Change-Cost: trailer."
 W4_TEXT = "The module stays on for the project."
 SHARE_SKILL = "share-costs"
