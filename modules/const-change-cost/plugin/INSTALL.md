@@ -80,6 +80,32 @@ This module has no dials of its own, and step 6 says what its effect report read
    `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
    The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
    publishes every count and cost. Every cost is the list price of ccusage's table at the pinned version, not what anyone paid.
+   The skill `share-costs` runs `--pr` and `--trailer` for a pull request or a merge that the person asks for.
+   A session that cannot ask, such as `claude -p` or mode `dontAsk`, is refused them unless rules or its
+   permission mode allow them. These three rules do, in `permissions.allow` or after `--allowedTools`:
+   ```text
+   Bash(sh "<plugin root>/scripts/cost-report.sh" --trailer *)
+   Bash(sh "<plugin root>/scripts/cost-report.sh" --pr *)
+   Bash(echo "*$?*")
+   ```
+   The first two hold the full path in double quotes, as the skill writes it. The third is for a session that
+   adds `echo "exit $?"` to the call: without it the rules do not allow the call. In a settings file, write
+   each `"` inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule
+   in single quotes.
+   In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
+   trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
+   In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
+   matching at every update. A rule with `*` in that folder's place goes on matching. It also allows any
+   script that a path with `..` reaches from there.
+   The rule of `--pr` lets the session write the costs into a pull request, where others read them. Leave it
+   out where the session must not.
+   The skill's merge command also writes the lines into a file with `>>`, and then merges. Each of the two
+   needs a rule of its own. The file needs an `Edit` rule for its folder, where a full path starts with two
+   slashes: `Edit(//srv/messages/**)` for the folder `/srv/messages`. The merge needs `Bash(git merge *)` or
+   `Bash(gh pr merge *)`.
+   Three commands get no rule here. `--notes` and `setup-commit-log.sh` wait for a person's word.
+   `count-costs.sh --all` can install ccusage with `npm`. Without it, the lines leave out each commit that no
+   pass has counted yet, such as one made in the same turn. Their last line says how many were counted.
 5. Where the logs live: the two logs and the file of counts, in the folder `const-change-cost/` of the
    clone's git common directory. Every worktree of the clone shares them: the start log, the commit log
    and the file of counts. They are never committed or pushed, and the module writes no file in the working tree.

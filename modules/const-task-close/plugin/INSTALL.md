@@ -110,6 +110,9 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    adds `echo "exit $?"` to the call: without it the rules do not allow the call. In a settings file, write
    each `"` inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule
    in single quotes.
+   In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
+   trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
+   Both hold for the rules of step 4 too.
    In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
    matching at every update. A rule with `*` in that folder's place goes on matching. It also allows any
    script that a path with `..` reaches from there.
