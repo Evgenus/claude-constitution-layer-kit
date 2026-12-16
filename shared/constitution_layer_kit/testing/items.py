@@ -2729,6 +2729,11 @@ def walk_beside_git(it: SharedItems, outer: Path, inner: Path, unreached: Callab
     finally:
         (held / "repo" / "deep" / ".git").chmod(0o755)
     assert "cannot be reached" not in configured.stderr, configured
+    # a relative or empty entry of the caller's PYTHONPATH stops Python where the system will not name the
+    # working folder, so the harness makes each entry absolute, and keeps the one it was given
+    given = it.h.environment({"PYTHONPATH": f"relative{os.pathsep}"})["PYTHONPATH"].split(os.pathsep)
+    assert all(os.path.isabs(entry) for entry in given), given
+    assert os.path.abspath("relative") in given, given
     # the working folder below a folder nobody may search: the process stands there, then the folder above
     # it is shut. Where the system then will not say where the process stands, as macOS does, the stated
     # failure names the working folder; where it still says, as Linux does, the run is never the defect line
