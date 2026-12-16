@@ -135,11 +135,11 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
 This module does not check whether prose, a list or a table was the right form. It does not
 check whether a drawing is trivial, or whether a key column is first or a heading is in sentence
 case. Nor does it check a callout written as a blockquote with a bold word instead of the alert
-syntax. The module also does not check an emphasis marker inside a link's text or a heading. Nor
-does it check a heading, an item or a fence indented four spaces or more outside a list. It does
-not check a table whose header is not followed by a delimiter row, which is not a table. It does
-not check a fence that is never closed, which hides everything after it. Nor does it check a
-document that `territories` does not cover.
+syntax. The module also does not check an emphasis marker inside a `#` heading at the left
+margin. Nor does it check the level of a heading indented four spaces or more. It does not check
+a table whose header is not followed by a delimiter row, which is not a table. It does not always
+check what stands after a fence that is never closed. Nor does it check a document that
+`territories` does not cover.
 
 ## Uninstall
 
