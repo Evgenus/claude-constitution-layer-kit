@@ -14,7 +14,8 @@ Modes:    [<range>]          the report: with no range every kept line; with a r
           Every figure comes from the file of counts: input, output, cache write and cache read apart, their
           total, the cost at list price ("at least" where a model has no price), the replies, the tokens of
           each model, the compactions and the unpriced models. A commit of a range with no kept line is
-          named with its reason. It reads no transcript and runs no ccusage.
+          named with its reason. The three exports show a model by the last part of its name, since the
+          name can be a path of the person's machine. It reads no transcript and runs no ccusage.
 Reads:    the file of counts, the commit log and the start log in the folder const-change-cost/ of the git
           common directory; git's commits for the range. It reads no dials file: the module has no dials.
 Writes:   --pr: the pull request's description, through gh; --notes: the notes ref in the clone. Never a file

@@ -6,11 +6,12 @@ A failure is one self-sufficient line, what failed and the exact fix, followed b
 A fix of J6 closes with the clause of the entry's identity, if it has one: the count's is `until then no
 commit is counted`. Every value taken from git, a transcript, ccusage, npm, the command line or the
 environment goes through a shared helper: a path, a SHA and a session's id are shown whole and escaped, a
-tool's first line is cut at 80 characters and escaped.
+tool's first line is cut at 80 characters and escaped. The exports cut a model's name by `last_part`.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
@@ -470,6 +471,13 @@ def _models(figures: Figures) -> str:
 
 def _unpriced(figures: Figures) -> str:
     return ", ".join(escaped(name) for name in figures.unpriced) or "none"
+
+
+def last_part(name: str) -> str:
+    """A model's name as the exports show it: what follows its last `/` or `\\`, those at its end left out
+    first, and the name itself where nothing is left. A local model server can name a model by a path of the
+    person's machine, and a relative path cannot be told from `provider/model`, so every name is cut."""
+    return re.split(r"[/\\]", name.rstrip("/\\"))[-1] or name
 
 
 def figures(shown: Figures) -> str:

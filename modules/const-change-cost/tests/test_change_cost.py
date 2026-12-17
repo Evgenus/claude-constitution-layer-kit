@@ -2759,6 +2759,44 @@ def reason_lines(clone: Clone, shas: Mapping[str, str], names: Sequence[str]) ->
     ]
 
 
+# model names, each with what the trailers, the block and the notes show for it
+SHOWN_NAMES = {
+    "/home/made-up/client/one.gguf": "one.gguf",
+    "/srv/other/one.gguf": "one.gguf",
+    "models/client/two.gguf": "two.gguf",
+    "~/client/three.gguf": "three.gguf",
+    "../client/four.gguf": "four.gguf",
+    "file:///home/made-up/five.gguf": "five.gguf",
+    "C:\\made-up\\client\\six.gguf": "six.gguf",
+    "/srv/client/seven//": "seven",
+    "openrouter/made-up/eight": "eight",
+    "nine:7b": "nine:7b",
+    "/": "/",
+}
+
+
+def named_rig(parent: Path) -> tuple[Clone, str, str, str]:
+    """A clone of one counted commit whose models are the names of `SHOWN_NAMES`: its first 12 characters, its
+    figures with the whole names, as the plain report shows them, and with the shared ones."""
+    clone = bare_clone(parent)
+    for name in ("base", "one"):
+        git_in(clone.root, "commit", "--allow-empty", "-m", name, session=None)
+    sha = git_in(clone.root, "rev-parse", "HEAD", session=None)
+    names = list(SHOWN_NAMES)
+    counts = {**COUNTS_OF_ONE, "models": dict.fromkeys(names, 100), "unpriced": names}
+    clone.append_line("counts.jsonl", kept_line(sha, S1, counts))
+
+    def figures(shown: Sequence[str]) -> str:
+        return (
+            "input 1,000, output 200, cache write 300, cache read 4,500, total 6,000 tokens; at least $0.01"
+            f" at list price; 3 replies; models: {', '.join(f'{name} 100' for name in shown)}; compactions:"
+            f" 0; unpriced: {', '.join(shown)}"
+        )
+
+    whole = [name.replace("\\", "\\\\") for name in names]
+    return clone, sha[:12], figures(whole), figures(list(SHOWN_NAMES.values()))
+
+
 UNCOUNTED = ("nolog", "nosession", "nostart", "notranscript", "waiting")
 
 
@@ -2807,6 +2845,8 @@ def test_report(tmp_path: Path) -> None:
         " list price; 0 replies; models: none; compactions: 0; unpriced: none",
     ]
     mixed_report(tmp_path / "mixed-rig")
+    named, sha, whole, _ = named_rig(tmp_path / "named")
+    assert run_report(named).stdout.splitlines()[1:] == [f"{sha}: {whole}"]
     with (clone.folder / "counts.jsonl").open("a", encoding="utf-8") as handle:
         handle.write("{\n")
     unreadable = run_report(clone)
@@ -2914,6 +2954,12 @@ def test_trailer(tmp_path: Path) -> None:
         "input 1,000, output 200, cache write 300, cache read 4,500, total 6,000 tokens; $0.01 at list price;"
         f" 3 replies; models: {SONNET} 5,000, {OPUS} 1,000; compactions: 0; unpriced: none",
     ]
+    named, sha, _, cut = named_rig(tmp_path / "named")
+    trailers = run_report(named, "--trailer", "HEAD~1..HEAD").stdout.splitlines()
+    assert trailers[0] == f"Change-Cost-Commit: {sha} {cut}"
+    total = trailers[1].partition("; models: ")[2]  # the total sorts by the whole name
+    assert sorted(re.findall(r"(\S+) 100", total)) == sorted(SHOWN_NAMES.values())
+    assert sorted(total.partition("unpriced: ")[2].split(", ")) == sorted(SHOWN_NAMES.values())
 
 
 def merge_form(command: str = "git merge ") -> str:
@@ -3097,7 +3143,8 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     whether or not that branch is checked out. A `gh` that finds none is J15.4, and one that fails is
     J15.3 with its first line. One that answers JSON with no number is J15.3 with the detail `its
     answer is no pull request with a number`. A failing edit is J6.13. No answer in time is J15.3 for
-    the view and J6.13 for the edit. Both have `no answer in 30 s` typed by hand."""
+    the view and J6.13 for the edit. Both have `no answer in 30 s` typed by hand. A model whose name is a
+    path stands in the block by the last part of it."""
     clone, shas = report_rig(tmp_path / "rig")
     block = block_of_the_rig(shas)
     head = git_in(
@@ -3244,6 +3291,12 @@ def test_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     gh_silent(clone, tmp_path, monkeypatch)
     no_leak()
+    paths, sha, _, cut = named_rig(tmp_path / "named")
+    printed = run_report(paths, "--pr", "HEAD~1..HEAD", path=tool_folder(tmp_path / "named-tools"))
+    rows = [line.split(" | ") for line in printed.stdout.splitlines() if line.startswith("| ")][1:]
+    models, unpriced = re.findall(r"models: (.*); compactions: 0; unpriced: (.*)", cut)[0]
+    assert rows[0][0] == f"| `{sha}`" and rows[0][8] == models and rows[0][10] == f"{unpriced} |"
+    assert "client" not in printed.stdout and "made-up" not in printed.stdout, printed.stdout
 
 
 def no_leak() -> None:
@@ -3352,6 +3405,9 @@ def test_notes(tmp_path: Path) -> None:
         ["git", "--git-dir", str(bare), "for-each-ref"], capture_output=True, text=True, check=True
     )
     assert refs.stdout == ""
+    named, sha, _, cut = named_rig(tmp_path / "named")
+    assert run_report(named, "--notes", "HEAD~1..HEAD", env=AUTHOR).code == 0
+    assert git_in(named.root, "notes", "--ref", ref, "show", "HEAD", session=None) == f"{sha}: {cut}"
 
 
 # ------------------------------------------------------------------ T19, T23: failures typed by hand
