@@ -5029,6 +5029,9 @@ def a_path_with_dot_git_is_refused() -> None:
     ]
     results = [(new, mover(consumer, old, new)) for old, new in odd]
     results.append((".git/one.md", mover(consumer, OLD, "into/one.md")))
+    results.append(
+        (".git/n\\nx\\\\y" + "d" * 80 + ".md", mover(consumer, OLD, ".git/n\nx\\y" + "d" * 80 + ".md"))
+    )
     after = tree_state(consumer)
     by_hand = moving_consumer()
     (by_hand.root / OLD).rename(by_hand.root / ".git/one.md")
