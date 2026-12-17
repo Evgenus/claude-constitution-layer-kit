@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-interaction`
 
-*Published at manifest version `0.1.11`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.12`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -68,6 +68,7 @@ Homed elsewhere: [A6.6](../../docs/requirements.md#a6-6), the restatement that o
 24. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — the reading taken of an unclear request may stand before the answer.
 25. [dec-0155-unread-command-asked-about-whole](../../docs/decisions/dec-0155-unread-command-asked-about-whole.md) — the shell gate stops reading at a bound and asks about the whole command.
 26. [dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own](../../docs/decisions/dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own.md) — the shell gate asks when it is late.
+27. [dec-0162-a-second-walk-reads-a-command-the-readings-miss](../../docs/decisions/dec-0162-a-second-walk-reads-a-command-the-readings-miss.md) — a second walk reads a command the readings miss. An unclear one with an entry's words asks.
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -103,7 +104,7 @@ The advisory rules stand beside it, each `advisory` in its own text and carried 
 | shared code | none in the plugin | The installed Python package `constitution-layer-kit` ([kit-shared-gate-code](../../shared/GATE.md)). The tests' harness puts the kit's `shared/` on the `PYTHONPATH` of every gate it runs. This module resolves no policy and builds no index. It widened the shared code for a shell event carrying its command and for the `ask` verdict, each defaulting to what other modules pass. |
 | dependencies | `plugin/requirements.txt` | PyYAML, for the dials file. |
 | configuration | none | no third-party tool runs. |
-| manifest | `plugin/.claude-plugin/plugin.json` | the name `const-interaction`, version `0.1.11`. |
+| manifest | `plugin/.claude-plugin/plugin.json` | the name `const-interaction`, version `0.1.12`. |
 | tests | `tests/test_interaction.py`, `conftest.py`, `test_shared_items.py`, which brings in the shared items, and the packages linked beside them, the shared one holding the shared test files in `testing/` | The fixtures of [§10](#t10). |
 | install note | `plugin/INSTALL.md` | The install command of the shared package at the tag the module requires; the copy-into-CLAUDE.md fallback labelled manual and version-drifting; `CLAUDE.md line: none`. It also gives the effect report, in a step of its own after the output log. |
 
