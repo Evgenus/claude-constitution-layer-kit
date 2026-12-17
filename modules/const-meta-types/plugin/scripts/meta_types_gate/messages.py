@@ -48,6 +48,14 @@ _FIELD_FIXES = {
 }
 
 
+# the words of the fixes that place a document elsewhere, which rule W3 of the effect report reads in a red's
+# text to know what it taught
+MOVE_OUT = "move the file out of"
+MOVE_INTO = "move the file into the territory of"
+PLACE = "place the file in a claimed territory"
+CARRIED_BY = "is already carried by"
+
+
 def _matches(matches: Sequence[Match]) -> str:
     return ", ".join(f"{echoed(m.policy_id)} ({echoed(m.pattern)})" for m in matches)
 
@@ -99,7 +107,7 @@ def f4_invalid_fields(rel: str, errors: Sequence[str]) -> Finding:
 def f5_duplicate_id(rel: str, doc_id: str, other: str) -> Finding:
     return Finding(
         Key.F5,
-        f"{escaped(rel)}: id '{echoed(doc_id)}' is already carried by {escaped(other)}",
+        f"{escaped(rel)}: id '{echoed(doc_id)}' {CARRIED_BY} {escaped(other)}",
         "an id is a stable identifier: two documents sharing one break every reference to it",
         "give this document its own id, never a retired one; if this is a move, delete or git mv the"
         " old file first, then write",
@@ -111,7 +119,7 @@ def f15_policy_type(rel: str, found_type: str, root_territory: Sequence[str]) ->
         Key.F15,
         f"{escaped(rel)}: lies in the root policy's territory but has type '{found_type}'",
         "a policy is a current-state document, and only policies lie where policies live",
-        f"set type: current-state, or move the file out of {patterns(root_territory)}",
+        f"set type: current-state, or {MOVE_OUT} {patterns(root_territory)}",
     )
 
 
@@ -124,8 +132,7 @@ def f6_no_such_policy(rel: str, declared: str, root_territory: Sequence[str]) ->
         f"{escaped(rel)}: declares policy '{echoed(declared)}' but no policy with that id lies in the root"
         f" policy's territory {patterns(root_territory)}",
         "a governed document resolves to exactly one governing policy, or its rules are undefined",
-        "declare the id of a policy that exists there, or drop the declaration and place the file"
-        " in a claimed territory",
+        f"declare the id of a policy that exists there, or drop the declaration and {PLACE}",
     )
 
 
@@ -152,8 +159,8 @@ def f8_contradiction(
         fix = f"remove '{DECLARATION}: {echoed(declared)}' from the envelope — no policy with that id exists"
     else:
         fix = (
-            f"remove '{DECLARATION}: {echoed(declared)}' from the envelope, or move the file into the"
-            f" territory of '{echoed(declared)}': {patterns(declared_territory)}"
+            f"remove '{DECLARATION}: {echoed(declared)}' from the envelope, or {MOVE_INTO}"
+            f" '{echoed(declared)}': {patterns(declared_territory)}"
         )
     return Finding(Key.F8, headline, _DECLARATION_WHY, fix)
 

@@ -10,7 +10,7 @@ skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.6.2#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.7.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-decision-records needs the Python package constitution-layer-kit`,
 `BROKEN: const-decision-records needs constitution-layer-kit` or
@@ -94,6 +94,23 @@ the module does not know.
    ```
    Exit 0 green, 2 findings, 1 the checker could not run. The scan ignores `severity`. A record policy
    whose territory matches none of the files scanned earns a note, and the exit code stays as it was.
+   The skill `record-decision` runs this scan too, after a shell edit of a record. A session that cannot ask,
+   such as `claude -p` or mode `dontAsk`, is refused it unless rules or its permission mode allow it. These
+   two rules do, in `permissions.allow` or after `--allowedTools`:
+   ```text
+   Bash(sh "<plugin root>/scripts/check-decision-record.sh" *)
+   Bash(echo "*$?*")
+   ```
+   The first holds the full path in double quotes, as the skill writes it. The second is for a session that
+   adds `echo "exit $?"` to the call: without it the rules do not allow the call. A call that also does
+   something else, such as a merge, needs a rule for that part too. In a settings file, write each `"`
+   inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule in
+   single quotes.
+   In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
+   trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
+   In a marketplace install the last folder of `<plugin root>` is the version, so the first rule stops
+   matching at every update. Write it anew then, with the new version. With `*` in that folder's place other
+   scripts can run too.
 6. Output log: everything the gate prints is also appended to `const-decision-records.jsonl`,
    one JSON line per print (ts, module, gate, mode, session, path, transcript, stream, text). Blocked
    writes, warnings and configuration failures leave no trace in git, so this is where they

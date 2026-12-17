@@ -72,14 +72,18 @@ def r2_invalid_fields(rel: str, errors: Sequence[str]) -> Finding:
     )
 
 
+# the words R3's fix opens with, which rule W3 of the effect report reads in a block's text
+NO_RECORD = "write no record"
+
+
 def r3_routine_record(rel: str) -> Finding:
     return Finding(
         Key.R3,
         f"{escaped(rel)}: stakes 'routine' — a routine call never produces a record",
         "ceremony scales with stakes: a call that is cheap to revert is noted in the commit message,"
         " and a record for it is ritual",
-        "write no record: put the note in the commit message, and delete this file if it already"
-        f" exists; or, if the ruling is not cheap to revert, set stakes: {_STAKES}",
+        f"{NO_RECORD}: put the note in the commit message, and delete this file if it already exists;"
+        f" or, if the ruling is not cheap to revert, set stakes: {_STAKES}",
     )
 
 

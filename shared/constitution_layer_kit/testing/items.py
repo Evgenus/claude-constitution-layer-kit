@@ -970,8 +970,9 @@ class SharedItems:
     ) -> tuple[bool, str]:
         """Every handler of the plugin's hooks file whose script names python3 has a timeout of at least
         the hook budget its own entry point declares plus `LEFT_FOR_THE_REST` (limit 16): the hook's
-        deadline, and so a git that hangs, ends with the entry point's own line before the platform cuts the
-        hook, which says nothing. The floor implies that the timeout is above `GIT_SECONDS`. `budget_of`
+        deadline, and so a git that hangs, ends with the entry point's own line before the platform's cut,
+        which says nothing, where the entry point declared itself within that margin. The floor implies that
+        the timeout is above `GIT_SECONDS`. `budget_of`
         gives the budget for a handler's command line as the platform starts it, or says in words why none
         is known, which is red. A handler's scripts
         are each of its `args` that is no option (`--subagent`), and each word of its `command` that, once
@@ -2729,6 +2730,11 @@ def walk_beside_git(it: SharedItems, outer: Path, inner: Path, unreached: Callab
     finally:
         (held / "repo" / "deep" / ".git").chmod(0o755)
     assert "cannot be reached" not in configured.stderr, configured
+    # a relative or empty entry of the caller's PYTHONPATH stops Python where the system will not name the
+    # working folder, so the harness makes each entry absolute, and keeps the one it was given
+    given = it.h.environment({"PYTHONPATH": f"relative{os.pathsep}"})["PYTHONPATH"].split(os.pathsep)
+    assert all(os.path.isabs(entry) for entry in given), given
+    assert os.path.abspath("relative") in given, given
     # the working folder below a folder nobody may search: the process stands there, then the folder above
     # it is shut. Where the system then will not say where the process stands, as macOS does, the stated
     # failure names the working folder; where it still says, as Linux does, the run is never the defect line

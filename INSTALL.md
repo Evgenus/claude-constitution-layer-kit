@@ -18,7 +18,7 @@ Every module is published, at manifest version `0.1.0` or later. A project insta
 2. The kit's public GitHub repository, `Evgenus/claude-constitution-layer-kit`, from which the modules are installed: git clones it with no credentials. And a local clone of it, for example at `~/dev/claude-constitution-layer-kit`: the commands below take the module names, the kernel, the scans and the fixtures from it.
 3. git, and Python 3.12 or newer as `python3` with the shared distribution `constitution-layer-kit`, for every gate. No plugin carries its package, `constitution_layer_kit`: each gate imports it from the `python3` your hooks run, so install the distribution there once. It brings PyYAML with it. pip clones the kit's repository with git and builds the distribution at the release tag. A module that needs a later release says so on its first line and points at its own `INSTALL.md`: install that tag then. pytest is needed only to run a module's fixtures, which is optional; no module's `requirements.txt` names pytest or pytest-xdist, since no gate needs them:
    ```bash check=none
-   python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.6.2#subdirectory=shared"
+   python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.7.0#subdirectory=shared"
    python3 -m pip install "pytest>=9.1"   # optional, for the fixtures: the floor of the shared package's extra testing
    ```
 4. Vale 3.23.0 or newer for [`const-language`](docs/requirements.md#const-language), and lychee 0.24.2 or newer for [`const-referencing`](docs/requirements.md#const-referencing):
@@ -125,7 +125,7 @@ Each module is one plugin named `const-<aspect>`. It works with its defaults alo
 <a id="s4"></a>
 ## Update
 
-Modules are versioned, and a project takes a new version without editing anything of its own. For a published module, refresh the marketplace and update each plugin, then run `/reload-plugins` in a session:
+Modules are versioned, and a project takes a new version without editing anything of its own, save an allow rule that names the version. First install the release of the shared package that [prerequisite 3](#s1) names on the kit's `main` branch. Then, for a published module, refresh the marketplace and update each plugin, and run `/reload-plugins` in a session:
 
 ```bash check=update
 claude plugin marketplace update claude-constitution-layer-kit && for m in ~/dev/claude-constitution-layer-kit/modules/const-*; do claude plugin update "$(basename "$m")@claude-constitution-layer-kit" --scope project; done

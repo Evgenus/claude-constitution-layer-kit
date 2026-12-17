@@ -15,7 +15,7 @@ The shared code is the Python package `constitution-layer-kit`, which brings PyY
 installs it once, for the `python3` its hooks and commands run, at the tag of the highest `REQUIRES`
 among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.6.2#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.7.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-referencing needs the Python package constitution-layer-kit`,
 `BROKEN: const-referencing needs constitution-layer-kit` or
@@ -121,6 +121,23 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    plugin starts `lychee` itself, outside the repository and with its own configuration. A
    `lychee.toml` or a `.lycheeignore` of the project's has no effect on this check. None of
    the options of `lychee` is a dial.
+   The skill `referencing` runs this scan too. A session that cannot ask, such as `claude -p` or mode
+   `dontAsk`, is refused it unless rules or its permission mode allow it. These two rules do, in
+   `permissions.allow` or after `--allowedTools`:
+   ```text
+   Bash(sh "<plugin root>/scripts/check-references.sh" *)
+   Bash(echo "*$?*")
+   ```
+   The first holds the full path in double quotes, as the skill writes it. The second is for a session that
+   adds `echo "exit $?"` to the call: without it the rules do not allow the call. A call that also does
+   something else, such as a merge, needs a rule for that part too. In a settings file, write each `"`
+   inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule in
+   single quotes.
+   In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
+   trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
+   In a marketplace install the last folder of `<plugin root>` is the version, so the first rule stops
+   matching at every update. Write it anew then, with the new version. With `*` in that folder's place the
+   rule can let the mover run too, and step 6 says what that opens.
 6. Moving or renaming a document: `sh <plugin root>/scripts/move-document.sh <old> <new>` moves
    it with `git mv`. It repairs every covered document's links to it and its own. It lists, and does
    not change, what names the old path elsewhere in any text file git lists, covered or not.
@@ -129,6 +146,11 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    Give the paths from the folder where you run the command. Exit 0: the move was made and the tree
    is green. Exit 2: the move was made and the scan reports findings. Exit 1: the move was refused,
    or it stopped midway, and the last line says which.
+   A session that cannot ask is refused the mover as well, and this note gives no rule for it. A rule for the
+   mover lets the session move any file git tracks. With it, the session can take away the project's
+   permission file, or put another in its place, hooks included. It can also put a script among git's own
+   hooks. The same session can then run by them. An `Edit` deny rule does not stop the mover. Leave such a
+   rule out where that is too much, and let a person make the move.
 7. Output log: everything the gate and the mover print is also appended to `const-referencing.jsonl`,
    one JSON line per print. The fields of a line are ts, module, gate, mode, session, path, transcript, stream and text. The log is kept because
    blocked writes and reports after a write leave no trace in git. By default it lives

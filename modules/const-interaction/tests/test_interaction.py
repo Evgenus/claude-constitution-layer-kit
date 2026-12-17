@@ -15,6 +15,7 @@ and about an unreadable envelope are skipped and their numbers stay free.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -32,12 +33,14 @@ from constitution_layer_kit.testing import items as shared_items
 from constitution_layer_kit.testing.acceptance import broken_first_line, expect, failure_of, item
 from constitution_layer_kit.testing.consumer import Consumer
 from constitution_layer_kit.testing.harness import (
+    UNCLOCKED_GIT,
     Harness,
     Result,
     Write,
     ask_reason,
     bash_json,
     event_json,
+    fake_program,
     red_lines,
 )
 from constitution_layer_kit.testing.items import (
@@ -52,8 +55,8 @@ from constitution_layer_kit.testing.items import (
     tr_line,
     tr_turn,
 )
+from interaction_gate import clock, effect_rules, messages, start, tokens
 from interaction_gate import dials as own_dials
-from interaction_gate import effect_rules, messages, start, tokens
 from interaction_gate.model import (
     DEFAULT_DESTRUCTIVE,
     DEFAULT_READER_LISTS,
@@ -3401,7 +3404,7 @@ def test_t42() -> None:
                 command=[sys.executable, "-S", str(harness.entry)],
                 shared=False,
             ),
-            "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.6.2 or a later 2.x"
+            "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.7.0 or a later 2.x"
             " release, and python3 cannot import it — fix: install it for python3 as"
             f" {PLUGIN_ROOT / 'INSTALL.md'} says — {clause}",
         )
@@ -3820,6 +3823,183 @@ def test_effect_reader_rule() -> None:
         patch.setattr(effect_rules, "RULES_FILE", H.scratch_dir() / "rules.txt")
         alone = effect_rules._reader_text()  # noqa: SLF001
     assert alone == sentence + ".", alone
+
+
+# The places where the clock of the shell gate rings, each rung by the test itself and never by the machine's
+# speed: the process sends the signal to itself, or the fake git sends it to the gate. `RINGS` is how often.
+RINGS = """\
+import os
+import signal
+import sys
+import time
+
+place, count, seconds = os.environ["RING"], int(os.environ.get("RINGS", "2")), os.environ.get("RING_SECONDS")
+alarm, timer = signal.SIGALRM, signal.setitimer
+
+
+calls = []
+
+
+def setitimer(which, first, *again):  # the clock's own two times, scaled down; else it never rings
+    calls.append((first, *again))
+    if place == "git" and len(calls) == 2:  # the first ring was taken, and the clock set for the last
+        taken = os.environ["RING_TAKEN"]
+        with open(taken + ".part", "w") as part:
+            part.write(repr(calls))
+        os.rename(taken + ".part", taken)  # whole at once, since the fake git rings again when it sees it
+    return timer(which, first * float(seconds) if seconds else 0, *(0.5 for _ in again))
+
+
+signal.setitimer = setitimer
+if place == "blocked":
+    signal.pthread_sigmask(signal.SIG_BLOCK, {alarm})
+
+
+def ring(times=count):
+    if seconds:
+        time.sleep(600)  # the clock itself ends the wait
+    for _ in range(times):
+        os.kill(os.getpid(), alarm)
+
+
+class Finder:
+    @staticmethod
+    def find_spec(name, path=None, target=None):
+        if name == "constitution_layer_kit":
+            if place == "answered":  # the early answer is written, and the clock rings again
+                write = os.write
+                os.write = lambda *given: (write(*given), os.kill(os.getpid(), alarm))[0]
+            if place in ("import", "blocked", "answered"):
+                ring()
+        elif name == "interaction_gate.modes" and place == "guard":
+            ring()
+        elif name == "interaction_gate.modes":
+            from constitution_layer_kit import output
+            from interaction_gate import clock, tokens
+
+            out, err, split, stop = output.Output.out, output.Output.err, tokens.split, clock.stop
+            if place in ("written", "told"):  # and again once the line is written, the late one at `told`
+                output.Output.out = lambda self, text: (out(self, text), sys.stdout.flush(), ring())[0]
+            if place in ("read", "told"):
+                tokens.split = lambda *given: (ring(), split(*given))[1]
+            elif place == "again":  # and once more before the gate has stopped the clock
+                clock.stop = lambda: (ring(), stop())[1]
+                tokens.split = lambda *given: (ring(), split(*given))[1]
+            elif place == "failed":  # a defect of the gate, and the clock rings while the guard says so
+                tokens.split = lambda *given: 1 / 0
+                output.Output.err = lambda self, text: (err(self, text), ring())[0]
+            elif place == "known":
+                know = clock.know
+                clock.know = lambda stands: (know(stands), ring())[0]
+        return None
+
+
+sys.meta_path.insert(0, Finder)
+"""
+LATE = (  # the question of a late run, typed by hand
+    "RED: late gate: this command was not read in time\n"
+    "  why: the platform runs a command whose hook outlasts its time, and asks nothing, so the gate asks"
+    " before that, not knowing whether a listed command is in it\n"
+    "  fix: read the command yourself, then confirm at the prompt — where no prompt can be shown, run the"
+    " same command again, since a busy machine is the usual cause\n"
+    "RED: 1 finding(s) — 0 commands examined"
+)
+LATE_WARN = (
+    '{"systemMessage": "const-interaction: a command was not read in time, and it runs unread:'
+    ' severity is warn in constitution.yaml"}\n'
+)
+LATE_EMPTY = (
+    "GREEN: const-interaction: 0 commands examined: const-interaction.destructive is empty,"
+    " nothing is gated\n"
+)
+PUSH_ASKS = "RED: destructive command: 'git push --force' matches the entry git push with --force\n"
+
+
+def rung(root: Path, place: str, **env: str) -> Result:
+    """The shell gate on a forced push, its clock rung at `place`, twice where `RINGS` is not given. Git is
+    asked with no clock, as in every run of the harness."""
+    folder = H.scratch_dir()
+    (folder / "sitecustomize.py").write_text(UNCLOCKED_GIT + RINGS, encoding="utf-8")
+    given = {"PYTHONPATH": str(folder), "RING": place, **env}
+    return H.run_gate(bash_json(root, "git push --force"), env=given, cwd=root)
+
+
+@item(49, "a late run asks once about the whole command, wherever the clock rings")
+def test_late_gate() -> None:
+    """The question typed whole, for a run caught at the import of the shared package, at the import of the
+    modes under the shared guard, while the command is read, and while git gives no answer; that git is then
+    gone. By the real clock too, its times scaled down. The question is in the output log once the gate's own
+    code runs. A signal that was handed on blocked still rings. A further ring adds nothing, after a late
+    answer or while the gate handles the last. The clock is set for 30 s and then for 20 s more, each time
+    with a repeat after 5 s. A defect of the gate is the guard's line, and no ring cuts it.
+    A verdict that is written stands alone, wherever the clock rings after it. Where the system has no
+    interval timer, the gate answers as ever. The hooks file gives the gate more time than the clock's last
+    ring, and so does the gate's own hook budget."""
+    root = prepared()
+    runs: list[tuple[str, dict[str, str]]]
+    runs = [("import", {}), ("blocked", {}), ("guard", {}), ("read", {}), ("answered", {}), ("again", {})]
+    runs += [("told", {}), ("import", {"RING_SECONDS": "0.01"}), ("read", {"RING_SECONDS": "0.03"})]
+    for place, env in runs:
+        result = rung(root, place, **env)
+        assert (result.code, result.stderr) == (0, ""), f"{place}: {result}"
+        assert ask_reason(result) == LATE and result.stdout.count("\n") == 1, f"{place}: {result.stdout}"
+    data = H.scratch_dir()
+    rung(root, "read", CLAUDE_PLUGIN_DATA=str(data))
+    logged = (data / "const-interaction.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(logged) == 1 and "late gate" in logged[0], logged
+
+    hung = H.scratch_dir()
+    fake_program(  # it rings last a second later, when the gate waits for it and is not still starting it
+        hung / "git",
+        f"echo $$ > '{hung}/pid'\nkill -ALRM $PPID\n"
+        f"while [ ! -e '{hung}/taken' ]; do sleep 0.05; done\nsleep 1\nkill -ALRM $PPID\nexec sleep 600\n",
+    )
+    result = rung(root, "git", RING_TAKEN=f"{hung}/taken", PATH=f"{hung}{os.pathsep}{os.environ['PATH']}")
+    assert ask_reason(result) == LATE, result
+    assert (hung / "taken").read_text() == "[(30.0, 5.0), (20.0, 5.0)]"
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((hung / "pid").read_text()), 0)
+
+    result = rung(root, "failed")
+    first, count, *rest = result.stderr.splitlines()
+    assert (result.code, result.stdout) == (1, ""), result
+    assert first.startswith("BROKEN: ") and "ZeroDivisionError" in first, first
+    assert count == "BROKEN: the check could not run — 0 documents examined", count
+    assert rest[-1].startswith("ZeroDivisionError") and "Late" not in result.stderr, result.stderr
+
+    result = rung(root, "written")
+    assert result.stdout.count("\n") == 1, result.stdout
+    assert (ask_reason(result) or "").startswith(PUSH_ASKS), result
+
+    bare = H.scratch_dir()
+    without = UNCLOCKED_GIT + "import signal\ndel signal.setitimer\n"
+    (bare / "sitecustomize.py").write_text(without, encoding="utf-8")
+    result, _ = gate_on(command("git status"), env={"PYTHONPATH": str(bare)})
+    assert result.stdout == SUBJECT.green + "\n", result
+    hooks = json.loads((PLUGIN_ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert hooks["PreToolUse"][0]["hooks"][0]["timeout"] == 90 > clock.LAST + 30
+    assert start.GATE.hook_seconds > clock.LAST  # or the shared deadline ends a late run, and nothing asks
+
+
+@item(50, "a late run does as the dials say where it has read them, and waits for them once")
+def test_late_dials() -> None:
+    """One ring before the dials are read decides nothing: the run goes on, and gives its own answer, asking,
+    at `warn` or at an empty list. At the second ring it asks, also where the file would have switched the
+    gate off, since it was not read. Once the dials are read, one ring is enough, and they decide: the
+    question, the line to the user at `warn`, or the green line of an empty list."""
+    asks, warn, empty = prepared(), prepared(own(severity="warn")), prepared(own(destructive=[]))
+    for place in ("import", "guard"):
+        for where in (asks, warn, empty):
+            once, plain = rung(where, place, RINGS="1"), H.run_gate(bash_json(where, "git push --force"))
+            assert once == plain, f"one ring at {place} changed the answer: {once}"
+            assert ask_reason(rung(where, place)) == LATE, f"two rings at {place}: {where}"
+    result = rung(asks, "read", RINGS="1")
+    assert (result.code, ask_reason(result), result.stderr) == (0, LATE, ""), result
+    result = rung(warn, "read", RINGS="1")
+    assert (result.code, result.stdout, result.stderr) == (0, LATE_WARN, ""), result
+    # with an empty list the command is not read: the ring comes as the green line is about to be made
+    result = rung(empty, "known", RINGS="1")
+    assert (result.code, result.stdout, result.stderr) == (0, LATE_EMPTY, ""), result
 
 
 # ---------------------------------------------------------------- the runner

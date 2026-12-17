@@ -11,7 +11,7 @@ skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.6.2#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.7.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-catalogs needs the Python package constitution-layer-kit`,
 `BROKEN: const-catalogs needs constitution-layer-kit` or
@@ -94,6 +94,23 @@ After a change, run the scan of step 4. It refuses a key the module does not kno
    line names each catalog's highest number, and the highest in history where a deleted item
    went further. Where history is incomplete — a shallow checkout — or could not be read, the
    line says so.
+   The skill `catalog-item` runs this scan too, to take a number. A session that cannot ask, such as
+   `claude -p` or mode `dontAsk`, is refused it unless rules or its permission mode allow it. These two
+   rules do, in `permissions.allow` or after `--allowedTools`:
+   ```text
+   Bash(sh "<plugin root>/scripts/check-catalog-item.sh" *)
+   Bash(echo "*$?*")
+   ```
+   The first holds the full path in double quotes, as the skill writes it. The second is for a session that
+   adds `echo "exit $?"` to the call: without it the rules do not allow the call. A call that also does
+   something else, such as a merge, needs a rule for that part too. In a settings file, write each `"`
+   inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule in
+   single quotes.
+   In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
+   trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
+   In a marketplace install the last folder of `<plugin root>` is the version, so the first rule stops
+   matching at every update. Write it anew then, with the new version. With `*` in that folder's place other
+   scripts can run too.
 5. Output log: everything the gate prints is also appended, one JSON line per print (ts,
    module, gate, mode, session, path, transcript, stream, text), to `const-catalogs.jsonl`. Blocked writes,
    warnings and configuration failures leave no trace in git, so this is where they survive.

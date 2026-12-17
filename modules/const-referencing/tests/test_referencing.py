@@ -4201,7 +4201,7 @@ def test_mover_entry_absences() -> None:
     assert (
         no_shared.returncode == 1
         and no_shared.stderr.splitlines()[0]
-        == "BROKEN: const-referencing needs the Python package constitution-layer-kit 2.6.2 or a later 2.x"
+        == "BROKEN: const-referencing needs the Python package constitution-layer-kit 2.7.0 or a later 2.x"
         " release, and python3 cannot import it — fix: install it for python3 as"
         f" {PLUGIN / 'INSTALL.md'} says"
         and closing in no_shared.stderr
@@ -5357,6 +5357,55 @@ def w3_w4_lines() -> list[str]:
     return effect_lines(root, sessions, no_plugins())
 
 
+def effect_taught_elsewhere() -> None:
+    """W3 on the fixes a red teaches outside the document, each red's text made by its own message. The anchor
+    added in the file a link cites, both anchors of two findings, and the mover run for a moved target are
+    applied. An edit there with no anchor, the anchor added in another file, one anchor of two, or both with
+    the first edit failed, the anchor added where a second finding asks for a write of the document, and the
+    mover run for a red that does not name it or for another file are bypassed."""
+    root = H.fresh_consumer().root
+
+    def no_anchor(key: str) -> str:
+        return messages.r6_no_anchor("docs/a.md", 3, f"b.md#{key}", key, "docs/b.md", None).render()
+
+    gone = messages.r5_no_target("docs/a.md", 3, "c.md").render()
+    bare = messages.r4_one_machine("docs/a.md", 4, "/x/y.md").render()
+
+    def case(text: str, *acts: str) -> list[str]:
+        lines = [tr_call("s", root, WAY_AT, "r", "Write", root / "docs/a.md"), tr_red("s", root, "r", text)]
+        for number, act in enumerate(acts):
+            if act.startswith("sh "):
+                lines.append(tr_tool("s", root, f"a{number}", "Bash", command=act))
+            else:
+                given = {"file_path": str(root / "docs/b.md"), "old_string": "x", "new_string": act}
+                lines.append(tr_tool("s", root, f"a{number}", "Edit", **given))
+        return lines
+
+    mover = 'sh "/p/scripts/move-document.sh" --moved docs/c.md docs/b.md'
+    first, second = '<a id="k1"></a>\nx', '<a id="k2"></a>\nx'
+    fixes = [
+        case(no_anchor("k1"), first),
+        case(f"{no_anchor('k1')}\n{no_anchor('k2')}", first, second),
+        case(gone, mover),
+    ]
+    elsewhere = {"file_path": str(root / "docs/d.md"), "old_string": "x", "new_string": first}
+    failed = {"type": "tool_result", "tool_use_id": "a0", "is_error": True, "content": "no such text"}
+    refused = tr_line("user", "s", root, WAY_AT, message={"role": "user", "content": [failed]})
+    rounds = [
+        case(no_anchor("k1"), "y"),
+        [*case(no_anchor("k1")), tr_tool("s", root, "a0", "Edit", **elsewhere)],
+        [*case(f"{no_anchor('k1')}\n{no_anchor('k2')}", first, second), refused],
+        case(f"{no_anchor('k1')}\n{no_anchor('k2')}", first),
+        case(f"{no_anchor('k1')}\n{bare}", first),
+        case(bare, mover),
+        case(gone, 'sh "/p/scripts/move-document.sh" --moved docs/y.md docs/b.md'),
+    ]
+    good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)}, no_plugins())
+    assert "  W3 (pattern): 3 moment(s): 3 applied, 0 bypassed, 0 missed" in good, good
+    bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)}, no_plugins())
+    assert "  W3 (pattern): 7 moment(s): 0 applied, 7 bypassed, 0 missed — B3 7" in bad, bad
+
+
 def w5_lines() -> list[str]:
     root, sid = H.fresh_consumer().root, "w5"
     doc, link = str(root / "docs/a.md"), "See [b](b.md).\n"
@@ -5440,10 +5489,10 @@ def test_effect_rules() -> None:
 
     The histories: W1, a write examined, one not, a shell redirect, a path outside the territories and
     a file that is no Markdown. W2, seven changes of the dials, and the plugin enabled and disabled. W3,
-    a fix and a `sed -i`. W4, the skill loaded and not. W5, a write that adds a link, one that does not,
-    one that keeps a link and an address. W6, a path linked, bare, as the text of an `<a href>`, in a
-    code span, in a fence and in an address. W7, a clean commit, a red one and the
-    fix. Each rule was seen red under one mutation of its own code."""
+    a fix and a `sed -i`, and the cases of `effect_taught_elsewhere`. W4, the skill loaded and not. W5,
+    a write that adds a link, one that does not, one that keeps a link and an address. W6, a path linked,
+    bare, as the text of an `<a href>`, in a code span, in a fence and in an address. W7, a clean commit, a
+    red one and the fix. Each rule was seen red under one mutation of its own code."""
     count = "  {key} (pattern): {n} moment(s): {a} applied, {b} bypassed, {m} missed{by}"
     wanted = {
         "W1": count.format(key="W1", n=3, a=1, b=2, m=0, by=" — B1 2"),
@@ -5468,6 +5517,7 @@ def test_effect_rules() -> None:
     if count.format(key="W2", n=2, a=1, b=1, m=0, by=" — B2 1") not in plugin:
         missing.append("W2 plugin")
     assert not missing, (missing, got, history, plugin)
+    effect_taught_elsewhere()
     effect_counts_that_do_not_cancel()
 
 

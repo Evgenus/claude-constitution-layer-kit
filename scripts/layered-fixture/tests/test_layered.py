@@ -19,7 +19,7 @@ from pathlib import Path
 from constitution_layer_kit import identity, ways
 from constitution_layer_kit import messages as shared
 from constitution_layer_kit.effect import History, Outcome
-from constitution_layer_kit.history import read_transcript
+from constitution_layer_kit.history import ToolCall, read_transcript
 from constitution_layer_kit.model import KERNEL_KEYS
 from constitution_layer_kit.testing.acceptance import broken_first_line, expect, item
 from constitution_layer_kit.testing.consumer import ROOT_POLICY, Consumer, document, dump, envelope
@@ -569,14 +569,21 @@ def test_switch_off_dials() -> None:
 
 
 @item(
-    17, "W6: after a red the next act on the file decides: a write is applied, a shell command bypassed by B3"
+    17, "W6: after a red a write of the file or a taught fix is applied, a shell command on it bypassed by B3"
 )
 def test_after_red() -> None:
     """Eight sessions, each a red of the hook on a write of a note. The next act a write of the same file
     (applied); a `sed -i` of it (bypassed); a `git mv` of it (bypassed); a write of another file and then of
     this one (applied); a write of another file and then a shell command naming this one (bypassed); a write
     of another file and no more (bypassed); a human turn first (no moment); an `ask` verdict, then a write of
-    the file (applied). The line is typed by hand."""
+    the file (applied). The line is typed by hand.
+
+    A command that only reads is no act: each of a list, alone after a red, makes no moment, and each of a
+    second list, which may change the file, makes one, bypassed. A read before the write leaves it applied,
+    and a `sed -i` from the file's own folder before the write makes it bypassed. A `taught` of a module's own
+    is asked of a move, of an act before a human turn alone, and never of one that failed."""
+    after_red_reads()
+    after_red_taught()
     root = H.fresh_consumer().root
     notes = root / NOTES_DIR
 
@@ -628,6 +635,165 @@ def test_after_red() -> None:
     assert [m.outcome for m in list(only_edit.find(history))] == [Outcome.BYPASSED]
 
 
+READS = (
+    "cat docs/notes/a.md",
+    "cat docs/notes/a.md 2>/dev/null | head -5",
+    "grep -n 'W3\\|W5' docs/notes/a.md; ls",
+    "cd docs && cat notes/a.md",
+    "sed -n '1,40p' docs/notes/a.md",
+    "sed -n '/^# A/,$p' docs/notes/a.md",
+    "git -C docs diff notes/a.md && git --no-pager show HEAD:docs/notes/a.md 2>&1 | head",
+    "# look\nwc -c docs/notes/a.md > /dev/null",
+    "# it's a look\ncat docs/notes/a.md  # > docs/notes/a.md, that's not run",
+    "cat docs/notes/a.md | uniq -",
+    "sh p/scripts/check-layered.sh --scan docs --since HEAD",
+    "cat < docs/notes/a.md",
+    "LC_ALL=C cat docs/notes/a.md \\\n  docs/notes/b.md",
+    "grep -o 'a.' docs/notes/a.md | sort -t, -k2 | uniq -c",
+    "awk 'NR>=3 {print $1}' docs/notes/a.md",
+    "for f in docs/notes/a.md docs/notes/b.md; do wc -c $f; done",
+    "if [ -f docs/notes/a.md ]; then cat docs/notes/a.md; else echo none; fi",
+    "vale --output=line docs/notes/a.md",
+    "grep -n '`a`' docs/notes/a.md",
+    "PYTHONPATH=x sh p/scripts/check-layered.sh --scan docs/notes/a.md 2>&1 | head -3",
+)
+CHANGES = (
+    "cat docs/notes/b.md > docs/notes/a.md",
+    "cat > docs/notes/a.md <<'E'\nx\nE",
+    "cat docs/notes/a.md | tee docs/notes/b.md",
+    "cat docs/notes/a.md; touch docs/notes/a.md",
+    "cat docs/notes/a.md\ntouch docs/notes/a.md",
+    "sed -n 'w docs/notes/a.md' docs/notes/b.md",
+    "echo $(touch docs/notes/a.md)",
+    "echo `touch docs/notes/a.md`",
+    "echo \"it's `touch docs/notes/a.md`\" 'a'",
+    "echo a#b > docs/notes/a.md",
+    "echo x >| docs/notes/a.md",
+    "git diff --output=docs/notes/a.md",
+    "python3 x.py docs/notes/a.md",
+    "sort -uo docs/notes/a.md docs/notes/b.md",
+    "sort --compress-program=./x docs/notes/a.md",
+    "uniq docs/notes/b.md docs/notes/a.md",
+    "sort docs/notes/b.md | uniq - docs/notes/a.md",
+    "# it's the old text\nsed -i '' 's/a/b/' docs/notes/a.md\n# that's it",
+    "# let's write it\ncat > docs/notes/a.md <<'E'\nx\nE\n# that's all",
+    "# look \\\ntouch docs/notes/a.md",
+    "cat docs/notes/b.md \\\n# it's\ntouch docs/notes/a.md\n# that's",
+    "echo a\\\n#b > docs/notes/a.md",
+    "echo a\\ #b > docs/notes/a.md",
+    "grep $'it\\'s' docs/notes/a.md; touch docs/notes/a.md; echo \\'",
+    "python3 scripts/check-docs.py --scan --fix docs/notes/a.md",
+    "git grep --open-files-in-pager=./x a docs/notes/a.md",
+    "git -c diff.external=./x diff docs/notes/a.md",
+    "git --config-env=diff.external=X diff docs/notes/a.md",
+    "GIT_EXTERNAL_DIFF=./x git diff docs/notes/a.md",
+    "rg --hostname-bin=./x a docs/notes/a.md",
+    "echo x\u00a0# > docs/notes/a.md",
+    "echo x\r# > docs/notes/a.md",
+    "awk '{print > \"docs/notes/a.md\"}' docs/notes/b.md",
+    "for f in docs/notes/a.md; do touch $f; done",
+    "for f in docs/notes/a.md; do cat docs/notes/b.md; done > docs/notes/a.md",
+    "sh p/scripts/check-other.sh docs/notes/a.md",
+    "rg --pre ./x a docs/notes/a.md",
+    "cat docs/notes/a.md > 2",
+    "echo a\\\\\ntouch docs/notes/a.md",
+    "cat 'docs/notes/a.md",
+)
+
+
+def after_red_reads() -> None:
+    root = H.fresh_consumer().root
+    note = root / NOTES_DIR / "a.md"
+
+    def count(commands: Sequence[str], *after: str) -> list[str]:
+        sessions = {
+            f"r{n}": [
+                tr_call("s", root, WAY_AT, "r", "Write", note),
+                tr_red("s", root, "r", "RED: a finding"),
+                tr_tool("s", root, "n", "Bash", command=command),
+                *after,
+            ]
+            for n, command in enumerate(commands)
+        }
+        return effect_lines(root, sessions, no_plugins())
+
+    write = tr_call("s", root, WAY_AT, "w", "Write", note)
+    folder = ["cd docs/notes && sed -i '' s/a/b/ a.md", "cd docs && echo x > notes/a.md"]
+    for found, wanted in (
+        (count(READS), "0 moment(s): 0 applied, 0 bypassed, 0 missed"),
+        (count(READS, write), f"{len(READS)} moment(s): {len(READS)} applied, 0 bypassed, 0 missed"),
+        (
+            count(CHANGES, write),
+            f"{len(CHANGES)} moment(s): 0 applied, {len(CHANGES)} bypassed, 0 missed — B3 {len(CHANGES)}",
+        ),
+        (count(folder, write), "2 moment(s): 0 applied, 2 bypassed, 0 missed — B3 2"),
+    ):
+        assert f"  W6 (pattern): {wanted}" in found, (wanted, found)
+
+
+def after_red_taught() -> None:
+    """A rule whose `taught` is a move of the file to docs/x.md, on the moves the helper reads."""
+    root = H.fresh_consumer().root
+    note = root / NOTES_DIR / "a.md"
+
+    def outcomes(*after: str, tool: str = "Edit") -> list[Outcome | None]:
+        lines = [
+            tr_call("s", root, WAY_AT, "r", tool, note),
+            tr_red("s", root, "r", "RED: a finding"),
+            *after,
+        ]
+        session = read_transcript(_write_transcript(lines))
+        assert session is not None
+        history = History(root, frozenset({"check-layered.sh"}), (session,), (), "", NAMESPACE)
+        rule = ways.after_red(
+            "X", "x", taught=lambda red, act: "docs/x.md" in (red.moved_to(act), red.written_to(act))
+        )
+        return [moment.outcome for moment in rule.find(history)]
+
+    def shell(command: str) -> str:
+        return tr_tool("s", root, "n", "Bash", command=command)
+
+    here = "docs/notes/a.md"
+    for command in (
+        f"git mv {here} docs/x.md 2>&1 | tail -1",
+        "git -C docs mv notes/a.md x.md && git add -A",
+        "cd docs/notes && mv a.md ../x.md",
+        f'sh "/p/scripts/move-document.sh" {here} docs/x.md',
+        f"mv -n {here} docs/x.md",  # it overwrites nothing, and moves the file
+    ):
+        assert outcomes(shell(command)) == [Outcome.APPLIED], command
+    for command in (
+        f"git mv {here} docs/y.md",
+        f"cp {here} docs/x.md",
+        f"sh remove.sh {here} docs/x.md",
+        f"git mv docs/notes/b.md docs/x.md; touch {here}",
+        f"git mv -fn {here} docs/x.md",
+        f"git mv --dry-run {here} docs/x.md",
+        f'sh "/p/scripts/move-document.sh" --dry-run {here} docs/x.md',
+        f"git mv {here} docs/x.md || true",
+        f"git mv {here} docs/x.md && echo x > {here}",
+        f"git mv {here} docs/x.md && python3 y.py {here}",
+    ):
+        assert outcomes(shell(command)) == [Outcome.BYPASSED], command
+    failed = {"type": "tool_result", "tool_use_id": "n", "is_error": True, "content": "Exit code 1"}
+    ended = tr_line("user", "s", root, WAY_AT, message={"role": "user", "content": [failed]})
+    move = shell(f"git mv {here} docs/x.md")
+    assert outcomes(move, ended) == [Outcome.BYPASSED]
+    assert outcomes(shell("touch y"), tr_turn("s", root, WAY_AT, "go"), move) == [Outcome.BYPASSED]
+    written = tr_call("s", root, WAY_AT, "n", "Write", root / "docs/x.md")
+    assert outcomes(written, tool="Write") == [Outcome.APPLIED]
+    assert outcomes(written) == [Outcome.BYPASSED]  # after an Edit the old file still stands
+    history = History(root, frozenset(), (), (), "", NAMESPACE)
+    for command, new in (
+        (f"git mv {here} docs", "docs/a.md"),
+        (f"git mv {here} docs/y/", "docs/y/a.md"),
+        (f"git mv {here} docs/a.txt", ""),
+        (f"mv {here} {here}.bak", ""),
+    ):
+        act = ToolCall(WAY_AT, "n", "Bash", {"command": command}, str(root))
+        assert ways.moves(history, act) == ([(here, new)] if new else []), command
+
+
 def _write_transcript(lines: Sequence[str]) -> Path:
     path = H.scratch_dir() / "direct.jsonl"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -639,7 +805,8 @@ def test_skill_after_red() -> None:
     """A red whose text says `load the skill know-check:notes`: a Skill call naming it, in full or bare,
     before the next write of the file is applied; a write first is missed, and a load after that write too; a
     Skill call after a write of another file and before the file's own is applied; a Skill call for another
-    skill is missed; a red whose text names no skill is no moment. The line is typed by hand."""
+    skill is missed; a red whose text names no skill is no moment. A command that only reads the file
+    before the skill is loaded is no act on it: applied. The line is typed by hand."""
     root = H.fresh_consumer().root
     notes = root / NOTES_DIR
     text = "RED: x\nknow-check: load the skill know-check:notes before you fix this — it teaches the rule"
@@ -663,6 +830,11 @@ def test_skill_after_red() -> None:
         ),
         "s18e": case("s18e", skill("s18e", root, "k", "Skill", skill="know-check:other")),
         "s18f": case("s18f", said="RED: x"),
+        "s18h": case(
+            "s18h",
+            tr_tool("s18h", root, "c", "Bash", command="cat docs/notes/a.md"),
+            skill("s18h", root, "k", "Skill", skill="know-check:notes"),
+        ),
         "s18g": case(
             "s18g",
             tr_call("s18g", root, WAY_AT, "w", "Write", notes / "a.md"),
@@ -670,7 +842,7 @@ def test_skill_after_red() -> None:
         ),
     }
     found = effect_lines(root, sessions, no_plugins())
-    assert "  W7 (pattern): 6 moment(s): 3 applied, 0 bypassed, 3 missed — B5 3" in found, found
+    assert "  W7 (pattern): 7 moment(s): 4 applied, 0 bypassed, 3 missed — B5 3" in found, found
 
 
 @item(19, "W8: a skill loaded earlier in the session makes the act applied, none makes it missed by B5")

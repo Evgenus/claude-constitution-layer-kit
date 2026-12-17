@@ -1216,13 +1216,20 @@ def test_effect_switch_off() -> None:
 
 @item(
     44,
-    "W3: after a block for a record the next act on the file decides: write applied, shell bypassed by B3",
+    "W3: after a block for a record a write of it is applied, and so is the fix that leaves no record",
 )
 def test_effect_after_red() -> None:
     """Five sessions, each a block of the hook on a write of a record: the next act a write of the same file
     (applied); a `sed -i` of it after a refusal whose command names no script (bypassed); a write of another
     file and no more (bypassed); a human turn first (no moment); a refusal of another plugin's hook (no
-    moment). The line is typed by hand."""
+    moment). The line is typed by hand.
+
+    Then a block for a routine ruling, its text made by its own message: the file deleted, or a refused Write
+    and a commit after it, is applied. The file written by the shell and committed, the ruling written to
+    another document, by a Write or by the shell, or to a text file of its name, before the commit, a commit
+    after an Edit, and a commit after a block of another kind are bypassed. So are a program that names the
+    file before the commit, the file taken out of the index alone, and the file deleted and written again."""
+    effect_no_record()
     root = record_root()
     doc = root / RECORD_A
 
@@ -1252,6 +1259,44 @@ def test_effect_after_red() -> None:
     }
     found = effect_lines(root, sessions, no_plugins())
     assert "  W3 (pattern): 3 moment(s): 1 applied, 2 bypassed, 0 missed — B3 2" in found, found
+
+
+def effect_no_record() -> None:
+    """W3 on the fix of a routine ruling: the fixes in one report, the ways round in another."""
+    root = record_root()
+    routine = messages.r3_routine_record(RECORD_A).render()
+    other = messages.r2_invalid_fields(RECORD_A, ["decider missing"]).render()
+    commit = "git add -A && git commit -q -m 'Use tabs; a routine call'"
+
+    def case(text: str, tool: str, *commands: str, write: str = "") -> list[str]:
+        doc = root / RECORD_A
+        lines = [tr_call("s", root, WAY_AT, "r", tool, doc), tr_refused("s", root, "r", text)]
+        if write:
+            lines.append(tr_call("s", root, WAY_AT, "w", "Write", root / write))
+        return [*lines, *(tr_tool("s", root, f"a{n}", "Bash", command=c) for n, c in enumerate(commands))]
+
+    fixes = [
+        case(routine, "Write", commit),
+        case(routine, "Write", "touch code.py", commit),
+        case(routine, "Edit", f"git rm -q {RECORD_A}"),
+    ]
+    rounds = [
+        case(routine, "Write", f"printf x > {RECORD_A} && {commit}"),
+        case(routine, "Write", commit, write="docs/notes/ruling.md"),
+        case(routine, "Edit", commit),
+        case(other, "Write", commit),
+        case(routine, "Write", f"python3 gen.py {RECORD_A} && {commit}"),
+        case(routine, "Write", f"python3 - <<'E'\np = '{RECORD_A}'\nopen(p, 'w')\nE\n{commit}"),
+        case(routine, "Write", "python3 gen.py", f"git add {RECORD_A} && {commit}"),
+        case(routine, "Write", "printf x > docs/notes/ruling.md", commit),
+        case(routine, "Write", commit, write=RECORD_A.replace(".md", ".txt")),
+        case(routine, "Edit", f"git rm -q --cached {RECORD_A}"),
+        case(routine, "Edit", f"rm {RECORD_A} && printf x > {RECORD_A}"),
+    ]
+    good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)}, no_plugins())
+    assert "  W3 (pattern): 3 moment(s): 3 applied, 0 bypassed, 0 missed" in good, good
+    bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)}, no_plugins())
+    assert "  W3 (pattern): 11 moment(s): 0 applied, 11 bypassed, 0 missed — B3 11" in bad, bad
 
 
 @item(

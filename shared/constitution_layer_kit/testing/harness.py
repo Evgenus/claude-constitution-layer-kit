@@ -333,12 +333,14 @@ class Harness:
         it for the gate; `shared=False` leaves
         it out, for the items that prove the gate without it. The gate asks git with no clock
         (`UNCLOCKED_GIT`, last on PYTHONPATH) unless a `sitecustomize` the test puts before it sets the
-        clocks. A test that starts an entry point itself, outside `run_gate`, takes this environment."""
+        clocks. Each entry the caller gives is made absolute. A test that starts an entry point itself,
+        outside `run_gate`, takes this environment."""
         merged = dict(os.environ)
         merged.pop("CLAUDE_PLUGIN_DATA", None)
         merged.update(env or {})
+        given = merged.get("PYTHONPATH")
         folders = [
-            merged.get("PYTHONPATH"),
+            *([os.path.abspath(entry) for entry in given.split(os.pathsep)] if given else []),
             *(str(folder) for folder in self.packages),
             str(SHARED) if shared else None,
             str(self.unclocked),

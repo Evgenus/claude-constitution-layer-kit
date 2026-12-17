@@ -10,7 +10,7 @@ silently skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.6.2#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.7.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-task-close needs the Python package constitution-layer-kit`,
 `BROKEN: const-task-close needs constitution-layer-kit` or
@@ -110,9 +110,12 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    adds `echo "exit $?"` to the call: without it the rules do not allow the call. In a settings file, write
    each `"` inside a rule as `\"`, or Claude Code drops the whole file. After `--allowedTools`, put each rule
    in single quotes.
-   In a marketplace install the last folder of `<plugin root>` is the version, so a rule that names it stops
-   matching at every update. A rule with `*` in that folder's place goes on matching. It also allows any
-   script that a path with `..` reaches from there.
+   In the project's `.claude/settings.json`, the list `permissions.allow` counts only once a person has
+   trusted the folder. `claude -p` never asks for that trust, so on a fresh checkout use `--allowedTools`.
+   Both hold for the rules of step 4 too.
+   In a marketplace install the last folder of `<plugin root>` is the version, so the first rule stops
+   matching at every update. Write it anew then, with the new version. With `*` in that folder's place other
+   scripts can run too.
    Declare no impact where it is true, with one line per pair. The line is a trailer on a commit of
    the change, in the message's last paragraph. In that paragraph every line is `Key: value`, and one line without
    a colon can hide the whole paragraph from git. Or the line stands on its own line in the pull request's

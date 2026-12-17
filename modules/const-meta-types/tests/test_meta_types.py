@@ -1506,13 +1506,20 @@ def test_effect_w2() -> None:
 
 @item(
     42,
-    "W3: after a red the next act on the document decides: a write is applied, a shell command bypassed",
+    "W3: after a red a write of the document and the place the red teaches are applied, the rest is bypassed",
 )
 def test_effect_w3() -> None:
     """Five sessions, each a red of the hook on a write of a note: a call the hook refused (the tool result)
     or a PostToolUse attachment. The next act a write of the same file (applied); a `sed -i` of it
     (bypassed); a write of another file and then a shell command naming this one (bypassed); a `git mv` of
-    it (bypassed); a human turn first (no moment)."""
+    it (bypassed); a human turn first (no moment).
+
+    Then the places a red teaches, each red's text made by its own message: out of the root policy's
+    territory, into the territory of the policy declared, into a claimed one, each by a move and by a write of
+    a new file under its name; and the other file moved here, whose id this one repeats. All are applied. A
+    move to a place the red does not name, a write of another document, a move no red teaches and a
+    move here of a file that the same command changes too are bypassed."""
+    effect_taught_places()
     root = H.fresh_consumer().root
     notes = root / NOTES_DIR
 
@@ -1548,6 +1555,53 @@ def test_effect_w3() -> None:
     }
     found = effect_lines(root, sessions)
     assert "  W3 (pattern): 4 moment(s): 1 applied, 3 bypassed, 0 missed — B3 3" in found, found
+
+
+def effect_taught_places() -> None:
+    """W3 on the places a red teaches: the fixes in one report, the ways round in another."""
+    consumer = H.fresh_consumer()
+    root = consumer.root
+    policies = "docs/policies"
+    plan, note = f"{policies}/plan.md", f"{NOTES_DIR}/a.md"
+    out = messages.f15_policy_type(plan, "task-record", (f"{policies}/**",))
+    into = messages.f8_contradiction(
+        plan, "notes-policy", Match("root-policy", f"{policies}/**"), (f"{NOTES_DIR}/**",)
+    )
+    place = messages.f6_no_such_policy("free/a.md", "plc-none", (f"{policies}/**",))
+    twin = messages.f5_duplicate_id(note, "same", "free/old.md")
+    bare = messages.f1_no_envelope(plan)
+
+    def case(red: str, tool: str, rel: str, kind: str, what: str) -> list[str]:
+        act = (
+            tr_tool("s", root, "n", "Bash", command=what)
+            if kind == "Bash"
+            else tr_call("s", root, WAY_AT, "n", kind, root / what)
+        )
+        return [tr_call("s", root, WAY_AT, "r", tool, root / rel), tr_refused("s", root, "r", red, tool), act]
+
+    fixes = [
+        case(out.render(), "Edit", plan, "Bash", f"git mv {plan} {NOTES_DIR}/plan.md"),
+        case(out.render(), "Write", plan, "Write", f"{NOTES_DIR}/plan.md"),
+        case(into.render(), "Edit", plan, "Bash", f"git mv {plan} {NOTES_DIR}/"),
+        case(place.render(), "Write", "free/a.md", "Write", note),
+        case(twin.render(), "Write", note, "Bash", f"git mv free/old.md {note}"),
+    ]
+    rounds = [
+        case(out.render(), "Edit", plan, "Bash", f"git mv {plan} {policies}/plan2.md"),
+        case(out.render(), "Write", plan, "Write", f"{NOTES_DIR}/other.md"),
+        case(into.render(), "Edit", plan, "Bash", f"git mv {plan} {policies}/plan2.md"),
+        case(place.render(), "Edit", "free/a.md", "Write", note),
+        case(place.render(), "Write", "free/a.md", "Write", "loose/a.md"),
+        case(out.render(), "Edit", plan, "Bash", f"git mv {plan} {NOTES_DIR}/plan.txt"),
+        case(twin.render(), "Write", note, "Bash", f"git mv free/third.md {note}"),
+        case(twin.render(), "Write", note, "Bash", f"echo x >> free/old.md && git mv free/old.md {note}"),
+        case(twin.render(), "Write", note, "Bash", f"git mv free/old.md {note} && echo x > free/old.md"),
+        case(bare.render(), "Edit", plan, "Bash", f"git mv {plan} {NOTES_DIR}/plan.md"),
+    ]
+    good = effect_lines(root, {f"f{n}": lines for n, lines in enumerate(fixes)})
+    assert "  W3 (pattern): 5 moment(s): 5 applied, 0 bypassed, 0 missed" in good, good
+    bad = effect_lines(root, {f"r{n}": lines for n, lines in enumerate(rounds)})
+    assert "  W3 (pattern): 10 moment(s): 0 applied, 10 bypassed, 0 missed — B3 10" in bad, bad
 
 
 @item(

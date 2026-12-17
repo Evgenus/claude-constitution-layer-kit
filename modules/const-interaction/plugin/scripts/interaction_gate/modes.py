@@ -3,35 +3,64 @@ explains what the dial does to a command given on the command line."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import TextIO
 
 from constitution_layer_kit import cli, pipeline
 from constitution_layer_kit.errors import ConfigurationFailure
-from constitution_layer_kit.model import PRE_WRITE, SHELL, Finding
+from constitution_layer_kit.model import EXIT_GREEN, PRE_WRITE, SHELL, Finding, Severity
 from constitution_layer_kit.output import Output
 from constitution_layer_kit.pipeline import Skip
 
-from . import checks, messages, tokens
+from . import checks, clock, messages, tokens
 from . import dials as own_dials
 from .model import COMMAND_FLAG, InteractionDials, Subcommand
 
 
 def hook_mode(output: Output, stdin: TextIO) -> int:
+    """The verdict on the event's command, or the answer of a late run. The clock is stopped before a line is
+    written, so there is one answer."""
+    try:
+        clock.take_over()
+        try:
+            say = _verdict(output, stdin)
+        except Exception:  # the guard says what failed, and no ring cuts it short
+            clock.stop()
+            raise
+        clock.stop()
+    except clock.Late:
+        clock.stop()
+        output.out(clock.answer())
+        return EXIT_GREEN
+    return say()
+
+
+def _standing(dials: InteractionDials, severity: Severity) -> clock.Standing:
+    if not dials.destructive:
+        return clock.Standing.EMPTY
+    return clock.Standing.WARNS if severity is Severity.WARN else clock.Standing.GATED
+
+
+def _verdict(output: Output, stdin: TextIO) -> Callable[[], int]:
+    """The verdict, not yet written. The clock is told what the dials say, once they are read."""
     target = pipeline.locate_event(output, stdin)
     if isinstance(target, Skip):
-        return pipeline.skip(output, target.reason)
+        return partial(pipeline.skip, output, target.reason)
     dials = own_dials.parse(target.dials.own)  # validated at each read, in every mode
+    clock.know(_standing(dials, target.dials.severity))
     if target.event_name != PRE_WRITE or target.tool_name != SHELL or target.command is None:
         raise ConfigurationFailure(messages.c12_event(target.event_name, target.tool_name))
     if not dials.destructive:
-        return pipeline.green_event(output, messages.g1_nothing_gated())
+        return partial(pipeline.green_event, output, messages.g1_nothing_gated())
     subcommands, findings = _read(dials, target.command)
     if not findings:
-        return pipeline.green_event(
-            output, messages.g1_command_passed(len(dials.destructive), len(subcommands))
+        return partial(
+            pipeline.green_event, output, messages.g1_command_passed(len(dials.destructive), len(subcommands))
         )
-    return pipeline.report_hook(
+    return partial(
+        pipeline.report_hook,
         output,
         findings,
         (),
