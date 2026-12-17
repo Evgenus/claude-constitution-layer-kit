@@ -72,12 +72,12 @@ class Matcher:
                 "--stdin",
             ],
             cwd=self.tree,
-            stdin=("\0".join(paths) + "\0").encode("utf-8"),
+            stdin=("\0".join(paths) + "\0").encode("utf-8", "surrogateescape"),
             scratch=True,
         )
         if result.returncode not in (0, 1):
             raise ConfigurationFailure(messages.c12_check_ignore(first_line(result.stderr)))
-        fields = result.stdout.decode("utf-8", "replace").split("\0")
+        fields = result.stdout.decode("utf-8", "surrogateescape").split("\0")
         found: dict[str, str] = {}
         for i in range(0, len(fields) - 3, 4):
             source, _line, pattern, path = fields[i : i + 4]

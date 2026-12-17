@@ -11,6 +11,7 @@ holding any other document: no text here cites one.
 
 from __future__ import annotations
 
+import os
 import shlex
 from collections.abc import Sequence
 
@@ -450,6 +451,26 @@ def c12_unreadable(rel: str, reason: str = "") -> Broken:
         SharedKey.C12,
         f"{escaped(rel)} is listed by git but cannot be read",
         "read the file to see the system's own reason, then repair what it names and run it again",
+    )
+
+
+def is_utf8(name: str) -> bool:
+    """Whether a name git gave is valid UTF-8: Python keeps each byte of it that is not as a surrogate."""
+    return not any("\udc80" <= character <= "\udcff" for character in name)
+
+
+def c12_name_not_utf8(rel: str) -> Broken:
+    """A Markdown file on the disk whose name is not valid UTF-8. The line names the first part of the path
+    that is not, the file or a folder above it, in the form bash and zsh read back byte for byte."""
+    parts = rel.split("/")
+    first = next(i for i, part in enumerate(parts) if not is_utf8(part))
+    raw = os.fsencode("/".join(parts[: first + 1]))
+    name = "".join(chr(b) if 32 <= b < 127 and b not in b"\\'" else f"\\{b:03o}" for b in raw)
+    return Broken(
+        SharedKey.C12,
+        f"the name $'{name}' is not valid UTF-8, and the checks handle names as UTF-8 text",
+        "rename it, in bash or zsh from the top of the repository:"
+        f" mv -i -- $'{name}' <the same path in UTF-8>; then repair the links to it, and run it again",
     )
 
 

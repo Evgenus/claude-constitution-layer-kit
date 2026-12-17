@@ -163,7 +163,12 @@ class Output:
                 pass  # deliberate: see the module docstring
             else:
                 target = logging.handlers.RotatingFileHandler(
-                    self.log_file, maxBytes=ROTATE_AT, backupCount=1, encoding="utf-8", delay=True
+                    self.log_file,
+                    maxBytes=ROTATE_AT,
+                    backupCount=1,
+                    encoding="utf-8",
+                    delay=True,
+                    errors="backslashreplace",  # a name that is not UTF-8 must not cost the record
                 )
                 target.setFormatter(_JsonLine())
                 self._held.setTarget(target)

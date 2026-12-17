@@ -63,8 +63,8 @@ def scan_mode(output: Output, start: Path) -> int:
 def _reach_a_file(matcher: Matcher, patterns: Sequence[str], root: Path) -> bool:
     """Whether the patterns match a file git lists, tracked or untracked and not ignored, Markdown or not. A
     submodule is listed as its folder alone, and a deleted file until the deletion is staged: neither is a
-    file. A name that is no UTF-8 is matched with its other bytes replaced, since the matcher takes text, and
-    asked for on the disk by its own bytes. Two such names may read alike, so every one is asked for."""
+    file. A name that is no UTF-8 is matched with its other bytes replaced, and asked for on
+    the disk by its own bytes. Two such names may read alike, so every one is asked for."""
     result = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root)
     if result.returncode != 0:
         raise ConfigurationFailure(shared.c12_ls_files(str(root), first_line(result.stderr)))
