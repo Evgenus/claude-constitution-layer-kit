@@ -39,7 +39,7 @@ The session recommended A. One rename ends the fault, and the others put more co
 
 ## Choice
 
-The decider picked A in chat on 2026-12-17, with the words "Stop and name it". The session had told them what R3 and R5 say. It had also told them that a file which must keep such a name has no way out.
+The decider picked A in chat on 2026-12-17, with the words "Stop and name it". The session had told them what R3 says, and that the effect reports go on beside such a file and do not name it. It had also told them that a file which must keep such a name has no way out.
 
 ## Ruling
 
