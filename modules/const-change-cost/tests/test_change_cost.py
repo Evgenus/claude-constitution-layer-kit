@@ -2769,6 +2769,7 @@ SHOWN_NAMES = {
     "file:///home/made-up/five.gguf": "five.gguf",
     "C:\\made-up\\client\\six.gguf": "six.gguf",
     "/srv/client/seven//": "seven",
+    "C:\\made-up\\client\\ten\\": "ten",
     "openrouter/made-up/eight": "eight",
     "nine:7b": "nine:7b",
     "/": "/",
