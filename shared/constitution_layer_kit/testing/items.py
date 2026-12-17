@@ -5378,9 +5378,9 @@ os.stat = _answered
 @item(207, "C12.17: a Markdown file whose name is not valid UTF-8 is named, with the way to rename it")
 def test_name_not_utf8(subject: Subject) -> None:
     """A Markdown file on the disk whose name is not valid UTF-8 is a configuration failure. It names the
-    first part of the path that is not, in the form a shell reads back, and the rename. The same name in git's
-    index alone, as after a rename not yet staged, is left out as a deleted file is. The matcher and the log
-    take such a name, so a gate that reads no Markdown listing still judges a change that holds one."""
+    path up to and with its first such part, in the form a shell reads back, and the rename. The same name in
+    git's index alone, as after a rename not yet staged, is left out as a deleted file is. The matcher and the
+    log take such a name, so a gate that reads no Markdown listing still judges a change that holds one."""
     it = shared(subject, "name_not_utf8")
     shim = it.h.scratch_dir()
     (shim / "sitecustomize.py").write_text(ODD_NAME_ON_DISK, encoding="utf-8")

@@ -137,7 +137,7 @@ A draft need not change its version across changes (decision [dec-0053-drafts-ke
 for m in ~/dev/claude-constitution-layer-kit/modules/const-*; do claude plugin uninstall "$(basename "$m")@claude-constitution-layer-kit" --scope project && claude plugin install "$(basename "$m")@claude-constitution-layer-kit" --scope project; done
 ```
 
-The shared package updates apart from the plugins. A plugin that needs a later release than the one installed stops its gates with a line. The line names the release and the plugin's own `INSTALL.md`. Run the command of [prerequisite 3](#s1) at that tag.
+The shared package updates apart from the plugins. A plugin that needs a later release than the one installed stops its gates with a line. The line names the release and the plugin's own `INSTALL.md`. So when the plugins are updated first, those gates check nothing until the release is installed, and in a session they block nothing. Run the command of [prerequisite 3](#s1) at that tag.
 
 <a id="s5"></a>
 ## Uninstall

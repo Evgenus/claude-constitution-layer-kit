@@ -460,8 +460,9 @@ def is_utf8(name: str) -> bool:
 
 
 def c12_name_not_utf8(rel: str) -> Broken:
-    """A Markdown file on the disk whose name is not valid UTF-8. The line names the first part of the path
-    that is not, the file or a folder above it, in the form bash and zsh read back byte for byte."""
+    """A Markdown file on the disk whose name is not valid UTF-8. The line names the path up to and
+    with its first such part, the file or a folder above it, in the form bash and zsh read back byte for
+    byte."""
     parts = rel.split("/")
     first = next(i for i, part in enumerate(parts) if not is_utf8(part))
     raw = os.fsencode("/".join(parts[: first + 1]))

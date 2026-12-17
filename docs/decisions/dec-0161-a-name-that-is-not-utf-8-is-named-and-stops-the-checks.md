@@ -43,7 +43,7 @@ The decider picked A in chat on 2026-12-17, with the words "Stop and name it". T
 
 ## Ruling
 
-<a id="r1"></a>**R1.** A listed Markdown file can stand on the disk under a name that is not valid UTF-8. It stops each check that lists the Markdown files of the tree. The check ends with the shared message `C12.17`, exit 1. The message names the first part of the path that is not valid UTF-8, and gives the command that renames it.
+<a id="r1"></a>**R1.** A listed Markdown file can stand on the disk under a name that is not valid UTF-8. It stops each check that lists the Markdown files of the tree. The check ends with the shared message `C12.17`, exit 1. The message names the path up to and with its first part that is not valid UTF-8, and gives the command that renames it.
 
 <a id="r2"></a>**R2.** The shared matcher and the output log keep the bytes of such a name. So a check that lists no Markdown still judges a change that holds one.
 
@@ -51,7 +51,7 @@ The decider picked A in chat on 2026-12-17, with the words "Stop and name it". T
 
 <a id="r4"></a>**R4.** The scan of module [`const-doc-budgets`](../requirements.md#const-doc-budgets) stops so even where the project sets no ceiling. Before, that scan was green beside such a file.
 
-<a id="r5"></a>**R5.** The effect reports of modules [`const-locations`](../requirements.md#const-locations) and [`const-meta-types`](../requirements.md#const-meta-types) count 0 moments for a document written beside such a file, and do not name it. Before, both reports stopped and said so.
+<a id="r5"></a>**R5.** The effect reports of modules [`const-locations`](../requirements.md#const-locations) and [`const-meta-types`](../requirements.md#const-meta-types) go on beside such a file, and do not name it. The first counts no moment of its rules [W1 and W2](../../modules/const-locations/MODULE.md#t13) for a `Write` of a new document. The second counts no moment of its rules [W1 and W5](../../modules/const-meta-types/MODULE.md#t13). Its rule W3 can misjudge a document that was moved, or written in another place, after a red. Before, both reports stopped and said so.
 
 <a id="r6"></a>**R6.** The change raises `__version__` of the shared package to `2.8.0`, and the release every module requires with it. Each module takes its next version. Rules 7 and 11 of [plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11) ask for both, since the message is new on a shared page.
 
@@ -64,7 +64,7 @@ The commits of this record's branch apply every item, so the record is born `ina
 ## Carry list
 
 1. R1 — [the shared messages](../../shared/MESSAGES.md#g3), row C12.17; [the shared limits](../../shared/GATE.md#g4), limit 7; [the shared listing](../../shared/constitution_layer_kit/repository.py), `list_markdown`.
-2. R2 — [the shared items](../../shared/ITEMS.md#g5), row S207; [the matcher](../../shared/constitution_layer_kit/territory.py), `Matcher.match`; [the output](../../shared/constitution_layer_kit/output.py), where the log is opened.
+2. R2 — [the shared messages](../../shared/MESSAGES.md#g3), row C12.17; [the shared items](../../shared/ITEMS.md#g5), row S207; [the matcher](../../shared/constitution_layer_kit/territory.py), `Matcher.match`; [the output](../../shared/constitution_layer_kit/output.py), where the log is opened.
 3. R3 — [the shared messages](../../shared/MESSAGES.md#g3), row C12.17; [the shared limits](../../shared/GATE.md#g4), limit 2.
 4. R4 — [the limits of doc-budgets](../../modules/const-doc-budgets/MODULE.md#t9), limit 8.
 5. R5 — [the effect of locations](../../modules/const-locations/MODULE.md#t13) and [the effect of meta-types](../../modules/const-meta-types/MODULE.md#t13), the paragraph after the table.

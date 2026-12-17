@@ -106,8 +106,8 @@ the change on its branch. Say in the reply what is missing, and name the record'
 Where the base branch has a merge queue, GitHub ignores the merge message given and writes its own. So name
 the yes in the pull request's description before the queue takes it. If only the answer of `gh pr merge`
 tells you of the queue, add it then, though it can be too late for the commit. The commit holds the
-description only where the repository's default merge message is set to include it. Tell the person so, and
-that the yes may stand in the pull request alone.
+description only where the repository's default merge message is set to include it. Tell the person so:
+the landed commit may lack the yes, which is a gap.
 
 In a project's CI on a pull
 request, the same check can run with `--since` given the base from the event. It can also take the
