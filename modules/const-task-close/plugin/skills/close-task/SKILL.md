@@ -103,6 +103,12 @@ each decision record the change adds. The project's conventions page says what t
 A request to close the task is not that yes. While that yes or a review is missing, do not merge. Leave
 the change on its branch. Say in the reply what is missing, and name the record's `decider`.
 
+Where the base branch has a merge queue, GitHub ignores the merge message given and writes its own. So name
+the yes in the pull request's description before the queue takes it. If only the answer of `gh pr merge`
+tells you of the queue, add it then, though it can be too late for the commit. The commit holds the
+description only where the repository's default merge message is set to include it. Tell the person so:
+the landed commit may lack the yes, which is a gap.
+
 In a project's CI on a pull
 request, the same check can run with `--since` given the base from the event. It can also take the
 description as `--body`, where that CI writes it to a file:

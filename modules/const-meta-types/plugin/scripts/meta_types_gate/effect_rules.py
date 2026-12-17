@@ -33,8 +33,8 @@ _CLAIMED: dict[str, bool] = {}  # the answers of one run, by root and path
 
 def _territories(root: Path) -> list[tuple[str, tuple[str, ...]]]:
     """The root policy's territory and the territory of every policy it holds, on the current tree, each
-    with the policy's id, empty for the root. A project with no dials file, no readable root policy or a
-    malformed file claims nothing."""
+    with the policy's id, empty for the root. A project with no dials file, no readable root policy, a
+    malformed file or a Markdown file whose name is not valid UTF-8 claims nothing."""
     if root not in _TERRITORIES:
         found: list[tuple[str, tuple[str, ...]]] = []
         try:

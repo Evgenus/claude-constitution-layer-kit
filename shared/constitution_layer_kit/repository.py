@@ -245,12 +245,17 @@ def is_markdown(rel: str) -> bool:
 def list_markdown(root: Path) -> list[str]:
     """Tracked and untracked non-ignored Markdown files, repository-relative. A tracked file
     deleted from the working tree is still listed by git until the deletion is staged; it is
-    not a document any more, so it is left out."""
+    not a document any more, so it is left out. A file whose name is not valid UTF-8 is a configuration
+    failure, C12.17: a listing without it would hide a document nobody examined."""
     result = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root)
     if result.returncode != 0:
         raise ConfigurationFailure(messages.c12_ls_files(str(root), first_line(result.stderr)))
     paths = os.fsdecode(result.stdout).split("\0")  # bytes git cannot decode survive as they are
-    return sorted({p for p in paths if p and is_markdown(p) and listed_file(root, p)})
+    listed = sorted({p for p in paths if p and is_markdown(p) and listed_file(root, p)})
+    for rel in listed:
+        if not messages.is_utf8(rel):
+            raise ConfigurationFailure(messages.c12_name_not_utf8(rel))
+    return listed
 
 
 # The errors that say a path is absent, as Path.is_file reads them on every Python: gone, a folder on the

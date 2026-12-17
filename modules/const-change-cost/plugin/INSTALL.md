@@ -13,7 +13,7 @@ network once: it downloads the pinned ccusage from the npm registry into the plu
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.7.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.8.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-change-cost needs the Python package constitution-layer-kit`,
 `BROKEN: const-change-cost needs constitution-layer-kit` or
@@ -77,6 +77,7 @@ This module has no dials of its own, and step 6 says what its effect report read
    paragraph of a merge commit's message. Every other trailer of that message joins the same paragraph.
    `--pr` writes a block into the pull request's description
    through `gh`, and prints it where `gh` finds no pull request. Its reasons name no session and no path.
+   A model's name can be a path, so the trailers, the block and the notes show only its last part.
    `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
    The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
    publishes every count and cost. Every cost is the list price of ccusage's table at the pinned version, not what anyone paid.

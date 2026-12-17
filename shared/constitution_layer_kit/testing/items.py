@@ -26,9 +26,10 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stdout
 from dataclasses import dataclass, replace
 from functools import partial
+from io import StringIO
 from pathlib import Path
 from typing import Protocol
 
@@ -50,8 +51,9 @@ from constitution_layer_kit.model import (
     Mode,
     SharedKey,
 )
-from constitution_layer_kit.output import ROTATE_AT, log_name
+from constitution_layer_kit.output import ROTATE_AT, Output, log_name
 from constitution_layer_kit.repository import list_markdown
+from constitution_layer_kit.territory import Matcher
 
 from .acceptance import broken_first_line, expect, failure_of, item
 from .consumer import CONSTITUTION_FILE, CONSTITUTION_PREFIX, ROOT_POLICY, own_prefix
@@ -1764,6 +1766,7 @@ about_events = {
     "document_unreadable",
     "file_named_md",
     "scratch_repository_under_git_dir",
+    "name_not_utf8",
 }
 # A gate wired to Stop examines a repository, never a written file: these items are a tool gate's.
 about_files = {
@@ -1786,6 +1789,7 @@ about_listing = {
     "check_ignore_fails",
     "document_unreadable",
     "scratch_repository_under_git_dir",
+    "name_not_utf8",
 }
 # A gate without a hook mode never reads hook input, a written file or the warn channel, and
 # takes a file out of its territory with a count, not a skip: these items are a hook gate's.
@@ -5350,3 +5354,72 @@ def test_effect_escape_clone_under_git_dir(subject: Subject) -> None:
     assert (hooked.code, hooked.stdout, hooked.stderr) == (plain.code, plain.stdout, plain.stderr), (
         f"the report under GIT_DIR differs from the plain one: {hooked}\n{plain}"
     )
+
+
+# Loaded at the start of a gate's process, first on PYTHONPATH: asked for a name that holds the byte E9, the
+# system answers for a file that is there. So a disk that refuses the name, as macOS does, answers as one that
+# holds it.
+ODD_NAME_ON_DISK = """\
+import os
+
+_stat = os.stat
+
+
+def _answered(path, *args, **kwargs):
+    if isinstance(path, (str, os.PathLike)) and "\\udce9" in os.fspath(path):
+        path = __file__
+    return _stat(path, *args, **kwargs)
+
+
+os.stat = _answered
+"""
+
+
+@item(207, "C12.17: a Markdown file whose name is not valid UTF-8 is named, with the way to rename it")
+def test_name_not_utf8(subject: Subject) -> None:
+    """A Markdown file on the disk whose name is not valid UTF-8 is a configuration failure. It names the
+    path up to and with its first such part, in the form a shell reads back, and the rename. The same name in
+    git's index alone, as after a rename not yet staged, is left out as a deleted file is. The matcher and the
+    log take such a name, so a gate that reads no Markdown listing still judges a change that holds one."""
+    it = shared(subject, "name_not_utf8")
+    shim = it.h.scratch_dir()
+    (shim / "sitecustomize.py").write_text(ODD_NAME_ON_DISK, encoding="utf-8")
+    env = {"PYTHONPATH": str(shim)}
+    for entry, named in (
+        (b"other/caf\xe9.md", "other/caf\\351.md"),
+        (b"other/it's \\ d\xe9/a.md", "other/it\\047s \\134 d\\351"),
+    ):
+        _, root = it.s.gate_on(it.s.valid)
+        blob = subprocess.run(
+            ["git", "hash-object", "-w", "--stdin"],
+            cwd=root,
+            input=b"# Odd\n",
+            capture_output=True,
+            check=True,
+        ).stdout.strip()
+        subprocess.run(
+            ["git", "update-index", "-z", "--index-info"],
+            cwd=root,
+            input=b"100644 " + blob + b"\t" + entry + b"\0",
+            capture_output=True,
+            check=True,
+        )
+        line = (
+            f"BROKEN: the name $'{named}' is not valid UTF-8, and the checks handle names as UTF-8 text —"
+            f" fix: rename it, in bash or zsh from the top of the repository: mv -i -- $'{named}' <the"
+            " same path in UTF-8>; then repair the links to it, and run it again"
+        )
+        it.broken_as_typed(it.h.run_gate("", args=["--scan", str(root)], env=env), line, named)
+        gone = it.h.run_gate("", args=["--scan", str(root)])
+        assert "is not valid UTF-8" not in gone.stdout + gone.stderr, f"{named}, gone from the disk: {gone}"
+    odd = "docs/caf\udce9.txt"
+    with Matcher() as matcher:
+        assert matcher.match(["docs/**"], [odd, "src/a.txt"]) == {odd: "docs/**"}
+    with redirect_stdout(StringIO()):
+        output = Output(Mode.SCAN)
+        output.use_log_dir(it.h.scratch_dir())
+        output.out(odd)
+        output.flush()
+    assert output.log_file is not None
+    records = [json.loads(line) for line in output.log_file.read_text(encoding="utf-8").splitlines()]
+    assert [r["text"] for r in records] == [odd], str(records)

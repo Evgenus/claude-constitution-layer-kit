@@ -54,6 +54,13 @@ yours, so commit your own work all the same. Whether a commit is coherent, and w
 `git stash` for the working tree. Name the commit you are going back to; the chat's rewind is not a
 rollback and is never relied on as one.
 
+The checkout, and a revert, also replace a file that git ignores now and the older commit holds. Git has no
+copy of what stands there now, and `git status` does not list it. So before a checkout, run
+`git diff --name-only --no-renames --diff-filter=D <commit> -- <path>`. Before a revert, run it with
+`<commit>^` and no path. The names start at the repository's top folder. A name in double quotes holds
+codes, such as `\303\251` for an accented letter. Decode it before you look for the file. Copy each named
+file that is still on disk to a place outside the repository.
+
 ## Scratch work
 
 A scratch directory git ignores is invisible to the hook and is where trial files belong until the
