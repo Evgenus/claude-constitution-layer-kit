@@ -148,9 +148,9 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    or it stopped midway, and the last line says which.
    A session that cannot ask is refused the mover as well, and this note gives no rule for it. A rule for the
    mover lets the session move any file git tracks. With it, the session can take away the project's
-   permission file, or put another in its place, hooks included. It can also put a script among git's own
-   hooks. The same session can then run by them. An `Edit` deny rule does not stop the mover. Leave such a
-   rule out where that is too much, and let a person make the move.
+   permission file, or put another in its place, hooks included. It can also put a script into a folder
+   of the project that git's `core.hooksPath` names. The same session can then run by them. An `Edit` deny
+   rule does not stop the mover. Leave such a rule out where that is too much, and let a person make the move.
 7. Output log: everything the gate and the mover print is also appended to `const-referencing.jsonl`,
    one JSON line per print. The fields of a line are ts, module, gate, mode, session, path, transcript, stream and text. The log is kept because
    blocked writes and reports after a write leave no trace in git. By default it lives
