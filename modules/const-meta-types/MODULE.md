@@ -49,6 +49,7 @@ A session opens a research note, a stale structure description, or a half-migrat
 13. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the note N4: a policy's territory matches none of the files scanned.
 14. [dec-0156-allow-rules-in-five-install-notes](../../docs/decisions/dec-0156-allow-rules-in-five-install-notes.md) — the allow rules of the scan for a session that cannot ask. The install note gives them.
 15. [dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts](../../docs/decisions/dec-0157-after-a-block-a-read-is-no-act-and-a-taught-fix-counts.md) — the taught fix in row W3 of [§13](#t13). It is the place the red names, or the other file moved here, and never a change of a dial.
+16. [dec-0161-a-name-that-is-not-utf-8-is-named-and-stops-the-checks](../../docs/decisions/dec-0161-a-name-that-is-not-utf-8-is-named-and-stops-the-checks.md) — what hides a moment of W1 and W5 in [§13](#t13).
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -268,4 +269,4 @@ What the module counts of its own effect in a project that installs it, [aspect 
 | W5 | Load `choose-meta-type` before writing a governed document. | Each Write of a Markdown file in claimed territory. | `pattern` | B5 |
 | W6 | The main branch holds no document in claimed territory that the guard's scan finds red. | Each first-parent commit of the main branch in the window, the scan run on a throwaway clone of it. | `pattern` | B4 |
 
-Limits of the pattern: W2 shares a limit of `switch_off`, for the commit that writes a namespace again at `warn` after it was emptied or removed. Limit 18 of [kit-shared-gate-code §4](../../shared/GATE.md#g4) states it.
+Limits of the pattern: W2 shares a limit of `switch_off`, for the commit that writes a namespace again at `warn` after it was emptied or removed. Limit 18 of [kit-shared-gate-code §4](../../shared/GATE.md#g4) states it. A Markdown file on the disk can have a name that is not valid UTF-8. Until it is renamed, a written document counts no moment of W1 or W5. The report does not say why. Backstop: the scan stops with the shared [C12.17](../../shared/MESSAGES.md#g3), which names the file.

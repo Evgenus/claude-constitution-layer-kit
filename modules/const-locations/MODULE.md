@@ -52,6 +52,7 @@ Aspect A2 rows homed elsewhere: [A2.1](../../docs/requirements.md#a2-1) and [A2.
 16. [dec-0145-dead-patterns-and-long-notes-are-said](../../docs/decisions/dec-0145-dead-patterns-and-long-notes-are-said.md) — the refusal C5.e. It stops a kind with no entry of its own.
 17. [dec-0146-hook-commands-judged-and-html-links-read](../../docs/decisions/dec-0146-hook-commands-judged-and-html-links-read.md) — the words of L5.6, the refusal of a territory with no wildcard.
 18. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — the created document's `status`. The command writes `active`, or what `--status` says. The session asks for another one only where the conventions page, or the kind's policy or procedure, says so. A `--type` equal to the template's is taken.
+19. [dec-0161-a-name-that-is-not-utf-8-is-named-and-stops-the-checks](../../docs/decisions/dec-0161-a-name-that-is-not-utf-8-is-named-and-stops-the-checks.md) — what hides a moment of W1 and W2 in [§13](#t13).
 
 <a id="t5"></a>
 ## 5. Invariant
@@ -310,3 +311,5 @@ This is what the module counts of its own effect in a project that installs it, 
 | W1 | A governed document is born through the create command, never by writing the file by hand. | A shell command that runs `new-document.sh` and writes, which is applied. And a `Write` that creates a Markdown file in the territory of a policy whose home the command derives, which is missed. The file is one the session had not read, written or edited before. | `pattern` | B6 |
 | W2 | Load `new-document` before a new document is created. | The same moments as W1. | `pattern` | B5 |
 | W3 | The plugin stays enabled, so that its command, skills and grant are there. | The module in the plugin list of this project. | `pattern` | B2 |
+
+Limit of the pattern: a Markdown file on the disk can have a name that is not valid UTF-8. Until it is renamed, a `Write` of a new document counts no moment of W1 or W2. The report does not say why. Backstop: the create command stops with the shared [C12.17](../../shared/MESSAGES.md#g3), which names the file.
