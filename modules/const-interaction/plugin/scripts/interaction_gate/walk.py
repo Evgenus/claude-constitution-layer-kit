@@ -346,7 +346,7 @@ def _unredirected(units: list[_Unit]) -> list[_Unit]:
         size = _operator(units, i)
         if not size:
             out.append(units[i])
-            digits = digits and units[i].text.isdecimal()
+            digits = digits and (units[i].text == "\\\n" or units[i].text.isdecimal())
             if units[i].text in BLANKS:
                 word_start, digits = len(out), True
             i += 1
