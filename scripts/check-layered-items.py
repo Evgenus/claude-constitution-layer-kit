@@ -15,7 +15,7 @@ The fixture is kit tooling, not a module: it stands under `scripts/`, in no mark
 coverage pair and no install guide. The check copies it into a throwaway folder, the link of its `tests/` to
 the shared package recreated to reach this tree's `shared/constitution_layer_kit`, and runs pytest there on
 `tests/`, with `-W error` as a module's fixtures run, and with `-n <value>` when CONSTITUTION_KIT_JOBS names
-one.
+one, save the self-test's proofs of a red, which stop at the first failed item and take no workers.
 
 Modes:  no arguments   run the fixture's tests against this tree's shared package; GREEN with the number of
                        items run and skipped (an item the fixture's Subject leaves out is skipped, its reason
@@ -34,6 +34,7 @@ import argparse
 import contextlib
 import importlib.util
 import io
+import itertools
 import os
 import re
 import shutil
@@ -43,6 +44,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from unittest import mock
 
 KIT = Path(__file__).resolve().parent.parent
 FIXTURE = Path("scripts", "layered-fixture")
@@ -169,8 +171,9 @@ def last_words(done: subprocess.CompletedProcess[str]) -> str:
 
 def examine(source: Path, package: Path, have: Have = installed, stop_early: bool = False) -> Verdict:
     """The fixture's tests against `package`, in a throwaway copy of the fixture. `stop_early` ends the run at
-    the first failed item, for a proof that only needs to see one."""
-    jobs = os.environ.get(JOBS_ENV, "").strip()
+    the first failed item, for a proof that only needs to see one. Such a run takes no workers. With them
+    pytest-xdist ends it with exit 2, an interrupted run, and more than one item can have failed."""
+    jobs = "" if stop_early else os.environ.get(JOBS_ENV, "").strip()
     needed = {"pytest": "pytest", "yaml": "PyYAML", **({"xdist": "pytest-xdist"} if jobs else {})}
     missing = [name for module, name in needed.items() if not have(module)]
     if missing:
@@ -303,8 +306,12 @@ def self_test() -> int:
             code == EXIT_GREEN and bool(green.fullmatch(said.strip())),
         )
     )
-    for name, (file, old, new) in MUTATIONS.items():
-        with tempfile.TemporaryDirectory(prefix="layered-items-self-") as scratch:
+    # Each proof runs with the variable empty and with 2, so that CI, which never sets it, holds both.
+    for (name, (file, old, new)), jobs in itertools.product(MUTATIONS.items(), ("", "2")):
+        with (
+            tempfile.TemporaryDirectory(prefix="layered-items-self-") as scratch,
+            mock.patch.dict(os.environ, {JOBS_ENV: jobs}),
+        ):
             code, said = run_captured(source, mutated(Path(scratch), file, old, new), stop_early=True)
         lines = said.splitlines()
         red = [line for line in lines if line.startswith(f"RED: {WHAT} — 1 failed, ")]
@@ -318,7 +325,8 @@ def self_test() -> int:
                 f"  fix: {FIX}",
             ]
         )
-        cases.append((f"{name}: red, pytest's own output first, the fix last", ok and "FAILED" in said))
+        case = f"{name}, {JOBS_ENV}={jobs}: red, pytest's own output first, the fix last"
+        cases.append((case, ok and "FAILED" in said))
     with tempfile.TemporaryDirectory(prefix="layered-items-self-") as scratch:
         cases += broken_cases(source, package, Path(scratch))
     for name, ok in cases:
