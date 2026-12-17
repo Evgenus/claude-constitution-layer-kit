@@ -1084,11 +1084,11 @@ def test_t41() -> None:
 @item(42, "Y14 over what git lists: an ignored, a deleted or a submodule's guide is red; the order")
 def test_t42(monkeypatch: pytest.MonkeyPatch) -> None:
     """A guide git ignores is red, and so is one git still lists whose file is gone. A guide in a submodule
-    is red by each way to name it, and a Markdown file of the tree that links to it is green. A file whose
-    name is no UTF-8 stops nothing. Of two such names that read alike, one live is enough, whichever comes
-    first, and each is asked for by its own bytes: git's list and the disk are replaced there, since not
-    every file system holds such a name. The order on stdout: the note on a stale departure, Y13, Y14, then
-    the documents' findings."""
+    is red by each way to name it, and a Markdown file of the tree that links to it is green. A file that
+    is no Markdown, and whose name is no UTF-8, stops nothing. Of two such names that read alike, one live
+    is enough, whichever comes first, and each is asked for by its own bytes: git's list and the disk are
+    replaced there, since not every file system holds such a name. The order on stdout: the note on a stale
+    departure, Y13, Y14, then the documents' findings."""
     guides = own(guides=["docs/style-guides.md"])
     ignored = bare_scan(
         {"docs/a.md": CLEAN, "docs/style-guides.md": "# G\n", ".gitignore": "style*\n"}, guides
@@ -1303,7 +1303,7 @@ def test_t20() -> None:
         H.run_gate(  # the harness's shared folder left out, and no site-packages
             "", args, env={"PYTHONPATH": ""}, command=[sys.executable, "-S", str(H.entry)], shared=False
         ),
-        "BROKEN: const-styling needs the Python package constitution-layer-kit 2.7.0 or a later 2.x release,"
+        "BROKEN: const-styling needs the Python package constitution-layer-kit 2.8.0 or a later 2.x release,"
         " and python3 cannot import it — fix: install it for python3 as"
         f" {PLUGIN_ROOT / 'INSTALL.md'} says — {CLOSING}",
     )

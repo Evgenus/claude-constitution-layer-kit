@@ -17,7 +17,7 @@ import shutil
 import subprocess
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -101,6 +101,16 @@ def total_of(counted: Sequence[Kept]) -> Figures:
     )
 
 
+def shared(figures: Figures) -> Figures:
+    """The figures as the trailers, the block and the notes show them: each model by the last part of its
+    name. Two models with one last part keep an entry each. The plain report shows the whole names."""
+    return replace(
+        figures,
+        models=tuple(ModelTokens(messages.last_part(held.model), held.tokens) for held in figures.models),
+        unpriced=tuple(messages.last_part(name) for name in figures.unpriced),
+    )
+
+
 def reason_of(sha: str, commits: dict[str, CommitLine], starts_of: dict[str, list[StartLine]]) -> NotCounted:
     """Why a commit has no kept line, from the two logs and from whether the session's transcript stands. The
     transcript is not read: only whether a file stands, as the count looks. A commit the count has not yet
@@ -175,16 +185,16 @@ def run_trailer(output: Output, directory: Path, range_text: str) -> int:
     chosen = select(output, directory, range_text)
     counted = chosen.counted
     for held in counted:
-        output.out(messages.j13_commit(held.sha, figures_of(held)))
-    output.out(messages.j13_total(len(counted), len(chosen.shown), total_of(counted)))
+        output.out(messages.j13_commit(held.sha, shared(figures_of(held))))
+    output.out(messages.j13_total(len(counted), len(chosen.shown), shared(total_of(counted))))
     return 0
 
 
 def block_of(chosen: Selection) -> str:
     counted = chosen.counted
     return messages.j14_block(
-        [(held.sha, figures_of(held)) for held in counted],
-        total_of(counted),
+        [(held.sha, shared(figures_of(held))) for held in counted],
+        shared(total_of(counted)),
         len(chosen.shown),
         chosen.not_counted,
         chosen.versions,
@@ -285,6 +295,6 @@ def _first(text: str) -> str:
 def run_notes(output: Output, directory: Path, range_text: str) -> int:
     counted = select(output, directory, range_text).counted
     for held in counted:
-        gitpart.write_note(directory, held.sha, messages.j10_counted(held.sha, figures_of(held)))
+        gitpart.write_note(directory, held.sha, messages.j10_counted(held.sha, shared(figures_of(held))))
     output.out(messages.j16_notes(len(counted)))
     return 0

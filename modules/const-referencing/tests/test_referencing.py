@@ -4201,7 +4201,7 @@ def test_mover_entry_absences() -> None:
     assert (
         no_shared.returncode == 1
         and no_shared.stderr.splitlines()[0]
-        == "BROKEN: const-referencing needs the Python package constitution-layer-kit 2.7.0 or a later 2.x"
+        == "BROKEN: const-referencing needs the Python package constitution-layer-kit 2.8.0 or a later 2.x"
         " release, and python3 cannot import it — fix: install it for python3 as"
         f" {PLUGIN / 'INSTALL.md'} says"
         and closing in no_shared.stderr
@@ -5014,7 +5014,42 @@ def test_a_link_checker_that_hangs() -> None:
     assert hook_took > 19, f"the check after a write gave up after {hook_took:.1f} s"
 
 
-@item(69, "the mover refuses a directory, a name that is no Markdown, a link, and no repository")
+def a_path_with_dot_git_is_refused() -> None:
+    """git lists no file at a path with .git in it, at any depth: the mover asks before it moves."""
+    consumer = moving_consumer()
+    consumer.write("tools/post.sh", "#!/bin/sh\n")
+    (consumer.root / "into").symlink_to(".git")
+    consumer.commit()
+    before = tree_state(consumer)
+    odd = [
+        (OLD, ".git/one.md"),
+        (OLD, ".GIT/one.md"),
+        (OLD, "vendor/n/.git/one.md"),
+        ("tools/post.sh", ".git/hooks/post-commit"),
+    ]
+    results = [(new, mover(consumer, old, new)) for old, new in odd]
+    results.append((".git/one.md", mover(consumer, OLD, "into/one.md")))
+    results.append(
+        (".git/n\\nx\\\\y" + "d" * 80 + ".md", mover(consumer, OLD, ".git/n\nx\\y" + "d" * 80 + ".md"))
+    )
+    after = tree_state(consumer)
+    by_hand = moving_consumer()
+    (by_hand.root / OLD).rename(by_hand.root / ".git/one.md")
+    results.append((".git/one.md", mover(by_hand, "--moved", OLD, ".git/one.md")))
+    near = [".github/one.md", "docs.git/one.md"]
+    moved = [(new, mover(moving_consumer(), OLD, new)) for new in near]
+    for new, result in results:
+        broken_first_line(
+            result,
+            f"BROKEN: {new} has .git in its path, and git lists no file there — fix: choose a path without"
+            " it; to install a git hook, copy the script there and keep the tracked one",
+        )
+    assert after == before, "a refusal changed the tree"
+    for new, result in moved:
+        expect(result, 0, messages.v1_moved(OLD, new), "stdout")
+
+
+@item(69, "the mover refuses a directory, a name that is no Markdown, .git, a link, and no repository")
 def test_mover_refuses_what_would_leave_coverage() -> None:
     consumer = moving_consumer()
     (consumer.root / "docs/notes/link.md").symlink_to("one.md")
@@ -5089,6 +5124,7 @@ def test_mover_refuses_what_would_leave_coverage() -> None:
         f"BROKEN: {parent}/o{WEIRD_DIR_SHOWN} is not inside a git repository — fix: run the mover"
         " from inside the repository\n"
     ), nowhere_odd.stderr
+    a_path_with_dot_git_is_refused()
 
 
 @item(47, "a case-only rename is a move; a document moved out of coverage keeps its links")

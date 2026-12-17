@@ -606,6 +606,13 @@ def v5_outside(path: str) -> Broken:
     return v5_refused(f"{echoed(path)} lies outside the repository", "name a path inside it")
 
 
+def v5_in_dot_git(new: str) -> Broken:
+    return v5_refused(
+        f"{escaped(new)} has .git in its path, and git lists no file there",
+        "choose a path without it; to install a git hook, copy the script there and keep the tracked one",
+    )
+
+
 def v5_git_mv(first_line: str) -> Broken:
     return v5_refused(
         f"git mv refused: {escaped(first_line)}", "repair what git names, then run the move again"

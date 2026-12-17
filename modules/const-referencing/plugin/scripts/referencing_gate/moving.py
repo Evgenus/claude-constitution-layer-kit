@@ -264,6 +264,8 @@ def _within(root: Path, given: str) -> str:
 def _refuse_what_cannot_move(root: Path, old: str, new: str, by_hand: bool) -> None:
     if old == new:
         raise ConfigurationFailure(messages.v5_same(old))
+    if ".git" in new.lower().split("/"):
+        raise ConfigurationFailure(messages.v5_in_dot_git(new))
     if by_hand:
         found_new = _found(root, new)
         if _found(root, old) is not None or found_new is None or not stat.S_ISREG(found_new.st_mode):
