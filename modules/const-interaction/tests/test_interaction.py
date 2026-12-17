@@ -55,7 +55,7 @@ from constitution_layer_kit.testing.items import (
     tr_line,
     tr_turn,
 )
-from interaction_gate import clock, effect_rules, messages, start, tokens
+from interaction_gate import clock, effect_rules, messages, start, tokens, walk
 from interaction_gate import dials as own_dials
 from interaction_gate.model import (
     DEFAULT_DESTRUCTIVE,
@@ -448,6 +448,12 @@ def test_t6() -> None:
     A heredoc's body stays data. No way of reading reads a text twice, so a nested or a long command does
     not multiply the work: fewer than 300 texts are cut, or read without comments, for each of five. And
     `bash -c "$(git push --force)"` is one command and one finding.
+
+    Where the readings find nothing, one walk reads the text once more. A listed command asks after or
+    in a `$'…'` with an escaped quote, a heredoc's end word that is more than letters, a last backslash,
+    a blank, a quote or a parenthesis in a `${…}`, a `$(…)` or backticks, a `case` in a `$(…)`, also right
+    after a shell word such as `then`, and a `<<` in `$((…))` or `((…))`. What the readings find stands
+    where the walk reads another way.
     """
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])
@@ -479,6 +485,76 @@ def test_t6() -> None:
         ('bash -c "# it\'s old\ngit push --force"', 3),
     ):
         asked(hidden, push, subcommands=count)
+    for hidden, shown, count in (  # what the readings above miss and the walk of the module `walk` finds
+        ("echo $'it\\'s'\ngit push --force", "git push --force", 2),
+        ("echo $'it\\'s' && git push --force", "git push --force", 2),
+        ("cat <<EOF\n$(git push --force)\nEOF", "git push --force", 3),
+        ("cat <<'E-F'\nit's\nE-F\ngit push --force", "git push --force", 3),
+        ("cat <<A <<'B C'\nit's\nA\n$(x\nB C\ngit push --force", "git push --force", 3),
+        (
+            "cat <<EOF\n  EOF\nit's\nEOF\ngit push --force",
+            "git push --force",
+            3,
+        ),  # blanks before it: not the end
+        ("git push --force\\\n\n", "git push --force\\", 1),
+        ("git push --force\\", "git push --force\\", 1),
+        ("x=${y# #} git push --force", "x=${y# #} git push --force", 1),
+        ("x=$((1 + 2)) git push --force", "x=$((1 + 2)) git push --force", 2),
+        ("x=$(date -u) git push --force", "x=$(date -u) git push --force", 2),
+        ("x=`date -u` git push --force", "x=`date -u` git push --force", 2),
+        ("timeout $((5 * 2)) git push --force", "timeout $((5 * 2)) git push --force", 2),
+        (
+            "git -C $(git rev-parse --show-toplevel) push --force",
+            "git -C $(git rev-parse --show-toplevel) push --force",
+            2,
+        ),
+        ('v="${v%\'"\'}" && git push --force', "git push --force", 2),
+        ('x="${y:-"a b"}" git push --force', 'x="${y:-"a b"}" git push --force', 1),
+        ("x=`echo \\`ls\\`` git push --force", "x=`echo \\`ls\\`` git push --force", 3),
+        ("f=$(echo ${x%%(*})\ngit push --force", "git push --force", 2),
+        ("cat <<'E-F'\nit's\nE-F\ngit push --force\ncat <<'E-F'\nit's\nE-F", "git push --force", 5),
+        ('v="${v%\'"\'}" && git push --force && v="${v#\'"\'}"', "git push --force", 2),
+        ('x="$(case $y in a) ls;; (b) ls;; *) git push --force;; esac)"', "git push --force", 7),
+        (
+            "git push $(case $y in a) echo b;; esac) --force",
+            "git push $(case $y in a) echo b;; esac) --force",
+            4,
+        ),
+        (
+            "n=$((1 << 3))\nx=$(date -u) git push --force\n3",
+            "x=$(date -u) git push --force",
+            5,
+        ),  # a `<<` in arithmetic drops no line
+        ("((n = 1 << 3))\nx=$(date -u) git push --force\n3", "x=$(date -u) git push --force", 5),
+        ('x="`git -C \\"a b\\" push --force`"', 'git -C "a b" push --force', 1),
+        ('x="${y:-`git -C \\"a b\\" push --force`}"', 'git -C "a b" push --force', 2),
+        ("echo 'a\n<<EOF'\ngit push --force\nEOF", "git push --force", 3),
+        ('git push "${x:-\'}" --force>/dev/null', 'git push "${x:-\'}" --force>/dev/null', 3),
+    ):
+        asked(hidden, d1("", "git push", "--force", shown), subcommands=count)
+    for before, after, count in (  # a `case` after each shell word that a command may follow
+        ("if", "; then ls; fi", 6),
+        ("if ls; then", "; fi", 6),
+        ("if ls; then ls; else", "; fi", 7),
+        ("if ls; then ls; elif", "; then ls; fi", 8),
+        ("while", "; do ls; done", 6),
+        ("until", "; do ls; done", 6),
+        ("while ls; do", "; done", 6),
+        ("time", "", 5),
+        ("!", "", 5),
+        ("{", "; }", 5),
+    ):
+        hidden = f'x="$({before} case $y in a) ls;; *) git push --force;; esac{after})"'
+        asked(hidden, push, subcommands=count)
+    for (
+        seen,
+        count,
+    ) in (  # what the readings find stands, also where the walk reads another way or loses its place
+        ("echo $'it\\'; git push --force; ls #'", 3),
+        ("n=$((1 << 3))\ngit push --force\n3", 5),
+        ('git push --force; echo "a', 2),
+    ):
+        asked(seen, push, subcommands=count)
     for once, count in (("git push --force # forced", 1), ("git push --force # it's forced\nls", 2)):
         # a command that stands before its comment is one finding, also where the mark takes in the next line
         asked(once, d1("", "git push", "--force", once), subcommands=count)
@@ -4051,7 +4127,7 @@ def test_unread_command() -> None:
     holds a heredoc operator 13,500 times, with no nest. Each is past a bound of the reading. The same texts,
     a few levels or operators long, are read and ask for the listed command before them. The scan exits 2.
     With an empty list nothing is gated. First the reader is run alone with a count that stops it, so a lost
-    bound is red and never runs on."""
+    bound is red and never runs on. The walk of the module `walk` stops by its own count."""
     push = "git push --force\n"
 
     def closed(levels: int) -> str:
@@ -4079,6 +4155,9 @@ def test_unread_command() -> None:
         assert went[0] < 1_000_000, "the readings go on past their bound"
         return inside(line, position)
 
+    for long in ("echo $(" * 900 + "ls" + ")" * 900, "echo " + "<<a" * 1_500 + "\nb" * 20_000):
+        with pytest.raises(tokens.Unread):  # the walk has its own count
+            walk.read(long, DEFAULT_READER_LISTS)
     nests = ((closed, 4, 40), (unclosed, 4, 40), (braces, 10, 900), (operators, 10, 13_500))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(tokens, "_separate", cut)
@@ -4109,3 +4188,43 @@ def test_unread_command() -> None:
     assert nothing.code == 0 and ask_reason(nothing) is None, nothing.stdout[:200]
     ungated = H.run_gate("", args=["--scan", str(prepared(own(destructive=[]))), "--command", closed(40)])
     assert ungated.code == 0 and "RED:" not in ungated.stdout, ungated.stdout[:200]
+
+
+@item(51, "a command the walk cannot follow asks where it holds the words of an entry")
+def test_unclear_command() -> None:
+    """D4 typed whole, for a text that ends in an open quote, after which bash 3.2 still runs a line. The scan
+    exits 2 on it. A listed flag in a cluster asks too, and so does a short flag that is a sign, `-?`. The
+    same text passes with no word of the list, with a flag that only starts like a listed one, and at an
+    empty list. So does one that holds the words in another order, and one that holds them and ends with
+    nothing open. The look for the words ends on a long text that holds them many times, and on one with a
+    long flag."""
+    text = 'a=(1 && b"\ngit push --force'
+    result, _ = gate_on(command(text))
+    assert ask_reason(result) == (
+        "RED: unclear command: 'a=(1 && b\"\\ngit push --force' holds a quote or expansion"
+        " the gate cannot follow\n"
+        "  why: past such a place the gate may take a command for quoted text, so a listed one can"
+        " stand there unseen\n"
+        "  fix: write it as commands one after another, each a call of its own; to run it as written,"
+        " confirm at the prompt — where no prompt can be shown, get the user's yes in chat and run it"
+        " again\n"
+        "RED: 1 finding(s) — 1 command examined (2 subcommand(s))"
+    ), ask_reason(result)
+    scan = H.run_gate("", args=["--scan", str(prepared()), "--command", text])
+    assert scan.code == 2 and "RED: unclear command: " in scan.stdout, scan.stdout[:200]
+    passed('a=(1 && b"\ngit push origin main', subcommands=2)
+    passed('a=(1 && b"\ngit push --force-with-lease', subcommands=2)
+    passed("echo 'git push --force'")
+    cluster = 'echo "\ngit push -uf'
+    asked(cluster, messages.d4_not_followed(cluster))
+    passed('echo "\npush git --force')
+    passed('echo "\n--force git push')
+    entry = {"command": ["kubectl", "delete"], "flags": ["-?", "-("], "teach": "gone", "alternative": "scale"}
+    signs, sign = own(destructive=[entry]), 'echo "\nkubectl delete -?'  # a short flag may be any sign
+    asked(sign, messages.d4_not_followed(sign), dials_patch=signs)
+    passed('echo "\nkubectl delete -v', entries=1, dials_patch=signs)
+    nothing, _ = gate_on(command(text), dials_patch=own(destructive=[]))
+    assert nothing.code == 0 and ask_reason(nothing) is None, nothing.stdout[:200]
+    with H.bounded(shared_items.HANG_BOUND):  # each word is sought once: no step grows faster than the text
+        passed('echo "' + "run git push origin main, then git reset or git checkout\n" * 1_500)
+        passed('git push "-' + "f" * 100_000 + "-")
