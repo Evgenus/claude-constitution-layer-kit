@@ -312,6 +312,15 @@ def test_t5() -> None:
         d1("", "git push", "-f", "git -c push.default=current push -f"),
     )
     ask("FOO=1 timeout 5 git stash drop", d1("", "git stash drop", "", "FOO=1 timeout 5 git stash drop"))
+    # bash's array and append assignments are leading assignments too, also after env
+    for text in (
+        "arr[0]=1 git push -f",
+        "a[i]=1 git push -f",
+        "a[1]+=x git push -f",
+        "FOO+=:/x git push -f",
+        "env FOO+=1 git push -f",
+    ):
+        ask(text, d1("", "git push", "-f", text))
     ask("nohup git filter-repo --path x", d1("", "git filter-repo", "", "nohup git filter-repo --path x"))
     ask("git gc --prune=now", d1("git gc --prune=now", "git gc", "--prune=now"))
     ask("env -i git push -f", d1("", "git push", "-f", "env -i git push -f"))
@@ -1085,7 +1094,7 @@ def reader_dial_cases(prefix: str) -> list[tuple[dict[str, object], str]]:
                 " reader takes both off before it looks for a wrapper, so the entry can never match — fix:"
                 " remove the entry; a wrapper is named by the program that runs the command",
             )
-            for word in ("if", "FOO=1", "{")
+            for word in ("if", "FOO=1", "{", "a+=1", "a[0]=1")
         ),
         *(  # and before it looks for a shell: a shell entry of such a word never matches either
             (

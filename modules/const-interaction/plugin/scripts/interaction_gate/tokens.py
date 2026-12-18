@@ -21,7 +21,7 @@ from .model import ReaderLists, Subcommand, Wrapper
 OPERATORS = ("&&", "||", "|&", ";", "|", "&", "\n")
 # Shell words that precede a command without being a program: stripped so the verb is read.
 SHELL_WORDS = frozenset({"{", "}", "!", "if", "then", "else", "elif", "while", "until", "do", "fi", "done"})
-ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\[[^]]*\])?\+?=")  # `a=1`, `a[0]=1`, `a+=1`
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 # `>&`, `&>`, `<&` and `>|` redirect; their `&` and `|` are no separators.
 REDIRECT_BEFORE = frozenset({">", "<"})
