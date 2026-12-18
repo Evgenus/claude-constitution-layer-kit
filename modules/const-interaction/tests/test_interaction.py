@@ -463,11 +463,11 @@ def test_t6() -> None:
     `$'…'` with an escaped quote, a heredoc's end word that is more than letters, a last backslash, a blank, a
     quote or a parenthesis in a `${…}`, a `$(…)` or backticks, a `case` in a `$(…)`, also right after a shell
     word such as `then`, and a `<<` in `$((…))` or `((…))` on one line, also with two levels of parentheses
-    inside. A heredoc whose `<<` stands in a `$(…)`, `<(…)` or `>(…)` that closes on the same line has no
-    body, so the next lines are read as commands. It asks too where a backslash and a newline stand before a
-    descriptor and its redirection. A backtick pair in a heredoc body, outside a `$(…)`, is read both ways, so
-    a listed command in one asks after a `"` in the body, between two, and in a `"…"` in a `${…}`. What the
-    readings find stands where the walk reads another way.
+    inside. A heredoc whose `<<` stands in a `$(…)`, `<(…)` or `>(…)` that closes on the same line mostly has
+    no body, so the next lines are read as commands. It asks too where a backslash and a newline stand before
+    a descriptor and its redirection. A backtick pair in a heredoc body is mostly read both ways, so a listed
+    command in one asks after a `"` in the body, between two, and in a `"…"` in a `${…}`. What the readings
+    find stands where the walk reads another way.
     """
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])

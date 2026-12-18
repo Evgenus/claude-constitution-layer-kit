@@ -72,7 +72,7 @@ These options were put to the decider:
 
 The session recommended E. Limit 4 errs toward examining more, so E's needless questions fit it, and A's misses do not. G would ask less, with more code, for texts no consumer wrote. The session told the decider that E asks without need on eight made-up texts that no shell runs. It also said that any fix needs a version, a paid eval run and a record. The decider picked E in chat on 2026-12-18, with the word "A", the letter E had in the question.
 
-<a id="r3"></a>**R3.** Where a heredoc body lies anywhere below a backtick pair in the walk, the pair is read both ways: with `\"` as `"`, and as written. A pair inside a `$(…)` of a body is read with that `$(…)`, when the walk reads its contents again whole. A `"` in a body still opens a quote for the walk.
+<a id="r3"></a>**R3.** Where a heredoc body lies anywhere below a backtick pair in the walk, the pair is mostly read both ways: with `\"` as `"`, and as written. A form where it is not falls to the general sentence of limit 4. A `"` in a body still opens a quote for the walk.
 
 <a id="r4"></a>**R4.** Limit 4 names the needless questions of R3. A pair in a `"…"` in a `${…}` of a body can ask where the shells read it one way only, as after `#`, `%` or `/`.
 
@@ -102,7 +102,7 @@ A check of the fix then found a third dial that A reaches. A `destructive` entry
 
 ## 4. The older rulings on this gate
 
-<a id="r8"></a>**R8.** This record widens R1 of [dec-0162-a-second-walk-reads-a-command-the-readings-miss](dec-0162-a-second-walk-reads-a-command-the-readings-miss.md#r1). The walk now ends a heredoc with the `$(…)`, `<(…)` or `>(…)` that holds it, and reads a backtick pair above a body both ways. R2 and R4 of that record stand. The general sentence of limit 4, which R4 of that record states, holds the forms that R2 and R6 leave. R4 adds to the needless questions that limit 4 names. With R5, the reader does what R6 of [dec-0042-interaction-module-rulings](dec-0042-interaction-module-rulings.md#r6) says of a leading assignment for more forms. R1 and R14 of [dec-0066-interaction-reader-dials-and-entry-matching](dec-0066-interaction-reader-dials-and-entry-matching.md#r1) stand, and by R7 they refuse more entries.
+<a id="r8"></a>**R8.** This record widens R1 of [dec-0162-a-second-walk-reads-a-command-the-readings-miss](dec-0162-a-second-walk-reads-a-command-the-readings-miss.md#r1). The walk now mostly ends a heredoc with the `$(…)`, `<(…)` or `>(…)` that holds it, and mostly reads a backtick pair above a body both ways. R2 and R4 of that record stand. The general sentence of limit 4, which R4 of that record states, holds the forms that R2 and R6 leave. R4 adds to the needless questions that limit 4 names. With R5, the reader does what R6 of [dec-0042-interaction-module-rulings](dec-0042-interaction-module-rulings.md#r6) says of a leading assignment for more forms. R1 and R14 of [dec-0066-interaction-reader-dials-and-entry-matching](dec-0066-interaction-reader-dials-and-entry-matching.md#r1) stand, and by R7 they refuse more entries.
 
 <a id="r9"></a>**R9.** No new survey is made. The change rests on the runs named here. How the gate splits a command stays as [res-0012-const-interaction](../research/res-0012-const-interaction.md) surveyed it, so no mechanism is reopened.
 
@@ -125,7 +125,7 @@ The commits of this record's branch apply every item, so the record is born `ina
 
 1. R1 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the walk](../../modules/const-interaction/plugin/scripts/interaction_gate/walk.py), `_close`, `_ended` and `_shell`.
 2. R2 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
-3. R3 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the walk](../../modules/const-interaction/plugin/scripts/interaction_gate/walk.py), `_take_whole`.
+3. R3 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the module's limit 4](../../modules/const-interaction/MODULE.md#t9); [the walk](../../modules/const-interaction/plugin/scripts/interaction_gate/walk.py), `_take_whole`.
 4. R4 — [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
 5. R5 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `ASSIGNMENT`, `_normalise` and `_after_wrapper`.
 6. R6 — [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
