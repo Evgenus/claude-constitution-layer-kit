@@ -69,6 +69,7 @@ Homed elsewhere: [A6.6](../../docs/requirements.md#a6-6), the restatement that o
 25. [dec-0155-unread-command-asked-about-whole](../../docs/decisions/dec-0155-unread-command-asked-about-whole.md) — the shell gate stops reading at a bound and asks about the whole command.
 26. [dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own](../../docs/decisions/dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own.md) — the shell gate asks when it is late.
 27. [dec-0162-a-second-walk-reads-a-command-the-readings-miss](../../docs/decisions/dec-0162-a-second-walk-reads-a-command-the-readings-miss.md) — a second walk reads a command the readings miss. An unclear one with an entry's words asks.
+28. [dec-0163-three-more-shell-forms-the-gate-reads](../../docs/decisions/dec-0163-three-more-shell-forms-the-gate-reads.md) — the walk ends a heredoc with the `$(…)`, `<(…)` or `>(…)` that holds it. It reads a backtick pair above a body both ways. The reader takes off an array or `+=` assignment.
 
 <a id="t5"></a>
 ## 5. Invariant
