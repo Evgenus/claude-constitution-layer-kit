@@ -4202,10 +4202,10 @@ def test_unclear_command() -> None:
     exits 2 on it. A listed flag in a cluster asks too, and so does a short flag that is a sign, `-?`. A flag
     cut by a backslash and a newline asks, since the look joins them. So does a text with another word and
     a `--` between the words, and one that only mentions them in an open quote. The same text passes with
-    no word of the list, with a flag that only starts like a listed one, and at an empty list. So does one
-    that holds the words in another order, and one that holds them and ends with nothing open. A text with
-    a `'` in a `"${…}"` passes where only one of its two ways of reading ends open. The look for the words
-    ends on a long text that holds them many times, and on one with a long flag."""
+    the words and no listed flag, with a flag that only starts like a listed one, and at an empty list. So
+    does one that holds the words in another order, and one that holds them and ends with nothing open. A
+    text with a `'` in a `"${…}"` passes where only one of its two ways of reading ends open. The look for
+    the words ends on a long text that holds them many times, and on one with a long flag."""
     text = 'a=(1 && b"\ngit push --force'
     result, _ = gate_on(command(text))
     assert ask_reason(result) == (

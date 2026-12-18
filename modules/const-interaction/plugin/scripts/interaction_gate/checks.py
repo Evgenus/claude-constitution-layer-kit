@@ -55,9 +55,9 @@ def left_out(entries: Sequence[Entry], reader: ReaderLists) -> list[str]:
 
 
 def holds(entries: Sequence[Entry], command: str) -> bool:
-    """Whether the text holds the words of an entry in their order, and one of its flags after them, each as
-    a whole word, wherever they stand. Asked only of a text the reader could not follow. Each word is sought
-    once, from the end of the one before, so the time grows with the text's length."""
+    """Whether the text holds the words of an entry in their order, and one of its flags after them where it
+    lists any, each as a whole word, wherever they stand. Asked only of a text the reader could not follow.
+    Each word is sought once, from the end of the one before, so the time grows with the text's length."""
     text = command.replace("\\\n", "")
     for entry in entries:
         signs = [(flag, re.escape(flag[1])) for flag in entry.flags]  # a short flag may be any sign

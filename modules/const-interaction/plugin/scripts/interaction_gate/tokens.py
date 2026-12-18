@@ -4,8 +4,9 @@ or a subshell does not hide the program; the options between a program and its v
 words, and the entry's matching steps over them. Where the reader cannot split a text
 cleanly it errs toward examining more — the text is one subcommand of its words; what it does
 not see at all — a verb built from a variable, an `eval`, a heredoc fed to a shell, a wrapper flag the
-lists it is given omit — is stated as its limit in the module's document. Where it loses its place, as after
-a `$'…'` that holds an escaped quote, the module `walk` reads the text once more."""
+lists it is given omit — is stated as its limit in the module's document. It can lose its place, as after a
+`$'…'` that holds an escaped quote. So wherever its reading holds no listed command, the module `walk` reads
+the text once more."""
 
 from __future__ import annotations
 
