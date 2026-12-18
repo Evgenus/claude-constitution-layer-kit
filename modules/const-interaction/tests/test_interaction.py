@@ -449,11 +449,12 @@ def test_t6() -> None:
     not multiply the work: fewer than 300 texts are cut, or read without comments, for each of five. And
     `bash -c "$(git push --force)"` is one command and one finding.
 
-    Where the readings find nothing, one walk reads the text once more. A listed command asks after or
-    in a `$'…'` with an escaped quote, a heredoc's end word that is more than letters, a last backslash,
-    a blank, a quote or a parenthesis in a `${…}`, a `$(…)` or backticks, a `case` in a `$(…)`, also right
-    after a shell word such as `then`, and a `<<` in `$((…))` or `((…))` on one line, also with two levels of
-    parentheses inside. It asks too where a backslash and a newline stand before a descriptor and its
+    Where the readings find nothing, one walk reads the text once more. A listed command asks after or in a
+    `$'…'` with an escaped quote, a heredoc's end word that is more than letters, a last backslash, a blank, a
+    quote or a parenthesis in a `${…}`, a `$(…)` or backticks, a `case` in a `$(…)`, also right after a shell
+    word such as `then`, and a `<<` in `$((…))` or `((…))` on one line, also with two levels of parentheses
+    inside. A heredoc whose `<<` stands in a `$(…)` that closes on the same line has no body, so the next
+    lines are read as commands. It asks too where a backslash and a newline stand before a descriptor and its
     redirection. What the readings find stands where the walk reads another way.
     """
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
@@ -535,6 +536,22 @@ def test_t6() -> None:
         ("git \\\n2>&1 push --force", "git \\\n2>&1 push --force", 2),
     ):
         asked(hidden, d1("", "git push", "--force", shown), subcommands=count)
+    for hidden, count in (  # a `<<` in a `$(…)` that closes on its line has no body: the next lines run
+        ("x=$(cat <<EOF)\ngit push --force\nEOF", 4),
+        ("git commit -m \"$(cat <<'EOF')\"\nfix\ngit push --force\nEOF", 6),
+        ("x=$(echo $(cat <<EOF))\ngit push --force\nEOF", 5),
+    ):
+        asked(hidden, push, subcommands=count)
+    passed("cat <<EOF; x=$(echo a)\ngit push --force\nEOF", subcommands=4)  # the outer body stays data
+    passed("x=$(cat <<EOF) cat <<EOF\ngit push --force\nEOF", subcommands=4)
+    passed("cat <<-EOF\n\tgit push --force\n\tEOF", subcommands=2)  # a tab before the end word goes
+    for hidden, count in (  # so in a `<(…)` or a `>(…)`
+        ("cat <(cat <<EOF)\ngit push --force\nEOF", 6),
+        ("cat >(cat <<'EOF')\ngit push --force\nEOF", 6),
+    ):
+        asked(hidden, push, subcommands=count)
+    passed("cat <(cat <<EOF\ngit push --force\nEOF\n)", subcommands=4)  # a body inside it stays data
+    passed("(cat <<EOF)\ngit push --force\nEOF", subcommands=2)  # a subshell's body is after its line
     for before, after, count in (  # a `case` after each shell word that a command may follow
         ("if", "; then ls; fi", 6),
         ("if ls; then", "; fi", 6),
