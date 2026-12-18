@@ -607,6 +607,9 @@ def test_t6() -> None:
     passed("git push -- --force")
     passed("rm build.log")
     passed("git branch -d old")
+    # a backslash or a letter before the digits makes them no descriptor, so that word is the subcommand
+    passed("git \\2>o push --force", subcommands=2)
+    passed("x=$(date -u) git a2>o push --force", subcommands=3)
     # a word after a shell's string is an argument: only the strings of its command flags are read
     passed("fish -C 'set x 1' -c 'git status' git push -f", subcommands=3)
     passed("bash -c 'git status' git push -f", subcommands=2)

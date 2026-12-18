@@ -25,12 +25,12 @@ These options were put to the decider:
 
 - **F. A second walk beside the old reader, and a net.** Where the old reading finds nothing, one walk reads the text again. Where that one ends with something open, the gate looks for an entry's words.
   - **Pros:** it can only add a question, and no older test changes its answer.
-  - **Cons:** much code for a rare harm, with two readers to keep; the old reader's faults and its needless questions stay.
+  - **Cons:** much code for a rare harm, with two readers and one new message to keep. The old reader's faults and its needless questions stay. The gate's reading of a command takes about a third of a millisecond more.
 - **A. The walk in place of the reader, and the net.**
   - **Pros:** the cause goes, with less code, and the old reader's needless questions end.
-  - **Cons:** a mistake in the new walk hides what the gate sees today, and trials found such mistakes.
+  - **Cons:** a mistake in the new walk hides what the gate sees today, and trials found such mistakes. Those found were mended, and nearly all losses left are run by dash alone.
 - **C. Ask where the reader is lost and the text holds listed words.**
-  - **Pros:** the reader stays, with little code.
+  - **Pros:** the reader stays, with little code. Of these options, only C asks about a heredoc fed to `bash -c "$(…)"`.
   - **Cons:** it misses a form where a later mark closes what the first one opened, and a `case`; it asks without need beside `x=$(mktemp -d)`.
 - **D. A rule for each known form.**
   - **Pros:** small rules and no new message.
@@ -55,7 +55,7 @@ The decider picked F in chat on 2026-12-17, with the words "F, second walk". The
 
 ## 2. The older rulings on this gate
 
-<a id="r5"></a>**R5.** This record widens R1 of [dec-0155-unread-command-asked-about-whole](dec-0155-unread-command-asked-about-whole.md#r1). It adds a second count, the walk's own, with its own unit for a heredoc's end word. R2 of [dec-0155-unread-command-asked-about-whole](dec-0155-unread-command-asked-about-whole.md#r2) stands. This record narrows R6 of [dec-0155-unread-command-asked-about-whole](dec-0155-unread-command-asked-about-whole.md#r6). With it, it narrows R6 and R7 of [dec-0042-interaction-module-rulings](dec-0042-interaction-module-rulings.md#r6). A command that the readings read to its end and that matches no entry can still be asked about, by R2.
+<a id="r5"></a>**R5.** This record widens R1 of [dec-0155-unread-command-asked-about-whole](dec-0155-unread-command-asked-about-whole.md#r1). It adds a second count, the walk's own, with its own unit for a heredoc's end word. R2 of [dec-0155-unread-command-asked-about-whole](dec-0155-unread-command-asked-about-whole.md#r2) stands. This record narrows R6 of [dec-0155-unread-command-asked-about-whole](dec-0155-unread-command-asked-about-whole.md#r6). This also narrows R6 and R7 of [dec-0042-interaction-module-rulings](dec-0042-interaction-module-rulings.md#r6). A command that the readings read to its end and that matches no entry can still be asked about, by R2.
 
 <a id="r6"></a>**R6.** R1 of [dec-0151-shell-comment-read-both-ways](dec-0151-shell-comment-read-both-ways.md#r1) stands, with one more reading. The walk only adds, and nothing that the readings find is taken away. R3 of [dec-0151-shell-comment-read-both-ways](dec-0151-shell-comment-read-both-ways.md#r3) holds in the walk too. Most forms that R6 of [dec-0151-shell-comment-read-both-ways](dec-0151-shell-comment-read-both-ways.md#r6) names now ask, and R4 names those that still pass.
 
@@ -71,12 +71,12 @@ The decider picked F in chat on 2026-12-17, with the words "F, second walk". The
 
 A check of the fix measured it. Its judge ran each made-up text in bash, zsh and dash, fenced off from every real program. "Missed" counts the texts in which a shell ran a listed command and the gate let it pass. The number run by bash, version 3.2, stands in brackets.
 
-- **A grammar of made-up commands,** seeds 3, 4 and 5, 12,000 texts each. A shell ran a listed command in 29,682 of the 36,000. The gate before this change missed 9,583 (8,197). With the walk it missed 144 (129). Of those, 138 had a backslash-newline before a redirection's descriptor. With the descriptor read as R1 says, 6 were missed.
+- **A grammar of made-up commands,** seeds 3, 4 and 5, 12,000 texts each. A shell ran a listed command in 29,682 of the 36,000. The gate before this change missed 9,583 (8,197). With the walk it missed 144 (129). Of those, 138 had a backslash-newline before a redirection's descriptor. With the descriptor read as R1 says, 6 (4) were missed.
 - **Two text makers of the review,** "forms" and "rough", seed 4242, 5,000 texts each. A shell ran a listed command in 4,389 and in 2,806. Before, the gate missed 603 (569) and 78 (72). With the walk it missed none.
 - **A third text maker,** seed 4242, 5,000 texts. A shell ran a listed command in 3,594. Before, the gate missed 415 (380). With the walk it missed none.
-- **Risky words in random order around a listed command,** seed 1, 20,000 texts, judged more loosely. A shell ran a listed command in 4,593. Before, the gate missed 194 (174), and with the walk 169 (150). Each of those holds an `eval`, a variable or a word glued to an expansion.
+- **Risky words in random order around a listed command,** seed 1, 20,000 texts, judged more loosely. A shell ran a listed command in 4,593. Before, the gate missed 194 (174), and with the walk 169 (150). Of those, 167 hold an `eval`, a variable or a word glued to an expansion.
 - **Lost questions.** No text of these sets that the gate asked about before passes with the walk.
-- **New questions on made-up texts that ran nothing listed.** On seeds 3, 4 and 5 of the grammar, the gate now asks about 695, 731 and 699 of them. D4 is the message for 210, 212 and 204.
+- **New questions on made-up texts that ran nothing listed.** On seeds 3, 4 and 5 of the grammar, the gate now asks about 696, 739 and 702 of them. D4 is the message for 205, 210 and 202.
 - **Real commands.** The kit's own sessions hold 4,644 transcripts, with 138,245 different `Bash` commands. The gate asked about 1,495 before and about 1,496 with the walk. The one more is a D4 on a command of 6,862 characters with eight heredocs. None is asked about less, and none goes past a bound.
 - **Time.** An ordinary command of 73 characters takes 0.293 ms through the gate's reading, against 0.165 ms before, as the median of 400 runs. Over 3,000 real commands the median is 0.818 ms against 0.487 ms. The 95th percentile is 3.122 ms against 2.213 ms. The whole hook takes 129.2 ms against 126.6 ms, as the median of 100 runs.
 
