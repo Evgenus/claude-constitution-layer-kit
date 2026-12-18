@@ -276,13 +276,14 @@ def test_t5() -> None:
     assignments, a program path and the options between a program and its verb hide nothing:
     `sudo /bin/rm -r`, `git -c k=v push -f`, `FOO=1 timeout 5 git stash drop`, `nohup git
     filter-repo`, `git gc --prune=now`, `env -i`, `sudo -k`, `sudo --user root`, `/usr/bin/env`,
-    `bash -lc`, `exec`, `exec -a x rm -r y`, `if ...; then`, a redirection `2>&1`. A redirection
-    before the program, its target attached or the next word, between the program and its verb, or
-    after a wrapper, since 2026-11-13: `2>/dev/null git push -f`, `2> /dev/null git push -f`,
-    `git 2>/dev/null push -f`, `sudo >x git push -f`, `>out.log rm -rf build`. One attached to a
-    word, `git push --force>/dev/null`, and one inside the string a shell runs, `bash -c ">x; git
-    push -f"` and `sh -c ">log; rm -rf build"`, both since 2026-11-13. An escaped `>` or `<` before
-    `|` or `&`: `echo \\>|git push -f`, `echo \\>&git push -f` and `echo \\<&rm -rf build`.
+    `bash -lc`, `exec`, `exec -a x rm -r y`, `if ...; then`, a redirection `2>&1`. A leading array
+    or `+=` assignment, also after `env`, each before `git push -f`: `arr[0]=1`, `a[i]=1`, `a[1]+=x`,
+    `FOO+=:/x` and `env FOO+=1`. A redirection before the program, its target attached or the next
+    word, between the program and its verb, or after a wrapper, since 2026-11-13: `2>/dev/null git
+    push -f`, `2> /dev/null git push -f`, `git 2>/dev/null push -f`, `sudo >x git push -f`, `>out.log rm -rf
+    build`. One attached to a word, `git push --force>/dev/null`, and one inside the string a shell runs,
+    `bash -c ">x; git push -f"` and `sh -c ">log; rm -rf build"`, both since 2026-11-13. An escaped `>` or
+    `<` before `|` or `&`: `echo \\>|git push -f`, `echo \\>&git push -f` and `echo \\<&rm -rf build`.
     A `>` inside an unquoted `${…}`: `rm -${x:+>}rf build` and `git push -${x:+>}f`, and inside a quoted
     one: `rm -"${x:+">"}"rf build` and `git push -"${x:+">"}"f`. Since wave 5, the string of
     `flock -c`, which a shell runs: `flock x -c "true; git push -f"`, `flock x -c ">x; git push -f"`
@@ -312,7 +313,7 @@ def test_t5() -> None:
         d1("", "git push", "-f", "git -c push.default=current push -f"),
     )
     ask("FOO=1 timeout 5 git stash drop", d1("", "git stash drop", "", "FOO=1 timeout 5 git stash drop"))
-    # bash's array and append assignments are leading assignments too, also after env
+    # the shell's array and append assignments are leading assignments too, also after env
     for text in (
         "arr[0]=1 git push -f",
         "a[i]=1 git push -f",
@@ -462,11 +463,11 @@ def test_t6() -> None:
     `$'…'` with an escaped quote, a heredoc's end word that is more than letters, a last backslash, a blank, a
     quote or a parenthesis in a `${…}`, a `$(…)` or backticks, a `case` in a `$(…)`, also right after a shell
     word such as `then`, and a `<<` in `$((…))` or `((…))` on one line, also with two levels of parentheses
-    inside. A heredoc whose `<<` stands in a `$(…)` that closes on the same line has no body, so the next
-    lines are read as commands. It asks too where a backslash and a newline stand before a descriptor and its
-    redirection. A backtick pair in a heredoc body is read both ways, so a listed command in one asks after a
-    `"` in the body, between two, and in a `"…"` in a `${…}`. What the readings find stands where the walk
-    reads another way.
+    inside. A heredoc whose `<<` stands in a `$(…)`, `<(…)` or `>(…)` that closes on the same line has no
+    body, so the next lines are read as commands. It asks too where a backslash and a newline stand before a
+    descriptor and its redirection. A backtick pair in a heredoc body, outside a `$(…)`, is read both ways, so
+    a listed command in one asks after a `"` in the body, between two, and in a `"…"` in a `${…}`. What the
+    readings find stands where the walk reads another way.
     """
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])
@@ -557,6 +558,7 @@ def test_t6() -> None:
         ("x=$(cat <<EOF)\ngit push --force\nEOF", 4),
         ("git commit -m \"$(cat <<'EOF')\"\nfix\ngit push --force\nEOF", 6),
         ("x=$(echo $(cat <<EOF))\ngit push --force\nEOF", 5),
+        ("x=$(cat <<EOF <(echo a))\ngit push --force\nEOF", 5),
     ):
         asked(hidden, push, subcommands=count)
     passed("cat <<EOF; x=$(echo a)\ngit push --force\nEOF", subcommands=4)  # the outer body stays data
@@ -565,6 +567,7 @@ def test_t6() -> None:
     for hidden, count in (  # so in a `<(…)` or a `>(…)`
         ("cat <(cat <<EOF)\ngit push --force\nEOF", 6),
         ("cat >(cat <<'EOF')\ngit push --force\nEOF", 6),
+        ("cat <( (echo a); cat <<EOF )\ngit push --force\nEOF", 7),
     ):
         asked(hidden, push, subcommands=count)
     passed("cat <(cat <<EOF\ngit push --force\nEOF\n)", subcommands=4)  # a body inside it stays data
