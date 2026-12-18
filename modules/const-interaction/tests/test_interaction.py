@@ -452,7 +452,8 @@ def test_t6() -> None:
     Where the readings find nothing, one walk reads the text once more. A listed command asks after or
     in a `$'…'` with an escaped quote, a heredoc's end word that is more than letters, a last backslash,
     a blank, a quote or a parenthesis in a `${…}`, a `$(…)` or backticks, a `case` in a `$(…)`, also right
-    after a shell word such as `then`, and a `<<` in `$((…))` or `((…))`. It asks too where a backslash and
+    after a shell word such as `then`, and a `<<` in `$((…))` or `((…))` on one line, also with two levels of
+    parentheses inside. It asks too where a backslash and
     a newline stand before a descriptor and its redirection. What the readings find stands
     where the walk reads another way.
     """
@@ -527,6 +528,7 @@ def test_t6() -> None:
             5,
         ),  # a `<<` in arithmetic drops no line
         ("((n = 1 << 3))\nx=$(date -u) git push --force\n3", "x=$(date -u) git push --force", 5),
+        ("n=$(( (1 + (2)) << 3 ))\nx=$(date -u) git push --force\n3", "x=$(date -u) git push --force", 6),
         ('x="`git -C \\"a b\\" push --force`"', 'git -C "a b" push --force', 1),
         ('x="${y:-`git -C \\"a b\\" push --force`}"', 'git -C "a b" push --force', 2),
         ("echo 'a\n<<EOF'\ngit push --force\nEOF", "git push --force", 3),
@@ -4199,11 +4201,12 @@ def test_unread_command() -> None:
 def test_unclear_command() -> None:
     """D4 typed whole, for a text that ends in an open quote, after which bash 3.2 still runs a line. The scan
     exits 2 on it. A listed flag in a cluster asks too, and so does a short flag that is a sign, `-?`. A flag
-    cut by a backslash and a newline asks, since the look joins them. The same text passes with no word of
-    the list, with a flag that only starts like a listed one, and at an empty list. So does one that holds
-    the words in another order, and one that holds them and ends with nothing open. A text with a `'` in a
-    `"${…}"` passes where only one of its two ways of reading ends open. The look for the words ends on a
-    long text that holds them many times, and on one with a long flag."""
+    cut by a backslash and a newline asks, since the look joins them. So does a text with another word and
+    a `--` between the words, and one that only mentions them in an open quote. The same text passes with
+    no word of the list, with a flag that only starts like a listed one, and at an empty list. So does one
+    that holds the words in another order, and one that holds them and ends with nothing open. A text with
+    a `'` in a `"${…}"` passes where only one of its two ways of reading ends open. The look for the words
+    ends on a long text that holds them many times, and on one with a long flag."""
     text = 'a=(1 && b"\ngit push --force'
     result, _ = gate_on(command(text))
     assert ask_reason(result) == (
@@ -4228,6 +4231,8 @@ def test_unclear_command() -> None:
     passed("echo \"${x%'}\" 'git push --force'")
     joined = 'echo "\ngit push --fo\\\nrce'
     asked(joined, messages.d4_not_followed(joined))
+    for between in ('echo "\ngit log -- push --force', "echo 'note: git push --force"):
+        asked(between, messages.d4_not_followed(between))
     entry = {"command": ["kubectl", "delete"], "flags": ["-?", "-("], "teach": "gone", "alternative": "scale"}
     signs, sign = own(destructive=[entry]), 'echo "\nkubectl delete -?'  # a short flag may be any sign
     asked(sign, messages.d4_not_followed(sign), dials_patch=signs)

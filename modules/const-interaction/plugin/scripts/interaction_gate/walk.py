@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from .model import ReaderLists, Subcommand
 from .tokens import BLANKS, MOST_READ, REDIRECT_BEFORE, REDIRECTIONS, Unread, _normalise
@@ -49,7 +50,7 @@ def read(command: str, lists: ReaderLists) -> tuple[list[Subcommand], bool]:
     """The simple commands of the text without its comments, those in each `$(…)`, each backtick pair and
     each string a shell is told to run too, and whether a way of reading followed the text to its end.
     `Unread` past the bounds. They are those of `tokens.split`, counted anew, but a step to a heredoc's end
-    word counts each of its characters for a fiftieth here."""
+    word counts the characters it steps over, each for a fiftieth here."""
     found: list[Subcommand] = []
     left = [MOST_READ + 5 * len(command)]
     ways = [
@@ -116,11 +117,22 @@ ESCAPES = {
 }
 
 
+class _Closes(StrEnum):
+    """What ends the open thing the walk is in. A value is the character that ends it, which the walk compares
+    with the text's; none ends the first and the last."""
+
+    TEXT = ""  # nothing is open
+    PARENTHESIS = ")"  # a `$(`, or a `(` in one: a shell text
+    QUOTE = '"'
+    BRACE = "}"  # a `${`
+    BODY = "body"  # a heredoc body
+
+
 @dataclass(slots=True)
 class _Open:
-    """What the walk is in: a `"`, a `$(`, a `(` in one, or a `${`."""
+    """What the walk is in: a `"`, a `$(`, a `(` in one, a `${` or a heredoc body."""
 
-    closes: str
+    closes: _Closes
     goes_on: bool  # the word goes on after it
     quoted: bool = False  # a `${` in double quotes, or in such a one
     cases: int = 0  # the `case` in it that no `esac` has ended: a `)` then ends a pattern, and closes nothing
@@ -168,28 +180,28 @@ class _Walk:
         self.in_word, self.command = in_word, command
 
     def _step(self) -> None:
-        inner = self.opened[-1] if self.opened else _Open("", False)
+        inner = self.opened[-1] if self.opened else _Open(_Closes.TEXT, False)
         ch = self.text[self.i]
-        shell = inner.closes in ("", ")")
+        shell = inner.closes in (_Closes.TEXT, _Closes.PARENTHESIS)
         if ch == "\\":  # an escaped line break is no character
             joined = self.text.startswith("\\\n", self.i)
             self._take(2, self.in_word or not joined, self.command and joined)
         elif whole := self._whole(
-            ch, shell or (inner.closes == "}" and not (self.way.literal and inner.quoted))
+            ch, shell or (inner.closes is _Closes.BRACE and not (self.way.literal and inner.quoted))
         ):
             self._take_whole(ch, whole)
         elif self.text.startswith("$(", self.i):
-            self.opened.append(_Open(")", True))
+            self.opened.append(_Open(_Closes.PARENTHESIS, True))
             self.substituted.append(self.i + 2)
             self._arithmetic(self.i + 1)
             self._take(2, False, True)
         elif self.text.startswith("${", self.i):
-            self.opened.append(_Open("}", True, inner.closes == '"' or inner.quoted))
+            self.opened.append(_Open(_Closes.BRACE, True, inner.closes is _Closes.QUOTE or inner.quoted))
             self._take(2, True)
         elif ch == inner.closes:
             self._close()
         elif ch == '"':
-            self.opened.append(_Open('"', True))
+            self.opened.append(_Open(_Closes.QUOTE, True))
             self._take(1, True)
         elif shell:
             self._shell(ch)
@@ -211,8 +223,9 @@ class _Walk:
             return
         if ch == "`":
             # in double quotes a backslash escapes a `"` in it too; in a `${…}` there shells differ
-            inner = self.opened[-1] if self.opened else _Open("", False)
-            ways = [r'`$\\"'] * (inner.closes == '"' or inner.quoted) + [r"`$\\"] * (inner.closes != '"')
+            inner = self.opened[-1] if self.opened else _Open(_Closes.TEXT, False)
+            quote = inner.closes is _Closes.QUOTE
+            ways = [r'`$\\"'] * (quote or inner.quoted) + [r"`$\\"] * (not quote)
             self.commands += [re.sub(rf"\\([{marks}])", r"\1", whole["held"]) for marks in ways]
 
     def _close(self) -> None:
@@ -220,7 +233,7 @@ class _Walk:
             self._take(1, False, True)
             return
         closed = self.opened.pop()
-        if closed.closes == ")" and closed.goes_on:
+        if closed.closes is _Closes.PARENTHESIS and closed.goes_on:
             start = self.substituted.pop()
             if not self.substituted:
                 self.commands.append(self.text[start : self.i])
@@ -243,7 +256,7 @@ class _Walk:
         if ch == "(":
             self._arithmetic(self.i)
             if self.opened:
-                self.opened.append(_Open(")", False))
+                self.opened.append(_Open(_Closes.PARENTHESIS, False))
         elif ch == "<" and self.i >= self.operator:
             if match := HEREDOC.match(self.text, self.i):
                 self.waiting.append((match[1], match[2]))
@@ -253,7 +266,8 @@ class _Walk:
             self.i, bodies = _past_bodies(self.text, self.i, self.waiting, self.way)
             self.waiting = []
             for body in [] if self.substituted else bodies:  # the contents of a `$(` are walked again whole
-                self.commands += _Walk(body, self.way, opened=[_Open("body", True, True)]).read()[0].commands
+                in_body = _Open(_Closes.BODY, True, True)
+                self.commands += _Walk(body, self.way, opened=[in_body]).read()[0].commands
 
 
 def _units(text: str, way: _Way) -> list[_Unit]:
