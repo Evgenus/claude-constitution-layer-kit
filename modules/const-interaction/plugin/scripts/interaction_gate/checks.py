@@ -54,6 +54,26 @@ def left_out(entries: Sequence[Entry], reader: ReaderLists) -> list[str]:
     return named
 
 
+def holds(entries: Sequence[Entry], command: str) -> bool:
+    """Whether the text holds the words of an entry in their order, and one of its flags after them where it
+    lists any, each as a whole word, wherever they stand. Asked only of a text the reader could not follow.
+    Each word is sought once, from the end of the one before, so the time grows with the text's length."""
+    text = command.replace("\\\n", "")
+    for entry in entries:
+        signs = [(flag, re.escape(flag[1])) for flag in entry.flags]  # a short flag may be any sign
+        flags = (rf"-[^\W{sign}]*{sign}\w*" if len(flag) == 2 else re.escape(flag) for flag, sign in signs)
+        words = [re.escape(word) for word in entry.command] + (["|".join(flags)] if entry.flags else [])
+        at = 0
+        for word in words:
+            found = re.compile(rf"(?<![\w-])(?:{word})(?![\w-])").search(text, at)
+            if found is None:
+                break
+            at = found.end()
+        else:
+            return True
+    return False
+
+
 def _matches(entry: Entry, subcommand: Subcommand) -> str | None:
     """The flag the subcommand carries for the entry, empty when the entry names no flag; None when
     the subcommand does not match the entry."""

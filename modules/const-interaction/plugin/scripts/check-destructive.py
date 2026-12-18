@@ -9,7 +9,8 @@ Modes:    no arguments  read one PreToolUse event of the Bash tool on stdin and 
                         dial, an entry's words matching with only options between them; a match
                         asks the platform to prompt the user, with the entry's teaching text as
                         the reason. So does a command it cannot read within its bounds, where the
-                        dial lists anything. A run that is late asks about the whole command, unread
+                        dial lists anything, and one it cannot follow to its end that holds the
+                        words of an entry. A run that is late asks about the whole command, unread
                         (the module clock of the package);
           --scan [DIR] --command <text>
                         explain what the dial of the repository containing DIR (default: the
@@ -29,7 +30,7 @@ Exit:     0 green, or nothing to examine (the count line says which) — and als
             denies the call with that reason; and a run that the clock ends, whether or not
             it asks;
           2 finding in the scan — the command matches an entry, or cannot be read within the bounds
-            where the dial lists anything;
+            where the dial lists anything, or cannot be followed and holds the words of an entry;
           1 configuration failure — the checker could not run. Never a silent pass.
 Output:   hook, block: one JSON object on stdout; hook, warn: one JSON object on stdout with
           the finding as context and the command let through; scan: everything on stdout.

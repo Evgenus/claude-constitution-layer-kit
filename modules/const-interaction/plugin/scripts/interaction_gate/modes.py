@@ -14,7 +14,7 @@ from constitution_layer_kit.model import EXIT_GREEN, PRE_WRITE, SHELL, Finding, 
 from constitution_layer_kit.output import Output
 from constitution_layer_kit.pipeline import Skip
 
-from . import checks, clock, messages, tokens
+from . import checks, clock, messages, tokens, walk
 from . import dials as own_dials
 from .model import COMMAND_FLAG, InteractionDials, Subcommand
 
@@ -91,12 +91,19 @@ def scan_with(output: Output, start: Path, values: cli.Values) -> int:
 
 def _read(dials: InteractionDials, command: str) -> tuple[list[Subcommand], list[Finding]]:
     """The subcommands of the command and the findings on them; one finding on the whole command, and no
-    subcommand, where it cannot be read within the bounds and the list gates anything."""
+    subcommand, where it cannot be read within the bounds and the list gates anything. Where the first
+    reading finds nothing, the second is asked. Where that one cannot follow the text to its end and the text
+    holds the words of an entry, one finding on the whole command."""
     try:
         subcommands = tokens.split(command, dials.reader)
+        hits = checks.match(dials.destructive, subcommands)
+        if not hits:
+            again, followed = walk.read(command, dials.reader)
+            hits = checks.match(dials.destructive, again)
+            if hits:
+                subcommands = again
+            elif not followed and checks.holds(dials.destructive, command):
+                return subcommands, [messages.d4_not_followed(command)]
     except tokens.Unread:
         return [], [messages.d2_unread(command)] if dials.destructive else []
-    return subcommands, [
-        messages.d1_destructive(hit.entry, hit.subcommand, hit.matched)
-        for hit in checks.match(dials.destructive, subcommands)
-    ]
+    return subcommands, [messages.d1_destructive(hit.entry, hit.subcommand, hit.matched) for hit in hits]

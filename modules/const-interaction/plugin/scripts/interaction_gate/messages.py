@@ -61,6 +61,17 @@ def d2_unread(command: str) -> Finding:
     )
 
 
+def d4_not_followed(command: str) -> Finding:
+    return Finding(
+        Key.D4,
+        f"unclear command: '{echoed(command)}' holds a quote or expansion the gate cannot follow",
+        "past such a place the gate may take a command for quoted text, so a listed one can stand there"
+        " unseen",
+        "write it as commands one after another, each a call of its own; to run it as written, confirm at the"
+        " prompt — where no prompt can be shown, get the user's yes in chat and run it again",
+    )
+
+
 def l1_list_item(rel: str, line: int, text: str) -> Finding:
     return Finding(
         Key.L1,

@@ -32,6 +32,7 @@ class Key(StrEnum):
 
     D1 = "D1"  # a subcommand of the shell command matches an entry of the destructive dial
     D2 = "D2"  # the shell command cannot be read to its end within the bounds
+    D4 = "D4"  # the reader cannot follow the shell command to its end
     L1 = "L1"  # a list of a covered document has an item that opens with no handle
     L2 = "L2"  # the dial territories is set and matches no Markdown file git lists
 

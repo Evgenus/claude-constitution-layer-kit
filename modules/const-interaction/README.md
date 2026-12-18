@@ -36,7 +36,7 @@ A second check holds the handle rule for documents. A scan reports every bullete
 
 **The hook before a shell command.** A hook on the event before a shell command runs before every command of the platform's `Bash` tool. It splits the command as the platform does, on `&&`, `;`, `|` and the rest, and looks inside `$(…)`. It strips wrappers such as `sudo`, `env` and `time`, and reads the string a shell such as `bash -c` is told to run. It steps over a program's options to find its verb. Where a piece matches an entry, it answers the platform with the entry's teaching text and the ask decision. It cannot see a command built from a variable, an `eval`, a script file that deletes, or a deletion through a file tool. Nor can it see an argument the entries cannot name, such as `git checkout` of any path. The list is the gate; the class is the rule.
 
-**The explain.** The same script has a second mode, run by hand with a command as its argument. It shows the reading of the command and what the list does to it, without running it, and exits 2 on a match.
+**The explain.** The same script has a second mode, run by hand with a command as its argument. It shows the reading of the command and what the list does to it, without running it, and exits 2 on a finding.
 
 **The list scan.** A command-line scan over every Markdown file git lists, exit code 2 on a finding. It reads a grammar: the handle forms are patterns. A project whose documents key items by a bold label or a link adds those forms.
 

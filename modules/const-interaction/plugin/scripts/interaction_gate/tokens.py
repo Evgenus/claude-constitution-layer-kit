@@ -3,9 +3,10 @@ match its permission rules; this module repeats that split on the raw text so th
 or a subshell does not hide the program; the options between a program and its verb stay in the
 words, and the entry's matching steps over them. Where the reader cannot split a text
 cleanly it errs toward examining more — the text is one subcommand of its words; what it does
-not see at all — a verb built from a variable, an `eval`, a heredoc fed to a shell, a heredoc operator
-inside a quote opened on an earlier line, a wrapper flag the lists it is given omit — is stated as its
-limit in the module's document."""
+not see at all — a verb built from a variable, an `eval`, a heredoc fed to a shell, a wrapper flag the
+lists it is given omit — is stated as its limit in the module's document. It can lose its place, as after a
+`$'…'` that holds an escaped quote. So wherever its reading holds no listed command, the module `walk` reads
+the text once more."""
 
 from __future__ import annotations
 
@@ -519,7 +520,7 @@ def _unit_end(text: str, i: int) -> int:
             # A `${…}` is read as outside quotes, as bash 3.2 reads it; zsh, dash and ksh take a `'` in it
             # literally. Read as a quote, a `'` starts one span: to the next `'`, then to the `}`, then to the
             # closing `"`, else to the piece's end. The second reading keeps a redirection inside that span:
-            # `git push "${x:-'}" --force>/dev/null` passes, as with no redirection pass.
+            # `git push "${x:-'}" --force>/dev/null` is left to the module `walk`.
             if text.startswith("${", j):
                 j = _brace_end(text, j + 2)
                 continue
