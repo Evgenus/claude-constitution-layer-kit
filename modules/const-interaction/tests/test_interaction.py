@@ -276,11 +276,11 @@ def test_t5() -> None:
     assignments, a program path and the options between a program and its verb hide nothing:
     `sudo /bin/rm -r`, `git -c k=v push -f`, `FOO=1 timeout 5 git stash drop`, `nohup git
     filter-repo`, `git gc --prune=now`, `env -i`, `sudo -k`, `sudo --user root`, `/usr/bin/env`,
-    `bash -lc`, `exec`, `exec -a x rm -r y`, `if ...; then`, a redirection `2>&1`. A leading array
-    or `+=` assignment, also after `env`, each before `git push -f`: `arr[0]=1`, `a[i]=1`, `a[1]+=x`,
-    `FOO+=:/x` and `env FOO+=1`. A redirection before the program, its target attached or the next
-    word, between the program and its verb, or after a wrapper, since 2026-11-13: `2>/dev/null git
-    push -f`, `2> /dev/null git push -f`, `git 2>/dev/null push -f`, `sudo >x git push -f`, `>out.log rm -rf
+    `bash -lc`, `exec`, `exec -a x rm -r y`, `if ...; then`, a redirection `2>&1`. A leading array or `+=`
+    assignment, also after `env`, each before `git push -f`: `arr[0]=1`, `a[i]=1`, `a[$k]=1`, `a[1+1]=1`,
+    `a[1]+=x`, `FOO+=:/x` and `env FOO+=1`. A redirection before the program, its target attached or the
+    next word, between the program and its verb, or after a wrapper, since 2026-11-13: `2>/dev/null git push
+    -f`, `2> /dev/null git push -f`, `git 2>/dev/null push -f`, `sudo >x git push -f`, `>out.log rm -rf
     build`. One attached to a word, `git push --force>/dev/null`, and one inside the string a shell runs,
     `bash -c ">x; git push -f"` and `sh -c ">log; rm -rf build"`, both since 2026-11-13. An escaped `>` or
     `<` before `|` or `&`: `echo \\>|git push -f`, `echo \\>&git push -f` and `echo \\<&rm -rf build`.
@@ -317,6 +317,8 @@ def test_t5() -> None:
     for text in (
         "arr[0]=1 git push -f",
         "a[i]=1 git push -f",
+        "a[$k]=1 git push -f",
+        "a[1+1]=1 git push -f",
         "a[1]+=x git push -f",
         "FOO+=:/x git push -f",
         "env FOO+=1 git push -f",
@@ -546,7 +548,7 @@ def test_t6() -> None:
         ("echo 'a\n<<EOF'\ngit push --force\nEOF", "git push --force", 3),
         ('git push "${x:-\'}" --force>/dev/null', 'git push "${x:-\'}" --force>/dev/null', 3),
         ("git \\\n2>&1 push --force", "git \\\n2>&1 push --force", 2),
-        # a backtick pair above a heredoc body, read both ways: a `"` there may be a plain character
+        # a backtick pair in a heredoc body, read both ways: a `"` there may be a plain character
         ('cat <<EOF\nsay "x\n`echo \\"; git push --force; echo \\"`\nEOF', "git push --force", 6),
         ('cat <<EOF\n"`echo \\"; git push --force; echo \\"`"\nEOF', "git push --force", 6),
         ('cat <<EOF\n${y:-"`echo \\"; git push --force; echo \\"`"}\nEOF', "git push --force", 6),
@@ -1106,7 +1108,7 @@ def reader_dial_cases(prefix: str) -> list[tuple[dict[str, object], str]]:
                 " reader takes both off before it looks for a shell, so the entry can never match — fix:"
                 " remove the entry; a shell is named by the program that runs the string",
             )
-            for word in ("if", "FOO=1")
+            for word in ("if", "FOO=1", "a+=1", "a[0]=1")
         ),
         (
             own(wrappers=[{"command": ["uv"], "with_value": ["--with"], "command_flags": ["--with"]}]),
@@ -1403,8 +1405,8 @@ def test_t10() -> None:
     after it. The pattern of 105 characters with a group name of 100 gives the compiler's words
     over 80 characters, which stand whole after the cut pattern.
 
-    Entries the reader does not read as themselves: a path, a wrapper, an assignment, `exec`, a
-    wrapper alone, `x/`, `/`, `bash -c x`, and words that need echoing.
+    Entries the reader does not read as themselves: a path, a wrapper, an assignment, `FOO+=1`, `exec`,
+    a wrapper alone, `x/`, `/`, `bash -c x`, and words that need echoing.
 
     The lines of the dials `wrappers` and `shells`: a wrong shape of the list or of an entry, an
     unknown field, a bad `command` in each dial, a first word that is a shell word or an
@@ -1544,6 +1546,12 @@ def test_t10() -> None:
             unread(["FOO=1", "x"]),
             prefix + "const-interaction.destructive entry 1: command [FOO=1, x] is read by the gate as [x]"
             " — fix: write command: [x]; the gate compares the reading, so this entry can never match",
+        ),
+        (  # so is an append assignment
+            unread(["FOO+=1", "git", "push"]),
+            prefix + "const-interaction.destructive entry 1: command [FOO+=1, git, push] is read by the gate"
+            " as [git, push] — fix: write command: [git, push]; the gate compares the reading, so this entry"
+            " can never match",
         ),
         (
             unread(["exec", "x"]),

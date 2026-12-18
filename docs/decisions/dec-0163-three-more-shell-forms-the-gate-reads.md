@@ -1,13 +1,13 @@
 ---
 id: dec-0163-three-more-shell-forms-the-gate-reads
 type: task-record
-title: The shell gate ends a heredoc with its `$(…)`, reads a backtick pair above a body both ways, and takes off `a[0]=1` and `a+=1`
+title: Three more shell forms the gate reads
 status: inactive
 stakes: process
 decider: Eugene Chernyshov
 ---
 
-# The shell gate ends a heredoc with its `$(…)`, reads a backtick pair above a body both ways, and takes off `a[0]=1` and `a+=1`
+# Three more shell forms the gate reads
 
 ## Context
 
@@ -47,7 +47,7 @@ A check of the fix then found that zsh's `case` form and a backslash-newline bef
 
 <a id="r2"></a>**R2.** R1 holds mostly. A form the walk does not know falls to the general sentence of limit 4. Among such forms are `x=(cat <<EOF)`, a `case` pattern's `)` in a `<(…)` under zsh, and a backslash-newline before the `(`. The first reading does not change: it still drops the lines after such an operator, and the walk adds what it finds.
 
-## 2. A backtick pair above a heredoc body
+## 2. A backtick pair in a heredoc body
 
 These options were put to the decider:
 
@@ -72,7 +72,7 @@ These options were put to the decider:
 
 The session recommended E. Limit 4 errs toward examining more, so E's needless questions fit it, and A's misses do not. G would ask less, with more code, for texts no consumer wrote. The session told the decider that E asks without need on eight made-up texts that no shell runs. It also said that any fix needs a version, a paid eval run and a record. The decider picked E in chat on 2026-12-18, with the word "A", the letter E had in the question.
 
-<a id="r3"></a>**R3.** Where a heredoc body lies anywhere below a backtick pair in the walk, the pair is mostly read both ways: with `\"` as `"`, and as written. A form where it is not falls to the general sentence of limit 4. A `"` in a body still opens a quote for the walk.
+<a id="r3"></a>**R3.** In the walk, a backtick pair in a heredoc body is mostly read both ways: with `\"` as `"`, and as written. A form where it is not falls to the general sentence of limit 4. A `"` in a body still opens a quote for the walk.
 
 <a id="r4"></a>**R4.** Limit 4 names the needless questions of R3. A pair in a `"…"` in a `${…}` of a body can ask where the shells read it one way only, as after `#`, `%` or `/`.
 
@@ -102,7 +102,7 @@ A check of the fix then found a third dial that A reaches. A `destructive` entry
 
 ## 4. The older rulings on this gate
 
-<a id="r8"></a>**R8.** This record widens R1 of [dec-0162-a-second-walk-reads-a-command-the-readings-miss](dec-0162-a-second-walk-reads-a-command-the-readings-miss.md#r1). The walk now mostly ends a heredoc with the `$(…)`, `<(…)` or `>(…)` that holds it, and mostly reads a backtick pair above a body both ways. R2 and R4 of that record stand. The general sentence of limit 4, which R4 of that record states, holds the forms that R2 and R6 leave. R4 adds to the needless questions that limit 4 names. With R5, the reader does what R6 of [dec-0042-interaction-module-rulings](dec-0042-interaction-module-rulings.md#r6) says of a leading assignment for more forms. R1 and R14 of [dec-0066-interaction-reader-dials-and-entry-matching](dec-0066-interaction-reader-dials-and-entry-matching.md#r1) stand, and by R7 they refuse more entries.
+<a id="r8"></a>**R8.** This record widens R1 of [dec-0162-a-second-walk-reads-a-command-the-readings-miss](dec-0162-a-second-walk-reads-a-command-the-readings-miss.md#r1). The walk now mostly ends a heredoc with the `$(…)`, `<(…)` or `>(…)` that holds it, and mostly reads a backtick pair in a heredoc body both ways. R2 and R4 of [dec-0162-a-second-walk-reads-a-command-the-readings-miss](dec-0162-a-second-walk-reads-a-command-the-readings-miss.md#r2) stand. R4 of [dec-0162-a-second-walk-reads-a-command-the-readings-miss](dec-0162-a-second-walk-reads-a-command-the-readings-miss.md#r4) states the general sentence of limit 4. That sentence holds the forms that R2 and R6 of this record leave. R4 of this record adds to the needless questions that limit 4 names. With R5 of this record, the reader does what R6 of [dec-0042-interaction-module-rulings](dec-0042-interaction-module-rulings.md#r6) says of a leading assignment for more forms. R1 and R14 of [dec-0066-interaction-reader-dials-and-entry-matching](dec-0066-interaction-reader-dials-and-entry-matching.md#r1) stand, and by R7 of this record they refuse more entries.
 
 <a id="r9"></a>**R9.** No new survey is made. The change rests on the runs named here. How the gate splits a command stays as [res-0012-const-interaction](../research/res-0012-const-interaction.md) surveyed it, so no mechanism is reopened.
 
@@ -112,7 +112,7 @@ A check of each fix measured it alone, before the three were put on one branch. 
 
 - **A heredoc in a `$(…)`.** Of 4,032 made-up texts, a shell ran the listed command in 2,352. The gate passed 1,260 of those before R1, and none with it. R1 also asks without need on 20 texts, each `$(cat <<-EOF) <<EOF` with a tab before `EOF`.
 - **In a `<(…)` or a `>(…)`.** Of 2,016 made-up texts, a shell ran the listed command in 1,344. The gate passed 720 of those before R1, and none with it. R1 also asks without need on 12 texts, each `cat <(cat <<-EOF) <<EOF` with a tab before `EOF`.
-- **A backtick pair above a body.** The gate passed nine made-up texts that bash or zsh runs before R3, and none with it.
+- **A backtick pair in a heredoc body.** The gate passed nine made-up texts that bash or zsh runs before R3, and none with it.
 - **An array or `+=` assignment.** The gate passed four made-up forms that bash runs before R5, and none with it.
 - **Real commands.** These are the different `Bash` commands of the kit's own sessions. Of 19,131 that hold a `<<`, the gate asks about 557 before and with R1. Of 605 that hold a `<(` or `>(`, it asks about 11 before and with R1. Of 141,556 in all, it asks about 1,561 before and with R3. Of 1,850 that hold an array or `+=` assignment word, it asks about 39 before and with R5. In each set no answer differs.
 - **Tests.** The module's tests on the branch give 112 passed and 30 skipped.
@@ -125,9 +125,9 @@ The commits of this record's branch apply every item, so the record is born `ina
 
 1. R1 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the walk](../../modules/const-interaction/plugin/scripts/interaction_gate/walk.py), `_close`, `_ended` and `_shell`.
 2. R2 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
-3. R3 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the module's limit 4](../../modules/const-interaction/MODULE.md#t9); [the walk](../../modules/const-interaction/plugin/scripts/interaction_gate/walk.py), `_take_whole`.
+3. R3 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the module's limit 4](../../modules/const-interaction/MODULE.md#t9); [the walk](../../modules/const-interaction/plugin/scripts/interaction_gate/walk.py), `_take_whole` and `_step`.
 4. R4 — [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
 5. R5 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the reader](../../modules/const-interaction/plugin/scripts/interaction_gate/tokens.py), `ASSIGNMENT`, `_normalise` and `_after_wrapper`.
-6. R6 — [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
+6. R6 — [the module's invariant](../../modules/const-interaction/MODULE.md#t5); [the module's limit 4](../../modules/const-interaction/MODULE.md#t9).
 7. R7 — [the module's message table](../../modules/const-interaction/MODULE.md#t6), its row C5; [the dials](../../modules/const-interaction/plugin/scripts/interaction_gate/dials.py), `_refuse_stripped_first_word` and `_entry`.
 8. R8, R9 — history only: what R1 to R7 change in older rulings, and why this change made no survey.
