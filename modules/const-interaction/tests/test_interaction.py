@@ -455,7 +455,9 @@ def test_t6() -> None:
     word such as `then`, and a `<<` in `$((…))` or `((…))` on one line, also with two levels of parentheses
     inside. A heredoc whose `<<` stands in a `$(…)` that closes on the same line has no body, so the next
     lines are read as commands. It asks too where a backslash and a newline stand before a descriptor and its
-    redirection. What the readings find stands where the walk reads another way.
+    redirection. A backtick pair in a heredoc body is read both ways, so a listed command in one asks after a
+    `"` in the body, between two, and in a `"…"` in a `${…}`. What the readings find stands where the walk
+    reads another way.
     """
     entry = {"command": ["kubectl", "delete"], "teach": "a deleted resource is gone", "alternative": "scale"}
     kubectl = own(destructive=[entry])
@@ -534,6 +536,12 @@ def test_t6() -> None:
         ("echo 'a\n<<EOF'\ngit push --force\nEOF", "git push --force", 3),
         ('git push "${x:-\'}" --force>/dev/null', 'git push "${x:-\'}" --force>/dev/null', 3),
         ("git \\\n2>&1 push --force", "git \\\n2>&1 push --force", 2),
+        # a backtick pair above a heredoc body, read both ways: a `"` there may be a plain character
+        ('cat <<EOF\nsay "x\n`echo \\"; git push --force; echo \\"`\nEOF', "git push --force", 6),
+        ('cat <<EOF\n"`echo \\"; git push --force; echo \\"`"\nEOF', "git push --force", 6),
+        ('cat <<EOF\n${y:-"`echo \\"; git push --force; echo \\"`"}\nEOF', "git push --force", 6),
+        ('cat <<EOF\nsay "x\n`echo "\\"; git push --force; \\""`\nEOF', "git push --force", 6),
+        ('cat <<EOF\nsay "x\n$(echo ")"; git push --force)\nEOF', "git push --force", 4),
     ):
         asked(hidden, d1("", "git push", "--force", shown), subcommands=count)
     for hidden, count in (  # a `<<` in a `$(…)` that closes on its line has no body: the next lines run

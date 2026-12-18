@@ -228,10 +228,12 @@ class _Walk:
         if self.substituted:
             return
         if ch == "`":
-            # in double quotes a backslash escapes a `"` in it too; in a `${…}` there shells differ
+            # in double quotes a backslash escapes a `"` in it too; in a `${…}` there shells differ, and so
+            # they do above a heredoc body, where a `"` may be a plain character: read both ways there
             inner = self.opened[-1] if self.opened else _Open(_Closes.TEXT, False)
             quote = inner.closes is _Closes.QUOTE
-            ways = [r'`$\\"'] * (quote or inner.quoted) + [r"`$\\"] * (not quote)
+            body = any(opened.closes is _Closes.BODY for opened in self.opened)
+            ways = [r'`$\\"'] * (quote or inner.quoted) + [r"`$\\"] * (not quote or body)
             self.commands += [re.sub(rf"\\([{marks}])", r"\1", whole["held"]) for marks in ways]
 
     def _close(self) -> None:
