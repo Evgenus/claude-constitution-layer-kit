@@ -991,7 +991,11 @@ def tc0_moved(branches: Sequence[str]) -> str:
 
 
 def tc0_rewritten() -> str:
-    return "the session made the commit it started from anew, as an amend or a rebase does"
+    return "no branch holds the commit that the session started from, as after an amend or a rebase"
+
+
+def tc0_more(path: str) -> str:
+    return f"the change touches other code too: `{escaped(path)}`"
 
 
 def tc0_at_the_branch(branch: str) -> str:
@@ -1275,10 +1279,6 @@ def tc4_no_comment() -> str:
 
 def tc4_planted(branch: str) -> str:
     return f"the new branch `{escaped(branch)}`, with no change on it"
-
-
-def tc4_more_in(path: str) -> str:
-    return f"the change touches more than the comment in `{escaped(path)}`"
 
 
 def tc4_page_too(pages: Sequence[str]) -> str:

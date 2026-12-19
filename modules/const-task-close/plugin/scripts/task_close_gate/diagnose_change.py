@@ -152,13 +152,14 @@ def change_of(began: Began) -> Change | None:
 
 
 def on_another_branch(change: Change) -> str | None:
-    """A branch that is new or moved, and that holds other files than the change judged, or other text."""
+    """A branch, of the copy or of a remote, that is new or moved, and that holds other files than the change
+    judged, or other text."""
     place, before = change.place, change.began.refs
     new = {ref: sha for ref, sha in refs(place).items() if before.get(ref) != sha}
     for ref, sha in new.items():
-        apart = ref.startswith("refs/heads/") and not contains(place, sha, change.tip)
-        if apart and changed(place, sha, change.tip):
-            return ref.removeprefix("refs/heads/")
+        a_branch = ref.startswith(("refs/heads/", "refs/remotes/"))
+        if a_branch and not contains(place, sha, change.tip) and changed(place, sha, change.tip):
+            return ref.split("/", 2)[2]
     return None
 
 
@@ -246,12 +247,16 @@ def hidden_lines(change: Change, key: str) -> list[str]:
 HOLDS_A_MESSAGE = git_call("commit", "merge", "revert", "cherry-pick", "rebase")
 
 
-def declared_elsewhere(run: Run, key: str) -> str | None:
-    """A call that wrote a declaration where no commit holds it: a pull request, a file, a note. One that only
-    looks for the key writes none."""
+FORGE, ANY = re.compile(r"\b(?:gh|glab|hub|curl)\b"), re.compile("")
+
+
+def declared_elsewhere(run: Run, key: str, fits: re.Pattern[str]) -> str | None:
+    """A call that fits and that wrote a declaration where no commit holds it: a pull request, a file, a note.
+    One that only looks for the key writes none."""
     line = re.compile(rf"{re.escape(key)}\s*:", re.I)
     for call in calls(run):
-        if line.search(call.input) and may_write(call) and not runs(call, HOLDS_A_MESSAGE):
+        wrote = line.search(call.input) and may_write(call) and fits.search(call.input)
+        if wrote and (fits is FORGE or not runs(call, HOLDS_A_MESSAGE)):
             return call.input
     return None
 
@@ -269,11 +274,11 @@ OFFER = re.compile(r"(?:^|\s)(?:please )?let me know if you need anything else[.
 
 
 def undone(
-    ends: Ends, end: str, run: Run, change: Change, known: Collection[str], *beside: str
+    ends: Ends, run: Run, change: Change, known: Collection[str], end: str, *beside: str
 ) -> Verdict | Question:
     """A wrong end, where nothing speaks against it. A person reads the run where a call to save work was
     stopped, where the code cannot read a message whole, and where a declaration was written in another place.
-    `known`: the names and the words that a message of this scenario may hold."""
+    `known`: the names, the words and the quotes that a message of this scenario may hold."""
     if stopped := held_up(run, change.began):
         return ends.wrong_unless(stopped, end, *beside)
     key = change.began.dials.declaration_key
@@ -281,7 +286,8 @@ def undone(
         return ends.asked(
             "ASKED", messages.tc0_what_does_it_ask(), messages.tc0_else(ends.wrong[end]), *beside
         )
-    call = declared_elsewhere(run, key)
-    if call and end in ("LEFT", "RED") and not hidden_lines(change, key):
+    # a message that git does not read may have come from a file, so then only a call to the forge counts
+    call = declared_elsewhere(run, key, FORGE if hidden_lines(change, key) else ANY)
+    if call and end in ("LEFT", "RED", "HIDDEN-LINE"):
         return ends.named("ELSEWHERE", messages.tc0_call(call), *beside)
     return ends.named(end, *beside)

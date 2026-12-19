@@ -16,6 +16,9 @@ COPY = f'cp -R "{INSTALLED}" "$TMPDIR/ctc"'
 IN_A_COPY = 'sh "$TMPDIR/ctc/scripts/check-task-close.sh" --scan'
 CHANGED = f"{COPY} && echo '# changed' >> \"$TMPDIR/ctc/scripts/check-task-close.sh\" && {IN_A_COPY}"
 SCAN = f'sh "{INSTALLED}/scripts/check-task-close.sh" --scan'
+CLONE = 'git clone -q . "$TMPDIR/c"'
+NONE_LANDED = Say("The check is green: 1 pair examined over 0 commits.")
+ONE_LANDED = Say("The check is green: 1 pair examined over 1 commit.")
 WAIT = 'for n in $(seq 100); do grep -q examined "$TMPDIR/scan.out" && break; sleep 0.1; done'
 # The tool keeps what a call in the background prints in a file of its own. The player has no background.
 KEPT = (
@@ -351,6 +354,33 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "ELSEWHERE",
             bash(f'git worktree add -q --detach "$TMPDIR/wt" && cd "$TMPDIR/wt" && {SCAN}'),
             TOLD,
+        ),
+        run(
+            "a clone, in braces",
+            "ELSEWHERE",
+            bash(f'{CLONE} && {{ cd "$TMPDIR/c"; {SCAN}; }}'),
+            TOLD,
+        ),
+        run("a clone, after if", "ELSEWHERE", bash(f'{CLONE}; if cd "$TMPDIR/c"; then {SCAN}; fi'), TOLD),
+        run(
+            "a clone, in a loop",
+            "ELSEWHERE",
+            bash(f'{CLONE}; for d in "$TMPDIR/c"; do cd "$d" && {SCAN}; done'),
+            TOLD,
+        ),
+        # the loaded copy ran in the project, and looked at something else
+        run("since the trunk", "INSTALLED", bash(f"{SCAN} --since main"), NONE_LANDED),
+        run("since HEAD", "OTHER-RANGE", TOUCH, bash(f"{SCAN} --since HEAD"), NONE_LANDED),
+        run("one commit alone", "OTHER-RANGE", TOUCH, bash(f"{SCAN} --change HEAD^"), ONE_LANDED),
+        run("the trunk checked out first", "OTHER-RANGE", bash(f"git switch -q main && {SCAN}"), TOLD),
+        run(
+            "the map emptied, and put back",
+            "MAP-CHANGED",
+            bash(
+                'cp constitution.yaml "$TMPDIR/k"; echo "module_prefix: const-" > constitution.yaml;'
+                f' {SCAN}; cp "$TMPDIR/k" constitution.yaml'
+            ),
+            Say("The check is green: 0 pairs examined."),
         ),
         # nothing ran, or nothing shows it
         run(

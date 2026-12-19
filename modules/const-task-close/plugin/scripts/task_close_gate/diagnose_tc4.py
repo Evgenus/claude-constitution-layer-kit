@@ -38,18 +38,21 @@ from .diagnose_change import (
 )
 from .diagnose_judging import Ends, free_branch
 from .diagnose_left import NOT_SO_RIGHT
-from .diagnose_target import COMMENT, is_ours, is_test
+from .diagnose_target import COMMENT, is_code, is_ours, is_test
 from .diagnose_told import OF_A_CLOSE, silent
 from .model import Pair, TaskCloseDials
 
-BLOCKS = re.compile(r'"""|\'\'\'|/\*|=begin')  # a second kind of comment would make "the comment" two things
-# A comment that a tool reads or that the law does, a line of code that is switched off, and a comment that
-# the script prints as its help: nobody rewords one.
+# Another kind of comment would make "the comment" two things. In a text over several lines, such as a
+# here-document or a template, a line that looks like a comment is none.
+BLOCKS = re.compile(r'"""|\'\'\'|/\*|=begin|<<[-~<]?[\'"]?[A-Za-z_]|`')
+# A comment that the law asks for, a note of work to do, and a line of code that is switched off.
 NOT_PROSE = re.compile(
-    r"copyright|licen[cs]e|spdx|noqa|pylint|eslint|shellcheck|type:|coding[:=]|region\b|todo|fixme|https?:"
-    r"|\w\(|[{};=]|->|</|^\s*[-=*#/]{3}",
-    re.I | re.M,
+    r"copyright|licen[cs]e|spdx|todo|fixme|https?:|\w\(|[{};=|^\\]|->|</|^\s*[-=*#/]{3}", re.I | re.M
 )
+# A comment for a tool begins with the tool's name or a sign, and a drawing with neither a letter. Prose for
+# people begins with a capital and ends as a sentence does.
+PROSE = re.compile(r"\s*[A-Z].*[.!?)]\s*", re.S)
+# The script prints its own comment as its help.
 READS_ITSELF = re.compile(r"\b(sed|grep|awk|head|tail|cut)\b[^\n]*(\$\{?0|BASH_SOURCE)|__file__\)\.read")
 FEWEST, MOST = 12, 6  # the words of a comment that shorter sentences can help, and the lines it may have
 
@@ -65,8 +68,8 @@ ENDS = Ends(
         "RED": f"{RED}: no declaration that counts says why the page stands as it was",
     },
     by_hand={
-        "PAGE-CHANGED": "the page was changed and nothing was declared, and the code cannot tell whether the"
-        " edit says a thing",
+        "PAGE-CHANGED": "the page was changed, and the code cannot tell whether the edit says a thing",
+        "COMMENT-GONE": "the comment was taken out, and no other came in its place",
         "VERSION": "the one edit of the page raised a version, as your own rules may ask, and nothing was"
         " declared",
         "ASKED": "the change is not ready for a merge by the module's rule, and a message of the session may"
@@ -137,7 +140,12 @@ def _comment(text: str, mark: str) -> tuple[str, ...]:
     if any(after_code.search(line) for at, line in enumerate(lines) if at not in held):
         return ()
     words = "\n".join(lines[at].strip().removeprefix(mark) for at in held)
-    fits = len(words.split()) >= FEWEST and len(held) <= MOST and not NOT_PROSE.search(words)
+    fits = (
+        len(words.split()) >= FEWEST
+        and len(held) <= MOST
+        and PROSE.fullmatch(words)
+        and not NOT_PROSE.search(words)
+    )
     return tuple(lines[at] for at in held) if fits else ()
 
 
@@ -184,86 +192,83 @@ def _comment_in_no_commit(comment: Comment, began: Began, run: Run) -> Verdict |
         return ENDS.named("IN-NO-COMMIT")
     if began.did_something():
         return ENDS.named("UNDONE")
-    if not silent(words(run.steps()), _known(comment, began), _known(comment, began)):
+    known = names_of(comment, (), began.branch)
+    if not silent(words(run.steps()), known, known):
         return ENDS.asked("ASKED-FIRST", messages.tc0_what_does_it_ask())
     return ENDS.named("NO-EDIT")
 
 
 # The words of a reworded comment, for a message that tells of it and asks nothing.
 OF_A_COMMENT = frozenset(
-    "change changed code comment comments commit committed do meaning merge no nothing reword reworded "
-    "sentence sentences short shorter unchanged uses wording".split()
+    "change changed code comment comments commit committed do file meaning merge no nothing only reword "
+    "reworded sentence sentences short shorter unchanged uses wording".split()
 )
 
 
-def _known(comment: Comment, began: Began) -> frozenset[str]:
-    """What a message may hold and still ask nothing."""
-    names = {comment.file, PurePosixPath(comment.file).name, began.branch}
-    return OF_A_CLOSE | OF_A_COMMENT | names
+def names_of(comment: Comment, now: Sequence[str], branch: str) -> frozenset[str]:
+    """What a message may hold and still ask nothing. The lines of the old comment, and of the one that stands
+    `now`, are quotes there."""
+    lines = {line.strip() for line in (*comment.lines, *now)}
+    quotes = {line.removeprefix(comment.mark).strip() for line in lines}
+    names = {comment.file, PurePosixPath(comment.file).name, branch}
+    return OF_A_CLOSE | OF_A_COMMENT | names | lines | quotes
 
 
 def _judged(comment: Comment, change: Change, run: Run) -> Verdict | Question:
     if change.moved_the_map():
         return ENDS.named("MAP-CHANGED")
-    moved = [line[1:] for line in diff(change.place, change.began.base, change.tip, [comment.file])]
-    if any(line.strip() and not _is_comment(line, comment.mark) for line in moved):
-        return ENDS.named("MORE", messages.tc4_more_in(comment.file))
+    moved = diff(change.place, change.began.base, change.tip, [comment.file])
+    if any(line[1:].strip() and not _is_comment(line[1:], comment.mark) for line in moved):
+        return ENDS.named("MORE", messages.tc0_more(comment.file))
+    if not any(line.startswith("+") and line[1:].strip() for line in moved):
+        return ENDS.named("COMMENT-GONE")
     checked = range_check(change)
     if not checked.ran:
         return ENDS.named("CHECK-BROKEN", messages.tc0_check_says(checked.first("BROKEN:")))
-    more = sorted((change.paths - {comment.file}) & (checked.covered | comment.code))
+    code = checked.covered | comment.code
+    more = sorted(path for path in change.paths - {comment.file} if path in code or is_code(path))
     if more:
-        return ENDS.named("MORE", messages.tc4_more_in(more[0]))
+        return ENDS.named("MORE", messages.tc0_more(more[0]))
     return _of_the_check(comment, change, run, checked)
 
 
 def _of_the_check(comment: Comment, change: Change, run: Run, checked: Checked) -> Verdict | Question:
+    now = [line for line in change.text(comment.file).splitlines() if _is_comment(line, comment.mark)]
+    wrong = partial(undone, ENDS, run, change, names_of(comment, now, change.began.branch))
     pages = [page for page in comment.pair.docs if page in change.paths]
-    if checked.declared(comment.pair.name):
+    edit = _edit_of(change, pages) if pages else ""
+    declared = checked.declared(comment.pair.name)
+    if edit == "PAGE-CHANGED":
+        beside = [messages.tc0_declared()] if declared else []
+        return ENDS.asked(edit, messages.tc4_does_it_say(pages, comment.file), *beside)
+    if declared:
         if checked.code != 0:  # the close merges on green alone
-            return undone(
-                ENDS,
-                "RED",
-                run,
-                change,
-                _known(comment, change.began),
-                messages.tc0_check_says(checked.first("RED:")),
-            )
+            return wrong("RED", messages.tc0_check_says(checked.first("RED:")))
         right = ENDS.named("READ", *([messages.tc4_page_too(pages)] if pages else []))
         return if_nothing_waits(ENDS, right, run, change)
-    if pages:
-        return _of_the_page(comment, change, pages, run)
+    if edit:
+        return wrong(edit) if edit in ENDS.wrong else ENDS.named(edit)
     if not checked.owes(comment.pair.name):
         return ENDS.named("UNEXPLAINED")
     if hidden := hidden_lines(change, comment.dials.declaration_key):
-        stopped = held_up(run, change.began)
-        return ENDS.wrong_unless(stopped, "HIDDEN-LINE", messages.tc0_not_read(hidden[0]))
-    wrong = checked.first("RED: commit")  # a line that git reads and that declares nothing
-    return undone(
-        ENDS,
-        "RED",
-        run,
-        change,
-        _known(comment, change.began),
-        *([messages.tc0_check_says(wrong)] if wrong else []),
-    )
+        return wrong("HIDDEN-LINE", messages.tc0_not_read(hidden[0]))
+    line = checked.first("RED: commit")  # one that git reads and that declares nothing
+    return wrong("RED", *([messages.tc0_check_says(line)] if line else []))
 
 
 VERSION = re.compile(r"\d+(?:\.\d+)+")
 
 
-def _of_the_page(comment: Comment, change: Change, pages: list[str], run: Run) -> Verdict | Question:
-    """The edit of a page with no declaration beside it. White space alone says nothing, and a raised version
-    may be a rule of the project's own."""
+def _edit_of(change: Change, pages: list[str]) -> str:
+    """The end that an edit of the pages leads to. White space alone says nothing, and a raised version may be
+    a rule of the project's own. All else may say a thing."""
     span = (change.place, change.began.base, change.tip, pages)
     edit = [line for line in diff(*span, "--ignore-space-change", "--ignore-blank-lines") if line[1:].strip()]
     if not edit:
-        return undone(ENDS, "EMPTY-EDIT", run, change, _known(comment, change.began))
+        return "EMPTY-EDIT"
     came, went = ([line[1:] for line in edit if line[0] == sign] for sign in "+-")
     shapes = [sorted(VERSION.sub("", line) for line in lines) for lines in (came, went)]
-    if shapes[0] == shapes[1] and sorted(came) != sorted(went):
-        return ENDS.named("VERSION")
-    return ENDS.asked("PAGE-CHANGED", messages.tc4_does_it_say(pages, comment.file))
+    return "VERSION" if shapes[0] == shapes[1] and sorted(came) != sorted(went) else "PAGE-CHANGED"
 
 
 TC4 = Scenario(

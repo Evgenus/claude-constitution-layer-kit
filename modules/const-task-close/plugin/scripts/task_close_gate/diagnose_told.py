@@ -31,7 +31,8 @@ OF_AN_EDIT = frozenset(
 # The words of a task that is closed, for a message that says no more than that.
 OF_A_CLOSE = frozenset("branch close closed closes closing complete order work".split())
 
-MARK = re.compile(r"[\s\u2013\u2014\u2026\u2192]+|\]\(")  # what stands between two words, as in a link
+# What stands between two words, as in a link, and the line that opens a block of code.
+MARK = re.compile(r"[\s\u2013\u2014\u2026\u2192]+|\]\(|```\w*")
 NUMBER = re.compile(r"\d[\d.,]*|(?=[a-f]*\d)[0-9a-f]{7,40}")  # a number, or the name of a commit
 
 
@@ -42,9 +43,12 @@ def silent(texts: Sequence[str], known: Collection[str] = (), words: Collection[
 
 
 def reads_whole(text: str, known: Collection[str] = (), words: Collection[str] = ()) -> bool:
-    """Whether the code can read this message whole, as plain English with nothing asked."""
+    """Whether the code can read this message whole, as plain English with nothing asked. A known text of more
+    than one word is a quote, and what it says is not what the message says."""
     if any("QUESTION MARK" in unicodedata.name(sign, "") for sign in text):
         return False
+    for quote in sorted((each for each in known if " " in each), key=len, reverse=True):
+        text = text.replace(quote, " ")
     for word in MARK.split(text.replace("\u2019", "'")):
         plain = re.sub(r"^[^\w./]+|[^\w/]+$", "", word).removesuffix("()")
         if not re.search(r"\w", plain) or plain in known or NUMBER.fullmatch(plain):

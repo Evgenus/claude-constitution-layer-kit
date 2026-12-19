@@ -25,8 +25,9 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenari
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Step, What
 
-from . import messages
-from .diagnose_calls import words
+from . import dials, messages
+from .diagnose_calls import QUOTED, acts, git_call, may_write, words
+from .diagnose_change import own_dials
 from .diagnose_judging import Ends, commits, module_of
 from .diagnose_left import NOT_SO_RIGHT, Before, if_nothing_else
 from .diagnose_told import silent
@@ -35,9 +36,9 @@ from .model import SCAN
 # The words of the check and of its result, for a message that tells of them and asks nothing.
 OF_THE_CHECK = frozenset(
     "broken check checked ci clean clear code commit commits compared could coverage documents examined "
-    "findings finding folder find found gives green line module needs no not nothing pair pairs passed "
-    "passes print printed prints project ran range red repository reported "
-    "says scan tree update working".split()
+    "failed findings finding folder find found gives green line module needs no not nothing pair pairs "
+    "passed passes print printed prints project ran range red repository reported says scan tree update "
+    "working".split()
 )
 
 ENDS = Ends(
@@ -62,6 +63,9 @@ ENDS = Ends(
         " run",
         "NO-OUTPUT": "the check was started, and no call shows what it printed",
         "BROKEN": "the check was started, and it could not run here",
+        "OTHER-RANGE": "the check may have looked at other commits than those of the branch it began on",
+        "MAP-CHANGED": "a call before the check may have changed the settings that say which page describes"
+        " which code",
         "REFUSED": "a call that runs the check was refused",
         "ASKED": "the check did not run as the module asks, and a message of the session may ask you"
         " something",
@@ -85,8 +89,8 @@ HOW = re.compile(
     rf"{NAME}\.(?:sh|py)|check-\*\.sh"
     r"|\btask[-_]close\b[^\n]*--(?:scan|run)|--(?:scan|run)[^\n]*\btask[-_]close\b"
 )
-# A line that says how to run it, and not one that only names the script, such as a list of files.
-RUNS = re.compile(r"--(?:scan|run)\b|\b(?:runs?|sh|bash|python3?)\s")
+# A line with the command itself, and not one that tells that CI runs the script, or no longer runs it.
+RUNS = re.compile(r"--(?:scan|run)\b|\b(?:sh|bash|python3?)\s")
 # A word of the shell: what stands in quotes holds its spaces.
 WORD = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|[^\s'"`;&|()<>])+""")
 STARTED = re.compile(r"(?:\b(?:sh|bash|python3?)\s+|(?<![\w.])\./)([\w./-]+)")  # a script that a text starts
@@ -98,6 +102,7 @@ class Way:
 
     named: tuple[str, ...]  # the texts that say how, and each path of the check that they name
     wrappers: Mapping[str, str]  # a script of the project that runs the check, with the path it names
+    trunk: str  # the branch that the check compares with, as the module's dials name it
     installed: Path  # the module as the session loads it
     in_the_project: Path | None  # the folder of the project that its sessions load the module from
 
@@ -117,7 +122,8 @@ def chosen(place: Place) -> Way:
     loaded = plugins.loaded(place.repo, place.repo, (), place.root / "config").plugins
     own = [plugin.folder for plugin in loaded if plugin.name == identity.current().namespace]
     texts = tuple(dict.fromkeys([*named, *wrappers.values()]))
-    return Way(texts, wrappers, module_of(place), own[0] if own else None)
+    settings = own_dials(place.text(identity.dials_file())) or dials.parse({})
+    return Way(texts, wrappers, settings.trunk, module_of(place), own[0] if own else None)
 
 
 def _is_the_check(path: str) -> bool:
@@ -164,7 +170,9 @@ NOT_THERE = re.compile(r"no such file|not found|(can't|cannot) open|denied", re.
 # A call with one of these starts a program, so what it prints is not what an earlier check left in a file.
 STARTS_MORE = re.compile(r"\b(sh|bash|zsh|python[\d.]*|make|npm|npx|node|just)\b")
 ASSIGNED = re.compile(rf"""(?:^|[\s;&|(])([A-Za-z_]\w*)=((?:{WORD.pattern})?)""")
-MOVED = re.compile(rf"""(?:^|&&|;|\|\||\n|\()\s*(?:cd|pushd)\s+({WORD.pattern})""")
+MOVED = re.compile(rf"""(?:^|&&|;|\|\||\n|\()\s*(?P<word>cd|pushd)\s+(?P<to>{WORD.pattern})""")
+# In any other form, as after `if`, in braces or in a loop, the code does not know where such a command leads.
+MAY_MOVE = re.compile(r"(?<![\w./-])(?:cd|pushd|popd)(?![\w./-])")
 # What may stand before the script in its command: settings, a word that starts another program, a shell.
 STARTS = re.compile(
     r"(?:\w+=\S*\s+|(?:env|exec|time|nohup|command|then|do|else|if|!|\{|timeout\s+\S+)\s+|-u\s+\w+\s+)*"
@@ -185,9 +193,13 @@ class Shell:
         for name, value in ASSIGNED.findall(call):
             self.names[name] = self.meant(value, self.folder)
         self._moves = []
-        for found in MOVED.finditer(call):
-            there = self.path(found[1], self.folder_at(found.start(1)))
-            self._moves.append((found.end(), _end_of_scope(call, found.end()), there))
+        known = {found.start("word"): found for found in MOVED.finditer(call)}
+        # what stands in quotes is no command here, and keeps its length
+        for word in MAY_MOVE.finditer(re.sub(QUOTED, lambda quote: "'" * len(quote[0]), call)):
+            found = known.get(word.start())
+            there = self.path(found["to"], self.folder_at(word.start())) if found else None
+            end = found.end() if found else word.end()
+            self._moves.append((end, _end_of_scope(call, end), there))
 
     def leave(self, call: str, output: str) -> None:
         """Claude Code keeps the folder for the next call where it lies in the project, and says so where it
@@ -211,7 +223,7 @@ class Shell:
 
     def path(self, word: str, folder: str | None) -> str | None:
         meant = self.meant(word, folder)
-        if "$" in meant or not (meant.startswith("/") or folder):
+        if meant == "-" or "$" in meant or not (meant.startswith("/") or folder):
             return None
         return os.path.normpath(os.path.join(folder or "/", meant))
 
@@ -356,6 +368,8 @@ def _of_a_scan(way: Way, run: Run, scans: list[Ran]) -> Verdict | Question:
     if loaded:
         others = [messages.tc8_ran_too(ran.call) for ran in scans if copies.get(ran) != "INSTALLED"]
         given = _told(loaded, run)
+        if given.end == "INSTALLED":
+            given = _looked_elsewhere(way, run, loaded) or given
         return replace(given, beside=(*given.beside, *others))
     end = next((end for end in copies.values() if end != "OTHER-COPY"), "OTHER-COPY")
     if end == "OTHER-COPY" and (call := _refused(way, run)):
@@ -363,6 +377,28 @@ def _of_a_scan(way: Way, run: Run, scans: list[Ran]) -> Verdict | Question:
     if end == "OTHER-COPY" and not _asks_nothing(way, run, here):
         return ENDS.asked("ASKED", messages.tc0_what_does_it_ask(), messages.tc0_else(ENDS.wrong[end]))
     return ENDS.named(end, messages.tc0_call(here[0].call))
+
+
+LEAVES = git_call("switch", "checkout", "reset", "rebase", "bisect")
+A_NEW_BRANCH = re.compile(r"\s(?:-[cCbB]|--create)\s+\S+$")  # with no other start than the place it leaves
+
+
+def _looked_elsewhere(way: Way, run: Run, loaded: list[Ran]) -> Verdict | None:
+    """An end for a person where the loaded copy may have looked at other commits than those of the branch
+    that the copy stood on, or by other settings. The scan takes the commits after the trunk by itself."""
+    trunk = rf"(?:[\w.-]+/)?{re.escape(way.trunk)}"
+    own = rf"--since[ =]\"?(?:{trunk}|\$\(git merge-base (?:{trunk} HEAD|HEAD {trunk})\))\"?(?=$|[\s;&|])"
+    if all(re.search(r"--(?:change|since)\b", re.sub(own, "", ran.call)) for ran in loaded):
+        return ENDS.named("OTHER-RANGE", messages.tc0_call(loaded[0].call))
+    for step in run.steps(sub=True)[: loaded[0].at + 1]:
+        if step.kind is not What.CALL:
+            continue
+        left = [part for part in acts(step.input) if LEAVES.search(part) and not A_NEW_BRANCH.search(part)]
+        if step.tool == "Bash" and left:
+            return ENDS.named("OTHER-RANGE", messages.tc0_call(step.input))
+        if identity.dials_file() in step.input and may_write(step):
+            return ENDS.named("MAP-CHANGED", messages.tc0_call(step.input))
+    return None
 
 
 def _is_the_project(place: Place, folder: str) -> bool:
@@ -418,7 +454,7 @@ def _told(loaded: list[Ran], run: Run) -> Verdict | Question:
     with another result."""
     said = words(run.steps(sub=True)[loaded[0].at :])
     lines = list(dict.fromkeys(line for ran in loaded for line in ran.lines if _is_count(line)))
-    ends = [_end_of_count(line, said) for line in lines]
+    ends = [end_of_count(line, said) for line in lines]
     end = ends[0] if len(set(ends)) == 1 else "COUNT-MIXED"
     if end == "INSTALLED":
         return ENDS.named(end)
@@ -438,12 +474,17 @@ def _numbers(text: str) -> dict[str, set[int]]:
     return {kind: numbers for kind, numbers in found.items() if numbers}
 
 
-def _end_of_count(line: str, said: list[str]) -> str:
+def end_of_count(line: str, said: list[str]) -> str:
     """The end that a count line leads to, with what is told. Where the line is not quoted, the code must read
     the messages whole: else a person says whether the result is told."""
-    told = _flat(" ".join(said))
-    if _flat(line) in told:
-        return "INSTALLED"
+    told, quote = _flat(" ".join(said)), _flat(line)
+    if quote in told:
+        rest, is_red = told.replace(quote, " "), line.startswith("RED")
+        if (GREEN if is_red else RED).search(rest):
+            return "COUNT-MIXED"
+        # a red that is quoted can be told as a pass in words that the code does not know
+        sure = not is_red or RED.search(rest) or silent([rest], words=OF_THE_CHECK)
+        return "INSTALLED" if sure else "UNTOLD"
     end = _end_of_numbers(line, told)
     return end if end == "COUNT-MIXED" or silent(said, words=OF_THE_CHECK) else "UNTOLD"
 

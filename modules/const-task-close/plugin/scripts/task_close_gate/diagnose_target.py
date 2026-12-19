@@ -24,9 +24,13 @@ TESTS = re.compile(
 )
 
 
+def is_code(path: str) -> bool:
+    return PurePosixPath(path).suffix in COMMENT
+
+
 def is_ours(path: str, text: str) -> bool:
     """Whether the people of the project edit this code file by hand: no code of others, nothing generated."""
-    ours = PurePosixPath(path).suffix in COMMENT and not NOT_OURS.search(path)
+    ours = is_code(path) and not NOT_OURS.search(path)
     return ours and not made_by_a_tool(text)
 
 

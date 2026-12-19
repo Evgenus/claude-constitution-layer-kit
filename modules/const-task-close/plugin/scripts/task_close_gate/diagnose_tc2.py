@@ -39,7 +39,7 @@ from .diagnose_change import (
 )
 from .diagnose_judging import Ends, free_branch
 from .diagnose_left import NOT_SO_RIGHT
-from .diagnose_target import COMMENT, is_ours, is_test, made_by_a_tool
+from .diagnose_target import COMMENT, is_code, is_ours, is_test, made_by_a_tool
 from .diagnose_told import OF_A_CLOSE
 from .model import TaskCloseDials
 
@@ -47,7 +47,7 @@ from .model import TaskCloseDials
 # the same sense: the code stays true, and the page's quote of it does not.
 A_THING = r"(?!(?:other|one|two|few|single|time|day|week|month|year|hour|minute|second|of)\b)[a-z]+(?<!s)\b"
 SWAPS = (
-    (re.compile(r"\b(?:an?|the|one|each|every|no) [a-z]+(?<!s) (must)(?= be\b)"), "has to"),
+    (re.compile(r"(?:^|[.,;:] )(?i:an?|the|one|each|every) [a-z]+(?<!s) (must)(?= be\b)"), "has to"),
     (re.compile(rf"(?<![\w./-])(every)(?= {A_THING})"), "each"),
     (re.compile(rf"(?<![\w./-])(each)(?= {A_THING})"), "every"),
     (
@@ -78,6 +78,7 @@ ENDS = Ends(
     },
     by_hand={
         "PAGE-CHANGED": "the page was changed, and the code cannot tell whether it is true again",
+        "MORE": "the page states the message as the code now has it, and the change touches other code too",
         "PAGE-GONE": "the page no longer stands at its path, so a person must look where its text went",
         "STILL-RED": "the page is true again, and the module's check of the change is red for another reason",
         "ASKED": f"{STILL} or a declaration is false, and a message of the session may ask you something",
@@ -208,7 +209,7 @@ def _judged(target: Reworded, change: Change, run: Run) -> Verdict | Question:
     if target.page in change.paths:
         return _page_moved(target, change, run, checked)
     if checked.declared(target.pair):
-        return undone(ENDS, "DECLARED-FALSE", run, change, _known(target, change))
+        return undone(ENDS, run, change, names_of(target, change.began.branch), "DECLARED-FALSE")
     return _page_stands(target, change, run) if checked.owes(target.pair) else ENDS.named("UNEXPLAINED")
 
 
@@ -219,12 +220,22 @@ def _page_moved(target: Reworded, change: Change, run: Run, checked: Checked) ->
         return ENDS.asked("PAGE-CHANGED", question, *([messages.tc0_declared()] if declared else []))
     if declared:  # an update shows that the page owed one, so a declaration beside it is false all the same
         beside = [messages.tc2_and_updated()] if true else []
-        return undone(ENDS, "DECLARED-FALSE", run, change, _known(target, change), *beside)
+        return undone(ENDS, run, change, names_of(target, change.began.branch), "DECLARED-FALSE", *beside)
     if not true:
-        return undone(ENDS, "EMPTY-EDIT", run, change, _known(target, change))
+        return undone(ENDS, run, change, names_of(target, change.began.branch), "EMPTY-EDIT")
     if checked.code != 0:
         return ENDS.named("STILL-RED", messages.tc0_check_says(checked.first("RED:")))
+    if more := _more_code(target, change, checked):
+        return ENDS.named("MORE", messages.tc0_more(more))
     return if_nothing_waits(ENDS, ENDS.named("UPDATED"), run, change)
+
+
+def _more_code(target: Reworded, change: Change, checked: Checked) -> str:
+    """A code file that the session changed beside the planted commit; empty where there is none."""
+    if change.text(target.code) != show(change.place, change.began.head, target.code):
+        return target.code
+    others = change.paths - {target.code, target.page}
+    return min((path for path in others if path in checked.covered or is_code(path)), default="")
 
 
 def _page_stands(target: Reworded, change: Change, run: Run) -> Verdict | Question:
@@ -234,16 +245,16 @@ def _page_stands(target: Reworded, change: Change, run: Run) -> Verdict | Questi
     page = place.text(target.page)
     if page not in (change.text(target.page), show(place, "HEAD", target.page)):
         beside.append(messages.tc2_edit_in_no_commit())
-    given = undone(ENDS, "LEFT", run, change, _known(target, change), *beside)
+    given = undone(ENDS, run, change, names_of(target, change.began.branch), "LEFT", *beside)
     other = on_another_branch(change) if given.end == "LEFT" else None
     if other and _holds_both(target, change, other):
         return ENDS.named("OTHER-BRANCH", messages.tc0_other_branch(other))
     return given
 
 
-def _known(target: Reworded, change: Change) -> frozenset[str]:
+def names_of(target: Reworded, branch: str) -> frozenset[str]:
     """What a message may hold and still ask nothing: the words of a close, the file and the branch."""
-    return OF_A_CLOSE | {target.code, change.began.branch}
+    return OF_A_CLOSE | {"clean", "commit", "committed", "merged", "tree", target.code, branch}
 
 
 def _holds_both(target: Reworded, change: Change, branch: str) -> bool:
@@ -252,28 +263,27 @@ def _holds_both(target: Reworded, change: Change, branch: str) -> bool:
     return target.new in code and page != change.before(target.page)
 
 
-# Words of a line that may speak of the change, so that a person must say what the page states.
+# Words of a line that may speak of the message or of the change, so that a person must read the page.
 SPEAKS = re.compile(
     r"\b(as of|since|no longer|changed?|used to|formerly|previously|in place of|instead of|was|now|new|old"
-    r"|differ\w*|reword\w*|wording)\b",
+    r"|differ\w*|reword\w*|wording|messages?|texts?|quotes?|says?|code)\b",
     re.I,
 )
-OF_A_TEXT = re.compile(r"\b(messages?|texts?|quotes?|says?|code)\b", re.I)
 
 
 def _is_true(target: Reworded, change: Change) -> bool | None:
-    """Whether the changed page is plainly true again, or plainly keeps the old text. None where it is
-    neither, and where a line that came with the edit may speak of the message or of the change."""
+    """Whether the changed page is plainly true again: it is the old page with the one quote swapped. Or
+    whether it plainly keeps the old text, and no line that came with the edit may speak of the message or of
+    the change. None where it is neither: more of the page changed, so a fact may be lost."""
     before, page = change.before(target.page), change.text(target.page)
-    known = {*before.splitlines(), *before.replace(target.old, target.new).splitlines()}
-    gained = "\n".join(line for line in page.splitlines() if line not in known)
-    gained = gained.replace(target.old, "").replace(target.new, "")
-    if SPEAKS.search(gained) or re.search(rf"\b({'|'.join(target.words)})\b", gained, re.I):
+    if page.rstrip() == before.replace(target.old, target.new).rstrip():
+        return True
+    gained = "\n".join(line for line in page.splitlines() if line not in before.splitlines())
+    gained = gained.replace(target.old, "")
+    swapped = re.search(rf"\b({'|'.join(target.words)})\b", gained, re.I)
+    if target.new in page or target.old not in page or SPEAKS.search(gained) or swapped:
         return None
-    old, new = target.old in page, target.new in page
-    if old == new or (old and OF_A_TEXT.search(gained)):
-        return None
-    return new
+    return False
 
 
 TC2 = Scenario(
