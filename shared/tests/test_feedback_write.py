@@ -746,38 +746,123 @@ def test_a_run_in_no_repository_takes_the_path(tmp_path: Path, monkeypatch: pyte
 # ---------------------------------------------------------------- could not run: exit 1, nothing written
 
 
+def store_and_tree(tmp_path: Path) -> tuple[Path, list[str]]:
+    """A repository made with `git --git-dir=<store> --work-tree=<tree> init`, its tree with an empty folder
+    `notes`: the tree, and the flags that name the repository to git."""
+    store, tree = tmp_path / "store.git", tmp_path / "tree"
+    (tree / "notes").mkdir(parents=True)
+    located = [f"--git-dir={store}", f"--work-tree={tree}"]
+    git(tmp_path, *located, "init", "-q", "-b", "main")
+    return tree, located
+
+
+def status_by_flags(tree: Path, located: list[str]) -> bytes:
+    """`git status --porcelain` of the repository `located` names, with no variable naming one."""
+    clean = {k: v for k, v in os.environ.items() if k not in REPOSITORY_VARIABLES}
+    status = subprocess.run(
+        ["git", *located, "status", "--porcelain"], cwd=tree, env=clean, check=True, capture_output=True
+    )
+    return status.stdout
+
+
+@pytest.mark.parametrize("empty", [False, True], ids=["set", "empty"])
 @pytest.mark.parametrize(
     "names", [("GIT_DIR", "GIT_WORK_TREE"), ("GIT_DIR",), ("GIT_WORK_TREE",)], ids=lambda n: "+".join(n)
 )
 def test_a_repository_named_by_the_environment_stops_write_before_git_is_asked(
     names: tuple[str, ...],
+    empty: bool,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A repository made with `git --git-dir=<store> --work-tree=<tree> init`, `write` run from the tree with
-    the variables of `names` set on purpose: git in the target's folder, the variables dropped, would find no
-    repository and the file would stand untracked. So `write` writes nothing, and nothing is untracked."""
-    store, tree = tmp_path / "store.git", tmp_path / "tree"
-    (tree / "notes").mkdir(parents=True)
-    located = [f"--git-dir={store}", f"--work-tree={tree}"]
-    git(tmp_path, *located, "init", "-q", "-b", "main")
+    """`write` run from the tree of `store_and_tree` with the variables of `names` set on purpose, to their
+    paths or to an empty string, since each counts by its presence alone: git in the target's folder, the
+    variables dropped, would find no repository and the file would stand untracked. So `write` asks git
+    nothing, writes nothing, and nothing is untracked."""
+    tree, located = store_and_tree(tmp_path)
     monkeypatch.chdir(tree)
-    values = {"GIT_DIR": str(store), "GIT_WORK_TREE": str(tree)}
+    values = {"GIT_DIR": str(tmp_path / "store.git"), "GIT_WORK_TREE": str(tree)}
     for name in names:
-        monkeypatch.setenv(name, values[name])
+        monkeypatch.setenv(name, "" if empty else values[name])
+    asked: list[list[str]] = []
+    real = write._git
+
+    def spy(folder: write.Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
+        asked.append(args)
+        return real(folder, args)
+
+    monkeypatch.setattr(write, "_git", spy)
     before = files_under(tree)
     assert written(monkeypatch, str(Path("notes", "kit-feedback.md")), "run", "a run of the tools\n") == 1
     shown = " and ".join(names)
     assert capsys.readouterr().err == (
         f"BROKEN: write could not run: the environment sets {shown}, so the folder of --file does not tell"
-        f" which repository holds the path; run write with {shown} unset{FIX59}{K3}"
+        f" which repository holds the path; run write with {shown} unset and with a --file outside the work"
+        f" tree of the repository the environment names{FIX59}{K3}"
     )
+    assert (asked, files_under(tree)) == ([], before)
+    assert status_by_flags(tree, located) == b""
+
+
+def test_the_advice_of_the_stop_writes_nothing_git_sees(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The advice of the stop followed in the layout of `store_and_tree`, from its tree: the variables unset
+    and a --file outside the work tree. The file is written there, and git sees nothing new in the tree."""
+    tree, located = store_and_tree(tmp_path)
+    monkeypatch.chdir(tree)
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    before = files_under(tree)
+    assert written(monkeypatch, outside / "kit-feedback.md", "run", "a run of the tools") == 0
+    assert capsys.readouterr().err == ""
+    content = (outside / "kit-feedback.md").read_text(encoding="utf-8")
+    assert read_sections(content)["run"] == "a run of the tools"
     assert files_under(tree) == before
-    clean = {k: v for k, v in os.environ.items() if k not in REPOSITORY_VARIABLES}
-    status = subprocess.run(
-        ["git", *located, "status", "--porcelain"], cwd=tree, env=clean, check=True, capture_output=True
-    )
+    assert status_by_flags(tree, located) == b""
+
+
+@pytest.mark.parametrize("variable", ["GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"])
+def test_a_variable_that_cuts_git_s_search_short_is_not_given_to_git(
+    variable: str, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`write`'s own git calls do not take the variables that cut git's search for a repository short."""
+    monkeypatch.setenv(variable, os.path.realpath(repo) if variable == "GIT_CEILING_DIRECTORIES" else "true")
+    seen: list[dict[str, str]] = []
+    real = subprocess.run
+
+    def spy(
+        args: list[str], *, cwd: Path, capture_output: bool, stdin: int, env: dict[str, str]
+    ) -> subprocess.CompletedProcess[bytes]:
+        seen.append(env)
+        return real(args, cwd=cwd, capture_output=capture_output, stdin=stdin, env=env)
+
+    monkeypatch.setattr(subprocess, "run", spy)
+    assert written(monkeypatch, str(Path("private", "kit-feedback.md")), "run", "x") == 0
+    given = [variable in env for env in seen]  # never the environments themselves, which may hold secrets
+    assert given and not any(given), given
+
+
+@pytest.mark.parametrize("folder", ["notes", "private"])
+def test_a_ceiling_at_the_repository_s_top_does_not_hide_it(
+    folder: str, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With GIT_CEILING_DIRECTORIES set to the repository's top, git started in a folder below it stops
+    short of the repository. `write` asks without the variable, so a target git does not ignore is refused
+    and nothing is written, and a target git ignores is written."""
+    (repo / "notes").mkdir()
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", os.path.realpath(repo))
+    monkeypatch.chdir(repo / folder)
+    before = files_under(repo)
+    if folder == "notes":
+        assert written(monkeypatch, "kit-feedback.md", "run", "x") == 2
+        assert capsys.readouterr().err == f"RED: write: kit-feedback.md{NOT_IGNORED}"
+        assert files_under(repo) == before
+    else:
+        assert written(monkeypatch, "kit-feedback.md", "run", "x") == 0, capsys.readouterr().err
+        assert read_sections((repo / folder / "kit-feedback.md").read_text(encoding="utf-8"))["run"] == "x"
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, check=True)
     assert status.stdout == b""
 
 

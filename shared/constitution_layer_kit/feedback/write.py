@@ -8,17 +8,18 @@ other byte of the file as it was. The format, and how a line of the text that re
 heading is kept, are the helper ``sheet``'s.
 
 The question is asked of the repository that holds the target: git is started in the target's folder, by
-its real path, with none of the variables that name a repository to git, so a path in another repository, a
-nested one or a submodule is judged by that repository. A folder that is in no repository is taken as it
-is. Git's ignore question takes the file's name with ``./`` before it, so that git reads no pathspec magic
-in it. Git matches its ignore patterns against the escaped text of a pathspec, so no escaping makes a glob
-character safe there: a file name that holds ``*``, ``?``, ``[``, ``]``, a backslash, ``:`` or a control
-character is refused before any question to git (K71). So is a file name that starts with ``.git`` in any
-letter case, such as ``.gitignore``, since git reads such a file itself (K72). The folders of the path are
-not git's pathspec, since git is started in the target's folder, and git matches them as they are. It is a
-gate, whose refusals are deterministic and teach their fix, and which writes nothing when it refuses: a
-section outside the list (K52), a path that is a symbolic link, one that leads nowhere too (K53), such a
-file name (K71, K72), a path
+its real path, with none of the variables that name a repository to git and neither
+``GIT_CEILING_DIRECTORIES`` nor ``GIT_DISCOVERY_ACROSS_FILESYSTEM``, which cut its search for one short,
+so a path in another repository, a nested one or a submodule is judged by that repository. A folder that
+is in no repository is taken as it is. Git's ignore question takes the file's name with ``./`` before it,
+so that git reads no pathspec magic in it. Git matches its ignore patterns against the escaped text of a
+pathspec, so no escaping makes a glob character safe there: a file name that holds ``*``, ``?``, ``[``,
+``]``, a backslash, ``:`` or a control character is refused before any question to git (K71). So is a file
+name that starts with ``.git`` in any letter case, such as ``.gitignore``, since git reads such a file
+itself (K72). The folders of the path are not git's pathspec, since git is started in the target's folder,
+and git matches them as they are. It is a gate, whose refusals are deterministic and teach their fix, and
+which writes nothing when it refuses: a section outside the list (K52), a path that is a symbolic link, one
+that leads nowhere too (K53), such a file name (K71, K72), a path
 inside the folder where git keeps a repository's own data, a path that names a file git tracks, in any
 letter case where that repository's ``core.ignorecase`` is set, and a path its repository does not ignore
 (K51), and an existing file that it did not make (K54).
@@ -70,6 +71,9 @@ _NAME_TRIES = 16  # temporary names tried before the folder is taken to refuse n
 _NOFOLLOW: int = getattr(os, "O_NOFOLLOW", 0)  # never through a link put there after the question
 _PATTERN_CHARACTERS = frozenset("*?[]\\:")  # what git reads in a pathspec as a glob, an escape or magic
 _NAMING_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE")  # set, they and not the folder name the repository
+# Set, they can stop git's search for the repository that holds a folder short of it, which `write` would
+# read as a folder in no repository: its own git calls do not take them.
+_SEARCH_VARIABLES = ("GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM")
 
 
 class Refused(Exception):
@@ -114,9 +118,11 @@ def _not_git_s_own(path: str) -> None:
 
 
 def _git(folder: Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
-    """One read of git in `folder`, with none of the variables that name a repository, so that git finds the
-    repository that holds `folder` itself; no pager, no prompt, and the rest of the caller's environment."""
-    env = {k: v for k, v in os.environ.items() if k not in repository._REPOSITORY_VARIABLES}
+    """One read of git in `folder`, with none of the variables that name a repository and none of
+    `_SEARCH_VARIABLES`, so that git finds the repository that holds `folder` itself; no pager, no prompt,
+    and the rest of the caller's environment."""
+    dropped = (*repository._REPOSITORY_VARIABLES, *_SEARCH_VARIABLES)
+    env = {k: v for k, v in os.environ.items() if k not in dropped}
     env.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0")
     try:
         return subprocess.run(
@@ -290,13 +296,15 @@ def _stdin() -> str:
 def _not_named_by_the_environment() -> None:
     """K59 where the caller's environment sets GIT_DIR or GIT_WORK_TREE, each by its presence alone: git asked
     in the target's folder, those variables dropped, could find no repository where one holds the path, and
-    the file would stand untracked; kept, they would name a repository the folder does not tell."""
+    the file would stand untracked; kept, they would name a repository the folder does not tell. Unset, a
+    --file inside that work tree is again in no repository git finds, so the advice names one outside it."""
     named = [variable for variable in _NAMING_VARIABLES if variable in os.environ]
     if named:
         shown = " and ".join(named)
         raise sheet.BadCall(
             f"the environment sets {shown}, so the folder of --file does not tell which repository holds the"
-            f" path; run write with {shown} unset"
+            f" path; run write with {shown} unset and with a --file outside the work tree of the repository"
+            " the environment names"
         )
 
 

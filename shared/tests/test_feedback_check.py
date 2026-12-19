@@ -475,7 +475,16 @@ def test_names_hosts_tags_tickets_and_plurals_are_caught(
     assert red_lines(checked(capsys)[1]) == [f"RED: line 7, section run: {kind} '{word}'"]
 
 
-PUNCTUATED = ("Smith, Johnathan", "Dr. Ferdinand (Fred) Kowalczyk", "O'Brien-Nakamura, Siobhán")
+PUNCTUATED = (
+    "Smith, Johnathan",
+    "Dr. Ferdinand (Fred) Kowalczyk",
+    "O'Brien-Nakamura, Siobhán",
+    "Ann-(Beatrix) Smythe",
+    "Lee, Ann",
+    "Jdoe_ Kowalski",
+    "Ann -Fredo-",
+    "Mainz Smythe-",
+)
 
 
 def punctuated_repository(root: Path) -> Path:
@@ -488,13 +497,26 @@ def punctuated_repository(root: Path) -> Path:
 
 
 @pytest.mark.parametrize(
-    "word", ["Smith", "Johnathan", "Ferdinand", "Fred", "Kowalczyk", "O'Brien", "Nakamura", "Siobhán"]
+    "word",
+    ["Smith", "Johnathan", "Ferdinand", "Fred", "Kowalczyk", "O'Brien", "Nakamura", "Siobhán", "Beatrix"],
 )
 def test_a_word_of_a_name_is_a_hit_without_the_punctuation_around_it(
     word: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`Smith,` gives `Smith` and `(Fred)` gives `Fred`; `O'Brien-Nakamura,` gives `O'Brien` and `Nakamura`,
-    since only the punctuation at a word's two ends is taken off."""
+    since only the punctuation at a word's two ends is taken off; `Ann-(Beatrix)` gives `Beatrix`, since
+    each part between `-` has its own ends taken off too."""
+    monkeypatch.chdir(punctuated_repository(tmp_path / "names"))
+    write_section(monkeypatch, "run", f"said {word} here")
+    assert red_lines(checked(capsys)[1]) == [f"RED: line 7, section run: author '{word}'"]
+
+
+@pytest.mark.parametrize("word", ["Lee,", "Jdoe_", "-Fredo-", "Smythe-"])
+def test_a_word_of_a_name_as_it_is_written_is_still_a_hit(
+    word: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A word and its parts are kept as written beside their stripped forms: the whole-word bound reads `_`
+    and `-` as part of a word, so `Jdoe` cannot find `Jdoe_`, and `Lee` is under 4 characters."""
     monkeypatch.chdir(punctuated_repository(tmp_path / "names"))
     write_section(monkeypatch, "run", f"said {word} here")
     assert red_lines(checked(capsys)[1]) == [f"RED: line 7, section run: author '{word}'"]

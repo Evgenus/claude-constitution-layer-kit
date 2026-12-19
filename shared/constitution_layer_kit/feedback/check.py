@@ -10,9 +10,9 @@ repository is the shared package's; the reads of ``check`` itself run with no pa
   - every part, between the ``/``, of every local and remote branch name and of every tag name, and within a
     part each piece of letters, a hyphen and digits, such as a ticket's id;
   - every author and committer name and address of the newest 5,000 commits: the whole name, each word of
-    it and each part of a word between ``-``, the punctuation at a word's or a part's two ends taken off
-    (``Smith,`` gives ``Smith``; the ``'`` inside ``O'Brien`` stays), the whole address, its part before
-    the ``@``, and its host.
+    it and each part of a word between ``-``, each as written and with the punctuation at its two ends
+    taken off (``Smith,`` gives ``Smith,`` and ``Smith``; the ``'`` inside ``O'Brien`` stays), the whole
+    address, its part before the ``@``, and its host.
 A host is searched whole, and so is each of its labels of 4 characters or more but the last, ``www``,
 ``git``, ``gitlab`` and ``github``; the two public forges' hosts, ``github.com`` and ``gitlab.com``, are
 dropped whole. A word shorter than 4 characters is dropped, and so is a word of ``STOP``, a top-level name
@@ -284,14 +284,15 @@ def _unpunctuated(word: str) -> str:
 
 
 def name_words(name: str) -> list[str]:
-    """The words of a person's name: the name whole, as it is, each word of it split on spaces with the
-    punctuation at its two ends taken off, and each part of such a word between `-`, its own ends taken off
-    too."""
+    """The words of a person's name: the name whole, as it is; each word of it split on spaces, as it is
+    written and with the punctuation at its two ends taken off; and each part of either between `-`, as it
+    is written and with its own ends taken off. The forms as written are kept, since the whole-word bound
+    of a hit reads `_` and `-` as part of a word: `Jdoe_` finds `Jdoe_` and `Jdoe` would not."""
     words = [name]
     for raw in name.split():
-        word = _unpunctuated(raw)
-        words.append(word)
-        words.extend(_unpunctuated(part) for part in word.split("-"))
+        for word in dict.fromkeys((raw, _unpunctuated(raw))):
+            parts = word.split("-")
+            words.extend([word, *parts, *map(_unpunctuated, parts)])
     return words
 
 
