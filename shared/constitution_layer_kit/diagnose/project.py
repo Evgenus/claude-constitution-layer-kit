@@ -154,8 +154,10 @@ def _checkouts(top: Path, store: Path) -> tuple[Path, ...]:
 
 
 def _superprojects(top: Path, env: Mapping[str, str]) -> Iterator[Path]:
-    """The checkouts that hold this one as a submodule, at any depth, each with git's own folder."""
-    while held := processes.git(top, env, "rev-parse", "--show-superproject-working-tree").rstrip("\n"):
+    """The checkouts that hold this one as a submodule, at any depth, each with git's own folder. Git is asked
+    only where `.git` is a file, as in a submodule: it renews a time in the repository around this one."""
+    ask = ("rev-parse", "--show-superproject-working-tree")
+    while (top / ".git").is_file() and (held := processes.git(top, env, *ask).rstrip("\n")):
         top, store = _places(Path(held), env)
         yield from (*_checkouts(top, store), store)
 
@@ -182,12 +184,5 @@ def _made(asked: Path | None, project: Sequence[Path]) -> Path:
 
 def _refuse(place: Path, project: Sequence[Path]) -> None:
     real = Path(os.path.realpath(place))
-    if _inside(real, project):
+    if copying.above(real, project) is not None:
         raise ConfigurationFailure(messages.o10_scratch_inside(str(real)))
-
-
-def _inside(place: Path, folders: Sequence[Path]) -> bool:
-    """Whether a path lies in one of these folders. The disk is asked, since a folder can have two names: in
-    another case where the disk ignores it, or by a second path of the system's."""
-    above = [path for path in (place, *place.parents) if os.path.exists(path)]
-    return any(os.path.samefile(path, folder) for path in above for folder in folders)

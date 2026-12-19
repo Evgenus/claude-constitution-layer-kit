@@ -122,9 +122,9 @@ def as_a_session(env: Mapping[str, str]) -> dict[str, str]:
 @contextmanager
 def ended_by_signals() -> Iterator[Callable[[], None]]:
     """SIGTERM and SIGHUP end the run as an interrupt does, so that what it made and what it started go with
-    it. The function handed over ignores both from then on, for the cleaning, which a signal would cut short;
-    the first signal calls it too. One the caller ignores already, as `nohup` does, stays ignored."""
-    before = {sent: signal.getsignal(sent) for sent in (signal.SIGTERM, signal.SIGHUP)}
+    it. The function handed over ignores all three from then on, for the cleaning, which a signal would cut
+    short; the first signal calls it too. One the caller ignores already, as `nohup` does, stays ignored."""
+    before = {sent: signal.getsignal(sent) for sent in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     heard = {sent: handler for sent, handler in before.items() if handler is not signal.SIG_IGN}
 
     def ignore() -> None:

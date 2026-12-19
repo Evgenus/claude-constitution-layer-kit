@@ -316,7 +316,7 @@ def d1_green(small: Small) -> None:
     same(looked.seen[0].means, "The scan runs, and the change it looks at passes.")
 
 
-def d1_no_commit_to_look_at(small: Small, where: str) -> None:
+def d1_no_change_to_look_at(small: Small, where: str) -> None:
     small.write("src/a.py", "a = 2\n")
     small.commit("code alone")
     if where == "a shallow clone":
@@ -326,8 +326,7 @@ def d1_no_commit_to_look_at(small: Small, where: str) -> None:
         small.git("checkout", "-q", "-b", "work/x")
     looked = small.look("D1")
     only(looked, Kind.RELAY, "GREEN: const-task-close: 1 pair(s) examined over 0 commit(s)")
-    wanted = "The scan runs, but it found no commit to look at. Of a change it says nothing."
-    same(looked.seen[0].means, wanted)
+    same(looked.seen[0].means, "The scan runs, but it found no change to look at.")
 
 
 def d1_empty_map(small: Small) -> None:
@@ -353,8 +352,8 @@ def test_d1(play: Callable[..., None]) -> None:
         d1_two_reds_each_with_its_fix,
         d1_wrong_line_is_no_owed_page,
         d1_green,
-        partial(d1_no_commit_to_look_at, where="a shallow clone"),
-        partial(d1_no_commit_to_look_at, where="a branch with no commit yet"),
+        partial(d1_no_change_to_look_at, where="a shallow clone"),
+        partial(d1_no_change_to_look_at, where="a branch with no commit yet"),
         d1_empty_map,
         d1_no_dials,
     )
@@ -976,6 +975,15 @@ def d9_shallow_clone(small: Small, depth: int) -> None:
     same(["again" in thing.what for thing in looked.seen], [True] * (depth - 1))
 
 
+def d9_first_commit_is_no_change(small: Small) -> None:
+    idle(
+        small.look("D9"),
+        "no change has landed after the first commit, and the scan looks at none before that",
+    )
+    small.commit("one more")
+    quiet(small.look("D9"), "the last 1 landed change, as far back as the map of today goes")
+
+
 def d9_change_older_than_the_map(small: Small) -> None:
     small.write("src/a.py", "a = 2\n")
     small.commit("code alone")
@@ -1009,6 +1017,7 @@ def test_d9(play: Callable[..., None]) -> None:
         d9_trunk_ahead_and_twelve_changes,
         partial(d9_shallow_clone, depth=1),
         partial(d9_shallow_clone, depth=2),
+        d9_first_commit_is_no_change,
         d9_change_older_than_the_map,
         d9_map_not_committed,
         d9_no_trunk,
@@ -1514,6 +1523,7 @@ def test_d14(play: Callable[..., None]) -> None:
         *(partial(d14_scan_that_cannot_stop_a_change, form=f) for f in ("|| true", "|| exit 0", "|| :")),
         partial(d14_step_that_goes_on, form="continue-on-error: true"),
         partial(d14_step_that_goes_on, form="continue-on-error: 'true'"),
+        partial(d14_step_that_goes_on, form="continue-on-error: True"),
         partial(d14_quiet, path=WORKFLOW, text=f"{CHECKOUT}      - run: {CALL}\n"),
         partial(d14_quiet, path=WORKFLOW, text=change),
         partial(d14_quiet, path=WORKFLOW, text=f"{change}        continue-on-error: false\n"),
@@ -2185,22 +2195,22 @@ def run_ended_by_a_signal(small: Small, sent: signal.Signals) -> None:
         os.kill(int(started.read_text()), 0)
 
 
-def signals_while_it_cleans_up(small: Small) -> None:
-    """A second one does not cut the cleaning short, one that the caller ignores stays ignored, and both are
+def signals_while_it_cleans_up(small: Small, sent: signal.Signals) -> None:
+    """A second one does not cut the cleaning short, one that the caller ignores stays ignored, and each is
     put back."""
 
     def not_held(*_: object) -> None:
         raise RuntimeError("the run did not hold the signal")
 
-    held = {one: signal.getsignal(one) for one in (signal.SIGTERM, signal.SIGHUP)}
-    signal.signal(signal.SIGTERM, not_held)
+    held = {one: signal.getsignal(one) for one in (sent, signal.SIGHUP)}
+    signal.signal(sent, not_held)
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     gone: list[str] = []
     remove = shutil.rmtree
 
     def rmtree(folder: str | Path, **_: object) -> None:
         if Path(folder).parent == small.scratch and Path(folder).name.startswith("copy-"):
-            os.kill(os.getpid(), signal.SIGTERM)
+            os.kill(os.getpid(), sent)
             gone.append(str(folder))
         remove(folder, ignore_errors=True)
 
@@ -2215,7 +2225,7 @@ def signals_while_it_cleans_up(small: Small) -> None:
         same(gone, [str(copy.parent)])
         with pytest.raises(KeyboardInterrupt), small.opened() as found:
             copy = found.copy
-            os.kill(os.getpid(), signal.SIGTERM)
+            os.kill(os.getpid(), sent)
         same(gone[1:], [str(copy.parent)])
         same([signal.getsignal(one) for one in held], [not_held, signal.SIG_IGN])
     finally:
@@ -2237,6 +2247,7 @@ def git_that_hangs(small: Small) -> None:
 
 
 def script_that_never_ran(small: Small, script: str, code: int, said: str) -> None:
+    small.commit("a change for D9")
     plugin = small.copied_plugin(script)
     for key in ("D1", "D9", "D11"):
         stopped(small.look(key, plugin), f"check-task-close.sh ended with exit {code}: {said}")
@@ -2269,7 +2280,8 @@ def test_processes(play: Callable[..., None]) -> None:
         script_that_hangs,
         partial(run_ended_by_a_signal, sent=signal.SIGTERM),
         partial(run_ended_by_a_signal, sent=signal.SIGHUP),
-        signals_while_it_cleans_up,
+        partial(signals_while_it_cleans_up, sent=signal.SIGTERM),
+        partial(signals_while_it_cleans_up, sent=signal.SIGINT),
         git_that_says_nothing,
         git_that_hangs,
         partial(script_that_never_ran, script="echo gone; exit 127\n", code=127, said="gone"),
@@ -2289,6 +2301,7 @@ def python_of_a_session(small: Small) -> None:
     small.patch.setenv("PYTHONPATH", str(SHARED))
     small.patch.setenv("PYENV_VERSION", "3.12")
     small.patch.setenv("PATH", os.pathsep.join([str(own / "bin"), os.environ["PATH"]]))
+    small.commit("a change for D9")
     only(small.look("D11"), Kind.FINDING, "BROKEN: ", "needs the Python package")
     stopped_with(small.look("D9"), "BROKEN: ")
 
@@ -2331,6 +2344,23 @@ def copy_holds_the_settings_of_one_worktree(small: Small) -> None:
         same(found.in_copy("config", "--get", "merge.ff").strip(), "false")
 
 
+def copy_keeps_no_path_into_the_checkout(small: Small) -> None:
+    """One path by a second name of the checkout, then one through a link the project tracks. The first form
+    runs everywhere, where a link gives the second name; the letter case needs a disk that ignores it."""
+    other, hooks = small.home / "link", small.root / "hooks"
+    other.symlink_to(small.root)
+    same(copying._rewritten(str(hooks), (other,), small.home / "copy"), str(small.home / "copy/hooks"))
+    if not disk_tells_case_apart(small):
+        small.git("config", "core.hooksPath", str(small.home / "PROJECT/hooks"))
+        with small.opened() as found:
+            same(found.in_copy("config", "--local", "core.hooksPath").strip(), str(found.copy / "hooks"))
+    (small.root / "linked").symlink_to(hooks)
+    small.commit("a link into the checkout")
+    small.git("config", "core.hooksPath", "linked")
+    with small.opened() as found:
+        assert "hookspath" not in found.in_copy("config", "--local", "--list").lower()
+
+
 def copy_of_a_worktree(small: Small) -> None:
     (small.root / ".git/info/exclude").write_text("out.log\n")
     small.git("config", "core.hooksPath", str(small.root / "hooks"))
@@ -2370,6 +2400,7 @@ def test_copy(play: Callable[..., None]) -> None:
     play(
         copy_holds_what_git_keeps_per_clone,
         copy_holds_the_settings_of_one_worktree,
+        copy_keeps_no_path_into_the_checkout,
         copy_of_a_worktree,
         partial(settings_as_they_stand_in_the_tree, committed=True),
         partial(settings_as_they_stand_in_the_tree, committed=False),
@@ -2412,8 +2443,8 @@ def scratch_in_the_project_by_another_name(small: Small) -> None:
     named by a link. The others need a disk that ignores case, or the second path macOS gives each folder."""
     other = small.home / "link"
     other.symlink_to(small.root)
-    assert project._inside(small.root / "src/new/deeper", (small.home / "bin", other))
-    assert not project._inside(small.home / "new", (small.home / "bin", other))
+    same(copying.above(small.root / "src/new/deeper", (small.home / "bin", other)), small.root)
+    same(copying.above(small.home / "new", (small.home / "bin", other)), None)
     if not disk_tells_case_apart(small):
         refused_before_it_is_made(small, small.home / "PROJECT/new")
         refused_before_it_is_made(small, small.home / "PROJECT/.GIT/new")
@@ -2438,6 +2469,23 @@ def scratch_in_the_project_that_holds_a_submodule(small: Small) -> None:
     small.git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init", "--recursive")
     for scratch in (small.root / "new", small.root / ".git/new", small.root / "middle/new"):
         refused_before_it_is_made(small, scratch, at=small.root / "middle/inner")
+    small.commit("the submodule")
+    tree = small.home / "tree"
+    small.git("worktree", "add", "-q", str(tree), "-b", "work/y")
+    small.git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init", at=tree)
+    refused_before_it_is_made(small, small.root / "new", at=tree / "middle")  # the main checkout of `tree`
+
+
+def repository_around_the_project_is_not_asked(small: Small) -> None:
+    """Git renews the time of its split index at each read."""
+    inner = small.root / "inner"
+    small.git("init", "-q", str(inner))
+    small.git("update-index", "--split-index")
+    for shared in (small.root / ".git").glob("sharedindex.*"):
+        os.utime(shared, (5, 5))
+    before = state(small.root / ".git")
+    with small.opened(at=inner):
+        unchanged(before, small.root / ".git")
 
 
 @item(73, "no command that can write reaches the real checkout, and no scratch folder lies in it")
@@ -2447,4 +2495,5 @@ def test_reading_only(play: Callable[..., None]) -> None:
         scratch_inside_the_project,
         scratch_in_the_project_by_another_name,
         scratch_in_the_project_that_holds_a_submodule,
+        repository_around_the_project_is_not_asked,
     )

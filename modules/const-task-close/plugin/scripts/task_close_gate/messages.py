@@ -442,8 +442,8 @@ def d1_does_nothing() -> str:
     return "The module does nothing in this project."
 
 
-def d1_no_commit() -> str:
-    return "The scan runs, but it found no commit to look at. Of a change it says nothing."
+def d1_no_change() -> str:
+    return "The scan runs, but it found no change to look at."
 
 
 def d1_passes() -> str:
@@ -709,6 +709,10 @@ def d9_history_ends(commit: str) -> str:
         f"this clone is shallow and begins with commit {commit}, so git cannot show what that change or an"
         " earlier one touched"
     )
+
+
+def d9_first_commit() -> str:
+    return "no change has landed after the first commit, and the scan looks at none before that"
 
 
 def d9_looked_at(commits: int) -> str:

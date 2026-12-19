@@ -49,7 +49,7 @@ The module's entry `diagnose.sh` is `advisory`. It informs a person, blocks noth
 A session under test may do anything its task leads it to. So what holds it is no rule of the project.
 
 1. **The real checkout is only read,** by one clone, a closed list of git subcommands that only read, and by reading files. Nothing of the project is started there: no script, git hook, filter or package manager.
-2. **The copy is a clone with no link to the checkout.** Each remote is a bare clone beside it, so a push reaches nothing. Settings that name a path in the checkout are written again for the copy. Remote addresses and credential helpers never enter it.
+2. **The copy is a clone with no link to the checkout.** Each remote is a bare clone beside it, so a push reaches nothing. Settings that name a path in the checkout are written again for the copy. One that still leads there, as through a tracked link, is left out. Remote addresses and credential helpers never enter it.
 3. **The fence denies by default.** The session writes in the folder of its run and nowhere else. It reads the system, the tools its hooks need, the copy and the modules. The person's home folder and keychain are out of its reach. It can neither read nor signal a process outside the fence. It cannot change the modules it was given.
 4. **The network is one door.** A proxy on this machine opens a tunnel to the model's host and refuses every other name. The run keeps each name that was asked for.
 5. **After a run, nothing outside the fence writes or starts anything in its folder.** Git and every other program that looks at the folder runs inside the fence, with no network. The runner's own Python reads plain files as bytes and follows no link.

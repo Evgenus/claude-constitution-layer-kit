@@ -45,7 +45,7 @@ def d1(project: Project) -> Iterator[Seen]:
     elif EXAMINED not in ran.lines[-1]:
         means = messages.d1_does_nothing()
     elif NO_COMMIT in ran.lines[-1]:
-        means = messages.d1_no_commit()
+        means = messages.d1_no_change()
     else:
         means = messages.d1_passes()
     yield messages.d1_scan(ran.lines, means, fixes[0] if len(fixes) == 1 else None)
@@ -277,26 +277,25 @@ def _trunk(project: Project) -> str:
 
 def _landed(project: Project) -> tuple[list[str], str | None]:
     """The last landed changes, as far back as the map and the key were those of today: an older change was
-    never judged by them. Then the change that a shallow clone begins with, where the search reaches it: the
-    scan would take all its files for changed."""
+    never judged by them. The scan looks at no change without a commit before it, and is green there. So the
+    first commit is left out, and the one a shallow clone begins with is handed over apart."""
     today = (pairs(project), own(project).declaration_key)
     found: list[str] = []
     listed = project.in_copy("rev-list", "--first-parent", "-n", str(LANDED), _trunk(project)).split()
     for commit in listed:
         if _map_at(project, commit) != today:
             break
-        if commit == listed[-1] and _parent_is_missing(project, commit):
-            return found, commit
+        if commit == listed[-1] and history.first_parent(project.copy, commit) is None:
+            head = project.in_copy("cat-file", "commit", commit).partition("\n\n")[0]
+            if "\nparent " in head:  # the commit names a parent that git does not hold
+                return found, commit
+            if not found:
+                raise NothingToLookAt(messages.d9_first_commit())
+            return found, None
         found.append(commit)
     if not found:
         raise NothingToLookAt(messages.d9_map_is_new())
     return found, None
-
-
-def _parent_is_missing(project: Project, commit: str) -> bool:
-    """Whether the commit itself names a parent and git knows of none, as at the end of a shallow clone."""
-    head = project.in_copy("cat-file", "commit", commit).partition("\n\n")[0]
-    return "\nparent " in head and history.first_parent(project.copy, commit) is None
 
 
 def _map_at(project: Project, commit: str) -> tuple[tuple[Pair, ...], str] | None:
