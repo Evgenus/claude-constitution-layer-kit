@@ -93,14 +93,39 @@ def test_text_prints_the_version_line_then_the_whole_text(capsys: pytest.Capture
     assert printed.err == ""
 
 
+TEXT_USAGE = (
+    f"usage: {ENTRY} text [--help]\n"
+    "  prints the version of the package on its first line, then the instruction text to paste into a fresh"
+    " session\n"
+)
+
+
 def test_text_help_and_refusal(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["text", "--help"]) == 0
-    assert capsys.readouterr().out.startswith(f"usage: {ENTRY} text [--help]\n")
+    assert capsys.readouterr() == (TEXT_USAGE, "")
     assert main(["text", "--loud"]) == 1
     assert capsys.readouterr().err == (
         f"BROKEN: text takes no argument '--loud' — fix: run {ENTRY} text with no argument, or {ENTRY} text"
         " --help\n"
         "BROKEN: the feedback tool text could not run — nothing was done; the line above says why\n"
+    )
+
+
+@pytest.mark.parametrize("argv", [["--help", "x"], ["x", "--help"], ["x", "-h", "y"]])
+def test_text_prints_its_usage_wherever_help_stands(
+    argv: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    # As the other five tools do: a --help among the arguments asks for the usage, and nothing is refused.
+    assert main(["text", *argv]) == 0
+    assert capsys.readouterr() == (TEXT_USAGE, "")
+
+
+def test_text_refuses_the_first_argument_it_does_not_take(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["text", "x", "y"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.splitlines()[0] == (
+        f"BROKEN: text takes no argument 'x' — fix: run {ENTRY} text with no argument, or {ENTRY} text --help"
     )
 
 

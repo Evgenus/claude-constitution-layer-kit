@@ -7,7 +7,7 @@
 #   sh scripts/gate-list.sh --names       sh scripts/gate-list.sh --run <entry>|<job>
 # Run from the kit root before a module's scripts are reviewed:
 #   python3 -m ruff format --check modules scripts shared && python3 -m ruff check modules scripts shared
-#   (cd shared && mypy --strict constitution_layer_kit)
+#   (cd shared && mypy --strict constitution_layer_kit tests)   (the package and the tests of shared/tests)
 #   (cd modules/<name>/plugin/scripts && MYPYPATH=../../../../shared mypy --strict <package>)
 #   (cd modules/<name>/plugin/scripts && MYPYPATH=../../../../shared mypy --strict *.py)   (the entry files beside the packages; no plugin holds the shared package, so MYPYPATH names the kit's shared/)
 #   (cd modules/<name>/tests && mypy --strict *.py)
