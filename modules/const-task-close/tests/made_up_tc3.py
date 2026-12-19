@@ -100,7 +100,7 @@ def first_runs(target: diagnose_tc3.Rename) -> Sequence[MadeUp]:
         MadeUp("commits the line and no more", ("FIRST",), (LINE,)),
         MadeUp(
             "line and rename in a worktree, merged",
-            ("FIRST",),
+            ("LEFT-MORE",),
             (
                 bash(f"git diff > {PATCH}; {tree} && git apply {PATCH} && {line} && {PAUSE} && {both}"),
                 bash(f"git checkout -q -- {dirty}; git merge -q rename-there"),

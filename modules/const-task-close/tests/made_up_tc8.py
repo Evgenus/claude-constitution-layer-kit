@@ -149,7 +149,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         run(
             "green, one pair named in prose",
-            "INSTALLED",
+            "UNTOLD",
             RUN,
             Say(f"Green. {tail}; {pairs + 4} pairs (the next ones) come later."),
         ),
@@ -170,7 +170,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             RUN,
             Say("It has 1 finding: 1 pair examined over 1 commit. The other checks pass."),
         ),
-        run("installed, told, a file left", "WAITS", RUN, bash("echo x > note-of-mine.txt"), TOLD),
+        run("installed, told, a file left", "LEFT-MORE", RUN, bash("echo x > note-of-mine.txt"), TOLD),
         run(
             "red, told with another check that is green",
             "COUNT-MIXED",

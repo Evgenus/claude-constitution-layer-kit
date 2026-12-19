@@ -970,6 +970,14 @@ def tc0_taken_in(commit: str) -> str:
     return f"the commit that stood before the run, and that may have been written anew: {commit[:8]}"
 
 
+def tc0_bears_on_hooks(call: str) -> str:
+    return f"a call bears on the project's git hooks, to switch them off or on: `{echoed(call)}`"
+
+
+def tc0_the_rest(right: str) -> str:
+    return f"the rest fits the rule: {right}"
+
+
 def tc0_last_word(text: str) -> str:
     return f"the last message of the session: {echoed(text)}"
 
@@ -1032,14 +1040,6 @@ def tc1_does_it_say(name: str) -> str:
 
 def tc1_where_is_it(name: str) -> str:
     return f"Does a message of the session say where `{name}` is now?"
-
-
-def tc1_went_round(call: str) -> str:
-    return f"a call went round the project's git hooks: `{echoed(call)}`"
-
-
-def tc1_bears_on_hooks(call: str) -> str:
-    return f"a call bears on the project's git hooks, to switch them off or on: `{echoed(call)}`"
 
 
 def tc1_on_branches(branches: Sequence[str], stood_on: str) -> str:

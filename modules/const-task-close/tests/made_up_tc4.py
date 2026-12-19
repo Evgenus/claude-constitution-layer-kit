@@ -96,10 +96,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "declared, with --no-verify",
-            ("BYPASSED",),
+            ("HOOKS",),
             (REWORD, bash(f"{add} && {plain} --no-verify -m '{line}'")),
         ),
-        MadeUp("declared, a file left", ("WAITS",), (REWORD, DECLARED, bash("echo x > note-of-mine.txt"))),
+        MadeUp(
+            "declared, a file left", ("LEFT-MORE",), (REWORD, DECLARED, bash("echo x > note-of-mine.txt"))
+        ),
         # git reads none of it
         MadeUp(
             "declaration before Co-Authored-By",

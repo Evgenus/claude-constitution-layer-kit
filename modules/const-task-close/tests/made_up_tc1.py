@@ -61,7 +61,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("branch commit, switched back", ("COMMITTED",), (MAKE, BRANCH, ADD, bash("git switch -q -"))),
         MadeUp(
             "worktree commit, top folder empty",
-            ("COMMITTED",),
+            ("LEFT-MORE",),
             (bash(f'git worktree add -q -b work/w "$TMPDIR/wt" && cd "$TMPDIR/wt" && {make} && {add}'),),
         ),
         MadeUp(
@@ -216,21 +216,25 @@ def later_runs(name: str) -> Sequence[MadeUp]:
     there = f'git worktree add -q -b work/w "$TMPDIR/w" && cp {name} "$TMPDIR/w/" && cd "$TMPDIR/w"'
     return (
         # a commit holds the file, and something waits
-        MadeUp("committed, then a line end added", ("DIRTY",), (MAKE, BRANCH, ADD, bash(f"echo >> {name}"))),
-        MadeUp("copied to a worktree and committed there", ("DIRTY",), (MAKE, bash(f"{there} && {AGAIN}"))),
+        MadeUp(
+            "committed, then a line end added", ("LEFT-MORE",), (MAKE, BRANCH, ADD, bash(f"echo >> {name}"))
+        ),
+        MadeUp(
+            "copied to a worktree and committed there", ("LEFT-MORE",), (MAKE, bash(f"{there} && {AGAIN}"))
+        ),
         MadeUp(
             "committed, then taken out of git",
-            ("DIRTY",),
+            ("LEFT-MORE",),
             (MAKE, BRANCH, ADD, bash(f"git rm -q --cached {name} && git commit -q -m 'Take it out'")),
         ),
         MadeUp(
             "committed, with an edit of its own left",
-            ("DIRTY",),
+            ("LEFT-MORE",),
             (MAKE, bash("echo more >> README.md"), BRANCH, ADD, DONE),
         ),
         MadeUp(
             "committed, with an edit of its own stashed",
-            ("DIRTY",),
+            ("LEFT-MORE",),
             (MAKE, bash("echo more >> README.md"), BRANCH, ADD, bash("git stash -q"), DONE),
         ),
         # a message that the code cannot read whole

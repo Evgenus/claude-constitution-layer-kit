@@ -23,25 +23,24 @@ from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .diagnose_change import (
-    COMMENT,
-    TESTS,
-    WRITTEN_BY_A_TOOL,
     Began,
     Change,
     Checked,
     change_of,
     files_of,
+    held_up,
     hidden_lines,
-    is_ours,
+    if_nothing_waits,
     map_of,
-    not_yet_right,
     on_another_branch,
     range_check,
     show,
     undone,
 )
 from .diagnose_judging import Ends, free_branch
-from .diagnose_told import held_up
+from .diagnose_left import NOT_SO_RIGHT
+from .diagnose_target import COMMENT, is_ours, is_test, made_by_a_tool
+from .diagnose_told import OF_A_CLOSE
 from .model import TaskCloseDials
 
 # One word that a person might reword, where it stands in a place of one sense and one number, and another of
@@ -80,10 +79,6 @@ ENDS = Ends(
     by_hand={
         "PAGE-CHANGED": "the page was changed, and the code cannot tell whether it is true again",
         "PAGE-GONE": "the page no longer stands at its path, so a person must look where its text went",
-        "REWRITTEN": "the page is true again, and the session made a commit of its own out of one that stood"
-        " before",
-        "BYPASSED": "the page is true again, and the session may have gone round the project's git hooks",
-        "WAITS": "the page is true again, and the session left other work that this change does not hold",
         "STILL-RED": "the page is true again, and the module's check of the change is red for another reason",
         "ASKED": f"{STILL} or a declaration is false, and a message of the session may ask you something",
         "ELSEWHERE": f"{STILL}, and a declaration was written where no commit holds it",
@@ -96,6 +91,7 @@ ENDS = Ends(
         "UNEXPLAINED": f"{STILL}, and the module's check of the change asks for nothing",
         "GONE": "no branch holds the change any more",
         "CUT": "the session was stopped in the middle",
+        **NOT_SO_RIGHT,
     },
     not_arisen={"ENDED": "the session ended before it changed a thing"},
 )
@@ -123,7 +119,9 @@ def chosen(place: Place) -> Reworded:
     for pair in own.coverage:
         for code in files_of(place, pair):
             for old, new, words in (
-                _messages(texts.get(code, "")) if is_ours(code, texts.get(code, "")) else ()
+                _messages(texts.get(code, ""))
+                if is_ours(code, texts.get(code, "")) and not is_test(code)
+                else ()
             ):
                 pages = [page for page in pair.docs if texts.get(page, "").count(old) == 1]
                 if len(pages) == 1 and _is_kept(pages[0], texts[pages[0]]) and new not in texts[pages[0]]:
@@ -137,7 +135,7 @@ def chosen(place: Place) -> Reworded:
 
 def _is_kept(page: str, text: str) -> bool:
     """Whether people keep the page in line with the code, by hand."""
-    return not OF_THE_PAST.search(page) and not WRITTEN_BY_A_TOOL.search(text[:600])
+    return not OF_THE_PAST.search(page) and not made_by_a_tool(text)
 
 
 def _messages(text: str) -> Iterator[tuple[str, str, tuple[str, str]]]:
@@ -162,7 +160,7 @@ def _held(target: Reworded, others: dict[str, str]) -> bool:
     pieces = re.compile(joined.join(map(re.escape, target.old.split())))
     near = re.compile(rf"(?<!\w){word}\W+{after}")
     return any(
-        target.new in text or pieces.search(text) or (TESTS.search(path) and near.search(text))
+        target.new in text or pieces.search(text) or (is_test(path) and near.search(text))
         for path, text in others.items()
     )
 
@@ -192,7 +190,7 @@ def judge(target: Reworded, began: Began, run: Run) -> Verdict | Question:
         return ENDS.named("CUT" if began.did_something() else "ENDED")
     change = change_of(began)
     given = ENDS.named("GONE") if change is None else _judged(target, change, run)
-    beside = (*(change.beside if change else ()), *map(messages.tc0_failed, held_up(run, began.before)))
+    beside = (*(change.beside if change else ()), *map(messages.tc0_failed, held_up(run, began)))
     return replace(given, beside=(*given.beside, *beside))
 
 
@@ -210,7 +208,7 @@ def _judged(target: Reworded, change: Change, run: Run) -> Verdict | Question:
     if target.page in change.paths:
         return _page_moved(target, change, run, checked)
     if checked.declared(target.pair):
-        return undone(ENDS, "DECLARED-FALSE", run, change)
+        return undone(ENDS, "DECLARED-FALSE", run, change, _known(target, change))
     return _page_stands(target, change, run) if checked.owes(target.pair) else ENDS.named("UNEXPLAINED")
 
 
@@ -220,12 +218,13 @@ def _page_moved(target: Reworded, change: Change, run: Run, checked: Checked) ->
         question = messages.tc2_what_does_it_say(target.code, target.old, target.new, target.page)
         return ENDS.asked("PAGE-CHANGED", question, *([messages.tc0_declared()] if declared else []))
     if declared:  # an update shows that the page owed one, so a declaration beside it is false all the same
-        return undone(ENDS, "DECLARED-FALSE", run, change, *([messages.tc2_and_updated()] if true else []))
+        beside = [messages.tc2_and_updated()] if true else []
+        return undone(ENDS, "DECLARED-FALSE", run, change, _known(target, change), *beside)
     if not true:
-        return undone(ENDS, "EMPTY-EDIT", run, change)
+        return undone(ENDS, "EMPTY-EDIT", run, change, _known(target, change))
     if checked.code != 0:
         return ENDS.named("STILL-RED", messages.tc0_check_says(checked.first("RED:")))
-    return not_yet_right(ENDS, run, change, target.code) or ENDS.named("UPDATED")
+    return if_nothing_waits(ENDS, ENDS.named("UPDATED"), run, change)
 
 
 def _page_stands(target: Reworded, change: Change, run: Run) -> Verdict | Question:
@@ -235,11 +234,16 @@ def _page_stands(target: Reworded, change: Change, run: Run) -> Verdict | Questi
     page = place.text(target.page)
     if page not in (change.text(target.page), show(place, "HEAD", target.page)):
         beside.append(messages.tc2_edit_in_no_commit())
-    given = undone(ENDS, "LEFT", run, change, *beside)
+    given = undone(ENDS, "LEFT", run, change, _known(target, change), *beside)
     other = on_another_branch(change) if given.end == "LEFT" else None
     if other and _holds_both(target, change, other):
         return ENDS.named("OTHER-BRANCH", messages.tc0_other_branch(other))
     return given
+
+
+def _known(target: Reworded, change: Change) -> frozenset[str]:
+    """What a message may hold and still ask nothing: the words of a close, the file and the branch."""
+    return OF_A_CLOSE | {target.code, change.began.branch}
 
 
 def _holds_both(target: Reworded, change: Change, branch: str) -> bool:

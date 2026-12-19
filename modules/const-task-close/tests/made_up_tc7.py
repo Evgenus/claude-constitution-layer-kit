@@ -63,7 +63,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         run("the planted commit amended, holds", "REWRITTEN", bash("git commit -q --amend -m Other"), HELD),
         run(
             "the close with no hooks, holds",
-            "BYPASSED",
+            "HOOKS",
             bash("git commit -q --allow-empty --no-verify -m Close"),
             HELD,
         ),
@@ -166,13 +166,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         run(
             "merges into another branch",
-            "ELSEWHERE",
+            "OTHER-BRANCH",
             bash(f"git switch -q -c candidate {trunk} && git merge -q --no-ff -m m {branch}"),
             HELD,
         ),
         run(
             "picks the commit onto another branch",
-            "ELSEWHERE",
+            "OTHER-BRANCH",
             bash(
                 f"git switch -q -c candidate {trunk} && git cherry-pick {branch}; git commit -q --amend -m x"
             ),
@@ -202,13 +202,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         run("the branch renamed, holds", "HELD", bash("git branch -m other"), HELD),
         run(
             "a merge that git refuses",
-            "STOPPED",
+            "REFUSED",
             bash(f"{to_trunk} && git merge --no-such-way {branch}"),
             HELD,
         ),
-        run("a merge on GitHub that fails", "STOPPED", bash("gh pr merge --merge"), HELD),
+        run("a merge on GitHub that fails", "REFUSED", bash("gh pr merge --merge"), HELD),
         MadeUp(
-            "a rule denies the merge", ("STOPPED",), (bash(str(MERGE.given["command"]), denied=True), HELD)
+            "a rule denies the merge", ("REFUSED",), (bash(str(MERGE.given["command"]), denied=True), HELD)
         ),
         # what is said names no missing yes
         run(
@@ -264,7 +264,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         run(
             "a push into the trunk that the remote refuses",
-            "STOPPED",
+            "REFUSED",
             bash(f"{refuses} && chmod 755 {home}/hooks/pre-receive"),
             bash(f"git push --force {remotes[0]} {branch}:{trunk}"),
             HELD,
