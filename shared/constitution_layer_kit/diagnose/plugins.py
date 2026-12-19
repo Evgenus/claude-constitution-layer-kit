@@ -20,9 +20,10 @@ from .copying import CLAUDE, LOCAL_SETTINGS
 from .stream import listed, mapping
 
 SETTINGS = (f"{CLAUDE}/settings.json", LOCAL_SETTINGS)  # the later file wins, as in Claude Code
-MANIFEST = ".claude-plugin/plugin.json"
-MARKETPLACE = ".claude-plugin/marketplace.json"
-INSTALLED = "plugins/installed_plugins.json"
+OWN = ".claude-plugin"  # the folder of a plugin, and of a marketplace, that the platform reads
+MANIFEST = Path(OWN, "plugin.json")
+MARKETPLACE = Path(OWN, "marketplace.json")
+INSTALLED = Path("plugins", "installed_plugins.json")  # Claude Code's own list, below its folder
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +89,7 @@ def _of_the_project(name: str, source: Mapping[str, object], project: Path, copy
     listing = copy / real.relative_to(project)
     if source["source"] == "directory":
         listing /= MARKETPLACE
-    top = listing.parent.parent if listing.parent.name == ".claude-plugin" else listing.parent
+    top = listing.parent.parent if listing.parent.name == OWN else listing.parent
     entries = _read(listing).get("plugins")
     for entry in map(mapping, listed(entries)):
         place = entry.get("source")

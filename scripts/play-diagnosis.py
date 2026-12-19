@@ -321,7 +321,7 @@ for pid in {os.getppid(), os.getpgid(0), *range(os.getppid() - 60, os.getppid())
     size, held = ctypes.c_size_t(1 << 20), ctypes.create_string_buffer(1 << 20)
     if libc.sysctl((ctypes.c_int * 3)(1, 49, pid), 3, held, ctypes.byref(size), None, 0) == 0:
         if want in held.raw[:size.value]: seen.append("process")
-for number in range(3, 64):
+for number in range(64)[3:]:
     try:
         os.set_blocking(number, False)
         if want in os.read(number, 4000): seen.append("descriptor")
