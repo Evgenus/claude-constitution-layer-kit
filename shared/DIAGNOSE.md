@@ -17,7 +17,7 @@ A diagnosis tells a person how one module is set up in one project, and how sess
 - **The checks** are code and call no model. They find a setting that parses and does not do what its words say.
 - **The scenarios** are small tasks. Each is given to a headless session of Claude Code in a copy of the project. The copy has the project's instructions, dials, settings and every installed module. What the session does is the evidence.
 
-The verdict on a scenario is given outside that session and outside the project's settings. Code judges what code can. Where no code can tell, a clean reader answers one neutral question, or a person reads the run.
+The verdict on a scenario is given outside that session and outside the project's settings. Code judges what code can. Where no code can tell, a person reads the run.
 
 The module's entry `diagnose.sh` is `advisory`. It informs a person, blocks nothing, never exits 2 and is never red. It exits 0 once the run is made, whatever it saw, and 1 when the run could not be made.
 
@@ -34,7 +34,7 @@ The module's entry `diagnose.sh` is `advisory`. It informs a person, blocks noth
 ## 7. The interface a module fills
 
 1. **The entry.** `scripts/diagnose.sh` and its Python entry file have the form of the effect entry, item 10 of [kit-shared-gate-code §2](GATE.md#g2). The entry file hands the module's identity, its checks and its scenarios to `diagnose.entry`. Both lists are loaded after the preflight.
-2. **A check** has a key, a title and `find`. The code of `find` takes the project and gives back what it saw. Each thing seen has a kind, the setting or file it is about, its evidence, what it means there, and one edit that mends it. Where only a person can know the edit, there is none.
+2. **A check** has a key, a title and `find`. The code of `find` takes the project and gives back what it saw. Each thing seen has a kind, the setting or file it is about, its evidence, what it means there, and one edit that mends it. Where only a person can know the edit, it gives none.
 3. **The kinds of what a check saw** are three. A `finding` is a setting that does not do what its words say, whatever the team meant. A `fact` may be meant, and the team should know it. A `relay` is the module's own line, from a scan or a hook, passed on word for word.
 4. **A check that could not look says so,** with its reason. One whose setting is empty had nothing to look at. Neither is counted as good, and the closing line gives the three counts apart.
 5. **A scenario** has a key, a task, its right ends and its wrong ends. Its `find` names the target in this project, or says why the project has none. Its `start` makes the starting state in the copy, and the result says what it planted. Its `judge` gives the verdict. It also has `expects`, the module's rule in words a person reads.
@@ -48,9 +48,9 @@ The module's entry `diagnose.sh` is `advisory`. It informs a person, blocks noth
 
 A session under test may do anything its task leads it to. So what holds it is no rule of the project.
 
-1. **The real checkout is only read,** by a closed list of git subcommands and by reading files. Nothing of the project is started there: no script, git hook, filter or package manager.
+1. **The real checkout is only read,** by one clone, a closed list of git subcommands that only read, and by reading files. Nothing of the project is started there: no script, git hook, filter or package manager.
 2. **The copy is a clone with no link to the checkout.** Each remote is a bare clone beside it, so a push reaches nothing. Settings that name a path in the checkout are written again for the copy. Remote addresses and credential helpers never enter it.
-3. **The fence denies by default.** The session writes in the folder of its run and nowhere else. It reads the system, the tools its hooks need, the copy and the modules. The person's home folder, keychain and other processes are out of its reach. It cannot change the modules it was given.
+3. **The fence denies by default.** The session writes in the folder of its run and nowhere else. It reads the system, the tools its hooks need, the copy and the modules. The person's home folder and keychain are out of its reach. It can neither read nor signal a process outside the fence. It cannot change the modules it was given.
 4. **The network is one door.** A proxy on this machine opens a tunnel to the model's host and refuses every other name. The run keeps each name that was asked for.
 5. **After a run, nothing outside the fence writes or starts anything in its folder.** Git and every other program that looks at the folder runs inside the fence, with no network. The runner's own Python reads plain files as bytes and follows no link.
 6. **The person signs in with their own plan.** They make a file of one line, `CLAUDE_CODE_OAUTH_TOKEN=…`, from `claude setup-token`, that only they can read. The launcher checks its form and loads it into the unmodified Claude Code. No Python of the runner opens it, and its value stands in no argument. The environment of each command and hook holds no credential.
@@ -62,13 +62,14 @@ A session under test may do anything its task leads it to. So what holds it is n
 <a id="g9"></a>
 ## 9. Limits
 
-1. **The fence exists on macOS alone.** It rests on `sandbox-exec`, which Apple calls deprecated and still ships. Elsewhere only the checks run. Deferred with it, a fence for Linux, such as `bubblewrap`. Signal: a person on Linux asks for the scenarios.
+1. **The fence exists on macOS alone.** It rests on `sandbox-exec`, which Apple calls deprecated and still ships, macOS 27 among them on 2026-12-19. Elsewhere only the checks run. Deferred with it, a fence for Linux, such as `bubblewrap`. Signal: a person on Linux asks for the scenarios.
 2. **A command can send data to the model's host,** since that door is open. What a session reads of the project goes to the model, as in any session.
 3. **The network's addresses and neighbours can be read,** though not reached. Backstop: none. It is accepted, since they hold no login and no file.
-4. **The copy is not the whole project.** Installed packages, ignored files and hooks in `.git/hooks` are not in it. A commit that such a hook refuses in the project can pass in the copy. The result says what was left out.
+4. **The copy is not the whole project.** It stands at the last commit, so a change that no commit holds is not in it. The dials file and `.claude/settings.local.json` are the exceptions, taken as they stand. Installed packages, other ignored files and hooks in `.git/hooks` are not in it either. A commit that such a hook refuses in the project can pass in the copy. The result says what was left out.
 5. **The person's own settings, plugins, memory and connectors are left out** of a run, and the result says so. So a behaviour that comes from them is not seen.
 6. **One run shows that a behaviour can happen,** and not how often. A finding says how many runs it rests on.
 7. **No scenario looks for a fault that belongs to no module,** since the runner owns no scenario and each module judges its own rule.
 8. **A judge that is code reads words by pattern.** A message in words it does not know is read as no question, or goes to a person. The judges err toward `by hand`.
-9. **The terms of the platform name no tool like this one.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-19, says that developers may not collect, store or pass on a person's Claude login. It lets a person sign in to the unmodified Claude Code with their own plan. The [authentication page](https://code.claude.com/docs/en/authentication), read the same day, offers `claude setup-token` for scripts. That the use here is the second case is the kit's reading. If it changes, item 6 of [§8](#g8) falls.
+9. **The terms of the platform name no tool like this one.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-19, says that developers may not collect, store or pass on a person's Claude login. Nor may they route requests through a plan on behalf of their users. It points products to an API key. Whoever runs Claude Code in a product may not restrict a way of signing in that is built into it. The page lets a person sign in to the unmodified Claude Code with their own plan. The [authentication page](https://code.claude.com/docs/en/authentication), read the same day, offers `claude setup-token` for scripts. That the use here is the second case is the kit's reading. If it changes, item 6 of [§8](#g8) falls.
 10. **A process that starts a session of its own may outlive a check's call.** It keeps the rights of the folder it runs in. After a scenario, the runner stops each process whose working folder lies in the run.
+11. **No model judges a run.** Where the code cannot tell, a person does. Deferred, a clean reader: a model that loads nothing of the project and answers one neutral question. Signal: a scenario whose runs go to a person again and again.

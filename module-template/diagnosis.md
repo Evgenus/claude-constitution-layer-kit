@@ -33,7 +33,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. The sh
 **Skill** *(template rule)*. The skill is named `diagnose`, and only the user starts it. Its session works inside the project's own settings, so it judges nothing and passes on what the runner says. Its steps, in this order:
 
 1. Run the checks. Tell the findings, then the facts, then the relayed lines.
-2. Put each finding to the user, one per message, with its one edit.
+2. Put each finding to the user, one per message, with its one edit where there is one.
 3. Say which scenarios this project can show, which it cannot and why. Give the number of runs and their list price. Wait for a yes.
 4. Run one scenario. Tell a deviation at once, as what was seen and what the module expects, and in how many runs. Ask two questions: was this intended, and do you like it. Wait for the answer before the next.
 5. Offer a report, and write it only on a yes.

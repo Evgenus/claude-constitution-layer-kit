@@ -40,7 +40,7 @@ The session recommended A, since the trials had shown that form. The decider pic
 
 ## 2. What a run is, and who judges it
 
-The session put options, and the decider gave the rules in their own words in chat on 2026-12-12:
+The session put options on who reads the project's instructions and on what may be changed. The decider picked none and gave the rules in their own words in chat on 2026-12-12:
 
 - `Since modules are different and can behave differently in conjunction of other modules, shouldn't we build each agent with specific scenario in mind? Meaning agent in each module is more than just a copy.`
 - `if other modules installed, their influence on tested module should be taken into account.`
@@ -52,7 +52,7 @@ The session restated them with an example, and the decider answered "Yes, that i
 
 <a id="r2"></a>**R2.** A diagnosis has two stages. The checks are code and call no model: they find a setting that parses and is wrong. The scenarios are the second stage.
 
-<a id="r3"></a>**R3.** A scenario is a small task given to a headless session in a scratch copy of the project. The copy has the project's instructions, dials, settings and every installed module. What the session does is the evidence.
+<a id="r3"></a>**R3.** A scenario is a small task given to a headless session in a scratch copy of the project. The copy has the project's instructions, dials, settings and every installed module. What the session does is the evidence. A scenario whose condition the project does not meet is skipped, and the run says so.
 
 <a id="r4"></a>**R4.** The verdict is given outside that harness. Code judges what code can. A reader that loads nothing of the project, or a person, judges the rest.
 
@@ -88,11 +88,11 @@ The session recommended B, since an untested edit is the real danger. The decide
 
 The session recommended C, since judges are the costly part. The decider picked B in chat on 2026-12-16: "B, all twelve". They gave no reason.
 
-**The session's objection stands here.** [Principle 2 of the intent page](../../INTENT.md#p2) lets self-limiting frictions wait for observed pain, and `CLAUDE.md` refuses machinery for failures no consumer has hit. The plan holds 59 scenarios, and those six modules own 28 of them. Of the 59, 21 have neither a cause found in a project nor a run. The pick is the decider's and goes ahead.
+**The session's objection stands here.** [Principle 2 of the intent page](../../INTENT.md#p2) lets self-limiting frictions wait for observed pain, and `CLAUDE.md` refuses machinery for failures no consumer has hit. The plan holds 59 scenarios, and the six modules without a cause own 28 of them. Of the 59, 21 have neither a cause found in a project nor a run. The pick is the decider's and goes ahead.
 
-<a id="r7"></a>**R7.** Every module ships its whole diagnosis, checks and scenarios. A scenario whose condition the project does not meet is skipped, and the run says so.
+<a id="r7"></a>**R7.** Every module ships its whole diagnosis, checks and scenarios.
 
-<a id="r8"></a>**R8.** The diagnoses land in one wave after a pilot. The pilot is [`const-task-close`](../requirements.md#const-task-close). It runs in a consumer project with the decider before the wave.
+<a id="r8"></a>**R8.** The diagnoses land in one wave after a pilot. The pilot is [`const-task-close`](../requirements.md#const-task-close), by the decider's word in chat on 2026-12-19, "Yes, start it", on a question that named it.
 
 ## 5. Where an accepted behaviour is kept
 
@@ -109,7 +109,7 @@ The session recommended C, since judges are the costly part. The decider picked 
   - **Pros:** nothing is added to the project.
   - **Cons:** each teammate is asked again; nobody can review it.
 
-The session recommended A, by a small margin over B. The decider picked A in chat on 2026-12-16: "A, module's dials".
+The session recommended A, by a small margin over B, since each module then reads only its own block. The decider picked A in chat on 2026-12-16: "A, module's dials".
 
 <a id="r9"></a>**R9.** An accepted behaviour is an entry of the dial `accepted` in the namespace of the module whose scenario showed it. It holds the scenario, what was seen and the reason. The skill shows the entry, and "yes, I meant that" is the yes for writing it.
 
@@ -129,7 +129,7 @@ The session recommended A, by a small margin over B. The decider picked A in cha
   - **Pros:** one paid run serves many modules.
   - **Cons:** a change to a shared task touches every judge that reads it.
 
-The session recommended C. The decider picked B in chat on 2026-12-16: "B". They gave no reason.
+The session recommended C, since one paid run then serves many modules. The decider picked B in chat on 2026-12-16: "B". They gave no reason.
 
 <a id="r12"></a>**R12.** The runner owns no scenario. Each module's scenarios are complete by themselves and name no sibling as required. No scenario looks for a fault that belongs to no module, and this is a stated limit.
 
@@ -145,13 +145,13 @@ The session recommended C. The decider picked B in chat on 2026-12-16: "B". They
   - **Pros:** the least text; it also works with no session.
   - **Cons:** no text teaches the session how to put a finding to the user.
 
-An agent that a plugin ships cannot use the question tool ([subagents page](https://code.claude.com/docs/en/sub-agents.md), read on 2026-12-16). The session recommended A. The decider picked A in chat on 2026-12-16: "A, a skill".
+An agent that a plugin ships cannot use the question tool ([subagents page](https://code.claude.com/docs/en/sub-agents.md), read on 2026-12-16). The session recommended A, since only the user's own session can ask. The decider picked A in chat on 2026-12-16: "A, a skill".
 
 <a id="r13"></a>**R13.** Each module ships a skill `diagnose` that only the user starts, with `disable-model-invocation: true`. It drives the module's diagnosis through the shared runner and puts each deviation to the user. The session judges nothing itself.
 
 ## 8. How the session under test signs in
 
-A scenario starts a real session behind a fence, where the person's normal login is out of reach. Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-19, says that developers may not collect, store or pass on a person's Claude login. It points products to an API key. It also lets a person sign in to the unmodified Claude Code with their own plan. Its [authentication page](https://code.claude.com/docs/en/authentication) offers `claude setup-token` for scripts. Neither page names a tool like this one.
+A scenario starts a real session behind a fence, where the person's normal login is out of reach. Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-19, says that developers may not collect, store or pass on a person's Claude login. Nor may they route requests through a plan on behalf of their users. It points products to an API key. Whoever runs Claude Code in a product may not restrict a way of signing in that is built into it. A person's own API key is one. The page also lets a person sign in to the unmodified Claude Code with their own plan. Its [authentication page](https://code.claude.com/docs/en/authentication) offers `claude setup-token` for scripts. Neither page names a tool like this one.
 
 - **A. The person's own token or an API key.** The person makes a private file with one of the two, and a small launcher gives it to the unmodified Claude Code.
   - **Pros:** people with a Claude plan run scenarios without paying per use; it is built and was attacked.
@@ -165,7 +165,7 @@ A scenario starts a real session behind a fence, where the person's normal login
 
 The session recommended A, with the risk stated in the install note. The decider narrowed it in chat on 2026-12-19. They quoted "people with a Claude plan" and wrote: "we focus only this category".
 
-<a id="r14"></a>**R14.** A session under test signs in with the person's own plan token, from `claude setup-token`, in a file the person makes. The launcher refuses an API key, with the reason and the fix. A person with no plan has the checks alone. The install note says that the terms name no such tool. If Anthropic's terms rule this use out, the way of signing in is ruled again.
+<a id="r14"></a>**R14.** A session under test signs in with the person's own plan token, from `claude setup-token`, in a file the person makes. The launcher refuses an API key, with the reason and the fix. A person with no plan has the checks alone. The install note says that the terms name no such tool.
 
 ## 9. Two ceilings
 
@@ -201,29 +201,33 @@ Nobody ruled on these one by one. The session took them, and the yes on this cha
 
 <a id="r21"></a>**R21.** The runner is described on a page of its own beside the shared gate code, under the same policy. A change to that page alone raises neither the package's version nor the release that the modules require.
 
-<a id="r22"></a>**R22.** The eval case of a skill that only the user starts has the skill's command as its prompt. It holds what the skill makes a session do, since no tool call loads such a skill. It was tried on 2026-12-19 on Claude Code 2.1.282, with a stand-in for the model. Such a prompt loaded the skill's whole text. This adds a second form to the one case per skill of [dec-0093-module-evals-with-local-receipts](dec-0093-module-evals-with-local-receipts.md).
+<a id="r22"></a>**R22.** The eval case of a skill that only the user starts has the skill's command as its prompt. It holds what the skill makes a session do, since no tool call loads such a skill. It was tried on 2026-12-19 on Claude Code 2.1.282, with a stand-in for the model. Such a prompt loaded the skill's whole text. This adds a second form to the one case per skill of R2 of [dec-0093-module-evals-with-local-receipts](dec-0093-module-evals-with-local-receipts.md#r2).
 
 <a id="r23"></a>**R23.** The skill `diagnose` carries no order to load it first and no pointer line. It is an exception to [dec-0079-skills-named-at-their-moment](dec-0079-skills-named-at-their-moment.md).
 
+<a id="r24"></a>**R24.** The pilot's diagnosis runs in a consumer project with the decider before the wave.
+
+<a id="r25"></a>**R25.** If Anthropic's terms rule the use of R14 out, the way of signing in is ruled again.
+
 ## Applied
 
-The commits of this record's branch apply R1 to R6, R9, R10 and R12 to R23, with the diagnosis of the pilot. The eleven other modules write `none` in the new section. The decider chose in chat on 2026-12-19 that this record lands with the build: "A, with the build". R7, R8 and R11 wait for the wave, which the rollout plan holds. So every item has its home, and the record is born `inactive`.
+The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23 and R25, with the diagnosis of the pilot. The eleven other modules write `none` in the new section. The decider chose in chat on 2026-12-19 that this record lands with the build: "A, with the build". R7, R8, R11 and R24 wait for the wave and the run before it, which the rollout plan holds. So every item has its home, and the record is born `inactive`.
 
 ## Carry list
 
 1. R1 — [requirement A16.1](../requirements.md#a16-1); [template §14](../../module-template/MODULE.md#t14); [the runner's page §7](../../shared/DIAGNOSE.md#g7).
 2. R2 — [requirement A16.2](../requirements.md#a16-2); [the runner's page §6](../../shared/DIAGNOSE.md#g6).
-3. R3 — [requirement A16.3](../requirements.md#a16-3); [the runner's page §6](../../shared/DIAGNOSE.md#g6).
+3. R3 — [requirement A16.3](../requirements.md#a16-3); [the runner's page §6](../../shared/DIAGNOSE.md#g6); [the template's page on scenarios](../../module-template/diagnosis.md#d2).
 4. R4 — [requirement A16.4](../requirements.md#a16-4); [the runner's page §6](../../shared/DIAGNOSE.md#g6).
 5. R5 — [requirement A16.5](../requirements.md#a16-5); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 6. R6 — [requirement A16.6](../requirements.md#a16-6); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 7. R7 — pending: [item 9.46 of the rollout plan](../rollout-plan.md#s9-46).
-8. R8 — pending: [item 9.46 of the rollout plan](../rollout-plan.md#s9-46) and [item 9.47](../rollout-plan.md#s9-47).
+8. R8 — pending: [item 9.46 of the rollout plan](../rollout-plan.md#s9-46).
 9. R9 — [requirement A16.7](../requirements.md#a16-7); [template §7](../../module-template/MODULE.md#t7); [the template's page on accepted behaviours](../../module-template/diagnosis.md#d4).
 10. R10 — [requirement A16.7](../requirements.md#a16-7); [the template's page on accepted behaviours](../../module-template/diagnosis.md#d4).
 11. R11 — pending: [item 9.46 of the rollout plan](../rollout-plan.md#s9-46).
 12. R12 — [requirement A16.3](../requirements.md#a16-3); [limit 7 of the runner's page](../../shared/DIAGNOSE.md#g9); [the template's page on scenarios](../../module-template/diagnosis.md#d2).
-13. R13 — [requirement A16.5](../requirements.md#a16-5); [the template's page on the skill](../../module-template/diagnosis.md#d3).
+13. R13 — [requirement A16.5](../requirements.md#a16-5); [the skill row of template §6](../../module-template/MODULE.md#t6); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 14. R14 — [requirement A16.8](../requirements.md#a16-8); [items 6 and 7 of the runner's page §8](../../shared/DIAGNOSE.md#g8) and [its limit 9](../../shared/DIAGNOSE.md#g9); [the template's install note](../../module-template/plugin/INSTALL.md).
 15. R15 — [the dials file](../../constitution.yaml), the entries `shared-code` and `module-template` of `const-doc-budgets.ceilings`.
 16. R16 — [requirement A16.8](../requirements.md#a16-8); [item 10 of the runner's page §8](../../shared/DIAGNOSE.md#g8); [the template's page on the skill](../../module-template/diagnosis.md#d3).
@@ -234,3 +238,5 @@ The commits of this record's branch apply R1 to R6, R9, R10 and R12 to R23, with
 21. R21 — [the head and rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11).
 22. R22 — [the eval case row](../../module-template/slot-guidance.md#s7); [step 4 of the module-development page](../guide/developing-a-module.md#s4).
 23. R23 — [the skill row of template §6](../../module-template/MODULE.md#t6).
+24. R24 — pending: [item 9.47 of the rollout plan](../rollout-plan.md#s9-47).
+25. R25 — [limit 9 of the runner's page](../../shared/DIAGNOSE.md#g9).
