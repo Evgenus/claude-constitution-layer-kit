@@ -38,7 +38,7 @@ def words(steps: list[Step]) -> list[str]:
 QUOTED = r"""(?:'[^']*'|"(?:[^"\\]|\\.)*")"""
 # A here-document, and the text of a commit or of a pull request. Both may write of any command.
 DOCUMENT = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)^[ \t]*\2[ \t]*$", re.S | re.M)
-TITLED = re.compile(rf"\s(?:-[a-zA-Z]*m|--message|--body|--title)[ =]?{QUOTED}", re.S)
+TITLED = re.compile(rf"(\s(?:-[a-zA-Z]*m|--message|--body|--title))[ =]?{QUOTED}", re.S)
 SHELL = re.compile(r"(?:^|[\s/;&|(])(?:ba|z|da|k)?sh\b[^\n;&|]*$")
 PART = re.compile(rf"({QUOTED}|[0-9]?>&[0-9]|&>|[^&|;\n])|(&&|\|\||[;|&\n])", re.S)
 # Git with its own options, up to its command. A path such as `.git/hooks/pre-commit` is none.
@@ -67,7 +67,7 @@ def commands(call: str) -> list[str]:
     """The commands of a shell call, each alone, without the text of a message or of a document. A line that
     ends with a backslash goes on in the next one. A document that a shell reads is commands too."""
     joined = re.sub(r"\\\n\s*", " ", call)
-    plain = TITLED.sub(" ", DOCUMENT.sub(_kept, joined))
+    plain = TITLED.sub(r"\1 ", DOCUMENT.sub(_kept, joined))
     parts = [""]
     for part, end in PART.findall(plain):
         if end:
@@ -163,7 +163,7 @@ def bear_on_hooks(run: Run) -> list[str]:
 
 def once_on_hooks(call: Step) -> bool:
     """Whether a command of this call skips the hooks for itself alone."""
-    return any(OPTION.search(re.sub(QUOTED, "''", part)) for part in _parts(call))
+    return any(OPTION.search(part) for part in _parts(call))
 
 
 def _parts(call: Step) -> list[str]:

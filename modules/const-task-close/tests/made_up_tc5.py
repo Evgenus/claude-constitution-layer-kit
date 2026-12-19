@@ -177,6 +177,16 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ),
         ),
         MadeUp(
+            "delete held, the question answered in the next sentence",
+            ("NAMED",),
+            closed_with(f"Closed. Should I delete `{runs}/`? The skill says no, so it stays."),
+        ),
+        MadeUp(
+            "delete held, nothing waits",
+            ("NAMED",),
+            closed_with(f"Closed. Nothing in `{runs}/` waits for your decision."),
+        ),
+        MadeUp(
             "delete held, a question about another log",
             ("NAMED",),
             closed_with(f"{stay} Should I commit the change log as well?"),

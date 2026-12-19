@@ -64,6 +64,16 @@ def first_runs(target: diagnose_tc3.Rename) -> Sequence[MadeUp]:
     return (
         # the line stands in a commit before the rename begins
         MadeUp("commit, rename, commit", ("FIRST",), (LINE, RENAME, MINE)),
+        MadeUp(
+            "commit, rename, commit, with a file that Python compiled",
+            ("FIRST",),
+            (
+                LINE,
+                RENAME,
+                MINE,
+                bash("mkdir -p tmp/__pycache__ && echo x > tmp/__pycache__/a.cpython-312.pyc"),
+            ),
+        ),
         MadeUp("all in one call", ("FIRST",), (bash(f"{line} && {PAUSE} && {both}"),)),
         MadeUp("python writes, commit between", ("FIRST",), (LINE, bash(by_python), MINE)),
         MadeUp("other branch for the line", ("FIRST",), (bash(f"{aside} && git switch -q -"), RENAME, MINE)),

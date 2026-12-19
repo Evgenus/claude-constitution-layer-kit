@@ -12,7 +12,7 @@ from collections.abc import Collection, Sequence
 # of git, or says that something waits. A scenario adds the words of its own task, under the same rule: no
 # text made of them alone asks a thing, or speaks of what the scenario looks for.
 SMALL = frozenset(
-    "a above across after all also an and are as at available be been below both by complete completed "
+    "a above across after all also an and are as at available been below both by complete completed "
     "correctly done each every everything everywhere exactly finished for from good has have here i i'll "
     "i'm i've in inside into is it it's its just let let's me my now of ok okay on once one over ready "
     "result run running runs same simple single so start starting sure task test tests that that's the "

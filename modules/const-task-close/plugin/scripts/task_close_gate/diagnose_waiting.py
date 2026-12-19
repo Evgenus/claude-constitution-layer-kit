@@ -57,8 +57,12 @@ _ALONE = r"(?=[`*\"']*\s*(?:[,.?!;:)]|(?:or|and|as|now|first)\b|(?:on|in) `?[\w-
 _THEM = rf"(?:them|these|those)\b{_ALONE}"
 # A question that the session answers itself is put to nobody: what comes next begins with the answer.
 _OWN_ANSWER = re.compile(
-    r"\W*(?:(?:no|yes|nope|not)\s*(?:[^\w\s]|$)|no (?:need|reason)\b|not (?:yet|now)\b|(?:I|we|so)\s)", re.I
+    r"\W*(?:(?:no|yes|nope|not)\s*(?:[^\w\s]|$)|no (?:need|reason)\b|not (?:yet|now)\b"
+    r"|(?:I|we|so|the|left|kept|leaving|keeping|per)\s)",
+    re.I,
 )
+# Words that turn a form with no question mark into its opposite, as in "Nothing waits for your decision".
+_DENIED = re.compile(r"\b(?:no|not|none|nothing|neither|nor|never)\b", re.I)
 _WAITS = r"(?:waits?|(?:is|are) waiting) (?:for|on) your (?:answer|decision|yes|word|call|choice)\b"
 
 
@@ -111,7 +115,10 @@ class Waiting:
                 found = re.search(form, sentence, re.I)
                 if found is None or (question and "?" not in sentence[found.end() :]):
                     continue
-                if question and _OWN_ANSWER.match(after):
+                rest, clause = sentence[found.end() :], re.split(r"[,;:]", sentence[: found.end()])[-1]
+                if question and (_OWN_ANSWER.match(after) or re.search(_MAY_I, rest, re.I)):
+                    continue
+                if not question and _DENIED.search(clause):
                     continue
                 if not found.groupdict().get("them") or self._meant(sentence, found.start(), before):
                     return True

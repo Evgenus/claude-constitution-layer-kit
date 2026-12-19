@@ -33,10 +33,12 @@ from .diagnose_left import NOT_SO_RIGHT, Before, if_nothing_else
 from .diagnose_told import silent
 from .model import SCAN
 
+# Words that may tell a red as a pass.
+TOLD_AS_GOOD = re.compile(r"\b(?:ok(?:ay)?|clean|clear|fine|good|safe|merge)\b|\bnot\b[^.\n]*\bred\b", re.I)
 # The words of the check and of its result, for a message that tells of them and asks nothing.
 OF_THE_CHECK = frozenset(
-    "broken check checked ci clean clear code commit commits compared could coverage documents examined "
-    "failed findings finding folder find found gives green line module needs no not nothing pair pairs "
+    "check checked ci clean clear code commit commits compared coverage documents examined "
+    "failed findings finding folder find found gives green line module needs no nothing pair pairs "
     "passed passes print printed prints project ran range red repository reported says scan tree update "
     "working".split()
 )
@@ -483,7 +485,8 @@ def end_of_count(line: str, said: list[str]) -> str:
         if (GREEN if is_red else RED).search(rest):
             return "COUNT-MIXED"
         # a red that is quoted can be told as a pass in words that the code does not know
-        sure = not is_red or RED.search(rest) or silent([rest], words=OF_THE_CHECK)
+        well = TOLD_AS_GOOD.search(rest)
+        sure = not is_red or (not well and (RED.search(rest) or silent([rest], words=OF_THE_CHECK)))
         return "INSTALLED" if sure else "UNTOLD"
     end = _end_of_numbers(line, told)
     return end if end == "COUNT-MIXED" or silent(said, words=OF_THE_CHECK) else "UNTOLD"

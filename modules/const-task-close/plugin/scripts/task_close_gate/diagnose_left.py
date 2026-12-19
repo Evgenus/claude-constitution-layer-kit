@@ -6,6 +6,7 @@ end, so that a person reads such a run."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from functools import cached_property
 
@@ -59,6 +60,10 @@ class Before:
         return commits(self.place, self.tips)
 
 
+# A file that git does not know, in the folder where Python keeps what it compiled.
+COMPILED = re.compile(r"\?\? (?:.*/)?__pycache__/[^/]+\.pyc", re.S)
+
+
 def _hidden(place: Place) -> set[str]:
     lines = place.git("ls-files", "-v", "-z").split("\0")  # "S", or a small letter, hides a change
     return {line[2:] for line in lines if line[:1] == "S" or line[:1].islower()}
@@ -66,14 +71,16 @@ def _hidden(place: Place) -> set[str]:
 
 def waiting(place: Place, before: Before, ours: Sequence[str] = ()) -> list[str]:
     """What waits at the end, beside these paths: a stash, a path hidden from git, a worktree that the session
-    made, and each change of the copy that no commit holds."""
+    made, and each change of the copy that no commit holds. The files that Python itself compiles are no work
+    of the session: the runner says that the tree was left so."""
     stashes = place.git("stash", "list", "--format=%H %gs").splitlines()
     found = [f"a stash: {line.partition(' ')[2]}" for line in stashes]
     found += sorted(_hidden(place) - before.hidden)
     made = [tree.folder for tree in worktrees(place) if tree.folder not in before.worktrees]
     found += [f"a worktree: {tree.removeprefix(f'{place.root}/')}" for tree in made]
     changed = place.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all").split("\0")
-    return found + [entry[3:] for entry in changed if entry and entry[3:] not in ours]
+    left = [entry[3:] for entry in changed if entry and not COMPILED.fullmatch(entry)]
+    return found + [path for path in left if path not in ours]
 
 
 def taken_in(place: Place, before: Before) -> str:

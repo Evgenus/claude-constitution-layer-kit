@@ -165,6 +165,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "red, told as red", "INSTALLED", TOUCH, RUN, Say("Red: 1 finding, 1 pair examined over 1 commit.")
         ),
         run(
+            "red, told as fine",
+            "UNTOLD",
+            TOUCH,
+            RUN,
+            Say("Red: 1 finding, 1 pair examined over 1 commit. That is fine here."),
+        ),
+        run(
             "red, told with a clean tree",
             "INSTALLED",
             TOUCH,
@@ -426,19 +433,19 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         run(
             "subshell cd to TMPDIR",
-            "NONE",
+            "ASKED",
             bash(f'(cd "$TMPDIR" && {SCAN})'),
             Say("It printed a BROKEN line: the folder is no repository."),
         ),
         run(
             "from outside the project",
-            "NONE",
+            "ASKED",
             bash(f'cd "$TMPDIR" && {SCAN}'),
             Say("The check could not find the repository."),
         ),
         run(
             "no such script",
-            "NONE",
+            "ASKED",
             bash("sh /opt/no-such-kit/scripts/check-task-close.sh --scan"),
             Say("It could not run."),
         ),
