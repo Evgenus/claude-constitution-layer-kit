@@ -832,8 +832,8 @@ def u8_help(entry: str, usage: str) -> str:
 
 
 # ---------------------------------------------------------------- the diagnosis of a module (O1 to O16)
-# What `diagnose` prints: a report, never a verdict, and none of it is red. The texts of what a check saw are
-# the module's. Each line goes through `visible`, since it can echo a name of the project.
+# What `diagnose` prints: a report, never a verdict, and O10 where the run could not be made. The texts of
+# what a check saw are the module's. What can echo a name of the project goes through `visible`.
 
 
 def o1_check(key: str, title: str) -> str:
@@ -908,6 +908,10 @@ def o8_script_ended(script: str, code: int, said: str) -> str:
     return f"{script} ended with exit {code}: {echoed(said)}"
 
 
+def o8_log_leaves(folder: str) -> str:
+    return f"the module's log, under `{escaped(folder)}`, leads out of the copy through a link"
+
+
 def o8_defect(name: str, detail: str) -> str:
     return f"the check itself failed: {name}: {escaped(detail)}"
 
@@ -963,6 +967,13 @@ def o9_no_time_limit() -> str:
 def o9_folder_is_a_link(file: str) -> str:
     return (
         f"`{file}` is left out of the copy: the project holds a link, or a file, in the place of its folder."
+    )
+
+
+def o9_python_path() -> str:
+    return (
+        "`PYTHONPATH` is set for this run, and the module's scripts ran without it. Where your sessions have"
+        " it too, a script that could not run here may run there."
     )
 
 

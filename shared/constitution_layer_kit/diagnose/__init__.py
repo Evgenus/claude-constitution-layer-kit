@@ -7,10 +7,11 @@ session of Claude Code in a copy of the project. The module's entry ``diagnose.s
 hands both to ``entry.run``. The runner prints what it saw. It is never red: it exits 0 once the run was made,
 whatever it saw, and 1 when it could not be made. It names no module.
 
-The project is a stranger's. So the real checkout is only read, by the git subcommands `project` lists, and
-nothing of the project is run there: no script, no git hook, no filter, no package manager. What has to be
-run, runs in a copy outside the project. A session under test is a stranger too. It runs behind a fence, and
-so does every program that looks at what it left. Where there is no fence there is no scenario.
+The project is a stranger's. So the real checkout is only read: by the git subcommands `project` lists, by the
+one clone `copying` makes, and by reading files. Nothing of the project is run there: no script, no git hook,
+no filter, no package manager. What has to be run, runs in a copy outside the project. A session under test is
+a stranger too. It runs behind a fence, and so does every program that looks at what it left. Where there is
+no fence there is no scenario.
 
 Modules of the checks, in reading order: ``model`` (a check and what it sees), ``processes`` (where a process
 that looks at no run is started, and the environment each gets), ``project`` (the project a check looks at),
@@ -26,5 +27,7 @@ project has), ``place`` (the folder of a run), ``stream`` (what a session did), 
 Known limits. A process that starts a session of its own, as `git … --detach` can, may outlive a check's call.
 The Python a session meets is found behind pyenv alone, of the version managers. A rule file `.gitignore` that
 no commit holds does not reach the copy. With a split index git renews the time of its shared file at each
-read. Where the project shows one of the last three, the run says so before its closing line.
+read. Where the project shows one of the last three, the run says so before its closing line. `diagnose.sh`
+keeps the absolute entries of `PATH` and `PYTHONPATH` alone, so one that names the project itself still lets a
+program or a Python module of it run.
 """

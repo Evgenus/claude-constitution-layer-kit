@@ -10,7 +10,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .. import messages
+from ..errors import ConfigurationFailure
+from ..output import log_name
 from . import processes
+from .files import above
 from .model import CouldNotRun
 
 if TYPE_CHECKING:
@@ -27,6 +30,7 @@ CLAUDE = ".claude"  # the platform's folder in a project
 LOCAL_SETTINGS = (
     f"{CLAUDE}/settings.local.json"  # Claude Code's settings of one person, which git rarely holds
 )
+PATHS = frozenset({"core.excludesfile", "core.attributesfile", "core.hookspath"})  # those that name a path
 HEADS = "refs/heads"  # where git keeps the branches of a repository
 # The files that name a Python for a version manager this run does not follow.
 VERSION_FILES = frozenset({".tool-versions", "mise.toml", ".mise.toml"})
@@ -47,7 +51,8 @@ def make_copy(project: Project, home: Path | None = None) -> Path:
     git(home, "clone", "-q", "--mirror", "--no-hardlinks", "--template=", str(project.root), str(store))
     git(home, "--git-dir", str(store), "config", "core.bare", "false")
     git(copy, "config", "--remove-section", "remote.origin")  # the real checkout's address
-    for key, value in settings_of(project, copy):
+    settings = list(settings_of(project, copy))
+    for key, value in settings:
         git(copy, "config", "--add", key, value)
     for number, remote in enumerate(project.git("remote").splitlines()):
         _remote(project, home / f"remote-{number}.git", copy, remote)
@@ -57,9 +62,14 @@ def make_copy(project: Project, home: Path | None = None) -> Path:
         (store / "info" / "exclude").write_bytes(exclude.read_bytes())
     if project.ask("rev-parse", "--verify", "--quiet", "HEAD"):
         git(copy, "reset", "-q", "--hard")
+    for key, value in {key.lower(): value for key, value in settings}.items():  # git takes the last one
+        there = Path(os.path.realpath(copy / os.path.expanduser(value)))
+        if key in PATHS and above(there, project.tops) is not None:  # as through a link the project tracks
+            git(copy, "config", "--unset-all", key)
     _tell_limits(project)
     _as_it_stands(project, copy, project.gate.dials_file)
     _as_it_stands(project, copy, LOCAL_SETTINGS)
+    _log_stays_inside(project, copy)
     return copy
 
 
@@ -91,9 +101,9 @@ def _rewritten(value: str, tops: Sequence[Path], copy: Path) -> str:
     path = Path(os.path.expanduser(value))
     if path.is_absolute():
         real = Path(os.path.realpath(path))
-        for top in tops:
-            if real.is_relative_to(top):
-                return str(copy / real.relative_to(top))
+        top = above(real, tops)
+        if top is not None:
+            return str(copy / real.relative_to(top))
     return value
 
 
@@ -144,3 +154,16 @@ def _as_it_stands(project: Project, copy: Path, name: str) -> None:
     if wanted is not None:
         folder.mkdir(exist_ok=True)
         there.write_bytes(wanted)
+
+
+def _log_stays_inside(project: Project, copy: Path) -> None:
+    """The module's scripts write their log under the dial `log_dir`, in the copy. A link that the project
+    tracks could lead that log out of the copy, into a file of the person: then no script runs."""
+    try:
+        folder = project.dials.log_dir if project.dials is not None else None
+    except ConfigurationFailure:
+        return  # the module refuses these dials before it writes
+    if folder is not None:
+        log = Path(os.path.realpath(copy / folder / log_name()))
+        if not log.is_relative_to(os.path.realpath(copy)):
+            raise CouldNotRun(messages.o8_log_leaves(folder))

@@ -18,7 +18,7 @@ from . import messages
 
 Read = Mapping[str, object]  # a JSON object as read, on its way to the typed values below
 CLAUDE = ".claude"  # the platform's folder, in a project and in the user's home
-USERS = "the user's settings.json"
+USERS = messages.d0_users_settings()
 SHARED = f"{CLAUDE}/settings.json"
 LOCAL = f"{CLAUDE}/settings.local.json"
 MANAGED = (Path("/Library/Application Support/ClaudeCode"), Path("/etc/claude-code"))
@@ -54,11 +54,19 @@ def settings(project: Project) -> tuple[Settings, ...]:
 
 
 def hooks_run(project: Project) -> tuple[Settings, ...]:
-    """The settings, where hooks run at all. The strongest file that names the switch decides."""
+    """The settings, where the module's hook runs at all: hooks are on, and the module is not switched off.
+    The strongest file that names a switch decides."""
     held = settings(project)
     said = [one for one in held if one.hooks_off is not None]
     if said and said[-1].hooks_off:
         raise CouldNotRun(messages.d0_hooks_off(said[-1].name))
+    own: dict[str, tuple[bool, str]] = {}  # the module's entries, each with the file that decides
+    for one in held:
+        for plugin, on in one.plugins.items():
+            if plugin.partition("@")[0] == project.gate.namespace:
+                own[plugin] = on, one.name
+    if own and not any(on for on, _ in own.values()):
+        raise CouldNotRun(messages.d0_switched_off([name for _, name in own.values()][-1]))
     return held
 
 
@@ -149,13 +157,14 @@ def _can_go_on(hooks: Read, name: str) -> bool:
 def _hooks_of(folder: Path, entry: Read) -> Iterator[tuple[Read, str]]:
     """The hooks of a plugin, each with the file that holds them: those of its own file, then those its
     manifest and its marketplace name."""
-    file = "its hooks.json"
+    file, plugins, markets = map(messages.d0_its, ("hooks.json", "plugin.json", "marketplace"))
     yield _part(_object(folder / "hooks" / "hooks.json", file), "hooks", file), file
-    manifest = _object(folder / ".claude-plugin" / "plugin.json", "its plugin.json")
-    for held, name in ((manifest.get("hooks"), "its plugin.json"), (entry.get("hooks"), "its marketplace")):
+    manifest = _object(folder / ".claude-plugin" / "plugin.json", plugins)
+    for held, name in ((manifest.get("hooks"), plugins), (entry.get("hooks"), markets)):
         for one in held if isinstance(held, list) else [held] if held is not None else []:
             if isinstance(one, str):
-                yield _part(_object(folder / one, f"its {one}"), "hooks", f"its {one}"), f"its {one}"
+                its = messages.d0_its(one)
+                yield _part(_object(folder / one, its), "hooks", its), its
             elif isinstance(one, dict):
                 yield (_part(one, "hooks", name) if "hooks" in one else one), name
             else:
@@ -167,13 +176,14 @@ def _plugin(project: Project, plugin: str) -> tuple[Path, Read | None]:
     this project or for the user, else the folder its marketplace on this machine names."""
     name, _, market = plugin.partition("@")
     store = _home() / "plugins"
-    markets, records = "the list of marketplaces", "the list of plugins"
+    markets, records = messages.d0_marketplaces(), messages.d0_installed_plugins()
     known = _part(_object(store / "known_marketplaces.json", markets), market, markets)
     home = Path(_text(known, "installLocation") or os.devnull)
     source = _part(known, "source", markets)
     by_file = _text(source, "source") == "file"
     manifest = Path(_text(source, "path")) if by_file else home / ".claude-plugin" / "marketplace.json"
-    listed = _objects(_object(manifest, "its marketplace"), "plugins", "its marketplace")
+    its = messages.d0_its("marketplace")
+    listed = _objects(_object(manifest, its), "plugins", its)
     entry = next((one for one in listed if one.get("name") == name), None)
     installed = _part(_object(store / "installed_plugins.json", records), "plugins", records)
     here = {"", *map(str, project.tops)}  # a record of the user's, or of this checkout or its main one

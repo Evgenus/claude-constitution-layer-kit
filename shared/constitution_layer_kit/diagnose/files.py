@@ -99,12 +99,18 @@ def below(top: Path, path: str = ".") -> Iterator[str]:
                     return
 
 
+def above(place: Path, folders: Sequence[Path]) -> Path | None:
+    """The part of a path that is one of these folders, as the path writes it; None where it lies in none. The
+    disk is asked, since a folder can have two names: in another case where the disk ignores it, or by a
+    second path of the system's."""
+    parts = [path for path in (place, *place.parents) if os.path.exists(path)]
+    there = [folder for folder in folders if os.path.exists(folder)]
+    return next((path for path in parts for folder in there if os.path.samefile(path, folder)), None)
+
+
 def lies_in(place: Path, folders: Sequence[Path]) -> bool:
-    """Whether a path lies in one of these folders. The disk is asked, not the two texts: a folder can have
-    two names, in another case where the disk ignores it, or by a second path of the system's."""
-    real = Path(os.path.realpath(place))
-    above = [path for path in (real, *real.parents) if path.exists()]
-    return any(folder.exists() and os.path.samefile(path, folder) for path in above for folder in folders)
+    """Whether a path, every link on its way followed, lies in one of these folders."""
+    return above(Path(os.path.realpath(place)), folders) is not None
 
 
 def true_path(folder: Path) -> Path:

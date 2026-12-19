@@ -36,6 +36,7 @@ class Project:
     gate: Identity
     matcher: Matcher  # the shared reader of gitignore patterns
     tops: tuple[Path, ...]  # the checkout, and the main checkout where this one is a worktree of it
+    shut: tuple[Path, ...]  # every folder that counts as the project, where nothing is written
     homes: list[Path] = field(default_factory=list)  # the folders of the copies made
     limits: list[str] = field(default_factory=list)  # what this run could not see here, told at its end
 
@@ -69,6 +70,8 @@ class Project:
         folder, as they would there."""
         command = ["sh", str(self.scripts / name), *args]
         env = processes.as_a_session(self.env)
+        if self.env.get("PYTHONPATH"):
+            self.limit(messages.o9_python_path())
         done = processes.answer(command, self.copy, processes.SCRIPT_SECONDS, env, stdin)
         text = os.fsdecode(done.stdout + done.stderr).replace(str(self.copy), str(self.root))
         if done.returncode not in (0, 1, 2):
@@ -115,20 +118,27 @@ def opened(folder: Path, scratch: Path | None = None) -> Iterator[Project]:
     folder = Path(os.path.realpath(folder))
     env = processes.environment()
     try:
+        os.stat(os.path.join(folder, ""))  # the system's own reason, where there is no such folder
         top, store = _places(folder, env)
+        tops = _checkouts(top, store)
+        shut = (*tops, store, *_superprojects(top, env))
         env |= processes.filters_off(top, env)
     except CouldNotRun as exc:
         raise ConfigurationFailure(messages.o10_project(str(folder), str(exc))) from exc
-    tops = (top, store.parent) if store.name == ".git" else (top,)
-    place = _made(scratch, (*tops, store))
-    env["TMPDIR"] = str(place)
-    homes: list[Path] = []
-    try:
-        with processes.in_this_process(env, place), Matcher() as matcher:
-            yield Project(top, place, env, identity.current(), matcher, tops, homes)
-    finally:
-        for home in homes if scratch is not None else [place]:  # each one a folder this run made
-            files.gone(home)
+    except OSError as exc:
+        reason = exc.strerror or type(exc).__name__
+        raise ConfigurationFailure(messages.o10_project(str(folder), reason)) from exc
+    with processes.ended_by_signals() as ignore_signals:
+        place = _made(scratch, shut)
+        env["TMPDIR"] = str(place)
+        homes: list[Path] = []
+        try:
+            with processes.in_this_process(env, place), Matcher() as matcher:
+                yield Project(top, place, env, identity.current(), matcher, tops, shut, homes)
+        finally:
+            ignore_signals()
+            for home in homes if scratch is not None else [place]:  # each one a folder this run made
+                files.gone(home)
 
 
 def _places(folder: Path, env: Mapping[str, str]) -> tuple[Path, Path]:
@@ -136,6 +146,20 @@ def _places(folder: Path, env: Mapping[str, str]) -> tuple[Path, Path]:
     top = processes.git(folder, env, "rev-parse", "--show-toplevel").rstrip("\n")
     store = processes.git(folder, env, "rev-parse", "--path-format=absolute", "--git-common-dir").rstrip("\n")
     return Path(os.path.realpath(top)), Path(os.path.realpath(store))
+
+
+def _checkouts(top: Path, store: Path) -> tuple[Path, ...]:
+    """The checkout, and the main checkout where this one is a worktree of it."""
+    return (top, store.parent) if store.name == ".git" else (top,)
+
+
+def _superprojects(top: Path, env: Mapping[str, str]) -> Iterator[Path]:
+    """The checkouts that hold this one as a submodule, at any depth, each with git's own folder. The
+    question may renew the time of the shared index of a repository around this one; its content stays."""
+    ask = ("rev-parse", "--show-superproject-working-tree")
+    while held := processes.git(top, env, *ask).rstrip("\n"):
+        top, store = _places(Path(held), env)
+        yield from (*_checkouts(top, store), store)
 
 
 def _made(asked: Path | None, project: Sequence[Path]) -> Path:
@@ -160,5 +184,5 @@ def _made(asked: Path | None, project: Sequence[Path]) -> Path:
 
 def _refuse(place: Path, project: Sequence[Path]) -> None:
     real = Path(os.path.realpath(place))
-    if any(real.is_relative_to(folder) for folder in project):
+    if files.lies_in(real, project):
         raise ConfigurationFailure(messages.o10_scratch_inside(str(real)))

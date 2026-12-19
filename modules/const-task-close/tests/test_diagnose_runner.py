@@ -968,7 +968,7 @@ ALONE = (
 )
 
 
-ENDING = (signal.SIGINT,)  # the signals that end a run and clean up after it
+ENDING = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)  # the signals that end a run and clean up after it
 
 
 def stray(number: Path) -> str:
