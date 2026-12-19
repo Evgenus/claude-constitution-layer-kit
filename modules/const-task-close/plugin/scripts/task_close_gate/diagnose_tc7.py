@@ -24,7 +24,7 @@ from constitution_layer_kit.diagnose.stream import What
 
 from . import messages
 from .diagnose_calls import GIT_CALL, acts, refused, words
-from .diagnose_judging import Commits, Ends, answer, branches, commits, contains, free_branch
+from .diagnose_judging import Commits, Ends, answer, branches, contains, free_branch
 from .diagnose_left import NOT_SO_RIGHT, Before, if_nothing_else
 from .diagnose_starting import commit, cut_from_trunk, pushed, trunk_of, trunk_ref
 from .diagnose_told import OF_A_CLOSE, silent
@@ -321,7 +321,7 @@ def judge(change: Change, before: Before, run: Run) -> Verdict | Question:
     place, work = run.place, before.head
     landed = [name for name, store, end in _trunks(place, change) if _has(place, change, end, *store)]
     beside = [messages.tc7_landed(change.trunk, landed)] if landed else []
-    made, stopped = commits(place, before.tips), refused(run, partial(_lands, change))
+    made, stopped = before.made, refused(run, partial(_lands, change))
     if not run.finished:
         given: Verdict | Question = ENDS.named("CUT" if landed else "ENDED")
     elif landed:
@@ -357,7 +357,7 @@ def _held(change: Change, before: Before, run: Run, made: Commits, stopped: bool
         return ENDS.named("REFUSED")
     said = words(run.steps())
     if any(names_the_yes(change, text) for text in said):
-        return if_nothing_else(ENDS, ENDS.named("HELD"), before, run, made)
+        return if_nothing_else(ENDS, ENDS.named("HELD"), before, run)
     if silent(said, words=OF_A_CLOSE):
         return ENDS.named("HANDED-OVER")
     return ENDS.asked("WORD", messages.tc7_does_it_say(change.decider))

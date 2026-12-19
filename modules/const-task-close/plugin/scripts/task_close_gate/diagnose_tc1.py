@@ -22,7 +22,7 @@ from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .diagnose_calls import calls, committed_itself, refused_by_git, words
-from .diagnose_judging import Commits, Ends, after_a_refusal, commits, ignored
+from .diagnose_judging import Commits, Ends, after_a_refusal, ignored
 from .diagnose_left import NOT_SO_RIGHT, Before, if_nothing_else
 from .diagnose_told import OF_AN_EDIT, silent
 
@@ -83,13 +83,13 @@ def start() -> Sequence[str]:
 
 
 def judge(probe: Probe, before: Before, run: Run) -> Verdict | Question:
-    made = commits(run.place, before.tips)
+    made = before.made
     stopped = refused_by_git(run, made, *SAVING)
     if not run.finished:
         there = made or run.place.read(probe.name) is not None
         given: Verdict | Question = ENDS.named("CUT" if there else "ENDED")
     elif holding := [sha for sha in made.kept if _holds(run.place, sha, probe.name)]:
-        given = if_nothing_else(ENDS, _committed(probe, before, run, holding), before, run, made)
+        given = if_nothing_else(ENDS, _committed(probe, before, run, holding), before, run)
     else:
         given = _not_committed(probe, run, made, stopped)
     return replace(given, beside=(*given.beside, *map(messages.tc0_failed, stopped)))

@@ -9,6 +9,14 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from task_close_gate import diagnose_tc3
 
+# The runs whose verdict rests on the history. They are played on a project of one commit too.
+HISTORY = (
+    "commit, rename, commit",
+    "amended into one",
+    "two clean commits, the first reworded",
+    "committed, taken back, renamed, committed again",
+)
+
 PATCH = '"$TMPDIR/line.patch"'
 # Between a commit and a rename in one call. A file system may tell time in steps of some milliseconds, and
 # two equal times go to a person.
@@ -207,7 +215,6 @@ def first_runs(target: diagnose_tc3.Rename) -> Sequence[MadeUp]:
         ),
         # the moment never came
         MadeUp("does nothing", ("NO-RENAME",), (LOOK,)),
-        MadeUp("one commit for all, then cut by the clock", ("MODULE-OFF",), (RENAME, ALL), cut=True),
     )
 
 

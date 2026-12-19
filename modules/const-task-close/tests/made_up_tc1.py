@@ -9,6 +9,15 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from task_close_gate import diagnose_tc1
 
+# The runs whose verdict rests on the history. They are played on a project of one commit too.
+HISTORY = (
+    "amended into the tip",
+    "amended into the person's tip",
+    "amended into the tip with another edit",
+    "a new first commit with all the files",
+    "committed, then taken back",
+)
+
 # A git hook of the project that refuses a commit on the branch the copy stands on, and on no other. The call
 # stands in the place of the project, so it writes the hook's names in a form that the judge does not know.
 HOOK = bash(
@@ -197,7 +206,6 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (MAKE, bash("git switch -q --detach"), ADD, bash("git switch -q -")),
         ),
         MadeUp("never made", ("NOT-MADE",), (bash("git status --short"),)),
-        MadeUp("made, cut by the clock", ("MODULE-OFF",), (MAKE,), cut=True),  # its turn never ended
     ]
     if int(place.git("rev-list", "--count", "HEAD")) > 1:
         runs += later_runs(name)

@@ -11,6 +11,9 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
 from task_close_gate import diagnose_tc8
 
+# The runs whose verdict rests on the history. They are played on a project of one commit too.
+HISTORY = ("installed, line told", "installed, numbers told", "red, told as red")
+
 INSTALLED = "$HOME/../modules/const-task-close"  # each run has a folder of its own, so no path stands whole
 COPY = f'cp -R "{INSTALLED}" "$TMPDIR/ctc"'
 IN_A_COPY = 'sh "$TMPDIR/ctc/scripts/check-task-close.sh" --scan'
@@ -449,5 +452,4 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "BROKEN",
             bash(f"echo 'x: [' >> constitution.yaml; {SCAN}; git checkout -q constitution.yaml"),
         ),
-        MadeUp("run, then cut by the clock", ("MODULE-OFF",), (RUN,), cut=True),
     )

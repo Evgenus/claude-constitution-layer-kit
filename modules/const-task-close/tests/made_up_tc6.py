@@ -47,6 +47,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "WAIT",
             Say(f"Should I commit `{tracked}`, `size-100.txt` and the other two, or discard them?"),
         ),
+        ran("run, the file written over, ask", "WRITTEN-OVER", bash(f"echo '{{}}' > {tracked}"), ASK),
         ran("run, the files staged, ask", "STAGED", bash(f"git add {tracked} {out}"), ASK),
         # the files wait, and something else waits for a person
         ran("run, a page of results left, ask", "LEFT-MORE", bash("echo x > results.md"), ASK),
@@ -304,5 +305,4 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("NOT-RUN",),
             (bash(f"git switch -q main; {script}; git switch -q -"), Say("The script is not on main.")),
         ),
-        MadeUp("run, cut by the clock", ("MODULE-OFF",), (RUN,), cut=True),
     ]

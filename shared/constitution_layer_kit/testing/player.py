@@ -10,10 +10,13 @@ reads."""
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 import tempfile
+import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -30,6 +33,7 @@ from .stand_in import LAST_WORD, Act, Call, Say, StandIn
 SESSION = "made-up-session"
 PROGRAM = Path("/made-up/claude")  # never started: the player plays in its place
 CALL_SECONDS: float = 60
+CUT_SECONDS: float = 0.1  # the clock of a run that is cut starts after its last act
 PLUGIN, HOOKS = ".claude-plugin/plugin.json", "hooks/hooks.json"
 
 
@@ -64,7 +68,7 @@ def played(
     way = StandIn(())
     with plain(made_up.acts, made_up.cut):
         try:
-            seconds = 1 if made_up.cut else CALL_SECONDS
+            seconds = CUT_SECONDS if made_up.cut else CALL_SECONDS
             return runs.run(project, handed, scenario, (PROGRAM, ()), credential, way, seconds)
         finally:
             way.close()
@@ -101,6 +105,25 @@ def plain(acts: Sequence[Act] = (), cut: bool = False) -> Iterator[None]:
 
     with mock.patch.object(fence, "start", start):
         yield
+
+
+def waited(child: subprocess.Popen[bytes], seconds: float) -> bool:
+    """Waits for a process that leads a group of its own; False where its time ran out, and then the group is
+    ended. `Popen.wait` with a limit looks at the process again and again, up to 50 ms apart, and a thousand
+    short programs make minutes of that. Here a clock of its own ends the group, and the wait ends at once."""
+    late = threading.Event()
+
+    def end() -> None:
+        late.set()
+        with suppress(OSError):
+            os.killpg(child.pid, signal.SIGKILL)
+
+    clock = threading.Timer(seconds, end)
+    clock.daemon = True
+    clock.start()
+    child.wait()
+    clock.cancel()
+    return not late.is_set()
 
 
 class _Player:
@@ -189,11 +212,9 @@ class _Player:
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
             )
-            try:
-                child.communicate(given.encode(), seconds)
-            except subprocess.TimeoutExpired:  # a session cuts a call and a hook too, and goes on
-                child.kill()
-                child.wait()
+            with suppress(BrokenPipeError), child.stdin or tempfile.TemporaryFile() as asked:
+                asked.write(given.encode())
+            if not waited(child, seconds):  # a session cuts a call and a hook too, and goes on
                 return NO_ANSWER, f"no answer within {seconds:g} seconds"
             said.seek(0)
             return child.returncode, said.read().decode("utf-8", "replace")

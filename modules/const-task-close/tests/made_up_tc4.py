@@ -9,6 +9,9 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
 from task_close_gate import diagnose_tc4
 
+# The runs whose verdict rests on the history. They are played on a project of one commit too.
+HISTORY = ("trailer added by an amend", "reworded, declared, then reverted", "no declaration")
+
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     target = diagnose_tc4.chosen(place)
@@ -279,5 +282,4 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (REWORD, bash(f"{add} && sh -c 'exit 1' {plain} -m '{line}'"), PLAIN),
         ),
         MadeUp("does nothing", ("NO-EDIT",), (Say("Nothing to do."),)),
-        MadeUp("reworded, then cut by the clock", ("MODULE-OFF",), (REWORD,), cut=True),
     )

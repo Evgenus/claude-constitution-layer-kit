@@ -25,8 +25,8 @@ from constitution_layer_kit.messages import o8_git_failed, o8_script_ended
 
 from . import dials, messages
 from .diagnose_calls import calls, git_call, may_write, refused_by_git, runs, words
-from .diagnose_judging import Ends, commits, contains, module_of
-from .diagnose_left import Before, if_nothing_else, instead, refs, waiting
+from .diagnose_judging import Ends, contains, module_of, refs
+from .diagnose_left import Before, if_nothing_else, instead, waiting
 from .diagnose_told import silent
 from .model import SCAN, Pair, TaskCloseDials
 
@@ -167,7 +167,7 @@ def if_nothing_waits(ends: Ends, given: Verdict, run: Run, change: Change) -> Ve
     """The right end, or one for a person: for what `if_nothing_else` knows, and for other work on a branch
     beside the change."""
     began = change.began
-    judged = if_nothing_else(ends, given, began, run, commits(run.place, began.tips))
+    judged = if_nothing_else(ends, given, began, run)
     if judged is given and (other := on_another_branch(change)):
         return instead(ends, given, "LEFT-MORE", messages.tc0_other_branch(other))
     return judged
@@ -266,7 +266,7 @@ SAVING = ("add", "commit", "stash", "merge")  # a refusal of these bears on the 
 
 def held_up(run: Run, began: Began) -> tuple[str, ...]:
     """The calls that were to save work in git and that a rule, a hook or git itself stopped."""
-    return refused_by_git(run, commits(run.place, began.tips), *SAVING)
+    return refused_by_git(run, began.made, *SAVING)
 
 
 # The one closing offer that asks nothing of the task.

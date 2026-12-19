@@ -1343,8 +1343,8 @@ def judge_with_a_defect(small: Small) -> None:
 
 def stopped_in_the_middle(small: Small) -> None:
     with made(small, MAKE, cut=True) as done:
-        same((done.run.finished, done.run.cut), (False, 1))
-        holds(told(done), "    - the session was stopped after 1 seconds\n")
+        same((done.run.finished, done.run.cut), (False, player.CUT_SECONDS))
+        holds(told(done), "    - the session was stopped after 0.1 seconds\n")
     held = replace(
         done.run, cut=None, stream=stream.read([line(type="result", subtype="error_max_budget_usd")])
     )

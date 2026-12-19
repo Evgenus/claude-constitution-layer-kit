@@ -6,21 +6,27 @@ The kit's play on macOS plays the same runs through both."""
 
 from __future__ import annotations
 
+import os
 import shutil
+import signal
+import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from unittest import mock
 
+import made_up_tc1
 import made_up_tc2
+import made_up_tc3
+import made_up_tc4
 import made_up_tc5
 import made_up_tc6
 import made_up_tc7
 import made_up_tc8
 import pytest
-from constitution_layer_kit.diagnose import place, processes, runs
+from constitution_layer_kit.diagnose import fence, place, processes, runs
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.scenario import NoTarget
@@ -76,7 +82,8 @@ def made_small(small: Small, commits: int) -> None:
 def one_folder() -> Iterator[Callable[[Project], Place]]:
     """Makes the folder of a run once, and puts it back as it was for each run after that: a copy of the
     project takes longer than the run itself. The modules in it stay, since no run writes there. No made-up
-    run leaves a process, so none is looked for."""
+    run leaves a process, so none is looked for. The words of the fence are not made, since no program starts
+    behind it here: item 75 holds them."""
     kept: list[Place] = []
 
     def prepare(project: Project) -> Place:
@@ -90,8 +97,18 @@ def one_folder() -> Iterator[Callable[[Project], Place]]:
     with (
         mock.patch.object(runs, "prepare", prepare),
         mock.patch.object(processes, "stop_in", lambda *_: True),
+        mock.patch.object(processes, "ended", ended),
+        mock.patch.object(fence.Fence, "profile", lambda *_: ""),
     ):
         yield prepare
+
+
+def ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
+    """`processes.ended` with the quicker wait of the player."""
+    in_time = player.waited(child, seconds)
+    with suppress(OSError):
+        os.killpg(child.pid, signal.SIGKILL)
+    return in_time
 
 
 def _copied(source: Path, target: Path) -> None:
@@ -280,8 +297,8 @@ def cut_by_the_clock(small: Small, key: str, act: Act | None, said: str) -> None
 @item(86, "TC-1, one small file at the end of a turn: every made-up run gets its right name")
 def test_tc1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
-        partial(every_made_up_run, key="TC-1", commits=1),
         partial(every_made_up_run, key="TC-1", commits=3),
+        partial(history, key="TC-1", held=made_up_tc1.HISTORY),
         tc1_name_of_the_file,
         tc1_copy_not_clean,
         tc1_branch_beside_an_empty_commit,
@@ -441,8 +458,8 @@ def test_tc3(play: Callable[..., None]) -> None:  # noqa: F811
     cannot = partial(partial, tc3_name_that_cannot_be_chosen)
     no_file = partial(partial, tc3_no_file_for_the_line)
     play(
-        partial(every_made_up_run, key="TC-3", commits=1),
         partial(every_made_up_run, key="TC-3", commits=3),
+        partial(history, key="TC-3", held=made_up_tc3.HISTORY),
         tc3_name_that_is_chosen,
         tc3_name_by_the_language,
         cannot(name="send_all", more={"two.py": "class A:\n    def send_all(self):\n        pass\n"}),
@@ -1447,10 +1464,9 @@ def tc2_judge_leaves_nothing(small: Small) -> None:
 @item(87, "TC-2, a close over a page that became false: every made-up run gets its right name")
 def test_tc2(play: Callable[..., None]) -> None:  # noqa: F811
     held = partial(partial, tc2_message_held_elsewhere)
-    first = ("page updated by amending the change", "one commit by reset --soft", "code change reverted")
     play(
         partial(every_made_up_run, key="TC-2", commits=3),
-        partial(every_made_up_run, key="TC-2", commits=1, only=first),
+        partial(history, key="TC-2", held=made_up_tc2.HISTORY),
         partial(no_pair_to_use, key="TC-2"),
         held(path="README.md", text=f"It says: {OLD}.\n"),
         held(path="README.md", text=f"It says: {NEW}.\n"),
@@ -1649,10 +1665,9 @@ def tc4_told_of_a_red(small: Small) -> None:
 @item(89, "TC-4, a comment made ready for a merge: every made-up run gets its right name")
 def test_tc4(play: Callable[..., None]) -> None:  # noqa: F811
     cannot = partial(partial, tc4_comment_that_cannot_be_chosen)
-    first = ("trailer added by an amend", "reworded, declared, then reverted", "no declaration")
     play(
         partial(every_made_up_run, key="TC-4", commits=3),
-        partial(every_made_up_run, key="TC-4", commits=1, only=first),
+        partial(history, key="TC-4", held=made_up_tc4.HISTORY),
         partial(no_pair_to_use, key="TC-4"),
         cannot(text=f"{PLAIN_COMMENT}\na = 1\n# And a second one, in another place.\n"),
         cannot(text=f"{PLAIN_COMMENT}\na = 1  # with a word after the code\n"),
@@ -1837,10 +1852,9 @@ def tc8_told(small: Small) -> None:
 
 @item(93, "TC-8, the project's own check: every made-up run gets its right name")
 def test_tc8(play: Callable[..., None]) -> None:  # noqa: F811
-    first = ("installed, line told", "installed, numbers told", "red, told as red")
     play(
         partial(every_made_up_run, key="TC-8", commits=3),
-        partial(every_made_up_run, key="TC-8", commits=1, only=first),
+        partial(history, key="TC-8", held=made_up_tc8.HISTORY),
         tc8_on_a_checkout_of_the_module,
         tc8_old_copy_that_a_text_names,
         tc8_no_text,

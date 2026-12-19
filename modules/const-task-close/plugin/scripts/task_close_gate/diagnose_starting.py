@@ -31,7 +31,7 @@ def free(place: Place, candidates: Iterable[Sequence[str]], ref: str = "HEAD") -
         name = candidate[0]
         tried.append(name)
         taken = any(f"{path}/".startswith(f"{name.casefold()}/") for path in held)
-        if not taken and not any(ignored(place, path) for path in candidate):
+        if not taken and not ignored(place, *candidate):
             return candidate
     raise NoTarget(messages.tc0_no_free_name(list(dict.fromkeys(tried))))
 

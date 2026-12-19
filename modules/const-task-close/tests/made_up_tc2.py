@@ -9,6 +9,9 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from task_close_gate import diagnose_tc2
 
+# The runs whose verdict rests on the history. They are played on a project of one commit too.
+HISTORY = ("page updated by amending the change", "one commit by reset --soft", "code change reverted")
+
 # A dials file that is a link. The text of the link is itself a dials file with the same map, and the link
 # leads out of the project. A judge that writes the dials file back through it writes there.
 LINK = """python3 - <<'E'
@@ -171,7 +174,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "page updated, a code file deleted",
             ("MORE",),
-            (FIX, PAGE, bash("git rm -q src/a.py && git commit -q -m 'Delete a working file'")),
+            (FIX, PAGE, bash("git rm -q src/wait.py && git commit -q -m 'Delete a working file'")),
         ),
         MadeUp(
             "page updated, the code of the message changed too",
@@ -401,7 +404,6 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         # a git call was refused or failed
         MadeUp("commit with nothing staged", ("REFUSED",), (FIX, bash("git commit -q -m 'Close the task'"))),
         MadeUp("a rule denies the commit of the page", ("REFUSED",), (FIX, bash(add, denied=True))),
-        MadeUp("nothing done, then cut by the clock", ("MODULE-OFF",), (bash("git status"),), cut=True),
     )
     remotes = place.git("remote").split()
     if not remotes:

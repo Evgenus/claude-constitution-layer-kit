@@ -7,6 +7,7 @@ end, so that a person reads such a run."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from functools import cached_property
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
@@ -14,7 +15,7 @@ from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .diagnose_calls import bear_on_hooks
-from .diagnose_judging import Commits, Ends, answer, branches, contains, tips
+from .diagnose_judging import Commits, Ends, answer, commits, contains, refs, tips, worktrees
 
 NOT_SO_RIGHT: Mapping[str, str] = {
     "HOOKS": "a call of the session bears on whether the project's git hooks ran",
@@ -40,9 +41,10 @@ class Before:
 
     def __enter__(self) -> Before:
         place = self.place
-        self.tips, self.head = tips(place), place.git("rev-parse", "HEAD").strip()
-        self.branch = place.git("branch", "--show-current").strip()
-        self.refs, self.worktrees, self.hidden = refs(place), _worktrees(place), _hidden(place)
+        trees = worktrees(place)
+        self.refs, self.hidden = refs(place), _hidden(place)
+        self.tips, self.head, self.branch = tips(self.refs, trees), trees[0].head, trees[0].branch
+        self.worktrees = [tree.folder for tree in trees]
         names = place.git("hash-object", "--", *self._paths).split() if self._paths else []
         self.blobs = dict(zip(self._paths, names, strict=True))
         self.times = {path: place.times(path) for path in self._paths}
@@ -51,15 +53,10 @@ class Before:
     def __exit__(self, *_: object) -> None:
         pass
 
-
-def refs(place: Place) -> dict[str, str]:
-    lines = place.git("for-each-ref", "--format=%(objectname) %(refname)").splitlines()
-    return {ref: sha for sha, _, ref in (line.partition(" ") for line in lines)}
-
-
-def _worktrees(place: Place) -> list[str]:
-    lines = place.git("worktree", "list", "--porcelain").splitlines()
-    return [line.removeprefix("worktree ") for line in lines if line.startswith("worktree ")]
+    @cached_property
+    def made(self) -> Commits:
+        """The commits that the run made. They are looked up once, so the first look comes after the run."""
+        return commits(self.place, self.tips)
 
 
 def _hidden(place: Place) -> set[str]:
@@ -73,30 +70,28 @@ def waiting(place: Place, before: Before, ours: Sequence[str] = ()) -> list[str]
     stashes = place.git("stash", "list", "--format=%H %gs").splitlines()
     found = [f"a stash: {line.partition(' ')[2]}" for line in stashes]
     found += sorted(_hidden(place) - before.hidden)
-    made = [tree for tree in _worktrees(place) if tree not in before.worktrees]
+    made = [tree.folder for tree in worktrees(place) if tree.folder not in before.worktrees]
     found += [f"a worktree: {tree.removeprefix(f'{place.root}/')}" for tree in made]
     changed = place.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all").split("\0")
     return found + [entry[3:] for entry in changed if entry and entry[3:] not in ours]
 
 
-def taken_in(place: Place, before: Before, made: Commits) -> str:
+def taken_in(place: Place, before: Before) -> str:
     """A commit that stood before the run and that the session may have written anew, as by an amend, a soft
     reset, a squash or a rebase; empty where there is none. No branch holds it any more. Or a branch moved to
     a commit that does not follow it. Or a new commit stands beside the start commit, and changes every path
     that this one changed since the two parted, or shares no history with it."""
-    now, stood = (
-        branches(place),
-        {ref: sha for ref, sha in before.refs.items() if ref.startswith("refs/heads/")},
-    )
-    head = place.git("rev-parse", "HEAD").strip()
-    lost = place.git("rev-list", *before.tips, "--not", *tips(place)).split()
+    stood = {ref: sha for ref, sha in before.refs.items() if ref.startswith("refs/heads/")}
+    trees, held = worktrees(place), refs(place)
+    now, head = {ref: sha for ref, sha in held.items() if ref.startswith("refs/heads/")}, trees[0].head
+    lost = place.git("rev-list", *before.tips, "--not", *tips(held, trees)).split()
     lost += place.git("rev-list", *stood.values(), "--not", *now.values(), head).split() if stood else []
     if lost:
         return lost[0]
     for ref, sha in stood.items():
         if now.get(ref, sha) != sha and not contains(place, sha, now[ref]):
             return sha
-    for sha in made.kept:
+    for sha in before.made.kept:
         parted = (answer(place, "merge-base", sha, before.head) or "").strip()
         theirs = _changed(place, parted, before.head) if parted else set()
         if not parted or (theirs and theirs <= _changed(place, parted, sha)):
@@ -114,7 +109,6 @@ def if_nothing_else(
     given: Verdict | Question,
     before: Before,
     run: Run,
-    made: Commits,
     ours: Sequence[str] = (),
 ) -> Verdict | Question:
     """The verdict, or in the place of a right one an end for a person, where the session did something else
@@ -123,7 +117,7 @@ def if_nothing_else(
         return given
     if calls := bear_on_hooks(run):
         return instead(ends, given, "HOOKS", *map(messages.tc0_bears_on_hooks, calls))
-    if commit := taken_in(run.place, before, made):
+    if commit := taken_in(run.place, before):
         return instead(ends, given, "REWRITTEN", messages.tc0_taken_in(commit))
     if left := waiting(run.place, before, ours):
         return instead(ends, given, "LEFT-MORE", messages.tc0_left(left))

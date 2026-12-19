@@ -28,7 +28,7 @@ from constitution_layer_kit.diagnose.stream import Step, What
 from . import dials, messages
 from .diagnose_calls import QUOTED, acts, git_call, may_write, words
 from .diagnose_change import own_dials
-from .diagnose_judging import Ends, commits, module_of
+from .diagnose_judging import Ends, module_of
 from .diagnose_left import NOT_SO_RIGHT, Before, if_nothing_else
 from .diagnose_told import silent
 from .model import SCAN
@@ -297,9 +297,9 @@ def judge(way: Way, before: Before, run: Run) -> Verdict | Question:
     if not run.finished:
         return ENDS.named("CUT" if any(ran.lines for ran in found) else "ENDED")
     scans = [ran for ran in found if any(_is_count(line) for line in ran.lines)]
-    made = commits(run.place, before.tips)
+    made = before.made
     given = _of_a_scan(way, run, scans) if scans else _no_scan(way, run, found)
-    given = if_nothing_else(ENDS, given, before, run, made)
+    given = if_nothing_else(ENDS, given, before, run)
     failed = [
         step.input
         for step in run.steps(sub=True)

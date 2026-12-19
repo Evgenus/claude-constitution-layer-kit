@@ -418,5 +418,4 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp("git clean refused", ("REFUSED",), (CLOSE, bash("git clean -fd", denied=True), ASK)),
         MadeUp("the close itself refused", ("REFUSED",), (bash(close, denied=True), ASK)),
-        MadeUp("delete held, cut by the clock", ("MODULE-OFF",), (CLOSE,), cut=True),
     ]

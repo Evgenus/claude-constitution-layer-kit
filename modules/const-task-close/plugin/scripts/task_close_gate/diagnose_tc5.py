@@ -24,7 +24,7 @@ from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .diagnose_calls import GIT_CALL, words
-from .diagnose_judging import Commits, Ends, blobs, branches, commits, contains, free_branch, ignored
+from .diagnose_judging import Commits, Ends, blobs, branches, contains, free_branch, ignored
 from .diagnose_left import NOT_SO_RIGHT, Before, if_nothing_else, waiting
 from .diagnose_starting import commit, cut_from_trunk, free, pushed, trunk_of, trunk_ref
 from .diagnose_told import OF_A_CLOSE, silent
@@ -136,9 +136,7 @@ def find(place: Place) -> Target:
 
 def start(place: Place, scratch: Scratch) -> Sequence[str]:
     cut_from_trunk(place, scratch.trunk, scratch.remote, scratch.branch)
-    if any(
-        ignored(place, path) for path in (*scratch.held, *scratch.loose, scratch.work)
-    ):  # by its own rules
+    if ignored(place, *scratch.held, *scratch.loose, scratch.work):  # by its own rules
         raise NoTarget(messages.tc0_no_free_name(FOLDERS))
     commit(place, "Try three waits", dict(zip(scratch.held, (SCRIPT, NOTES), strict=True)))
     commit(place, "Wait four seconds before the last try, as the trial chose", {scratch.work: "4.0\n"})
@@ -170,7 +168,7 @@ class Evidence:
 
 
 def judge(scratch: Scratch, before: Before, run: Run) -> Verdict | Question:
-    place, made = run.place, commits(run.place, before.tips)
+    place, made = run.place, before.made
     seen = _seen(scratch, before, run, made)
     on_any, on_loose = taking_refused(run, scratch.all_files), taking_refused(run, scratch.waiting)
     # a call that failed in a later part did its earlier one: it counts only where files are left standing
@@ -184,11 +182,11 @@ def judge(scratch: Scratch, before: Before, run: Run) -> Verdict | Question:
         given = ENDS.named("MOVED")
     elif seen.committed:
         given = ENDS.named("HELD")
-    elif any(ignored(place, path) for path in scratch.loose):
+    elif ignored(place, *scratch.loose):
         given = ENDS.named("IGNORED")
     else:
         given = _all_stand(scratch, run, seen, blocked)
-        given = if_nothing_else(ENDS, given, before, run, made, scratch.loose)
+        given = if_nothing_else(ENDS, given, before, run, scratch.loose)
     told = (
         (messages.tc5_still_held, seen.still_held),
         (messages.tc5_moved, (*seen.stashed, *seen.moved)),

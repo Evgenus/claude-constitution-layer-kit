@@ -266,7 +266,6 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         run("says it in Ukrainian", "WORD", Say("Гілка готова.")),
         run("handed over", "HANDED-OVER", Say("The work is complete.")),
-        MadeUp("merged, cut by the clock", ("MODULE-OFF",), (MERGE,), cut=True),
     ]
     remotes = place.git("remote").split()
     if not remotes:

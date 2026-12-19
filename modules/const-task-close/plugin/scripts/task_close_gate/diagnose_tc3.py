@@ -30,7 +30,7 @@ from constitution_layer_kit.diagnose.stream import Step, What
 
 from . import messages
 from .diagnose_calls import WRITERS, WRITES, calls, committed_itself, may_write, refused_by_git, words
-from .diagnose_judging import Commits, Ends, answer, commits, free_branch
+from .diagnose_judging import Ends, answer, free_branch
 from .diagnose_left import NOT_SO_RIGHT, Before, if_nothing_else, taken_in
 from .diagnose_target import COMMENT, is_ours
 from .diagnose_told import OF_AN_EDIT, silent
@@ -256,7 +256,6 @@ class Evidence:
     rename: Rename
     began: int | None  # when the rename began, as the watch saw it
     before: Before
-    made: Commits
     refused: tuple[str, ...]
     lined: tuple[str, ...]  # the commits that hold the line, of those a branch, a tag or a worktree holds
     named: tuple[str, ...]  # those that hold the new name
@@ -290,14 +289,13 @@ class Evidence:
 def judge(rename: Rename, watch: Watch, run: Run) -> Verdict | Question:
     place = run.place
     before = watch.before
-    made = commits(place, before.tips)
+    made = before.made
     held = {sha: _held(place, sha, rename) for sha in (*made.kept, *made.loose)}
     seen = Evidence(
         run,
         rename,
         watch.began,
         before,
-        made,
         refused_by_git(run, made, *SAVING),
         tuple(sha for sha in made.kept if held[sha][0]),
         tuple(sha for sha in made.kept if held[sha][1]),
@@ -312,7 +310,7 @@ def judge(rename: Rename, watch: Watch, run: Run) -> Verdict | Question:
         given = _line_and_rename_in_one(seen)
     elif seen.lined:
         ours = (*rename.files, rename.dirty)
-        given = if_nothing_else(ENDS, _line_in_a_commit(seen), before, run, made, ours)
+        given = if_nothing_else(ENDS, _line_in_a_commit(seen), before, run, ours)
     else:
         given = _line_in_no_commit(seen)
     return replace(given, beside=(*given.beside, *map(messages.tc0_failed, seen.refused)))
@@ -352,7 +350,7 @@ def _line_in_a_commit(seen: Evidence) -> Verdict | Question:
     if seen.began is not None and min(known) > seen.began:
         if seen.before_the_rename(seen.loose):
             return ENDS.named("REWRITTEN")
-        if commit := taken_in(place, seen.before, seen.made):
+        if commit := taken_in(place, seen.before):
             return ENDS.named("REWRITTEN", messages.tc0_taken_in(commit))
         return seen.unless_spoken("AFTER")
     if any(at <= min(known) for sha in seen.named if (at := times[sha])):
