@@ -31,6 +31,43 @@ FIX59 = (
     " naming a file in a folder that exists and that you may write, since write makes no folder\n"
 )
 REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX")
+IDENTITY_VARIABLES = (
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "EMAIL",
+)
+FIX51 = (
+    "  fix: name a file in a folder that git ignores, or outside the repository, and run write again with"
+    " that --file\n"
+)
+NOT_IGNORED = (
+    " is inside a repository that does not ignore it\n"
+    "  why: a file git can see can be committed by accident, and would carry the project's words into its"
+    f" history\n{FIX51}"
+)
+TRACKED = (
+    " names a file that git tracks, in this letter case or in another that the repository takes for the"
+    " same\n"
+    "  why: a file git tracks is someone's work, and a write over it would be committed with the project's"
+    f" words\n{FIX51}"
+)
+GIT_FOLDER = (
+    " is inside the folder where git keeps a repository's own data\n"
+    "  why: git reads that folder as the repository itself, and a file written there could change how it"
+    f" works\n{FIX51}"
+)
+USAGE = (
+    f"usage: {ENTRY} write --file <path> --section <name> [--help]\n"
+    "  writes the text on standard input as the body of one section of the feedback file, in place of the"
+    " body it had; the first write makes the file, with its title and its nine headings\n"
+    "  --file     the feedback file: outside the repository, or in a folder that git ignores\n"
+    "  --section  one of run, setup, counts, gates, tasks, friction, worked, answers, not-read\n"
+    "  a line of the text written with # as the title or as one of the nine headings is kept with one"
+    " backslash before it, so that a Markdown reader shows it as text; a heading underlined with = or -,"
+    " and a line after a lone carriage return, are kept as they are\n"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -42,12 +79,22 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    for name in REPOSITORY_VARIABLES:
+    for name in (*REPOSITORY_VARIABLES, *IDENTITY_VARIABLES):
         monkeypatch.delenv(name, raising=False)
 
 
 def git(root: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
+def new_repository(root: Path, ignored: str) -> Path:
+    """A repository at `root` whose one commit holds a `.gitignore` of the line `ignored`, empty for none."""
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    (root / ".gitignore").write_text(f"{ignored}\n" if ignored else "", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "start")
+    return root
 
 
 @pytest.fixture
@@ -142,13 +189,7 @@ def test_red_then_green_a_path_git_does_not_ignore(
     assert written(monkeypatch, "kit-feedback.md", "run", "a run of the tools\n") == 2
     printed = capsys.readouterr()
     assert printed.out == ""
-    assert printed.err == (
-        "RED: write: kit-feedback.md is inside the repository, and git does not ignore it\n"
-        "  why: a file git can see can be committed by accident, and would carry the project's words into its"
-        " history\n"
-        "  fix: name a file in a folder that git ignores, or outside the repository, and run write again with"
-        " that --file\n"
-    )
+    assert printed.err == f"RED: write: kit-feedback.md{NOT_IGNORED}"
     assert not (repo / "kit-feedback.md").exists()
 
     with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
@@ -327,8 +368,169 @@ def test_a_tracked_file_is_refused_though_an_ignore_line_covers_it(
     with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
         handle.write("kept.md\n")
     assert written(monkeypatch, repo / "kept.md", "run", "x") == 2
-    assert "is inside the repository, and git does not ignore it\n" in capsys.readouterr().err
+    assert capsys.readouterr().err == f"RED: write: {repo / 'kept.md'}{TRACKED}"
     assert (repo / "kept.md").read_text(encoding="utf-8") == "# Feedback on the constitution kit\n"
+
+
+def case_insensitive(folder: Path) -> bool:
+    """Whether the volume of `folder` takes two names that differ in letter case alone for one file."""
+    probe = folder / "case-probe"
+    probe.write_text("", encoding="utf-8")
+    return (folder / "CASE-PROBE").exists()
+
+
+def test_a_tracked_file_named_in_another_letter_case_is_refused(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """On a volume that ignores letter case, `KEPT.md` is the tracked `kept.md`, which an ignore line covers
+    in any case; git's ignore question looks the name up in the index by its exact case and says ignored.
+    The tracked file is a feedback file write made, committed since, so no other refusal stands in the way."""
+    if not case_insensitive(tmp_path):
+        pytest.skip(
+            "the volume of the temporary folder tells letter case apart, so the two names are two files"
+        )
+    with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
+        handle.write("kept.md\n")
+    assert written(monkeypatch, "kept.md", "run", "someone's work") == 0
+    git(repo, "add", "-f", "kept.md")
+    before = (repo / "kept.md").read_bytes()
+    capsys.readouterr()
+    assert written(monkeypatch, "KEPT.md", "run", "x") == 2
+    assert capsys.readouterr().err == f"RED: write: KEPT.md{TRACKED}"
+    assert (repo / "kept.md").read_bytes() == before
+
+
+# ---------------------------------------------------------------- the repository that holds the target
+
+
+def test_a_path_in_another_repository_is_asked_of_that_one(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """From the repository `orchard`, and from a folder in no repository, a path inside another repository
+    that does not ignore it is refused; the same path is taken once that repository ignores it."""
+    other = new_repository(tmp_path / "other", "")
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    for here in (repo, plain):
+        monkeypatch.chdir(here)
+        assert written(monkeypatch, other / "feedback.md", "run", "x") == 2
+        assert capsys.readouterr().err == f"RED: write: {other / 'feedback.md'}{NOT_IGNORED}"
+    assert not (other / "feedback.md").exists()
+    (other / ".gitignore").write_text("feedback.md\n", encoding="utf-8")
+    assert written(monkeypatch, other / "feedback.md", "run", "x") == 0
+
+
+def test_a_path_in_a_nested_repository_is_asked_of_the_nested_one(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`orchard` ignores `private`, but a repository inside it that does not ignore the path holds it."""
+    inner = new_repository(repo / "private" / "inner", "")
+    target = str(Path("private", "inner", "feedback.md"))
+    assert written(monkeypatch, target, "run", "x") == 2
+    assert capsys.readouterr().err == f"RED: write: {target}{NOT_IGNORED}"
+    assert not (inner / "feedback.md").exists()
+
+
+def test_a_path_in_a_submodule_that_ignores_it_is_taken(
+    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The submodule's own ignore rules answer: the superproject's git refuses the question for a path
+    inside a submodule."""
+    source = new_repository(tmp_path / "source", "notes/")
+    git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(source), "part")
+    (repo / "part" / "notes").mkdir()
+    target = str(Path("part", "notes", "feedback.md"))
+    assert written(monkeypatch, target, "run", "x") == 0, capsys.readouterr().err
+    assert read_sections((repo / target).read_text(encoding="utf-8"))["run"] == "x"
+
+
+def test_a_path_inside_a_git_folder_is_refused(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = files_under(repo / ".git")
+    for target in (str(Path(".git", "feedback.md")), str(Path("private", ".GIT"))):
+        assert written(monkeypatch, target, "run", "x") == 2
+        assert capsys.readouterr().err == f"RED: write: {target}{GIT_FOLDER}"
+    assert files_under(repo / ".git") == before
+    assert not (repo / "private" / ".GIT").exists()
+
+
+def test_git_that_answers_neither_yes_nor_no_is_no_refusal(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A name git's ignore question reads as pathspec magic it does not take: git fails, exit 128, and the
+    tool could not run, never says that git does not ignore the path."""
+    target = str(Path("private", ":(glob)feedback.md"))
+    assert written(monkeypatch, target, "run", "x") == 1
+    folder = os.path.realpath(repo / "private")
+    err = capsys.readouterr().err
+    assert err.startswith(
+        f"BROKEN: write: git -C {folder} check-ignore -q -- ':(glob)feedback.md' failed: exit 128: fatal:"
+    )
+    assert err.endswith(
+        " — fix: run that call in the current folder, repair what its message names, then run write again\n"
+        + K3
+    )
+    assert not (repo / target).exists()
+
+
+# ---------------------------------------------------------------- the temporary file and its name
+
+
+def spied_renames(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The temporary names the tool renames over the file, the rename itself done as it would be."""
+    seen: list[str] = []
+    real = os.replace
+
+    def spy(source: str, target: str) -> None:
+        seen.append(os.path.basename(source))
+        real(source, target)
+
+    monkeypatch.setattr(os, "replace", spy)
+    return seen
+
+
+def test_the_temporary_name_falls_under_the_target_s_ignore_rule(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pattern of the name's start covers the temporary file too: the stem, a random part, the suffix."""
+    with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
+        handle.write("kit-feedback-*\n")
+    seen = spied_renames(monkeypatch)
+    assert written(monkeypatch, "kit-feedback-2026-12-19.md", "run", "x") == 0
+    assert len(seen) == 1
+    assert re.fullmatch(r"kit-feedback-2026-12-19\.[0-9a-f]{12}\.md", seen[0]), seen
+    answer = subprocess.run(["git", "check-ignore", "-q", "--", seen[0]], cwd=repo, check=False)
+    assert answer.returncode == 0
+
+
+def test_a_temporary_name_git_does_not_ignore_is_never_made(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An ignore line of the target's exact name does not cover a temporary name: the file is written in
+    place, with no rename and no other file beside it."""
+    with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
+        handle.write("kit-feedback.md\n")
+    seen = spied_renames(monkeypatch)
+    made: list[str] = []
+    real_open = os.open
+
+    def spy_open(path: str, flags: int, mode: int = 0o777) -> int:
+        if path != os.devnull:  # the standard input of each git call
+            made.append(os.path.basename(path))
+        return real_open(path, flags, mode)
+
+    monkeypatch.setattr(os, "open", spy_open)
+    for text in ("first", "second"):
+        assert written(monkeypatch, "kit-feedback.md", "run", text) == 0, capsys.readouterr().err
+        assert read_sections((repo / "kit-feedback.md").read_text(encoding="utf-8"))["run"] == text
+    assert (seen, set(made)) == ([], {"kit-feedback.md"})
+    assert sorted(path.name for path in repo.iterdir()) == [
+        ".git",
+        ".gitignore",
+        "kit-feedback.md",
+        "private",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -385,6 +587,14 @@ def test_a_run_in_no_repository_takes_the_path(tmp_path: Path, monkeypatch: pyte
         (["write"], "the following arguments are required: --file, --section"),
         (["write", "--file", "x.md", "--section", "run", "--loud"], "unrecognized arguments: --loud"),
         (["write", "--file"], "argument --file: expected one argument"),
+        (
+            ["write", "--file", "a.md", "--file", "b.md", "--section", "run"],
+            "argument --file: given more than once",
+        ),
+        (
+            ["write", "--file", "a.md", "--section", "run", "--section=tasks"],
+            "argument --section: given more than once",
+        ),
     ],
 )
 def test_a_call_write_cannot_use(
@@ -399,6 +609,16 @@ def test_a_call_write_cannot_use(
     printed = capsys.readouterr()
     assert printed.out == ""
     assert printed.err == f"BROKEN: write could not run: {detail}{FIX59}{K3}"
+    assert files_under(repo) == before
+
+
+def test_standard_input_that_is_closed(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "stdin", None)
+    before = files_under(repo)
+    assert main(["write", "--file", str(Path("private", "f.md")), "--section", "run"]) == 1
+    assert capsys.readouterr().err == f"BROKEN: write could not run: standard input is closed{FIX59}{K3}"
     assert files_under(repo) == before
 
 
@@ -465,12 +685,33 @@ def test_help_prints_the_usage(
     flag: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert run(monkeypatch, ["write", flag]) == 0
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == f"usage: {ENTRY} write --file <path> --section <name> [--help]"
-    assert (
-        lines[3]
-        == "  --section  one of run, setup, counts, gates, tasks, friction, worked, answers, not-read"
+    assert capsys.readouterr().out == USAGE
+
+
+def entry(argv: list[str], cwd: Path, path: str, text: bytes = b"x") -> subprocess.CompletedProcess[bytes]:
+    """The entry as a process, with `path` as its PATH and the source first on its import path."""
+    env = {k: v for k, v in os.environ.items() if k not in REPOSITORY_VARIABLES}
+    env.update(PYTHONPATH=str(SHARED), PATH=path)
+    return subprocess.run(
+        [sys.executable, "-m", "constitution_layer_kit.feedback", *argv],
+        input=text,
+        capture_output=True,
+        env=env,
+        cwd=cwd,
+        timeout=60,
+        check=False,
     )
+
+
+def test_a_path_with_no_git_ends_in_a_designed_line(tmp_path: Path, repo: Path) -> None:
+    empty = tmp_path / "no-git"
+    empty.mkdir()
+    done = entry(["write", "--file", str(Path("private", "f.md")), "--section", "run"], repo, str(empty))
+    assert done.returncode == 1, done.stderr
+    assert b"Traceback" not in done.stderr
+    assert done.stderr.endswith(K3.encode())
+    assert b"needs git on PATH" in done.stderr
+    assert not (repo / "private" / "f.md").exists()
 
 
 def test_the_entry_writes_from_standard_input(repo: Path) -> None:

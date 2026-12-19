@@ -21,7 +21,7 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
    - Call tasks T1, T2 and so on, and describe each in general words, for example "a rename across several files".
    - When an answer of the developer holds project detail, rewrite it in general words and show them your wording.
 4. **Ask one question at a time,** in plain text, and wait for the answer. The developer may answer "skip" to any question.
-5. **A step that fails is a finding.** Do not repair the installation and do not work around a failure. Note what failed for the section `not-read`, and go on.
+5. **A step that fails is a finding.** Do not repair the installation and do not work around a failure. Note what failed for the section `not-read`, and go on. Note it in general words, and never copy an error line, since an error line can name a path.
 
 ## Step 0. Agree on the run
 
@@ -29,7 +29,7 @@ Ask these three things, one at a time. Offer the default where this text gives o
 
 - **The period.** Default: the last 30 days.
 - **The transcripts.** Ask whether you may read this project's session transcripts, and ask the developer to name their folder. Claude Code keeps them under its own configuration folder, in `projects`, in a folder named after this project's path. If the answer is no, skip what needs them.
-- **The feedback file.** Default: `kit-feedback-<today's date>.md` in a folder that git ignores, or in a place outside the repository. `feedback write` makes no folder, so the folder must already exist. It refuses a path inside the repository that git does not ignore. That way the file can never be committed by accident.
+- **The feedback file.** Default: `kit-feedback-<today's date>.md` in a folder that git ignores, or in a place outside the repository. `feedback write` makes no folder, so the folder must already exist. It refuses a path that git tracks, or that the path's own repository does not ignore. That way the file is not committed by accident.
 
 Then write the section `run`: the date, the period, and what you were allowed to read.
 
@@ -62,12 +62,13 @@ Write its output, as it is, as the section `gates`.
 
 ## Step 4. Tasks against outcomes
 
-Run `feedback tasks --since <start of the period>`. It lists the newest finished units of work with a T-number each. Each line shows the first 12 characters of the task's commit id. The list is for your eyes: no subject and no commit id from it may go into the file.
+Run `feedback tasks --since <start of the period>`. It lists the newest finished units of work with a T-number each. It lists at most 10 tasks, unless `--limit <n>` asks for more, up to 100. Each line shows the first 12 characters of the task's commit id. The list is for your eyes: no subject and no commit id from it may go into the file.
 
 For each task, work out three things. Read the transcripts if you may, and use these commands that only read:
 
 - `git diff --stat <id>^ <id>` shows the files a task changed, and it works for a merge too;
-- `git log --oneline <id>^..<id>` shows the commits that a merge brought in.
+- `git log --oneline <id>^..<id>` shows the commits that a merge brought in;
+- `git show --stat <id>` shows the first commit of the history, which has no parent, so the two commands above fail for it.
 
 1. What was asked, in general words.
 2. The outcome: done as asked, done after rework, abandoned, or unclear.
@@ -106,9 +107,9 @@ Write the section `not-read`: every step that was skipped or that failed, with t
 
 ## Step 7. Check for leaks, then hand over
 
-Run `feedback check --file <the file>`. It searches the file for this project's own words and for anything shaped like a path, an address or a link. For each hit, rewrite the section in general words and run the check again, until it is green. The check does not judge the lines that `feedback write` made: the title, the version line and the nine headings.
+Run `feedback check --file <the file>`. It searches the file for this project's own words and for anything shaped like a path, an address or a link. Each hit names its line and its section. For each hit, rewrite that section in general words and run the check again, until it is green. A hit above the first section means the file was changed by hand: write every section again into a new file. The check does not judge the lines that `feedback write` made: the title, the version line and the nine headings.
 
-The check knows names. It cannot know a secret that is told in other words. So read the whole file once more as a stranger would, and fix what you find.
+The check knows names. It does not look for a project word that is also a word of the output of `feedback counts` or `feedback gates`, such as `report`. It cannot know a secret that is told in other words. So read the whole file once more as a stranger would, and fix what you find.
 
 Close by telling the developer three things, in your own words:
 

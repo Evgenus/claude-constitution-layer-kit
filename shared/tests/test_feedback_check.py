@@ -20,13 +20,21 @@ from constitution_layer_kit.feedback.__main__ import main
 
 # Typed by hand, as the texts below are: an expectation built by a text's own function hides its defect.
 ENTRY = "python3 -m constitution_layer_kit.feedback"
+SHARED = Path(__file__).resolve().parent.parent  # the folder that holds the package's source
 K3 = "BROKEN: the feedback tool check could not run — nothing was done; the line above says why\n"
 WHY = (
     "  why: the feedback file carries the kit's words alone, since the project's details are confidential\n"
     "  fix: rewrite that section in general words with write, then run check again\n"
 )
 REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX")
-AUTHOR = ("-c", "user.name=Ada Lovelace", "-c", "user.email=lovelace@example.org")
+IDENTITY_VARIABLES = (
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "EMAIL",
+)
+AUTHOR = ("-c", "user.name=Ada Lovelace", "-c", "user.email=lovelace@engine.invalid")
 FILE = str(Path("private", "feedback.md"))
 
 
@@ -39,7 +47,7 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    for name in REPOSITORY_VARIABLES:
+    for name in (*REPOSITORY_VARIABLES, *IDENTITY_VARIABLES):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -61,8 +69,8 @@ def make_repository(root: Path, folders: tuple[str, ...], branches: tuple[str, .
     git(root, *AUTHOR, "commit", "-qm", "start")
     for branch in branches:
         git(root, "branch", branch)
-    git(root, "remote", "add", "origin", "https://forge.example.org/quillwork/orchard.git")
-    git(root, "remote", "add", "mirrorhost", "git@mirror.example.net:quillwork/orchard.git")
+    git(root, "remote", "add", "origin", "https://forge.quillwork.invalid/quillwork/orchard.git")
+    git(root, "remote", "add", "mirrorhost", "git@mirror.quillwork.invalid:quillwork/orchard.git")
     return root
 
 
@@ -106,7 +114,8 @@ def test_red_then_green_a_branch_name_in_a_section(
     write_section(monkeypatch, "friction", "the work on lantern-room was slow\n")
     assert checked(capsys) == (
         2,
-        f"RED: line 17: branch name 'lantern-room'\n{WHY}check: 1 hit(s); the file is not ready to send\n",
+        f"RED: line 17, section friction: branch name 'lantern-room'\n{WHY}check: 1 hit(s); the file is not"
+        " ready to send\n",
         "",
     )
     write_section(monkeypatch, "friction", "the work on one branch was slow\n")
@@ -142,7 +151,7 @@ SAMPLES: dict[str, object] = {
 }
 
 
-def tool_line(function: Callable[..., str]) -> str:
+def tool_line(function: Callable[..., str], **given: object) -> str:
     """A text of another tool with sample values by parameter name, so that a change of its signature
     adapts here. Seen: k20(reports, enabled, prefix), k21(plugin, n, kind), k22(plugin, code),
     k30(checks, plugins, enabled, prefix), k31(plugin, script, code, red, note, broken, other),
@@ -154,18 +163,23 @@ def tool_line(function: Callable[..., str]) -> str:
         arguments[name] = (
             next(iter(enum)) if isinstance(enum, type) and issubclass(enum, StrEnum) else SAMPLES[name]
         )
-    return function(**arguments)
+    return function(**{**arguments, **given})
 
 
-def test_no_false_alarm_on_the_output_of_the_other_tools(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def write_tool_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sections `counts` and `gates` as the session writes them: the two tools' lines as printed."""
     counts = [tool_line(texts.k20_counts_headline), tool_line(texts.k22_report_failed)]
     counts += [texts.k21_withheld(PLUGIN, 4, kind) for kind in texts.Withheld]
     gate_texts: list[Callable[..., str]] = [texts.k30_gates_headline, texts.k31_check, texts.k32_timed_out]
     gates = [tool_line(function) for function in gate_texts]
     write_section(monkeypatch, "counts", "\n".join(counts))
     write_section(monkeypatch, "gates", "\n".join(gates))
+
+
+def test_no_false_alarm_on_the_output_of_the_other_tools(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_tool_output(monkeypatch)
     write_section(
         monkeypatch, "tasks", "T1: a rename across several files; done after rework\nT2: abandoned\n"
     )
@@ -183,6 +197,29 @@ def test_no_false_alarm_on_the_output_of_the_other_tools(
     assert out.startswith("GREEN: ")
 
 
+def test_a_project_word_of_the_tools_fixed_output_is_no_hit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Top-level folders `project` and `report` and a branch `effect`, words of the lines `counts` and
+    `gates` print, which the session writes as they are: the file is green, and so are the same words in
+    another section, which is the price."""
+    root = make_repository(tmp_path / "words", ("project", "report"), ("effect",))
+    monkeypatch.chdir(root)
+    write_tool_output(monkeypatch)
+    assert checked(capsys)[0] == 0
+    write_section(monkeypatch, "friction", "the project's effect report, and the projects, reports, effects")
+    assert checked(capsys)[0] == 0
+    assert {"project", "report", "effect"} <= check.FIXED
+
+
+def test_a_word_in_a_slot_of_the_tools_output_is_a_hit(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The variable slots stay searched: a plugin named after the repository."""
+    write_section(monkeypatch, "gates", tool_line(texts.k31_check, plugin="orchard@market"))
+    assert "RED: line 13, section gates: repository name 'orchard'\n" in checked(capsys)[1]
+
+
 # ---------------------------------------------------------------- the lines write makes are never searched
 
 
@@ -190,29 +227,30 @@ def test_the_lines_write_makes_are_skipped_and_a_body_is_searched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A repository whose top-level folder and branches are named like the frame's words: a fresh file has no
-    hit, since no line write makes is searched; the same words in a body are hits. The stop list is emptied,
-    since it holds the section names, which would hide the body's hits too; `tools` stands in the version
-    line and on no list, so it shows the skip with the list as it ships."""
+    hit, since no line write makes is searched; the same words in a body are hits. The stop list and the
+    fixed words are emptied, since they hold section names, which would hide the body's hits too; `tools`
+    stands in the version line and on no list, so it shows the skip with the lists as they ship."""
     root = make_repository(tmp_path / "frame", ("tasks",), ("setup", "tools", "Feedback"))
     monkeypatch.chdir(root)
     monkeypatch.setattr(check, "STOP", frozenset())
+    monkeypatch.setattr(check, "FIXED", frozenset())
     write_section(monkeypatch, "run", "")
     assert checked(capsys)[0] == 0
     write_section(monkeypatch, "run", "tasks, setup and tools; Feedback")
     code, out, _ = checked(capsys)
     assert code == 2
     assert [line for line in out.splitlines() if line.startswith("RED: ")] == [
-        "RED: line 7: top-level name 'tasks'",
-        "RED: line 7: branch name 'setup'",
-        "RED: line 7: branch name 'tools'",
-        "RED: line 7: branch name 'Feedback'",
+        "RED: line 7, section run: top-level name 'tasks'",
+        "RED: line 7, section run: branch name 'setup'",
+        "RED: line 7, section run: branch name 'tools'",
+        "RED: line 7, section run: branch name 'Feedback'",
     ]
     monkeypatch.undo()
     monkeypatch.chdir(root)
     write_section(monkeypatch, "run", "")
     assert checked(capsys)[0] == 0
     write_section(monkeypatch, "run", "the tools ran")
-    assert checked(capsys)[1].startswith("RED: line 7: branch name 'tools'\n")
+    assert checked(capsys)[1].startswith("RED: line 7, section run: branch name 'tools'\n")
 
 
 # ---------------------------------------------------------------- every kind is caught
@@ -221,13 +259,15 @@ def test_the_lines_write_makes_are_skipped_and_a_body_is_searched(
 @pytest.mark.parametrize(
     ("kind", "word", "other_case", "longer"),
     [
-        (texts.Hit.REPOSITORY, "orchard", "ORCHARD", "orchards"),
+        (texts.Hit.REPOSITORY, "orchard", "ORCHARD", "orchardist"),
         (texts.Hit.TOP_LEVEL, "pantry", "Pantry", "pantryman"),
-        (texts.Hit.REMOTE, "quillwork", "QuillWork", "quillworks"),
-        (texts.Hit.REMOTE, "mirrorhost", "MirrorHost", "mirrorhosts"),
-        (texts.Hit.REMOTE, "forge.example.org", "Forge.Example.ORG", "forge.example.org-x"),
+        (texts.Hit.REMOTE, "quillwork", "QuillWork", "quillworker"),
+        (texts.Hit.REMOTE, "mirrorhost", "MirrorHost", "mirrorhoster"),
+        (texts.Hit.REMOTE, "forge.quillwork.invalid", "Forge.Quillwork.INVALID", "forgery.invalid"),
+        (texts.Hit.REMOTE, "forge", "FORGE", "forgery"),
         (texts.Hit.BRANCH, "lantern-room", "Lantern-Room", "the-lantern-room"),
-        (texts.Hit.AUTHOR, "Lovelace", "LOVELACE", "Lovelaces"),
+        (texts.Hit.AUTHOR, "Lovelace", "LOVELACE", "Lovelacean"),
+        (texts.Hit.AUTHOR, "engine.invalid", "Engine.Invalid", "engineer.invalid"),
         (texts.Hit.AUTHOR, "Ada Lovelace", "ada lovelace", "Ada Lovelace_x"),
         (texts.Hit.LINK, "https://example.net/x", "HTTPS://EXAMPLE.NET", "awww.example.net"),
         (texts.Hit.LINK, "www.example.net", "WWW.Example.net", "xwww.example.net"),
@@ -250,7 +290,7 @@ def test_every_kind_is_caught_in_any_case_and_not_inside_a_longer_word(
         write_section(monkeypatch, "run", f"first line\n{written}" if line == 8 else f"said {written} here")
         code, out, _ = checked(capsys)
         assert code == 2
-        assert f"RED: line {line}: {kind} '" in out, out
+        assert f"RED: line {line}, section run: {kind} '" in out, out
     write_section(monkeypatch, "run", f"said {longer} here")
     code, out, _ = checked(capsys)
     assert f": {kind} '" not in out, out
@@ -263,10 +303,10 @@ def test_a_hit_line_names_the_word_as_the_file_has_it(
     code, out, err = checked(capsys)
     assert (code, err) == (2, "")
     assert out == (
-        f"RED: line 19: repository name 'ORCHARD'\n{WHY}"
-        f"RED: line 19: remote 'ORCHARD'\n{WHY}"
-        f"RED: line 19: address 'someone@example.net'\n{WHY}"
-        f"RED: line 19: link 'https://example.net'\n{WHY}"
+        f"RED: line 19, section worked: repository name 'ORCHARD'\n{WHY}"
+        f"RED: line 19, section worked: remote 'ORCHARD'\n{WHY}"
+        f"RED: line 19, section worked: address 'someone@example.net'\n{WHY}"
+        f"RED: line 19, section worked: link 'https://example.net'\n{WHY}"
         "check: 4 hit(s); the file is not ready to send\n"
     )
 
@@ -277,6 +317,115 @@ def test_the_stop_list_and_the_kit_prefix_are_not_hits(
     """The repository has a folder `docs`, branches under `feature` and `work`, a branch `const-trial`, and a
     remote `origin`: none is a hit."""
     write_section(monkeypatch, "answers", "docs, feature, work, const-trial, origin, main, HEAD, Ada, ada")
+    assert checked(capsys)[0] == 0
+
+
+def red_lines(out: str) -> list[str]:
+    return [line for line in out.splitlines() if line.startswith("RED: ")]
+
+
+def test_a_body_line_that_starts_with_a_hash_is_searched(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_section(monkeypatch, "friction", "## pantry\n# pantry ##")
+    assert red_lines(checked(capsys)[1]) == [
+        "RED: line 17, section friction: top-level name 'pantry'",
+        "RED: line 18, section friction: top-level name 'pantry'",
+    ]
+
+
+HEAD_FIX = (
+    "  why: the feedback file carries the kit's words alone, since the project's details are confidential\n"
+    "  fix: write every section again with write into a new file, since write never puts a word there, then"
+    " run check again\n"
+)
+
+
+def test_the_version_line_is_skipped_only_at_its_place_and_with_a_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A branch `tools` and a folder `pantry`: the version line at its own place, with a version in it, is not
+    searched; a word in the version's place, or a version line elsewhere in the head, is."""
+    root = make_repository(tmp_path / "head", ("pantry",), ("tools",))
+    monkeypatch.chdir(root)
+    write_section(monkeypatch, "run", "")
+    made_by = "Made by the feedback tools of constitution-layer-kit {}."
+    lines = (root / FILE).read_text(encoding="utf-8").split("\n")
+    for version in ("2.10.0", "2.10.0rc1", "3.0.0.dev2", "1.2.post3"):
+        lines[2] = made_by.format(version)
+        (root / FILE).write_text("\n".join(lines), encoding="utf-8")
+        assert checked(capsys)[0] == 0, version
+    lines[2] = made_by.format("pantry")
+    (root / FILE).write_text("\n".join(lines), encoding="utf-8")
+    assert checked(capsys) == (
+        2,
+        f"RED: line 3, the head, above the first section: branch name 'tools'\n{HEAD_FIX}"
+        f"RED: line 3, the head, above the first section: top-level name 'pantry'\n{HEAD_FIX}"
+        "check: 2 hit(s); the file is not ready to send\n",
+        "",
+    )
+    lines[2] = made_by.format("2.10.0")
+    lines.insert(3, made_by.format("pantry"))
+    (root / FILE).write_text("\n".join(lines), encoding="utf-8")
+    assert red_lines(checked(capsys)[1]) == [
+        "RED: line 4, the head, above the first section: branch name 'tools'",
+        "RED: line 4, the head, above the first section: top-level name 'pantry'",
+    ]
+
+
+def test_a_private_forge_s_host_is_searched_and_the_public_ones_are_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A host whose first label is `gitlab` is the host of a private forge, which holds an owner's name."""
+    root = make_repository(tmp_path / "forges", (), ())
+    git(root, "remote", "add", "work", "git@gitlab.initech.invalid:quillwork/orchard.git")
+    git(root, "remote", "add", "public", "https://github.com/quillwork/orchard.git")
+    monkeypatch.chdir(root)
+    write_section(monkeypatch, "run", "initech; gitlab.initech.invalid; github.com and gitlab.com")
+    assert red_lines(checked(capsys)[1]) == [
+        "RED: line 7, section run: remote 'initech'",
+        "RED: line 7, section run: remote 'gitlab.initech.invalid'",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("word", "kind"),
+    [
+        ("King", texts.Hit.AUTHOR),
+        ("Noel", texts.Hit.AUTHOR),
+        ("analytical-engine", texts.Hit.AUTHOR),
+        ("analytical-engine.invalid", texts.Hit.AUTHOR),
+        ("quince", texts.Hit.TAG),
+        ("PAY-1234", texts.Hit.BRANCH),
+        ("batches", texts.Hit.TOP_LEVEL),
+        ("lanterns", texts.Hit.BRANCH),
+    ],
+)
+def test_names_hosts_tags_tickets_and_plurals_are_caught(
+    word: str,
+    kind: texts.Hit,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A double surname gives two words, an address its host, a tag its parts, a branch part its ticket id,
+    and every word its plural."""
+    branches = ("feature/PAY-1234-fix-login", "feature/add-user-login", "lantern")
+    root = make_repository(tmp_path / "wide", ("batch",), branches)
+    who = ("-c", "user.name=Ada King-Noel", "-c", "user.email=ada@analytical-engine.invalid")
+    git(root, *who, "commit", "--allow-empty", "-qm", "x")
+    git(root, "tag", "release/quince")
+    monkeypatch.chdir(root)
+    write_section(monkeypatch, "run", f"said {word} here")
+    assert red_lines(checked(capsys)[1]) == [f"RED: line 7, section run: {kind} '{word}'"]
+
+
+def test_a_branch_part_is_not_split_at_its_hyphens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = make_repository(tmp_path / "split", (), ("feature/add-user-login", "work/text_edit"))
+    monkeypatch.chdir(root)
+    write_section(monkeypatch, "run", "the user can add a login; the text and the edit")
     assert checked(capsys)[0] == 0
 
 
@@ -321,13 +470,53 @@ def test_check_writes_nothing(
 
 
 def test_a_missing_file_or_a_folder(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    for path in (str(Path("private", "none.md")), "private"):
+    for path, reason in (
+        (str(Path("private", "none.md")), "No such file or directory"),
+        ("private", "Is a directory"),
+    ):
         assert checked(capsys, path) == (
             1,
             "",
-            f"BROKEN: check: {path} is no file — fix: name the feedback file that write made, with"
-            f" --file\n{K3}",
+            f"BROKEN: check: {path} cannot be read ({reason}) — fix: name with --file the feedback file that"
+            f" write made, one that you may read\n{K3}",
         )
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="the system lets root read any file")
+def test_a_file_the_system_will_not_let_be_read(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_section(monkeypatch, "run", "x")
+    (repo / FILE).chmod(0o200)
+    try:
+        assert checked(capsys) == (
+            1,
+            "",
+            f"BROKEN: check: {FILE} cannot be read (Permission denied) — fix: name with --file the feedback"
+            f" file that write made, one that you may read\n{K3}",
+        )
+    finally:
+        (repo / FILE).chmod(0o600)
+
+
+def test_a_path_with_no_git_ends_in_a_designed_line(tmp_path: Path, repo: Path) -> None:
+    (repo / "private" / "feedback.md").write_text("# Feedback on the constitution kit\n", encoding="utf-8")
+    empty = tmp_path / "no-git"
+    empty.mkdir()
+    env = {k: v for k, v in os.environ.items() if k not in REPOSITORY_VARIABLES}
+    env.update(PYTHONPATH=str(SHARED), PATH=str(empty))
+    done = subprocess.run(
+        [sys.executable, "-m", "constitution_layer_kit.feedback", "check", "--file", FILE],
+        capture_output=True,
+        env=env,
+        cwd=repo,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 1, done.stderr
+    assert b"Traceback" not in done.stderr
+    assert b"needs git on PATH" in done.stderr
+    assert done.stderr.endswith(K3.encode())
 
 
 def test_a_file_write_did_not_make(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -364,8 +553,8 @@ def test_git_that_does_not_answer(
     assert (code, out) == (1, "")
     assert err.startswith("BROKEN: check: git log --all -n 5000 --format=%an%x00%ae%x00")
     assert err.endswith(
-        " failed: fatal: bad object refs/heads/broken — fix: run that call in this folder, repair what its"
-        f" message names, then run check again\n{K3}"
+        " failed: fatal: bad object refs/heads/broken — fix: run that call in the current folder, repair what"
+        f" its message names, then run check again\n{K3}"
     )
 
 
@@ -375,6 +564,7 @@ def test_git_that_does_not_answer(
         (["check"], "the following arguments are required: --file"),
         (["check", "--file", FILE, "--section", "run"], "unrecognized arguments: --section run"),
         (["check", "--file"], "argument --file: expected one argument"),
+        (["check", "--file", FILE, "--file=other.md"], "argument --file: given more than once"),
     ],
 )
 def test_a_call_check_cannot_use(

@@ -66,6 +66,7 @@ class Hit(StrEnum):
     TOP_LEVEL = "top-level name"
     REMOTE = "remote"
     BRANCH = "branch name"
+    TAG = "tag name"
     AUTHOR = "author"
     PATH = "path"
     ADDRESS = "address"
@@ -510,12 +511,40 @@ def k50_written(section: Section, file: str) -> str:
     return f"done: the section {section} is written in {escaped(file)}"
 
 
-def k51_tracked_path(path: str) -> str:
-    """K51. A path inside the repository that git does not ignore."""
+class Place(StrEnum):
+    """Where git would see the file ``write`` was asked to write, each a case of K51."""
+
+    NOT_IGNORED = "not ignored"
+    TRACKED = "tracked"
+    GIT_FOLDER = "git folder"
+
+
+_SEEN: dict[Place, tuple[str, str]] = {
+    Place.NOT_IGNORED: (
+        "is inside a repository that does not ignore it",
+        "a file git can see can be committed by accident, and would carry the project's words into its"
+        " history",
+    ),
+    Place.TRACKED: (
+        "names a file that git tracks, in this letter case or in another that the repository takes for the"
+        " same",
+        "a file git tracks is someone's work, and a write over it would be committed with the project's"
+        " words",
+    ),
+    Place.GIT_FOLDER: (
+        "is inside the folder where git keeps a repository's own data",
+        "git reads that folder as the repository itself, and a file written there could change how it works",
+    ),
+}
+
+
+def k51_seen_by_git(path: str, place: Place) -> str:
+    """K51. A path that git would see: inside the folder where git keeps a repository's data, a file git
+    tracks, or a path its own repository does not ignore."""
+    what, why = _SEEN[place]
     return (
-        f"RED: write: {escaped(path)} is inside the repository, and git does not ignore it\n"
-        "  why: a file git can see can be committed by accident, and would carry the project's words into its"
-        " history\n"
+        f"RED: write: {escaped(path)} {what}\n"
+        f"  why: {why}\n"
         "  fix: name a file in a folder that git ignores, or outside the repository, and run write again with"
         " that --file"
     )
@@ -572,15 +601,16 @@ def k58_write_usage() -> str:
         " body it had; the first write makes the file, with its title and its nine headings\n"
         "  --file     the feedback file: outside the repository, or in a folder that git ignores\n"
         f"  --section  one of {_sections()}\n"
-        "  a line of the text that reads as the title or as one of the nine headings is kept with one"
-        " backslash before it, so that no reader takes it for one"
+        "  a line of the text written with # as the title or as one of the nine headings is kept with one"
+        " backslash before it, so that a Markdown reader shows it as text; a heading underlined with = or -,"
+        " and a line after a lone carriage return, are kept as they are"
     )
 
 
 def k59_write_could_not_run(detail: str) -> str:
-    """K59. ``write`` could not run: a call it cannot use, in argparse's words, or a write the system refuses,
-    the path and the system's words: a folder that does not exist, a path that is a folder, a folder that
-    may not be written."""
+    """K59. ``write`` could not run: a call it cannot use, in argparse's words or as a flag given twice,
+    standard input that is closed, or a write the system refuses, the path and the system's words: a folder
+    that does not exist, a path that is a folder, a folder that may not be written."""
     return (
         f"BROKEN: write could not run: {escaped(detail)} — fix: run {ENTRY} write --file <path> --section"
         " <name> with the section's text on standard input, naming a file in a folder that exists and that"
@@ -599,13 +629,23 @@ def k60_green(file: str) -> str:
     )
 
 
-def k61_hit(line: int, kind: Hit, word: str) -> str:
-    """K61. One hit: the feedback file's line number, the kind and the word."""
+def k61_hit(line: int, section: Section | None, kind: Hit, word: str) -> str:
+    """K61. One hit: the feedback file's line number, its section, the kind and the word. ``section`` is None
+    for a line of the head, above the first section, which write never fills: the fix then names a new
+    file."""
+    where, fix = (
+        (f"section {section}", "rewrite that section in general words with write")
+        if section is not None
+        else (
+            "the head, above the first section",
+            "write every section again with write into a new file, since write never puts a word there",
+        )
+    )
     return (
-        f"RED: line {line}: {kind} '{echoed(word)}'\n"
+        f"RED: line {line}, {where}: {kind} '{echoed(word)}'\n"
         "  why: the feedback file carries the kit's words alone, since the project's details are"
         " confidential\n"
-        "  fix: rewrite that section in general words with write, then run check again"
+        f"  fix: {fix}, then run check again"
     )
 
 
@@ -614,11 +654,12 @@ def k62_hits(hits: int) -> str:
     return f"check: {hits} hit(s); the file is not ready to send"
 
 
-def k63_no_file(path: str) -> str:
-    """K63. ``check`` could not run: the file is missing."""
+def k63_unreadable(path: str, reason: str) -> str:
+    """K63. ``check`` could not run: the file cannot be read; ``reason`` is the system's words: it is
+    missing, a folder, no regular file, or one the system will not let be read."""
     return (
-        f"BROKEN: check: {escaped(path)} is no file — fix: name the feedback file that write made, with"
-        " --file"
+        f"BROKEN: check: {escaped(path)} cannot be read ({echoed(reason)}) — fix: name with --file the"
+        " feedback file that write made, one that you may read"
     )
 
 
@@ -627,8 +668,8 @@ def k64_check_usage() -> str:
     return (
         f"usage: {ENTRY} check --file <path> [--help]\n"
         "  searches the feedback file that write made for the project's own words, read from git: the"
-        " repository's folder name, its top-level names, its remotes, its branch names, and its authors'"
-        " names and addresses; and for anything shaped like a path, an address or a link\n"
+        " repository's folder name, its top-level names, its remotes, its branch and tag names, and its"
+        " authors' names and addresses; and for anything shaped like a path, an address or a link\n"
         "  exit 0 no hit, 2 a hit, 1 could not run; it changes nothing, and it cannot catch a secret told in"
         " other words"
     )
@@ -650,12 +691,13 @@ def k66_no_repository() -> str:
     )
 
 
-def k67_git_failed(command: str, detail: str) -> str:
-    """K67. ``check`` could not run: git did not answer one of the reads that give the project's words;
-    `command` is the call as a person can run it, ``git`` first."""
+def k67_git_failed(tool: str, command: str, detail: str) -> str:
+    """K67. ``check`` or ``write`` could not run: git did not answer one of its reads, or could not be
+    started; `command` is the call as a person can run it from the current folder, ``git`` first. The one
+    text of the two tools' tens that both print, since the tens of ``write`` are full."""
     return (
-        f"BROKEN: check: {escaped(command)} failed: {echoed(detail)} — fix: run that call in this folder,"
-        " repair what its message names, then run check again"
+        f"BROKEN: {echoed(tool)}: {escaped(command)} failed: {echoed(detail)} — fix: run that call in the"
+        f" current folder, repair what its message names, then run {echoed(tool)} again"
     )
 
 
