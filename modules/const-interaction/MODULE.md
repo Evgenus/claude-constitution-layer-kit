@@ -7,7 +7,7 @@ status: active
 
 # MODULE.md — `const-interaction`
 
-*Published at manifest version `0.1.13`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
+*Published at manifest version `0.1.14`. This document is the module's description ([template](../../module-template/MODULE.md)). Every list and table row carries a handle.*
 
 <a id="t1"></a>
 ## 1. Purpose
@@ -100,7 +100,8 @@ The advisory rules stand beside it, each `advisory` in its own text and carried 
 | agent | none | a reply's shape is the reply's own, not a delegation. |
 | script (sh) | `plugin/scripts/session-start.sh`, `plugin/scripts/check-destructive.sh`, `plugin/scripts/check-list-handles.sh`, `plugin/scripts/rules.txt` | POSIX entry points that find `python3` (exit 1 with the fix when missing) and hand stdin and arguments on. The first prints `rules.txt` whole before the Python printer, so a missing `python3` leaves the rules printed. `rules.txt` holds the advisory rules a–i in the plugin's own words, saying "the stakes triage of the project's constitution" where they need the kernel's definitions. Read no YAML. |
 | script (py) | `plugin/scripts/check-destructive.py`, `plugin/scripts/check-list-handles.py`, `plugin/scripts/session-start.py` | Thin entry points; each docstring is its contract. The first: hook mode and `--scan [DIR] --command <text>`. In hook mode it starts the clock first, before it imports the shared package. The second: `--scan [DIR]` only, and as a hook its own C12. The third: the `SessionStart` event. |
-| effect entry | `plugin/scripts/effect-report.sh` + `plugin/scripts/effect-report.py`, and the rules in `plugin/scripts/interaction_gate/effect_rules.py` | The report of [§13](#t13), handed to the shared runner. The shell wrapper finds `python3` and execs the Python entry file. That file has the floor, `REQUIRES = "2.8.0"` and the C14, C15 and C16 lines of a generator's entry, with no closing clause. The identity `REPORT` in `start` declares it. The module's `effect_rules` holds the four rules, the predicate of a loosened dial and the moments of W2 and W4. It reads the rules text of W4 from `rules.txt`, the one copy. The shared `ways` helpers build W1, W3 and the reader rule W4. Advisory ([§9](#t9), E6). |
+| effect entry | `plugin/scripts/effect-report.sh` + `plugin/scripts/effect-report.py`, and the rules in `plugin/scripts/interaction_gate/effect_rules.py` | The report of [§13](#t13), handed to the shared runner. The shell wrapper finds `python3` and execs the Python entry file. That file has the floor, `REQUIRES = "2.9.0"` and the C14, C15 and C16 lines of a generator's entry, with no closing clause. The identity `REPORT` in `start` declares it. The module's `effect_rules` holds the four rules, the predicate of a loosened dial and the moments of W2 and W4. It reads the rules text of W4 from `rules.txt`, the one copy. The shared `ways` helpers build W1, W3 and the reader rule W4. Advisory ([§9](#t9), E6). |
+| diagnose entry | none | the module ships no diagnosis yet ([§14](#t14)) |
 | package | `plugin/scripts/interaction_gate/` | The module's own code: `model`, `messages` (every text below but D3), `clock` (the shell gate's clock and the texts of D3, which cannot wait for the shared package. It is imported before the shared package and its version check. An answer that the clock writes by itself ends the process there and is in no log. It can come before the preflight of the libraries), `dials`, `tokens` (the readings), `walk` (the one walk, asked where they find nothing), `checks`, `modes`, `lists`, `session`, `start`, `effect_rules`. |
 | shared code | none in the plugin | The installed Python package `constitution-layer-kit` ([kit-shared-gate-code](../../shared/GATE.md)). The tests' harness puts the kit's `shared/` on the `PYTHONPATH` of every gate it runs. This module resolves no policy and builds no index. It widened the shared code for a shell event carrying its command and for the `ask` verdict, each defaulting to what other modules pass. |
 | dependencies | `plugin/requirements.txt` | PyYAML, for the dials file. |
@@ -372,3 +373,8 @@ What the module counts of its own effect in a project that installs it, by [A14.
 | W4 | `The last reply before each message of the user follows the rules a to i of the start text, the answer shape and the assumptions among them:` | The last text of the assistant before each human turn; the reader is given the text of `rules.txt` | `reader` | B6 |
 
 Limits of the pattern: W2 reads the target as the words that follow the entry's words. So a common word such as a remote's name can make an unrelated later command look like a bypass. An ask the user accepted is told from one refused by the call's tool result. An ask about an unread or an unclear command (D2, D4) names no target, so W2 counts only the same command again after it. The same holds for the ask of a late run (D3).
+
+<a id="t14"></a>
+## 14. Diagnosis
+
+None. The module ships no checks and no scenarios of its own setup yet. Until it does, it has no skill `diagnose` and no dial `accepted`.
