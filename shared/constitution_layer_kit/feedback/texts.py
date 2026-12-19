@@ -466,6 +466,30 @@ def k57_heading(section: Section) -> str:
     return f"## {section}"
 
 
+def k58_write_usage() -> str:
+    """K58. What ``write --help`` prints."""
+    return (
+        f"usage: {ENTRY} write --file <path> --section <name> [--help]\n"
+        "  writes the text on standard input as the body of one section of the feedback file, in place of the"
+        " body it had; the first write makes the file, with its title and its nine headings\n"
+        "  --file     the feedback file: outside the repository, or in a folder that git ignores\n"
+        f"  --section  one of {_sections()}\n"
+        "  a line of the text that reads as the title or as one of the nine headings is kept with one"
+        " backslash before it, so that no reader takes it for one"
+    )
+
+
+def k59_write_could_not_run(detail: str) -> str:
+    """K59. ``write`` could not run: a call it cannot use, in argparse's words, or a write the system refuses,
+    the path and the system's words: a folder that does not exist, a path that is a folder, a folder that
+    may not be written."""
+    return (
+        f"BROKEN: write could not run: {escaped(detail)} — fix: run {ENTRY} write --file <path> --section"
+        " <name> with the section's text on standard input, naming a file in a folder that exists and that"
+        " you may write, since write makes no folder"
+    )
+
+
 # ---------------------------------------------------------------- the tool check (K60-K69)
 
 
@@ -497,4 +521,49 @@ def k63_no_file(path: str) -> str:
     return (
         f"BROKEN: check: {escaped(path)} is no file — fix: name the feedback file that write made, with"
         " --file"
+    )
+
+
+def k64_check_usage() -> str:
+    """K64. What ``check --help`` prints."""
+    return (
+        f"usage: {ENTRY} check --file <path> [--help]\n"
+        "  searches the feedback file that write made for the project's own words, read from git: the"
+        " repository's folder name, its top-level names, its remotes, its branch names, and its authors'"
+        " names and addresses; and for anything shaped like a path, an address or a link\n"
+        "  exit 0 no hit, 2 a hit, 1 could not run; it changes nothing, and it cannot catch a secret told in"
+        " other words"
+    )
+
+
+def k65_not_made_by_write(path: str) -> str:
+    """K65. ``check`` could not run: the file is not one that ``write`` made."""
+    return (
+        f"BROKEN: check: {escaped(path)} is not a feedback file that write made — fix: name with --file the"
+        " file that write made, or make it with write first"
+    )
+
+
+def k66_no_repository() -> str:
+    """K66. ``check`` could not run: the current folder is in no git repository, where its words are read."""
+    return (
+        "BROKEN: check: the current folder is in no git repository, so the project's words cannot be read —"
+        " fix: run check from the top folder of the project's clone"
+    )
+
+
+def k67_git_failed(command: str, detail: str) -> str:
+    """K67. ``check`` could not run: git did not answer one of the reads that give the project's words;
+    `command` is the call as a person can run it, ``git`` first."""
+    return (
+        f"BROKEN: check: {escaped(command)} failed: {echoed(detail)} — fix: run that call in this folder,"
+        " repair what its message names, then run check again"
+    )
+
+
+def k68_check_could_not_run(detail: str) -> str:
+    """K68. A call ``check`` cannot use, in argparse's words."""
+    return (
+        f"BROKEN: check could not run: {escaped(detail)} — fix: run {ENTRY} check --file <path>, or"
+        f" {ENTRY} check --help"
     )
