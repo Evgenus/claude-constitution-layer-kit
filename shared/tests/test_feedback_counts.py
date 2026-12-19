@@ -61,7 +61,17 @@ BAD_OTHER = (
 NOT_UTF8 = b"\xff\xfe ZQ17 bytes no UTF-8 decoder takes\n"
 ON_STDERR = "ZQ18 a line on standard error"
 MARKERS = [f"ZQ{n:02d}" for n in range(1, 19)]
-HEADLINE_2_OF_3 = "COUNTS: 2 enabled plugin(s) ship an effect report, of 3 enabled for this project"
+HEADLINE_2_OF_3 = (
+    "COUNTS: 2 plugin(s) taken — enabled for this project, shipping an effect report — of 3 enabled"
+)
+LIST_FIX = (
+    "fix: outside this session, make claude plugin list --json run in this project's folder, then run"
+    f" {ENTRY} counts again"
+)
+PREFIX_FIX = (
+    "is no name prefix — fix: write the start of the plugins' names in ASCII letters, digits, '.', '_' and"
+    " '-' alone, with no part after '@'"
+)
 WHY = ", since a line of no known form could hold project text"
 
 
@@ -226,7 +236,7 @@ def test_a_report_nobody_can_reach_is_said_never_passed_over(
     finally:
         (shut / "scripts").chmod(0o755)
     assert capsys.readouterr().out.splitlines() == [
-        "COUNTS: 0 enabled plugin(s) ship an effect report, of 1 enabled for this project",
+        "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report — of 1 enabled",
         "note: the effect report of const-shut cannot be reached (Permission denied); it was not run",
     ]
     assert not log.exists()
@@ -242,15 +252,15 @@ def test_a_plugin_list_that_cannot_be_read_is_a_could_not_run(
     printed = capsys.readouterr()
     assert printed.out == ""
     assert printed.err == (
-        "BROKEN: counts: the plugin list could not be read: exit 1, no JSON list — fix: install Claude Code"
-        " with claude on PATH, then run claude plugin list --json in this project and read why it fails\n"
+        f"BROKEN: counts: the plugin list could not be read: exit 1, no JSON list — {LIST_FIX}\n"
         "BROKEN: the feedback tool counts could not run — nothing was done; the line above says why\n"
     )
 
 
 REFUSED = (
     "cannot use the argument '{0}': it is no flag of counts, a flag without its value, or a flag given twice"
-    f" — fix: run {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>], or {ENTRY} counts --help"
+    f" — fix: run {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>] [--plugins <prefix>], or"
+    f" {ENTRY} counts --help"
 )
 
 
@@ -277,6 +287,12 @@ REFUSED = (
             "BROKEN: counts: the value of --transcripts is no folder — fix: name the folder that holds this"
             " project's session transcripts, the *.jsonl files",
         ),
+        (["--plugins"], "BROKEN: counts " + REFUSED.format("--plugins")),
+        (["--plugins", "a/b"], f"BROKEN: counts: --plugins 'a/b' {PREFIX_FIX}"),
+        (["--plugins=a b"], f"BROKEN: counts: --plugins 'a b' {PREFIX_FIX}"),
+        (["--plugins="], f"BROKEN: counts: --plugins '' {PREFIX_FIX}"),
+        (["--plugins", "const-x@m"], f"BROKEN: counts: --plugins 'const-x@m' {PREFIX_FIX}"),
+        (["--plugins", "é"], f"BROKEN: counts: --plugins 'é' {PREFIX_FIX}"),
     ],
 )
 def test_an_argument_counts_cannot_use_is_a_could_not_run_never_exit_2(
@@ -300,12 +316,54 @@ def test_an_argument_counts_cannot_use_is_a_could_not_run_never_exit_2(
 def test_counts_help(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["counts", *argv]) == 0
     assert capsys.readouterr().out.splitlines() == [
-        f"usage: {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>] [--help]",
+        f"usage: {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>] [--plugins <prefix>] [--help]",
         "  starts the effect report of every enabled plugin that ships one, and prints only its lines of a"
         " known form, which hold a module's name, rule keys and numbers alone",
         "  --since        count only what stands on that day or later",
         "  --transcripts  a folder of session transcripts, for the sessions whose transcript no log names",
+        "  --plugins      take only the plugins whose name starts with this prefix",
     ]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder its mode forbids")
+def test_with_a_prefix_a_plugin_of_another_is_never_started_nor_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top, log, other_log = _repository(tmp_path), tmp_path / "arguments.log", tmp_path / "other.log"
+    folder = tmp_path / "plugins"
+    sample, other, shut = _plugin(folder, "sample"), _plugin(folder, "other"), _plugin(folder, "shut")
+    _report(sample, (GOOD[0] + "\n").encode("utf-8"), 0, log)
+    _report(
+        other,
+        b"EFFECT: zqother: 1 rule(s) over 1 session(s), 0 transcript line(s) unread\nZQ20\n",
+        4,
+        other_log,
+    )
+    _report(shut, b"", 0, other_log)
+    _list(
+        tmp_path,
+        monkeypatch,
+        top,
+        [("const-sample@m", sample), ("zqother-tool@m", other), ("zqshut@m", shut)],
+    )
+    shut_scripts = shut / "scripts"
+    shut_scripts.chmod(0)  # an entry nobody can reach, of another prefix: not even that is said
+    try:
+        assert main(["counts", "--plugins", "const-"]) == 0
+    finally:
+        shut_scripts.chmod(0o755)
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    assert printed.out.splitlines() == [
+        "COUNTS: 1 plugin(s) taken — enabled for this project, shipping an effect report, named with the"
+        " prefix const- — of 3 enabled",
+        GOOD[0],
+        f"withheld: const-sample: 1 line(s) of the kind other{WHY}",
+    ]
+    for word in ("zq", "ZQ"):
+        assert word not in printed.out
+    assert not other_log.exists()
+    assert log.read_text(encoding="utf-8").splitlines() == [""]
 
 
 def test_counts_runs_through_the_entry_as_a_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

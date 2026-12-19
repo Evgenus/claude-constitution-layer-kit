@@ -134,9 +134,14 @@ def k12_text_refused(argument: str) -> str:
 # ---------------------------------------------------------------- the tool counts (K20-K29)
 
 
-def k20_counts_headline(reports: int, enabled: int) -> str:
-    """K20. The headline of ``counts``: how many enabled plugins ship an effect report, of how many."""
-    return f"COUNTS: {reports} enabled plugin(s) ship an effect report, of {enabled} enabled for this project"
+def k20_counts_headline(reports: int, enabled: int, prefix: str) -> str:
+    """K20. The headline of ``counts``: how many plugins it takes, of how many enabled; ``prefix`` is the
+    value of ``--plugins``, empty for none."""
+    named = f", named with the prefix {prefix}" if prefix else ""
+    return (
+        f"COUNTS: {reports} plugin(s) taken — enabled for this project, shipping an effect report{named} — of"
+        f" {enabled} enabled"
+    )
 
 
 def k21_withheld(plugin: str, n: int, kind: Withheld) -> str:
@@ -157,18 +162,20 @@ def k22_report_failed(plugin: str, code: int) -> str:
 
 def k23_no_list(detail: str, fix: str) -> str:
     """K23. ``counts`` could not run: the enabled plugins cannot be read, since the plugin list cannot be
-    read or the system withholds the project's folder; `detail` and `fix` are the shared text's own."""
+    read or the system withholds the project's folder. `detail` is the shared text's own; `fix` is K39
+    where the list cannot be read, and the shared text's own where the folder is withheld."""
     return f"BROKEN: counts: {escaped(detail)} — fix: {fix}"
 
 
 def k24_counts_usage() -> str:
     """K24. What ``counts --help`` prints."""
     return (
-        f"usage: {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>] [--help]\n"
+        f"usage: {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>] [--plugins <prefix>] [--help]\n"
         "  starts the effect report of every enabled plugin that ships one, and prints only its lines of a"
         " known form, which hold a module's name, rule keys and numbers alone\n"
         "  --since        count only what stands on that day or later\n"
-        "  --transcripts  a folder of session transcripts, for the sessions whose transcript no log names"
+        "  --transcripts  a folder of session transcripts, for the sessions whose transcript no log names\n"
+        "  --plugins      take only the plugins whose name starts with this prefix"
     )
 
 
@@ -177,7 +184,7 @@ def k25_counts_refused(argument: str) -> str:
     return (
         f"BROKEN: counts cannot use the argument '{echoed(argument)}': it is no flag of counts, a flag"
         f" without its value, or a flag given twice — fix: run {ENTRY} counts [--since <YYYY-MM-DD>]"
-        f" [--transcripts <dir>], or {ENTRY} counts --help"
+        f" [--transcripts <dir>] [--plugins <prefix>], or {ENTRY} counts --help"
     )
 
 
@@ -216,10 +223,13 @@ def k29_unreachable(plugin: str, reason: str) -> str:
 # ---------------------------------------------------------------- the tool gates (K30-K39)
 
 
-def k30_gates_headline(checks: int, plugins: int) -> str:
-    """K30. The headline of ``gates``: how many checks of how many enabled plugins were run."""
+def k30_gates_headline(checks: int, plugins: int, enabled: int, prefix: str) -> str:
+    """K30. The headline of ``gates``: how many checks of how many plugins taken, of how many enabled;
+    ``prefix`` is the value of ``--plugins``, empty for none."""
+    named = f", named with the prefix {prefix}" if prefix else ""
     return (
-        f"GATES: {checks} check(s) of {plugins} enabled plugin(s), each run with --scan; no finding is shown"
+        f"GATES: {checks} check(s) of {plugins} plugin(s) taken — enabled for this project, shipping an"
+        f" effect report{named} — of {enabled} enabled; each run with --scan, no finding is shown"
     )
 
 
@@ -242,22 +252,26 @@ def k32_timed_out(plugin: str, script: str, seconds: int) -> str:
 def k33_gates_usage() -> str:
     """K33. What ``gates --help`` prints."""
     return (
-        f"usage: {ENTRY} gates [--help]\n"
-        "  starts every check-*.sh of each enabled plugin with --scan in the repository's top folder, and"
-        " prints per check its exit code and the count of its lines by their first word, never a line"
+        f"usage: {ENTRY} gates [--plugins <prefix>] [--help]\n"
+        "  starts every check-*.sh of each enabled plugin that ships an effect report, with --scan in the"
+        " repository's top folder, and prints per check its exit code and the count of its lines by their"
+        " first word, never a line\n"
+        "  --plugins  take only the plugins whose name starts with this prefix"
     )
 
 
 def k34_gates_refused(argument: str) -> str:
-    """K34. An argument the tool ``gates`` does not take."""
+    """K34. An argument ``gates`` cannot use: no flag of it, a flag without its value, or a flag twice."""
     return (
-        f"BROKEN: gates takes no argument '{echoed(argument)}' — fix: run {ENTRY} gates with no argument,"
-        f" or {ENTRY} gates --help"
+        f"BROKEN: gates cannot use the argument '{echoed(argument)}': it is no flag of gates, a flag"
+        f" without its value, or a flag given twice — fix: run {ENTRY} gates [--plugins <prefix>], or"
+        f" {ENTRY} gates --help"
     )
 
 
 def k35_no_list(detail: str, fix: str) -> str:
-    """K35. ``gates`` could not run: the enabled plugins cannot be read, as K23 says for ``counts``."""
+    """K35. ``gates`` could not run: the enabled plugins cannot be read, as K23 says for ``counts``, with
+    the same `detail` and `fix`."""
     return f"BROKEN: gates: {escaped(detail)} — fix: {fix}"
 
 
@@ -266,6 +280,32 @@ def k36_unreadable(plugin: str, reason: str) -> str:
     return (
         f"note: the scripts folder of {plugin_name(plugin)} cannot be read ({echoed(reason)}); its checks"
         " were not run"
+    )
+
+
+def k37_entry_unreachable(plugin: str, reason: str) -> str:
+    """K37. A plugin whose effect report entry the system will not let be reached, for ``gates``; its path is
+    not printed."""
+    return (
+        f"note: the effect report of {plugin_name(plugin)} cannot be reached ({echoed(reason)}); the plugin"
+        " is not taken, and its checks were not run"
+    )
+
+
+def k38_bad_prefix(tool: str, prefix: str) -> str:
+    """K38. A ``--plugins`` value that is no name prefix, for ``counts`` and ``gates`` alike."""
+    return (
+        f"BROKEN: {tool}: --plugins '{echoed(prefix)}' is no name prefix — fix: write the start of the"
+        " plugins' names in ASCII letters, digits, '.', '_' and '-' alone, with no part after '@'"
+    )
+
+
+def k39_list_fix(tool: str) -> str:
+    """K39. The fix of K23 and K35 where the plugin list cannot be read: a person's act outside the
+    session, which repairs nothing itself."""
+    return (
+        f"outside this session, make claude plugin list --json run in this project's folder, then run {ENTRY}"
+        f" {tool} again"
     )
 
 

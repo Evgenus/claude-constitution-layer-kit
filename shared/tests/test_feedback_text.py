@@ -60,6 +60,7 @@ SAMPLES: dict[str, object] = {
     "section": "notes",
     "fix": "install Claude Code with claude on PATH",
     "reason": "Permission denied",
+    "prefix": "const-",
 }
 
 

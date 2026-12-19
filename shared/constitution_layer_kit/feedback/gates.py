@@ -1,15 +1,19 @@
 """The tool ``gates``: every check of each enabled plugin, run today, by its exit code and its counts alone.
 
 It asks Claude Code for the plugins enabled for the project at the repository's top folder, as ``counts``
-does, and starts each ``check-*.sh`` in the scripts folder of each, sorted by name, as
-``sh <script> --scan`` in that top folder, both streams captured, with a clock of 300 seconds, the
-platform's data directory set to a scratch folder made for the run and removed after it. A plugin with no
-scripts folder is passed over. Its headline says how many checks of how many plugins ran (K30). Per check
+does, and takes, as ``counts`` does, only those that ship the effect report's entry, since nothing shows
+that another plugin's scan only reads; with ``--plugins <prefix>``, only those whose name starts with that
+prefix, and a plugin of another prefix is named nowhere in its output. It starts each ``check-*.sh`` in
+the scripts folder of each plugin taken, sorted by name, as ``sh <script> --scan`` in that top folder,
+both streams captured, with a clock of 300 seconds, the platform's data directory set to a scratch folder
+made for the run and removed after it. Its headline says how many checks of how many plugins taken ran,
+of how many enabled (K30); an entry the system will not let be reached is K37. Per check
 it prints the plugin, the script's name, its exit code, and the count of the lines whose first word is
 ``RED``, ``note`` and ``BROKEN``, with or without the colon, and of all other lines that are not empty
 (K31); a check that runs out of time is K32, and a scripts folder the system will not let be read is
-K36. It never prints a line a check printed. ``--help`` or ``-h`` prints the usage (K33); any other
-argument is refused with K34; a plugin list that cannot be read is the could-not-run text K35. It changes
+K36. It never prints a line a check printed. ``--help`` or ``-h`` prints the usage (K33); an argument it
+cannot use is K34, a ``--plugins`` that is no name prefix K38; a plugin list that cannot be read is the
+could-not-run text K35, with the fix K39. It changes
 no tracked file and blocks nothing: an advisory tool, which never exits 2; a started scan may append to
 its module's own log.
 
@@ -28,39 +32,41 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .. import ways
-from ..errors import ConfigurationFailure
 from ..model import EXIT_BROKEN, EXIT_GREEN
 from ..repository import stat_or_none
 from . import plugins, texts
+from .plugins import Refused
 
-HELP = ("--help", "-h")
+TOOL = "gates"
+FLAGS = ("--plugins",)
 SCRIPTS = "scripts"  # a plugin's scripts folder, below its root
 PATTERN = "check-*.sh"
 WORDS = ("RED", "note", "BROKEN")  # the verdict words counted apart; every other line is "other"
 
 
 def main(argv: Sequence[str]) -> int:
-    if argv and argv[0] in HELP and len(argv) == 1:
-        print(texts.k33_gates_usage())
-        return EXIT_GREEN
-    if argv:
-        refused = next((arg for arg in argv if arg not in HELP), argv[0])
-        print(texts.k34_gates_refused(refused), file=sys.stderr)
-        return EXIT_BROKEN
     try:
-        top = plugins.top_folder()
-        listed = plugins.enabled(top)
-    except ConfigurationFailure as failure:
-        print(texts.k35_no_list(failure.broken.headline, failure.broken.fix), file=sys.stderr)
+        values = plugins.parse_flags(argv, FLAGS, texts.k34_gates_refused)
+        if values is None:
+            print(texts.k33_gates_usage())
+            return EXIT_GREEN
+        prefix = values.get("--plugins", "")
+        if "--plugins" in values and not plugins.is_prefix(prefix):
+            raise Refused(texts.k38_bad_prefix(TOOL, prefix))
+        top, taken = plugins.read_plugins(prefix, texts.k39_list_fix(TOOL), texts.k35_no_list)
+    except Refused as refused:
+        print(refused.text, file=sys.stderr)
         return EXIT_BROKEN
     found: list[tuple[plugins.Plugin, Path]] = []
     unreadable: list[tuple[plugins.Plugin, str]] = []
-    for plugin in listed:
+    for plugin in taken.plugins:
         try:
             found.extend((plugin, script) for script in checks(plugin.root / SCRIPTS))
         except OSError as exc:
             unreadable.append((plugin, exc.strerror or type(exc).__name__))
-    print(texts.k30_gates_headline(len(found), len(listed)))
+    print(texts.k30_gates_headline(len(found), len(taken.plugins), taken.enabled, prefix))
+    for plugin, reason in taken.unreached:
+        print(texts.k37_entry_unreachable(plugin.id, reason))
     for plugin, reason in unreadable:
         print(texts.k36_unreadable(plugin.id, reason))
     for plugin, script in found:

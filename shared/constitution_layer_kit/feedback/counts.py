@@ -3,17 +3,20 @@
 It asks Claude Code for the plugins enabled for the project at the repository's top folder, as the shared
 effect entry does, and starts the effect report of each one that ships it, with the flags ``--since`` and
 ``--transcripts`` as the effect report takes them, both streams captured. It never passes ``--reader``.
+With ``--plugins <prefix>`` it takes only the plugins whose name starts with that prefix; a plugin of
+another prefix is named nowhere in its output.
 It prints a line of a report only when the whole line matches one of a closed set of known forms, which
 hold a module's name, rule keys, judge words, way names and numbers alone: the headline of a module's
 report, the count lines of its rules, and the report's closing line when it could not run. A name or a
 key there holds only ASCII letters, digits, ``.``, ``_`` and ``-``. Every other line is withheld, never
 printed: it is counted by its first word, and one line per plugin and kind says how many (K21). The
-headline counts the plugins with a report (K20); a report that exited other than 0 is one line more (K22),
-one that ran out of time another (K28), and one the system will not let be reached a third (K29). A plugin
-list that cannot be read is the could-not-run text K23. ``--help`` or ``-h`` prints the usage (K24); an
-argument it cannot use is K25, a ``--since`` that is no calendar date K26, a ``--transcripts`` that names
-no folder K27. It changes no file and blocks nothing: an advisory tool, which never exits 2; a started
-report may append to its module's own log.
+headline counts the plugins taken (K20); a report that exited other than 0 is one line more (K22), one
+that ran out of time another (K28), and one the system will not let be reached a third (K29). A plugin
+list that cannot be read is the could-not-run text K23, with the fix K39. ``--help`` or ``-h`` prints the
+usage (K24); an argument it cannot use is K25, a ``--since`` that is no calendar date K26, a
+``--transcripts`` that names no folder K27, a ``--plugins`` that is no name prefix K38. It changes no
+file and blocks nothing: an advisory tool, which never exits 2; a started report may append to its
+module's own log.
 
 Exit:   0 counted; 1 could not run.
 Output: the headline and the counted lines on stdout; a could-not-run text on stderr.
@@ -23,7 +26,6 @@ from __future__ import annotations
 
 import datetime
 import re
-import stat
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -31,13 +33,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import effect, identity, messages
-from ..errors import ConfigurationFailure
 from ..model import EXIT_BROKEN, EXIT_GREEN, PREFIX_KEY
-from ..repository import stat_or_none
 from . import plugins, texts
+from .plugins import Refused
 from .texts import Withheld
 
-HELP = ("--help", "-h")
+TOOL = "counts"
+FLAGS = ("--since", "--transcripts", "--plugins")
 
 # What a slot of a known form may hold. A name or a key: ASCII letters, digits, ".", "_" and "-" alone,
 # so that no path, no space, no quote and no letter of another script can stand in it.
@@ -88,38 +90,23 @@ FORMS = _forms()
 class Flags:
     since: str  # "" for none
     transcripts: str  # "" for none
-
-
-class Refused(Exception):
-    """An argument the tool cannot use: its could-not-run text."""
-
-    def __init__(self, text: str) -> None:
-        super().__init__(text)
-        self.text = text
+    prefix: str  # "" for none: every plugin's name
 
 
 def parse(argv: Sequence[str]) -> Flags | None:
     """The flags, or None where help is asked. A flag is written `--flag value` or `--flag=value`."""
-    values: dict[str, str] = {}
-    rest = list(argv)
-    while rest:
-        argument = rest.pop(0)
-        if argument in HELP:
-            return None
-        flag, equals, value = argument.partition("=")
-        if flag not in ("--since", "--transcripts") or flag in values:
-            raise Refused(texts.k25_counts_refused(argument))
-        if not equals:
-            if not rest or rest[0].startswith("-"):
-                raise Refused(texts.k25_counts_refused(argument))
-            value = rest.pop(0)
-        values[flag] = value
+    values = plugins.parse_flags(argv, FLAGS, texts.k25_counts_refused)
+    if values is None:
+        return None
     since, transcripts = values.get("--since", ""), values.get("--transcripts", "")
+    prefix = values.get("--plugins", "")
     if "--since" in values and not is_date(since):
         raise Refused(texts.k26_no_date(since))
     if "--transcripts" in values and not Path(transcripts).is_dir():
         raise Refused(texts.k27_no_folder())
-    return Flags(since, transcripts)
+    if "--plugins" in values and not plugins.is_prefix(prefix):
+        raise Refused(texts.k38_bad_prefix(TOOL, prefix))
+    return Flags(since, transcripts, prefix)
 
 
 def is_date(text: str) -> bool:
@@ -150,38 +137,23 @@ def kind(line: str) -> Withheld:
 def main(argv: Sequence[str]) -> int:
     try:
         flags = parse(argv)
+        if flags is None:
+            print(texts.k24_counts_usage())
+            return EXIT_GREEN
+        _, taken = plugins.read_plugins(flags.prefix, texts.k39_list_fix(TOOL), texts.k23_no_list)
     except Refused as refused:
         print(refused.text, file=sys.stderr)
         return EXIT_BROKEN
-    if flags is None:
-        print(texts.k24_counts_usage())
-        return EXIT_GREEN
-    try:
-        listed = plugins.enabled(plugins.top_folder())
-    except ConfigurationFailure as failure:
-        print(texts.k23_no_list(failure.broken.headline, failure.broken.fix), file=sys.stderr)
-        return EXIT_BROKEN
-    reports: list[tuple[plugins.Plugin, Path]] = []
-    unreached: list[tuple[plugins.Plugin, str]] = []
-    for plugin in listed:
-        entry = plugin.root.joinpath(*effect.ENTRY)
-        try:  # an entry nobody can reach is said, never passed over
-            found = stat_or_none(entry)
-        except OSError as exc:
-            unreached.append((plugin, exc.strerror or type(exc).__name__))
-            continue
-        if found is not None and stat.S_ISREG(found.st_mode):
-            reports.append((plugin, entry))
-    print(texts.k20_counts_headline(len(reports), len(listed)))
-    for plugin, reason in unreached:
+    print(texts.k20_counts_headline(len(taken.plugins), taken.enabled, flags.prefix))
+    for plugin, reason in taken.unreached:
         print(texts.k29_unreachable(plugin.id, reason))
-    for plugin, entry in reports:
-        _report(plugin, entry, flags)
+    for plugin in taken.plugins:
+        _report(plugin, flags)
     return EXIT_GREEN
 
 
-def _report(plugin: plugins.Plugin, entry: Path, flags: Flags) -> None:
-    argv = ["sh", str(entry)]
+def _report(plugin: plugins.Plugin, flags: Flags) -> None:
+    argv = ["sh", str(plugin.root.joinpath(*effect.ENTRY))]
     if flags.since:
         argv += ["--since", flags.since]
     if flags.transcripts:
