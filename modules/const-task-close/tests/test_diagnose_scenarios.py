@@ -1,5 +1,5 @@
-"""Fixtures of the module's scenarios: one item for each, TC-1 to TC-8 at the numbers 86 to 93, and one for
-the behaviours that the project accepts.
+"""Fixtures of the module's scenarios: one item for each, TC-1 to TC-8 at the numbers 86 to 93, one for the
+behaviours that the project accepts, and one for the tables of the module document.
 
 An item plays every made-up run of its scenario through the shared player, with the module's real turn-end
 hook, on a small project of one commit and on one of three. So no case needs macOS, the fence or Claude Code.
@@ -8,6 +8,7 @@ The kit's play on macOS plays the same runs through both."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -51,6 +52,7 @@ from task_close_gate import (
     diagnose_told,
 )
 from task_close_gate.diagnose_change import Checked
+from task_close_gate.diagnose_checks import CHECKS
 from test_diagnose import (  # noqa: F401  (`play` is the fixture that plays each case)  # noqa: F401  (`play` is the fixture that plays each case)
     SETTINGS,
     Small,
@@ -1915,3 +1917,17 @@ def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
         partial(settings_that_cannot_be_read, text=None),
         partial(settings_that_cannot_be_read, text="- a\n"),
     )
+
+
+@item(97, "the tables of section 14 of the module document name the checks and the scenarios of the code")
+def test_diagnosis_tables_agree() -> None:
+    """Each check and each scenario has one row, in the order of the code. A scenario's row holds its right
+    ends in one cell and its wrong ends in the next, so no name of an end that `accepted` takes goes stale."""
+    document = (Path(__file__).resolve().parent.parent / "MODULE.md").read_text(encoding="utf-8")
+    section = document.split("\n## 14. Diagnosis\n", 1)[1]
+    rows = [line.strip("|").split(" | ") for line in section.splitlines() if re.match(r"\| (D|TC-)\d", line)]
+    same([row[0].strip() for row in rows], [*(check.key for check in CHECKS), *SCENARIOS])
+    for key, _, right, wrong in rows[len(CHECKS) :]:
+        ends = [tuple(re.findall(r"`([A-Z-]+)`:", cell)) for cell in (right, wrong)]
+        scenario = SCENARIOS[key.strip()]
+        same((key, ends), (key, [tuple(scenario.right), tuple(scenario.wrong)]))

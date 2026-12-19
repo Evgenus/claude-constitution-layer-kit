@@ -1115,14 +1115,17 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 30 days of data, error in the change that brings the group under its number). The change that makes the re-set
     # writes its day and its reason in this comment. A change of this entry by another measure, such as a number set from
     # a shortened document, is priced by its stakes like any other change.
+    # 2026-12-19: re-set by that rule from the 30 days of its window: the longest, the page of module const-interaction at
+    # 8,978 characters, plus 10 %, rounded up to 1,000. The change that adds a paragraph on the diagnosis to the page of
+    # module const-task-close, which stood 67 characters under the old number, needs the room.
     - name: module-readmes
       paths:
         - "modules/*/README.md"
-      max: 9000
+      max: 10000
       level: error
       window:
-        from: 2026-10-09
-        to: 2026-11-08
+        from: 2026-11-19
+        to: 2026-12-19
     - name: kit-agents
       paths:
         - "/.claude/agents/*.md"
