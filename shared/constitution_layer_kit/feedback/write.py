@@ -10,11 +10,13 @@ heading is kept, are the helper ``sheet``'s.
 The question is asked of the repository that holds the target: git is started in the target's folder, by
 its real path, with none of the variables that name a repository to git, so a path in another repository, a
 nested one or a submodule is judged by that repository. A folder that is in no repository is taken as it
-is. It is a gate, whose refusals are deterministic and teach their fix, and which writes nothing when it
-refuses: a section outside the list (K52), a path that is a symbolic link, one that leads nowhere too
-(K53), a path inside the folder where git keeps a repository's own data, a path that names a file git
-tracks, in any letter case where that repository's ``core.ignorecase`` is set, and a path its repository
-does not ignore (K51), and an existing file that it did not make (K54).
+is. Git's ignore question takes the file's name with ``./`` before it and each ``*``, ``?``, ``[`` and
+backslash escaped by a backslash, so that git reads no pathspec magic and no glob in it. It is a gate,
+whose refusals are deterministic and teach their fix, and which writes nothing when it refuses: a section
+outside the list (K52), a path that is a symbolic link, one that leads nowhere too (K53), a path inside the
+folder where git keeps a repository's own data, a path that names a file git tracks, in any letter case
+where that repository's ``core.ignorecase`` is set, and a path its repository does not ignore (K51), and an
+existing file that it did not make (K54).
 
 The new file is written whole. Where git ignores the name of a temporary file beside the target, made of
 the target's stem, a random part and the target's suffix, or where the folder is in no repository, the
@@ -25,9 +27,10 @@ prints K50.
 
 It could not run, K59, on a call it cannot use (a flag given twice too), on standard input that is closed,
 or on a write the system refuses: a folder that does not exist (it makes no folder), a path that is a
-folder, a folder it may not write. Git that answers neither yes nor no, or that cannot be started, is K67;
-a git that is not on PATH is the shared package's own line. The feedback file is the one file it writes; it
-changes no tracked file, no branch, no setting and no index, and opens no connection.
+folder, a folder it may not write. Git that answers neither yes nor no, or that cannot be started, is K67,
+which names the call with ``-C`` and the target's folder as the path gives it, ``.`` for none; a git that
+is not on PATH is the shared package's own line. The feedback file is the one file it writes; it changes
+no tracked file, no branch, no setting and no index, and opens no connection.
 
 Exit:   0 written; 2 refused; 1 could not run.
 Output: the done line or the usage on stdout; a refusal, or a could-not-run text, on stderr.
@@ -37,11 +40,13 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 import secrets
 import stat
 import subprocess
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from .. import __version__, messages, repository
@@ -56,6 +61,7 @@ GIT_FOLDER = ".git"
 _IGNORED, _NOT_IGNORED = 0, 1  # the exits of `git check-ignore -q`; any other is no answer
 _NAME_TRIES = 16  # temporary names tried before the folder is taken to refuse new names
 _NOFOLLOW: int = getattr(os, "O_NOFOLLOW", 0)  # never through a link put there after the question
+_GLOB = re.compile(r"[*?\[\\]")  # the characters git reads as a glob in a pathspec, escaped by `pathspec`
 
 
 class Refused(Exception):
@@ -69,14 +75,34 @@ def _section(name: str) -> Section:
         raise Refused(texts.k52_unknown_section(name)) from exc
 
 
-def _git(folder: Path, args: list[str]) -> subprocess.CompletedProcess[bytes]:
+@dataclass(frozen=True)
+class Folder:
+    """The target's folder: its real path, where git is started, and its part of the path as the person gave
+    it, ``.`` for none, which a K67 line names, so that a relative path prints no folder above it."""
+
+    real: Path
+    given: str
+
+
+def pathspec(name: str) -> str:
+    """A file name as a pathspec that git reads as that one file of the current folder: ``./`` before it, so
+    that no pathspec magic such as ``:(top)`` is read, and each ``*``, ``?``, ``[`` and backslash escaped by
+    a backslash, so that no glob is."""
+    return "./" + _GLOB.sub(r"\\\g<0>", name)
+
+
+def _git(folder: Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
     """One read of git in `folder`, with none of the variables that name a repository, so that git finds the
     repository that holds `folder` itself; no pager, no prompt, and the rest of the caller's environment."""
     env = {k: v for k, v in os.environ.items() if k not in repository._REPOSITORY_VARIABLES}
     env.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0")
     try:
         return subprocess.run(
-            ["git", "--no-pager", *args], cwd=folder, capture_output=True, stdin=subprocess.DEVNULL, env=env
+            ["git", "--no-pager", *args],
+            cwd=folder.real,
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            env=env,
         )
     except FileNotFoundError as exc:
         if exc.filename != "git":
@@ -86,16 +112,16 @@ def _git(folder: Path, args: list[str]) -> subprocess.CompletedProcess[bytes]:
         raise GitFailed(_shown(folder, args), exc.strerror or type(exc).__name__) from exc
 
 
-def _shown(folder: Path, args: list[str]) -> str:
-    return "git " + repository.by_hand(["-C", str(folder), *args])
+def _shown(folder: Folder, args: list[str]) -> str:
+    return "git " + repository.by_hand(["-C", folder.given, *args])
 
 
-def _failed(folder: Path, args: list[str], done: subprocess.CompletedProcess[bytes]) -> GitFailed:
+def _failed(folder: Folder, args: list[str], done: subprocess.CompletedProcess[bytes]) -> GitFailed:
     return GitFailed(_shown(folder, args), f"exit {done.returncode}: {repository.first_line(done.stderr)}")
 
 
-def _folder(path: str) -> Path:
-    """The real path of the target's folder; the system's own words where it is none."""
+def _folder(path: str) -> Folder:
+    """The target's folder, by its real path and as given; the system's own words where it is none."""
     shown = os.path.dirname(path) or "."
     folder = Path(os.path.realpath(Path(path).parent))
     found = repository.stat_or_none(folder)
@@ -103,10 +129,10 @@ def _folder(path: str) -> Path:
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), shown)
     if not stat.S_ISDIR(found.st_mode):
         raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), shown)
-    return folder
+    return Folder(folder, shown)
 
 
-def _in_work_tree(folder: Path, path: str) -> bool:
+def _in_work_tree(folder: Folder, path: str) -> bool:
     """Whether `folder` is in the work tree of a repository; K51 where it is inside a git folder."""
     args = ["rev-parse", "--is-inside-git-dir", "--is-inside-work-tree"]
     done = _git(folder, args)
@@ -120,7 +146,7 @@ def _in_work_tree(folder: Path, path: str) -> bool:
     return answers[1:2] == ["true"]
 
 
-def _tracked(folder: Path, name: str) -> bool:
+def _tracked(folder: Folder, name: str) -> bool:
     """Whether git tracks `name` in `folder`: in any letter case where the repository ignores case, since
     the system then takes the two names for one file."""
     args = ["config", "--type=bool", "core.ignorecase"]
@@ -136,22 +162,22 @@ def _tracked(folder: Path, name: str) -> bool:
     return any(entry.casefold() == name.casefold() if icase else entry == name for entry in listed)
 
 
-def ignored(folder: Path, name: str) -> bool:
-    """Git's answer whether the repository that holds `folder` ignores `name` there; K67 where git answers
-    neither yes nor no."""
-    args = ["check-ignore", "-q", "--", name]
+def ignored(folder: Folder, name: str) -> bool:
+    """Git's answer whether the repository that holds `folder` ignores `name` there, asked by its `pathspec`;
+    K67 where git answers neither yes nor no."""
+    args = ["check-ignore", "-q", "--", pathspec(name)]
     done = _git(folder, args)
     if done.returncode not in (_IGNORED, _NOT_IGNORED):
         raise _failed(folder, args, done)
     return done.returncode == _IGNORED
 
 
-def _ask_git(path: str) -> Path | None:
-    """The real folder of the target where it is in a repository's work tree, None where it is in none; K51
+def _ask_git(path: str) -> Folder | None:
+    """The folder of the target where it is in a repository's work tree, None where it is in none; K51
     where the path is inside a git folder, tracked, or not ignored."""
     name = Path(path).name
     folder = _folder(path)
-    if name.casefold() == GIT_FOLDER or any(part.casefold() == GIT_FOLDER for part in folder.parts):
+    if name.casefold() == GIT_FOLDER or any(part.casefold() == GIT_FOLDER for part in folder.real.parts):
         raise Refused(texts.k51_seen_by_git(path, Place.GIT_FOLDER))
     if not _in_work_tree(folder, path):
         return None
@@ -188,7 +214,7 @@ def temporary_name(name: str) -> str:
     return f"{target.stem}.{secrets.token_hex(6)}{target.suffix}"
 
 
-def _temporary(path: str, repository_folder: Path | None) -> tuple[int, str] | None:
+def _temporary(path: str, repository_folder: Folder | None) -> tuple[int, str] | None:
     """An open temporary file beside `path` and its path, or None where git does not ignore its name."""
     folder = os.path.dirname(path) or "."
     for _ in range(_NAME_TRIES):
@@ -212,7 +238,7 @@ def _fill(descriptor: int, content: str) -> None:
         os.fsync(handle.fileno())
 
 
-def _write_whole(path: str, content: str, mode: int | None, repository_folder: Path | None) -> None:
+def _write_whole(path: str, content: str, mode: int | None, repository_folder: Folder | None) -> None:
     """The file written in one step where it can be: a temporary file in the same folder, then a rename over
     the old one; in place where git does not ignore the temporary name."""
     made = _temporary(path, repository_folder)

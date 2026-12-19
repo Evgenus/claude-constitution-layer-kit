@@ -2,8 +2,8 @@
 
 Its first line names the distribution and its version (K10); the instruction text follows as it is
 written, to be pasted into a fresh session. ``--help`` or ``-h``, wherever it stands among the arguments,
-prints its usage (K11), as it does for the other five tools. It takes no other argument and refuses any
-with K12, naming the first. It reads nothing but the package's own data, changes nothing and
+prints its usage (K11), as it does for ``tasks``, ``write`` and ``check``. It takes no other argument and
+refuses any with K12, naming the first. It reads nothing but the package's own data, changes nothing and
 blocks nothing: an advisory tool, which never exits 2.
 
 Exit:   0 printed; 1 an argument it does not take.

@@ -30,8 +30,8 @@ ZETA = "const-first check-zeta.sh: exit 2; lines: RED 2, note 1, BROKEN 0, other
 MID = "const-second check-mid.sh: exit 1; lines: RED 0, note 0, BROKEN 3, other 0"
 OTHER = "zqother-x check-z.sh: exit 2; lines: RED 1, note 0, BROKEN 0, other 0"
 UNNAMED = (
-    " other(s) passed over and not named, since the effect report cannot be reached or the name is not"
-    " one of at most 64 ASCII letters, digits, '.', '_' and '-'"
+    " other(s) passed over and not named, since the name is not one of at most 64 ASCII letters, digits,"
+    " '.', '_' and '-', or, with no prefix given, the effect report cannot be reached"
 )
 UNSTARTED = (
     " check(s) not started and not named, since the file name is not check-, then ASCII letters, digits,"
@@ -392,7 +392,7 @@ def test_a_plugin_list_that_cannot_be_read_is_a_could_not_run(
     printed = capsys.readouterr()
     assert printed.out == ""
     assert printed.err == (
-        "BROKEN: gates: the plugin list could not be read: exit 0, no JSON list — fix: outside this session,"
+        "BROKEN: gates: the plugin list could not be read (JSONDecodeError) — fix: outside this session,"
         f" make claude plugin list --json run in this project's folder, then run {ENTRY} gates again\n"
         "BROKEN: the feedback tool gates could not run — nothing was done; the line above says why\n"
     )

@@ -3,11 +3,12 @@
 It reads git only, and changes nothing: no fetch, no checkout, no write to the index, the refs or the
 configuration. Every git call reads. The feedback entry sets ``GIT_OPTIONAL_LOCKS=0`` and
 ``GIT_NO_LAZY_FETCH=1`` for the length of the tool, so that no call, the first one that finds the
-repository's top included, refreshes the index's cached file data or downloads an object a partial clone
-lacks; the tool's own calls after that one also pass ``--no-pager`` and ``--no-optional-locks``, and no call
-has a terminal to start a pager on. Flags: ``--since <YYYY-MM-DD>``, the first day of the period, and
-``--limit <n>``, a whole number from 1 to 100 of one to three digits, 10 when not given; each takes its
-value after a space or after ``=``, and each may be given once. ``--help`` or ``-h`` prints its usage (K44).
+repository's top included, refreshes the index's cached file data or, with git 2.45 or later, downloads an
+object a partial clone lacks; an older git ignores the second setting. The tool's own calls after that one
+also pass ``--no-pager`` and ``--no-optional-locks``, and no call has a terminal to start a pager on.
+Flags: ``--since <YYYY-MM-DD>``, the first day of the period, and ``--limit <n>``, a whole number from 1 to
+100 of one to three digits, 10 when not given; each takes its value after a space or after ``=``, and each
+may be given once. ``--help`` or ``-h`` prints its usage (K44).
 
 The main branch is, in this order: what ``refs/remotes/origin/HEAD`` points at; else a local branch
 ``main``; else ``master``; else the current ``HEAD``. A task is one commit of that branch's first-parent

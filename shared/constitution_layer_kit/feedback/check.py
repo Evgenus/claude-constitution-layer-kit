@@ -16,19 +16,21 @@ A host is searched whole, and so is each of its labels of 4 characters or more b
 dropped whole. A word shorter than 4 characters is dropped, and so is a word of ``STOP``, a top-level name
 whose part before its first dot (leading dots left out) is of ``STOP``, one that starts with ``const-``, and
 a word of ``FIXED``, in any letter case. ``FIXED`` is every word of the fixed parts of the lines ``counts``
-and ``gates`` can print, which the session writes into the file as they are: it is computed once from their
-texts, K20 to K39, called with stand-ins, and from the known forms of the effect report that ``counts`` keeps,
-the stand-ins and slots left out. A word also counts as of ``FIXED`` where it is one with an ``s`` or ``es``
-after it.
+and ``gates`` print on standard output in a run that is not refused, which the session writes into the file
+as they are: it is computed once from their texts K20, K21, K22, K28, K29, K30, K31, K32, K36 and K37, each
+called with stand-ins, its counts 0 and then 1, and from the known forms of the effect report that
+``counts`` keeps, the stand-ins and slots left out. A word also counts as of ``FIXED`` where it is one with
+an ``s`` or ``es`` after it, save a word that ends in ``s`` already.
 
-A hit is such a word, or the word with an ``s`` or ``es`` after it, found in a body of the file as a whole
-word, case ignored: the character before it and the one after it are no letter, no digit, no ``_`` and no
-``-``. Three shapes are hits too, wherever they stand: a link (``http://``, ``https://`` or ``www.`` at the
-start of a word), an address (``name@host.tld``), and a path (a token with a ``/`` between two parts, one
-that starts with a ``~`` and a ``/``, with ``./`` or with ``../``, or one that starts with ``/`` and has more
-after it), a token being a run of non-space characters stripped of the quotes, brackets and stops around it;
-a token that holds a link is not a path too. The lines ``write`` made are not searched: the title, the nine
-headings, and the version line at its own place, where a version stands in it.
+A hit is such a word, or the word with an ``s`` or ``es`` after it where the word does not end in ``s``
+already, found in a body of the file as a whole word, case ignored: the character before it and the one
+after it are no letter, no digit, no ``_`` and no ``-``. Three shapes are hits too, wherever they stand: a
+link (``http://``, ``https://`` or ``www.`` at the start of a word), an address (``name@host.tld``), and a
+path (a token with a ``/`` between two parts, one that starts with a ``~`` and a ``/``, with ``./`` or with
+``../``, or one that starts with ``/`` and has more after it), a token being a run of non-space characters
+stripped of the quotes, brackets and stops around it; a token that holds a link is not a path too. The lines
+``write`` made are not searched: the title, the nine headings, and the version line at its own place, where
+a version stands in it.
 
 Each hit is one finding with the file's line number, its section, the kind and the word, why and the fix
 (K61), and a closing line counts them (K62); a file with no hit is K60. It is a gate, whose finding is
@@ -94,7 +96,9 @@ _KIT_PREFIX = "const-"
 _PUBLIC_HOSTS = frozenset({"github.com", "gitlab.com"})  # dropped whole, as hosts nearly every project names
 _HOST_LABELS_OUT = frozenset({"www", "git", "gitlab", "github"})
 _PLURALS = ("", "s", "es")
-_FIXED_KEYS = (20, 39)  # the texts of `counts` and `gates`
+# The texts of the lines `counts` and `gates` print on standard output in a run that is not refused: their
+# usage, refusal and could-not-run texts never reach the file.
+_FIXED_KEYS = frozenset({20, 21, 22, 28, 29, 30, 31, 32, 36, 37})
 
 _BOUND_BEFORE = r"(?<![\w-])"  # no letter, digit, `_` or `-` before
 _BOUND_AFTER = r"(?![\w-])"
@@ -118,17 +122,19 @@ def _words_of(text: str) -> set[str]:
 
 
 def _text_calls(function: Callable[..., str]) -> Iterator[str]:
-    """A text of `counts` or `gates` with a stand-in for each slot: no letter for a string or a number,
-    and each member of a closed list in turn, since its words are fixed."""
+    """A text of `counts` or `gates` with a stand-in for each slot: no letter for a string, each number 0
+    and then 1, so that a clause printed only for a count above zero is in too, and each member of a closed
+    list in turn, since its words are fixed."""
     hints = typing.get_type_hints(function)
     names = list(inspect.signature(function).parameters)
     lists = [name for name in names if isinstance(hints[name], type) and issubclass(hints[name], StrEnum)]
     members: list[object] = list(hints[lists[0]]) if lists else [None]
     for member in members:
-        arguments: dict[str, object] = {}
-        for name in names:
-            arguments[name] = member if name in lists[:1] else 0 if hints[name] is int else "0"
-        yield function(**arguments)
+        for count in (0, 1):
+            arguments: dict[str, object] = {}
+            for name in names:
+                arguments[name] = member if name in lists[:1] else count if hints[name] is int else "0"
+            yield function(**arguments)
 
 
 def _form_text(form: re.Pattern[str]) -> str:
@@ -139,11 +145,12 @@ def _form_text(form: re.Pattern[str]) -> str:
 
 
 def _fixed() -> frozenset[str]:
-    """The words of K20 to K39 and of the effect report's known forms, of 4 characters or more."""
+    """The words of the texts of `_FIXED_KEYS` and of the effect report's known forms, of 4 characters or
+    more."""
     words: set[str] = set()
     for name, function in inspect.getmembers(texts, inspect.isfunction):
         key = re.match(r"k([0-9]+)_", name)
-        if key is not None and _FIXED_KEYS[0] <= int(key.group(1)) <= _FIXED_KEYS[1]:
+        if key is not None and int(key.group(1)) in _FIXED_KEYS:
             for text in _text_calls(function):
                 words |= _words_of(text)
     for form in counts.FORMS:
@@ -275,11 +282,17 @@ def _authors(top: Path) -> list[str]:
     return words
 
 
+def plurals(word: str) -> tuple[str, ...]:
+    """The endings a hit of `word` may have: none, an `s` or `es`; none alone for a word that ends in `s`
+    already, so that a name such as `Clas` does not make `class` a hit."""
+    return _PLURALS[:1] if word.casefold().endswith("s") else _PLURALS
+
+
 def fixed(word: str) -> bool:
     """Whether a word is one of the fixed parts of the lines `counts` and `gates` print, or is one with an
-    `s` or `es` after it, which a hit would also match."""
+    ending of its `plurals` after it, which a hit would also match."""
     folded = word.casefold()
-    return any(folded + plural in FIXED for plural in _PLURALS)
+    return any(folded + plural in FIXED for plural in plurals(word))
 
 
 def kept(word: str) -> bool:
@@ -314,18 +327,23 @@ def project_words(top: Path) -> dict[Hit, list[str]]:
 
 
 def _patterns(words: Mapping[Hit, Sequence[str]]) -> list[tuple[Hit, re.Pattern[str]]]:
-    """One pattern per kind: any of its words as a whole word, with an `s` or `es` after it or none, the
-    longest first, case ignored."""
+    """One pattern per kind: any of its words as a whole word, with an `s` or `es` after it or none, or with
+    none alone for a word that ends in `s` (`plurals`), the longest first, case ignored."""
     return [
         (
             kind,
             re.compile(
-                _BOUND_BEFORE + "(?:" + "|".join(map(re.escape, listed)) + ")(?:e?s)?" + _BOUND_AFTER, re.I
+                _BOUND_BEFORE + "(?:" + "|".join(map(_alternative, listed)) + ")" + _BOUND_AFTER, re.I
             ),
         )
         for kind, listed in words.items()
         if listed
     ]
+
+
+def _alternative(word: str) -> str:
+    """One word of a pattern, with the endings of its `plurals`."""
+    return re.escape(word) + ("(?:e?s)?" if len(plurals(word)) > 1 else "")
 
 
 def _token(raw: str) -> str:

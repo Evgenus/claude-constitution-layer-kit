@@ -458,20 +458,45 @@ def test_a_path_inside_a_git_folder_is_refused(
 def test_git_that_answers_neither_yes_nor_no_is_no_refusal(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A name git's ignore question reads as pathspec magic it does not take: git fails, exit 128, and the
-    tool could not run, never says that git does not ignore the path."""
-    target = str(Path("private", ":(glob)feedback.md"))
+    """An index file that is no index: git fails, exit 128, and the tool could not run, never says that git
+    does not track or does not ignore the path. The call names the folder as the path gives it, never its
+    real path."""
+    (repo / ".git" / "index").write_bytes(b"no index here")
+    target = str(Path("private", "feedback.md"))
     assert written(monkeypatch, target, "run", "x") == 1
-    folder = os.path.realpath(repo / "private")
     err = capsys.readouterr().err
-    assert err.startswith(
-        f"BROKEN: write: git -C {folder} check-ignore -q -- ':(glob)feedback.md' failed: exit 128: fatal:"
-    )
+    assert err.startswith("BROKEN: write: git -C private ls-files -- ':(literal"), err
+    assert ")feedback.md' failed: exit 128: fatal:" in err, err  # `icase` too where the volume ignores case
     assert err.endswith(
-        " — fix: run that call in the current folder, repair what its message names, then run write again\n"
-        + K3
+        " — fix: outside this session, a person runs that call in the current folder and repairs what its"
+        " message names; then run write again\n" + K3
     )
     assert not (repo / target).exists()
+
+
+def test_a_name_git_would_read_as_a_pathspec_is_asked_as_that_one_file(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Git's ignore question reads a bare name as a pathspec. `:(top)x.md` in a folder git does not ignore
+    would be answered for the ignored `x.md` at the top; a name with `[`, `?` or `*` would match the tracked
+    `tally.md` beside it and read as not ignored. Each is asked as that one file: the first is refused, the
+    others are written, and so is an ordinary ignored name."""
+    (repo / "notes").mkdir()
+    (repo / "box").mkdir()
+    (repo / "box" / "tally.md").write_text("someone's work\n", encoding="utf-8")
+    (repo / "box" / ".gitignore").write_text("*ally.md\n", encoding="utf-8")
+    with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
+        handle.write("/x.md\n")
+    git(repo, "add", "-f", "box")
+    target = str(Path("notes", ":(top)x.md"))
+    assert written(monkeypatch, target, "run", "x") == 2
+    assert capsys.readouterr().err == f"RED: write: {target}{NOT_IGNORED}"
+    assert not (repo / target).exists()
+    for name in ("[Tt]ally.md", "?ally.md", "*ally.md", "zally.md"):
+        target = str(Path("box", name))
+        assert written(monkeypatch, target, "run", name) == 0, capsys.readouterr().err
+        assert read_sections((repo / target).read_text(encoding="utf-8"))["run"] == name
+    assert (repo / "box" / "tally.md").read_text(encoding="utf-8") == "someone's work\n"
 
 
 # ---------------------------------------------------------------- the temporary file and its name

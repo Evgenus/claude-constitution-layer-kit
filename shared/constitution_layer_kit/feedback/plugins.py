@@ -147,9 +147,10 @@ def take(listed: Sequence[Plugin], prefix: str) -> Taken:
 
 def read_plugins(prefix: str, tool: str, failed: Callable[[str, str], str]) -> tuple[Path, Taken]:
     """The top folder and the plugins taken there. Where the folder or the list cannot be read, `Refused`
-    with the text `failed` makes of a detail and a fix: for the list, the shared text's headline, which
-    names no path, and K39's fix; for the folder, the fixed `texts.TOP_UNREAD` and its K39 fix, since the
-    shared text names the path asked about and can carry git's own words."""
+    with the text `failed` makes of a detail and a fix: for the list, the fixed `texts.k23_list_unread` with
+    the type of the error that stopped the read, and K39's fix, since the shared text's headline holds the
+    error's message, which can name a path; for the folder, the fixed `texts.TOP_UNREAD` and its K39 fix,
+    since the shared text names the path asked about and can carry git's own words."""
     try:
         top = top_folder()
     except ConfigurationFailure as failure:
@@ -157,7 +158,8 @@ def read_plugins(prefix: str, tool: str, failed: Callable[[str, str], str]) -> t
     try:
         listed = enabled(top)
     except ConfigurationFailure as failure:
-        raise Refused(failed(failure.broken.headline, texts.k39_list_fix(tool))) from failure
+        error = type(failure.__cause__ or failure).__name__
+        raise Refused(failed(texts.k23_list_unread(error), texts.k39_list_fix(tool))) from failure
     return top, take(listed, prefix)
 
 

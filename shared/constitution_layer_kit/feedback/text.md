@@ -66,9 +66,11 @@ Run `feedback tasks --since <start of the period>`. It lists the newest finished
 
 For each task, work out three things. Read the transcripts if you may, and use these commands that only read:
 
-- `git diff --stat <id>^ <id>` shows the files a task changed, and it works for a merge too;
+- `git diff --name-only --no-renames <id>^ <id>` names the files a task changed, and it works for a merge too;
 - `git log --oneline <id>^..<id>` shows the commits that a merge brought in;
-- `git show --stat <id>` shows the first commit of the history, which has no parent, so the two commands above fail for it.
+- `git show --name-only --no-renames --format= <id>` names the files of the first commit of the history, which has no parent, so the two commands above fail for it.
+
+Run no git command that shows the content of files, since in a clone made with a filter that would download it.
 
 1. What was asked, in general words.
 2. The outcome: done as asked, done after rework, abandoned, or unclear.

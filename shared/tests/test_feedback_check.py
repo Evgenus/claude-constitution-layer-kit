@@ -212,6 +212,50 @@ def test_a_project_word_of_the_tools_fixed_output_is_no_hit(
     assert {"project", "report", "effect"} <= check.FIXED
 
 
+def test_a_word_of_a_text_that_never_reaches_the_file_is_a_hit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Top-level folders `calendar` and `repository`, words that stand only in texts of `counts` and `gates`
+    the session never writes into the file, a refusal and a could-not-run fix: both are hits in a body."""
+    root = make_repository(tmp_path / "unwritten", ("calendar", "repository"), ())
+    monkeypatch.chdir(root)
+    write_section(monkeypatch, "friction", "the calendar and the repository")
+    assert red_lines(checked(capsys)[1]) == [
+        "RED: line 17, section friction: top-level name 'calendar'",
+        "RED: line 17, section friction: top-level name 'repository'",
+    ]
+
+
+def test_a_word_of_a_clause_printed_only_for_a_count_above_zero_is_no_hit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Top-level folders `passed` and `characters`, words of the clauses K20 and K30 print only where a
+    plugin was passed over or a check not started: the tools' lines with those clauses are no hit."""
+    root = make_repository(tmp_path / "clauses", ("passed", "characters"), ())
+    monkeypatch.chdir(root)
+    write_section(monkeypatch, "counts", tool_line(texts.k20_counts_headline))
+    write_section(monkeypatch, "gates", tool_line(texts.k30_gates_headline))
+    code, out, _ = checked(capsys)
+    assert code == 0, out
+    assert "other(s) passed over" in tool_line(texts.k20_counts_headline)
+    assert "at most 64 characters" in tool_line(texts.k30_gates_headline)
+
+
+def test_a_word_that_ends_in_s_takes_no_plural(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An author named Clas: the name is a hit, and `class` is not, since a word that ends in `s` takes
+    neither an `s` nor an `es` after it."""
+    root = make_repository(tmp_path / "plural", (), ())
+    who = ("-c", "user.name=Clas Ohlson", "-c", "user.email=co@example.invalid")
+    git(root, *who, "commit", "--allow-empty", "-qm", "x")
+    monkeypatch.chdir(root)
+    write_section(monkeypatch, "answers", "the class ran; the classes ran")
+    assert checked(capsys)[0] == 0
+    write_section(monkeypatch, "answers", "Clas said so")
+    assert red_lines(checked(capsys)[1]) == ["RED: line 21, section answers: author 'Clas'"]
+
+
 def test_a_word_in_a_slot_of_the_tools_output_is_a_hit(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -553,8 +597,8 @@ def test_git_that_does_not_answer(
     assert (code, out) == (1, "")
     assert err.startswith("BROKEN: check: git log --all -n 5000 --format=%an%x00%ae%x00")
     assert err.endswith(
-        " failed: fatal: bad object refs/heads/broken — fix: run that call in the current folder, repair what"
-        f" its message names, then run check again\n{K3}"
+        " failed: fatal: bad object refs/heads/broken — fix: outside this session, a person runs that call in"
+        f" the current folder and repairs what its message names; then run check again\n{K3}"
     )
 
 

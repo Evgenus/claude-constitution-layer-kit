@@ -38,6 +38,7 @@ SAMPLES: dict[str, object] = {
     "n": 4,
     "code": 2,
     "detail": "exit 1, no JSON list",
+    "error": "JSONDecodeError",
     "checks": 6,
     "plugins": 5,
     "script": "check-sample.sh",
@@ -122,7 +123,7 @@ def test_text_help_and_refusal(capsys: pytest.CaptureFixture[str]) -> None:
 def test_text_prints_its_usage_wherever_help_stands(
     argv: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # As the other five tools do: a --help among the arguments asks for the usage, and nothing is refused.
+    # As tasks, write and check do: a --help among the arguments asks for the usage, and nothing is refused.
     assert main(["text", *argv]) == 0
     assert capsys.readouterr() == (TEXT_USAGE, "")
 

@@ -160,8 +160,8 @@ def _unnamed(unnamed: int) -> str:
     if not unnamed:
         return ""
     return (
-        f"; {unnamed} other(s) passed over and not named, since the effect report cannot be reached or the"
-        " name is not one of at most 64 ASCII letters, digits, '.', '_' and '-'"
+        f"; {unnamed} other(s) passed over and not named, since the name is not one of at most 64 ASCII"
+        " letters, digits, '.', '_' and '-', or, with no prefix given, the effect report cannot be reached"
     )
 
 
@@ -195,10 +195,16 @@ def k22_report_failed(plugin: str, code: int) -> str:
 
 def k23_no_list(detail: str, fix: str) -> str:
     """K23. ``counts`` could not run: the plugin list cannot be read, the repository's top folder cannot be
-    read, or sh cannot be started. `detail` is the shared text's own for the list, `TOP_UNREAD` for the top
+    read, or sh cannot be started. `detail` is `k23_list_unread` for the list, `TOP_UNREAD` for the top
     folder and `NO_SH` for sh, so that no path and no word of git's stands in it; `fix` is the matching K39,
     a person's act outside the session."""
     return f"BROKEN: counts: {escaped(detail)} — fix: {fix}"
+
+
+def k23_list_unread(error: str) -> str:
+    """K23. The detail of K23 and K35 where the plugin list cannot be read: fixed, with the error's type
+    alone, since the shared text's message can name a path."""
+    return f"the plugin list could not be read ({escaped(error)})"
 
 
 def k24_counts_usage() -> str:
@@ -476,11 +482,11 @@ def k48_git_failed(call: str, detail: str, partial: bool) -> str:
         return (
             f"{failed} {escaped(detail)}; this clone was made with a filter, so it lacks objects that git"
             " would download, and tasks downloads nothing, since it sends nothing and receives nothing — fix:"
-            " run tasks in a clone of the project made without --filter"
+            " outside this session, a person runs tasks in a clone of the project made without --filter"
         )
     return (
-        f"{failed} {escaped(detail)} — fix: run that call in the project's clone, repair what it reports,"
-        " then run tasks again"
+        f"{failed} {escaped(detail)} — fix: outside this session, a person runs that call in the project's"
+        " clone and repairs what it reports; then run tasks again"
     )
 
 
@@ -489,8 +495,8 @@ def k49_no_git() -> str:
     missing, or it is no program the system can start."""
     return (
         "BROKEN: tasks needs a git on PATH that starts, since it reads the history from git alone — fix:"
-        " install git (https://git-scm.com/downloads), or repair the git that PATH finds first, then run"
-        " tasks again"
+        " outside this session, a person installs git (https://git-scm.com/downloads) or repairs the git"
+        " that PATH finds first; then run tasks again"
     )
 
 
@@ -696,8 +702,9 @@ def k67_git_failed(tool: str, command: str, detail: str) -> str:
     started; `command` is the call as a person can run it from the current folder, ``git`` first. The one
     text of the two tools' tens that both print, since the tens of ``write`` are full."""
     return (
-        f"BROKEN: {echoed(tool)}: {escaped(command)} failed: {echoed(detail)} — fix: run that call in the"
-        f" current folder, repair what its message names, then run {echoed(tool)} again"
+        f"BROKEN: {echoed(tool)}: {escaped(command)} failed: {echoed(detail)} — fix: outside this session, a"
+        " person runs that call in the current folder and repairs what its message names; then run"
+        f" {echoed(tool)} again"
     )
 
 

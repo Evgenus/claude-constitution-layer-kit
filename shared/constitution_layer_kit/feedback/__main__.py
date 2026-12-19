@@ -10,8 +10,9 @@ submodule.
 For the length of the tool the entry sets ``GIT_NO_LAZY_FETCH=1`` and ``GIT_OPTIONAL_LOCKS=0`` in the
 process's environment, each unless the caller set it, so that every git call and every child the tool starts
 inherits both, and it removes what it set after. In a partial clone made with a filter a git call that only
-reads downloads the objects it lacks over the network and writes them as packs, and the first variable makes
-git fail instead, as the second keeps a reading call from refreshing the index.
+reads downloads the objects it lacks over the network and writes them as packs, and with git 2.45 or later
+the first variable makes git fail instead, as the second keeps a reading call from refreshing the index. An
+older git ignores the first variable and still downloads.
 
 The tool runs inside one identity scope of the entry's own, ``feedback``, since the shared texts it can meet,
 a missing git among them, name the scope's identity. An exception the tool raises that is no ``SystemExit``

@@ -69,8 +69,8 @@ HEADLINE_2_OF_4 = (
     "COUNTS: 2 plugin(s) taken — enabled for this project, shipping an effect report — of 4 enabled"
 )
 UNNAMED = (
-    " other(s) passed over and not named, since the effect report cannot be reached or the name is not"
-    " one of at most 64 ASCII letters, digits, '.', '_' and '-'"
+    " other(s) passed over and not named, since the name is not one of at most 64 ASCII letters, digits,"
+    " '.', '_' and '-', or, with no prefix given, the effect report cannot be reached"
 )
 TOP_UNREAD = (
     "BROKEN: counts: the repository's top folder cannot be read — fix: outside this session, a person makes"
@@ -486,8 +486,34 @@ def test_a_plugin_list_that_cannot_be_read_is_a_could_not_run(
     printed = capsys.readouterr()
     assert printed.out == ""
     assert printed.err == (
-        f"BROKEN: counts: the plugin list could not be read: exit 1, no JSON list — {LIST_FIX}\n"
+        f"BROKEN: counts: the plugin list could not be read (JSONDecodeError) — {LIST_FIX}\n"
         "BROKEN: the feedback tool counts could not run — nothing was done; the line above says why\n"
+    )
+
+
+@pytest.mark.parametrize("tool", ["counts", "gates"])
+def test_a_plugin_list_error_s_message_is_not_printed(
+    tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The list fails with an error whose message names a path: the detail is the error's type alone."""
+    top = _repository(tmp_path)
+    monkeypatch.chdir(top)
+    marker = os.path.join(os.sep, "zqmarker", "claude")  # short, so that no cut at 80 characters hides it
+
+    def run(argv: Sequence[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        if argv[0] == "claude":  # what the system raises where a folder on the way may not be searched
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), marker)
+        return REAL_RUN(argv, **kwargs)  # type: ignore[call-overload, no-any-return]
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert main([tool]) == 1
+    printed = capsys.readouterr()
+    assert "zqmarker" not in printed.out + printed.err, printed.err
+    assert printed.out == ""
+    assert printed.err == (
+        f"BROKEN: {tool}: the plugin list could not be read (PermissionError) — fix: outside this session,"
+        f" make claude plugin list --json run in this project's folder, then run {ENTRY} {tool} again\n"
+        f"BROKEN: the feedback tool {tool} could not run — nothing was done; the line above says why\n"
     )
 
 

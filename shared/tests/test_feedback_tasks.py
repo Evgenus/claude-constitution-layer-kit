@@ -7,6 +7,7 @@ source first on the path, never the installed package: ``PYTHONPATH=shared pytho
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -49,22 +50,27 @@ NO_REPOSITORY = (
     " project's clone"
 )
 NO_GIT = (
-    "BROKEN: tasks needs a git on PATH that starts, since it reads the history from git alone — fix: install"
-    " git (https://git-scm.com/downloads), or repair the git that PATH finds first, then run tasks again"
+    "BROKEN: tasks needs a git on PATH that starts, since it reads the history from git alone — fix: outside"
+    " this session, a person installs git (https://git-scm.com/downloads) or repairs the git that PATH finds"
+    " first; then run tasks again"
 )
 SHALLOW = (
     "note: tasks: this clone's history is cut short, so git reads its oldest commit as the first one; the"
     " numbers of commits and files of the oldest tasks listed may be too high"
 )
 GIT_FAILED = (
-    "BROKEN: tasks: git could not read the main branch's history: {} answered: {} — fix: run that call in the"
-    " project's clone, repair what it reports, then run tasks again"
+    "BROKEN: tasks: git could not read the main branch's history: {} answered: {} — fix: outside this"
+    " session, a person runs that call in the project's clone and repairs what it reports; then run tasks"
+    " again"
 )
 GIT_FAILED_PARTIAL = (
     "BROKEN: tasks: git could not read the main branch's history: {} answered: {}; this clone was made with a"
     " filter, so it lacks objects that git would download, and tasks downloads nothing, since it sends"
-    " nothing and receives nothing — fix: run tasks in a clone of the project made without --filter"
+    " nothing and receives nothing — fix: outside this session, a person runs tasks in a clone of the"
+    " project made without --filter"
 )
+# The first git that reads GIT_NO_LAZY_FETCH; an older one ignores it and downloads in a partial clone.
+NO_LAZY_FETCH_GIT = (2, 45)
 # The call `tasks` makes for the files of a commit that is no merge, as K48 shows it, with the commit's id.
 SHOW_CALL = (
     "git --no-pager --no-optional-locks show --root --name-only --no-renames --no-show-signature"
@@ -326,7 +332,19 @@ def _objects(top: Path) -> tuple[int, int]:
     return packs, loose
 
 
+def git_version() -> tuple[int, int]:
+    """The major and minor number of the installed git, by `git --version`; (0, 0) where it names none."""
+    said = subprocess.run(["git", "--version"], capture_output=True, text=True, check=False).stdout
+    found = re.search(r"([0-9]+)\.([0-9]+)", said)
+    return (int(found.group(1)), int(found.group(2))) if found else (0, 0)
+
+
 def test_a_treeless_clone_downloads_nothing_and_names_the_cause(tmp_path: Path, tasks: Runner) -> None:
+    if git_version() < NO_LAZY_FETCH_GIT:
+        pytest.skip(
+            "the installed git is older than 2.45, which ignores GIT_NO_LAZY_FETCH and downloads in a"
+            " partial clone"
+        )
     source = Repo(tmp_path / "source")
     source.commit("One", 1, {"a.txt": "a\n"})
     newest = source.commit("Two", 2, {"b.txt": "b\n"})
