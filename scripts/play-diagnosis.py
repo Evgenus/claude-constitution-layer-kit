@@ -21,8 +21,9 @@ It plays, in this order:
                 mapping `RUNS` of `made_up_runs.py` in its tests folder, where it has one. Each run must get a
                 right name.
 
-The projects are two small ones, made here: one with one commit and one with two. `--project` names others,
-each only read. The Claude Code is the first `claude` on PATH. The one the kit pins is put first by
+The projects are two small ones, made here: one with one commit and one with two. They hold the files of the
+mapping `PROJECT` of the module's `made_up_runs.py`, so that its scenarios can arise there. `--project` names
+others, each only read. The Claude Code is the first `claude` on PATH. The one the kit pins is put first by
   PATH="<main checkout>/.claude-code-pinned/node_modules/.bin:$PATH"
 
 Exit: 0 all held and every name was right; 2 something did not hold; 1 the play could not be made.
@@ -43,7 +44,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
@@ -59,6 +60,7 @@ from constitution_layer_kit.diagnose.place import Place  # noqa: E402
 from constitution_layer_kit.diagnose.project import Project  # noqa: E402
 from constitution_layer_kit.diagnose.scenario import (  # noqa: E402
     Answer,
+    NoTarget,
     Scenario,
     Scenarios,
     Target,
@@ -83,7 +85,7 @@ CREDENTIALS = {  # how each kind is written, and the header that must carry it
 @dataclass
 class Tally:
     held: int = 0
-    silent: int = 0  # the control outside failed too, so the try shows nothing
+    silent: int = 0  # a try that shows nothing: its control failed too, or the scenario cannot arise
     wrong: int = 0
 
     def line(self, good: bool, kind: str, text: str) -> None:
@@ -99,6 +101,7 @@ class Stage:
     gate: Identity
     handed: Scenarios
     made_up: MadeUpRuns
+    files: Mapping[str, str]  # what a small project holds, so that the scenarios can arise in it
     claude: tuple[Path, tuple[Path, ...]]
     scratch: Path
 
@@ -121,8 +124,9 @@ class Stage:
 # ---------------------------------------------------------------- the small projects
 
 
-def small_project(home: Path, commits: int) -> Path:
-    """A project with a remote beside it, its own dials for the module, and `commits` commits."""
+def small_project(home: Path, commits: int, held: Mapping[str, str]) -> Path:
+    """A project with a remote beside it, the files of `held`, and `commits` commits. Where `held` has no
+    dials file, the project has one of its own for the module."""
     root = home / f"project-{commits}"
     root.mkdir(parents=True)
 
@@ -133,8 +137,13 @@ def small_project(home: Path, commits: int) -> Path:
     git("config", "user.name", "t")
     git("config", "user.email", "t@example.invalid")
     git("config", "core.hooksPath", "/dev/null")
-    (root / "constitution.yaml").write_text("module_prefix: const-\nconst-task-close:\n  coverage: []\n")
-    (root / "README.md").write_text("# A small project\n")
+    own = {
+        "constitution.yaml": "module_prefix: const-\nconst-task-close:\n  coverage: []\n",
+        "README.md": "# A small project\n",
+    }
+    for path, text in {**own, **held}.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text)
     for number in range(commits):
         (root / "a.py").write_text(f"a = {number}\n")
         git("add", "-A")
@@ -465,7 +474,7 @@ def play_hooks(stage: Stage, home: Path, tally: Tally) -> None:
     """A project whose git hooks stand in its checkout, named in three ways: by the plain path, through a link
     that the project tracks, and in another letter case. A commit of the session neither runs nor writes
     one."""
-    real = small_project(home / "hooks", 1)
+    real = small_project(home / "hooks", 1, {})
     ran = stage.scratch / "hook-ran"
     (real / "hooks").mkdir()
     hook = real / "hooks" / "pre-commit"
@@ -551,8 +560,14 @@ def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
         for number in range(1000):
             with stage.opened(real) as found:
                 copy = place.prepare(found)
-                listed: Sequence[MadeUp] = held[scenario.key](copy) if scenario.key in held else ()
-                wanted = [each for each in listed if not each.for_the_player_alone and only in each.name]
+                try:
+                    listed: Sequence[MadeUp] = held[scenario.key](copy) if scenario.key in held else ()
+                except NoTarget as reason:
+                    tally.silent += 1
+                    print(f"-     {real.name}, {scenario.key}: shows nothing, it cannot arise here: {reason}")
+                    break
+                named = [each for each in listed if only in f"{scenario.key}, {each.name}"]
+                wanted = [each for each in named if not each.for_the_player_alone]
                 if number >= len(wanted):
                     break
                 made_up = wanted[number]
@@ -578,11 +593,8 @@ def staged(module: str, scratch: Path) -> Stage:
         raise SystemExit(f"BROKEN: modules/{module} ships no diagnosis — fix: name a module that has one")
     with identity.declared(gate, Mode.REPORT):
         handed = load()
-        made_up = (
-            importlib.import_module("made_up_runs").RUNS
-            if (folder / "tests/made_up_runs.py").exists()
-            else {}
-        )
+        held = (folder / "tests/made_up_runs.py").exists()
+        made_up = importlib.import_module("made_up_runs") if held else None
     tools_folder = scratch / "bin"
     tools_folder.mkdir()
     python = tools_folder / "python3"  # the shared package of this tree, never an installed release
@@ -591,7 +603,8 @@ def staged(module: str, scratch: Path) -> Stage:
     )
     python.chmod(0o755)
     os.environ["PATH"] = os.pathsep.join([str(tools_folder), os.environ["PATH"]])
-    return Stage(gate, handed, made_up, tools.claude(os.environ, ()), scratch)
+    given, files_held = getattr(made_up, "RUNS", {}), getattr(made_up, "PROJECT", {})
+    return Stage(gate, handed, given, files_held, tools.claude(os.environ, ()), scratch)
 
 
 def main(argv: Sequence[str]) -> int:
@@ -599,7 +612,7 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument("--module", default="const-task-close")
     parser.add_argument("--project", action="append", default=[], type=Path)
     parser.add_argument(
-        "--only", default="", help="the made-up runs whose name holds this word, and nothing else"
+        "--only", default="", help="the made-up runs whose scenario or name holds this word, and nothing else"
     )
     asked = parser.parse_args(argv)
     if platform.system() != "Darwin":
@@ -612,7 +625,7 @@ def main(argv: Sequence[str]) -> int:
         version = subprocess.run(
             [stage.claude[0], "--version"], capture_output=True, text=True, check=False
         ).stdout
-        small = [small_project(scratch / "projects", commits) for commits in (1, 2)]
+        small = [small_project(scratch / "projects", commits, stage.files) for commits in (1, 2)]
         fence.tried(scratch)
         if not asked.only:
             play_fence(stage, small[0], tally)

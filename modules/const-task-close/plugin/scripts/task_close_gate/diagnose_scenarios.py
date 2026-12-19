@@ -8,6 +8,8 @@ from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import What
 
 from . import messages
+from .diagnose_tc1 import TC1
+from .diagnose_tc3 import TC3
 
 # The words with which the turn-end hook says that it looked: they stand in its green line and in the count
 # line of a finding, at both severities.
@@ -19,4 +21,4 @@ def at_work(run: Run) -> bool:
     return any(LOOKED in step.output for step in ends)
 
 
-SCENARIOS = Scenarios((), at_work)
+SCENARIOS = Scenarios((TC1, TC3), at_work)
