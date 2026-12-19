@@ -6,6 +6,7 @@ Every expected line is typed by hand: an expectation built by a text's own funct
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shlex
@@ -23,10 +24,10 @@ SHARED = Path(__file__).resolve().parent.parent  # the folder that holds the pac
 ENTRY = "python3 -m constitution_layer_kit.feedback"
 REAL_RUN = subprocess.run
 
-# The lines of known form a fake report prints, each printed back unchanged.
+# The lines of known form the report of const-sample prints, each printed back unchanged.
 GOOD = (
     "EFFECT: const-sample: 4 rule(s) over 3 session(s) since 2026-12-01, 0 transcript line(s) unread",
-    "EFFECT: const-sample_2.x: 1 rule(s) over 0 session(s), 12 transcript line(s) unread",
+    "EFFECT: const-sample: 1 rule(s) over 0 session(s), 12 transcript line(s) unread",
     "  S1 (pattern): 4 moment(s): 2 applied, 1 bypassed, 1 missed — B1 1, B4 1",
     "  S1.a (pattern): 0 moment(s): 0 applied, 0 bypassed, 0 missed",
     "  S2 (reader): 5 moment(s), not judged — run again with --reader to judge them",
@@ -57,13 +58,31 @@ BAD_OTHER = (
     "  S1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed\rZQ14",
     "  S1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed — ZQ15 1",
     "BROKEN: the report could not run — no rule counted ZQ16",
+    # The headline of another module: a known form, printed by a report that is not that module's.
+    "EFFECT: const-quiet: 1 rule(s) over 0 session(s), 12 transcript line(s) unread",
 )
 NOT_UTF8 = b"\xff\xfe ZQ17 bytes no UTF-8 decoder takes\n"
 ON_STDERR = "ZQ18 a line on standard error"
 MARKERS = [f"ZQ{n:02d}" for n in range(1, 19)]
-HEADLINE_2_OF_3 = (
-    "COUNTS: 2 plugin(s) taken — enabled for this project, shipping an effect report — of 3 enabled"
+QUIET = "EFFECT: const-quiet: 1 rule(s) over 0 session(s), 12 transcript line(s) unread"
+HEADLINE_2_OF_4 = (
+    "COUNTS: 2 plugin(s) taken — enabled for this project, shipping an effect report — of 4 enabled"
 )
+UNNAMED = (
+    " other(s) passed over and not named, since the effect report cannot be reached or the name is not"
+    " one of at most 64 ASCII letters, digits, '.', '_' and '-'"
+)
+TOP_UNREAD = (
+    "BROKEN: counts: the repository's top folder cannot be read — fix: outside this session, a person makes"
+    " git rev-parse --show-toplevel answer in this folder, with each folder from here up to the"
+    " repository's top folder, and each .git entry in them, readable for this user, and git's own setup"
+    f" sound; then run {ENTRY} counts again"
+)
+NO_SH = (
+    "BROKEN: counts: sh, the POSIX shell that starts each plugin's scripts, could not be started — fix:"
+    f" outside this session, a person puts sh on PATH for this user; then run {ENTRY} counts again"
+)
+COULD_NOT = "BROKEN: the feedback tool counts could not run — nothing was done; the line above says why"
 LIST_FIX = (
     "fix: outside this session, make claude plugin list --json run in this project's folder, then run"
     f" {ENTRY} counts again"
@@ -128,19 +147,26 @@ def _list(
 
 
 def _sample(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
-    """Three enabled plugins: one whose report prints every good and bad line and exits 3, one whose report
-    prints one good line, and one with no report. Returns the project and the log of the reports'
-    arguments."""
+    """Four enabled plugins: one whose report prints every good and bad line and exits 3, one whose report
+    prints its own headline, one with no report, and one whose report's entry is a folder, which is never
+    started and never taken. Returns the project and the log of the reports' arguments."""
     top, log = _repository(tmp_path), tmp_path / "arguments.log"
-    sample, quiet, plain = (_plugin(tmp_path / "plugins", n) for n in ("sample", "quiet", "plain"))
+    folder = tmp_path / "plugins"
+    sample, quiet, plain, hollow = (_plugin(folder, n) for n in ("sample", "quiet", "plain", "hollow"))
     said = [*GOOD[:3], BAD_DISAGREE, BAD_BROKEN, *GOOD[3:], BAD_NOTE, *BAD_OTHER]
     _report(sample, ("\n".join(said) + "\n").encode("utf-8") + NOT_UTF8, 3, log)
-    _report(quiet, (GOOD[1] + "\n").encode("utf-8"), 0, log)
+    _report(quiet, (QUIET + "\n").encode("utf-8"), 0, log)
+    (hollow / "scripts" / "effect-report.sh").mkdir(parents=True)
     _list(
         tmp_path,
         monkeypatch,
         top,
-        [("const-sample@m", sample), ("const-quiet@m", quiet), ("const-plain@m", plain)],
+        [
+            ("const-sample@m", sample),
+            ("const-quiet@m", quiet),
+            ("const-plain@m", plain),
+            ("const-hollow@m", hollow),
+        ],
     )
     return top, log
 
@@ -151,29 +177,57 @@ def test_counts_prints_only_lines_of_known_form_and_no_marker(
     _, log = _sample(tmp_path, monkeypatch)
     folder = tmp_path / "transcripts"
     folder.mkdir()
+    started: list[str] = []
+
+    def run(argv: Sequence[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        if argv[0] == "sh":
+            started.append(Path(argv[1]).parent.parent.name)
+        return REAL_RUN(argv, **kwargs)  # type: ignore[call-overload, no-any-return]
+
+    monkeypatch.setattr(subprocess, "run", run)  # the one the runner of the tools starts every script by
     assert main(["counts", "--since", "2026-12-01", f"--transcripts={folder}"]) == 0
     printed = capsys.readouterr()
     assert printed.err == ""
     assert printed.out.splitlines() == [
-        HEADLINE_2_OF_3,
-        GOOD[1],
+        HEADLINE_2_OF_4,
+        QUIET,
         f"withheld: const-quiet: 1 line(s) of the kind other{WHY}",
         *GOOD,
         "  S1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed",  # the part before the carriage return
         f"withheld: const-sample: 1 line(s) of the kind DISAGREE{WHY}",
         f"withheld: const-sample: 2 line(s) of the kind BROKEN{WHY}",
         f"withheld: const-sample: 1 line(s) of the kind note{WHY}",
-        f"withheld: const-sample: 14 line(s) of the kind other{WHY}",
-        "note: the effect report of const-sample exited 3; the lines that say why are among those withheld",
+        f"withheld: const-sample: 15 line(s) of the kind other{WHY}",
+        "note: the effect report of const-sample exited 3; a line that says why, if it printed one, is"
+        " withheld, since no known form holds one",
     ]
     for marker in MARKERS:
         assert marker not in printed.out, marker
+    assert "hollow" not in printed.out
+    assert started == ["quiet", "sample"]  # the plugin whose entry is a folder is never started
     assert log.read_text(encoding="utf-8").splitlines() == [f"--since 2026-12-01 --transcripts {folder}"] * 2
+
+
+def test_a_failed_report_whose_only_line_is_the_closing_line_is_said_true(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top, log = _repository(tmp_path), tmp_path / "arguments.log"
+    alone = _plugin(tmp_path / "plugins", "alone")
+    _report(alone, (GOOD[-1] + "\n").encode("utf-8"), 1, log)
+    (alone / "scripts" / "effect-report.sh").write_text(f"printf '%s\\n' {shlex.quote(GOOD[-1])}\nexit 1\n")
+    _list(tmp_path, monkeypatch, top, [("const-alone@m", alone)])
+    assert main(["counts"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "COUNTS: 1 plugin(s) taken — enabled for this project, shipping an effect report — of 1 enabled",
+        GOOD[-1],
+        "note: the effect report of const-alone exited 1; a line that says why, if it printed one, is"
+        " withheld, since no known form holds one",
+    ]
 
 
 def test_the_known_forms_are_matched_whole_never_by_their_start() -> None:
     for line in GOOD:
-        assert counts.kept(line), line
+        assert counts.kept(line, "const-sample"), line
     for line in (
         BAD_DISAGREE,
         BAD_BROKEN,
@@ -183,7 +237,59 @@ def test_the_known_forms_are_matched_whole_never_by_their_start() -> None:
         " " + GOOD[0],
         GOOD[2] + "\n",
     ):
-        assert not counts.kept(line), line
+        assert not counts.kept(line, "const-sample"), line
+
+
+KEY_64, KEY_65 = "S" + "1" * 63, "S" + "1" * 64
+
+
+@pytest.mark.parametrize(
+    ("line", "module", "kept"),
+    [
+        # the module a headline names is the plugin whose report printed it, and no other
+        ("EFFECT: x_2.y-z: 1 rule(s) over 0 session(s), 0 transcript line(s) unread", "x_2.y-z", True),
+        ("EFFECT: x_2.y-z: 1 rule(s) over 0 session(s), 0 transcript line(s) unread", "x_2.y", False),
+        ("EFFECT: x_2.y: 1 rule(s) over 0 session(s), 0 transcript line(s) unread", "x_2.y-z", False),
+        (
+            "EFFECT: const-quiet: 1 rule(s) over 0 session(s), 0 transcript line(s) unread",
+            "const-sample",
+            False,
+        ),
+        # a rule key of at most 64 characters, a number of at most 9 digits
+        (f"  {KEY_64} (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed", "m", True),
+        (f"  {KEY_65} (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed", "m", False),
+        (f"  {KEY_65} (reader): 5 moment(s), not judged — run again with --reader to judge them", "m", False),
+        ("  S1 (pattern): 999999999 moment(s): 1 applied, 0 bypassed, 0 missed", "m", True),
+        ("  S1 (pattern): 1000000000 moment(s): 1 applied, 0 bypassed, 0 missed", "m", False),
+        ("  S1 (pattern): 1 moment(s): 0 applied, 1 bypassed, 0 missed — B1 999999999", "m", True),
+        ("  S1 (pattern): 1 moment(s): 0 applied, 1 bypassed, 0 missed — B1 1000000000", "m", False),
+        ("EFFECT: m: 1 rule(s) over 0 session(s), 1234567890 transcript line(s) unread", "m", False),
+        ("EFFECT: m: 123456789 rule(s) over 0 session(s), 0 transcript line(s) unread", "m", True),
+    ],
+)
+def test_a_kept_line_names_its_own_module_and_short_keys_and_numbers(
+    line: str, module: str, kept: bool
+) -> None:
+    assert counts.kept(line, module) is kept
+
+
+def test_a_headline_of_another_module_is_withheld(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top, log = _repository(tmp_path), tmp_path / "arguments.log"
+    own = "EFFECT: x_2.y-z: 1 rule(s) over 0 session(s), 0 transcript line(s) unread"
+    other = "EFFECT: zqother: 1 rule(s) over 0 session(s), 0 transcript line(s) unread"
+    named = _plugin(tmp_path / "plugins", "named")
+    _report(named, f"{own}\n{other}\n".encode(), 0, log)
+    _list(tmp_path, monkeypatch, top, [("x_2.y-z@m", named)])
+    assert main(["counts"]) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines() == [
+        "COUNTS: 1 plugin(s) taken — enabled for this project, shipping an effect report — of 1 enabled",
+        own,
+        f"withheld: x_2.y-z: 2 line(s) of the kind other{WHY}",  # the other module's headline and stderr
+    ]
+    assert "zq" not in out
 
 
 def test_a_report_without_flags_is_started_without_them(
@@ -191,7 +297,7 @@ def test_a_report_without_flags_is_started_without_them(
 ) -> None:
     _, log = _sample(tmp_path, monkeypatch)
     assert main(["counts"]) == 0
-    assert capsys.readouterr().out.splitlines()[0] == HEADLINE_2_OF_3
+    assert capsys.readouterr().out.splitlines()[0] == HEADLINE_2_OF_4
     assert log.read_text(encoding="utf-8").splitlines() == ["", ""]
 
 
@@ -202,19 +308,19 @@ def test_a_report_that_runs_out_of_time_is_said_and_its_lines_withheld(
 
     def run(argv: Sequence[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
         if argv[0] == "sh":
-            raise subprocess.TimeoutExpired(argv, 3600.0, output=f"{GOOD[0]}\nZQ19 then cut\n".encode())
+            raise subprocess.TimeoutExpired(argv, 3600.0, output=f"{GOOD[2]}\nZQ19 then cut\n".encode())
         return REAL_RUN(argv, **kwargs)  # type: ignore[call-overload, no-any-return]
 
     monkeypatch.setattr(subprocess, "run", run)  # the one the runner of the tools starts every script by
     assert main(["counts"]) == 0
     out = capsys.readouterr().out
     assert out.splitlines() == [
-        HEADLINE_2_OF_3,
-        GOOD[0],
+        HEADLINE_2_OF_4,
+        GOOD[2],
         f"withheld: const-quiet: 1 line(s) of the kind other{WHY}",
         "note: the effect report of const-quiet gave no answer within 3600 seconds; it was stopped, and the"
         " lines it printed before are counted above",
-        GOOD[0],
+        GOOD[2],
         f"withheld: const-sample: 1 line(s) of the kind other{WHY}",
         "note: the effect report of const-sample gave no answer within 3600 seconds; it was stopped, and the"
         " lines it printed before are counted above",
@@ -223,8 +329,34 @@ def test_a_report_that_runs_out_of_time_is_said_and_its_lines_withheld(
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder its mode forbids")
+@pytest.mark.parametrize(
+    ("argv", "said"),
+    [
+        # with a prefix, an unreached plugin of that prefix is named: the prefix shows it is one asked for
+        (
+            ["--plugins", "const-"],
+            [
+                "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report, named with"
+                " the prefix const- — of 1 enabled",
+                "note: the effect report of const-shut cannot be reached (Permission denied); it was not run",
+            ],
+        ),
+        # without one, nothing shows it is a plugin of the kit: it is counted, never named
+        (
+            [],
+            [
+                "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report — of 1"
+                f" enabled; 1{UNNAMED}",
+            ],
+        ),
+    ],
+)
 def test_a_report_nobody_can_reach_is_said_never_passed_over(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    argv: list[str],
+    said: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     top, log = _repository(tmp_path), tmp_path / "arguments.log"
     shut = _plugin(tmp_path / "plugins", "shut")
@@ -232,14 +364,116 @@ def test_a_report_nobody_can_reach_is_said_never_passed_over(
     _list(tmp_path, monkeypatch, top, [("const-shut@m", shut)])
     (shut / "scripts").chmod(0)
     try:
-        assert main(["counts"]) == 0
+        assert main(["counts", *argv]) == 0
     finally:
         (shut / "scripts").chmod(0o755)
-    assert capsys.readouterr().out.splitlines() == [
-        "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report — of 1 enabled",
-        "note: the effect report of const-shut cannot be reached (Permission denied); it was not run",
-    ]
+    assert capsys.readouterr().out.splitlines() == said
     assert not log.exists()
+
+
+NAME_64 = "const-" + "a" * 58
+BAD_NAMES = (
+    "const-zq\x1b[31m",  # an escape character
+    "const-zq\tb",  # a tab
+    "const-zq\u2028b",  # a line separator
+    "const-zq b",  # a space
+    "const-zq" + "a" * 292,  # 300 characters
+    NAME_64 + "z",  # 65 characters
+)
+
+
+@pytest.mark.parametrize("argv", [[], ["--plugins", "const-"]])
+def test_a_plugin_whose_name_is_not_plain_is_never_started_nor_named(
+    argv: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top, log, bad_log = _repository(tmp_path), tmp_path / "arguments.log", tmp_path / "bad.log"
+    folder = tmp_path / "plugins"
+    longest = _plugin(folder, "longest")
+    _report(longest, b"", 0, log)
+    roots = [(f"{NAME_64}@m", longest)]
+    for n, name in enumerate(BAD_NAMES):
+        root = _plugin(folder, f"bad{n}")
+        _report(root, b"", 0, bad_log)
+        roots.append((f"{name}@m", root))
+    _list(tmp_path, monkeypatch, top, roots)
+    assert main(["counts", *argv]) == 0
+    printed = capsys.readouterr()
+    named = ", named with the prefix const-" if argv else ""
+    assert printed.out.splitlines() == [
+        f"COUNTS: 1 plugin(s) taken — enabled for this project, shipping an effect report{named} — of 7"
+        f" enabled; 6{UNNAMED}",
+        f"withheld: {NAME_64}: 1 line(s) of the kind other{WHY}",
+    ]
+    assert printed.err == ""
+    assert "zq" not in printed.out
+    assert not bad_log.exists()
+    assert log.read_text(encoding="utf-8").splitlines() == [""]
+
+
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="root searches a folder of mode 0, so the case cannot be made for it"
+)
+def test_a_transcripts_folder_behind_a_folder_nobody_may_search_is_no_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    shut = tmp_path / "zqshut"
+    (shut / "inner").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    shut.chmod(0)
+    try:
+        code = main(["counts", "--transcripts", str(shut / "inner")])
+    finally:
+        shut.chmod(0o755)
+    assert code == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.splitlines() == [
+        "BROKEN: counts: the value of --transcripts is no folder — fix: name the folder that holds this"
+        " project's session transcripts, the *.jsonl files",
+        COULD_NOT,
+    ]
+    assert "zq" not in printed.err
+
+
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="root reads a .git of mode 0, so the case cannot be made for it"
+)
+def test_a_top_folder_that_cannot_be_read_names_no_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top = _repository(tmp_path)
+    below = top / "zqhidden"
+    (below / ".git").mkdir(parents=True)
+    (below / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, "exit 1\n")["PATH"])
+    monkeypatch.chdir(below)
+    (below / ".git").chmod(0)
+    try:
+        code = main(["counts"])
+    finally:
+        (below / ".git").chmod(0o755)
+    printed = capsys.readouterr()
+    assert (code, printed.out) == (1, "")
+    assert printed.err.splitlines() == [TOP_UNREAD, COULD_NOT]
+    assert "zqhidden" not in printed.out + printed.err
+    assert str(tmp_path) not in printed.out + printed.err
+
+
+def test_a_missing_sh_is_a_could_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _sample(tmp_path, monkeypatch)
+
+    def run(argv: Sequence[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        if argv[0] == "sh":  # what the system raises where no sh stands on PATH
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), "sh")
+        return REAL_RUN(argv, **kwargs)  # type: ignore[call-overload, no-any-return]
+
+    monkeypatch.setattr(subprocess, "run", run)  # the one the runner of the tools starts every script by
+    assert main(["counts"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.splitlines() == [NO_SH, COULD_NOT]
 
 
 def test_a_plugin_list_that_cannot_be_read_is_a_could_not_run(
@@ -380,8 +614,8 @@ def test_counts_runs_through_the_entry_as_a_module(tmp_path: Path, monkeypatch: 
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines()[:4] == [
-        HEADLINE_2_OF_3,
-        GOOD[1],
+        HEADLINE_2_OF_4,
+        QUIET,
         f"withheld: const-quiet: 1 line(s) of the kind other{WHY}",
         GOOD[0],
     ]

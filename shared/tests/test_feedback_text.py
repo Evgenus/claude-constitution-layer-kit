@@ -62,6 +62,8 @@ SAMPLES: dict[str, object] = {
     "fix": "install Claude Code with claude on PATH",
     "reason": "Permission denied",
     "prefix": "const-",
+    "unnamed": 2,
+    "unstarted": 1,
 }
 
 

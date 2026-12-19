@@ -137,6 +137,8 @@ SAMPLES: dict[str, object] = {
     "other": 7,
     "seconds": 300,
     "prefix": "const-",
+    "unnamed": 2,
+    "unstarted": 1,
 }
 
 

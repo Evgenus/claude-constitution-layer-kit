@@ -4,17 +4,22 @@ It asks Claude Code for the plugins enabled for the project at the repository's 
 effect entry does, and starts the effect report of each one that ships it, with the flags ``--since`` and
 ``--transcripts`` as the effect report takes them, both streams captured. It never passes ``--reader``.
 With ``--plugins <prefix>`` it takes only the plugins whose name starts with that prefix; a plugin of
-another prefix is named nowhere in its output.
+another prefix is named nowhere in its output. A plugin whose name is not plain is passed over and only
+counted, as the shared plugin code says.
 It prints a line of a report only when the whole line matches one of a closed set of known forms, which
 hold a module's name, rule keys, judge words, way names and numbers alone: the headline of a module's
-report, the count lines of its rules, and the report's closing line when it could not run. A name or a
-key there holds only ASCII letters, digits, ``.``, ``_`` and ``-``. Every other line is withheld, never
-printed: it is counted by its first word, and one line per plugin and kind says how many (K21). The
-headline counts the plugins taken (K20); a report that exited other than 0 is one line more (K22), one
-that ran out of time another (K28), and one the system will not let be reached a third (K29). A plugin
-list that cannot be read is the could-not-run text K23, with the fix K39. ``--help`` or ``-h`` prints the
-usage (K24); an argument it cannot use is K25, a ``--since`` that is no calendar date K26, a
-``--transcripts`` that names no folder K27, a ``--plugins`` that is no name prefix K38. It changes no
+report, the count lines of its rules, and the report's closing line when it could not run. A key there
+holds 1 to 64 ASCII letters, digits, ``.``, ``_`` and ``-``, and a number 1 to 9 digits. The module a
+headline names must be the plugin whose report printed it, the part of its id before the "@", as each
+module's report names itself; a headline naming another is withheld. Every other line is withheld, never
+printed: it is counted by its first word, and one line per plugin and kind says how many (K21). Nothing
+is printed until every report has run. The headline counts the plugins taken, and those passed over
+unnamed (K20); a report that exited other than 0 is one line more (K22), one that ran out of time another
+(K28), and one the system will not let be reached a third (K29), said only with a prefix. A plugin list
+that cannot be read, a top folder that cannot be read and an sh that cannot be started are the
+could-not-run text K23, each with its fix K39. ``--help`` or ``-h`` prints the usage (K24); an argument it
+cannot use is K25, a ``--since`` that is no calendar date K26, a ``--transcripts`` that names no folder,
+or one the system will not let be reached, K27, a ``--plugins`` that is no name prefix K38. It changes no
 file and blocks nothing: an advisory tool, which never exits 2; a started report may append to its
 module's own log.
 
@@ -26,6 +31,7 @@ from __future__ import annotations
 
 import datetime
 import re
+import stat
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -34,17 +40,20 @@ from pathlib import Path
 
 from .. import effect, identity, messages
 from ..model import EXIT_BROKEN, EXIT_GREEN, PREFIX_KEY
+from ..repository import stat_or_none
 from . import plugins, texts
-from .plugins import Refused
+from .plugins import NoShell, Refused
 from .texts import Withheld
 
 TOOL = "counts"
 FLAGS = ("--since", "--transcripts", "--plugins")
 
-# What a slot of a known form may hold. A name or a key: ASCII letters, digits, ".", "_" and "-" alone,
-# so that no path, no space, no quote and no letter of another script can stand in it.
-NAME = "[A-Za-z0-9._-]+"
-NUMBER = "[0-9]+"
+# What a slot of a known form may hold. A name or a key: 1 to 64 ASCII letters, digits, ".", "_" and "-"
+# alone, so that no path, no space, no quote and no letter of another script can stand in it; a number: 1
+# to 9 digits. The module's name is a named group, held to the plugin whose report printed the line.
+NAME = "[A-Za-z0-9._-]{1,64}"
+MODULE = f"(?P<module>{NAME})"
+NUMBER = "[0-9]{1,9}"
 DATE = "[0-9]{4}-[0-9]{2}-[0-9]{2}"
 JUDGE = "(?:" + "|".join(judge.value for judge in effect.Judge) + ")"
 WAY = "(?:" + "|".join(way.value for way in effect.Way) + ")"
@@ -63,7 +72,7 @@ def _form(text: str) -> re.Pattern[str]:
     pattern = re.escape(text)
     pattern = pattern.replace(re.escape(f" since {_SINCE}"), f"(?: since {DATE})?")
     pattern = pattern.replace(re.escape(f" — {_WAYS}"), f"(?: — {WAY} {NUMBER}(?:, {WAY} {NUMBER})*)?")
-    for stand_in, slot in ((_MODULE, NAME), (_KEY, NAME), (_JUDGE, JUDGE), *((n, NUMBER) for n in _N)):
+    for stand_in, slot in ((_MODULE, MODULE), (_KEY, NAME), (_JUDGE, JUDGE), *((n, NUMBER) for n in _N)):
         pattern = pattern.replace(re.escape(stand_in), slot)
     return re.compile(pattern)
 
@@ -102,7 +111,7 @@ def parse(argv: Sequence[str]) -> Flags | None:
     prefix = values.get("--plugins", "")
     if "--since" in values and not is_date(since):
         raise Refused(texts.k26_no_date(since))
-    if "--transcripts" in values and not Path(transcripts).is_dir():
+    if "--transcripts" in values and not is_folder(transcripts):
         raise Refused(texts.k27_no_folder())
     if "--plugins" in values and not plugins.is_prefix(prefix):
         raise Refused(texts.k38_bad_prefix(TOOL, prefix))
@@ -120,9 +129,25 @@ def is_date(text: str) -> bool:
     return True
 
 
-def kept(line: str) -> bool:
-    """Whether a report's line may be printed: the whole line matches a known form."""
-    return any(form.fullmatch(line) for form in FORMS)
+def is_folder(text: str) -> bool:
+    """Whether a value of --transcripts names a folder. A path the system will not let be reached, as one
+    behind a folder nobody may search, is no folder: asked of `stat_or_none`, which raises there on every
+    Python, where `Path.is_dir` raises before 3.14 with the path in its words."""
+    try:
+        found = stat_or_none(Path(text))
+    except OSError:
+        return False
+    return found is not None and stat.S_ISDIR(found.st_mode)
+
+
+def kept(line: str, module: str) -> bool:
+    """Whether a line of the report of the module `module` may be printed: the whole line matches a known
+    form, and a module's name in it is `module`."""
+    for form in FORMS:
+        match = form.fullmatch(line)
+        if match is not None and match.groupdict().get("module", module) == module:
+            return True
+    return False
 
 
 def kind(line: str) -> Withheld:
@@ -140,35 +165,41 @@ def main(argv: Sequence[str]) -> int:
         if flags is None:
             print(texts.k24_counts_usage())
             return EXIT_GREEN
-        _, taken = plugins.read_plugins(flags.prefix, texts.k39_list_fix(TOOL), texts.k23_no_list)
+        _, taken = plugins.read_plugins(flags.prefix, TOOL, texts.k23_no_list)
+        said = [texts.k20_counts_headline(len(taken.plugins), taken.enabled, flags.prefix, taken.unnamed)]
+        said.extend(texts.k29_unreachable(plugin.id, reason) for plugin, reason in taken.unreached)
+        for plugin in taken.plugins:
+            said.extend(_report(plugin, flags))
     except Refused as refused:
         print(refused.text, file=sys.stderr)
         return EXIT_BROKEN
-    print(texts.k20_counts_headline(len(taken.plugins), taken.enabled, flags.prefix))
-    for plugin, reason in taken.unreached:
-        print(texts.k29_unreachable(plugin.id, reason))
-    for plugin in taken.plugins:
-        _report(plugin, flags)
+    print("\n".join(said))
     return EXIT_GREEN
 
 
-def _report(plugin: plugins.Plugin, flags: Flags) -> None:
+def _report(plugin: plugins.Plugin, flags: Flags) -> list[str]:
+    """The lines one plugin's report gives: its kept lines, the counts of the withheld ones, and how it
+    ended. A report that cannot be started is the could-not-run K23, raised."""
     argv = ["sh", str(plugin.root.joinpath(*effect.ENTRY))]
     if flags.since:
         argv += ["--since", flags.since]
     if flags.transcripts:
         argv += ["--transcripts", flags.transcripts]
-    captured = plugins.run_captured(argv, effect.REPORT_SECONDS)
+    try:
+        captured = plugins.run_captured(argv, effect.REPORT_SECONDS)
+    except NoShell as exc:
+        raise plugins.no_shell(TOOL, texts.k23_no_list) from exc
+    module = plugins.name(plugin)
+    said: list[str] = []
     withheld: Counter[Withheld] = Counter()
     for line in captured.lines:
-        if kept(line):
-            print(line)
+        if kept(line, module):
+            said.append(line)
         elif line.strip():
             withheld[kind(line)] += 1
-    for each in Withheld:
-        if withheld[each]:
-            print(texts.k21_withheld(plugin.id, withheld[each], each))
+    said.extend(texts.k21_withheld(plugin.id, withheld[each], each) for each in Withheld if withheld[each])
     if captured.code is None:
-        print(texts.k28_report_timed_out(plugin.id, int(effect.REPORT_SECONDS)))
+        said.append(texts.k28_report_timed_out(plugin.id, int(effect.REPORT_SECONDS)))
     elif captured.code != 0:
-        print(texts.k22_report_failed(plugin.id, captured.code))
+        said.append(texts.k22_report_failed(plugin.id, captured.code))
+    return said

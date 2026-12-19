@@ -6,10 +6,14 @@ the shared effect entry's own reader, each once and sorted by id, that ship the 
 plugin that ships none is not taken, since nothing shows that its scripts only read. With ``--plugins
 <prefix>`` only a plugin whose name, its id before the "@", starts with the prefix is taken; this code names
 no prefix of its own. A plugin of another prefix is dropped before anything is asked of it, so that no text
-names it. A run is ``sh <script> <argument> ...``, its standard output and standard error captured together
-as one stream, decoded as UTF-8 with any byte that is no UTF-8 replaced, and cut into lines. A run that
-outlives its clock is stopped and says so by an exit code of None, with the lines it printed before.
-Nothing here prints: each tool decides what it shows.
+names it. A plugin whose name is not plain, at most 64 ASCII letters, digits, ".", "_" and "-", is passed
+over and only counted, so that no text prints a name that could carry a control character, a line break or
+a project's words. A plugin whose entry the system will not let be reached is named only where a prefix was
+given, which shows it is one asked for; without one it too is only counted. A run is ``sh <script>
+<argument> ...``, its standard output and standard error captured together as one stream, decoded as UTF-8
+with any byte that is no UTF-8 replaced, and cut into lines. A run that outlives its clock is stopped and
+says so by an exit code of None, with the lines it printed before; a run that cannot be started, as where no
+sh stands on PATH, raises `NoShell`. Nothing here prints: each tool decides what it shows.
 """
 
 from __future__ import annotations
@@ -25,9 +29,11 @@ from pathlib import Path
 from .. import effect
 from ..errors import ConfigurationFailure
 from ..repository import repo_root, stat_or_none, working_folder
+from . import texts
 
 HELP = ("--help", "-h")
 PREFIX = re.compile(r"[A-Za-z0-9._-]+")  # what a value of --plugins may hold
+NAME = re.compile(r"[A-Za-z0-9._-]{1,64}")  # a plugin's name a text may print
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,8 +45,9 @@ class Plugin:
 @dataclass(frozen=True, slots=True)
 class Taken:
     plugins: tuple[Plugin, ...]  # the plugins taken, sorted by id
-    unreached: tuple[tuple[Plugin, str], ...]  # of the prefix, whose entry the system withholds, and why
+    unreached: tuple[tuple[Plugin, str], ...]  # of the prefix given, entry withheld by the system, and why
     enabled: int  # the plugins enabled for the project, of any prefix
+    unnamed: int  # passed over and never named: a name not plain, or, with no prefix, an entry unreached
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +62,10 @@ class Refused(Exception):
     def __init__(self, text: str) -> None:
         super().__init__(text)
         self.text = text
+
+
+class NoShell(Exception):
+    """A run that could not be started: the system's own error, which a tool never prints."""
 
 
 def parse_flags(
@@ -84,6 +95,16 @@ def is_prefix(text: str) -> bool:
     return PREFIX.fullmatch(text) is not None
 
 
+def is_name(text: str) -> bool:
+    """Whether a plugin's name may be printed: 1 to 64 ASCII letters, digits, ".", "_" and "-" alone."""
+    return NAME.fullmatch(text) is not None
+
+
+def name(plugin: Plugin) -> str:
+    """A plugin's name: the part of its id before the "@"."""
+    return plugin.id.partition("@")[0]
+
+
 def top_folder() -> Path:
     """The repository's top folder of the current folder, or the current folder where it is in none.
     A folder the system will not let be read is a configuration failure, raised."""
@@ -98,43 +119,58 @@ def enabled(top: Path) -> list[Plugin]:
 
 
 def take(listed: Sequence[Plugin], prefix: str) -> Taken:
-    """The plugins of `listed` whose name starts with `prefix` (any, where it is empty) and that ship the
-    effect report's entry as a regular file. An entry the system will not let be reached is said, never
-    passed over."""
+    """The plugins of `listed` whose name starts with `prefix` (any, where it is empty), is plain
+    (`is_name`) and that ship the effect report's entry as a regular file. A plugin whose name is not plain
+    is counted unnamed. An entry the system will not let be reached is said, never passed over: by its
+    plugin's name where a prefix was given, counted unnamed where none was."""
     plugins: list[Plugin] = []
     unreached: list[tuple[Plugin, str]] = []
+    unnamed = 0
     for plugin in listed:
-        if not plugin.id.partition("@")[0].startswith(prefix):
+        if not name(plugin).startswith(prefix):
+            continue
+        if not is_name(name(plugin)):
+            unnamed += 1
             continue
         try:
             found = stat_or_none(plugin.root.joinpath(*effect.ENTRY))
         except OSError as exc:
-            unreached.append((plugin, exc.strerror or type(exc).__name__))
+            if prefix:
+                unreached.append((plugin, exc.strerror or type(exc).__name__))
+            else:
+                unnamed += 1
             continue
         if found is not None and stat.S_ISREG(found.st_mode):
             plugins.append(plugin)
-    return Taken(tuple(plugins), tuple(unreached), len(listed))
+    return Taken(tuple(plugins), tuple(unreached), len(listed), unnamed)
 
 
-def read_plugins(prefix: str, list_fix: str, failed: Callable[[str, str], str]) -> tuple[Path, Taken]:
+def read_plugins(prefix: str, tool: str, failed: Callable[[str, str], str]) -> tuple[Path, Taken]:
     """The top folder and the plugins taken there. Where the folder or the list cannot be read, `Refused`
-    with the text `failed` makes of the shared text's detail and a fix: `list_fix` for the list, the shared
-    text's own for the folder."""
+    with the text `failed` makes of a detail and a fix: for the list, the shared text's headline, which
+    names no path, and K39's fix; for the folder, the fixed `texts.TOP_UNREAD` and its K39 fix, since the
+    shared text names the path asked about and can carry git's own words."""
     try:
         top = top_folder()
     except ConfigurationFailure as failure:
-        raise Refused(failed(failure.broken.headline, failure.broken.fix)) from failure
+        raise Refused(failed(texts.TOP_UNREAD, texts.k39_top_fix(tool))) from failure
     try:
         listed = enabled(top)
     except ConfigurationFailure as failure:
-        raise Refused(failed(failure.broken.headline, list_fix)) from failure
+        raise Refused(failed(failure.broken.headline, texts.k39_list_fix(tool))) from failure
     return top, take(listed, prefix)
+
+
+def no_shell(tool: str, failed: Callable[[str, str], str]) -> Refused:
+    """The could-not-run of a run that could not be started, by the text `failed` makes."""
+    return Refused(failed(texts.NO_SH, texts.k39_sh_fix(tool)))
 
 
 def run_captured(
     argv: Sequence[str], seconds: float, cwd: Path | None = None, env: Mapping[str, str] | None = None
 ) -> Captured:
-    """One run of `argv`, both streams captured, stopped after `seconds`."""
+    """One run of `argv`, both streams captured, stopped after `seconds`. A run the system cannot start
+    raises `NoShell`."""
     try:
         done = subprocess.run(
             list(argv),
@@ -148,6 +184,8 @@ def run_captured(
         )
     except subprocess.TimeoutExpired as exc:
         return Captured(None, _lines(exc.output))
+    except OSError as exc:
+        raise NoShell(type(exc).__name__) from exc
     return Captured(done.returncode, _lines(done.stdout))
 
 

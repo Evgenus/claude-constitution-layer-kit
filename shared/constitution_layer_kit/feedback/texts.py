@@ -134,13 +134,31 @@ def k12_text_refused(argument: str) -> str:
 # ---------------------------------------------------------------- the tool counts (K20-K29)
 
 
-def k20_counts_headline(reports: int, enabled: int, prefix: str) -> str:
+# The detail of K23 and K35 where the repository's top folder cannot be found: fixed, since the shared
+# text's own names the path asked about and can carry git's own words.
+TOP_UNREAD = "the repository's top folder cannot be read"
+# The detail of K23 and K35 where sh cannot be started.
+NO_SH = "sh, the POSIX shell that starts each plugin's scripts, could not be started"
+
+
+def _unnamed(unnamed: int) -> str:
+    """The clause of K20 and K30 that counts the plugins passed over unnamed; empty where there is none."""
+    if not unnamed:
+        return ""
+    return (
+        f"; {unnamed} other(s) passed over and not named, since the effect report cannot be reached or the"
+        " name is not one of at most 64 ASCII letters, digits, '.', '_' and '-'"
+    )
+
+
+def k20_counts_headline(reports: int, enabled: int, prefix: str, unnamed: int) -> str:
     """K20. The headline of ``counts``: how many plugins it takes, of how many enabled; ``prefix`` is the
-    value of ``--plugins``, empty for none."""
+    value of ``--plugins``, empty for none; ``unnamed`` the plugins passed over and never named: an entry
+    that cannot be reached where no prefix was given, or a name that is not plain."""
     named = f", named with the prefix {prefix}" if prefix else ""
     return (
         f"COUNTS: {reports} plugin(s) taken — enabled for this project, shipping an effect report{named} — of"
-        f" {enabled} enabled"
+        f" {enabled} enabled{_unnamed(unnamed)}"
     )
 
 
@@ -153,17 +171,19 @@ def k21_withheld(plugin: str, n: int, kind: Withheld) -> str:
 
 
 def k22_report_failed(plugin: str, code: int) -> str:
-    """K22. A plugin's effect report that exited other than 0."""
+    """K22. A plugin's effect report that exited other than 0. It says no more than holds when the report
+    printed nothing but the closing line of a known form: a line that says why is withheld if there is one."""
     return (
-        f"note: the effect report of {plugin_name(plugin)} exited {code}; the lines that say why are among"
-        " those withheld"
+        f"note: the effect report of {plugin_name(plugin)} exited {code}; a line that says why, if it printed"
+        " one, is withheld, since no known form holds one"
     )
 
 
 def k23_no_list(detail: str, fix: str) -> str:
-    """K23. ``counts`` could not run: the enabled plugins cannot be read, since the plugin list cannot be
-    read or the system withholds the project's folder. `detail` is the shared text's own; `fix` is K39
-    where the list cannot be read, and the shared text's own where the folder is withheld."""
+    """K23. ``counts`` could not run: the plugin list cannot be read, the repository's top folder cannot be
+    read, or sh cannot be started. `detail` is the shared text's own for the list, `TOP_UNREAD` for the top
+    folder and `NO_SH` for sh, so that no path and no word of git's stands in it; `fix` is the matching K39,
+    a person's act outside the session."""
     return f"BROKEN: counts: {escaped(detail)} — fix: {fix}"
 
 
@@ -213,7 +233,9 @@ def k28_report_timed_out(plugin: str, seconds: int) -> str:
 
 
 def k29_unreachable(plugin: str, reason: str) -> str:
-    """K29. A plugin whose effect report the system will not let be reached; its path is not printed."""
+    """K29. A plugin whose effect report the system will not let be reached; its path is not printed. It is
+    said only where ``--plugins`` was given and the name starts with it: without a prefix nothing shows that
+    the plugin is one of the kit, and K20 counts it unnamed."""
     return (
         f"note: the effect report of {plugin_name(plugin)} cannot be reached ({echoed(reason)}); it was not"
         " run"
@@ -223,18 +245,30 @@ def k29_unreachable(plugin: str, reason: str) -> str:
 # ---------------------------------------------------------------- the tool gates (K30-K39)
 
 
-def k30_gates_headline(checks: int, plugins: int, enabled: int, prefix: str) -> str:
+def k30_gates_headline(
+    checks: int, plugins: int, enabled: int, prefix: str, unnamed: int, unstarted: int
+) -> str:
     """K30. The headline of ``gates``: how many checks of how many plugins taken, of how many enabled;
-    ``prefix`` is the value of ``--plugins``, empty for none."""
+    ``prefix`` is the value of ``--plugins``, empty for none; ``unnamed`` the plugins passed over and never
+    named, as K20 says; ``unstarted`` the checks of the plugins taken that are not started and never named,
+    since their file name is not plain."""
     named = f", named with the prefix {prefix}" if prefix else ""
+    passed = (
+        f"; {unstarted} check(s) not started and not named, since the file name is not check-, then ASCII"
+        " letters, digits, '.', '_' and '-', then .sh, at most 64 characters in all"
+        if unstarted
+        else ""
+    )
     return (
         f"GATES: {checks} check(s) of {plugins} plugin(s) taken — enabled for this project, shipping an"
         f" effect report{named} — of {enabled} enabled; each run with --scan, no finding is shown"
+        f"{_unnamed(unnamed)}{passed}"
     )
 
 
 def k31_check(plugin: str, script: str, code: int, red: int, note: int, broken: int, other: int) -> str:
-    """K31. One check's run: its exit code and the count of its lines by their first word."""
+    """K31. One check's run: its exit code and the count of its lines by their first word. The plugin's
+    name and the script's file name reach it only when they are plain, as ``gates`` holds."""
     return (
         f"{plugin_name(plugin)} {escaped(script)}: exit {code}; lines: RED {red}, note {note},"
         f" BROKEN {broken}, other {other}"
@@ -270,8 +304,7 @@ def k34_gates_refused(argument: str) -> str:
 
 
 def k35_no_list(detail: str, fix: str) -> str:
-    """K35. ``gates`` could not run: the enabled plugins cannot be read, as K23 says for ``counts``, with
-    the same `detail` and `fix`."""
+    """K35. ``gates`` could not run, as K23 says for ``counts``, with the same `detail` and `fix`."""
     return f"BROKEN: gates: {escaped(detail)} — fix: {fix}"
 
 
@@ -285,7 +318,7 @@ def k36_unreadable(plugin: str, reason: str) -> str:
 
 def k37_entry_unreachable(plugin: str, reason: str) -> str:
     """K37. A plugin whose effect report entry the system will not let be reached, for ``gates``; its path is
-    not printed."""
+    not printed. It is said only as K29 is: with a prefix the name starts with."""
     return (
         f"note: the effect report of {plugin_name(plugin)} cannot be reached ({echoed(reason)}); the plugin"
         " is not taken, and its checks were not run"
@@ -307,6 +340,21 @@ def k39_list_fix(tool: str) -> str:
         f"outside this session, make claude plugin list --json run in this project's folder, then run {ENTRY}"
         f" {tool} again"
     )
+
+
+def k39_top_fix(tool: str) -> str:
+    """K39. The fix of K23 and K35 where the repository's top folder cannot be read: a person's act outside
+    the session, which names no path."""
+    return (
+        "outside this session, a person makes git rev-parse --show-toplevel answer in this folder, with each"
+        " folder from here up to the repository's top folder, and each .git entry in them, readable for this"
+        f" user, and git's own setup sound; then run {ENTRY} {tool} again"
+    )
+
+
+def k39_sh_fix(tool: str) -> str:
+    """K39. The fix of K23 and K35 where sh cannot be started: a person's act outside the session."""
+    return f"outside this session, a person puts sh on PATH for this user; then run {ENTRY} {tool} again"
 
 
 # ---------------------------------------------------------------- the tool tasks (K40-K49)

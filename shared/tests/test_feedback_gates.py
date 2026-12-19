@@ -6,6 +6,7 @@ Every expected line is typed by hand: an expectation built by a text's own funct
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shlex
@@ -28,6 +29,25 @@ ALPHA = "const-first check-alpha.sh: exit 0; lines: RED 0, note 0, BROKEN 0, oth
 ZETA = "const-first check-zeta.sh: exit 2; lines: RED 2, note 1, BROKEN 0, other 3"
 MID = "const-second check-mid.sh: exit 1; lines: RED 0, note 0, BROKEN 3, other 0"
 OTHER = "zqother-x check-z.sh: exit 2; lines: RED 1, note 0, BROKEN 0, other 0"
+UNNAMED = (
+    " other(s) passed over and not named, since the effect report cannot be reached or the name is not"
+    " one of at most 64 ASCII letters, digits, '.', '_' and '-'"
+)
+UNSTARTED = (
+    " check(s) not started and not named, since the file name is not check-, then ASCII letters, digits,"
+    " '.', '_' and '-', then .sh, at most 64 characters in all"
+)
+TOP_UNREAD = (
+    "BROKEN: gates: the repository's top folder cannot be read — fix: outside this session, a person makes"
+    " git rev-parse --show-toplevel answer in this folder, with each folder from here up to the"
+    " repository's top folder, and each .git entry in them, readable for this user, and git's own setup"
+    f" sound; then run {ENTRY} gates again"
+)
+NO_SH = (
+    "BROKEN: gates: sh, the POSIX shell that starts each plugin's scripts, could not be started — fix:"
+    f" outside this session, a person puts sh on PATH for this user; then run {ENTRY} gates again"
+)
+COULD_NOT = "BROKEN: the feedback tool gates could not run — nothing was done; the line above says why"
 
 
 def fake_claude(folder: Path, body: str) -> dict[str, str]:
@@ -61,9 +81,10 @@ def _entry(root: Path) -> None:
 
 
 def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, Path]:
-    """A project with five enabled plugins: one with two checks and files that are no check, one with one
-    check, one with no scripts folder, one with a check and no effect report's entry, and one of another
-    prefix with a check. Returns the project, the checks' log and the plugins' folder."""
+    """A project with six enabled plugins: one with two checks and files that are no check, one with one
+    check, one with no scripts folder, one with a check and no effect report's entry, one with a check and
+    an effect report's entry that is a folder, and one of another prefix with a check. Returns the project,
+    the checks' log and the plugins' folder."""
     top = tmp_path / "project"
     top.mkdir()
     REAL_RUN(["git", "init", "-q", str(top)], check=True)
@@ -71,7 +92,7 @@ def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pat
     (top / "below").mkdir()
     log, folder = tmp_path / "checks.log", tmp_path / "plugins"
     first, second, bare = folder / "first", folder / "second", folder / "bare"
-    noentry, other = folder / "noentry", folder / "other"
+    noentry, hollow, other = folder / "noentry", folder / "hollow", folder / "other"
     bare.mkdir(parents=True)
     zeta = [
         "RED: docs/ZQ01.md: the envelope names no type",
@@ -95,6 +116,8 @@ def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pat
     )
     _entry(second)
     _check(noentry / "scripts", "check-never.sh", ["RED: ZQ12 a scan nobody showed to be read-only"], 2, log)
+    _check(hollow / "scripts", "check-hollow.sh", ["RED: ZQ12 an entry that is a folder"], 2, log)
+    (hollow / "scripts" / "effect-report.sh").mkdir()
     _check(other / "scripts", "check-z.sh", ["RED: ZQ13 another prefix"], 2, log)
     _entry(other)
     roots = [
@@ -102,6 +125,7 @@ def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pat
         ("const-second@m", second),
         ("const-bare@m", bare),
         ("const-noentry@m", noentry),
+        ("const-hollow@m", hollow),
         ("zqother-x@m", other),
     ]
     listed = [{"id": i, "enabled": True, "installPath": str(r), "projectPath": str(top)} for i, r in roots]
@@ -125,7 +149,7 @@ def test_gates_prints_each_check_by_its_counts_and_no_line_of_it(
     printed = capsys.readouterr()
     assert printed.err == ""
     assert printed.out.splitlines() == [
-        f"GATES: 4 check(s) of 3 plugin(s) taken — {TAKEN} — of 5 enabled; {TAIL}",
+        f"GATES: 4 check(s) of 3 plugin(s) taken — {TAKEN} — of 6 enabled; {TAIL}",
         ALPHA,
         ZETA,
         MID,
@@ -133,6 +157,7 @@ def test_gates_prints_each_check_by_its_counts_and_no_line_of_it(
     ]
     for marker in MARKERS:
         assert marker not in printed.out, marker
+    assert "hollow" not in printed.out  # the plugin whose entry is a folder: never taken, its check never run
     runs = [line.split("|") for line in log.read_text(encoding="utf-8").splitlines()]
     assert [(name, argv, where) for name, argv, where, _ in runs] == [
         ("check-alpha.sh", "--scan", str(top)),
@@ -156,7 +181,7 @@ def test_with_a_prefix_a_plugin_of_another_is_never_started_nor_named(
     printed = capsys.readouterr()
     assert printed.err == ""
     assert printed.out.splitlines() == [
-        f"GATES: 3 check(s) of 2 plugin(s) taken — {TAKEN}, named with the prefix const- — of 5 enabled;"
+        f"GATES: 3 check(s) of 2 plugin(s) taken — {TAKEN}, named with the prefix const- — of 6 enabled;"
         f" {TAIL}",
         ALPHA,
         ZETA,
@@ -183,7 +208,7 @@ def test_a_check_that_runs_out_of_time_is_said(
     assert main(["gates"]) == 0
     out = capsys.readouterr().out
     assert out.splitlines() == [
-        f"GATES: 4 check(s) of 3 plugin(s) taken — {TAKEN} — of 5 enabled; {TAIL}",
+        f"GATES: 4 check(s) of 3 plugin(s) taken — {TAKEN} — of 6 enabled; {TAIL}",
         "const-first check-alpha.sh: no answer within 300 seconds; it was stopped, and counts as exit 1",
         "const-first check-zeta.sh: no answer within 300 seconds; it was stopped, and counts as exit 1",
         "const-second check-mid.sh: no answer within 300 seconds; it was stopped, and counts as exit 1",
@@ -195,26 +220,41 @@ def test_a_check_that_runs_out_of_time_is_said(
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder its mode forbids")
 @pytest.mark.parametrize(
-    ("mode", "taken", "said"),
+    ("mode", "argv", "said"),
     [
+        # without a prefix, nothing shows that a plugin whose entry cannot be reached is one of the kit:
+        # it is counted, never named
         (
             0,
-            2,
-            "note: the effect report of const-second cannot be reached (Permission denied); the plugin is not"
-            " taken, and its checks were not run",
+            [],
+            [f"GATES: 3 check(s) of 2 plugin(s) taken — {TAKEN} — of 6 enabled; {TAIL}; 1{UNNAMED}"],
+        ),
+        # with one, the prefix shows it is one asked for
+        (
+            0,
+            ["--plugins", "const-"],
+            [
+                f"GATES: 2 check(s) of 1 plugin(s) taken — {TAKEN}, named with the prefix const- — of 6"
+                f" enabled; {TAIL}",
+                "note: the effect report of const-second cannot be reached (Permission denied); the plugin is"
+                " not taken, and its checks were not run",
+            ],
         ),
         (
             0o111,
-            3,
-            "note: the scripts folder of const-second cannot be read (Permission denied); its checks were not"
-            " run",
+            [],
+            [
+                f"GATES: 3 check(s) of 3 plugin(s) taken — {TAKEN} — of 6 enabled; {TAIL}",
+                "note: the scripts folder of const-second cannot be read (Permission denied); its checks were"
+                " not run",
+            ],
         ),
     ],
 )
 def test_a_scripts_folder_nobody_can_read_is_said_never_passed_over(
     mode: int,
-    taken: int,
-    said: str,
+    argv: list[str],
+    said: list[str],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -223,17 +263,124 @@ def test_a_scripts_folder_nobody_can_read_is_said_never_passed_over(
     shut = folder / "second" / "scripts"
     shut.chmod(mode)
     try:
-        assert main(["gates"]) == 0
+        assert main(["gates", *argv]) == 0
     finally:
         shut.chmod(0o755)
-    assert capsys.readouterr().out.splitlines() == [
-        f"GATES: 3 check(s) of {taken} plugin(s) taken — {TAKEN} — of 5 enabled; {TAIL}",
-        said,
+    other = [] if argv else [OTHER]
+    assert capsys.readouterr().out.splitlines() == [*said, ALPHA, ZETA, *other]
+    assert _names(log) == ["check-alpha.sh", "check-zeta.sh"] + (["check-z.sh"] if other else [])
+
+
+NAME_64 = "const-" + "a" * 58
+BAD_NAMES = (
+    "const-zq\x1b[31m",  # an escape character
+    "const-zq\tb",  # a tab
+    "const-zq\u2028b",  # a line separator
+    "const-zq b",  # a space
+    "const-zq" + "a" * 292,  # 300 characters
+    NAME_64 + "z",  # 65 characters
+)
+
+
+def test_a_plugin_whose_name_is_not_plain_is_never_started_nor_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top = tmp_path / "project"
+    top.mkdir()
+    REAL_RUN(["git", "init", "-q", str(top)], check=True)
+    log, folder = tmp_path / "checks.log", tmp_path / "plugins"
+    roots: list[tuple[str, Path]] = []
+    for n, name in enumerate((NAME_64, *BAD_NAMES)):
+        _check(folder / f"p{n}" / "scripts", f"check-p{n}.sh", ["fine"], 0, log)
+        _entry(folder / f"p{n}")
+        roots.append((f"{name}@m", folder / f"p{n}"))
+    listed = [{"id": i, "enabled": True, "installPath": str(r), "projectPath": str(top)} for i, r in roots]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(top)
+    assert main(["gates"]) == 0
+    printed = capsys.readouterr()
+    assert printed.out.splitlines() == [
+        f"GATES: 1 check(s) of 1 plugin(s) taken — {TAKEN} — of 7 enabled; {TAIL}; 6{UNNAMED}",
+        f"{NAME_64} check-p0.sh: exit 0; lines: RED 0, note 0, BROKEN 0, other 1",
+    ]
+    assert "zq" not in printed.out
+    assert _names(log) == ["check-p0.sh"]
+
+
+CHECK_64 = "check-" + "a" * 55 + ".sh"
+BAD_CHECKS = (
+    "check-zq\x1b[31m.sh",  # an escape character
+    "check-zq\tb.sh",  # a tab
+    "check-zq\u2028b.sh",  # a line separator
+    "check-zq b.sh",  # a space
+    # 200 characters: a file name of 300 is more than the file systems in use take, 255 bytes
+    "check-zq" + "a" * 189 + ".sh",
+    "check-" + "a" * 56 + ".sh",  # 65 characters
+)
+
+
+def test_a_check_whose_file_name_is_not_plain_is_never_started_nor_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, log, folder = _project(tmp_path, monkeypatch)
+    for name in (CHECK_64, *BAD_CHECKS):
+        _check(folder / "second" / "scripts", name, ["fine"], 0, log)
+    assert main(["gates", "--plugins", "const-"]) == 0
+    printed = capsys.readouterr()
+    assert printed.out.splitlines() == [
+        f"GATES: 4 check(s) of 2 plugin(s) taken — {TAKEN}, named with the prefix const- — of 6 enabled;"
+        f" {TAIL}; 6{UNSTARTED}",
         ALPHA,
         ZETA,
-        OTHER,
+        f"const-second {CHECK_64}: exit 0; lines: RED 0, note 0, BROKEN 0, other 1",
+        MID,
     ]
-    assert _names(log) == ["check-alpha.sh", "check-zeta.sh", "check-z.sh"]
+    assert "zq" not in printed.out
+    assert _names(log) == ["check-alpha.sh", "check-zeta.sh", CHECK_64, "check-mid.sh"]
+
+
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="root reads a .git of mode 0, so the case cannot be made for it"
+)
+def test_a_top_folder_that_cannot_be_read_names_no_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top, log, _ = _project(tmp_path, monkeypatch)
+    below = top / "zqhidden"
+    (below / ".git").mkdir(parents=True)
+    (below / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    monkeypatch.chdir(below)
+    (below / ".git").chmod(0)
+    try:
+        code = main(["gates"])
+    finally:
+        (below / ".git").chmod(0o755)
+    printed = capsys.readouterr()
+    assert (code, printed.out) == (1, "")
+    assert printed.err.splitlines() == [TOP_UNREAD, COULD_NOT]
+    assert "zqhidden" not in printed.out + printed.err
+    assert str(tmp_path) not in printed.out + printed.err
+    assert not log.exists()
+
+
+def test_a_missing_sh_is_a_could_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _project(tmp_path, monkeypatch)
+
+    def run(argv: Sequence[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        if argv[0] == "sh":  # what the system raises where no sh stands on PATH
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), "sh")
+        return REAL_RUN(argv, **kwargs)  # type: ignore[call-overload, no-any-return]
+
+    monkeypatch.setattr(subprocess, "run", run)  # the one the runner of the tools starts every script by
+    assert main(["gates"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.splitlines() == [NO_SH, COULD_NOT]
 
 
 def test_a_plugin_list_that_cannot_be_read_is_a_could_not_run(
