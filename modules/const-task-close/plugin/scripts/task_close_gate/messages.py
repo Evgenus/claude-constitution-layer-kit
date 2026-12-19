@@ -11,9 +11,11 @@ holding any other document: no text here cites one.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import json
+from collections.abc import Callable, Mapping, Sequence
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.messages import echoed, escaped
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
@@ -21,6 +23,7 @@ from .model import (
     DEFAULT_KEY,
     DEFAULT_REMOTE,
     DEFAULT_TRUNK,
+    SCAN,
     SHOWN_LINES,
     SHOWN_PATHS,
     Declaration,
@@ -330,3 +333,552 @@ def c12_tree(root: str, detail: str) -> Broken:
         f"git could not read the working tree in {escaped(root)}: {escaped(detail)}",
         "repair what git names in the message, then check by hand: git -C <that directory> status",
     )
+
+
+# ---------------------------------------------------------------- the checks of the setup (D0 to D15)
+# What a check saw, under the check's key; D0 is what several checks say. Not red and never a verdict: the
+# kind, the setting, the lines that show it, what it means in the project, and one fix or none.
+
+SHOWN_ITEMS = 5  # how many paths, patterns or rules such a text lists
+
+
+def _items(items: Sequence[str], limit: int = SHOWN_ITEMS, show: Callable[[str], str] = escaped) -> str:
+    """The first few of a list, each in backticks and shown by `show`, then how many more there are."""
+    more = f" and {len(items) - limit} more" if len(items) > limit else ""
+    return ", ".join(f"`{show(item)}`" for item in items[:limit]) + more
+
+
+def _many(number: int, word: str) -> str:
+    return f"{number} {word}" + ("" if number == 1 else "s")
+
+
+def d0_no_dials() -> str:
+    return f"there is no `{_file()}`, so the module does nothing"
+
+
+def d0_refused() -> str:
+    return "the module refuses its settings; D1 gives its line"
+
+
+def d0_empty_map() -> str:
+    return "`coverage` is empty"
+
+
+def d0_hooks_off(name: str) -> str:
+    return f"`disableAllHooks` stands in {name}, so no hook runs here"
+
+
+def d0_not_json(name: str, error: str) -> str:
+    return f"{escaped(name)} cannot be read: {escaped(error)}"
+
+
+def d0_no_object(name: str) -> str:
+    return f"{escaped(name)} holds no JSON object"
+
+
+def d0_other_form(name: str, key: str) -> str:
+    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
+
+
+def d0_managed() -> str:
+    return "Managed settings stand on this machine. They are not read, and they can change D10 to D15."
+
+
+def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
+    """The module's own lines, word for word."""
+    return Seen(Kind.RELAY, f"{SCAN} --scan", tuple(lines), means, fix)
+
+
+# what the scan's lines mean: the {means} of D1
+
+
+def d1_stops() -> str:
+    return "The scan stops here. No change is checked until this is mended."
+
+
+def d1_owes() -> str:
+    return "The change the scan looks at owes a page, or a reason why not."
+
+
+def d1_wrong_line() -> str:
+    return "The change the scan looks at holds a no-impact line that does not count."
+
+
+def d1_map_off() -> str:
+    return "The check of code against pages is off. No change of code is ever asked for its page."
+
+
+def d1_does_nothing() -> str:
+    return "The module does nothing in this project."
+
+
+def d1_passes() -> str:
+    return "The scan runs, and the change it looks at passes."
+
+
+def d2_no_working_files(patterns: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        "`working_files`",
+        (f"{_items(patterns, show=echoed)}: no tracked file matches",),
+        "The scan has none to list. After a task is closed this is normal.",
+    )
+
+
+def _pattern_of(pattern: str, pair: str) -> str:
+    return f"`{echoed(pattern)}`, in `coverage`, pair `{pair}`"
+
+
+def d2_own_page_alone(pattern: str, pair: str, paths: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _pattern_of(pattern, pair),
+        (f"it reaches {_items(paths)} alone, which `docs` of the same pair names",),
+        "The scan never counts a page as the change that asks for it. This pattern never asks.",
+    )
+
+
+def d2_reaches_nothing(pattern: str, pair: Pair, files: int, fix: str | None) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        _pattern_of(pattern, pair.name),
+        (f"git ls-files lists {_many(files, 'file')}, and the pattern reaches none of them",),
+        f"As the files stand, it never asks for {_items(pair.docs)}.",
+        fix,
+    )
+
+
+def d2_write_it_as(pattern: str) -> str:
+    return f"Write it as `{escaped(pattern)}`."
+
+
+def d2_write_the_case(path: str) -> str:
+    return f"Write it in the case the files have, as in `{escaped(path)}`."
+
+
+def d2_looked_at(patterns: int) -> str:
+    return _many(patterns, "pattern")
+
+
+def d3_no_negation() -> str:
+    return "no pattern of `code` begins with `!`"
+
+
+def d3_same_work(pattern: str, pair: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _pattern_of(pattern, pair),
+        ("another `!` line takes the same files out",),
+        "One of the two is enough.",
+    )
+
+
+def d3_nothing_to_take(pattern: str, pair: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _pattern_of(pattern, pair),
+        ("no file of the pair matches it",),
+        "The line has nothing to take out today.",
+    )
+
+
+def d3_stays_in(stuck: Mapping[str, Sequence[str]], pair: str, fix: str | None) -> Seen:
+    """`stuck`: each `!` pattern with the files it names that are left in the pair."""
+    return Seen(
+        Kind.FINDING,
+        f"{_items(list(stuck), show=echoed)}, in `coverage`, pair `{pair}`",
+        tuple(
+            f"`{echoed(pattern)}`: it names {_many(len(paths), 'file')} left in the pair, {_items(paths, 2)}"
+            for pattern, paths in stuck.items()
+        ),
+        "These files stay in the pair. Git takes nothing out of a folder another line took whole, and the"
+        " last line that fits a file wins.",
+        fix,
+    )
+
+
+def d3_list_that_works(patterns: Sequence[str]) -> str:
+    return f"Write the list as {_items(patterns, len(patterns))}."
+
+
+def d3_looked_at(patterns: int) -> str:
+    return _many(patterns, "such pattern")
+
+
+def d4_never_asks(pair: str, only_pages: bool) -> Seen:
+    reached = (
+        "only pages of the pair itself" if only_pages else "no file, since `!` lines take out all there is"
+    )
+    return Seen(
+        Kind.FINDING,
+        f"the pair `{pair}`, in `coverage`",
+        (f"its `code` reaches {reached}",),
+        "The scan never counts a page as the change that asks for it. So this pair can never ask.",
+    )
+
+
+# why a page of `docs` does not say how the code is now: the {why} of D5
+
+
+def d5_no_markdown() -> str:
+    return "no Markdown page"
+
+
+def d5_no_type() -> str:
+    return "a page whose head gives no `type`"
+
+
+def d5_other_type(kind: str) -> str:
+    return f"a page of `type: {echoed(kind)}`"
+
+
+def d5_inactive() -> str:
+    return "a page of `status: inactive`"
+
+
+def d5_other_page(pair: str, docs: Sequence[str], why: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`docs` of the pair `{pair}`",
+        (f"{_items(docs)}: {why}",),
+        "The pair wants a page that says how the code is now. This one does not say that it is one. Any edit"
+        " of it counts as the update.",
+    )
+
+
+def d6_in_no_pair(left: int, files: int, folders: Sequence[tuple[str, int, int]], more: int) -> Seen:
+    """`folders`: each with how many of its files stand in no pair, and how many it holds; "" is the top
+    folder. `more` folders are left out."""
+    named = ", ".join(
+        f"{f'`{escaped(name)}/`' if name else 'the top folder'} {count} of {held}"
+        for name, count, held in folders
+    )
+    return Seen(
+        Kind.FACT,
+        "`coverage`",
+        (
+            f"{left} of {_many(files, 'tracked file')} stand in no pair: {named}"
+            + (f", and {_many(more, 'more folder')}" if more else ""),
+        ),
+        "A change of these files is never asked for a page.",
+    )
+
+
+def d7_no_remote(remote: str, remotes: Sequence[str], trunk: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`trunk_remote: {echoed(remote)}`",
+        (f"git remote lists {_items(remotes, show=echoed) or 'nothing'}",),
+        f"The scan knows `{echoed(trunk)}` only as your local branch. When that branch is behind, changes"
+        " other people landed count as yours.",
+        f"Write `trunk_remote: {escaped(remotes[0])}`." if len(remotes) == 1 else None,
+    )
+
+
+def d7_no_branch(trunk: str, remote: str, default: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`trunk: {echoed(trunk)}`",
+        (f"git knows neither refs/heads/{echoed(trunk)} nor refs/remotes/{echoed(f'{remote}/{trunk}')}",),
+        "The scan has no branch to compare with and stops. With an empty `coverage` it says nothing.",
+        f"Write `trunk: {escaped(default)}`, the default branch of `{echoed(remote)}`." if default else None,
+    )
+
+
+def d7_other_default(trunk: str, remote: str, default: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`trunk: {echoed(trunk)}`",
+        (f"git symbolic-ref refs/remotes/{echoed(remote)}/HEAD gives `{echoed(default)}`",),
+        f"The default branch of `{echoed(remote)}` is another one. The scan compares with `{echoed(trunk)}`.",
+    )
+
+
+def d7_default_unknown(remote: str, trunk: str) -> str:
+    return (
+        f"git holds no default branch for `{echoed(remote)}`, so nothing shows whether changes still land on"
+        f" `{echoed(trunk)}`"
+    )
+
+
+def d8_no_declarations(key: str, wrong: int, lines: int, where: str, usual: bool) -> Seen:
+    """`usual`: the key is the default, so the lines are wrong and not the setting."""
+    return Seen(
+        Kind.FACT if usual else Kind.FINDING,
+        f"`declaration_key: {key}`",
+        (f"git log: {wrong} of {lines} lines with this key are no declaration, such as the one of {where}",),
+        "The scan reads every such line as a declaration. It turns red, since the line names no pair.",
+        None if usual else f"Write `declaration_key: {DEFAULT_KEY}`.",
+    )
+
+
+def d8_other_key(key: str, used: str, commits: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`declaration_key: {key}`",
+        (
+            f"git log: {_many(len(commits), 'line')} with a pair and a reason under the key `{echoed(used)}`,"
+            f" the last in commit {commits[0]}",
+        ),
+        "The scan does not read these lines. If one was meant as a no-impact line, its page is still asked"
+        " for.",
+        f"Write a no-impact line as `{key}: <pair> — <reason>`.",
+    )
+
+
+def d8_looked_at(lines: int, key: str) -> str:
+    return f"{_many(lines, 'line')} with the key `{key}`"
+
+
+def d9_landed_red(
+    commit: str, subject: str, line: str, older: bool, since: Sequence[str], docs: Sequence[str]
+) -> Seen:
+    """`line` is the module's own red, word for word; `since`, what may have settled it; `older`, the change
+    is not the last one; `docs`, the pages of its pair."""
+    hidden = ["The scan alone looks at the last change, so it no longer shows."] if older else []
+    return Seen(
+        Kind.FACT if since else Kind.FINDING,
+        f"the landed change {commit}, “{echoed(subject)}”",
+        (f"{SCAN} --scan --change {commit}", line),
+        " ".join(["It landed all the same.", *hidden, *since]),
+        f"Read {_items(docs)} against this change, and mend what is no longer true."
+        if docs and not since
+        else None,
+    )
+
+
+# what may have settled a red change: the {since} of D9
+
+
+def d9_in_description() -> str:
+    return "The reason may stand in the pull request's description, which git does not hold."
+
+
+def d9_page_changed(commits: int) -> str:
+    return f"A page of the pair changed in {_many(commits, 'commit')} just before it or later."
+
+
+def d9_reason_given() -> str:
+    return "A later commit says why the page stands."
+
+
+def d9_no_trunk(trunk: str) -> str:
+    return f"git knows no branch `{echoed(trunk)}`, so no landed change can be listed"
+
+
+def d9_map_is_new() -> str:
+    return "the map of today is newer than every landed change"
+
+
+def d9_looked_at(commits: int) -> str:
+    return f"the last {_many(commits, 'landed change')}, as far back as the map of today goes"
+
+
+def _turn_end(warns: bool) -> str:
+    return "shows you a notice" if warns else "asks the session once to commit or stash"
+
+
+def d10_old_files(paths: Sequence[str], warns: bool) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(paths),
+        (f"git status lists {_many(len(paths), 'file')} in no commit, older than the last commit",),
+        f"The end of every turn {_turn_end(warns)}, for files the session did not touch.",
+        "Commit them, or add them to `.gitignore` if no commit should ever hold them.",
+    )
+
+
+def d10_open_work(paths: Sequence[str], warns: bool) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(paths),
+        (f"git status lists {_many(len(paths), 'change')} not yet committed",),
+        f"A session started now begins with them. The end of its first turn {_turn_end(warns)}.",
+    )
+
+
+def d10_under_a_filter(paths: Sequence[str]) -> str:
+    return f"a filter of the project would have to run to compare {_items(paths)}"
+
+
+def d10_looked_at(submodules: bool) -> str:
+    return "the tree" + (", but not inside its submodules" if submodules else "")
+
+
+def d11_hook_breaks(line: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the turn-end hook, {SCAN}",
+        (line,),
+        "The hook stops with this line at the end of every turn. No session hears of files left behind.",
+    )
+
+
+def d11_hook_is_silent(code: int, line: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the turn-end hook, {SCAN}",
+        (f"with one new file in the tree it ended with exit {code}", line or "it printed nothing"),
+        "Files a session leaves behind are not reported.",
+    )
+
+
+def d11_copy_not_clean() -> str:
+    return "a fresh clone of the project is not clean, so a clean end cannot be shown"
+
+
+def d11_probe_taken(name: str) -> str:
+    return f"the project holds a `{name}` of its own"
+
+
+def d11_probe_ignored() -> str:
+    return "the project's ignore rules hide a new file of the top folder"
+
+
+def d12_warns() -> Seen:
+    return Seen(
+        Kind.FACT,
+        "`severity: warn`",
+        (f"{_file()}, under `{_ns()}`",),
+        "At the end of a turn you see a notice about files not committed. The session is not asked to commit"
+        " them.",
+    )
+
+
+def d13_denied(rules: Sequence[str], name: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`permissions.deny` of {name}",
+        (_items(rules, show=echoed),),
+        "The module asks a session to run a command that this rule forbids.",
+    )
+
+
+def d13_asked(rules: Sequence[str], name: str, cannot_ask: bool) -> Seen:
+    return Seen(
+        Kind.FINDING if cannot_ask else Kind.FACT,
+        f"`permissions.ask` of {name}",
+        (_items(rules, show=echoed),),
+        "A command the module asks for waits for your yes each time, whatever `allow` says. A session that"
+        " cannot ask is refused.",
+    )
+
+
+def d13_mode(name: str) -> str:
+    return f"`defaultMode: {name}`"
+
+
+def d13_denies_unasked() -> str:
+    return "`denyInsteadOfPrompting`"
+
+
+def d13_ci(paths: Sequence[str]) -> str:
+    return _items(paths)
+
+
+def d13_no_rule(
+    missing: Sequence[str], taught: int, cannot_ask: Sequence[str], name: str, scan: bool
+) -> Seen:
+    """`missing`: the rules to add, each shown as JSON writes it, so that it can be pasted and is escaped
+    there; `name`: the one file whose rules count, or "" where all do; `scan`: the scan's rule is missing."""
+    rules = ", ".join(f"`{json.dumps(rule)}`" for rule in missing)
+    unasked = f"; sessions that cannot ask: {', '.join(cannot_ask)}" if cannot_ask else ""
+    return Seen(
+        Kind.FINDING if cannot_ask else Kind.FACT,
+        "`permissions.allow`" + (f" of {name}" if name else ""),
+        (f"no rule there fits {len(missing)} of the {taught} commands the module teaches{unasked}",),
+        "A session with you at it may ask first. A session that cannot ask is refused, and leaves its files"
+        " or skips the scan.",
+        f"Add {rules} to the list, if sessions here run with nobody to ask."
+        + (
+            " The last rule holds the plugin folder of this run. Name the one your sessions use, and write it"
+            " anew after an update, since the folder holds the version."
+            if scan
+            else ""
+        ),
+    )
+
+
+def d14_no_ci() -> Seen:
+    return Seen(
+        Kind.FACT,
+        "the project's CI",
+        ("git ls-files shows no CI file of a service this check knows",),
+        "Only a session, or a person, runs the scan before a change lands.",
+    )
+
+
+def d14_no_call(files: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(files),
+        (f"neither these files nor the files they name call `{SCAN}`",),
+        "This check looks no deeper, into a make target or a script of a script. If nothing there calls it, a"
+        " change can land unchecked.",
+    )
+
+
+def d14_short_history(files: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(files),
+        ("this workflow runs the scan and holds no `fetch-depth: 0`",),
+        "GitHub's checkout then brings one commit. The scan cannot find where the change began.",
+        "Give the checkout step of the scan's job `fetch-depth: 0`.",
+    )
+
+
+def d14_no_base(files: Sequence[str], trunk: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(files),
+        ("the scan is called with no `--since` and no `--change`",),
+        f"It then compares with `{echoed(trunk)}`, as the clone of the CI run holds that branch.",
+    )
+
+
+def d14_cannot_stop(files: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(files),
+        ("`|| true` follows the call of the scan",),
+        "A red scan then counts as passed, and the change lands.",
+        "Take `|| true` out, if a red scan should stop a change.",
+    )
+
+
+def d14_github_alone() -> str:
+    return "D14 knows the depth of history on GitHub alone. It does not tell the jobs of one workflow apart."
+
+
+def d15_other_hooks(holders: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        "other hooks at the end of a turn",
+        tuple(holders),
+        "If one of them makes the session go on first, this module's hook lets the second end pass. Files"
+        " left dirty in between are not reported until the next turn.",
+    )
+
+
+def d15_of_settings(name: str) -> str:
+    return f"`hooks.Stop` of {name}"
+
+
+def d15_of_plugin(plugin: str, listed: bool) -> str:
+    unlisted = "" if listed else ", which may not load: its marketplace no longer lists it"
+    return f"the plugin `{echoed(plugin)}`{unlisted}"
+
+
+def d15_unknown(plugins: Sequence[tuple[str, str]]) -> str:
+    """Each plugin with the reason."""
+    why = "; ".join(f"`{echoed(plugin)}`: {reason}" for plugin, reason in plugins)
+    return f"the hooks of some plugins are not known. {why}"
+
+
+def d15_no_folder() -> str:
+    return "no install folder is on record"
+
+
+def d15_declared_elsewhere() -> str:
+    return "A skill or an agent file here declares hooks. D15 does not read them."

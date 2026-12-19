@@ -2253,7 +2253,7 @@ def test_closing_is_the_gates_own() -> None:
             command=[sys.executable, "-S", str(entry)],
             shared=False,
         ),
-        "BROKEN: const-task-close needs the Python package constitution-layer-kit 2.8.0 or a later 2.x"
+        "BROKEN: const-task-close needs the Python package constitution-layer-kit 2.9.0 or a later 2.x"
         " release, and python3 cannot import it — fix: install it for python3 as"
         f" {SCRIPTS.parent / 'INSTALL.md'} says — {CLOSING}",
     )
@@ -2648,7 +2648,10 @@ def red_range_scan() -> Result:
 
 # The module's other entry files, beside the harness's, each with its clause and closing line typed by hand:
 # the shared items about the interpreter's floor and the shared package run each.
-ENTRY_FILES = (EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),)
+ENTRY_FILES = (
+    EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
+)
 
 SUBJECT = Subject(
     harness=H,
