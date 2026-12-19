@@ -241,12 +241,12 @@ def test_a_word_of_a_clause_printed_only_for_a_count_above_zero_is_no_hit(
     assert "at most 64 characters" in tool_line(texts.k30_gates_headline)
 
 
-def test_a_word_that_ends_in_s_takes_no_plural(
+def test_a_word_that_ends_in_s_takes_es_and_not_s(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An author named Clas: the name is a hit, and `class` is not, since a word that ends in `s` takes
-    neither an `s` nor an `es` after it."""
-    root = make_repository(tmp_path / "plural", (), ())
+    """An author named Clas: the name is a hit, and `class` is not, since a word that ends in `s` takes no
+    `s` after it. A top-level folder `glass`: `glasses` is a hit, since such a word takes an `es`."""
+    root = make_repository(tmp_path / "plural", ("glass",), ())
     who = ("-c", "user.name=Clas Ohlson", "-c", "user.email=co@example.invalid")
     git(root, *who, "commit", "--allow-empty", "-qm", "x")
     monkeypatch.chdir(root)
@@ -254,6 +254,8 @@ def test_a_word_that_ends_in_s_takes_no_plural(
     assert checked(capsys)[0] == 0
     write_section(monkeypatch, "answers", "Clas said so")
     assert red_lines(checked(capsys)[1]) == ["RED: line 21, section answers: author 'Clas'"]
+    write_section(monkeypatch, "answers", "the glasses ran")
+    assert red_lines(checked(capsys)[1]) == ["RED: line 21, section answers: top-level name 'glasses'"]
 
 
 def test_a_word_in_a_slot_of_the_tools_output_is_a_hit(

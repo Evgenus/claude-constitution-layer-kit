@@ -18,6 +18,7 @@ sh stands on PATH, raises `NoShell`. Nothing here prints: each tool decides what
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import stat
@@ -54,6 +55,15 @@ class Taken:
 class Captured:
     code: int | None  # the exit code; None where the run outlived its clock and was stopped
     lines: tuple[str, ...]  # what it printed on either stream, one entry per line
+
+
+def error_name(exc: OSError) -> str:
+    """An error as the notes K29, K36 and K37 print it: its symbolic name, such as ``EACCES``, or the
+    exception's type name where it has none. Never the system's own words, which ``check`` could find in
+    the file as a project's top-level name, such as ``denied``."""
+    if exc.errno is None:
+        return type(exc).__name__
+    return errno.errorcode.get(exc.errno, type(exc).__name__)
 
 
 class Refused(Exception):
@@ -136,7 +146,7 @@ def take(listed: Sequence[Plugin], prefix: str) -> Taken:
             found = stat_or_none(plugin.root.joinpath(*effect.ENTRY))
         except OSError as exc:
             if prefix:
-                unreached.append((plugin, exc.strerror or type(exc).__name__))
+                unreached.append((plugin, error_name(exc)))
             else:
                 unnamed += 1
             continue

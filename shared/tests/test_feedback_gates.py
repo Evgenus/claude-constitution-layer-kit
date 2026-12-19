@@ -236,8 +236,8 @@ def test_a_check_that_runs_out_of_time_is_said(
             [
                 f"GATES: 2 check(s) of 1 plugin(s) taken — {TAKEN}, named with the prefix const- — of 6"
                 f" enabled; {TAIL}",
-                "note: the effect report of const-second cannot be reached (Permission denied); the plugin is"
-                " not taken, and its checks were not run",
+                "note: the effect report of const-second cannot be reached (EACCES); the plugin is not taken,"
+                " and its checks were not run",
             ],
         ),
         (
@@ -245,8 +245,7 @@ def test_a_check_that_runs_out_of_time_is_said(
             [],
             [
                 f"GATES: 3 check(s) of 3 plugin(s) taken — {TAKEN} — of 6 enabled; {TAIL}",
-                "note: the scripts folder of const-second cannot be read (Permission denied); its checks were"
-                " not run",
+                "note: the scripts folder of const-second cannot be read (EACCES); its checks were not run",
             ],
         ),
     ],

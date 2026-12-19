@@ -488,6 +488,7 @@ PATTERN_NAME = (
     [
         ":(top)x.md",
         "[Tt]ally.md",
+        "t[ally.md",
         "?ally.md",
         "*ally.md",
         "t]ally.md",
@@ -552,6 +553,64 @@ def test_a_plain_file_name_is_written_where_git_ignores_it(
     target = str(Path("private", name))
     assert written(monkeypatch, target, "run", name) == 0, capsys.readouterr().err
     assert read_sections((repo / target).read_text(encoding="utf-8"))["run"] == name
+
+
+def git_file_name(target: str) -> str:
+    """K72 for `target`, typed by hand."""
+    return (
+        f"RED: write: the file name of {target} starts with .git\n"
+        "  why: git reads files of such names itself, so such a file could change what git ignores or"
+        " tracks\n"
+        "  fix: name the file with a plain name, such as kit-feedback-<today's date>.md, and run write again"
+        " with that --file\n"
+    )
+
+
+def test_a_gitignore_that_would_unignore_itself_is_refused(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A folder whose files git ignores, `notes/*`: a `.gitignore` written there with the line
+    `!.gitignore` in a body would stand untracked and not ignored, a file git can commit. It is refused,
+    and the tree's status stays empty."""
+    with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
+        handle.write("/notes/*\n")
+    git(repo, "add", ".gitignore")
+    git(repo, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "notes")
+    (repo / "notes").mkdir()
+    target = str(Path("notes", ".gitignore"))
+    assert written(monkeypatch, target, "run", "!.gitignore\n") == 2
+    assert capsys.readouterr().err == git_file_name(target)
+    assert not (repo / target).exists()
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, check=True)
+    assert status.stdout == b""
+
+
+@pytest.mark.parametrize("name", [".gitattributes", ".GitIgnore", ".gitmodules"])
+def test_a_file_name_git_reads_itself_is_refused_before_git_is_asked(
+    name: str, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A name that starts with `.git` in any letter case is refused before any git call and any write."""
+    asked: list[list[str]] = []
+    real = write._git
+
+    def spy(folder: write.Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
+        asked.append(args)
+        return real(folder, args)
+
+    monkeypatch.setattr(write, "_git", spy)
+    before = files_under(repo)
+    target = str(Path("private", name))
+    assert written(monkeypatch, target, "run", "x") == 2
+    assert capsys.readouterr().err == git_file_name(target)
+    assert (asked, files_under(repo)) == ([], before)
+
+
+def test_a_name_with_git_after_its_start_is_written(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = str(Path("private", "git-notes.md"))
+    assert written(monkeypatch, target, "run", "x") == 0, capsys.readouterr().err
+    assert read_sections((repo / target).read_text(encoding="utf-8"))["run"] == "x"
 
 
 def test_a_folder_named_with_a_pattern_character_is_matched_as_it_is(
@@ -677,6 +736,8 @@ def test_a_run_in_no_repository_takes_the_path(tmp_path: Path, monkeypatch: pyte
 
 # ---------------------------------------------------------------- could not run: exit 1, nothing written
 
+EMPTY_FILE = "argument --file: the value is empty, so it names no file"  # git would read it as every file
+
 
 @pytest.mark.parametrize(
     ("argv", "detail"),
@@ -694,6 +755,8 @@ def test_a_run_in_no_repository_takes_the_path(tmp_path: Path, monkeypatch: pyte
             ["write", "--file", "a.md", "--section", "run", "--section=tasks"],
             "argument --section: given more than once",
         ),
+        (["write", "--file", "", "--section", "run"], EMPTY_FILE),
+        (["write", "--file=", "--section", "run"], EMPTY_FILE),
     ],
 )
 def test_a_call_write_cannot_use(

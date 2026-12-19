@@ -7,7 +7,7 @@ status: active
 
 # The feedback tools
 
-*The feedback procedure of the kit, which no module calls. Its code is the subpackage `constitution_layer_kit/feedback/` of the shared package. This page is its specification and the one home of every text it prints. Its sections start at `g10`, since the anchors `g1` to `g9` belong to the other pages of this kind. Every list item and table row carries a handle.*
+*The feedback procedure of the kit, which no module calls. Its code is the subpackage `constitution_layer_kit/feedback/` of the shared package. This page is its specification and the one home of every text of its texts file, `texts.py`. Its sections start at `g10`. Every list item and table row carries a handle.*
 
 <a id="g10"></a>
 ## What the procedure is, and why it stands in the package
@@ -16,7 +16,9 @@ The shared package holds two kinds of code. The first is the code that the two c
 
 The procedure is an instruction text and six tools. A developer of a project that uses the kit starts it. They paste the text into a fresh session in that project. No command, skill, agent or plugin carries the procedure. The session then runs the tools one at a time, asks the developer questions, and writes one feedback file with them.
 
-Nothing is sent. No code of the tools opens a network connection, and no tool sends the file anywhere. The developer reads the file and decides alone whether it leaves the project.
+No code of the tools opens a network connection, and no tool sends the file anywhere. The developer reads the file and decides alone whether it leaves the project.
+
+No tool changes a tracked file, a branch, a setting or the index. This page is the tools' specification, since they have no rows in [the requirements matrix](../docs/requirements.md).
 
 <a id="g11"></a>
 ## The entry and the six tools
@@ -38,14 +40,14 @@ Each flag is given once. Its value stands after a space or after `=`. `--help` o
 
 The entry does three things for every tool:
 
-1. <a id="e1"></a>**One identity scope.** The tool runs inside a scope of the shared code's identity, with the namespace `feedback`. The shared texts a tool can meet name that identity. So a missing git is the shared line `C3` with the name `feedback`, as [the page of shared messages](MESSAGES.md#g3) writes it. The tools read no dials file.
+1. <a id="e1"></a>**One identity scope.** The tool runs inside a scope of the shared code's identity, with the namespace `feedback`. The shared texts a tool can meet name that identity. So for `write` and `check` a missing git is the shared line `C3` with the name `feedback`, as [the page of shared messages](MESSAGES.md#g3) writes it. The tools read no dials file.
 2. <a id="e2"></a>**Two git settings.** For the length of the tool the entry sets `GIT_NO_LAZY_FETCH=1` and `GIT_OPTIONAL_LOCKS=0`, each one only where the caller has not set it. Every git call and every program the tool starts inherits both. In a partial clone a git call that only reads would download the objects it lacks and write them. With git 2.45 or later, the first setting makes git fail there instead. An older git ignores it and still downloads. The second keeps a reading call from refreshing the index. The entry removes what it set when the tool ends.
-3. <a id="e3"></a>**The last catch.** An exception that no tool planned for, and that is no exit and no interrupt, ends in `K4` and then `K3`, with exit 1. `K4` names the tool and the exception's type. It never prints the exception's message, since that can hold a path of the project. No traceback is printed. An interrupt prints the shared line `C12.15` and ends the process by the interrupt, as every entry of the package does. After any tool that exits 1 the entry prints `K3`.
+3. <a id="e3"></a>**The last catch.** An exception that no tool planned for, and that is no exit and no interrupt, ends in `K4` and then `K3`, with exit 1. `K4` names the tool and the exception's type. It never prints the exception's message, since that can hold a path of the project. No traceback is printed. An interrupt prints the shared line [`C12.15`](MESSAGES.md#g3) and ends the process by the interrupt, as every entry of the package does. After any tool that exits 1 the entry prints `K3`.
 
 <a id="g12"></a>
 ## The instruction text
 
-The text ships as package data, the file `text.md` beside the tools. The package reads it once, when `texts.py` is imported, so that a package built without it fails at once. The tool `text` prints the version line `K10` first, then the text. So the text and the tools are of one release. The file says which release made it (R2 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r2)).
+The text ships as package data, the file `text.md` beside the tools. The package reads it once, when `texts.py` is imported, so that a package built without it fails at once. The tool `text` prints the version line `K10` first, then the text. So the text and the tools are of one release. The feedback file says which release made it (R2 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r2)).
 
 In short, the text asks the session for the following:
 
@@ -78,12 +80,15 @@ Each call replaces the body of the one section it names with the text on standar
 5. <a id="w5"></a>**A path its repository does not ignore,** `K51.1`, since git could commit it by accident with the project's words.
 6. <a id="w6"></a>**A file that write did not make,** `K54`, since write never overwrites someone's work.
 7. <a id="w7"></a>**A file name git would read as a pattern,** `K71`, since git's answer on it could be about another file. Such a name holds `*`, `?`, `[`, `]`, a backslash, `:` or a control character.
+8. <a id="w8"></a>**A file name git reads itself,** `K72`, since such a file could change what git ignores or tracks. Such a name starts with `.git` in any letter case, as `.gitignore` does. The name `.git` alone is case 3.
+
+`write` asks in this order: case 1, case 2, case 7, case 8, then case 3, case 4, case 5 and case 6.
 
 Git is asked in the target's own folder, by its real path, with none of the variables that name a repository to git. So a path in another repository, a nested one or a submodule is judged by that repository. A folder that is in no repository is taken as it is. The ignore question puts `./` before the file's name, so git reads no pathspec magic in it, such as `:(top)`. A file name of [case 7](#w7) is refused before git is asked, since git matches its patterns against an escaped name too. A call that `K67` names starts with `git -C` and the folder as the path gives it, or `.` for none.
 
 The file is written whole. `write` first names a temporary file beside the target: its stem, a dot, 12 random hex digits, then its suffix. Where git ignores that name, or the folder is in no repository, the file is written there and then renamed over the old one. A stop in the middle then leaves the old file. Where git does not ignore the name, the file is written in place, since a temporary file there could be committed. A stop in the middle can then leave the file cut short. A new file has the mode 600, and a rewritten one keeps its mode.
 
-`write` could not run, with `K59`, on a call it cannot use, on standard input that is closed, and on a write the system refuses. It makes no folder. A git that gives no answer is `K67`.
+`write` could not run, with `K59`, on a call it cannot use, such as an empty `--file`. So too on standard input that is closed, and on a write the system refuses. It makes no folder. A git that gives no answer is `K67`.
 
 <a id="g14"></a>
 ## Which plugins and which lines
@@ -91,18 +96,18 @@ The file is written whole. `write` first names a temporary file beside the targe
 `counts` and `gates` take the same plugins:
 
 1. <a id="p1"></a>**Enabled here.** The plugins that `claude plugin list --json` lists as enabled for the project at the repository's top folder, read by the shared effect entry's own reader. Each is taken once, sorted by its id.
-2. <a id="p2"></a>**Of the prefix.** With `--plugins <prefix>`, only a plugin whose name starts with the prefix. Its name is the part of its id before `@`. A plugin of another prefix is dropped before anything is asked of it, so no text names it. The code names no prefix of its own.
+2. <a id="p2"></a>**Of the prefix.** With `--plugins <prefix>`, only a plugin whose name starts with the prefix. Its name is the part of its id before `@`. A plugin of another prefix is dropped before anything is asked of it, so no text names it. The code of `counts` and `gates` names no prefix of its own.
 3. <a id="p3"></a>**Plain names.** A name of 1 to 64 ASCII letters, digits, `.`, `_` and `-`. Any other plugin is passed over and only counted in the headline. So no text prints a name that could carry a control character or a project's words.
 4. <a id="p4"></a>**An effect report.** A plugin that ships `scripts/effect-report.sh` as a regular file. Nothing shows that the scripts of another plugin only read. An entry the system will not let be reached is named, with `K29` or `K37`, only where a prefix was given. Without a prefix it is only counted.
 
 `counts` starts each report as `sh <entry>`, with `--since` and `--transcripts` where they were given. It never passes `--reader`. Its clock is the shared report's, 3,600 seconds. Both streams are read as one, as UTF-8. Nothing is printed until every report has run.
 
-`counts` prints a line only when the whole line matches one of five known forms. Each form is built from a shared message: `U1`, `U2`, `U2.1`, `U2.2` and `U5`. A form's slots are bounded:
+`counts` prints a line only when the whole line matches one of five known forms. Each form is built from a shared message: [`U1`](MESSAGES.md#g3), [`U2`](MESSAGES.md#g3), [`U2.1`](MESSAGES.md#g3), [`U2.2`](MESSAGES.md#g3) and [`U5`](MESSAGES.md#g3). A form's slots are bounded:
 
 1. <a id="l1"></a>**A module or a key.** 1 to 64 ASCII letters, digits, `.`, `_` and `-`, so that no path, space, quote or other script can stand there.
 2. <a id="l2"></a>**A number.** 1 to 9 digits.
-3. <a id="l3"></a>**The rest.** A date in the form `YYYY-MM-DD`, a judge `pattern` or `reader`, and the ways `B1` to `B6`.
-4. <a id="l4"></a>**The headline's module.** The module that a headline `U1` names must be the plugin whose report printed it. A headline that names another module is withheld. A module name outside the characters of item 1 never matches, so its headline is withheld too.
+3. <a id="l3"></a>**The rest.** A date in the form `YYYY-MM-DD`, a judge `pattern` or `reader`, and the ways `B1` to `B6` of [the effect section of kit-template-slot-guidance](../module-template/slot-guidance.md#s5).
+4. <a id="l4"></a>**The headline's module.** The module that a headline [`U1`](MESSAGES.md#g3) names must be the plugin whose report printed it. A headline that names another module is withheld. A module name outside the characters of item 1 never matches, so its headline is withheld too.
 
 Every other line is withheld and never printed. It is counted by its first word, a colon after it left out: `DISAGREE`, `BROKEN`, `note`, or `other` for the rest. An empty line is not counted. One line `K21` per plugin and kind says how many.
 
@@ -136,9 +141,9 @@ A word is dropped when it is shorter than 4 characters, starts with `const-`, or
 | S6 | `claude`, `claude-plugin`, `plugin`, `plugins`, `skills`, `hooks`, `agents`, `commands` | the platform's folders and the folders of a plugin |
 | S7 | `modules`, `shared` | the folders of the kit |
 
-The fixed-word set holds the words of the fixed parts of the lines that `counts` and `gates` print on standard output. These are the lines of a run that is not refused. The session writes those lines into the file as they are, so their words must not be hits. The set is computed once, when `check` is imported. It takes the texts `K20`, `K21`, `K22`, `K28`, `K29`, `K30`, `K31`, `K32`, `K36` and `K37`, and no usage, refusal or could-not-run text. Each is called with a stand-in in every slot. A string gets a stand-in with no letter. Each number is 0 in one call and 1 in another, so the clauses printed only for a count above zero are in too. A closed list gives each of its members in turn. The five known forms of `counts` are added, with their slots left out. The set keeps each word of letters of 4 characters or more, and each run of words joined by hyphens. A word also counts as fixed where it is one with an `s` or `es` after it, save a word that ends in `s` already. On release 2.10.0 the set holds 86 words, such as `report`, `effect`, `project` and `folder`. The cost is that a project word of the set is never a hit, wherever it stands in the file.
+The fixed-word set holds the words of the fixed parts of the lines that `counts` and `gates` print on standard output. These are the lines of a run that is not refused. The session writes those lines into the file as they are, so their words must not be hits. The set is computed once, when `check` is imported. It takes the texts `K20`, `K21`, `K22`, `K28`, `K29`, `K30`, `K31`, `K32`, `K36` and `K37`, and no usage, refusal or could-not-run text. Each is called with a stand-in in every slot. A string gets a stand-in with no letter. Each number is 0 in one call and 1 in another, so the clauses printed only for a count above zero are in too. A closed list gives each of its members in turn. The five known forms of `counts` are added, with their slots left out. The set keeps each word of letters of 4 characters or more, and each run of words joined by hyphens. A word also counts as fixed where it is one with an `s` or `es` after it, or with `es` alone for a word that ends in `s` already. On release 2.10.0 the set holds 86 words, such as `report`, `effect`, `project` and `folder`. The cost is that a project word of the set is never a hit, wherever it stands in the file.
 
-A hit is a kept word found in a body as a whole word, in any case, with an `s` or `es` after it or none. A word that ends in `s` already takes neither, so an author named `Clas` does not make `class` a hit. The character before it and the one after it are no letter, no digit, no `_` and no `-`. Three shapes are hits too, wherever they stand:
+A hit is a kept word in a line that `check` searches, as a whole word in any case, with an `s` or `es` after it or none. A word that ends in `s` already takes `es` and not `s`. So an author named `Clas` does not make `class` a hit, and a folder `glass` makes `glasses` one. The character before it and the one after it are no letter, no digit, no `_` and no `-`. Three shapes are hits too, wherever they stand:
 
 1. <a id="h1"></a>**A link.** `http://`, `https://` or `www.` at the start of a word.
 2. <a id="h2"></a>**An address.** A name, `@`, then a host with a top label of two letters or more.
@@ -151,7 +156,7 @@ A hit is a kept word found in a body as a whole word, in any case, with an `s` o
 <a id="g16"></a>
 ## The texts
 
-Every text the tools print is written out here, word for word. Each is as `texts.py` returns it (R9 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r9)). Their keys are the family `K`, and each function's name starts with its key. Where one key has several forms, each form has a sub-key here, such as `K39.1`, and the row names its function. `{name}` is a parameter. A text of several lines is written as one code span per line, in order. An optional part stands after the text, in a code span of its own, with the case that prints it.
+Every text of the tools' own texts file is written out here, word for word. Each is as `texts.py` returns it (R9 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r9)). Their keys are the family `K`, and each function's name starts with its key. Where one key has several forms, each form has a sub-key here, such as `K39.1`, and the row names its function. `{name}` is a parameter. A text of several lines is written as one code span per line, in order. An optional part stands after the text, in a code span of its own, with the case that prints it.
 
 Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1) says. A value marked *escaped* shows its backslashes and line breaks escaped and is never cut. A value marked *echoed* is cut at 80 characters, then escaped. A plugin is always printed by the part of its id before `@`, escaped. `{entry}` stands for nothing: every text writes the entry out whole.
 
@@ -188,7 +193,7 @@ Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1)
 | K26 | `k26_no_date` | `BROKEN: counts: --since '{since}' is no date — fix: write the date as YYYY-MM-DD, a day the calendar has, such as 2026-12-01` — `{since}` echoed |
 | K27 | `k27_no_folder` | `BROKEN: counts: the value of --transcripts is no folder — fix: name the folder that holds this project's session transcripts, the *.jsonl files` — the value is not shown, since it is a path |
 | K28 | `k28_report_timed_out` | `note: the effect report of {plugin} gave no answer within {seconds} seconds; it was stopped, and the lines it printed before are counted above` |
-| K29 | `k29_unreachable` | `note: the effect report of {plugin} cannot be reached ({reason}); it was not run` — `{reason}` the system's words, echoed; said only with `--plugins` |
+| K29 | `k29_unreachable` | `note: the effect report of {plugin} cannot be reached ({reason}); it was not run` — `{reason}` the error's symbolic name, such as `EACCES`, or the exception's type name where it has none, echoed; said only with `--plugins` |
 
 **The tool gates.**
 
@@ -200,8 +205,8 @@ Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1)
 | K33 | `k33_gates_usage` | `usage: python3 -m constitution_layer_kit.feedback gates [--plugins <prefix>] [--help]`, `  starts every check-*.sh of each enabled plugin that ships an effect report, with --scan in the repository's top folder, and prints per check its exit code and the count of its lines by their first word, never a line`, `  --plugins  take only the plugins whose name starts with this prefix` |
 | K34 | `k34_gates_refused` | `BROKEN: gates cannot use the argument '{argument}': it is no flag of gates, a flag without its value, or a flag given twice — fix: run python3 -m constitution_layer_kit.feedback gates [--plugins <prefix>], or python3 -m constitution_layer_kit.feedback gates --help` — `{argument}` echoed |
 | K35 | `k35_no_list` | `BROKEN: gates: {detail} — fix: {fix}` — the same `{detail}` and `{fix}` as `K23` |
-| K36 | `k36_unreadable` | `note: the scripts folder of {plugin} cannot be read ({reason}); its checks were not run` — `{reason}` the system's words, echoed |
-| K37 | `k37_entry_unreachable` | `note: the effect report of {plugin} cannot be reached ({reason}); the plugin is not taken, and its checks were not run` — `{reason}` echoed; said only with `--plugins` |
+| K36 | `k36_unreadable` | `note: the scripts folder of {plugin} cannot be read ({reason}); its checks were not run` — `{reason}` the error's symbolic name, as for `K29`, echoed |
+| K37 | `k37_entry_unreachable` | `note: the effect report of {plugin} cannot be reached ({reason}); the plugin is not taken, and its checks were not run` — `{reason}` the error's symbolic name, as for `K29`, echoed; said only with `--plugins` |
 | K38 | `k38_bad_prefix` | `BROKEN: {tool}: --plugins '{prefix}' is no name prefix — fix: write the start of the plugins' names in ASCII letters, digits, '.', '_' and '-' alone, with no part after '@'` — `{tool}` is `counts` or `gates`; `{prefix}` echoed |
 | K39.1 | `k39_list_fix` | `outside this session, make claude plugin list --json run in this project's folder, then run python3 -m constitution_layer_kit.feedback {tool} again` — the fix of `K23` and `K35` where the plugin list cannot be read |
 | K39.2 | `k39_top_fix` | `outside this session, a person makes git rev-parse --show-toplevel answer in this folder, with each folder from here up to the repository's top folder, and each .git entry in them, readable for this user, and git's own setup sound; then run python3 -m constitution_layer_kit.feedback {tool} again` — the fix where the top folder cannot be read |
@@ -216,7 +221,7 @@ Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1)
 | K42.1 | `k42_no_task` | `note: no finished task on the main branch since {since}` — with `--since`, escaped |
 | K42.2 | `k42_no_task` | `note: no finished task on the main branch in the history` — with no `--since` |
 | K43 | `k43_no_repository` | `BROKEN: tasks: the current folder is in no git repository — fix: run tasks from the top folder of the project's clone` |
-| K44 | `k44_tasks_usage` | `usage: python3 -m constitution_layer_kit.feedback tasks [--since <YYYY-MM-DD>] [--limit <n>] [--help]`, `  lists the newest finished tasks of the main branch from git, newest first, and changes nothing: a merge with the commits it brought in, or a single commit`, `  --since  only the tasks committed on that day or later; the whole history when not given`, `  --limit  at most that many tasks, a whole number from 1 to 100; 10 when not given` |
+| K44 | `k44_tasks_usage` | `usage: python3 -m constitution_layer_kit.feedback tasks [--since <YYYY-MM-DD>] [--limit <n>] [--help]`, `  lists the newest finished tasks of the main branch from git, newest first: a merge with the commits it brought in, or a single commit; it only reads git, and writes no file itself`, `  --since  only the tasks committed on that day or later; the whole history when not given`, `  --limit  at most that many tasks, a whole number from 1 to 100; 10 when not given` |
 | K45 | `k45_tasks_refused` | `BROKEN: tasks cannot use the argument '{argument}': it is no flag of tasks, or a flag given a second time, since it reads only one period and one limit — fix: run python3 -m constitution_layer_kit.feedback tasks with --since <YYYY-MM-DD>, --limit <n>, both or neither, each once, or python3 -m constitution_layer_kit.feedback tasks --help` — `{argument}` echoed |
 | K46.1 | `k46_bad_since` | `BROKEN: tasks: --since takes a calendar date as YYYY-MM-DD, not '{value}', since the period starts on that day — fix: run python3 -m constitution_layer_kit.feedback tasks --since with a day that exists, such as 2026-01-31, or leave --since out for the whole history` — `{value}` echoed |
 | K46.2 | `k46_bad_since` | `BROKEN: tasks: --since takes a calendar date as YYYY-MM-DD, not no value, since the period starts on that day — fix: run python3 -m constitution_layer_kit.feedback tasks --since with a day that exists, such as 2026-01-31, or leave --since out for the whole history` — where the flag has no value |
@@ -242,9 +247,10 @@ Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1)
 | K56 | `k56_made_by` | `Made by the feedback tools of constitution-layer-kit {version}.` — `{version}` escaped |
 | K57 | `k57_heading` | `## {section}` — one of the nine sections |
 | K58 | `k58_write_usage` | `usage: python3 -m constitution_layer_kit.feedback write --file <path> --section <name> [--help]`, `  writes the text on standard input as the body of one section of the feedback file, in place of the body it had; the first write makes the file, with its title and its nine headings`, `  --file     the feedback file: outside the repository, or in a folder that git ignores`, `  --section  one of run, setup, counts, gates, tasks, friction, worked, answers, not-read`, `  a line of the text written with # as the title or as one of the nine headings is kept with one backslash before it, so that a Markdown reader shows it as text; a heading underlined with = or -, and a line after a lone carriage return, are kept as they are` |
-| K59 | `k59_write_could_not_run` | `BROKEN: write could not run: {detail} — fix: run python3 -m constitution_layer_kit.feedback write --file <path> --section <name> with the section's text on standard input, naming a file in a folder that exists and that you may write, since write makes no folder` — `{detail}` escaped: argparse's words, `standard input is closed`, or the path and the system's words |
-| K67 | `k67_git_failed` | `BROKEN: {tool}: {command} failed: {detail} — fix: outside this session, a person runs that call in the current folder and repairs what its message names; then run {tool} again` — printed by `write` and `check`; `{tool}` echoed, `{command}` the call as a person runs it, `git` first, escaped, for `write` with `-C` and the folder as the path gives it; `{detail}` echoed |
+| K59 | `k59_write_could_not_run` | `BROKEN: write could not run: {detail} — fix: run python3 -m constitution_layer_kit.feedback write --file <path> --section <name> with the section's text on standard input, naming a file in a folder that exists and that you may write, since write makes no folder` — `{detail}` escaped: argparse's words, `argument --{flag}: given more than once`, `argument --file: the value is empty, so it names no file`, `standard input is closed`, or the path and the system's words |
+| K67 | `k67_git_failed` | `BROKEN: {tool}: {command} failed: {detail} — fix: outside this session, a person runs that call in the current folder and repairs what its message names; then run {tool} again` — printed by `write` and `check`; `{tool}` echoed, `{command}` the call as a person runs it, `git` first, escaped, for `write` with `-C` and the folder as the path gives it. `{detail}` is git's first line, for `write` with `exit {code}: ` before it, or the system's words where git cannot start, echoed |
 | K71 | `k71_pattern_name` | `RED: write: the file name of {path} holds *, ?, [, ], a backslash, : or a control character`, `  why: git would read such a name as a pattern, so its answer on whether the file is ignored could be about another file`, `  fix: name the file with letters, digits, '.', '-', '_' and spaces, such as kit-feedback-<today's date>.md, and run write again with that --file` — `{path}` escaped, each control character shown by its code point; the key of `write` after its tens were full |
+| K72 | `k72_git_file_name` | `RED: write: the file name of {path} starts with .git`, `  why: git reads files of such names itself, so such a file could change what git ignores or tracks`, `  fix: name the file with a plain name, such as kit-feedback-<today's date>.md, and run write again with that --file` — `{path}` escaped; the key of `write` after `K71` |
 
 **The tool check.**
 
@@ -254,13 +260,13 @@ Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1)
 | K61.1 | `k61_hit` | `RED: line {line}, section {section}: {kind} '{word}'`, `  why: the feedback file carries the kit's words alone, since the project's details are confidential`, `  fix: rewrite that section in general words with write, then run check again` — `{kind}` is `repository name`, `top-level name`, `remote`, `branch name`, `tag name`, `author`, `path`, `address` or `link`; `{word}` echoed, as the file has it |
 | K61.2 | `k61_hit` | `RED: line {line}, the head, above the first section: {kind} '{word}'`, `  why: the feedback file carries the kit's words alone, since the project's details are confidential`, `  fix: write every section again with write into a new file, since write never puts a word there, then run check again` — a hit above the first heading |
 | K62 | `k62_hits` | `check: {hits} hit(s); the file is not ready to send` |
-| K63 | `k63_unreadable` | `BROKEN: check: {path} cannot be read ({reason}) — fix: name with --file the feedback file that write made, one that you may read` — `{path}` escaped, `{reason}` the system's words, echoed |
+| K63 | `k63_unreadable` | `BROKEN: check: {path} cannot be read ({reason}) — fix: name with --file the feedback file that write made, one that you may read` — `{path}` escaped, `{reason}` the system's words or `not a regular file`, echoed |
 | K64 | `k64_check_usage` | `usage: python3 -m constitution_layer_kit.feedback check --file <path> [--help]`, `  searches the feedback file that write made for the project's own words, read from git: the repository's folder name, its top-level names, its remotes, its branch and tag names, and its authors' names and addresses; and for anything shaped like a path, an address or a link`, `  exit 0 no hit, 2 a hit, 1 could not run; it changes nothing, and it cannot catch a secret told in other words` |
 | K65 | `k65_not_made_by_write` | `BROKEN: check: {path} is not a feedback file that write made — fix: name with --file the file that write made, or make it with write first` |
 | K66 | `k66_no_repository` | `BROKEN: check: the current folder is in no git repository, so the project's words cannot be read — fix: run check from the top folder of the project's clone` |
-| K68 | `k68_check_could_not_run` | `BROKEN: check could not run: {detail} — fix: run python3 -m constitution_layer_kit.feedback check --file <path>, or python3 -m constitution_layer_kit.feedback check --help` — `{detail}` argparse's words, escaped |
+| K68 | `k68_check_could_not_run` | `BROKEN: check could not run: {detail} — fix: run python3 -m constitution_layer_kit.feedback check --file <path>, or python3 -m constitution_layer_kit.feedback check --help` — `{detail}` argparse's words or `argument --file: given more than once`, escaped |
 
-The tools also print shared lines. `C3` names a missing git for `write` and `check`, and `C12.15` an interrupt. `tasks` prints a shared configuration failure as it is, such as a top folder that cannot be reached. Their words stand on [the page of shared messages](MESSAGES.md#g3).
+The tools also print shared lines. `C3` names a missing git for `write` and `check`, and [`C12.15`](MESSAGES.md#g3) an interrupt. `tasks` prints a shared configuration failure as it is, such as a top folder that cannot be reached. Their words stand on [the page of shared messages](MESSAGES.md#g3).
 
 <a id="g17"></a>
 ## Honest limits
@@ -276,6 +282,7 @@ The tools also print shared lines. `C3` names a missing git for `write` and `che
 9. <a id="x9"></a>**A write in place can leave the file cut short.** Where git does not ignore the temporary name, `write` writes the file in place. A run killed in the middle then leaves it cut short.
 10. <a id="x10"></a>**The path shape flags plain words too.** A slash between two words, such as `and/or`, is a path to `check`. The session then writes those words another way.
 11. <a id="x11"></a>**The escape covers one heading form.** A body line written as text with a line of `=` or `-` under it is kept as it is. So is a line after a lone carriage return. A Markdown reader can show such a line as a heading, though the tools' own reader is not misled.
+12. <a id="x12"></a>**The letter-case test runs on one kind of volume.** The test of `write`'s letter-case rule runs only on a volume that does not tell letter cases apart. So a CI run on a volume that tells them apart does not guard that rule.
 
 <a id="g18"></a>
 ## The fixtures

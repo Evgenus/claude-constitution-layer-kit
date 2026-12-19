@@ -11,7 +11,8 @@ package under test is the change's own and never a release a person installed.
 Modes:  no arguments   run the tests of shared/tests; GREEN with the number passed and skipped, or RED with
                        pytest's own output and the fix when a test fails or no test is collected;
         --self-test    prove the check on throwaway copies, each with small tests of its own: green on tests
-                       that pass; red on a failing test and on a folder where no test is collected; BROKEN
+                       that pass; red on a failing test, on a folder where no test is collected and on a
+                       test that raises a warning, which counts as an error; BROKEN
                        for a missing pytest, a missing test folder and tests pytest cannot collect; and green
                        on a copy whose package reports a version of its own while another copy of the package
                        stands first on the PYTHONPATH the check is started with.
@@ -219,6 +220,10 @@ PASSING = (
 )
 FAILING = "def test_passes() -> None:\n    assert True\n\n\ndef test_fails() -> None:\n    assert 1 == 2\n"
 EMPTY = "VALUE = 1\n"
+WARNING = (
+    "import warnings\n\n\ndef test_passes() -> None:\n    assert True\n\n\n"
+    "def test_warns() -> None:\n    warnings.warn('a warning', UserWarning, stacklevel=1)\n"
+)
 UNREADABLE = "def (\n"
 SCRATCH_VERSION = "0.0.0+tree"
 DECOY_VERSION = "0.0.0+installed"
@@ -282,7 +287,8 @@ def green_cases(scratch: Path) -> list[tuple[str, bool]]:
 
 
 def red_cases(scratch: Path) -> list[tuple[str, bool]]:
-    """A failing test and a folder with no test are red, pytest's own output first, the fix last."""
+    """A failing test, a folder with no test and a test that raises a warning, which `-W error` makes an
+    error, are red, pytest's own output first, the fix last."""
     cases: list[tuple[str, bool]] = []
     for case, tests, red in (
         (
@@ -294,6 +300,11 @@ def red_cases(scratch: Path) -> list[tuple[str, bool]]:
             "a folder with no test collected",
             {"test_empty.py": EMPTY},
             f"RED: {WHAT} — {NONE_COLLECTED} (shared/tests)",
+        ),
+        (
+            "a test that raises a warning",
+            {"test_warning.py": WARNING},
+            f"RED: {WHAT} — 1 failed, 1 passed, 0 skipped (shared/tests)",
         ),
     ):
         code, said = run_captured(tree(scratch, f"red-{len(cases)}", tests))

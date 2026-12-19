@@ -13,10 +13,12 @@ nested one or a submodule is judged by that repository. A folder that is in no r
 is. Git's ignore question takes the file's name with ``./`` before it, so that git reads no pathspec magic
 in it. Git matches its ignore patterns against the escaped text of a pathspec, so no escaping makes a glob
 character safe there: a file name that holds ``*``, ``?``, ``[``, ``]``, a backslash, ``:`` or a control
-character is refused before any question to git (K71). The folders of the path are not git's pathspec, since
-git is started in the target's folder, and git matches them as they are. It is a gate, whose refusals are
-deterministic and teach their fix, and which writes nothing when it refuses: a section outside the list
-(K52), a path that is a symbolic link, one that leads nowhere too (K53), such a file name (K71), a path
+character is refused before any question to git (K71). So is a file name that starts with ``.git`` in any
+letter case, such as ``.gitignore``, since git reads such a file itself (K72). The folders of the path are
+not git's pathspec, since git is started in the target's folder, and git matches them as they are. It is a
+gate, whose refusals are deterministic and teach their fix, and which writes nothing when it refuses: a
+section outside the list (K52), a path that is a symbolic link, one that leads nowhere too (K53), such a
+file name (K71, K72), a path
 inside the folder where git keeps a repository's own data, a path that names a file git tracks, in any
 letter case where that repository's ``core.ignorecase`` is set, and a path its repository does not ignore
 (K51), and an existing file that it did not make (K54).
@@ -28,7 +30,8 @@ old file. Where git does not ignore that name, the file is written in place, wit
 a temporary file there could be committed; a stop in the middle can then leave the file cut short. Done, it
 prints K50.
 
-It could not run, K59, on a call it cannot use (a flag given twice too), on standard input that is closed,
+It could not run, K59, on a call it cannot use (a flag given twice, or an empty ``--file``, too), on
+standard input that is closed,
 or on a write the system refuses: a folder that does not exist (it makes no folder), a path that is a
 folder, a folder it may not write. Git that answers neither yes nor no, or that cannot be started, is K67,
 which names the call with ``-C`` and the target's folder as the path gives it, ``.`` for none; a git that
@@ -98,6 +101,14 @@ def _plain_name(path: str) -> None:
     name = Path(path).name
     if any(char in _PATTERN_CHARACTERS or unicodedata.category(char) == "Cc" for char in name):
         raise Refused(texts.k71_pattern_name(path))
+
+
+def _not_git_s_own(path: str) -> None:
+    """K72 where the file's name starts with ``.git`` in any letter case, as ``.gitignore`` does: git reads
+    such a file itself. The name ``.git`` alone is left to K51, as the folder where git keeps its data."""
+    folded = Path(path).name.casefold()
+    if folded.startswith(GIT_FOLDER) and folded != GIT_FOLDER:
+        raise Refused(texts.k72_git_file_name(path))
 
 
 def _git(folder: Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
@@ -275,10 +286,13 @@ def _stdin() -> str:
 
 
 def _run(path: str, name: str) -> None:
+    if not path:
+        raise sheet.BadCall("argument --file: the value is empty, so it names no file")
     section = _section(name)
     if os.path.islink(path):
         raise Refused(texts.k53_link(path))
     _plain_name(path)
+    _not_git_s_own(path)
     repository_folder = _ask_git(path)
     old = _old(path)
     text = _stdin()

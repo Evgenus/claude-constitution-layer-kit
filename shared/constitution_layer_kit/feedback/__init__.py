@@ -8,7 +8,8 @@ developer reads the file and decides alone whether to send it.
 The tools, by their modules: ``show`` (the tool ``text``, which prints the instruction text, ``text.md``,
 shipped as package data), ``counts``, ``gates``, ``tasks``, ``write`` and ``check``; ``texts`` holds every
 text any of them prints, and ``__main__`` the dispatcher. No tool changes a tracked file, a branch, a
-setting or the index, and no tool opens a connection: the one write is the feedback file, by ``write``.
+setting or the index, and the tools' own code opens no connection: the one write is the feedback file, by
+``write``. What a program that a tool starts does is that program's own matter.
 ``write`` and ``check`` are gates, whose refusals are deterministic and teach their fix; the other four
 report and block nothing.
 """

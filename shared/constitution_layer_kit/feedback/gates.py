@@ -79,7 +79,7 @@ def _said(top: Path, taken: plugins.Taken, prefix: str) -> list[str]:
         try:
             runnable, passed = checks(plugin.root / SCRIPTS)
         except OSError as exc:
-            unreadable.append((plugin, exc.strerror or type(exc).__name__))
+            unreadable.append((plugin, plugins.error_name(exc)))
             continue
         found.extend((plugin, script) for script in runnable)
         unstarted += passed

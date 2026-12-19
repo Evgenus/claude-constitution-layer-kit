@@ -25,8 +25,8 @@ FIRST = (
 CLOSING = "BROKEN: the feedback tool tasks could not run — nothing was done; the line above says why"
 USAGE = (
     f"usage: {ENTRY} tasks [--since <YYYY-MM-DD>] [--limit <n>] [--help]\n"
-    "  lists the newest finished tasks of the main branch from git, newest first, and changes nothing:"
-    " a merge with the commits it brought in, or a single commit\n"
+    "  lists the newest finished tasks of the main branch from git, newest first: a merge with the commits"
+    " it brought in, or a single commit; it only reads git, and writes no file itself\n"
     "  --since  only the tasks committed on that day or later; the whole history when not given\n"
     "  --limit  at most that many tasks, a whole number from 1 to 100; 10 when not given\n"
 )

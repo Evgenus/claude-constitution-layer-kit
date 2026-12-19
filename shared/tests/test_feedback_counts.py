@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
-from constitution_layer_kit.feedback import counts
+from constitution_layer_kit.feedback import counts, plugins
 from constitution_layer_kit.feedback.__main__ import main
 from constitution_layer_kit.testing.harness import fake_program
 
@@ -338,7 +338,7 @@ def test_a_report_that_runs_out_of_time_is_said_and_its_lines_withheld(
             [
                 "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report, named with"
                 " the prefix const- — of 1 enabled",
-                "note: the effect report of const-shut cannot be reached (Permission denied); it was not run",
+                "note: the effect report of const-shut cannot be reached (EACCES); it was not run",
             ],
         ),
         # without one, nothing shows it is a plugin of the kit: it is counted, never named
@@ -369,6 +369,14 @@ def test_a_report_nobody_can_reach_is_said_never_passed_over(
         (shut / "scripts").chmod(0o755)
     assert capsys.readouterr().out.splitlines() == said
     assert not log.exists()
+
+
+def test_the_reason_of_an_unreached_entry_is_the_error_s_symbolic_name() -> None:
+    """The notes K29, K36 and K37 name the error by its symbol, never by the system's words, which `check`
+    could find as a project's top-level name such as `denied`; an error with no symbol by its type."""
+    assert plugins.error_name(PermissionError(errno.EACCES, os.strerror(errno.EACCES))) == "EACCES"
+    assert plugins.error_name(OSError("no number")) == "OSError"
+    assert plugins.error_name(OSError(987654, "no such number")) == "OSError"
 
 
 NAME_64 = "const-" + "a" * 58

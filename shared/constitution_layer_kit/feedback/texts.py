@@ -4,9 +4,9 @@ Each function's name starts with the stable key of its text, of the family ``K``
 entry itself, ``k10_`` to ``k19_`` the tool ``text``, ``k20_`` to ``k29_`` ``counts``, ``k30_`` to ``k39_``
 ``gates``, ``k40_`` to ``k49_`` ``tasks``, ``k50_`` to ``k59_`` ``write`` and ``k60_`` to ``k69_``
 ``check``; a later text takes the next free key of its tool's tens, and where those are full the first
-free key of the tens after ``k69_``, as ``k70_`` of ``tasks`` and ``k71_`` of ``write``. A refusal states
-what failed, why the rule exists in one clause, and the exact fix; a could-not-run text is one
-self-sufficient line. A plugin is printed by the part of its id before ``@``, never by its marketplace's
+free key of the tens after ``k69_``, as ``k70_`` of ``tasks`` and ``k71_`` and ``k72_`` of ``write``. A
+refusal states what failed, why the rule exists in one clause, and the exact fix; a could-not-run text is
+one self-sufficient line. A plugin is printed by the part of its id before ``@``, never by its marketplace's
 name. No text cites a document.
 
 The instruction text the tool ``text`` prints is package data, read here once at import, so that a
@@ -254,7 +254,8 @@ def k28_report_timed_out(plugin: str, seconds: int) -> str:
 
 
 def k29_unreachable(plugin: str, reason: str) -> str:
-    """K29. A plugin whose effect report the system will not let be reached; its path is not printed. It is
+    """K29. A plugin whose effect report the system will not let be reached; its path is not printed, and
+    `reason` is the error's symbolic name, such as ``EACCES``, never the system's words. It is
     said only where ``--plugins`` was given and the name starts with it: without a prefix nothing shows that
     the plugin is one of the kit, and K20 counts it unnamed."""
     return (
@@ -330,7 +331,8 @@ def k35_no_list(detail: str, fix: str) -> str:
 
 
 def k36_unreadable(plugin: str, reason: str) -> str:
-    """K36. A plugin whose scripts folder the system will not let be read; its path is not printed."""
+    """K36. A plugin whose scripts folder the system will not let be read; its path is not printed, and
+    `reason` is the error's symbolic name, as K29 says."""
     return (
         f"note: the scripts folder of {plugin_name(plugin)} cannot be read ({echoed(reason)}); its checks"
         " were not run"
@@ -339,7 +341,8 @@ def k36_unreadable(plugin: str, reason: str) -> str:
 
 def k37_entry_unreachable(plugin: str, reason: str) -> str:
     """K37. A plugin whose effect report entry the system will not let be reached, for ``gates``; its path is
-    not printed. It is said only as K29 is: with a prefix the name starts with."""
+    not printed, and `reason` is the error's symbolic name, as K29 says. It is said only as K29 is: with a
+    prefix the name starts with."""
     return (
         f"note: the effect report of {plugin_name(plugin)} cannot be reached ({echoed(reason)}); the plugin"
         " is not taken, and its checks were not run"
@@ -436,8 +439,8 @@ def k44_tasks_usage() -> str:
     """K44. What ``tasks --help`` prints."""
     return (
         f"usage: {ENTRY} tasks [--since <YYYY-MM-DD>] [--limit <n>] [--help]\n"
-        "  lists the newest finished tasks of the main branch from git, newest first, and changes nothing:"
-        " a merge with the commits it brought in, or a single commit\n"
+        "  lists the newest finished tasks of the main branch from git, newest first: a merge with the"
+        " commits it brought in, or a single commit; it only reads git, and writes no file itself\n"
         "  --since  only the tasks committed on that day or later; the whole history when not given\n"
         "  --limit  at most that many tasks, a whole number from 1 to 100; 10 when not given"
     )
@@ -616,9 +619,9 @@ def k58_write_usage() -> str:
 
 
 def k59_write_could_not_run(detail: str) -> str:
-    """K59. ``write`` could not run: a call it cannot use, in argparse's words or as a flag given twice,
-    standard input that is closed, or a write the system refuses, the path and the system's words: a folder
-    that does not exist, a path that is a folder, a folder that may not be written."""
+    """K59. ``write`` could not run: a call it cannot use, in argparse's words, as a flag given twice or as an
+    empty ``--file``, standard input that is closed, or a write the system refuses, the path and the system's
+    words: a folder that does not exist, a path that is a folder, a folder that may not be written."""
     return (
         f"BROKEN: write could not run: {escaped(detail)} — fix: run {ENTRY} write --file <path> --section"
         " <name> with the section's text on standard input, naming a file in a folder that exists and that"
@@ -638,6 +641,18 @@ def k71_pattern_name(path: str) -> str:
         " be about another file\n"
         "  fix: name the file with letters, digits, '.', '-', '_' and spaces, such as"
         " kit-feedback-<today's date>.md, and run write again with that --file"
+    )
+
+
+def k72_git_file_name(path: str) -> str:
+    """K72. A file name that starts with ``.git`` in any letter case, such as ``.gitignore``: git reads such
+    files itself. The key of ``write`` after K71."""
+    return (
+        f"RED: write: the file name of {escaped(path)} starts with .git\n"
+        "  why: git reads files of such names itself, so such a file could change what git ignores or"
+        " tracks\n"
+        "  fix: name the file with a plain name, such as kit-feedback-<today's date>.md, and run write"
+        " again with that --file"
     )
 
 

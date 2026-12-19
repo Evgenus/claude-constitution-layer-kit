@@ -28,7 +28,7 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
 Ask these three things, one at a time. Offer the default where this text gives one:
 
 - **The period.** Default: the last 30 days.
-- **The transcripts.** Ask whether you may read this project's session transcripts, and ask the developer to name their folder. Claude Code keeps them under its own configuration folder, in `projects`, in a folder named after this project's path. If the answer is no, skip what needs them.
+- **The transcripts.** Ask whether you may read this project's session transcripts, and ask the developer to name their folder. Claude Code keeps them under its own configuration folder, in `projects`, in a folder named after this project's path. If the answer is no, skip step 2 whole, and say so in the section `not-read`. Even without `--transcripts`, `feedback counts` reads the transcripts that the modules' own logs name.
 - **The feedback file.** Default: `kit-feedback-<today's date>.md` in a folder that git ignores, or in a place outside the repository. `feedback write` makes no folder, so the folder must already exist. It refuses a path that git tracks, or that the path's own repository does not ignore. That way the file is not committed by accident.
 
 Then write the section `run`: the date, the period, and what you were allowed to read.
@@ -50,7 +50,7 @@ Write a dial's name. Write its value only when the value is one of the kit's own
 
 ## Step 2. Counts
 
-Run `feedback counts --plugins const- --since <start of the period> --transcripts <the folder>`. Write the start of the period as a date, YYYY-MM-DD. Leave `--transcripts` out if you may not read them. It takes each enabled plugin that ships an effect report and whose name starts with the prefix given. For each rule it counts how often the rule was applied, bypassed or missed. It withholds every line that could hold project text and says how many it withheld.
+Run `feedback counts --plugins const- --since <start of the period> --transcripts <the folder>`. Write the start of the period as a date, YYYY-MM-DD. If you may not read the transcripts, skip this step whole and say so in the section `not-read`. It takes each enabled plugin that ships an effect report and whose name starts with the prefix given. For each rule it counts how often the rule was applied, bypassed or missed. It withholds every line that could hold project text and says how many it withheld.
 
 Write its output, as it is, as the section `counts`.
 
@@ -66,11 +66,11 @@ Run `feedback tasks --since <start of the period>`. It lists the newest finished
 
 For each task, work out three things. Read the transcripts if you may, and use these commands that only read:
 
-- `git diff --name-only --no-renames <id>^ <id>` names the files a task changed, and it works for a merge too;
-- `git log --oneline <id>^..<id>` shows the commits that a merge brought in;
-- `git show --name-only --no-renames --format= <id>` names the files of the first commit of the history, which has no parent, so the two commands above fail for it.
+- `GIT_NO_LAZY_FETCH=1 git diff --name-only --no-renames <id>^ <id>` names the files a task changed, and it works for a merge too;
+- `GIT_NO_LAZY_FETCH=1 git log --oneline <id>^..<id>` shows the commits that a merge brought in;
+- `GIT_NO_LAZY_FETCH=1 git show --name-only --no-renames --format= <id>` names the files of the first commit of the history, which has no parent, so the two commands above fail for it.
 
-Run no git command that shows the content of files, since in a clone made with a filter that would download it.
+`GIT_NO_LAZY_FETCH=1` keeps git from downloading what a clone made with a filter lacks, since these commands run outside the feedback tools. Run no git command that shows the content of files, since in a clone made with a filter that would download it.
 
 1. What was asked, in general words.
 2. The outcome: done as asked, done after rework, abandoned, or unclear.
@@ -117,4 +117,4 @@ Close by telling the developer three things, in your own words:
 
 1. The file is theirs.
 2. They should read every line before they send it.
-3. The kit's issue tracker is public. A private message to the kit's author is the safer way if they are unsure.
+3. They can send the file as an issue of the kit's repository, which everyone can read. Or they can send it by a private way they already have to the kit's authors. When they are unsure, the private way is the safer one.

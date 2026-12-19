@@ -142,15 +142,15 @@ The shared package updates apart from the plugins. A plugin that needs a later r
 <a id="s7"></a>
 ## Send feedback to the kit
 
-The kit's authors cannot see your project. You can tell them how the kit behaves there by one file that you make and send. The tools that help you make it need release 2.10.0 or later of the shared package. Install it as [prerequisite 3](#s1) says, with the tag `constitution-layer-kit-v2.10.0` in place of the tag there.
+The kit's authors cannot see your project. You can tell them how the kit behaves there by one file that you make and send. The tools that help you make it are in the shared package from version 2.10.0 on. Install a release at that version or later as [prerequisite 3](#s1) says, with that release's tag in place of the tag there.
 
 1. In the project's top folder, run `python3 -m constitution_layer_kit.feedback text`.
 2. Paste what it prints into a fresh Claude Code session opened in that folder.
 3. Answer its questions.
 4. Read the file it writes, every line.
-5. Send it yourself.
+5. Send it yourself, as a public issue of the kit's repository or, safer when unsure, by a private way you have to the kit's authors.
 
-The tools change no tracked file and send nothing. The session is only asked to change nothing, so refuse any prompt to edit a file other than the feedback file. The file goes to a path that git ignores. The last tool searches the file for the project's own names, and it cannot know a secret told in other words.
+The tools change no tracked file, and their own code sends nothing. The session is only asked to change nothing, so refuse any prompt to edit a file other than the feedback file. The file goes to a path that git ignores, or to a place outside the repository. The last tool searches the file for the project's own names, and it cannot know a secret told in other words.
 
 <a id="s5"></a>
 ## Uninstall
