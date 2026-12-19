@@ -30,8 +30,9 @@ USAGE = (
     "  --limit  at most that many tasks, a whole number from 1 to 100; 10 when not given\n"
 )
 REFUSED = (
-    "BROKEN: tasks takes no argument '{}', since it reads only a period and a limit — fix: run"
-    f" {ENTRY} tasks with --since <YYYY-MM-DD>, --limit <n>, both or neither, or {ENTRY} tasks --help"
+    "BROKEN: tasks cannot use the argument '{}': it is no flag of tasks, or a flag given a second time, since"
+    f" it reads only one period and one limit — fix: run {ENTRY} tasks with --since <YYYY-MM-DD>, --limit"
+    f" <n>, both or neither, each once, or {ENTRY} tasks --help"
 )
 BAD_SINCE = (
     "BROKEN: tasks: --since takes a calendar date as YYYY-MM-DD, not {}, since the period starts on that day"
@@ -48,8 +49,26 @@ NO_REPOSITORY = (
     " project's clone"
 )
 NO_GIT = (
-    "BROKEN: tasks needs git on PATH, since it reads the history from git alone — fix: install git"
-    " (https://git-scm.com/downloads), then run tasks again"
+    "BROKEN: tasks needs a git on PATH that starts, since it reads the history from git alone — fix: install"
+    " git (https://git-scm.com/downloads), or repair the git that PATH finds first, then run tasks again"
+)
+SHALLOW = (
+    "note: tasks: this clone's history is cut short, so git reads its oldest commit as the first one; the"
+    " numbers of commits and files of the oldest tasks listed may be too high"
+)
+GIT_FAILED = (
+    "BROKEN: tasks: git could not read the main branch's history: {} answered: {} — fix: run that call in the"
+    " project's clone, repair what it reports, then run tasks again"
+)
+GIT_FAILED_PARTIAL = (
+    "BROKEN: tasks: git could not read the main branch's history: {} answered: {}; this clone was made with a"
+    " filter, so it lacks objects that git would download, and tasks downloads nothing, since it sends"
+    " nothing and receives nothing — fix: run tasks in a clone of the project made without --filter"
+)
+# The call `tasks` makes for the files of a commit that is no merge, as K48 shows it, with the commit's id.
+SHOW_CALL = (
+    "git --no-pager --no-optional-locks show --root --name-only --no-renames --no-show-signature"
+    " --format= {} --"
 )
 
 
@@ -70,10 +89,12 @@ class Repo:
     """A scratch repository whose every commit carries the fixed date of the day of January 2026 it is
     given."""
 
-    def __init__(self, folder: Path, branch: str = "main") -> None:
+    def __init__(self, folder: Path, branch: str = "main", made: bool = False) -> None:
+        """A new repository in `folder`, or the one standing there already where `made`, as a clone."""
         self.top = Path(os.path.realpath(folder))
         self.top.mkdir(parents=True, exist_ok=True)
-        self.git("init", "-q", "-b", branch)
+        if not made:
+            self.git("init", "-q", "-b", branch)
 
     def git(self, *args: str, day: int = 1) -> str:
         stamp = f"2026-01-{day:02d}T12:00:00+0000"
@@ -239,6 +260,119 @@ def test_no_git_on_path_could_not_run(tmp_path: Path, tasks: Runner, monkeypatch
     assert tasks(repo.top) == (1, "", f"{NO_GIT}\n{CLOSING}\n")
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        "#!/no/such/interpreter/anywhere\necho 'git version 2.56.0'\n",  # its interpreter is missing
+        "\x7fELF this is no program the system can start\n",  # no executable format
+    ],
+)
+def test_a_git_that_cannot_start_could_not_run(
+    content: str, tmp_path: Path, tasks: Runner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = Repo(tmp_path / "repo")
+    repo.commit("One", 1, {"a.txt": "a\n"})
+    programs = tmp_path / "programs"
+    programs.mkdir()
+    stand_in = programs / "git"
+    stand_in.write_text(content, encoding="utf-8")
+    stand_in.chmod(0o755)
+    monkeypatch.setenv("PATH", str(programs))  # the stand-in alone on the path, where a lookup finds it
+    assert tasks(repo.top) == (1, "", f"{NO_GIT}\n{CLOSING}\n")
+
+
+def _clone(source: Repo, folder: Path, *options: str) -> Repo:
+    """A clone of `source` over a file:// address, made with `options`, as a Repo of its own."""
+    done = subprocess.run(
+        ["git", "clone", "-q", *options, f"file://{source.top}", str(folder)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        pytest.skip(f"the installed git makes no clone with {' '.join(options)}: {done.stderr.strip()}")
+    return Repo(folder, made=True)
+
+
+def test_a_shallow_clone_says_its_oldest_numbers_may_be_too_high(tmp_path: Path, tasks: Runner) -> None:
+    source = Repo(tmp_path / "source")
+    source.commit("One", 1, {"a.txt": "a\n", "b.txt": "b\n"})
+    second = source.commit("Two", 2, {"c.txt": "c\n"})
+    third = source.commit("Three", 3, {"d.txt": "d\n"})
+    clone = _clone(source, tmp_path / "shallow", "--depth", "2")
+    assert clone.git("rev-parse", "--is-shallow-repository").strip() == "true"
+    # The boundary commit Two is read as a root: its three files, where it changed one.
+    assert tasks(clone.top) == (
+        0,
+        "\n".join(
+            (
+                FIRST,
+                SHALLOW,
+                f"T1 {third[:12]} 2026-01-03: 1 commit(s), 1 file(s): Three",
+                f"T2 {second[:12]} 2026-01-02: 1 commit(s), 3 file(s): Two",
+            )
+        )
+        + "\n",
+        "",
+    )
+    assert tasks(source.top)[1].splitlines()[1] != SHALLOW  # a whole history has no note
+
+
+def _objects(top: Path) -> tuple[int, int]:
+    """The pack files and the loose objects of a repository."""
+    objects = top / ".git" / "objects"
+    packs = len(list((objects / "pack").glob("*.pack")))
+    loose = sum(1 for folder in objects.iterdir() if len(folder.name) == 2 for _ in folder.iterdir())
+    return packs, loose
+
+
+def test_a_treeless_clone_downloads_nothing_and_names_the_cause(tmp_path: Path, tasks: Runner) -> None:
+    source = Repo(tmp_path / "source")
+    source.commit("One", 1, {"a.txt": "a\n"})
+    newest = source.commit("Two", 2, {"b.txt": "b\n"})
+    source.git("config", "uploadpack.allowFilter", "true")  # the source's own configuration
+    clone = _clone(source, tmp_path / "treeless", "--filter=tree:0", "--no-checkout")
+    marked = subprocess.run(
+        ["git", "config", "--get-regexp", "promisor$|partialclone$"],
+        cwd=clone.top,
+        capture_output=True,
+        check=False,
+    )
+    if marked.returncode != 0:
+        pytest.skip("the installed git made no partial clone with --filter=tree:0")
+    before = _objects(clone.top)
+    # The tool ends with exit 1: the files of a task need trees the clone lacks, and it downloads none. Git
+    # reads the parent's tree first, the one it compares the newest commit with.
+    tree = source.id(f"{newest}^^{{tree}}")
+    call = SHOW_CALL.format(newest[:12])
+    detail = f"fatal: unable to read tree ({tree[:12]})"
+    assert tasks(clone.top) == (1, "", f"{GIT_FAILED_PARTIAL.format(call, detail)}\n{CLOSING}\n")
+    assert _objects(clone.top) == before
+    assert "GIT_NO_LAZY_FETCH" not in os.environ  # the entry set it for the tool's length alone
+    # The control: the same call without the entry's setting downloads the tree and writes a pack.
+    clone.git("show", "--root", "--name-only", "--format=", newest, "--")
+    assert _objects(clone.top) != before
+
+
+def test_a_failed_call_is_named_in_its_own_words(tmp_path: Path, tasks: Runner) -> None:
+    repo = Repo(tmp_path / "broken")
+    repo.commit("One", 1, {"a.txt": "a\n"})
+    newest = repo.commit("Two", 2, {"b.txt": "b\n"})
+    tree = repo.id(f"{newest}^{{tree}}")
+    (repo.top / ".git" / "objects" / tree[:2] / tree[2:]).unlink()  # the newest commit's tree is gone
+    shown = subprocess.run(
+        ["git", "show", "--root", "--name-only", "--format=", newest, "--"],
+        cwd=repo.top,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    detail = shown.stderr.splitlines()[0].replace(tree, tree[:12])  # git's own first line, the id cut
+    assert detail.startswith("fatal: ") and tree[:12] in detail
+    call = SHOW_CALL.format(newest[:12])
+    assert tasks(repo.top) == (1, "", f"{GIT_FAILED.format(call, detail)}\n{CLOSING}\n")
+
+
 def test_master_is_the_main_branch_where_it_is_the_only_branch(tmp_path: Path, tasks: Runner) -> None:
     repo = Repo(tmp_path / "master-only", branch="master")
     first = repo.commit("One", 1, {"a.txt": "a\n"})
@@ -304,6 +438,26 @@ def test_a_subject_is_escaped_and_cut(tmp_path: Path, tasks: Runner) -> None:
     assert "\t" not in out and "\x1b" not in out
 
 
+def test_separators_and_format_characters_of_a_subject_are_escaped(tmp_path: Path, tasks: Runner) -> None:
+    repo = Repo(tmp_path / "unicode")
+    # A line separator, a paragraph separator, a right-to-left override, a zero-width space, a byte-order
+    # mark.
+    commit = repo.commit("a\u2028b\u2029c\u202ed\u200be\ufefff", 1, {"a.txt": "a\n"})
+    code, out, err = tasks(repo.top)
+    assert (code, err) == (0, "")
+    shown = "a\\u2028b\\u2029c\\u202ed\\u200be\\ufefff"
+    assert out == listed(f"T1 {commit[:12]} 2026-01-01: 1 commit(s), 1 file(s): {shown}")
+
+
+def test_an_empty_subject_leaves_no_space_at_the_end(tmp_path: Path, tasks: Runner) -> None:
+    repo = Repo(tmp_path / "empty-subject")
+    (repo.top / "a.txt").write_text("a\n", encoding="utf-8")
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "--allow-empty-message", "--cleanup=verbatim", "-m", "")
+    commit = repo.id("HEAD")
+    assert tasks(repo.top) == (0, listed(f"T1 {commit[:12]} 2026-01-01: 1 commit(s), 1 file(s):"), "")
+
+
 @pytest.mark.parametrize(
     ("argv", "text"),
     [
@@ -318,6 +472,12 @@ def test_a_subject_is_escaped_and_cut(tmp_path: Path, tasks: Runner) -> None:
         (["--limit=-1"], BAD_LIMIT.format("'-1'")),
         (["--limit"], BAD_LIMIT.format("no value")),
         (["--limit", "5", "extra"], REFUSED.format("extra")),
+        (["--limit", "0010"], BAD_LIMIT.format("'0010'")),
+        # Thousands of digits: refused by their number, never parsed into a number Python will not convert.
+        (["--limit", "9" * 5000], BAD_LIMIT.format("'" + "9" * 80 + "… [5000 characters]'")),
+        (["--since", "2026-01-01", "--since", "2026-01-02"], REFUSED.format("--since")),
+        (["--limit=2", "--limit=3"], REFUSED.format("--limit=3")),
+        (["--limit", "2", "--since=2026-01-01", "--limit", "2"], REFUSED.format("--limit")),
     ],
 )
 def test_each_refusal_teaches_and_exits_1(

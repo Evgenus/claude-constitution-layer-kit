@@ -10,11 +10,13 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path
 
 import pytest
-from constitution_layer_kit import __version__
+from constitution_layer_kit import __version__, cli, identity, messages
+from constitution_layer_kit.feedback import __main__ as dispatcher
 from constitution_layer_kit.feedback import texts
 from constitution_layer_kit.feedback.__main__ import TOOLS, main
 
@@ -64,6 +66,9 @@ SAMPLES: dict[str, object] = {
     "prefix": "const-",
     "unnamed": 2,
     "unstarted": 1,
+    "exception": "OSError",
+    "call": "git --no-pager --no-optional-locks log --first-parent 0123456789ab --",
+    "partial": True,
 }
 
 
@@ -149,6 +154,100 @@ def test_an_unknown_tool_is_refused_with_exit_1(capsys: pytest.CaptureFixture[st
         f"BROKEN: feedback has no tool 'nosuch' — fix: run {ENTRY} with one of text, counts, gates, tasks,"
         f" write, check, or {ENTRY} --help\n"
     )
+
+
+CLOSING = "BROKEN: the feedback tool {} could not run — nothing was done; the line above says why"
+UNEXPECTED = (
+    "BROKEN: the feedback tool {} stopped on an unexpected {}; its message is not shown, since it can hold a"
+    " path of the project — fix: run the tool again; if it fails the same way, write in the section not-read"
+    " of the feedback file, in general words, that this tool could not run"
+)
+
+
+@pytest.mark.parametrize(
+    ("raised", "kind"),
+    [(OSError("…/secret/path"), "OSError"), (RuntimeError("a secret detail"), "RuntimeError")],
+)
+def test_an_unexpected_exception_is_one_line_with_its_type_alone(
+    raised: Exception, kind: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def tool(argv: object) -> int:
+        print("before the failure")
+        raise raised
+
+    monkeypatch.setitem(TOOLS, "tasks", tool)
+    assert main(["tasks", "--limit", "1"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == "before the failure\n"
+    assert printed.err == f"{UNEXPECTED.format('tasks', kind)}\n{CLOSING.format('tasks')}\n"
+    assert "secret" not in printed.out + printed.err and "Traceback" not in printed.err
+
+
+def test_an_exit_and_an_interrupt_are_not_caught_as_failures(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def exits(argv: object) -> int:
+        raise SystemExit(3)
+
+    def interrupted(argv: object) -> int:
+        raise KeyboardInterrupt
+
+    monkeypatch.setitem(TOOLS, "write", exits)
+    with pytest.raises(SystemExit):
+        main(["write"])
+    monkeypatch.setitem(TOOLS, "write", interrupted)
+    monkeypatch.setattr(cli, "die_by_interrupt", lambda: 130)  # the real one ends the process by the signal
+    assert main(["write"]) == 130
+    assert capsys.readouterr() == (
+        "",
+        "BROKEN: interrupted before the run was done — fix: run it again, and let it finish\n",
+    )
+
+
+def test_git_is_set_to_fetch_nothing_and_take_no_optional_lock_for_the_tool_alone(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("GIT_NO_LAZY_FETCH", raising=False)
+    monkeypatch.setenv("GIT_OPTIONAL_LOCKS", "1")  # a value the caller set stands
+    child = "import os; print(os.environ.get('GIT_NO_LAZY_FETCH'), os.environ.get('GIT_OPTIONAL_LOCKS'))"
+
+    def tool(argv: object) -> int:
+        done = subprocess.run([sys.executable, "-c", child], capture_output=True, text=True, check=True)
+        print(done.stdout, end="")
+        return 0
+
+    monkeypatch.setitem(TOOLS, "gates", tool)
+    assert main(["gates"]) == 0
+    assert capsys.readouterr() == ("1 1\n", "")
+    assert "GIT_NO_LAZY_FETCH" not in os.environ and os.environ["GIT_OPTIONAL_LOCKS"] == "1"
+    monkeypatch.delenv("GIT_OPTIONAL_LOCKS")
+    assert main(["gates"]) == 0
+    assert capsys.readouterr() == ("1 0\n", "")
+    assert "GIT_OPTIONAL_LOCKS" not in os.environ
+
+
+def test_a_tool_runs_in_the_entry_scope_and_a_scope_of_its_own_nests(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inner = replace(dispatcher.IDENTITY, namespace="inner")
+
+    def tool(argv: object) -> int:
+        print(messages.c3_git_missing().render())
+        with identity.declared(inner):
+            print(identity.current().namespace)
+        print(identity.current().namespace)
+        return 0
+
+    monkeypatch.setitem(TOOLS, "counts", tool)
+    assert main(["counts"]) == 0
+    assert capsys.readouterr() == (
+        "BROKEN: feedback needs git on PATH — fix: install git (https://git-scm.com/downloads)\n"
+        "inner\n"
+        "feedback\n",
+        "",
+    )
+    with pytest.raises(RuntimeError):  # the scope closes with the tool
+        identity.current()
 
 
 def test_every_text_is_written_and_names_no_home() -> None:

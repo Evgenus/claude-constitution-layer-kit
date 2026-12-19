@@ -3,7 +3,8 @@
 Each function's name starts with the stable key of its text, of the family ``K``: ``k1_`` to ``k9_`` the
 entry itself, ``k10_`` to ``k19_`` the tool ``text``, ``k20_`` to ``k29_`` ``counts``, ``k30_`` to ``k39_``
 ``gates``, ``k40_`` to ``k49_`` ``tasks``, ``k50_`` to ``k59_`` ``write`` and ``k60_`` to ``k69_``
-``check``; a later text takes the next free key of its tool's tens. A refusal states what failed, why the
+``check``; a later text takes the next free key of its tool's tens, and where those are full the first
+free key of the tens after ``k69_``, as ``k70_`` of ``tasks``. A refusal states what failed, why the
 rule exists in one clause, and the exact fix; a could-not-run text is one self-sufficient line. A plugin is
 printed by the part of its id before ``@``, never by its marketplace's name. No text cites a document.
 
@@ -13,6 +14,7 @@ package built without it fails at its first import and never later, in the middl
 
 from __future__ import annotations
 
+import unicodedata
 from enum import StrEnum
 from importlib.resources import files
 
@@ -103,6 +105,17 @@ def k3_could_not_run(tool: str) -> str:
     """K3. The closing line the entry prints after a tool that could not run."""
     return (
         f"BROKEN: the feedback tool {echoed(tool)} could not run — nothing was done; the line above says why"
+    )
+
+
+def k4_unexpected(tool: str, exception: str) -> str:
+    """K4. A tool that stopped on an exception nobody planned for: the tool and the exception's type alone,
+    never its message, which can hold a path of the project."""
+    return (
+        f"BROKEN: the feedback tool {echoed(tool)} stopped on an unexpected {echoed(exception)}; its message"
+        " is not shown, since it can hold a path of the project — fix: run the tool again; if it fails the"
+        " same way, write in the section not-read of the feedback file, in general words, that this tool"
+        " could not run"
     )
 
 
@@ -371,13 +384,29 @@ def k40_tasks_first_line() -> str:
 def k41_task(number: int, commit: str, date: str, commits: int, files: int, subject: str) -> str:
     """K41. One finished unit of work: its T-number, the first 12 characters of its commit's id, for the
     session to look closer with ``git show --stat``, its date, its number of commits and files, and its
-    subject, cut at 80 characters, with a backslash, a line break and every other control character
-    escaped."""
-    kept = "".join(
-        "\\t" if char == "\t" else f"\\x{ord(char):02x}" if ord(char) < 32 or 127 <= ord(char) < 160 else char
-        for char in echoed(subject)
-    )
-    return f"T{number} {escaped(commit[:12])} {escaped(date)}: {commits} commit(s), {files} file(s): {kept}"
+    subject, cut at 80 characters, with a backslash, a line break and every character of the categories Cc,
+    Cf, Zl and Zp escaped: a control, a format character such as a direction override or a zero-width
+    space, and the line and paragraph separators. An empty subject leaves no space at the line's end."""
+    kept = "".join(_one_char(char) for char in echoed(subject))
+    head = f"T{number} {escaped(commit[:12])} {escaped(date)}: {commits} commit(s), {files} file(s):"
+    return f"{head} {kept}" if kept else head
+
+
+# The Unicode categories a subject shows escaped: controls, format characters, line and paragraph separators.
+_ESCAPED = frozenset({"Cc", "Cf", "Zl", "Zp"})
+
+
+def _one_char(char: str) -> str:
+    """One character of a subject as K41 shows it: a tab as ``\\t``, a character of `_ESCAPED` by its code
+    point, any other as it is."""
+    if char == "\t":
+        return "\\t"
+    if unicodedata.category(char) not in _ESCAPED:
+        return char
+    point = ord(char)
+    if point < 0x100:
+        return f"\\x{point:02x}"
+    return f"\\u{point:04x}" if point < 0x10000 else f"\\U{point:08x}"
 
 
 def k42_no_task(since: str) -> str:
@@ -406,10 +435,11 @@ def k44_tasks_usage() -> str:
 
 
 def k45_tasks_refused(argument: str) -> str:
-    """K45. ``tasks`` could not run: an argument it does not take."""
+    """K45. ``tasks`` could not run: an argument it does not take, or a flag given a second time."""
     return (
-        f"BROKEN: tasks takes no argument '{echoed(argument)}', since it reads only a period and a limit"
-        f" — fix: run {ENTRY} tasks with --since <YYYY-MM-DD>, --limit <n>, both or neither, or {ENTRY}"
+        f"BROKEN: tasks cannot use the argument '{echoed(argument)}': it is no flag of tasks, or a flag given"
+        " a second time, since it reads only one period and one limit — fix: run"
+        f" {ENTRY} tasks with --since <YYYY-MM-DD>, --limit <n>, both or neither, each once, or {ENTRY}"
         " tasks --help"
     )
 
@@ -436,19 +466,39 @@ def k47_bad_limit(value: str) -> str:
     )
 
 
-def k48_git_failed(detail: str) -> str:
-    """K48. ``tasks`` could not run: a git call that reads the history answered with an error."""
+def k48_git_failed(call: str, detail: str, partial: bool) -> str:
+    """K48. ``tasks`` could not run: a git call that reads the history answered with an error. `call` is
+    the call as a person can run it, ``git`` first, its object ids cut to 12 characters; `detail` git's first
+    line; `partial` whether the clone was made with a filter, the cause the text then names."""
+    failed = f"BROKEN: tasks: git could not read the main branch's history: {escaped(call)} answered:"
+    if partial:
+        return (
+            f"{failed} {escaped(detail)}; this clone was made with a filter, so it lacks objects that git"
+            " would download, and tasks downloads nothing, since it sends nothing and receives nothing — fix:"
+            " run tasks in a clone of the project made without --filter"
+        )
     return (
-        f"BROKEN: tasks: git could not read the main branch's history: {escaped(detail)} — fix: run git log"
-        " --first-parent in the project's clone, repair what it reports, then run tasks again"
+        f"{failed} {escaped(detail)} — fix: run that call in the project's clone, repair what it reports,"
+        " then run tasks again"
     )
 
 
 def k49_no_git() -> str:
-    """K49. ``tasks`` could not run: there is no git on PATH."""
+    """K49. ``tasks`` could not run: no git on PATH can be started — none is there, its interpreter is
+    missing, or it is no program the system can start."""
     return (
-        "BROKEN: tasks needs git on PATH, since it reads the history from git alone — fix: install git"
-        " (https://git-scm.com/downloads), then run tasks again"
+        "BROKEN: tasks needs a git on PATH that starts, since it reads the history from git alone — fix:"
+        " install git (https://git-scm.com/downloads), or repair the git that PATH finds first, then run"
+        " tasks again"
+    )
+
+
+def k70_shallow() -> str:
+    """K70. The note under the first line of ``tasks`` in a shallow clone, whose oldest commit git reads as
+    a root."""
+    return (
+        "note: tasks: this clone's history is cut short, so git reads its oldest commit as the first one; the"
+        " numbers of commits and files of the oldest tasks listed may be too high"
     )
 
 
