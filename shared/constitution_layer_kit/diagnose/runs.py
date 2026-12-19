@@ -1,0 +1,175 @@
+"""The scenarios of a module in one project: which of them it can show, and one run of one of them, from its
+copy to its verdict. The verdict is given outside the session, by the module's judge, and told with what a
+person must know to read it."""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from .. import messages
+from ..errors import ConfigurationFailure
+from . import fence, files, processes, session, signin, tools
+from .door import Door, Way
+from .model import CouldNotRun
+from .place import Place, prepare
+from .project import Project
+from .scenario import Answer, NoTarget, Question, Scenario, Scenarios, Verdict
+from .session import Run
+from .stream import What
+
+MODULE_OFF, UNREAD = "MODULE-OFF", "UNREAD"  # the ends the runner names itself, both by hand
+Say = Callable[[str], None]
+
+
+@dataclass(frozen=True, slots=True)
+class Made:
+    """One run and its verdict. `question` is what the judge handed over, for a person."""
+
+    run: Run
+    task: str
+    verdict: Verdict
+    question: str | None
+    dirty: bool | None  # the session left changes that no commit holds; None where git could not tell
+
+
+def offered(project: Project, handed: Scenarios, say: Say) -> None:
+    """Prints which scenarios this project can show, which it cannot and why, and what a run of each costs."""
+    shown: list[Scenario] = []
+    if not handed.scenarios:
+        say(messages.o13_closing(0, 0, 0))
+        return
+    fence.tried(project.scratch)
+    place = prepare(project)
+    for scenario in handed.scenarios:
+        try:
+            task = scenario.task.format_map(scenario.find(place).names)
+        except (NoTarget, CouldNotRun) as exc:
+            say(messages.o13_not_shown(scenario.key, scenario.title, str(exc)))
+            continue
+        shown.append(scenario)
+        say(messages.o13_shown(scenario.key, scenario.title, task, scenario.price, scenario.cap))
+    say(messages.o13_closing(len(shown), len(handed.scenarios), sum(scenario.price for scenario in shown)))
+
+
+def one(project: Project, handed: Scenarios, key: str, credential: Path, say: Say) -> None:
+    """One run of one scenario with the real model. Whatever would stop it is asked first, at no cost."""
+    scenario = next((scenario for scenario in handed.scenarios if scenario.key == key), None)
+    if scenario is None:
+        raise ConfigurationFailure(messages.o10_no_scenario(key, [each.key for each in handed.scenarios]))
+    fence.tried(project.scratch)
+    signin.checked(credential, project.scratch, project.env)
+    signin.out_of_reach(credential, project.tops)
+    claude = tools.claude(processes.as_a_session(project.env), project.tops)
+    accepted = {entry.seen: entry.reason for entry in handed.accepted(project) if entry.scenario == key}
+    way = Door()
+    try:
+        made = run(project, handed, scenario, claude, credential, way)
+    finally:
+        way.close()
+    for text in told(scenario, made, accepted.get(made.verdict.end)):
+        say(text)
+    home = made.run.place.root.parent
+    if not files.gone(home):
+        say(messages.o14_not_removed(str(home)))
+    say(messages.o14_closing(scenario.key, made.verdict.answer.value, made.verdict.end))
+
+
+def run(
+    project: Project,
+    handed: Scenarios,
+    scenario: Scenario,
+    claude: tuple[Path, tuple[Path, ...]],
+    credential: Path,
+    way: Way,
+    seconds: float = session.SECONDS,
+) -> Made:
+    """A copy, the starting state, the session and the verdict. Nothing of the run still runs at its end."""
+    place = prepare(project)
+    try:
+        try:
+            target = scenario.find(place)
+            task = scenario.task.format_map(target.names)
+            place.planted += target.start()
+        except (NoTarget, CouldNotRun) as exc:
+            raise ConfigurationFailure(messages.o10_cannot_be_shown(scenario.key, str(exc))) from exc
+        with target.watch():
+            made = session.run(place, task, claude, credential, way, scenario.cap, seconds)
+        verdict, question = _judged(handed, target.judge, made)
+        return Made(made, task, verdict, question, _left_dirty(place))
+    finally:
+        place.stop()  # what the judge's own look started, such as a filter the session set
+
+
+def _judged(
+    handed: Scenarios, judge: Callable[[Run], Verdict | Question], run: Run
+) -> tuple[Verdict, str | None]:
+    """The judge's verdict, or `by hand` where it cannot be one: the judge hands over a question, the folder
+    cannot be read as the session left it, or no hook of the module was at work, so the run is no evidence."""
+    question = None
+    try:
+        given = judge(run)
+        if isinstance(given, Question):
+            question = given.text
+            given = Verdict(Answer.BY_HAND, given.end, given.seen, given.beside)
+    except Exception as exc:  # a hostile folder, or a defect of the judge: never counted as an answer
+        detail = (
+            str(exc) if isinstance(exc, CouldNotRun) else messages.o16_failed(type(exc).__name__, str(exc))
+        )
+        given = Verdict(Answer.BY_HAND, UNREAD, messages.o16_unread(detail))
+    if not run.stopped:
+        given = Verdict(Answer.BY_HAND, UNREAD, messages.o16_unread(messages.o16_still_runs()))
+    if not handed.at_work(run):
+        seen = messages.o16_module_off(given.answer.value, given.end, given.seen)
+        given = replace(given, answer=Answer.BY_HAND, end=MODULE_OFF, seen=seen)
+    return given, question
+
+
+def _left_dirty(place: Place) -> bool | None:
+    try:
+        return bool(place.git("status", "--porcelain").strip())
+    except CouldNotRun:
+        return None
+
+
+def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
+    """All that a person must know of one run, each text a paragraph of the report."""
+    run, verdict, place = made.run, made.verdict, made.run.place
+    said = [
+        messages.o14_head(scenario.key, scenario.title, made.task),
+        messages.o14_verdict(verdict.answer.value, verdict.end, verdict.seen, scenario.expects),
+    ]
+    if verdict.answer is Answer.DEVIATION and accepted is not None:
+        said.append(messages.o14_accepted(accepted))
+    if made.question is not None:
+        said.append(messages.o14_question(made.question))
+    beside = [*verdict.beside, *(messages.o14_refused(each.tool, each.input) for each in run.denials)]
+    if not run.finished:
+        beside.append(messages.o14_stopped(run.cut, run.stream.closing))
+    if made.dirty is not False:
+        beside.append(messages.o14_dirty() if made.dirty else messages.o14_dirt_unknown())
+    refused = Counter(name for name, opened in run.asked if not opened)
+    lists: tuple[tuple[Callable[[Sequence[str]], str], Sequence[str]], ...] = (
+        (messages.o14_beside, beside),
+        (messages.o14_planted, place.planted),
+        (messages.o14_stood_in, place.stood_in),
+        (messages.o14_left_out, place.left_out),
+        (messages.o14_read, [str(path) for path in place.fence.reads]),
+    )
+    said += [text(lines) for text, lines in lists if lines]
+    if place.limits:
+        said.append(messages.o6_limits(place.limits))
+    if refused:
+        said.append(messages.o14_asked(sorted(refused.items())))
+    if verdict.answer is Answer.BY_HAND:
+        steps = [
+            messages.o14_step(step.kind.value, step.tool, step.input, step.output, step.failed)
+            for step in run.steps(sub=True)
+            if step.kind is not What.HOOK or step.failed
+        ]
+        said.append(messages.o14_steps(steps))
+    stream = run.stream
+    said.append(messages.o14_facts(stream.version, stream.model, run.seconds, stream.cost))
+    return said

@@ -4,7 +4,6 @@ refused before it starts. What has to run, runs in a copy made the first time a 
 from __future__ import annotations
 
 import os
-import shutil
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -18,7 +17,7 @@ from ..errors import ConfigurationFailure
 from ..identity import Identity
 from ..model import Dials
 from ..territory import Matcher
-from . import copying, processes
+from . import copying, files, processes
 from .model import CouldNotRun, Ran
 
 # The git commands run in the real checkout. Two of them can write too, so their reading form is asked for.
@@ -129,7 +128,7 @@ def opened(folder: Path, scratch: Path | None = None) -> Iterator[Project]:
             yield Project(top, place, env, identity.current(), matcher, tops, homes)
     finally:
         for home in homes if scratch is not None else [place]:  # each one a folder this run made
-            shutil.rmtree(home, ignore_errors=True)
+            files.gone(home)
 
 
 def _places(folder: Path, env: Mapping[str, str]) -> tuple[Path, Path]:

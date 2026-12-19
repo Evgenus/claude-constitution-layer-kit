@@ -23,20 +23,26 @@ SETTINGS = frozenset(
     " core.safecrlf core.excludesfile core.attributesfile core.hookspath merge.ff pull.ff pull.rebase"
     " push.default trailer.separators user.name user.email".split()
 )
+CLAUDE = ".claude"  # the platform's folder in a project
+LOCAL_SETTINGS = (
+    f"{CLAUDE}/settings.local.json"  # Claude Code's settings of one person, which git rarely holds
+)
 HEADS = "refs/heads"  # where git keeps the branches of a repository
 # The files that name a Python for a version manager this run does not follow.
 VERSION_FILES = frozenset({".tool-versions", "mise.toml", ".mise.toml"})
 
 
-def make_copy(project: Project) -> Path:
+def make_copy(project: Project, home: Path | None = None) -> Path:
     """A clone with every branch, tag and remote-tracking branch of the real checkout, on the same branch. It
-    shares no file with it: git refreshes the time of an object it writes again, through a hard link too."""
+    shares no file with it: git refreshes the time of an object it writes again, through a hard link too. With
+    `home`, a folder that stands, it is made there and stays after the run."""
 
     def git(folder: Path, *args: str) -> str:
         return processes.git(folder, project.env, *args)
 
-    home = Path(tempfile.mkdtemp(prefix="copy-", dir=project.scratch))
-    project.homes.append(home)
+    if home is None:
+        home = Path(tempfile.mkdtemp(prefix="copy-", dir=project.scratch))
+        project.homes.append(home)
     copy, store = home / "copy", home / "copy" / ".git"
     git(home, "clone", "-q", "--mirror", "--no-hardlinks", "--template=", str(project.root), str(store))
     git(home, "--git-dir", str(store), "config", "core.bare", "false")
@@ -52,7 +58,8 @@ def make_copy(project: Project) -> Path:
     if project.ask("rev-parse", "--verify", "--quiet", "HEAD"):
         git(copy, "reset", "-q", "--hard")
     _tell_limits(project)
-    _same_dials(project, copy)
+    _as_it_stands(project, copy, project.gate.dials_file)
+    _as_it_stands(project, copy, LOCAL_SETTINGS)
     return copy
 
 
@@ -114,13 +121,19 @@ def _remote(project: Project, bare: Path, copy: Path, name: str) -> None:
         git(bare, "symbolic-ref", "HEAD", default.replace(f"refs/remotes/{name}/", f"{HEADS}/", 1))
 
 
-def _same_dials(project: Project, copy: Path) -> None:
-    """The dials file as it stands in the real tree, a change not yet committed too, hidden from git's status
-    in the copy: the copy is clean, and its scripts read the settings the project's own sessions read."""
-    name = project.gate.dials_file
+def _as_it_stands(project: Project, copy: Path, name: str) -> None:
+    """One file as it stands in the real tree, a change not yet committed too, hidden from git's status in the
+    copy: the copy is clean, and what runs there reads the settings the project's own sessions read. The
+    project can hold a link in the place of the file, which goes first, or of its folder: then nothing is
+    written, since a link can lead to a file of the person."""
     real, there = project.root / name, copy / name
     wanted = real.read_bytes() if real.is_file() else None
-    if wanted == (there.read_bytes() if there.is_file() else None):
+    folder = there.parent
+    if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+        if wanted is not None:
+            project.limit(messages.o9_folder_is_a_link(name))
+        return
+    if not there.is_symlink() and wanted == (there.read_bytes() if there.is_file() else None):
         return
     if processes.git(copy, project.env, "ls-files", "--", name):
         processes.git(copy, project.env, "update-index", "--assume-unchanged", "--", name)
@@ -129,4 +142,5 @@ def _same_dials(project: Project, copy: Path) -> None:
             exclude.write(f"\n/{name}\n")
     there.unlink(missing_ok=True)
     if wanted is not None:
+        folder.mkdir(exist_ok=True)
         there.write_bytes(wanted)

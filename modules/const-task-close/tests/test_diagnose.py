@@ -1601,7 +1601,10 @@ def test_whole_run(play: Callable[..., None]) -> None:
     )
 
 
-USAGE = "--checks [<project>] [--scratch <folder>]"
+USAGE = (
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
+    " | --run <key> --credential <file> [<project>], each with [--scratch <folder>]"
+)
 
 
 def broken(done: Result, line: str) -> None:
@@ -1612,15 +1615,21 @@ def entry_help(small: Small) -> None:
     done = small.entry("--help")
     text = (
         f"usage: diagnose.sh {USAGE}\n"
-        "  --checks   look at how this module is set up in the project, the current folder by default\n"
-        "  --scratch  the one folder to write in, outside the project; by default one of its own, removed at"
-        " the end\n"
+        "  --checks      look at how this module is set up in the project, the current folder by default\n"
+        "  --copy        make a copy of the project in a new folder, to try an edit there; it stays\n"
+        "  --scenarios   say which scenarios this project can show, and what a run costs; macOS alone\n"
+        "  --run         make one run of one scenario with the real model, in a fenced copy; macOS alone\n"
+        "  --credential  your file of one line for --run, that only you can read:"
+        " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
+        " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
+        " at the end\n"
     )
     same((done.code, done.stdout, done.stderr), (0, text, ""))
 
 
 def entry_misused(small: Small) -> None:
-    unrequired = "the following arguments are required: --checks"
+    unrequired = "one of the arguments --checks --copy --scenarios --run is required"
     broken(small.entry(), f"BROKEN: misinvocation: {unrequired} — fix: {USAGE}")
     unknown = "unrecognized arguments: --scan"
     broken(small.entry("--checks", ".", "--scan"), f"BROKEN: misinvocation: {unknown} — fix: {USAGE}")

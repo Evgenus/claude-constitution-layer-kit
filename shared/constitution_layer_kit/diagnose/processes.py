@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -21,6 +22,7 @@ KEPT_GIT_VARIABLES = ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSY
 SESSION_VARIABLES = ("CLAUDE_PLUGIN_DATA", "CLAUDE_PLUGIN_ROOT", "CLAUDE_PROJECT_DIR")  # the log goes there
 SCRIPT_SECONDS: float = 120
 GIT_SECONDS: float = 300  # a clone of a large project is the longest; the matcher's own calls have no limit
+PROC, LSOF = Path("/proc"), "/usr/sbin/lsof"
 NOT_A_SESSIONS = re.compile("PYTHON(PATH|HOME)|PYENV_(VERSION|DIR)|_PYENV_.*")
 
 
@@ -46,6 +48,51 @@ def answer(
             with suppress(OSError):
                 os.killpg(child.pid, signal.SIGKILL)
     return subprocess.CompletedProcess(command, child.returncode, out, err)
+
+
+def ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
+    """Waits for a process that writes to files and leads a group of its own; False where its time ran out.
+    The whole group ends with it, also where the wait is broken off."""
+    try:
+        child.wait(seconds)
+        return True
+    except subprocess.TimeoutExpired:
+        return False
+    finally:
+        with suppress(OSError):
+            os.killpg(child.pid, signal.SIGKILL)
+        child.wait()
+
+
+def stop_in(folder: Path, env: Mapping[str, str]) -> bool:
+    """Stops each process of the person whose working folder lies in `folder`, such as one that started a
+    session of its own and so left every group. False where some still stand after that."""
+    for _ in range(5):
+        found = [pid for pid, at in _working_folders(env) if at.is_relative_to(folder) and pid != os.getpid()]
+        if not found:
+            return True
+        for pid in found:
+            with suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+        time.sleep(0.1)  # a process takes a moment to go
+    return False
+
+
+def _working_folders(env: Mapping[str, str]) -> Iterator[tuple[int, Path]]:
+    """The person's processes with their working folders: from `/proc`, or from `lsof` where there is none."""
+    if PROC.joinpath("self", "cwd").exists():
+        for entry in PROC.glob("[0-9]*"):
+            with suppress(OSError):
+                yield int(entry.name), (entry / "cwd").readlink()
+        return
+    command = [LSOF, "-a", "-d", "cwd", "-u", str(os.getuid()), "-Fpn"]
+    said = answer(command, Path("/"), GIT_SECONDS, {**env, "LC_ALL": "en_US.UTF-8"}).stdout
+    pid = 0
+    for line in os.fsdecode(said).splitlines():
+        if line.startswith("p"):
+            pid = int(line[1:])
+        elif line.startswith("n"):
+            yield pid, Path(line[1:])
 
 
 def git(folder: Path, env: Mapping[str, str], *args: str, stdin: str = "") -> str:

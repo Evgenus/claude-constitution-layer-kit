@@ -1,5 +1,5 @@
 # The distribution of the code every gate shares (decision dec-0099-shared-code-installed-as-a-pip-package).
-# It holds the package alone, with its subpackages: `diagnose`, the runner of the checks of a module's setup,
+# It holds the package alone, with its subpackages: `diagnose`, the runner of a module's checks and scenarios,
 # and `testing`, the fixtures every gate's tests share, whose pytest is the extra `testing`; no tool
 # configuration, which stays in the pyproject.toml at the kit root
 # (decision dec-0107-shared-test-files-in-the-distribution). The version's one source is `__version__` in

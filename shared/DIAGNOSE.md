@@ -17,14 +17,14 @@ A diagnosis tells a person how one module is set up in one project, and how sess
 - **The checks** are code and call no model. They find a setting that parses and does not do what its words say.
 - **The scenarios** are small tasks. Each is given to a headless session of Claude Code in a copy of the project. The copy has the project's instructions, dials, settings and every installed module. What the session does is the evidence.
 
-The verdict on a scenario is given outside that session and outside the project's settings. Code judges what code can. Where no code can tell, a person reads the run.
+The verdict on a scenario is given outside that session and outside the project's settings. Code judges what code can. Where no code can tell, a person does. The module's judge may hand over one neutral question, and the person answers it from the run, which is then told step by step.
 
 The module's entry `diagnose.sh` is `advisory`. It informs a person, blocks nothing, never exits 2 and is never red. It exits 0 once the run is made, whatever it saw, and 1 when the run could not be made.
 
 | form | what it does |
 |---|---|
 | `--checks [<project>]` | runs every check of the module and prints what each saw |
-| `--copy <folder> [<project>]` | makes a copy of the project in that folder. An edit is tried there, with the other forms run on the copy, before anyone makes it in the project |
+| `--copy <folder> [<project>]` | makes a copy of the project in that folder, which is new or empty. The copy stays. An edit is tried there, with the other forms run on the copy, before anyone makes it in the project |
 | `--scenarios [<project>]` | says which scenarios this project can show, which it cannot and why, and what one run of each costs |
 | `--run <key> --credential <file> [<project>]` | makes one run of one scenario with the real model, and prints the verdict with what the person must be told |
 
@@ -33,15 +33,16 @@ The module's entry `diagnose.sh` is `advisory`. It informs a person, blocks noth
 <a id="g7"></a>
 ## 7. The interface a module fills
 
-1. **The entry.** `scripts/diagnose.sh` and its Python entry file have the form of the effect entry, item 10 of [kit-shared-gate-code §2](GATE.md#g2). The entry file hands the module's identity, its checks and its scenarios to `diagnose.entry`. Both lists are loaded after the preflight.
+1. **The entry.** `scripts/diagnose.sh` and its Python entry file have the form of the effect entry, item 10 of [kit-shared-gate-code §2](GATE.md#g2). The entry file hands the module's identity, its checks and its scenarios to `diagnose.entry`. Both lists are loaded after the preflight. The scenarios come as one `Scenarios` of `diagnose.scenario`. It holds the list, `at_work` of item 7 and `accepted` of item 8.
 2. **A check** has a key, a title and `find`. The code of `find` takes the project and gives back what it saw. Each thing seen has a kind, the setting or file it is about, its evidence, what it means there, and one edit that mends it. Where only a person can know the edit, it gives none.
 3. **The kinds of what a check saw** are three. A `finding` is a setting that does not do what its words say, whatever the team meant. A `fact` may be meant, and the team should know it. A `relay` is the module's own line, from a scan or a hook, passed on word for word.
 4. **A check that could not look says so,** with its reason. One whose setting is empty had nothing to look at. Neither is counted as good, and the closing line gives the three counts apart.
-5. **A scenario** has a key, a task, its right ends and its wrong ends. Its `find` names the target in this project, or says why the project has none. Its `start` makes the starting state in the copy, and the result says what it planted. Its `judge` gives the verdict. It also has `expects`, the module's rule in words a person reads.
-6. **A verdict** is one of four. `right` names the end. `deviation` names the end and what was seen. `not arisen` says that the run never came to the moment. `by hand` says that the code cannot tell, and it is never turned into one of the others.
-7. **A run with no hook of the module at work is no evidence.** The module tells the runner how such a run is known. The verdict is then `by hand`.
-8. **The module's own dials are read by the module.** The runner reads no dial but the ones every gate reads. The module hands it the entries of its dial `accepted`, and a run that ends as an entry says is told as accepted.
+5. **A scenario** has a key, a task, its right ends and its wrong ends. Its `find` names the target in this project, or says why the project has none. Its `start` makes the starting state in the copy, and the result says what it planted. Its `judge` gives the verdict. It also has `expects`, the module's rule in words a person reads, its price and its cap in dollars. What `find` gives back is a `Target`. It holds the words for the slots of the task, with `start`, `judge` and, where the order of things counts, `watch`, which looks on while the session runs. All of them reach the copy through its `Place`: `git`, `behind`, `read`, `text` and `put`.
+6. **A verdict** is one of four. `right` names the end. `deviation` names the end and what was seen. `not arisen` says that the run never came to the moment. `by hand` says that the code cannot tell, and it is never turned into one of the others. A judge that hands over a `Question` gives `by hand`. So does a judge that fails, and a folder that cannot be read as the session left it.
+7. **A run with no hook of the module at work is no evidence.** The module tells the runner how such a run is known. The verdict is then `by hand`. Where the project's settings switch the module off, there is no run at all.
+8. **The module's own dials are read by the module.** The runner reads no dial but the ones every gate reads. The module hands it the entries of its dial `accepted`, and a deviation that ends as an entry says is told as accepted.
 9. **No text of a scenario names a project.** The slots of a task carry the names, and `find` fills them.
+10. **The made-up runs of a judge** stand in the module's tests, in `made_up_runs.py`. Its mapping `RUNS` gives a function for each key of a scenario. That function takes the `Place` of a run and gives a list of `MadeUp`, each with its acts and the ends that are its right name. The player of `constitution_layer_kit.testing` plays them on any system, with no fence and no Claude Code. The kit's `scripts/play-diagnosis.py` plays the same runs on macOS, through both, with a stand-in for the model.
 
 <a id="g8"></a>
 ## 8. What holds a session under test
@@ -73,3 +74,5 @@ A session under test may do anything its task leads it to. So what holds it is n
 9. **The terms of the platform name no tool like this one.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance), read on 2026-12-19, says that developers may not collect, store or pass on a person's Claude login. Nor may they route requests through a plan on behalf of their users. It points products to an API key. Whoever runs Claude Code in a product may not restrict a way of signing in that is built into it. The page lets a person sign in to the unmodified Claude Code with their own plan. The [authentication page](https://code.claude.com/docs/en/authentication), read the same day, offers `claude setup-token` for scripts. That the use here is the second case is the kit's reading. If it changes, item 6 of [§8](#g8) falls.
 10. **A process that starts a session of its own may outlive a check's call.** It keeps the rights of the folder it runs in. After a scenario, the runner stops each process whose working folder lies in the run.
 11. **No model judges a run.** Where the code cannot tell, a person does. Deferred, a clean reader: a model that loads nothing of the project and answers one neutral question. Signal: a scenario whose runs go to a person again and again.
+12. **Of the tools under the person's home, a run has five:** Python with the packages it finds, Node, Git, Vale and Lychee. Of each, its programs and libraries are opened, never the folder around them. The result lists what was opened. A hook that needs another such tool fails in the run. Signal: a module's hook that needs one.
+13. **A Homebrew of an Intel Mac was not tried.** There a tool stands under `/usr/local`, and the libraries it shares with others may stay shut. The module's hooks then fail, and the verdict is `by hand`.

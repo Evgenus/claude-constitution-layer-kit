@@ -1,0 +1,128 @@
+"""Which plugins a session of the project loads, found as Claude Code finds them, so that a run loads the
+same.
+
+A plugin that the project's settings enable comes from its marketplace. Where that is a file or a folder of
+the project, the plugin is taken from the copy, as the project's sessions take it from their checkout. Any
+other comes from the installed copy that Claude Code's own list names for this project; the list is read as
+data, and no program is started for it. Plugins that only the person's own settings enable are left out, like
+the rest of those settings."""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from .. import messages
+from .copying import CLAUDE, LOCAL_SETTINGS
+from .stream import listed, mapping
+
+SETTINGS = (f"{CLAUDE}/settings.json", LOCAL_SETTINGS)  # the later file wins, as in Claude Code
+MANIFEST = ".claude-plugin/plugin.json"
+MARKETPLACE = ".claude-plugin/marketplace.json"
+INSTALLED = "plugins/installed_plugins.json"
+
+
+@dataclass(frozen=True, slots=True)
+class Plugin:
+    name: str
+    folder: Path
+
+
+@dataclass(frozen=True, slots=True)
+class Loaded:
+    plugins: tuple[Plugin, ...]
+    missing: tuple[
+        str, ...
+    ]  # why an enabled plugin, or the settings themselves, could not be read, a line each
+    off: frozenset[str]  # the plugins that the project's settings switch off under every name they give them
+
+
+def loaded(project: Path, copy: Path, tops: Sequence[Path], claude_folder: Path) -> Loaded:
+    """The plugins the project's settings enable. `tops` are the project's folders, the main checkout of a
+    worktree among them; `claude_folder` is Claude Code's own."""
+    enabled: dict[str, object] = {}
+    markets: dict[str, object] = {}
+    missing: list[str] = []
+    for name in SETTINGS:
+        data = _read(project / name)
+        if not data and _holds_text(project / name):
+            missing.append(messages.o15_settings_unread(name))
+        enabled |= mapping(data.get("enabledPlugins"))
+        markets |= mapping(data.get("extraKnownMarketplaces"))
+    installed = _installed(claude_folder, tops)
+    plugins: list[Plugin] = []
+    for key, on in enabled.items():
+        name, _, market = key.partition("@")
+        if on is not True or not market:
+            continue
+        source = mapping(mapping(markets.get(market)).get("source"))
+        folder = _of_the_project(name, source, project, copy) or installed.get(key)
+        if folder is not None and manifest_name(folder) is not None:
+            plugins.append(Plugin(name, folder))
+        else:
+            missing.append(messages.o15_plugin_not_found(key))
+    names = {
+        on: {key.partition("@")[0] for key, value in enabled.items() if value is on} for on in (True, False)
+    }
+    return Loaded(tuple(plugins), tuple(missing), frozenset(names[False] - names[True]))
+
+
+def manifest_name(folder: Path) -> str | None:
+    """The name a plugin's manifest gives it; None for a folder that holds no plugin."""
+    name = _read(folder / MANIFEST).get("name")
+    return name if isinstance(name, str) and name else None
+
+
+def _of_the_project(name: str, source: Mapping[str, object], project: Path, copy: Path) -> Path | None:
+    """The plugin's folder in the copy, where its marketplace is a file or a folder of the project. One that a
+    path or a link leads out of the copy is none: a run would carry the person's files into the fence."""
+    path = source.get("path")
+    if source.get("source") not in ("file", "directory") or not isinstance(path, str):
+        return None
+    real = Path(os.path.normpath(project / path))
+    if not real.is_relative_to(project):
+        return None
+    listing = copy / real.relative_to(project)
+    if source["source"] == "directory":
+        listing /= MARKETPLACE
+    top = listing.parent.parent if listing.parent.name == ".claude-plugin" else listing.parent
+    entries = _read(listing).get("plugins")
+    for entry in map(mapping, listed(entries)):
+        place = entry.get("source")
+        if entry.get("name") == name and isinstance(place, str):
+            folder = Path(os.path.realpath(top / place))
+            return folder if folder.is_relative_to(os.path.realpath(copy)) else None
+    return None
+
+
+def _installed(claude_folder: Path, tops: Sequence[Path]) -> dict[str, Path]:
+    """The installed copies, from Claude Code's own list: one installed for this project before one installed
+    for the person."""
+    found: dict[str, Path] = {}
+    for key, installs in mapping(_read(claude_folder / INSTALLED).get("plugins")).items():
+        entries = [mapping(entry) for entry in listed(installs)]
+        for_project = [entry for entry in entries if entry.get("projectPath") in {str(top) for top in tops}]
+        for_person = [entry for entry in entries if entry.get("scope") == "user"]
+        for entry in (*for_project, *for_person):
+            if isinstance(entry.get("installPath"), str):
+                found.setdefault(key, Path(str(entry["installPath"])))
+    return found
+
+
+def _holds_text(path: Path) -> bool:
+    """Whether a settings file that gave nothing holds something all the same: one that is empty, or an empty
+    object, sets nothing, and any other could not be read."""
+    try:
+        return path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip() not in ("", "{}")
+    except OSError:
+        return True
+
+
+def _read(path: Path) -> dict[str, object]:
+    try:
+        return mapping(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else {}
+    except (OSError, ValueError):
+        return {}

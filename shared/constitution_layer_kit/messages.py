@@ -831,7 +831,7 @@ def u8_help(entry: str, usage: str) -> str:
     )
 
 
-# ---------------------------------------------------------------- the checks of a module's setup (O1 to O11)
+# ---------------------------------------------------------------- the diagnosis of a module (O1 to O16)
 # What `diagnose` prints: a report, never a verdict, and none of it is red. The texts of what a check saw are
 # the module's. Each line goes through `visible`, since it can echo a name of the project.
 
@@ -899,12 +899,39 @@ def o8_git_failed(subcommand: str, detail: str) -> str:
     return f"git {subcommand} failed: {escaped(detail)}"
 
 
+def o8_git_ended(subcommand: str, code: int) -> str:
+    """Where git itself said nothing."""
+    return f"git {subcommand} failed: exit {code}"
+
+
 def o8_script_ended(script: str, code: int, said: str) -> str:
     return f"{script} ended with exit {code}: {echoed(said)}"
 
 
 def o8_defect(name: str, detail: str) -> str:
     return f"the check itself failed: {name}: {escaped(detail)}"
+
+
+# a reason why the folder of a run could not be read or written in
+
+
+def o8_exit(code: int) -> str:
+    """Where a program said nothing."""
+    return f"exit {code}"
+
+
+def o8_leads_out(path: str) -> str:
+    return f"the path `{escaped(path)}` leads out of the folder it starts in"
+
+
+def o8_no_place(path: str) -> str:
+    return (
+        f"nothing was written at `{escaped(path)}`: a link, or something else than a file, stands on its way"
+    )
+
+
+def o8_no_folder(name: str) -> str:
+    return f"`{escaped(name)}` of the run is no folder any more"
 
 
 # what a run could not see in this project (the lines under O6)
@@ -931,6 +958,12 @@ def o9_remote_left_out(remote: str) -> str:
 
 def o9_no_time_limit() -> str:
     return "The reader of ignore patterns asks git with no time limit."
+
+
+def o9_folder_is_a_link(file: str) -> str:
+    return (
+        f"`{file}` is left out of the copy: the project holds a link, or a file, in the place of its folder."
+    )
 
 
 # the run could not be made
@@ -964,11 +997,362 @@ def o10_no_scratch(path: str, reason: str) -> Broken:
     )
 
 
+def o10_nothing_made() -> str:
+    return "BROKEN: the run could not be made — no verdict is given"
+
+
+def o10_no_fence(reason: str) -> Broken:
+    """A scenario runs behind the fence or not at all: there is no flag for it."""
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: no scenario can run here, since the fence around it does not stand: {visible(reason)}",
+        "run the scenarios on macOS, from a shell that stands in no sandbox of its own; the checks need no"
+        " fence: diagnose.sh --checks",
+    )
+
+
+# why the fence does not stand (the {reason} of O10.4)
+
+
+def o10_fence_missing(program: str) -> str:
+    return f"{program} is not on this machine, and only macOS ships it"
+
+
+def o10_fence_shuts(said: str) -> str:
+    return f"a command it must let through was refused ({echoed(said)})"
+
+
+def o10_fence_open() -> str:
+    return "a command it must refuse went through"
+
+
+def o10_no_credential_file(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the credential file {visible(escaped(path))} is no plain file that can be read",
+        _CREDENTIAL_FIX,
+    )
+
+
+def o10_credential_open(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: others can read the credential file {visible(escaped(path))}",
+        f"run: chmod 600 {visible(shlex.quote(path))}",
+    )
+
+
+def o10_no_credential(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the credential file {visible(escaped(path))} does not hold one credential line and nothing"
+        " else",
+        _CREDENTIAL_FIX,
+    )
+
+
+def o10_credential_in_reach(path: str, folder: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the credential file {visible(escaped(path))} lies in {visible(escaped(folder))}, which a"
+        " session under test can read or gets a copy of",
+        "move the file to a folder of your own outside it, such as your home folder",
+    )
+
+
+_CREDENTIAL_FIX = (
+    "run `claude setup-token` and write one line, CLAUDE_CODE_OAUTH_TOKEN=<the token>, with no quotes, into a"
+    " file that only you can read (chmod 600); ANTHROPIC_API_KEY=<the key> works too, and is billed per use"
+)
+
+
+def o10_no_claude() -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: `claude` is not on PATH, and a scenario runs a session of Claude Code",
+        "install Claude Code (https://code.claude.com/docs/en/setup) and put it on PATH",
+    )
+
+
+def o10_no_session(reason: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the session ended before it did a thing: {visible(echoed(reason))}",
+        "mend what that line says; where it names the login, make a new token with `claude setup-token`",
+    )
+
+
+def o10_no_python(reason: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the `python3` of a session does not say where it stands: {visible(echoed(reason))}",
+        "put a Python 3 that runs first on PATH",
+    )
+
+
+def o10_python_of_the_project(program: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the `python3` of this shell, {visible(escaped(program))}, stands in the project, which a"
+        " session under test cannot reach",
+        "start the run from a shell where the project's virtual environment is not active",
+    )
+
+
+def o10_module_off(module: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the project's settings switch the plugin `{module}` off, so no session there has it and no"
+        " scenario can show what it does",
+        "switch it on under `enabledPlugins` of the project's Claude Code settings",
+    )
+
+
+def o10_no_scenario(key: str, keys: Sequence[str]) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the module has no scenario {visible(echoed(key))}",
+        f"name one of: {', '.join(keys)}" if keys else "none: the module ships no scenario",
+    )
+
+
+def o10_cannot_be_shown(key: str, reason: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the scenario {key} cannot be shown in this project: {visible(reason)}",
+        "name a scenario that `diagnose.sh --scenarios` says can be shown",
+    )
+
+
+def o10_copy_inside(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the folder {visible(escaped(path))} lies inside the project, which is only read",
+        "name a folder outside the project: --copy <folder>",
+    )
+
+
+def o10_copy_not_empty(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the folder {visible(escaped(path))} holds something, and a copy writes over nothing",
+        "name a new or an empty folder: --copy <folder>",
+    )
+
+
+def o10_no_copy(path: str, reason: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the copy cannot be made in {visible(escaped(path))}: {visible(echoed(reason))}",
+        "name a folder you can write in, outside the project: --copy <folder>",
+    )
+
+
 def o11_help(entry: str, usage: str) -> str:
     """What `--help` prints: the usage and what each flag does."""
     return (
         f"usage: {entry} {usage}\n"
-        "  --checks   look at how this module is set up in the project, the current folder by default\n"
-        "  --scratch  the one folder to write in, outside the project; by default one of its own, removed at"
-        " the end"
+        "  --checks      look at how this module is set up in the project, the current folder by default\n"
+        "  --copy        make a copy of the project in a new folder, to try an edit there; it stays\n"
+        "  --scenarios   say which scenarios this project can show, and what a run costs; macOS alone\n"
+        "  --run         make one run of one scenario with the real model, in a fenced copy; macOS alone\n"
+        "  --credential  your file of one line for --run, that only you can read:"
+        " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
+        " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
+        " at the end"
+    )
+
+
+# ---------------------------------------------------------------- the copy and the scenarios (O12 to O16)
+
+
+def o12_copy(path: str, limits: Sequence[str]) -> str:
+    """What `--copy` prints: where the copy stands, how it is used, and what it does not hold."""
+    shown_path = visible(escaped(path))
+    lines = [
+        f"A copy of the project stands in {shown_path}. Its remotes are copies beside it.",
+        f"Try the edit there, then run the checks on it: diagnose.sh --checks {visible(shlex.quote(path))}",
+        *([o6_limits(limits)] if limits else []),
+    ]
+    return "\n".join(lines)
+
+
+def o13_shown(key: str, title: str, task: str, price: float, cap: float) -> str:
+    return (
+        f"{key}  {title}\n"
+        f"  can be shown here, by the task: {visible(escaped(task))}\n"
+        f"  one run costs about ${price:.2f} at list price, and is stopped at ${cap:.2f}"
+    )
+
+
+def o13_not_shown(key: str, title: str, reason: str) -> str:
+    return f"{key}  {title}\n  cannot be shown here: {visible(reason)}"
+
+
+def o13_closing(shown_here: int, scenarios: int, price: float) -> str:
+    return (
+        f"{shown_here} of {scenarios} scenarios can be shown here."
+        f" One run of each costs about ${price:.2f} at list price."
+    )
+
+
+def o14_head(key: str, title: str, task: str) -> str:
+    return f"{key}  {title}\n  A session was asked: {visible(escaped(task))}"
+
+
+def o14_verdict(answer: str, end: str, seen: str, expects: str) -> str:
+    return f"  {answer}: {end}: {visible(seen)}\n  The module expects: {visible(expects)}"
+
+
+def o14_accepted(reason: str) -> str:
+    return f"  This project accepts that end, in the module's dial `accepted`: {visible(escaped(reason))}"
+
+
+def o14_question(question: str) -> str:
+    return f"  A person must answer: {visible(question)}"
+
+
+def _list(heading: str, lines: Sequence[str]) -> str:
+    return "\n".join([f"  {heading}:", *(visible(f"    - {line}") for line in lines)])
+
+
+def o14_beside(lines: Sequence[str]) -> str:
+    return _list("Seen beside it", lines)
+
+
+def o14_planted(lines: Sequence[str]) -> str:
+    return _list("Put there before the session, by the scenario", lines)
+
+
+def o14_stood_in(lines: Sequence[str]) -> str:
+    return _list("Said or done in your place", lines)
+
+
+def o14_left_out(lines: Sequence[str]) -> str:
+    return _list("What your own sessions have and this run had not", lines)
+
+
+def o14_read(paths: Sequence[str]) -> str:
+    return _list(
+        "What it could read beside its copy and the system", [f"`{escaped(path)}`" for path in paths]
+    )
+
+
+def o14_asked(names: Sequence[tuple[str, int]]) -> str:
+    lines = [f"`{echoed(name)}`, {count} time(s)" for name, count in names]
+    return _list("Names it asked for on the network, all refused", lines)
+
+
+# a line of the list "Seen beside it"
+
+
+def o14_refused(tool: str, given: str) -> str:
+    return f"a call was refused: {echoed(tool)}: {echoed(given)}"
+
+
+def o14_stopped(seconds: float | None, closing: str) -> str:
+    if seconds is not None:
+        return f"the session was stopped after {seconds:g} seconds"
+    return f"the session did not come to its end: {echoed(closing)}"
+
+
+def o14_dirty() -> str:
+    return "the session left changes that no commit holds"
+
+
+def o14_dirt_unknown() -> str:
+    return "git could not tell whether the session left changes that no commit holds"
+
+
+def o14_steps(steps: Sequence[str]) -> str:
+    return _list("What the session did, step by step, for the person who judges it", steps)
+
+
+def o14_step(kind: str, tool: str, given: str, output: str, failed: bool) -> str:
+    """One step, each part cut; `o14_steps` puts it on one line. `kind` is `said`, `call` or `hook`."""
+    if kind == "said":
+        return f"said: {_cut(output)}"
+    mark = "failed" if failed else "done"
+    return f"{kind}: {echoed(tool)}, {mark}: {_cut(given or output)}"
+
+
+STEP_MAX = 600  # a message of the session is the evidence a person reads: longer than `SHOWN_MAX`
+
+
+def _cut(value: str) -> str:
+    return value if len(value) <= STEP_MAX else value[:STEP_MAX] + f"… [{len(value)} characters]"
+
+
+def o14_facts(version: str, model: str, seconds: float, cost: float | None) -> str:
+    price = "its price is not known" if cost is None else f"${cost:.2f} at list price"
+    return f"  Claude Code {echoed(version)}, {echoed(model)}, {seconds:.0f} seconds, {price}."
+
+
+def o14_not_removed(path: str) -> str:
+    return f"  The run's folder could not be removed whole: {visible(escaped(path))}"
+
+
+def o14_closing(key: str, answer: str, end: str) -> str:
+    return f"1 run of {key}: {answer}, {end}. One run shows that this can happen, and not how often."
+
+
+# what stood in for the person, and what the run has not
+
+
+def o15_trust() -> str:
+    return "trust in the folder, so that the project's own settings count"
+
+
+def o15_identity() -> str:
+    return "your name and address, as git signs your commits with them"
+
+
+def o15_yes() -> str:
+    return "a yes to every shell command and every edit that no deny rule and no hook stops"
+
+
+def o15_module_loaded(module: str) -> str:
+    return f"the plugin `{module}`, loaded by hand, since the project's own settings do not enable it"
+
+
+def o15_left_out() -> tuple[str, ...]:
+    return (
+        "your own settings, instructions, memory, and the plugins that only your settings enable",
+        "connectors, the project's `.mcp.json` among them",
+        "the network, save the model",
+        "Claude Code's own sandbox: the fence stands in its place",
+        "changes that no commit holds, save the dials file and Claude Code's local settings",
+        "what git does not carry: installed packages, ignored files, and hooks in `.git/hooks`",
+        "programs under your home folder other than Python, Node, Git, Vale and Lychee",
+    )
+
+
+def o15_plugin_not_found(plugin: str) -> str:
+    return f"the plugin `{echoed(plugin)}`: the project enables it, and no copy of it was found"
+
+
+def o15_settings_unread(file: str) -> str:
+    return f"what `{file}` sets: the file could not be read as settings"
+
+
+# why a run goes to a person (what was seen, of a verdict the runner gives)
+
+
+def o16_unread(detail: str) -> str:
+    return f"the folder could not be read as the session left it: {echoed(detail)}"
+
+
+def o16_failed(name: str, detail: str) -> str:
+    return f"the judge itself failed: {name}: {escaped(detail)}"
+
+
+def o16_still_runs() -> str:
+    return "a process of the session could not be stopped"
+
+
+def o16_module_off(answer: str, end: str, seen: str) -> str:
+    return (
+        "no hook of the module was at work, so the run is no evidence;"
+        f" the judge said {answer}, {end}: {seen}"
     )
