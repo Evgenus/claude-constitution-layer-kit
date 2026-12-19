@@ -4,6 +4,7 @@ the project's CI files as text."""
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project
@@ -19,12 +20,20 @@ CI = (
 )
 
 
-def own(project: Project) -> TaskCloseDials:
-    """The module's dials. Settings the module refuses stop the check that reads them: D1 gives the line."""
+def as_written(project: Project) -> Mapping[str, object]:
+    """The module's settings as they stand in the dials file, before the module reads them."""
     try:
         if project.dials is None:
             raise NothingToLookAt(messages.d0_no_dials())
-        return dials.parse(project.dials.own)
+        return project.dials.own
+    except ConfigurationFailure as exc:
+        raise CouldNotRun(messages.d0_refused()) from exc
+
+
+def own(project: Project) -> TaskCloseDials:
+    """The module's dials. Settings the module refuses stop the check that reads them: D1 gives the line."""
+    try:
+        return dials.parse(as_written(project))
     except ConfigurationFailure as exc:
         raise CouldNotRun(messages.d0_refused()) from exc
 

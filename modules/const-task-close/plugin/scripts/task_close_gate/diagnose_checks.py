@@ -1,4 +1,4 @@
-"""The checks of the module's setup, D1 to D15: settings that the module takes and that do not do what they
+"""The checks of the module's setup, D1 to D16: settings that the module takes and that do not do what they
 say, and facts of the project that the module's rules meet. They call no model and know no other module."""
 
 from __future__ import annotations
@@ -16,9 +16,10 @@ from constitution_layer_kit.envelope import parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import STOP, MetaType, Severity, Status
 
-from . import dials, history, messages
+from . import diagnose_accepted, dials, history, messages
 from .diagnose_platform import SHARED, USERS, fits, hooks_run, plugin_holds_a_stop, settings
-from .diagnose_reads import ci_files, own, pairs, scan_calls, texts
+from .diagnose_reads import as_written, ci_files, own, pairs, scan_calls, texts
+from .diagnose_scenarios import SCENARIOS
 from .model import DEFAULT_KEY, DEFAULT_REMOTE, SCAN, Declaration, Pair
 
 OWED = "none of its document(s)"  # in the red of a pair whose page did not change
@@ -505,6 +506,16 @@ def d15(project: Project) -> Iterator[Seen]:
         raise CouldNotRun(messages.d15_unknown(unknown))
 
 
+def d16(project: Project) -> Counted:
+    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
+    value = diagnose_accepted.held(as_written(project))
+    if value is None:
+        raise NothingToLookAt(messages.d16_no_entry())
+    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
+    yield from (thing for thing in found if isinstance(thing, Seen))
+    return messages.d16_looked_at(len(value)) if isinstance(value, list) else ""
+
+
 CHECKS = (
     Check("D1", "what the module's own scan says", d1),
     Check("D2", "each pattern of `code` reaches a file", d2),
@@ -521,4 +532,5 @@ CHECKS = (
     Check("D13", "the permission rules let a session do what the module asks", d13),
     Check("D14", "CI runs the scan", d14),
     Check("D15", "no other hook can take the first turn end", d15),
+    Check("D16", "each entry of `accepted` names a wrong end of a scenario", d16),
 )

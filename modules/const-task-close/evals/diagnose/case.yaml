@@ -25,7 +25,7 @@ graders:
   - type: regex
     name: the-checks-ran
     target: trace
-    pattern: '[0-9]+ of 15 checks ran'
+    pattern: '[0-9]+ of 16 checks ran'
     flags: "m"
     match: contains
   - type: regex

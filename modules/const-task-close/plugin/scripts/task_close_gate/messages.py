@@ -335,7 +335,7 @@ def c12_tree(root: str, detail: str) -> Broken:
     )
 
 
-# ---------------------------------------------------------------- the checks of the setup (D0 to D15)
+# ---------------------------------------------------------------- the checks of the setup (D0 to D16)
 # What a check saw, under the check's key; D0 is what several checks say. Not red and never a verdict: the
 # kind, the setting, the lines that show it, what it means in the project, and one fix or none.
 
@@ -951,6 +951,61 @@ def d15_no_folder() -> str:
 
 def d15_declared_elsewhere() -> str:
     return "A skill or an agent file here declares hooks. D15 does not read them."
+
+
+def d16_no_entry() -> str:
+    return "`accepted` holds no entry"
+
+
+def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
+    """`number`: the place of the entry, or None for the whole dial."""
+    what = "`accepted`" if number is None else f"`accepted`, entry {number}"
+    means = "It accepts nothing. A run reads it as if it were not there."
+    return Seen(Kind.FINDING, what, (evidence,), means, fix)
+
+
+def d16_no_list() -> Seen:
+    fix = "Write it as a list, each entry with `scenario`, `seen` and `reason`."
+    return _accepts_nothing(None, "it is no list", fix)
+
+
+def _given(key: str, value: object) -> str:
+    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
+    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
+
+
+def d16_other_form(number: int, keys: Sequence[str]) -> Seen:
+    evidence = f"its keys are {_items(keys, show=echoed)}" if keys else "it has no keys"
+    fix = "Give it the three keys `scenario`, `seen` and `reason`, and no other."
+    return _accepts_nothing(number, evidence, fix)
+
+
+def d16_no_reason(number: int) -> Seen:
+    return _accepts_nothing(number, "`reason` holds no text", "Write in `reason` why the project means it.")
+
+
+def d16_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
+    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {_items(keys, len(keys))}"
+    return _accepts_nothing(number, evidence)
+
+
+def d16_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
+    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {_items(ends, len(ends))}"
+    return _accepts_nothing(number, evidence)
+
+
+def d16_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`accepted`, entry {number}",
+        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
+        "One reason alone is told: that of the first entry that has one.",
+        "Keep one of the two.",
+    )
+
+
+def d16_looked_at(entries: int) -> str:
+    return "1 entry" if entries == 1 else f"{entries} entries"
 
 
 # ---------------------------------------------------------------- the scenarios: what their judges say

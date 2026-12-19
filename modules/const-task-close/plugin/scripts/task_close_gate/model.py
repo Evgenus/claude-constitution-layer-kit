@@ -15,6 +15,7 @@ REMOTE_RE = re.compile(r"[^\s\x00-\x1f\x7f-\x9f-][^\s\x00-\x1f\x7f-\x9f]*")
 DEFAULT_TRUNK = "main"
 DEFAULT_REMOTE = "origin"
 DEFAULT_KEY = "No-Doc-Impact"
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 SCAN = "check-task-close.sh"  # the entry of the turn-end hook and the range check, as a project calls it
 BODY = "the body"  # where a declaration read from the --body file stands
 SHOWN_PATHS = 3  # how many of the paths a finding lists before "…"

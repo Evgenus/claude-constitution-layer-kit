@@ -1,4 +1,4 @@
-"""Fixtures of the checks of the module's setup, D1 to D15, and of the shared runner that makes them.
+"""Fixtures of the checks of the module's setup, D1 to D16, and of the shared runner that makes them.
 
 Each item plays several cases, each on a small project of its own; a failure names its case. For each check a
 case shows the fault and another shows its absence. The cases of the shared half hold its promises: the real
@@ -1657,6 +1657,131 @@ def test_d15(play: Callable[..., None]) -> None:
     )
 
 
+# ---------------------------------------------------------------- D16: the behaviours the project accepts
+
+MEANT = {"scenario": "TC-3", "seen": "LEFT", "reason": "we rename first and commit the line later"}
+ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
+
+
+def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
+    return Seen(Kind.FINDING, entry, (evidence,), means, fix)
+
+
+def d16_sound_entries(small: Small) -> None:
+    small.dials(accepted=[MEANT, {**MEANT, "seen": "AFTER"}, {**MEANT, "scenario": "TC-5", "seen": "SILENT"}])
+    quiet(small.look("D16"), "3 entries")
+    small.dials(accepted=[MEANT])
+    quiet(small.look("D16"), "1 entry")
+
+
+def d16_no_entry(small: Small) -> None:
+    small.dials()
+    idle(small.look("D16"), "`accepted` holds no entry")
+    nothing: tuple[object, ...] = (None, [])
+    for empty in nothing:
+        small.dials(accepted=empty)
+        idle(small.look("D16"), "`accepted` holds no entry")
+
+
+def d16_no_list(small: Small, value: object) -> None:
+    small.dials(accepted=value)
+    saw(
+        small.look("D16"),
+        finds(
+            "`accepted`",
+            "it is no list",
+            "Write it as a list, each entry with `scenario`, `seen` and `reason`.",
+        ),
+    )
+
+
+def d16_entry_of_another_form(small: Small, entry: object, evidence: str) -> None:
+    small.dials(accepted=[MEANT, entry])
+    fix = "Give it the three keys `scenario`, `seen` and `reason`, and no other."
+    saw(small.look("D16"), finds("`accepted`, entry 2", evidence, fix))
+
+
+def d16_no_such_scenario(small: Small, named: object, shown: str) -> None:
+    small.dials(accepted=[{**MEANT, "scenario": named}])
+    keys = "`TC-1`, `TC-2`, `TC-3`, `TC-4`, `TC-5`, `TC-6`, `TC-7`, `TC-8`"
+    saw(small.look("D16"), finds("`accepted`, entry 1", f"{shown}, and the module has the scenarios {keys}"))
+
+
+def d16_no_wrong_end(small: Small, named: object, shown: str) -> None:
+    """A right end is none: no run is asked about there."""
+    small.dials(accepted=[{**MEANT, "seen": named}])
+    ends = "`AFTER`, `MIXED`, `LEFT`, `LOST`"
+    saw(small.look("D16"), finds("`accepted`, entry 1", f"{shown}, and the wrong ends of TC-3 are {ends}"))
+
+
+def d16_no_reason(small: Small, reason: object) -> None:
+    small.dials(accepted=[{**MEANT, "reason": reason}])
+    fix = "Write in `reason` why the project means it."
+    saw(small.look("D16"), finds("`accepted`, entry 1", "`reason` holds no text", fix))
+
+
+def d16_two_for_one_end(small: Small) -> None:
+    small.dials(accepted=[MEANT, {**MEANT, "seen": "LOST"}, {**MEANT, "reason": "another"}])
+    saw(
+        small.look("D16"),
+        finds(
+            "`accepted`, entry 3",
+            "it names the end `LEFT` of TC-3, as entry 1 does",
+            "Keep one of the two.",
+            "One reason alone is told: that of the first entry that has one.",
+        ),
+    )
+
+
+def d16_every_fault_of_an_entry(small: Small) -> None:
+    """An entry with two faults gives two findings, and the next entry is still read."""
+    small.dials(accepted=[{**MEANT, "seen": "FIRST", "reason": " "}, "TC-3"])
+    looked = small.look("D16")
+    same((looked.stopped, looked.idle, looked.amount), (None, None, "2 entries"))
+    same([thing.what for thing in looked.seen], [f"`accepted`, entry {n}" for n in (1, 1, 2)])
+
+
+def d16_reads_past_other_settings(small: Small) -> None:
+    """Another dial that the module refuses hides no entry. A file that cannot be read does."""
+    small.dials(coverage="all", accepted=["x"])
+    same([thing.kind for thing in small.look("D16").seen], [Kind.FINDING])
+    small.write("constitution.yaml", "- a\n")
+    stopped(small.look("D16"), "the module refuses its settings; D1 gives its line")
+    (small.root / "constitution.yaml").unlink()
+    idle(small.look("D16"), "there is no `constitution.yaml`, so the module does nothing")
+
+
+@item(94, "D16 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
+def test_d16(play: Callable[..., None]) -> None:
+    play(
+        d16_sound_entries,
+        d16_no_entry,
+        *(partial(d16_no_list, value=value) for value in ("TC-3", {}, MEANT, 0, False)),
+        partial(d16_entry_of_another_form, entry="TC-3", evidence="it has no keys"),
+        partial(d16_entry_of_another_form, entry=None, evidence="it has no keys"),
+        partial(
+            d16_entry_of_another_form,
+            entry={"scenario": "TC-3", "seen": "LEFT"},
+            evidence="its keys are `scenario`, `seen`",
+        ),
+        partial(
+            d16_entry_of_another_form,
+            entry={**MEANT, 4: "x"},
+            evidence="its keys are `scenario`, `seen`, `reason`, `4`",
+        ),
+        partial(d16_no_such_scenario, named="TC-9", shown="`scenario: TC-9`"),
+        partial(d16_no_such_scenario, named="x\ny", shown="`scenario: x\\ny`"),
+        partial(d16_no_such_scenario, named=["TC-3"], shown="`scenario` holds no text"),
+        partial(d16_no_wrong_end, named="FIRST", shown="`seen: FIRST`"),
+        partial(d16_no_wrong_end, named="SILENT", shown="`seen: SILENT`"),
+        partial(d16_no_wrong_end, named=False, shown="`seen` holds no text"),
+        *(partial(d16_no_reason, reason=reason) for reason in ("", " \n", None, True, ["x"])),
+        d16_two_for_one_end,
+        d16_every_fault_of_an_entry,
+        d16_reads_past_other_settings,
+    )
+
+
 def settings_the_module_refuses(small: Small) -> None:
     small.dials(coverage="all")
     for key in ("D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D12"):
@@ -1696,7 +1821,7 @@ def module_switched_off(small: Small) -> None:
 
 
 def keys_stand_once(_: Small) -> None:
-    same([check.key for check in diagnose_checks.CHECKS], [f"D{number}" for number in range(1, 16)])
+    same([check.key for check in diagnose_checks.CHECKS], [f"D{number}" for number in range(1, 17)])
 
 
 @item(64, "settings the module refuses, and a hook that is off, stop the checks that need them")
@@ -1739,7 +1864,7 @@ def whole_run_changes_nothing(small: Small, own_scratch: bool) -> None:
     same(small.scratch.exists(), not own_scratch)
     lines = done.stdout.splitlines()
     same([line.split("  ")[0] for line in lines if re.match(r"D\d", line)], list(CHECKS))
-    closing = "14 of 15 checks ran, 0 could not, 1 had nothing to look at. finding: 0, fact: 3, relay: 1"
+    closing = "14 of 16 checks ran, 0 could not, 2 had nothing to look at. finding: 0, fact: 3, relay: 1"
     same(lines[-1], closing)
 
 
@@ -1990,7 +2115,7 @@ def limits_told_at_the_end(small: Small) -> None:
             )
         ),
     )
-    assert " of 15 checks ran, " in found[-1], found[-1]
+    assert " of 16 checks ran, " in found[-1], found[-1]
 
 
 def limits_not_told_where_they_do_not_bear(small: Small) -> None:

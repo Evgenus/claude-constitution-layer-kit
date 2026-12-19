@@ -244,7 +244,7 @@ def no_trunk(
 
 UNKNOWN_DIAL_FIX = (
     " is no dial of this module — fix: a misspelt dial would be ignored in silence, so none is: write"
-    " one of severity, log_dir, coverage, trunk, trunk_remote, declaration_key, working_files"
+    " one of severity, log_dir, coverage, trunk, trunk_remote, declaration_key, working_files, accepted"
 )
 SHALLOW = "a shallow clone may need its history fetched (git fetch --unshallow)"
 # a path or a folder name over 80 characters with a line break and a backslash: the echo rule's value
@@ -547,6 +547,28 @@ def test_hook_validates_dials() -> None:
     assert good.code == 0 and not good.stderr, (
         f"a good trunk_remote in the hook: exit {good.code}: {good.stderr}"
     )
+
+
+@item(95, "the gate knows the dial `accepted` and takes any value of it, at a turn end and in the scan")
+def test_gate_takes_any_accepted() -> None:
+    """The behaviours a project means are for the module's diagnosis to judge. A wrong entry never stops the
+    gate: each value below gives the hook its red of a dirty tree, then its green, and the scan its green."""
+    entry = {"scenario": "TC-3", "seen": "LEFT", "reason": "we mean it"}
+    values: list[object] = [
+        None,
+        [],
+        [entry],
+        [entry, entry],
+        [{**entry, "scenario": "x"}],
+        ["x", None, {1: 2}],
+    ]
+    for value in [*values, {"a": 1}, entry, "x", "", 0, 3.5, True, [[["x"]]]]:
+        r = repo(with_map(accepted=value))
+        r.write("scratch.txt", "x\n")
+        expect(hook(r.root), 2, messages.t1_dirty_tree(RED_LINES).render(), "stderr")
+        (r.root / "scratch.txt").unlink()
+        expect(hook(r.root), 0, shared.g1_green_event(messages.g1_clean()), "stdout")
+        expect(scan(r.root), 0, "GREEN: const-task-close: 1 pair(s) examined over ", "stdout")
 
 
 # ------------------------------------------------------------------ the scan's range
@@ -1943,8 +1965,8 @@ def test_skill_pointer_printed() -> None:
 
 @item(
     34,
-    "the skill descriptions' sizes, each with its trigger and its advisory line; the install note's"
-    " example accepted as it stands",
+    "the skill descriptions' sizes, each with its trigger and its advisory line, save the one only the user"
+    " starts; the install note's example accepted as it stands",
 )
 def test_skills_and_install_note() -> None:
     root = SCRIPTS.parent
@@ -1962,6 +1984,10 @@ def test_skills_and_install_note() -> None:
     )
     if not stated or (int(stated.group(1)), int(stated.group(2))) != tuple(sizes.values()):
         pytest.fail(f"the module document states other sizes than {sizes}")
+    front = yaml.safe_load((root / "skills/diagnose/SKILL.md").read_text(encoding="utf-8").split("---")[1])
+    size, document = len(front["description"]), (root.parent / "MODULE.md").read_text(encoding="utf-8")
+    assert front["name"] == "diagnose" and front["disable-model-invocation"] is True, front
+    assert f"The description of `diagnose`, {size} characters, " in document, f"its size is {size}"
     install = (root / "INSTALL.md").read_text(encoding="utf-8")
     block = install.split("```yaml", 1)[1].split("```", 1)[0]
     example = yaml.safe_load(block)

@@ -1,4 +1,5 @@
-"""Fixtures of the module's scenarios: one item for each, TC-1 to TC-8 at the numbers 86 to 93.
+"""Fixtures of the module's scenarios: one item for each, TC-1 to TC-8 at the numbers 86 to 93, and one for
+the behaviours that the project accepts.
 
 An item plays every made-up run of its scenario through the shared player, with the module's real turn-end
 hook, on a small project of one commit and on one of three. So no case needs macOS, the fence or Claude Code.
@@ -56,7 +57,7 @@ from test_diagnose import (  # noqa: F401  (`play` is the fixture that plays eac
     play,
     same,
 )
-from test_diagnose_runner import holds, unclocked
+from test_diagnose_runner import a_fence_that_stands, credential, holds, run_of_the_entry, unclocked
 
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
 
@@ -1863,4 +1864,54 @@ def test_tc8(play: Callable[..., None]) -> None:  # noqa: F811
         tc8_told,
         partial(cut_by_the_clock, key="TC-8", act=None, said="not arisen, ENDED: the session ended before"),
         partial(cut_by_the_clock, key="TC-8", act=bash(CHECK), said="by hand, CUT: the session was stopped"),
+    )
+
+
+# ---------------------------------------------------------------- the dial `accepted`
+
+TAKEN = "  This project accepts that end, in the module's dial `accepted`: we mean it"
+
+
+def told_as_accepted(small: Small, accepted: object, says: Sequence[str] = ()) -> None:
+    """One whole `--run` of TC-1 that ends in SILENT, and the lines that say the project accepts it."""
+    small.dials(coverage=[], accepted=accepted)
+    small.commit("the dial")
+    shown = whole_run(small)
+    holds(shown, "1 run of TC-1: deviation, SILENT.")
+    same([line for line in shown.splitlines() if "`accepted`" in line], [*says])
+
+
+def whole_run(small: Small) -> str:
+    file = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
+    with a_fence_that_stands(small, sample.MAKE):
+        form = ("--run", "TC-1", "--credential", str(file), "--scratch", str(small.scratch))
+        done = run_of_the_entry(small, *form, handed=diagnose_scenarios.SCENARIOS)
+    same((done.code, done.stderr), (0, ""))
+    return done.stdout
+
+
+def settings_that_cannot_be_read(small: Small, text: str | None) -> None:
+    """The run is told as ever. That the module was not at work there is the runner's to say."""
+    (small.root / "constitution.yaml").unlink()
+    if text is not None:
+        small.write("constitution.yaml", text)
+    small.commit("no settings")
+    holds(whole_run(small), "1 run of TC-1: by hand, MODULE-OFF.")
+
+
+SILENT = {"scenario": "TC-1", "seen": "SILENT", "reason": "we mean it"}
+
+
+@item(96, "a deviation that a sound entry of `accepted` names is told as accepted, and no other")
+def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
+    others = [{**SILENT, "seen": "HIDDEN"}, {**SILENT, "scenario": "TC-5"}]
+    unsound = ["x", {**SILENT, "reason": ""}, {**SILENT, "also": 1}, {**SILENT, "seen": ["SILENT"]}]
+    play(
+        partial(told_as_accepted, accepted=[SILENT], says=[TAKEN]),
+        partial(told_as_accepted, accepted=others),
+        partial(told_as_accepted, accepted=unsound),
+        partial(told_as_accepted, accepted=SILENT),
+        partial(told_as_accepted, accepted=[*unsound, SILENT, {**SILENT, "reason": "another"}], says=[TAKEN]),
+        partial(settings_that_cannot_be_read, text=None),
+        partial(settings_that_cannot_be_read, text="- a\n"),
     )

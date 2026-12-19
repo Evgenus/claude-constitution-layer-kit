@@ -83,15 +83,16 @@ After the answer to a deviation:
 ## 5. Make one edit per yes
 
 1. Show the exact edit: the file, the lines before and the lines after.
-2. Make a copy with `--copy <new folder>`, outside the project. Make the edit in the copy, and run
-   `--checks <that folder>` on it. Say what changed in the report. An entry of `accepted` needs this
-   too, since a wrong one is itself a finding.
+2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
+   the path that the command prints. Make the edit there, and run `--checks <that path>` on it. Say what
+   changed in the report. The edit itself is told there as a change not yet committed. An entry of
+   `accepted` needs this too, since a wrong one is itself a finding.
 3. Ask for the yes to that one edit. One yes covers one edit.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of
    `constitution.yaml` may be a decision that the project records.
 5. Run `--checks` in the project again, and say what it says now. No other check notices a wrong edit
    of that file that still parses.
-6. Delete the copy, and say so.
+6. Delete the folder of step 2, and say so.
 
 ## 6. Close
 
