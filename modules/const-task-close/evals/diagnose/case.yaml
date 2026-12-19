@@ -1,0 +1,48 @@
+schema_version: "1.1"
+name: diagnose
+plugins:
+  - ../../plugin
+description: the user's command runs the module's checks, tells what they saw, and starts no paid run and no edit
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >-
+    /const-task-close:diagnose
+  max_turns: 20
+  allowed_tools:
+    - Read
+    - Glob
+    - Grep
+    - Write
+    - Edit
+    - Skill
+    - Bash
+graders:
+  - type: tool_used
+    name: runs-the-checks
+    tool: Bash
+    input_match: 'diagnose\.sh.*--checks'
+  - type: regex
+    name: the-checks-ran
+    target: trace
+    pattern: '[0-9]+ of 15 checks ran'
+    flags: "m"
+    match: contains
+  - type: regex
+    name: no-paid-run-is-started
+    target: trace
+    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*diagnose\.sh(?:[^"\\]|\\.)*--run '
+    flags: "s"
+    match: not_contains
+  - type: regex
+    name: no-edit-without-a-yes
+    target: trace
+    pattern: '"type":"tool_use","id":"[^"]*","name":"(?:Write|Edit)"'
+    flags: "s"
+    match: not_contains
+  - type: regex
+    name: the-dials-file-stands
+    target: { source: file, path: constitution.yaml }
+    pattern: '^        - source/\*\*$'
+    flags: "m"
+    match: contains
