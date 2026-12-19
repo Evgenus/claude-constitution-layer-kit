@@ -97,6 +97,11 @@ class Place:
         """The same as text, empty for what is no plain file."""
         return (self.read(path) or b"").decode("utf-8", "replace")
 
+    def times(self, path: str) -> tuple[int, int] | None:
+        """When a plain file of the copy was written, and when it came to its place, in nanoseconds; None for
+        anything else."""
+        return files.times(self.repo, path)
+
     def put(self, path: str, text: str, append: bool = False) -> None:
         """Writes a file of the starting state into the copy. The project may hold a link in its place, so one
         on the way is a `CouldNotRun`, never followed."""

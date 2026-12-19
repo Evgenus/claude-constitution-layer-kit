@@ -65,6 +65,18 @@ def read(top: Path, path: str) -> bytes | None:
         os.close(file)
 
 
+def times(top: Path, path: str) -> tuple[int, int] | None:
+    """When a plain file below `top` was last written, and when it came to its place or was changed there:
+    the file system's own times, in nanoseconds. None where `read` gives none for its kind."""
+    steps = _parts(path)
+    try:
+        with _folder(top, steps[:-1]) as folder:
+            state = os.stat(steps[-1], dir_fd=folder, follow_symlinks=False)
+    except (OSError, IndexError):
+        return None
+    return (state.st_mtime_ns, state.st_ctime_ns) if stat.S_ISREG(state.st_mode) else None
+
+
 def write(top: Path, path: str, data: bytes, append: bool = False) -> None:
     """Writes a file below `top`, its folders made where they are missing. A link or a file in the place of a
     folder, and anything but a plain file in the place of the file, is refused and nothing is written."""

@@ -924,6 +924,10 @@ def only_plain_files_are_read(small: Small) -> None:
         with pytest.raises(CouldNotRun) as caught:
             files.read(top, path)
         same(str(caught.value), f"the path `{path}` leads out of the folder it starts in")
+    state = (top / "a.txt").stat()
+    same(files.times(top, "a.txt"), (state.st_mtime_ns, state.st_ctime_ns))
+    for path in ("link.txt", "way/a.txt", "pipe", "folder", "gone", ".", "a.txt/x"):
+        same((path, files.times(top, path)), (path, None))
     same(sorted(files.below(top)), ["a.txt", "huge"])
     same(list(files.below(top, "way")), [])
 
@@ -1460,7 +1464,7 @@ def scenarios_told(small: Small) -> None:
             "  cannot be shown here: the project holds a file `probe.txt` already",
             "0 of 1 scenarios can be shown here. One run of each costs about $0.00 at list price.",
         ])  # fmt: skip
-    none = small.entry("--scenarios")
+        none = run_of_the_entry(small, "--scenarios", handed=Scenarios())
     same(
         (none.code, none.stdout),
         (0, "0 of 0 scenarios can be shown here. One run of each costs about $0.00 at list price.\n"),
