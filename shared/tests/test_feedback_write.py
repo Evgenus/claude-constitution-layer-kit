@@ -823,12 +823,16 @@ def test_the_advice_of_the_stop_writes_nothing_git_sees(
     assert status_by_flags(tree, located) == b""
 
 
-@pytest.mark.parametrize("variable", ["GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"])
-def test_a_variable_that_cuts_git_s_search_short_is_not_given_to_git(
-    variable: str, repo: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("variable", "set_to", "given"),
+    [("GIT_CEILING_DIRECTORIES", None, None), ("GIT_DISCOVERY_ACROSS_FILESYSTEM", "false", "1")],
+)
+def test_nothing_in_the_environment_cuts_the_search_of_write_s_own_git_calls(
+    variable: str, set_to: str | None, given: str | None, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`write`'s own git calls do not take the variables that cut git's search for a repository short."""
-    monkeypatch.setenv(variable, os.path.realpath(repo) if variable == "GIT_CEILING_DIRECTORIES" else "true")
+    """`write`'s own git calls drop a ceiling, and tell git to cross a file system's edge whatever the
+    caller set: a caller's ceiling is not given, and a caller's `false` for the crossing becomes `1`."""
+    monkeypatch.setenv(variable, os.path.realpath(repo) if set_to is None else set_to)
     seen: list[dict[str, str]] = []
     real = subprocess.run
 
@@ -840,8 +844,8 @@ def test_a_variable_that_cuts_git_s_search_short_is_not_given_to_git(
 
     monkeypatch.setattr(subprocess, "run", spy)
     assert written(monkeypatch, str(Path("private", "kit-feedback.md")), "run", "x") == 0
-    given = [variable in env for env in seen]  # never the environments themselves, which may hold secrets
-    assert given and not any(given), given
+    values = [env.get(variable) for env in seen]  # one variable alone: the environments may hold secrets
+    assert values and all(value == given for value in values), values
 
 
 @pytest.mark.parametrize("folder", ["notes", "private"])

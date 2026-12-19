@@ -8,8 +8,8 @@ other byte of the file as it was. The format, and how a line of the text that re
 heading is kept, are the helper ``sheet``'s.
 
 The question is asked of the repository that holds the target: git is started in the target's folder, by
-its real path, with none of the variables that name a repository to git and neither
-``GIT_CEILING_DIRECTORIES`` nor ``GIT_DISCOVERY_ACROSS_FILESYSTEM``, which cut its search for one short,
+its real path, with none of the variables that name a repository to git, without
+``GIT_CEILING_DIRECTORIES`` and with ``GIT_DISCOVERY_ACROSS_FILESYSTEM`` set: nothing cuts its search short,
 so a path in another repository, a nested one or a submodule is judged by that repository. A folder that
 is in no repository is taken as it is. Git's ignore question takes the file's name with ``./`` before it,
 so that git reads no pathspec magic in it. Git matches its ignore patterns against the escaped text of a
@@ -71,9 +71,11 @@ _NAME_TRIES = 16  # temporary names tried before the folder is taken to refuse n
 _NOFOLLOW: int = getattr(os, "O_NOFOLLOW", 0)  # never through a link put there after the question
 _PATTERN_CHARACTERS = frozenset("*?[]\\:")  # what git reads in a pathspec as a glob, an escape or magic
 _NAMING_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE")  # set, they and not the folder name the repository
-# Set, they can stop git's search for the repository that holds a folder short of it, which `write` would
-# read as a folder in no repository: its own git calls do not take them.
-_SEARCH_VARIABLES = ("GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM")
+# A ceiling can stop git's search for the repository that holds a folder short of it, and so can a file
+# system's edge unless git is told to cross it. `write` would read either as a folder in no repository. So
+# its own git calls drop the ceiling and tell git to cross, whatever the caller set.
+_CEILING = "GIT_CEILING_DIRECTORIES"
+_CROSS = "GIT_DISCOVERY_ACROSS_FILESYSTEM"
 
 
 class Refused(Exception):
@@ -118,12 +120,12 @@ def _not_git_s_own(path: str) -> None:
 
 
 def _git(folder: Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
-    """One read of git in `folder`, with none of the variables that name a repository and none of
-    `_SEARCH_VARIABLES`, so that git finds the repository that holds `folder` itself; no pager, no prompt,
-    and the rest of the caller's environment."""
-    dropped = (*repository._REPOSITORY_VARIABLES, *_SEARCH_VARIABLES)
+    """One read of git in `folder`, with none of the variables that name a repository, no ceiling, and told
+    to cross a file system's edge, so that git finds the repository that holds `folder` itself; no pager, no
+    prompt, and the rest of the caller's environment."""
+    dropped = (*repository._REPOSITORY_VARIABLES, _CEILING)
     env = {k: v for k, v in os.environ.items() if k not in dropped}
-    env.update(LC_ALL="C", GIT_TERMINAL_PROMPT="0")
+    env.update({"LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0", _CROSS: "1"})
     try:
         return subprocess.run(
             ["git", "--no-pager", *args],
