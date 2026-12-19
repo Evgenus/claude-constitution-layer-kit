@@ -55,7 +55,7 @@ What this plugin ships and what each part carries. Every row stays: a component 
 
 | component | path | carries |
 |---|---|---|
-| skill | `plugin/skills/<name>/SKILL.md`, and each file beside it that the skill names; one row per skill | the procedure, loaded when the activity occurs. The model loads a skill when something sends it there. Its description, which the skill listing carries, opens with an order — `Load this skill first, before <the moment> — every time, …` — and then says what the skill does. After `Use when` it names its other moments, and last comes its `Advisory:` line, which says what the skill shapes and what a gate holds. A description that opens with what the skill does was found to bring no load at the moment of writing. The skills `plain-language` of module `const-language` and `style-defaults` of module `const-styling` alone keep the words the live proof ran, which have no `Use when` segment. A skill is also named at its moment by the module's other parts, where they meet it. A gate whose rule the skill teaches names it after every red in the shared line `F10` of [kit-shared-gate-code §3](../shared/MESSAGES.md#g3), through the identity's `skills`. A skill may apply before a write, or at a moment no gate meets, and sessions were found not to load it at that moment. Such a skill is named in one pointer line, which every session and every subagent pays for in characters: `<module> (advisory): before <the moment>, load the skill <module>:<skill>.`. It is printed by the `SessionStart` hook of the hook row and given to every subagent by a `SubagentStart` hook. A skill outside that case ships no pointer line (decision [dec-0079-skills-named-at-their-moment](../docs/decisions/dec-0079-skills-named-at-their-moment.md)) |
+| skill | `plugin/skills/<name>/SKILL.md`, and each file beside it that the skill names; one row per skill | the procedure, loaded when the activity occurs. The model loads a skill when something sends it there. Its description, which the skill listing carries, opens with an order — `Load this skill first, before <the moment> — every time, …` — and then says what the skill does. After `Use when` it names its other moments, and last comes its `Advisory:` line, which says what the skill shapes and what a gate holds. A description that opens with what the skill does was found to bring no load at the moment of writing. The skills `plain-language` of module `const-language` and `style-defaults` of module `const-styling` alone keep the words the live proof ran, which have no `Use when` segment. A skill is also named at its moment by the module's other parts, where they meet it. A gate whose rule the skill teaches names it after every red in the shared line `F10` of [kit-shared-gate-code §3](../shared/MESSAGES.md#g3), through the identity's `skills`. A skill may apply before a write, or at a moment no gate meets, and sessions were found not to load it at that moment. Such a skill is named in one pointer line, which every session and every subagent pays for in characters: `<module> (advisory): before <the moment>, load the skill <module>:<skill>.`. It is printed by the `SessionStart` hook of the hook row and given to every subagent by a `SubagentStart` hook. A skill outside that case ships no pointer line (decision [dec-0079-skills-named-at-their-moment](../docs/decisions/dec-0079-skills-named-at-their-moment.md)). The skill `diagnose` of [§14](#t14) is the exception: only the user starts it, so it carries `disable-model-invocation: true`, and neither an order nor a pointer line |
 | hook | `plugin/hooks/hooks.json` + `plugin/scripts/` | deterministic enforcement of the invariant. Or, as a `SessionStart` hook printing rules to stdout, the always-on carrier for advisory content, declared `advisory`, never `gate`. Or a grant, a `PreToolUse` hook that answers `allow` for a command the module itself ships, declared `grant`, its row in [§9](#t9) naming what it allows. The match of a grant, the subagent's start and the visible zero stand in [the hook row](slot-guidance.md#s9) |
 | eval case | `evals/<case>/case.yaml`, with `scaffold.sh` where the run needs a project; each case names its plugin, `plugins:` listing `../../plugin` | a prompt at one moment of the module and the graders that hold what a session must do there, which `claude plugin eval` runs on the pinned model. Every module has at least one. The cases, their graders and their tools stand in [the eval case row](slot-guidance.md#s7) |
 | command | `plugin/commands/<name>.md` | only for acts a human deliberately initiates — name the scenario where a human actually types it |
@@ -64,6 +64,7 @@ What this plugin ships and what each part carries. Every row stays: a component 
 | script (py) | `plugin/scripts/<entry>.py` | a Python entry file. It has the interpreter floor, `REQUIRES`, the shared package's import with `C15`, the version call, then the module's own package ([rule 1 of kit-gate-script-rules](gate-script-rules.md#r1)). Python 3, with PyYAML when the script reads YAML. A script that reads no YAML may instead be POSIX shell, the row above. A missing runtime or library is a configuration failure ([§9](#t9)). Python scripts follow [kit-gate-script-rules](gate-script-rules.md) |
 | package | `plugin/scripts/<module>_gate/` | the module's own code: model, messages, checks, modes, start, and the dials and session parts its printers need |
 | effect entry | `plugin/scripts/effect-report.sh` + `plugin/scripts/effect-report.py`, and the rules in the module's package | the report of [§13](#t13): the code that finds each rule's moments and their outcomes, handed to the shared runner. `none` while the module counts no rule, with its reason |
+| diagnose entry | `plugin/scripts/diagnose.sh` + `plugin/scripts/diagnose.py`, and the checks and the scenarios in the module's package | the diagnosis of [§14](#t14), handed to the shared runner. `none` while the module ships no diagnosis, with its reason |
 | shared code | none in the plugin | the Python package `constitution-layer-kit`, which pip installs for the `python3` the hooks run; the plugin never carries it |
 | dependencies | `plugin/requirements.txt` | the libraries the scripts need beyond the shared package, installed by one command ([rule 7 of kit-gate-script-rules](gate-script-rules.md#r7)) |
 | configuration | `plugin/<file>`, `plugin/scripts/<file>` or `plugin/<tool>/<file>` | a pinned third-party tool's own files: its configuration, which the code that runs the tool reads or hands to it, and its pin. The pin is the files that name the exact version an install takes. Where each file stands, and what the coverage pair lists, stand in [the configuration row](slot-guidance.md#s13) |
@@ -87,7 +88,7 @@ Four fixed sub-slots follow the table:
 <a id="t7"></a>
 ## 7. Dials
 
-The module's calibration surface. Namespace = plugin name in the project's `constitution.yaml`; every dial has a default; the module works with zero configuration. A module with a hook gate — at write time, at a turn's end, or on a shell call — carries the fixed dial `severity`. The dial is its first row, `block` (default) or `warn`. Its repository-scan mode ignores the dial and always reports. Every gate also carries the fixed dial `log_dir`, absent by default. It names a repository-relative, git-ignored directory for its output log ([rule 12 of kit-gate-script-rules](gate-script-rules.md#r12)).
+The module's calibration surface. Namespace = plugin name in the project's `constitution.yaml`; every dial has a default; the module works with zero configuration. A module with a hook gate — at write time, at a turn's end, or on a shell call — carries the fixed dial `severity`. The dial is its first row, `block` (default) or `warn`. Its repository-scan mode ignores the dial and always reports. Every gate also carries the fixed dial `log_dir`, absent by default. It names a repository-relative, git-ignored directory for its output log ([rule 12 of kit-gate-script-rules](gate-script-rules.md#r12)). A module that ships a diagnosis ([§14](#t14)) carries the fixed dial `accepted`, an empty list by default. It holds the behaviours the team meant. An entry has `scenario`, `seen`, the name of the end, and `reason`. The gate takes any value of it without a failure, and the checks of [§14](#t14) judge its entries.
 
 | dial | default | read by | meaning |
 |---|---|---|---|
@@ -113,6 +114,7 @@ Each artifact of [§6](#t6) that runs or prints, the session-start printers incl
 | E4 | the hook on `SessionStart` and `<printer>.sh`: the line it prints | `advisory` |
 | E5 | the hook on `PreToolUse` and `<grant>.sh`: the command it answers `allow` for, and that it says nothing for any other call | `grant` |
 | E6 | the effect entry `effect-report.sh`: it informs judgment, gives no finding, never exits 2 and is never red | `advisory` |
+| E7 | the diagnose entry `diagnose.sh`: it informs a person, never exits 2 and is never red; with the person's yes a scenario spends their plan | `advisory` |
 
 Then the **honest limits** *(slot)*: first one line that cites the limits every gate shares, [kit-shared-gate-code §4](../shared/GATE.md#g4), and restates none. Then the module's own, numbered. Each is a path the gate does not see (a tool that bypasses the hook's event, a moment outside its trigger). It has its backstop, or `none — accepted` with the reason the gap is accepted.
 
@@ -151,6 +153,21 @@ What the module counts of its own effect in a project that installs it, [aspect 
 | W1 | the rule in the module's words, the text the reader is given | where the rule applies: the act, the event or the turn | `pattern` | the ways it can fail, of the six below |
 
 The paragraphs **Judge**, **Ways** and **Code** *(template rule)* stand in [the effect section](slot-guidance.md#s5); a module that counts no rule yet writes `none` here, with its reason.
+
+<a id="t14"></a>
+## 14. Diagnosis
+
+How the module tells a person whether it is set up in their project as the team expects, [aspect A16](../docs/requirements.md#a16). The record is [dec-0164-module-diagnosis-by-checks-and-scenarios](../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md). A module that ships no diagnosis yet writes `none` here, with its reason. Two tables, the checks and the scenarios:
+
+| # | check | what it finds |
+|---|---|---|
+| D1 | the setting it reads | what that setting does not do, in one line |
+
+| # | task | right ends | wrong ends |
+|---|---|---|---|
+| `<XX>-1` | the message the session gets | the name of each end and what is seen there | the same |
+
+The paragraphs **Checks**, **Scenarios**, **Skill** and **Accepted** *(template rule)* stand in [the page on a module's diagnosis](diagnosis.md#d1).
 
 ---
 

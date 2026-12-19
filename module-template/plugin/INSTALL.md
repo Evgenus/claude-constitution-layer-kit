@@ -83,13 +83,22 @@ section holds one sentence that says so, and nothing else.
    it and say that a language model judges it only with `--reader`, on the person's own
    subscription login. It blocks nothing and is never red: exit 0 once printed, 1 when it could
    not run. Delete this step for a module with no effect report.
-7. Optional, the fixtures: the install holds no tests. Run them from a clone of the kit at the
+7. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-<aspect-name>:diagnose` in a session, or run the checks alone from the repository:
+   `sh <plugin root>/scripts/diagnose.sh --checks`. The checks call no model and change nothing. The
+   scenarios start short sessions in a copy of the project, on your own Claude plan, and only after
+   you say yes to their price. They need macOS and a file you make: one line,
+   `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone (`chmod 600`).
+   An API key is refused. Anthropic's terms name no tool of this kind, so decide for yourself
+   whether to use your plan here. It blocks nothing and is never red. Delete this step for a module
+   with no diagnosis.
+8. Optional, the fixtures: the install holds no tests. Run them from a clone of the kit at the
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`),
    `python3 -m pytest <kit clone>/modules/const-<aspect-name>/tests -p no:cacheprovider`.
 
 ## CLAUDE.md line
 
-8. CLAUDE.md line, at most one, only where MODULE.md declares one: `<the line>`, or
+9. CLAUDE.md line, at most one, only where MODULE.md declares one: `<the line>`, or
    "CLAUDE.md line: none" with its reason.
 
 ## What it does not check
