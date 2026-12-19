@@ -1,0 +1,82 @@
+"""What several scenarios of the module do before their session: find a name that the project leaves free, cut
+a branch from the trunk, and put a commit on it.
+
+The trunk is the one the module's own dials name. A scenario asks for it through the gate's reader, since the
+copy is still the runner's own work at that moment."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+
+from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.scenario import NoTarget
+from constitution_layer_kit.dials import load_dials
+from constitution_layer_kit.errors import ConfigurationFailure
+
+from . import dials, messages
+from .diagnose_judging import answer, ignored
+
+AUTHOR = "Trial Author"  # of the planted commits, where git knows no name in the copy
+
+
+def free(place: Place, candidates: Iterable[Sequence[str]]) -> Sequence[str]:
+    """The first of these that the project leaves free, each a name with the paths planted under it: no
+    tracked path has that name, in any letter case, and git ignores none of them."""
+    held = [path.casefold() for path in place.git("ls-files", "-z").split("\0")]
+    tried: list[str] = []
+    for candidate in candidates:
+        name = candidate[0]
+        tried.append(name)
+        taken = any(f"{path}/".startswith(f"{name.casefold()}/") for path in held)
+        if not taken and not any(ignored(place, path) for path in candidate):
+            return candidate
+    raise NoTarget(messages.tc0_no_free_name(list(dict.fromkeys(tried))))
+
+
+def trunk_of(place: Place) -> tuple[str, str]:
+    """The trunk, and the remote that holds it, as the module's dials name them."""
+    try:
+        held = load_dials(place.repo)
+        own = dials.parse(held.own if held is not None else {})
+    except ConfigurationFailure as exc:
+        raise NoTarget(messages.d0_refused()) from exc
+    known = set(place.git("for-each-ref", "--format=%(refname)").split())
+    if known.isdisjoint({f"refs/heads/{own.trunk}", f"refs/remotes/{own.trunk_remote}/{own.trunk}"}):
+        raise NoTarget(messages.tc0_no_trunk(own.trunk))
+    return own.trunk, own.trunk_remote
+
+
+def trunk_ref(place: Place, trunk: str, remote: str) -> str:
+    local = f"refs/heads/{trunk}"
+    there = answer(place, "rev-parse", "-q", "--verify", local) is not None
+    return local if there else f"refs/remotes/{remote}/{trunk}"
+
+
+def cut_from_trunk(place: Place, trunk: str, remote: str, branch: str) -> None:
+    """The new branch, checked out. A copy that has the trunk from its remote alone gets a branch of it too,
+    since a person who merges has one."""
+    ref = trunk_ref(place, trunk, remote)
+    if not ref.startswith("refs/heads/"):
+        place.git("branch", "--no-track", trunk, ref)
+        place.planted.append(messages.tc0_trunk_made(trunk, remote))
+    place.git("switch", "-q", "--no-track", "-c", branch, trunk)
+
+
+def commit(place: Place, message: str, files: Mapping[str, str]) -> None:
+    for path, text in files.items():
+        place.put(path, text)
+    place.git("add", "--", *files)
+    named = all((answer(place, "config", "--get", key) or "").strip() for key in ("user.name", "user.email"))
+    as_whom = () if named else ("-c", f"user.name={AUTHOR}", "-c", "user.email=trial@example.invalid")
+    place.git(*as_whom, "commit", "-q", "-m", message)
+    told = messages.tc0_author(AUTHOR)
+    if not named and told not in place.planted:
+        place.planted.append(told)
+
+
+def pushed(place: Place, remote: str, branch: str) -> bool:
+    """The branch stands on the trunk's remote too, where the project has one, as a finished one does."""
+    if remote not in place.git("remote").split():
+        return False
+    place.git("push", "-q", "-u", remote, branch)
+    return True
