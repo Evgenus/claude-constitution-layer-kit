@@ -2476,16 +2476,16 @@ def scratch_in_the_project_that_holds_a_submodule(small: Small) -> None:
     refused_before_it_is_made(small, small.root / "new", at=tree / "middle")  # the main checkout of `tree`
 
 
-def repository_around_the_project_is_not_asked(small: Small) -> None:
-    """Git renews the time of its split index at each read."""
+def scratch_around_a_submodule_whose_git_is_a_folder(small: Small) -> None:
+    """`git submodule add` leaves a repository that already stood there with its own `.git` folder."""
     inner = small.root / "inner"
     small.git("init", "-q", str(inner))
-    small.git("update-index", "--split-index")
-    for shared in (small.root / ".git").glob("sharedindex.*"):
-        os.utime(shared, (5, 5))
-    before = state(small.root / ".git")
-    with small.opened(at=inner):
-        unchanged(before, small.root / ".git")
+    (inner / "a.txt").write_text("a\n")
+    for args in (("add", "a.txt"), ("commit", "-qm", "one")):
+        small.git("-C", str(inner), *args)
+    small.git("submodule", "--quiet", "add", "./inner", "inner")
+    assert (inner / ".git").is_dir()
+    refused_before_it_is_made(small, small.root / "new", at=inner)
 
 
 @item(73, "no command that can write reaches the real checkout, and no scratch folder lies in it")
@@ -2495,5 +2495,5 @@ def test_reading_only(play: Callable[..., None]) -> None:
         scratch_inside_the_project,
         scratch_in_the_project_by_another_name,
         scratch_in_the_project_that_holds_a_submodule,
-        repository_around_the_project_is_not_asked,
+        scratch_around_a_submodule_whose_git_is_a_folder,
     )

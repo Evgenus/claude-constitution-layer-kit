@@ -154,10 +154,10 @@ def _checkouts(top: Path, store: Path) -> tuple[Path, ...]:
 
 
 def _superprojects(top: Path, env: Mapping[str, str]) -> Iterator[Path]:
-    """The checkouts that hold this one as a submodule, at any depth, each with git's own folder. Git is asked
-    only where `.git` is a file, as in a submodule: it renews a time in the repository around this one."""
+    """The checkouts that hold this one as a submodule, at any depth, each with git's own folder. The
+    question may renew the time of the shared index of a repository around this one; its content stays."""
     ask = ("rev-parse", "--show-superproject-working-tree")
-    while (top / ".git").is_file() and (held := processes.git(top, env, *ask).rstrip("\n")):
+    while held := processes.git(top, env, *ask).rstrip("\n"):
         top, store = _places(Path(held), env)
         yield from (*_checkouts(top, store), store)
 
