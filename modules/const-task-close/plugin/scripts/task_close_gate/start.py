@@ -14,6 +14,7 @@ from constitution_layer_kit.model import KERNEL_KEYS, Mode
 
 if TYPE_CHECKING:
     from constitution_layer_kit.diagnose.model import Check
+    from constitution_layer_kit.diagnose.scenario import Scenarios
     from constitution_layer_kit.effect import Rule
 
 GATE = Identity(
@@ -40,7 +41,7 @@ REPORT = Identity(
     until_installed="until then the effect report is not made",
 )
 
-# the identity of the checks of the module's setup: the same plugin and dials file, the entry diagnose.py
+# the identity of the module's diagnosis: the same plugin and dials file, the entry diagnose.py
 DIAGNOSE = Identity(
     namespace="const-task-close",
     gate="diagnose",
@@ -80,6 +81,14 @@ def load_checks() -> Sequence[Check]:
     from . import diagnose_checks  # noqa: PLC0415
 
     return diagnose_checks.CHECKS
+
+
+def load_scenarios() -> Scenarios:
+    # Necessary here, not at the top: the scenarios import the declared libraries, and only after the
+    # preflight does a missing one become its designed message instead of a traceback.
+    from . import diagnose_scenarios  # noqa: PLC0415
+
+    return diagnose_scenarios.SCENARIOS
 
 
 def main(argv: Sequence[str]) -> int:

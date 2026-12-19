@@ -24,6 +24,7 @@ from ..diagnose.place import Place
 from ..diagnose.project import Project
 from ..diagnose.scenario import Scenario, Scenarios
 from ..diagnose.stream import listed, mapping
+from .harness import NO_ANSWER
 from .stand_in import LAST_WORD, Act, Call, Say, StandIn
 
 SESSION = "made-up-session"
@@ -179,19 +180,23 @@ class _Player:
             return 1, "the working folder is gone"
         env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.repo)}
         with tempfile.TemporaryFile() as said:
-            done = subprocess.run(
+            child = subprocess.Popen(
                 command,
                 cwd=self.repo,
                 env=env,
-                input=given.encode(),
+                stdin=subprocess.PIPE,
                 stdout=said,
                 stderr=subprocess.STDOUT,
-                timeout=seconds,
-                check=False,
                 start_new_session=True,
             )
+            try:
+                child.communicate(given.encode(), seconds)
+            except subprocess.TimeoutExpired:  # a session cuts a call and a hook too, and goes on
+                child.kill()
+                child.wait()
+                return NO_ANSWER, f"no answer within {seconds:g} seconds"
             said.seek(0)
-            return done.returncode, said.read().decode("utf-8", "replace")
+            return child.returncode, said.read().decode("utf-8", "replace")
 
 
 def _held(file: Path) -> dict[str, object]:

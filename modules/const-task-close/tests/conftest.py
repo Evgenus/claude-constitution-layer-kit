@@ -13,6 +13,7 @@ from task_close_gate import start
 # imported inside a scope of the gate's identity. The fixture below opens the scope that the tests run in.
 with identity.declared(start.GATE):
     import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
+    import test_diagnose_runner  # noqa: F401  (the runner of scenarios; its cases open the same scope)
     import test_task_close
 
 
