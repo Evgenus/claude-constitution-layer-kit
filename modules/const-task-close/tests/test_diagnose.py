@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -74,7 +75,7 @@ class Small:
         self.scratch = home / "scratch"
         for name in [name for name in os.environ if name.startswith("GIT_")]:
             patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA"):
+        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
             patch.delenv(name, raising=False)
         (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
         patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
@@ -247,6 +248,25 @@ def one_fix(looked: Looked) -> str | None:
     return looked.seen[0].fix
 
 
+def pasted(looked: Looked) -> list[str]:
+    """What the one fix of a check offers in backticks, as a person copies it into the dials file."""
+    return re.findall(r"`([^`]*)`", str(one_fix(looked)))
+
+
+def paste_code(small: Small, values: list[str]) -> None:
+    """The values as the list `code` of the pair, word for word."""
+    items = "".join(f"        - {value}\n" for value in values)
+    small.write(
+        "constitution.yaml",
+        "module_prefix: const-\nconst-task-close:\n  coverage:\n    - name: api\n      code:\n"
+        f"{items}      docs:\n        - docs/api.md\n",
+    )
+
+
+def disk_tells_case_apart(small: Small) -> bool:
+    return not (small.home / "PROJECT").exists()
+
+
 # ---------------------------------------------------------------- D1 to D6: the scan and the map
 
 
@@ -290,9 +310,24 @@ def d1_wrong_line_is_no_owed_page(small: Small) -> None:
 
 
 def d1_green(small: Small) -> None:
+    small.commit("one more")
     looked = small.look("D1")
     only(looked, Kind.RELAY, "GREEN: const-task-close: 1 pair(s) examined")
     same(looked.seen[0].means, "The scan runs, and the change it looks at passes.")
+
+
+def d1_no_commit_to_look_at(small: Small, where: str) -> None:
+    small.write("src/a.py", "a = 2\n")
+    small.commit("code alone")
+    if where == "a shallow clone":
+        small.git("clone", "-q", "--depth", "1", f"file://{small.root}", str(small.home / "cut"))
+        small.root = small.home / "cut"
+    else:
+        small.git("checkout", "-q", "-b", "work/x")
+    looked = small.look("D1")
+    only(looked, Kind.RELAY, "GREEN: const-task-close: 1 pair(s) examined over 0 commit(s)")
+    wanted = "The scan runs, but it found no commit to look at. Of a change it says nothing."
+    same(looked.seen[0].means, wanted)
 
 
 def d1_empty_map(small: Small) -> None:
@@ -318,6 +353,8 @@ def test_d1(play: Callable[..., None]) -> None:
         d1_two_reds_each_with_its_fix,
         d1_wrong_line_is_no_owed_page,
         d1_green,
+        partial(d1_no_commit_to_look_at, where="a shallow clone"),
+        partial(d1_no_commit_to_look_at, where="a branch with no commit yet"),
         d1_empty_map,
         d1_no_dials,
     )
@@ -343,6 +380,16 @@ def d2_form_that_works(small: Small, written: str, fix: str) -> None:
     looked = small.look("D2")
     only(looked, Kind.FINDING, f"`{written}`")
     same(one_fix(looked), fix)
+
+
+def d2_fix_can_be_pasted(small: Small) -> None:
+    small.pair("./*.py")
+    small.write("a.py", "a = 1\n")
+    small.commit("a file at the top")
+    fix = pasted(small.look("D2"))
+    same(fix, ['"*.py"'])
+    paste_code(small, fix)
+    quiet(small.look("D2"), "1 pattern")
 
 
 def d2_no_form_it_did_not_see_work(small: Small) -> None:
@@ -386,12 +433,13 @@ def d2_quiet(small: Small) -> None:
 def test_d2(play: Callable[..., None]) -> None:
     play(
         d2_dead_pattern,
-        partial(d2_form_that_works, written="./src/**", fix="Write it as `src/**`."),
+        partial(d2_form_that_works, written="./src/**", fix='Write it as `"src/**"`.'),
         partial(
             d2_form_that_works,
             written="Src/**",
             fix="Write it in the case the files have, as in `src/a.py`.",
         ),
+        d2_fix_can_be_pasted,
         d2_no_form_it_did_not_see_work,
         d2_pattern_of_the_own_page,
         d2_working_files_that_reach_nothing,
@@ -405,7 +453,7 @@ STAYS = (
 )
 
 
-def d3_dead_negation(small: Small, *code: str) -> None:
+def d3_dead_negation(small: Small, code: tuple[str, ...]) -> None:
     small.write("src/vendor/b.py", "b = 1\n")
     small.commit("vendor")
     small.pair(*code)
@@ -416,7 +464,7 @@ def d3_dead_negation(small: Small, *code: str) -> None:
             "`!src/vendor/**`, in `coverage`, pair `api`",
             ("`!src/vendor/**`: it names 1 file left in the pair, `src/vendor/b.py`",),
             STAYS,
-            "Write the list as `src/*`, `!src/vendor/`.",
+            'Write the list as `"src/*"`, `"!src/vendor/"`.',
         ),
     )
 
@@ -443,8 +491,9 @@ def d3_one_list_for_the_pair(small: Small) -> None:
     small.write("src/gen/b.py", "b = 1\n")
     small.commit("two folders")
     small.pair("src/**", "!src/vendor/**", "!src/gen/**")
-    only(small.look("D3"), Kind.FINDING, "Write the list as `src/*`, `!src/vendor/`, `!src/gen/`.")
-    small.pair("src/*", "!src/vendor/", "!src/gen/")
+    looked = small.look("D3")
+    only(looked, Kind.FINDING, 'Write the list as `"src/*"`, `"!src/vendor/"`, `"!src/gen/"`.')
+    paste_code(small, pasted(looked))
     quiet(small.look("D3"), "2 such patterns")
 
 
@@ -495,8 +544,8 @@ def d3_quiet(small: Small) -> None:
 @item(51, "D3 names a `!` pattern whose files stay in the pair, with one list seen to work")
 def test_d3(play: Callable[..., None]) -> None:
     play(
-        lambda small: d3_dead_negation(small, "src/**", "!src/vendor/**"),
-        lambda small: d3_dead_negation(small, "!src/vendor/**", "src/**"),
+        partial(d3_dead_negation, code=("src/**", "!src/vendor/**")),
+        partial(d3_dead_negation, code=("!src/vendor/**", "src/**")),
         d3_no_fix_it_did_not_see_work,
         d3_negation_that_works_in_one_folder_alone,
         d3_one_list_for_the_pair,
@@ -643,7 +692,7 @@ def d7_branch_git_lacks(small: Small) -> None:
             "`trunk: master`",
             ("git knows neither refs/heads/master nor refs/remotes/origin/master",),
             "The scan has no branch to compare with and stops. With an empty `coverage` it says nothing.",
-            "Write `trunk: main`, the default branch of `origin`.",
+            'Write `trunk: "main"`, the default branch of `origin`.',
         ),
     )
 
@@ -659,9 +708,25 @@ def d7_remote_git_lacks(small: Small) -> None:
             ("git remote lists `origin`",),
             "The scan knows `main` only as your local branch. When that branch is behind, changes other"
             " people landed count as yours.",
-            "Write `trunk_remote: origin`.",
+            'Write `trunk_remote: "origin"`.',
         ),
     )
+
+
+def d7_fix_can_be_pasted(small: Small) -> None:
+    """A branch and a remote whose names YAML reads as numbers."""
+    small.git("branch", "-m", "3.12")
+    small.git("init", "-q", "--bare", str(small.home / "10"), at=small.home)
+    small.git("remote", "add", "10", str(small.home / "10"))
+    small.git("push", "-q", "10", "3.12")
+    small.git("remote", "set-head", "10", "3.12")
+    small.dials(coverage=[API], trunk_remote="10")
+    branch = pasted(small.look("D7"))[0]
+    small.dials(coverage=[API], trunk="3.12")
+    remote = pasted(small.look("D7"))[0]
+    same((branch, remote), ('trunk: "3.12"', 'trunk_remote: "10"'))
+    small.write("constitution.yaml", f"module_prefix: const-\nconst-task-close:\n  {branch}\n  {remote}\n")
+    quiet(small.look("D7"))
 
 
 def d7_another_default_branch(small: Small) -> None:
@@ -711,6 +776,7 @@ def test_d7(play: Callable[..., None]) -> None:
     play(
         d7_branch_git_lacks,
         d7_remote_git_lacks,
+        d7_fix_can_be_pasted,
         d7_another_default_branch,
         d7_no_pick_between_two_remotes,
         d7_default_branch_unknown,
@@ -891,6 +957,25 @@ def d9_trunk_ahead_and_twelve_changes(small: Small) -> None:
     same(looked.amount, "the last 12 landed changes, as far back as the map of today goes")
 
 
+def d9_shallow_clone(small: Small, depth: int) -> None:
+    """The change it begins with is never called good, and a red one above it is still named."""
+    small.write("src/a.py", "a = 2\n")
+    small.commit("code alone")
+    cut = small.git("rev-parse", "HEAD")
+    if depth == 2:
+        small.write("src/a.py", "a = 3\n")
+        small.commit("code alone again")
+    small.git("clone", "-q", "--depth", str(depth), f"file://{small.root}", str(small.home / "cut"))
+    small.root = small.home / "cut"
+    looked = small.look("D9")
+    stopped(
+        looked,
+        f"this clone is shallow and begins with commit {cut[:9]}, so git cannot show what that change or an"
+        " earlier one touched",
+    )
+    same(["again" in thing.what for thing in looked.seen], [True] * (depth - 1))
+
+
 def d9_change_older_than_the_map(small: Small) -> None:
     small.write("src/a.py", "a = 2\n")
     small.commit("code alone")
@@ -922,6 +1007,8 @@ def test_d9(play: Callable[..., None]) -> None:
         partial(d9_description_given_to_the_scan, command=with_body, kind=Kind.FACT),
         d9_scan_that_cannot_run,
         d9_trunk_ahead_and_twelve_changes,
+        partial(d9_shallow_clone, depth=1),
+        partial(d9_shallow_clone, depth=2),
         d9_change_older_than_the_map,
         d9_map_not_committed,
         d9_no_trunk,
@@ -1237,6 +1324,9 @@ def d13_settings_that_cannot_be_read(small: Small) -> None:
     stopped(small.look("D13"), form.format("permissions"))
     small.write_json(SETTINGS, {"hooks": {"Stop": ["true"]}})
     stopped(small.look("D13"), form.format("Stop"))
+    (small.home / "claude").mkdir()
+    (small.home / "claude/settings.json").write_text("[]")
+    stopped(small.look("D13"), "the user's settings.json holds no JSON object")
 
 
 def d13_quiet(small: Small) -> None:
@@ -1332,6 +1422,20 @@ def d14_short_history(small: Small) -> None:
     )
 
 
+def d14_history_of_some_depth(small: Small, depth: str) -> None:
+    small.ci(f"      - uses: actions/checkout@v7\n        with:\n          {depth}\n      - run: {CALL}\n")
+    saw(
+        small.look("D14"),
+        Seen(
+            Kind.FACT,
+            "`.github/workflows/ci.yml`",
+            (f"this workflow runs the scan and holds no `fetch-depth: 0`, but `{depth}`",),
+            "The checkout may then bring too few commits for the scan to find where the change began.",
+            "Give the checkout step of the scan's job `fetch-depth: 0`.",
+        ),
+    )
+
+
 def d14_no_base_in_a_script_ci_names(small: Small) -> None:
     small.write("scripts/gates.sh", "sh plugin/scripts/check-task-close.sh --scan\n")
     small.ci(CHECKOUT, "      - run: sh scripts/gates.sh\n", "      - run: git log --since yesterday\n")
@@ -1361,16 +1465,30 @@ def d14_history_of_each_workflow(small: Small) -> None:
     only(small.look("D14"), Kind.FACT, f"fact: `{WORKFLOW}`\n", "holds no `fetch-depth: 0`")
 
 
-def d14_scan_that_cannot_stop_a_change(small: Small) -> None:
-    small.ci(CHECKOUT, f"      - run: {CALL} || true\n")
+def d14_scan_that_cannot_stop_a_change(small: Small, form: str) -> None:
+    small.ci(CHECKOUT, f"      - run: {CALL} {form}\n")
     saw(
         small.look("D14"),
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            ("`|| true` follows the call of the scan",),
+            (f"`{form}` follows the call of the scan",),
             "A red scan then counts as passed, and the change lands.",
-            "Take `|| true` out, if a red scan should stop a change.",
+            f"Take `{form}` out, if a red scan should stop a change.",
+        ),
+    )
+
+
+def d14_step_that_goes_on(small: Small, form: str) -> None:
+    small.ci(CHECKOUT, f"      - run: {CALL}\n        {form}\n")
+    saw(
+        small.look("D14"),
+        Seen(
+            Kind.FACT,
+            "`.github/workflows/ci.yml`",
+            (f"this file runs the scan and holds `{form}`",),
+            "If that stands on the scan's step or job, a red scan counts as passed, and the change lands.",
+            "Take it off there, if a red scan should stop a change.",
         ),
     )
 
@@ -1392,9 +1510,13 @@ def test_d14(play: Callable[..., None]) -> None:
         d14_no_base_in_a_script_ci_names,
         d14_comment_or_page_is_no_call,
         d14_history_of_each_workflow,
-        d14_scan_that_cannot_stop_a_change,
+        *(partial(d14_history_of_some_depth, depth=f"fetch-depth: {n}") for n in ("50", "'1'", "${{ x }}")),
+        *(partial(d14_scan_that_cannot_stop_a_change, form=f) for f in ("|| true", "|| exit 0", "|| :")),
+        partial(d14_step_that_goes_on, form="continue-on-error: true"),
+        partial(d14_step_that_goes_on, form="continue-on-error: 'true'"),
         partial(d14_quiet, path=WORKFLOW, text=f"{CHECKOUT}      - run: {CALL}\n"),
         partial(d14_quiet, path=WORKFLOW, text=change),
+        partial(d14_quiet, path=WORKFLOW, text=f"{change}        continue-on-error: false\n"),
         partial(d14_quiet, path=WORKFLOW, text=folded),
         partial(d14_quiet, path=WORKFLOW, text=fetched),
         partial(d14_quiet, path=".gitlab-ci.yml", text=f"scan:\n  script:\n    - {CALL}\n"),
@@ -1467,6 +1589,11 @@ def d15_hooks_that_cannot_be_read(small: Small) -> None:
         small.look("D15"),
         "the hooks of some plugins are not known. `other@m`: its hooks.json cannot be read: ",
     )
+    store, unknown = small.home / "claude/plugins", "the hooks of some plugins are not known. `other@m`: "
+    (store / "installed_plugins.json").write_text("[]")
+    stopped(small.look("D15"), f"{unknown}the list of plugins holds no JSON object")
+    (store / "known_marketplaces.json").write_text("[]")
+    stopped(small.look("D15"), f"{unknown}the list of marketplaces holds no JSON object")
 
 
 def d15_plugin_found_by_record_or_marketplace(small: Small, record: str | None) -> None:
@@ -1538,13 +1665,33 @@ def hooks_that_are_off(small: Small) -> None:
     quiet(small.look("D11"))
 
 
+def module_switched_off(small: Small) -> None:
+    """The strongest file that names the module decides, and one entry that is on is enough."""
+    (small.home / "claude").mkdir()
+    users = {"enabledPlugins": {"const-task-close@m": True}}
+    (small.home / "claude/settings.json").write_text(json.dumps(users))
+    small.write_json(SETTINGS, {"enabledPlugins": {"const-task-close@m": False}})
+    small.dials(coverage=[API], severity="warn")
+    small.commit("switched off")
+    for key in ("D10", "D11", "D12", "D15"):
+        reason = (
+            "`enabledPlugins` of .claude/settings.json switches this module off, so its hook does not run"
+            " here"
+        )
+        looked = small.look(key)
+        stopped(looked, reason)
+        same(looked.seen, ())
+    small.write_json(LOCAL_SETTINGS, {"enabledPlugins": {"const-task-close@other": True}})
+    quiet(small.look("D11"))
+
+
 def keys_stand_once(_: Small) -> None:
     same([check.key for check in diagnose_checks.CHECKS], [f"D{number}" for number in range(1, 16)])
 
 
-@item(64, "settings the module refuses, and hooks switched off, stop the checks that need them")
+@item(64, "settings the module refuses, and a hook that is off, stop the checks that need them")
 def test_checks_that_need_the_settings(play: Callable[..., None]) -> None:
-    play(settings_the_module_refuses, hooks_that_are_off, keys_stand_once)
+    play(settings_the_module_refuses, hooks_that_are_off, module_switched_off, keys_stand_once)
 
 
 # ---------------------------------------------------------------- the shared half
@@ -1602,6 +1749,10 @@ def test_whole_run(play: Callable[..., None]) -> None:
 
 
 USAGE = "--checks [<project>] [--scratch <folder>]"
+NO_PYTHON = (
+    "BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer"
+    " (https://www.python.org/downloads/)"
+)
 
 
 def broken(done: Result, line: str) -> None:
@@ -1637,27 +1788,29 @@ def entry_without_python_or_a_library(small: Small) -> None:
     bare.mkdir()
     (bare / "dirname").symlink_to(shutil.which("dirname") or "/usr/bin/dirname")
     small.patch.setenv("PATH", str(bare))
-    broken(
-        small.entry("--checks"),
-        "BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer"
-        " (https://www.python.org/downloads/)",
+    broken(small.entry("--checks"), NO_PYTHON)
+
+
+def unreadable(path: Path | str, reason: str) -> str:
+    return (
+        f"BROKEN: const-task-close: the project at {path} cannot be read: {reason} — fix: name a folder of a"
+        " git repository that git can read there, or run it from inside one"
     )
 
 
 def entry_outside_a_repository(small: Small) -> None:
     (small.home / "none").mkdir()
     done = small.entry("--checks", str(small.home / "none"))
-    said = re.escape(f"BROKEN: const-task-close: the project at {small.home}/none cannot be read: ")
-    fix = re.escape(
-        " — fix: name a folder of a git repository that git can read there, or run it from inside one"
-    )
-    assert re.fullmatch(
-        f"{said}git rev-parse failed: fatal: not a git repository.*{fix}", done.stderr[:-1].split("\n")[0]
-    ), done.stderr
-    same((done.code, done.stderr.split("\n")[1]), (1, CLOSING))
+    before, after = unreadable(small.home / "none", "\0").split("\0")
+    first, second = done.stderr.splitlines()
+    assert first.startswith(f"{before}git rev-parse failed: fatal: not a git repository"), first
+    assert first.endswith(after), first
+    same((done.code, second), (1, CLOSING))
     gone = small.entry("--checks", str(small.home / "a\nb"))
-    assert f"the project at {small.home}/a\\nb cannot be read: git rev-parse did not start: " in gone.stderr
-    same(gone.code, 1)
+    broken(gone, unreadable(f"{small.home}/a\\nb", "No such file or directory"))
+    with small.opened() as found, pytest.raises(CouldNotRun) as caught:
+        processes.answer([str(small.home / "no-program")], found.root, 5, found.env)
+    same(str(caught.value), "no-program did not start: No such file or directory")
 
 
 def entry_scratch_inside_the_project(small: Small) -> None:
@@ -1679,6 +1832,27 @@ def entry_scratch_inside_the_project(small: Small) -> None:
     unchanged(before, small.root)
 
 
+def entry_meets_no_program_of_the_project(small: Small) -> None:
+    """An entry of a search path that is empty or relative means the folder the run stands in."""
+    for folder in ("", "tools/"):
+        small.write(f"{folder}yaml.py", f"open('{small.home}/sprung', 'w')\nraise ImportError\n")
+        for program in ("git", "python3", "dirname"):
+            fake_program(small.root / folder / program, f"touch '{small.home}/sprung'\nexit 1\n")
+    small.commit("programs of the same names")
+    python_with(small.home, f"exec '{sys.executable}'")  # it meets the import path of the caller
+    paths = {"PATH": os.environ["PATH"], "PYTHONPATH": str(SHARED)}
+    for name, whole in paths.items():
+        given = [f"{key}={value}" for key, value in {**paths, name: f":tools:{whole}:.:"}.items()]
+        command = ["/usr/bin/env", *given, H.sh, str(PLUGIN / "scripts/diagnose.sh")]
+        done = H.run_gate("", ("--checks",), command=command, cwd=small.root)
+        assert not small.sprung(), f"a program of the project ran by {name}"
+        same((done.code, done.stderr), (0, ""))
+    given = ["PATH=:tools", f"PYTHONPATH={SHARED}"]
+    command = ["/usr/bin/env", *given, H.sh, str(PLUGIN / "scripts/diagnose.sh")]
+    broken(H.run_gate("", ("--checks",), command=command, cwd=small.root), NO_PYTHON)
+    assert not small.sprung(), "a program of the project ran where no entry is left"
+
+
 def entry_scratch_that_cannot_be_made(small: Small) -> None:
     place = small.write("../plain", "x\n").resolve()
     line = (
@@ -1696,6 +1870,7 @@ def test_entry(play: Callable[..., None]) -> None:
         entry_without_python_or_a_library,
         entry_outside_a_repository,
         entry_scratch_inside_the_project,
+        entry_meets_no_program_of_the_project,
         entry_scratch_that_cannot_be_made,
     )
 
@@ -1771,6 +1946,7 @@ def limits_told_at_the_end(small: Small) -> None:
     small.write(".gitignore", "x\n")
     small.git("update-index", "--split-index")
     small.patch.setattr(diagnose_platform, "MANAGED", (small.home,))
+    small.patch.setenv("PYTHONPATH", str(SHARED))
     found = small.report(*diagnose_checks.CHECKS)
     first = found.index("What this run could not see here:") + 1
     same(
@@ -1784,6 +1960,10 @@ def limits_told_at_the_end(small: Small) -> None:
                 " alone, so the module's scripts may have run with another Python than a session's.",
                 "Git keeps a split index here. Each read renews the time of its shared file in git's folder.",
                 NO_TIME_LIMIT,
+                "`PYTHONPATH` is set for this run, and the module's scripts ran without it. Where your"
+                " sessions have it too, a script that could not run here may run there.",
+                "D14 reads CI files as text. It does not tell a step that is off (`if: false`), one that only"
+                " names the script, or a failure dropped in another way, such as `|| echo` or `; exit 0`.",
                 "Managed settings stand on this machine. They are not read, and they can change D10 to D15.",
                 "D14 knows the depth of history on GitHub alone. It does not tell the jobs of one workflow"
                 " apart.",
@@ -1912,6 +2092,28 @@ def real_log_gets_no_line(small: Small) -> None:
     same(list(data.iterdir()), [])
 
 
+def log_that_a_link_leads_out(small: Small) -> None:
+    """The copy holds the link. On a disk that ignores case, git calls the log ignored under another case, so
+    the module would write it: the person's file then grows."""
+    outside = small.home / "outside.txt"
+    outside.write_text("the user's text\n")
+    (small.root / "logs").mkdir()
+    (small.root / "logs/const-task-close.jsonl").symlink_to(outside)
+    folder = "logs" if disk_tells_case_apart(small) else "Logs"
+    small.dials(coverage=[API], log_dir=folder)
+    small.commit("a link out of the project")
+    small.write(".gitignore", "[Ll]ogs/\n")
+    small.commit("the log is ignored")
+    for key in ("D1", "D9", "D11"):
+        reason = f"the module's log, under `{folder}`, leads out of the copy through a link"
+        stopped(small.look(key), reason)
+    same(outside.read_text(), "the user's text\n")
+    small.dials(coverage=[API], log_dir="other/logs")
+    small.write(".gitignore", "other/\n")
+    small.commit("a log in the copy")
+    only(small.look("D1"), Kind.RELAY, "GREEN: ")
+
+
 def everything_is_put_back(small: Small) -> None:
     """The variables of this process and Python's temporary folder, after a run and after one that fails."""
     small.patch.setenv("CLAUDE_PLUGIN_DATA", "kept")
@@ -1929,7 +2131,12 @@ def everything_is_put_back(small: Small) -> None:
     69, "a run reads no other repository, writes no line of the module's real log, and puts back its process"
 )
 def test_environment(play: Callable[..., None]) -> None:
-    play(variables_of_another_repository, real_log_gets_no_line, everything_is_put_back)
+    play(
+        variables_of_another_repository,
+        real_log_gets_no_line,
+        log_that_a_link_leads_out,
+        everything_is_put_back,
+    )
 
 
 def no_process_outlives_its_script(small: Small) -> None:
@@ -1948,6 +2155,78 @@ def script_that_hangs(small: Small) -> None:
     assert time.monotonic() - started < 15, "the run waited for the script"
     time.sleep(2)
     assert not small.sprung(), "a process the script started went on"
+
+
+def run_ended_by_a_signal(small: Small, sent: signal.Signals) -> None:
+    """As by an interrupt: the folder of the run goes, and so does the script in progress."""
+    started, temporary = small.home / "started", small.home / "tmp"
+    temporary.mkdir()
+    plugin = small.copied_plugin(
+        f"echo $$ > '{started}.new'; mv '{started}.new' '{started}'; exec sleep 30\n"
+    )
+    run = subprocess.Popen(
+        [H.sh, str(plugin / "scripts/diagnose.sh"), "--checks"],
+        cwd=small.root,
+        env=H.environment({"TMPDIR": str(temporary)}),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    with run:
+        until = time.monotonic() + 60
+        while not started.exists() and time.monotonic() < until and run.poll() is None:
+            time.sleep(0.05)
+        run.send_signal(sent)
+        said = run.communicate(timeout=60)[1]
+    line = "BROKEN: interrupted before the run was done — fix: run it again, and let it finish\n"
+    same((run.returncode, said), (-signal.SIGINT, line))
+    same(list(temporary.iterdir()), [])
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(started.read_text()), 0)
+
+
+def signals_while_it_cleans_up(small: Small) -> None:
+    """A second one does not cut the cleaning short, one that the caller ignores stays ignored, and both are
+    put back."""
+
+    def not_held(*_: object) -> None:
+        raise RuntimeError("the run did not hold the signal")
+
+    held = {one: signal.getsignal(one) for one in (signal.SIGTERM, signal.SIGHUP)}
+    signal.signal(signal.SIGTERM, not_held)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    gone: list[str] = []
+    remove = shutil.rmtree
+
+    def rmtree(folder: str | Path, **_: object) -> None:
+        if Path(folder).parent == small.scratch and Path(folder).name.startswith("copy-"):
+            os.kill(os.getpid(), signal.SIGTERM)
+            gone.append(str(folder))
+        remove(folder, ignore_errors=True)
+
+    try:
+        small.patch.setattr(shutil, "rmtree", rmtree)
+        try:
+            with small.opened() as found:
+                os.kill(os.getpid(), signal.SIGHUP)
+                copy = found.copy
+        except KeyboardInterrupt:
+            pytest.fail("a signal cut the cleaning short")
+        same(gone, [str(copy.parent)])
+        with pytest.raises(KeyboardInterrupt), small.opened() as found:
+            copy = found.copy
+            os.kill(os.getpid(), signal.SIGTERM)
+        same(gone[1:], [str(copy.parent)])
+        same([signal.getsignal(one) for one in held], [not_held, signal.SIG_IGN])
+    finally:
+        for one, handler in held.items():
+            signal.signal(one, handler)
+
+
+def git_that_says_nothing(small: Small) -> None:
+    with small.opened() as found:
+        fake_program(small.home / "bin/git", "exit 3\n")
+        stopped(report.look(found, CHECKS["D6"]), "git ls-files failed: exit 3")
 
 
 def git_that_hangs(small: Small) -> None:
@@ -1988,6 +2267,10 @@ def test_processes(play: Callable[..., None]) -> None:
     play(
         no_process_outlives_its_script,
         script_that_hangs,
+        partial(run_ended_by_a_signal, sent=signal.SIGTERM),
+        partial(run_ended_by_a_signal, sent=signal.SIGHUP),
+        signals_while_it_cleans_up,
+        git_that_says_nothing,
         git_that_hangs,
         partial(script_that_never_ran, script="echo gone; exit 127\n", code=127, said="gone"),
         partial(script_that_never_ran, script="kill -9 $$\n", code=-9, said=""),
@@ -2039,6 +2322,15 @@ def copy_holds_what_git_keeps_per_clone(small: Small) -> None:
     same(shared, [])
 
 
+def copy_holds_the_settings_of_one_worktree(small: Small) -> None:
+    """Git keeps them in a file of their own, `config.worktree`, and they stand over the clone's."""
+    small.git("config", "extensions.worktreeConfig", "true")
+    small.git("config", "merge.ff", "only")
+    small.git("config", "--worktree", "merge.ff", "false")
+    with small.opened() as found:
+        same(found.in_copy("config", "--get", "merge.ff").strip(), "false")
+
+
 def copy_of_a_worktree(small: Small) -> None:
     (small.root / ".git/info/exclude").write_text("out.log\n")
     small.git("config", "core.hooksPath", str(small.root / "hooks"))
@@ -2077,6 +2369,7 @@ def remote_that_names_a_place_outside(small: Small, name: str) -> None:
 def test_copy(play: Callable[..., None]) -> None:
     play(
         copy_holds_what_git_keeps_per_clone,
+        copy_holds_the_settings_of_one_worktree,
         copy_of_a_worktree,
         partial(settings_as_they_stand_in_the_tree, committed=True),
         partial(settings_as_they_stand_in_the_tree, committed=False),
@@ -2107,6 +2400,51 @@ def scratch_inside_the_project(small: Small) -> None:
         assert not small.scratch.exists(), small.scratch
 
 
+def refused_before_it_is_made(small: Small, scratch: Path, at: Path | None = None) -> None:
+    small.scratch = scratch
+    with pytest.raises(ConfigurationFailure), small.opened(at=at):
+        pytest.fail(f"the run was opened with {scratch}")
+    assert not scratch.exists(), scratch
+
+
+def scratch_in_the_project_by_another_name(small: Small) -> None:
+    """The disk says which folder it is, not the spelling. The first form runs everywhere: the project is
+    named by a link. The others need a disk that ignores case, or the second path macOS gives each folder."""
+    other = small.home / "link"
+    other.symlink_to(small.root)
+    assert project._inside(small.root / "src/new/deeper", (small.home / "bin", other))
+    assert not project._inside(small.home / "new", (small.home / "bin", other))
+    if not disk_tells_case_apart(small):
+        refused_before_it_is_made(small, small.home / "PROJECT/new")
+        refused_before_it_is_made(small, small.home / "PROJECT/.GIT/new")
+        with small.patch.context() as patch, identity.declared(start.DIAGNOSE, Mode.REPORT):
+            patch.setenv("TMPDIR", str(small.home / "PROJECT/src"))
+            with pytest.raises(ConfigurationFailure), project.opened(small.root):
+                pytest.fail("the run was opened with TMPDIR in the project")
+    second = Path(f"/System/Volumes/Data{small.root}")
+    if second.exists():
+        refused_before_it_is_made(small, second / "new")
+
+
+def scratch_in_the_project_that_holds_a_submodule(small: Small) -> None:
+    """At any depth, and in git's own folder of the outer project too."""
+    for name in ("inner", "middle"):
+        small.git("init", "-q", str(small.home / name), at=small.home)
+        small.git("commit", "-q", "--allow-empty", "-m", name, at=small.home / name)
+    add = ("-c", "protocol.file.allow=always", "submodule", "add", "-q")
+    small.git(*add, str(small.home / "inner"), "inner", at=small.home / "middle")
+    small.git("commit", "-q", "-m", "inner", at=small.home / "middle")
+    small.git(*add, str(small.home / "middle"), "middle")
+    small.git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init", "--recursive")
+    for scratch in (small.root / "new", small.root / ".git/new", small.root / "middle/new"):
+        refused_before_it_is_made(small, scratch, at=small.root / "middle/inner")
+
+
 @item(73, "no command that can write reaches the real checkout, and no scratch folder lies in it")
 def test_reading_only(play: Callable[..., None]) -> None:
-    play(only_reading_commands, scratch_inside_the_project)
+    play(
+        only_reading_commands,
+        scratch_inside_the_project,
+        scratch_in_the_project_by_another_name,
+        scratch_in_the_project_that_holds_a_submodule,
+    )

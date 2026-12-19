@@ -832,8 +832,8 @@ def u8_help(entry: str, usage: str) -> str:
 
 
 # ---------------------------------------------------------------- the checks of a module's setup (O1 to O11)
-# What `diagnose` prints: a report, never a verdict, and none of it is red. The texts of what a check saw are
-# the module's. Each line goes through `visible`, since it can echo a name of the project.
+# What `diagnose` prints: a report, never a verdict, and O10 where the run could not be made. The texts of
+# what a check saw are the module's. What can echo a name of the project goes through `visible`.
 
 
 def o1_check(key: str, title: str) -> str:
@@ -899,8 +899,17 @@ def o8_git_failed(subcommand: str, detail: str) -> str:
     return f"git {subcommand} failed: {escaped(detail)}"
 
 
+def o8_git_ended(subcommand: str, code: int) -> str:
+    """Where git itself said nothing."""
+    return f"git {subcommand} failed: exit {code}"
+
+
 def o8_script_ended(script: str, code: int, said: str) -> str:
     return f"{script} ended with exit {code}: {echoed(said)}"
+
+
+def o8_log_leaves(folder: str) -> str:
+    return f"the module's log, under `{escaped(folder)}`, leads out of the copy through a link"
 
 
 def o8_defect(name: str, detail: str) -> str:
@@ -931,6 +940,13 @@ def o9_remote_left_out(remote: str) -> str:
 
 def o9_no_time_limit() -> str:
     return "The reader of ignore patterns asks git with no time limit."
+
+
+def o9_python_path() -> str:
+    return (
+        "`PYTHONPATH` is set for this run, and the module's scripts ran without it. Where your sessions have"
+        " it too, a script that could not run here may run there."
+    )
 
 
 # the run could not be made

@@ -7,7 +7,7 @@ import json
 import os
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 
 import yaml
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
@@ -23,6 +23,7 @@ from .model import DEFAULT_KEY, DEFAULT_REMOTE, SCAN, Declaration, Pair
 
 OWED = "none of its document(s)"  # in the red of a pair whose page did not change
 EXAMINED = "pair(s) examined"  # in the scan's last line wherever it read a map
+NO_COMMIT = f"{EXAMINED} over 0 commit(s)"  # there where it had no change to look at
 LANDED = 12  # how many landed changes D9 looks back over, at most
 FOLDERS = 8  # how many folders D6 names
 PROBE = "diagnose-probe.tmp"
@@ -43,6 +44,8 @@ def d1(project: Project) -> Iterator[Seen]:
         means = messages.d1_map_off()
     elif EXAMINED not in ran.lines[-1]:
         means = messages.d1_does_nothing()
+    elif NO_COMMIT in ran.lines[-1]:
+        means = messages.d1_no_commit()
     else:
         means = messages.d1_passes()
     yield messages.d1_scan(ran.lines, means, fixes[0] if len(fixes) == 1 else None)
@@ -229,7 +232,7 @@ def _declarations(project: Project) -> Iterator[tuple[str, str, Declaration]]:
 
 
 def d9(project: Project) -> Counted:
-    commits = _landed(project)
+    commits, cut = _landed(project)
     in_description = any("--body" in line for lines in scan_calls(project).values() for line in lines)
     for commit in commits:
         short, _, subject = project.in_copy("log", "-1", "--format=%h %s", commit).strip().partition(" ")
@@ -245,6 +248,8 @@ def d9(project: Project) -> Counted:
                 since.append(messages.d9_in_description())
             docs = pair.docs if pair else ()
             yield messages.d9_landed_red(short, subject, line, commit != commits[0], since, docs)
+    if cut is not None:
+        raise CouldNotRun(messages.d9_history_ends(cut[:9]))
     return messages.d9_looked_at(len(commits))
 
 
@@ -270,19 +275,28 @@ def _trunk(project: Project) -> str:
     return found
 
 
-def _landed(project: Project) -> list[str]:
+def _landed(project: Project) -> tuple[list[str], str | None]:
     """The last landed changes, as far back as the map and the key were those of today: an older change was
-    never judged by them."""
+    never judged by them. Then the change that a shallow clone begins with, where the search reaches it: the
+    scan would take all its files for changed."""
     today = (pairs(project), own(project).declaration_key)
     found: list[str] = []
-    listed = project.in_copy("rev-list", "--first-parent", "-n", str(LANDED), _trunk(project))
-    for commit in listed.split():
+    listed = project.in_copy("rev-list", "--first-parent", "-n", str(LANDED), _trunk(project)).split()
+    for commit in listed:
         if _map_at(project, commit) != today:
             break
+        if commit == listed[-1] and _parent_is_missing(project, commit):
+            return found, commit
         found.append(commit)
     if not found:
         raise NothingToLookAt(messages.d9_map_is_new())
-    return found
+    return found, None
+
+
+def _parent_is_missing(project: Project, commit: str) -> bool:
+    """Whether the commit itself names a parent and git knows of none, as at the end of a shallow clone."""
+    head = project.in_copy("cat-file", "commit", commit).partition("\n\n")[0]
+    return "\nparent " in head and history.first_parent(project.copy, commit) is None
 
 
 def _map_at(project: Project, commit: str) -> tuple[tuple[Pair, ...], str] | None:
@@ -419,6 +433,21 @@ def _that_fit(rules: Sequence[str], taught: dict[str, str]) -> list[str]:
     return sorted({rule for rule in rules if any(fits(rule, command) for command in taught)})
 
 
+# What D14 looks for in a CI file, as it is written there.
+WHOLE_HISTORY = re.compile(r"fetch-depth: *['\"]?0\b|--unshallow")
+DEPTH = re.compile(r"fetch-depth: *(?:\$\{\{.*?\}\}|['\"]?[\w.-]+['\"]?)")
+DROPS_A_RED = re.compile(r"\|\| *(?:true\b|:|exit 0\b)")
+GOES_ON = re.compile(r"continue-on-error: *['\"]?true\b['\"]?", re.IGNORECASE)
+
+
+def _by_form(texts: Mapping[str, str], form: re.Pattern[str]) -> list[tuple[list[str], list[str]]]:
+    """The forms of a setting as files write them, each set of forms with the files that hold it."""
+    found: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    for path, text in texts.items():
+        found[tuple(dict.fromkeys(form.findall(text)))].append(path)
+    return [(list(forms), files) for forms, files in found.items()]
+
+
 def d14(project: Project) -> Iterator[Seen]:
     """Read as text. It does not tell the jobs of one workflow apart, and knows the history's depth on GitHub
     alone."""
@@ -433,15 +462,20 @@ def d14(project: Project) -> Iterator[Seen]:
     carry = [p for p, text in ci.items() if p in calls or any(name in text for name in named)]
     if any(not p.startswith(".github/") or ci[p].count("runs-on:") > 1 for p in carry):
         project.limit(messages.d14_github_alone())
-    whole = re.compile(r"fetch-depth: *['\"]?0\b|--unshallow")
-    short = [p for p in carry if p.startswith(".github/workflows/") and not whole.search(ci[p])]
-    if short:
-        yield messages.d14_short_history(short)
-    lines = [line for found in calls.values() for line in found]
-    if not any("--since" in line or "--change" in line for line in lines):
+    project.limit(messages.d14_reads_text())
+    workflows = {p: ci[p] for p in carry if p.startswith(".github/workflows/")}
+    short = {p: text for p, text in workflows.items() if not WHOLE_HISTORY.search(text)}
+    for depths, files in _by_form(short, DEPTH):
+        yield messages.d14_short_history(files, depths)
+    called = {path: "\n".join(lines) for path, lines in calls.items()}
+    if not any("--since" in text or "--change" in text for text in called.values()):
         yield messages.d14_no_base(list(calls), own(project).trunk)
-    if any(re.search(r"\|\| *(true\b|:|exit 0\b)", line) for line in lines):
-        yield messages.d14_cannot_stop(list(calls))
+    for forms, files in _by_form(called, DROPS_A_RED):
+        if forms:
+            yield messages.d14_cannot_stop(files, forms)
+    for forms, files in _by_form({p: ci[p] for p in carry}, GOES_ON):
+        if forms:
+            yield messages.d14_goes_on(files, forms)
 
 
 def d15(project: Project) -> Iterator[Seen]:

@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .. import messages
+from ..errors import ConfigurationFailure
+from ..output import log_name
 from . import processes
 from .model import CouldNotRun
 
@@ -53,6 +55,7 @@ def make_copy(project: Project) -> Path:
         git(copy, "reset", "-q", "--hard")
     _tell_limits(project)
     _same_dials(project, copy)
+    _log_stays_inside(project, copy)
     return copy
 
 
@@ -130,3 +133,16 @@ def _same_dials(project: Project, copy: Path) -> None:
     there.unlink(missing_ok=True)
     if wanted is not None:
         there.write_bytes(wanted)
+
+
+def _log_stays_inside(project: Project, copy: Path) -> None:
+    """The module's scripts write their log under the dial `log_dir`, in the copy. A link that the project
+    tracks could lead that log out of the copy, into a file of the person: then no script runs."""
+    try:
+        folder = project.dials.log_dir if project.dials is not None else None
+    except ConfigurationFailure:
+        return  # the module refuses these dials before it writes
+    if folder is not None:
+        log = Path(os.path.realpath(copy / folder / log_name()))
+        if not log.is_relative_to(os.path.realpath(copy)):
+            raise CouldNotRun(messages.o8_log_leaves(folder))

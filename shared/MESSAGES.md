@@ -123,15 +123,17 @@ The tests of [item 8 of §2](GATE.md#g2) stop with lines of their own, from `con
 | O6 | before the closing line, where the run met a limit here: `What this run could not see here:`, then `  - {limit}` for each, a text of `O9` or the module's own |
 | O7 | closing line: `{r} of {n} checks ran, {s} could not, {i} had nothing to look at. finding: {a}, fact: {b}, relay: {c}` |
 | O8 | a reason of `O4`, a file: `` `{path}` is no plain file`` / `` `{path}` cannot be read: {the system's reason}`` |
-| O8.1 | a reason of `O4`, a process: `{program} did not start: {the system's reason}` / `{program} did not answer within {seconds} seconds` / `git {subcommand} failed: {git's first line}` / `{script} ended with exit {code}: {what it printed}`, the last cut at 80 characters |
+| O8.1 | a reason of `O4`, a process: `{program} did not start: {the system's reason}` / `{program} did not answer within {seconds} seconds` / `git {subcommand} failed: {git's first line}`, or `git {subcommand} failed: exit {n}` where git said nothing / `{script} ended with exit {code}: {what it printed}`, the last cut at 80 characters |
 | O8.2 | a reason of `O4`, a defect of the check: `the check itself failed: {error's class}: {error}` |
+| O8.3 | a reason of `O4`, the copy: ``the module's log, under `{folder}`, leads out of the copy through a link`` |
 | O9 | ``A change of `.gitignore` that no commit holds is not in the copy: `{path}`.`` |
 | O9.1 | `` `{file}` names a Python for a version manager. Of those, this run follows pyenv alone, so the module's scripts may have run with another Python than a session's.`` |
 | O9.2 | `Git keeps a split index here. Each read renews the time of its shared file in git's folder.` |
 | O9.3 | ``The remote `{name}` is left out of the copy: git keeps no branch under that name.`` |
 | O9.4 | `The reader of ignore patterns asks git with no time limit.` |
+| O9.5 | `` `PYTHONPATH` is set for this run, and the module's scripts ran without it. Where your sessions have it too, a script that could not run here may run there.`` |
 | O10 | closing line of a run that could not be made, exit 1: `BROKEN: the checks could not run — none was made` |
-| O10.1 | `BROKEN: {module}: the project at {path} cannot be read: {reason} — fix: name a folder of a git repository that git can read there, or run it from inside one` — `{reason}` is a text of `O8.1` |
-| O10.2 | `BROKEN: {module}: the scratch folder {path} lies inside the project, which is only read — fix: name a folder outside the project with --scratch <folder>` — said before anything is made there. A worktree's main checkout and git's own folder count as the project, and so does the system's temporary folder where it lies there |
+| O10.1 | `BROKEN: {module}: the project at {path} cannot be read: {reason} — fix: name a folder of a git repository that git can read there, or run it from inside one` — `{reason}` is a text of `O8.1`, or the system's reason where there is no such folder |
+| O10.2 | `BROKEN: {module}: the scratch folder {path} lies inside the project, which is only read — fix: name a folder outside the project with --scratch <folder>` — said before anything is made there. A worktree's main checkout, the checkout that holds a submodule and git's own folder count as the project, by any path that reaches them. The system's temporary folder is refused too where it lies there |
 | O10.3 | `BROKEN: {module}: the scratch folder {path} cannot be made ({the system's reason}) — fix: name a folder you can write in with --scratch <folder>` |
 | O11 | `--help` on a module's `diagnose.sh`: `usage: diagnose.sh --checks [<project>] [--scratch <folder>]`, then two lines: `  --checks   look at how this module is set up in the project, the current folder by default`, `  --scratch  the one folder to write in, outside the project; by default one of its own, removed at the end`; exit 0 |

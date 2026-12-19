@@ -10,7 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
@@ -36,7 +36,7 @@ def answer(
             command, cwd=folder, env=dict(env), stdin=pipe, stdout=pipe, stderr=pipe, start_new_session=True
         )
     except OSError as exc:
-        raise CouldNotRun(messages.o8_not_started(name, str(exc))) from exc
+        raise CouldNotRun(messages.o8_not_started(name, exc.strerror or str(exc))) from exc
     with child:
         try:
             out, err = child.communicate(os.fsencode(stdin), timeout=seconds)
@@ -53,7 +53,9 @@ def git(folder: Path, env: Mapping[str, str], *args: str, stdin: str = "") -> st
     done = answer(["git", *args], folder, GIT_SECONDS, env, stdin)
     if done.returncode != 0:
         said = os.fsdecode(done.stderr).strip().splitlines()
-        raise CouldNotRun(messages.o8_git_failed(args[0], said[0] if said else f"exit {done.returncode}"))
+        if not said:
+            raise CouldNotRun(messages.o8_git_ended(args[0], done.returncode))
+        raise CouldNotRun(messages.o8_git_failed(args[0], said[0]))
     return os.fsdecode(done.stdout)
 
 
@@ -115,6 +117,31 @@ def as_a_session(env: Mapping[str, str]) -> dict[str, str]:
         del path[0]
     kept = {name: value for name, value in env.items() if not NOT_A_SESSIONS.fullmatch(name)}
     return kept | {"PATH": os.pathsep.join(path)}
+
+
+@contextmanager
+def ended_by_signals() -> Iterator[Callable[[], None]]:
+    """SIGTERM and SIGHUP end the run as an interrupt does, so that what it made and what it started go with
+    it. The function handed over ignores both from then on, for the cleaning, which a signal would cut short;
+    the first signal calls it too. One the caller ignores already, as `nohup` does, stays ignored."""
+    before = {sent: signal.getsignal(sent) for sent in (signal.SIGTERM, signal.SIGHUP)}
+    heard = {sent: handler for sent, handler in before.items() if handler is not signal.SIG_IGN}
+
+    def ignore() -> None:
+        for sent in heard:
+            signal.signal(sent, signal.SIG_IGN)
+
+    def interrupt(*_: object) -> None:
+        ignore()
+        raise KeyboardInterrupt
+
+    try:
+        for sent in heard:
+            signal.signal(sent, interrupt)
+        yield ignore
+    finally:
+        for sent, handler in heard.items():
+            signal.signal(sent, handler)
 
 
 @contextmanager

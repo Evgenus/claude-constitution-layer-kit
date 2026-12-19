@@ -348,6 +348,12 @@ def _items(items: Sequence[str], limit: int = SHOWN_ITEMS, show: Callable[[str],
     return ", ".join(f"`{show(item)}`" for item in items[:limit]) + more
 
 
+def _written(value: str) -> str:
+    """A value for the dials file, as JSON writes it, so that it can be pasted: YAML reads a bare `!src/`,
+    `*.py` or `3.12` as something else than text."""
+    return json.dumps(value, ensure_ascii=False)
+
+
 def _many(number: int, word: str) -> str:
     return f"{number} {word}" + ("" if number == 1 else "s")
 
@@ -366,6 +372,30 @@ def d0_empty_map() -> str:
 
 def d0_hooks_off(name: str) -> str:
     return f"`disableAllHooks` stands in {name}, so no hook runs here"
+
+
+def d0_switched_off(name: str) -> str:
+    return f"`enabledPlugins` of {name} switches this module off, so its hook does not run here"
+
+
+# the files and lists of Claude Code that are no path of the project: the {name} of the reasons below
+
+
+def d0_users_settings() -> str:
+    return "the user's settings.json"
+
+
+def d0_its(part: str) -> str:
+    """A file of a plugin, or its marketplace, where the plugin was named before."""
+    return f"its {part}"
+
+
+def d0_marketplaces() -> str:
+    return "the list of marketplaces"
+
+
+def d0_installed_plugins() -> str:
+    return "the list of plugins"
 
 
 def d0_not_json(name: str, error: str) -> str:
@@ -412,6 +442,10 @@ def d1_does_nothing() -> str:
     return "The module does nothing in this project."
 
 
+def d1_no_commit() -> str:
+    return "The scan runs, but it found no commit to look at. Of a change it says nothing."
+
+
 def d1_passes() -> str:
     return "The scan runs, and the change it looks at passes."
 
@@ -449,7 +483,7 @@ def d2_reaches_nothing(pattern: str, pair: Pair, files: int, fix: str | None) ->
 
 
 def d2_write_it_as(pattern: str) -> str:
-    return f"Write it as `{escaped(pattern)}`."
+    return f"Write it as `{_written(pattern)}`."
 
 
 def d2_write_the_case(path: str) -> str:
@@ -498,7 +532,7 @@ def d3_stays_in(stuck: Mapping[str, Sequence[str]], pair: str, fix: str | None) 
 
 
 def d3_list_that_works(patterns: Sequence[str]) -> str:
-    return f"Write the list as {_items(patterns, len(patterns))}."
+    return f"Write the list as {_items(patterns, len(patterns), show=_written)}."
 
 
 def d3_looked_at(patterns: int) -> str:
@@ -571,7 +605,7 @@ def d7_no_remote(remote: str, remotes: Sequence[str], trunk: str) -> Seen:
         (f"git remote lists {_items(remotes, show=echoed) or 'nothing'}",),
         f"The scan knows `{echoed(trunk)}` only as your local branch. When that branch is behind, changes"
         " other people landed count as yours.",
-        f"Write `trunk_remote: {escaped(remotes[0])}`." if len(remotes) == 1 else None,
+        f"Write `trunk_remote: {_written(remotes[0])}`." if len(remotes) == 1 else None,
     )
 
 
@@ -581,7 +615,7 @@ def d7_no_branch(trunk: str, remote: str, default: str) -> Seen:
         f"`trunk: {echoed(trunk)}`",
         (f"git knows neither refs/heads/{echoed(trunk)} nor refs/remotes/{echoed(f'{remote}/{trunk}')}",),
         "The scan has no branch to compare with and stops. With an empty `coverage` it says nothing.",
-        f"Write `trunk: {escaped(default)}`, the default branch of `{echoed(remote)}`." if default else None,
+        f"Write `trunk: {_written(default)}`, the default branch of `{echoed(remote)}`." if default else None,
     )
 
 
@@ -668,6 +702,13 @@ def d9_no_trunk(trunk: str) -> str:
 
 def d9_map_is_new() -> str:
     return "the map of today is newer than every landed change"
+
+
+def d9_history_ends(commit: str) -> str:
+    return (
+        f"this clone is shallow and begins with commit {commit}, so git cannot show what that change or an"
+        " earlier one touched"
+    )
 
 
 def d9_looked_at(commits: int) -> str:
@@ -818,12 +859,18 @@ def d14_no_call(files: Sequence[str]) -> Seen:
     )
 
 
-def d14_short_history(files: Sequence[str]) -> Seen:
+def d14_short_history(files: Sequence[str], depths: Sequence[str]) -> Seen:
+    """`depths`: each `fetch-depth` these files hold, as they write it."""
+    evidence = "this workflow runs the scan and holds no `fetch-depth: 0`"
+    means = "GitHub's checkout then brings one commit. The scan cannot find where the change began."
+    if depths:
+        evidence += f", but {_items(depths, show=echoed)}"
+        means = "The checkout may then bring too few commits for the scan to find where the change began."
     return Seen(
         Kind.FACT,
         _items(files),
-        ("this workflow runs the scan and holds no `fetch-depth: 0`",),
-        "GitHub's checkout then brings one commit. The scan cannot find where the change began.",
+        (evidence,),
+        means,
         "Give the checkout step of the scan's job `fetch-depth: 0`.",
     )
 
@@ -837,13 +884,31 @@ def d14_no_base(files: Sequence[str], trunk: str) -> Seen:
     )
 
 
-def d14_cannot_stop(files: Sequence[str]) -> Seen:
+def d14_cannot_stop(files: Sequence[str], forms: Sequence[str]) -> Seen:
+    """`forms`: what follows the call, as these files write it."""
     return Seen(
         Kind.FACT,
         _items(files),
-        ("`|| true` follows the call of the scan",),
+        (f"{_items(forms)} follows the call of the scan",),
         "A red scan then counts as passed, and the change lands.",
-        "Take `|| true` out, if a red scan should stop a change.",
+        f"Take {_items(forms)} out, if a red scan should stop a change.",
+    )
+
+
+def d14_goes_on(files: Sequence[str], forms: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(files),
+        (f"this file runs the scan and holds {_items(forms)}",),
+        "If that stands on the scan's step or job, a red scan counts as passed, and the change lands.",
+        "Take it off there, if a red scan should stop a change.",
+    )
+
+
+def d14_reads_text() -> str:
+    return (
+        "D14 reads CI files as text. It does not tell a step that is off (`if: false`), one that only names"
+        " the script, or a failure dropped in another way, such as `|| echo` or `; exit 0`."
     )
 
 
