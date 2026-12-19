@@ -630,4 +630,4 @@ def test_help_prints_the_usage(flag: str, capsys: pytest.CaptureFixture[str]) ->
     assert out.startswith(
         f"usage: {ENTRY} check --file <path> [--help]\n  searches the feedback file that write"
     )
-    assert out.endswith("it changes nothing, and it cannot catch a secret told in other words\n")
+    assert out.endswith("it writes no file itself, and it cannot catch a secret told in other words\n")

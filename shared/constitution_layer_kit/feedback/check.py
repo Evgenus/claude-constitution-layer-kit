@@ -1,8 +1,8 @@
 """The tool ``check``: the feedback file searched for the project's own words.
 
 Flag: ``--file <path>``, once; ``--help`` or ``-h`` prints the usage (K64). The words come from the
-repository of the current folder, read from git, and nothing is written. The read that finds the repository
-is the shared package's; the reads of ``check`` itself run with no pager and no optional lock:
+repository of the current folder, read from git, and it writes no file itself. The read that finds the
+repository is the shared package's; the reads of ``check`` itself run with no pager and no optional lock:
   - the repository's folder name, and the folder name of the main checkout where this is a worktree;
   - the first part of the path of every tracked file;
   - for each remote, its name where it is not ``origin`` or ``upstream``, its host, each part of the path
@@ -23,9 +23,9 @@ called with stand-ins, its counts 0 and then 1, and from the known forms of the 
 an ``s`` or ``es`` after it, or with ``es`` alone for a word that ends in ``s`` already.
 
 A hit is such a word, or the word with an ``s`` or ``es`` after it, or with ``es`` alone where the word ends
-in ``s`` already, found in a body of the file as a whole word, case ignored: the character before it and
-the one after it are no letter, no digit, no ``_`` and no ``-``. Three shapes are hits too, wherever they
-stand: a link (``http://``, ``https://`` or ``www.`` at the start of a word), an address
+in ``s`` already, found in a line that ``check`` searches, as a whole word, case ignored: the character
+before it and the one after it are no letter, no digit, no ``_`` and no ``-``. Three shapes are hits too,
+wherever they stand: a link (``http://``, ``https://`` or ``www.`` at the start of a word), an address
 (``name@host.tld``), and a path (a token with a ``/`` between two parts, one that starts with a ``~`` and a
 ``/``, with ``./`` or with ``../``, or one that starts with ``/`` and has more after it), a token being a
 run of non-space characters stripped of the quotes, brackets and stops around it; a token that holds a

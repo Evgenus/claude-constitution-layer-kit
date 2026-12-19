@@ -150,7 +150,7 @@ The kit's authors cannot see your project. You can tell them how the kit behaves
 4. Read the file it writes, every line.
 5. Send it yourself, as a public issue of the kit's repository or, safer when unsure, by a private way you have to the kit's authors.
 
-The tools change no tracked file, and their own code sends nothing. The session is only asked to change nothing, so refuse any prompt to edit a file other than the feedback file. The file goes to a path that git ignores, or to a place outside the repository. The last tool searches the file for the project's own names, and it cannot know a secret told in other words.
+The tools change no tracked file, and their own code sends nothing. The session is only asked to change nothing, so refuse any prompt to edit a file. The file goes to a path that git ignores, or to a place outside the repository. The last tool searches the file for the project's own names, and it cannot know a secret told in other words.
 
 <a id="s5"></a>
 ## Uninstall

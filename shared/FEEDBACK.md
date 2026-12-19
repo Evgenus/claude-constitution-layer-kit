@@ -12,20 +12,20 @@ status: active
 <a id="g10"></a>
 ## What the procedure is, and why it stands in the package
 
-The shared package holds two kinds of code. The first is the code that the two conditions of [rule 2 of plc-0009-shared-code](../docs/policies/plc-0009-shared-code.md#r2) admit, which [kit-shared-gate-code](GATE.md#g1) describes. The second is a procedure of the kit as a whole, which those conditions do not admit. Such a procedure is admitted only by a decision record that names it. R8 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r8) admits the feedback tools. [Rule 12 of plc-0009-shared-code](../docs/policies/plc-0009-shared-code.md#r12) states the kind.
+The shared package holds two kinds of code. The first is the code that the two conditions of [rule 2 of plc-0009-shared-code](../docs/policies/plc-0009-shared-code.md#r2) admit, which [kit-shared-gate-code](GATE.md#g1) describes. The second is a procedure of the kit as a whole, which those conditions do not admit. Such a procedure is admitted only by a decision record that names it. The feedback tools are one such procedure (R8 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r8)). [Rule 12 of plc-0009-shared-code](../docs/policies/plc-0009-shared-code.md#r12) states the kind.
 
-The procedure is an instruction text and six tools. A developer of a project that uses the kit starts it. They paste the text into a fresh session in that project. No command, skill, agent or plugin carries the procedure. The session then runs the tools one at a time, asks the developer questions, and writes one feedback file with them.
+The procedure is an instruction text and six tools. A developer of a project that uses the kit starts it. They paste the text into a fresh session in that project. No command, skill, agent or plugin carries the procedure. The session then runs the tools one at a time, asks the developer questions, and writes one feedback file with the developer.
 
 No code of the tools opens a network connection, and no tool sends the file anywhere. The developer reads the file and decides alone whether it leaves the project.
 
-No tool changes a tracked file, a branch, a setting or the index. This page is the tools' specification, since they have no rows in [the requirements matrix](../docs/requirements.md).
+No tool changes a tracked file, a branch, a setting or the index. The feedback file is the one file a tool leaves. A run of `write` killed at the wrong moment can leave its temporary file beside it. This page is the tools' specification, since they have no rows in [the requirements matrix](../docs/requirements.md).
 
 <a id="g11"></a>
 ## The entry and the six tools
 
-Every tool runs through one entry, `python3 -m constitution_layer_kit.feedback <tool>`. The first argument names the tool, and the rest go to the tool. `--help`, `-h` or no argument prints the usage `K1` and exits 0. A first argument that names no tool is refused with `K2` and exit 1. No module calls the entry.
+Every tool runs through one entry, `python3 -m constitution_layer_kit.feedback <tool>`. The first argument names the tool, and the rest go to the tool. `--help`, `-h` or no argument prints the usage `K1` and exits 0. With a first argument that names no tool, the entry could not run: `K2` and exit 1. No module calls the entry.
 
-The exit codes are the same for every tool: 0 done, 1 could not run, 2 refused or found. Only the two gates exit 2. The kinds are declared under [law 5 of CLAUDE.md](../CLAUDE.md#law-5).
+The exit codes are the same for every tool: 0 done, 1 could not run, 2 refused or found. Only the two gate tools, `write` and `check`, exit 2. The kinds are declared under [law 5 of CLAUDE.md](../CLAUDE.md#law-5).
 
 | tool | flags | reads | prints | exits | kind |
 |---|---|---|---|---|---|
@@ -36,7 +36,9 @@ The exit codes are the same for every tool: 0 done, 1 could not run, 2 refused o
 | `write` | `--file <path>`, `--section <name>`, both needed; the text on standard input | git, about the target's own folder, and the old file | the done line `K50` | 0 written; 2 refused; 1 could not run | gate: its refusals are deterministic, and each teaches its fix |
 | `check` | `--file <path>` | the feedback file, and the project's words from git | the green line `K60`, or one finding per hit and a closing line | 0 no hit; 2 a hit; 1 could not run | gate: its findings are deterministic, and each teaches its fix |
 
-Each flag is given once. Its value stands after a space or after `=`. `--help` or `-h` prints the tool's usage and exits 0. `text`, `tasks`, `write` and `check` take it wherever it stands. `counts` and `gates` read their arguments in order, so an argument they cannot use before `--help` is refused first.
+<a id="a1"></a>**How `tasks` reads the history.** It takes the main branch in this order: what `refs/remotes/origin/HEAD` points at, else a local `main`, else `master`, else the current `HEAD`. A task is one commit of that branch's first-parent line, newest first. A merge is one task, with the commits it brought in and the files that differ from its first parent. Any other commit is one commit with the files it changed. A task's date is the committer's own day, and `--since` takes that day or later. `--limit` takes a whole number from 1 to 100, and is 10 when not given. In a shallow clone, the note `K70` follows the first line where a task is listed. Git reads the oldest commit there as the first one.
+
+Each flag is given once. Its value stands after a space or after `=`. `--help` or `-h` prints the tool's usage and exits 0. `text`, `tasks`, `write` and `check` take it wherever it stands. `counts` and `gates` read their arguments in order, so with an argument they cannot use before `--help`, they could not run.
 
 The entry does three things for every tool:
 
@@ -86,7 +88,7 @@ Each call replaces the body of the one section it names with the text on standar
 
 Git is asked in the target's own folder, by its real path, with none of the variables that name a repository to git. So a path in another repository, a nested one or a submodule is judged by that repository. A folder that is in no repository is taken as it is. The ignore question puts `./` before the file's name, so git reads no pathspec magic in it, such as `:(top)`. A file name of [case 7](#w7) is refused before git is asked, since git matches its patterns against an escaped name too. A call that `K67` names starts with `git -C` and the folder as the path gives it, or `.` for none.
 
-The file is written whole. `write` first names a temporary file beside the target: its stem, a dot, 12 random hex digits, then its suffix. Where git ignores that name, or the folder is in no repository, the file is written there and then renamed over the old one. A stop in the middle then leaves the old file. Where git does not ignore the name, the file is written in place, since a temporary file there could be committed. A stop in the middle can then leave the file cut short. A new file has the mode 600, and a rewritten one keeps its mode.
+The file is written whole. `write` first names a temporary file beside the target: its stem, a dot, 12 random hex digits, then its suffix. Where git ignores that name, or the folder is in no repository, the file is written there and then renamed over the old one. A stop in the middle then leaves the old file. A run killed in the middle can also leave the temporary file beside it. Where git does not ignore the name, the file is written in place, since a temporary file there could be committed. A stop in the middle can then leave the file cut short. A new file has the mode 600, and a rewritten one keeps its mode.
 
 `write` could not run, with `K59`, on a call it cannot use, such as an empty `--file`. So too on standard input that is closed, and on a write the system refuses. It makes no folder. A git that gives no answer is `K67`.
 
@@ -116,7 +118,7 @@ Every other line is withheld and never printed. It is counted by its first word,
 <a id="g15"></a>
 ## What check searches for
 
-`check` reads the project's words from git, in the repository of the current folder, and writes nothing. Its reads run with no pager, no prompt and no optional lock. It takes these words, kind by kind:
+`check` reads the project's words from git, in the repository of the current folder, and writes no file itself. Its reads run with no pager, no prompt and no optional lock. It takes these words, kind by kind:
 
 | kind | words |
 |---|---|
@@ -156,7 +158,7 @@ A hit is a kept word in a line that `check` searches, as a whole word in any cas
 <a id="g16"></a>
 ## The texts
 
-Every text of the tools' own texts file is written out here, word for word. Each is as `texts.py` returns it (R9 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r9)). Their keys are the family `K`, and each function's name starts with its key. Where one key has several forms, each form has a sub-key here, such as `K39.1`, and the row names its function. `{name}` is a parameter. A text of several lines is written as one code span per line, in order. An optional part stands after the text, in a code span of its own, with the case that prints it.
+Every text of the tools' own texts file is written out here, word for word. Each is as `texts.py` returns it (R9 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r9)). Their keys start with `K`, and each function's name starts with its key. Where one key has several forms, each form has a sub-key here, such as `K39.1`, and the row names its function. `{name}` is a parameter. A text of several lines is written as one code span per line, in order. An optional part stands after the text, in a code span of its own, with the case that prints it.
 
 Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1) says. A value marked *escaped* shows its backslashes and line breaks escaped and is never cut. A value marked *echoed* is cut at 80 characters, then escaped. A plugin is always printed by the part of its id before `@`, escaped. `{entry}` stands for nothing: every text writes the entry out whole.
 
@@ -261,7 +263,7 @@ Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1)
 | K61.2 | `k61_hit` | `RED: line {line}, the head, above the first section: {kind} '{word}'`, `  why: the feedback file carries the kit's words alone, since the project's details are confidential`, `  fix: write every section again with write into a new file, since write never puts a word there, then run check again` — a hit above the first heading |
 | K62 | `k62_hits` | `check: {hits} hit(s); the file is not ready to send` |
 | K63 | `k63_unreadable` | `BROKEN: check: {path} cannot be read ({reason}) — fix: name with --file the feedback file that write made, one that you may read` — `{path}` escaped, `{reason}` the system's words or `not a regular file`, echoed |
-| K64 | `k64_check_usage` | `usage: python3 -m constitution_layer_kit.feedback check --file <path> [--help]`, `  searches the feedback file that write made for the project's own words, read from git: the repository's folder name, its top-level names, its remotes, its branch and tag names, and its authors' names and addresses; and for anything shaped like a path, an address or a link`, `  exit 0 no hit, 2 a hit, 1 could not run; it changes nothing, and it cannot catch a secret told in other words` |
+| K64 | `k64_check_usage` | `usage: python3 -m constitution_layer_kit.feedback check --file <path> [--help]`, `  searches the feedback file that write made for the project's own words, read from git: the repository's folder name, its top-level names, its remotes, its branch and tag names, and its authors' names and addresses; and for anything shaped like a path, an address or a link`, `  exit 0 no hit, 2 a hit, 1 could not run; it writes no file itself, and it cannot catch a secret told in other words` |
 | K65 | `k65_not_made_by_write` | `BROKEN: check: {path} is not a feedback file that write made — fix: name with --file the file that write made, or make it with write first` |
 | K66 | `k66_no_repository` | `BROKEN: check: the current folder is in no git repository, so the project's words cannot be read — fix: run check from the top folder of the project's clone` |
 | K68 | `k68_check_could_not_run` | `BROKEN: check could not run: {detail} — fix: run python3 -m constitution_layer_kit.feedback check --file <path>, or python3 -m constitution_layer_kit.feedback check --help` — `{detail}` argparse's words or `argument --file: given more than once`, escaped |
@@ -271,14 +273,14 @@ The tools also print shared lines. `C3` names a missing git for `write` and `che
 <a id="g17"></a>
 ## Honest limits
 
-1. <a id="x1"></a>**The text binds no one.** Nothing makes a session follow the pasted text. Read-only holds inside the tools alone: the text only asks it of the session, whose guard is the developer's own permission prompts.
+1. <a id="x1"></a>**The text binds no one.** Nothing makes a session follow the pasted text. What no tool changes is the claim of [the fourth paragraph of section `g10`](#g10), and it binds the tools alone. The text only asks the session to change nothing, and its guard is the developer's own permission prompts.
 2. <a id="x2"></a>**A started program is not the tools' own.** A report that `counts` starts, or a scan that `gates` starts, may add to its module's own log where the project sets one. A scan runs with a scratch folder that `gates` makes for it and removes after it. The tools' code opens no network connection, but a program a tool starts, `claude` among them, is not held to that.
 3. <a id="x3"></a>**`check` catches names and three shapes.** It cannot catch a secret told in other words, or a word of the project that git does not hold, such as a customer's name. A project word on the stop list or in the fixed-word set is never a hit. So a folder named `report` or a branch named `effect` passes, wherever it stands.
 4. <a id="x4"></a>**A plugin of the project's own is named.** A plugin that ships `scripts/effect-report.sh` and whose name starts with the prefix is taken. Its name is printed, and its report and its checks run.
 5. <a id="x5"></a>**A clock stops only the shell.** A report or a check that runs out of time is stopped by its `sh` process alone. A process that shell started can live on after it.
 6. <a id="x6"></a>**A shallow clone counts too high.** Git reads the oldest commit there as the first one. So the numbers of commits and files of the oldest tasks may be too high, as `K70` says. `check` also reads only the authors of the commits the clone holds.
-7. <a id="x7"></a>**With git 2.45 or later, a partial clone stops the reads that lack objects.** With git 2.45 or later, no git call downloads what the clone lacks, by `GIT_NO_LAZY_FETCH`. An older git ignores that setting and downloads the objects. With git 2.45 or later, `tasks` stops with `K48.2`, and a read of `check` that needs such an object stops with `K67`.
-8. <a id="x8"></a>**Where transcripts live is the platform's matter.** On Claude Code 2.1.286, read 2026-12-19, the documentation calls the transcript format internal. It gives no command that lists a folder's transcripts. So the tools take the folder from the person, by `--transcripts`. Backstop: the instruction text asks the developer to name the folder. Fallback: without the flag, `counts` reads the transcripts that the modules' logs name.
+7. <a id="x7"></a>**With git 2.45 or later, a partial clone stops the reads that lack objects.** With git 2.45 or later, no git call downloads what the clone lacks, by `GIT_NO_LAZY_FETCH`, where the caller has not set that variable otherwise. An older git ignores that setting and downloads the objects. With git 2.45 or later, `tasks` stops with `K48.2`, and a read of `check` that needs such an object stops with `K67`.
+8. <a id="x8"></a>**Where transcripts live is the platform's matter.** On Claude Code 2.1.286, read 2026-12-19, the documentation calls the transcript format internal. It keeps a project's transcripts under its own configuration folder, in `projects`, in a folder named after the project's path. It gives no command that lists a folder's transcripts. So the tools take the folder from the person, by `--transcripts`. Backstop: the instruction text asks the developer to name the folder. Fallback: without the flag, `counts` reads the transcripts that the modules' logs name.
 9. <a id="x9"></a>**A write in place can leave the file cut short.** Where git does not ignore the temporary name, `write` writes the file in place. A run killed in the middle then leaves it cut short.
 10. <a id="x10"></a>**The path shape flags plain words too.** A slash between two words, such as `and/or`, is a path to `check`. The session then writes those words another way.
 11. <a id="x11"></a>**The escape covers one heading form.** A body line written as text with a line of `=` or `-` under it is kept as it is. So is a line after a lone carriage return. A Markdown reader can show such a line as a heading, though the tools' own reader is not misled.
@@ -289,7 +291,7 @@ The tools also print shared lines. `C3` names a missing git for `write` and `che
 
 The tests of the feedback tools stand in `shared/tests/`. They belong to no module's tests (R10 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r10)). There is one file per tool. `scripts/check-shared-tests.py` runs them all with pytest, with warnings as errors, and with this tree's `shared/` first on the path. It is the entry `shared-tests` of the gate list, and its `--self-test` is its own fixture.
 
-The two gates each ship a red-then-green fixture, as [law 7 of CLAUDE.md](../CLAUDE.md#law-7) asks:
+[Law 7 of CLAUDE.md](../CLAUDE.md#law-7) asks every gate for a red-then-green fixture. The two gate tools, `write` and `check`, each ship one, in `shared/tests/`, since the tools are no module's ([rule 12 of plc-0009-shared-code](../docs/policies/plc-0009-shared-code.md#r12)):
 
 1. <a id="r1"></a>**`write`.** `test_red_then_green_a_path_git_does_not_ignore` in `test_feedback_write.py`. A path that git does not ignore is refused with `K51.1`, and no file appears. Once an ignore line covers it, the same call writes the file.
 2. <a id="r2"></a>**`check`.** `test_red_then_green_a_branch_name_in_a_section` in `test_feedback_check.py`. A branch name of the repository in one section is a hit. The same section written again in general words is green.

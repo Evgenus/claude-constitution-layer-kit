@@ -11,7 +11,8 @@
 #   sh scripts/gate-list.sh --run <entry>|<job>        run one entry's commands, or every entry of a job, in turn, from the kit root
 # The gates are the list the kit runs before a merge; the extras are the fixtures, lint and types: each
 # module's, the branch gate's fixture, the fixture of scripts/setup-claude.sh, and the kit's own lint of scripts/ and shared/ and types of its
-# checks and shared/constitution_layer_kit, whose subpackage testing holds the shared test files, typed with the package, and the fixture gate
+# checks and shared/constitution_layer_kit, whose subpackage testing holds the shared test files, typed with the package, and of shared/tests/, the tests of the package's own
+# folder, and the fixture gate
 # of another layer, scripts/layered-fixture/, which the gate `layered-items` runs the shared items against. A module's fixtures
 # run through `check-aspects.py --run --module <module>`, which collects its tests under pytest, runs
 # them once, prints pytest's own output whenever it exits other than 0, and holds the items against the

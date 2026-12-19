@@ -1,13 +1,13 @@
 """Every text the feedback tools print, in one place, as functions with typed parameters.
 
-Each function's name starts with the stable key of its text, of the family ``K``: ``k1_`` to ``k9_`` the
-entry itself, ``k10_`` to ``k19_`` the tool ``text``, ``k20_`` to ``k29_`` ``counts``, ``k30_`` to ``k39_``
-``gates``, ``k40_`` to ``k49_`` ``tasks``, ``k50_`` to ``k59_`` ``write`` and ``k60_`` to ``k69_``
-``check``; a later text takes the next free key of its tool's tens, and where those are full the first
-free key of the tens after ``k69_``, as ``k70_`` of ``tasks`` and ``k71_`` and ``k72_`` of ``write``. A
-refusal states what failed, why the rule exists in one clause, and the exact fix; a could-not-run text is
-one self-sufficient line. A plugin is printed by the part of its id before ``@``, never by its marketplace's
-name. No text cites a document.
+Each function's name starts with the stable key of its text, a key that starts with ``K``: ``k1_`` to
+``k9_`` the entry itself, ``k10_`` to ``k19_`` the tool ``text``, ``k20_`` to ``k29_`` ``counts``,
+``k30_`` to ``k39_`` ``gates``, ``k40_`` to ``k49_`` ``tasks``, ``k50_`` to ``k59_`` ``write`` and
+``k60_`` to ``k69_`` ``check``; a later text takes the next free key of its tool's tens, and where those
+are full the first free key of the tens after ``k69_``, as ``k70_`` of ``tasks`` and ``k71_`` and ``k72_``
+of ``write``. A refusal states what failed, why the rule exists in one clause, and the exact fix; a
+could-not-run text is one self-sufficient line. A plugin is printed by the part of its id before ``@``,
+never by its marketplace's name. No text cites a document.
 
 The instruction text the tool ``text`` prints is package data, read here once at import, so that a
 package built without it fails at its first import and never later, in the middle of a run.
@@ -708,8 +708,8 @@ def k64_check_usage() -> str:
         "  searches the feedback file that write made for the project's own words, read from git: the"
         " repository's folder name, its top-level names, its remotes, its branch and tag names, and its"
         " authors' names and addresses; and for anything shaped like a path, an address or a link\n"
-        "  exit 0 no hit, 2 a hit, 1 could not run; it changes nothing, and it cannot catch a secret told in"
-        " other words"
+        "  exit 0 no hit, 2 a hit, 1 could not run; it writes no file itself, and it cannot catch a secret"
+        " told in other words"
     )
 
 
