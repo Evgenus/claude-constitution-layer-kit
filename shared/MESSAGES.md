@@ -115,3 +115,23 @@ The tests of [item 8 of §2](GATE.md#g2) stop with lines of their own, from `con
 | U7.4 | `note: {module}: {key}: the scan gave no verdict at {n} commit(s), the first {commit} ({detail}) — they are not counted` — `{commit}` the first 12 characters of the oldest such commit |
 | U7.5 | `note: {module}: {key}: {total} commit(s) of the main branch in the window, only the last {cap} are scanned` — `{cap}` is 50 |
 | U8 | `--help` on either entry, `{entry}` being `effect-report.sh` or `python3 -m constitution_layer_kit.effect`: `usage: {entry} [--reader] [--transcripts <dir>] [--since <YYYY-MM-DD>]`, then three lines: `  --reader       let a fresh reader judge the rules no pattern can see, on a subscription login`, `  --transcripts  a folder of session transcripts, for the sessions whose transcript no log names`, `  --since        count only what stands on that day or later`; exit 0 |
+| O1 | one check of a module's setup, from the runner `diagnose`: `{key}  {title}`, both the module's. The runner's lines are a report, and none is red. A line that echoes a name of the project shows every character that moves the cursor as an escape |
+| O2 | one thing the check saw, on lines of its own: `  {kind}: {what}`, `    seen:   {line}`, `    means:  {means}`, `    fix:    {fix}`. A further line of the evidence stands after twelve spaces, under the first. A thing with no fix has no `fix:` line. `{kind}` is `finding`, `fact` or `relay`, and the other texts are the module's |
+| O3 | a check that came to its end: `  ran`, then `, nothing to report` where it saw nothing, then `; looked at {amount}` where it gives one. With something seen and no amount, the line is left out |
+| O4 | `  could not run: {reason}`, or `  could not run to the end: {reason}` where it saw something before — `{reason}` is a text of `O8`, the module's own, or a configuration failure's whole line |
+| O5 | `  had nothing to look at: {reason}`, or `  had nothing more to look at: {reason}` where it saw something before |
+| O6 | before the closing line, where the run met a limit here: `What this run could not see here:`, then `  - {limit}` for each, a text of `O9` or the module's own |
+| O7 | closing line: `{r} of {n} checks ran, {s} could not, {i} had nothing to look at. finding: {a}, fact: {b}, relay: {c}` |
+| O8 | a reason of `O4`, a file: `` `{path}` is no plain file`` / `` `{path}` cannot be read: {the system's reason}`` |
+| O8.1 | a reason of `O4`, a process: `{program} did not start: {the system's reason}` / `{program} did not answer within {seconds} seconds` / `git {subcommand} failed: {git's first line}` / `{script} ended with exit {code}: {what it printed}`, the last cut at 80 characters |
+| O8.2 | a reason of `O4`, a defect of the check: `the check itself failed: {error's class}: {error}` |
+| O9 | ``A change of `.gitignore` that no commit holds is not in the copy: `{path}`.`` |
+| O9.1 | `` `{file}` names a Python for a version manager. Of those, this run follows pyenv alone, so the module's scripts may have run with another Python than a session's.`` |
+| O9.2 | `Git keeps a split index here. Each read renews the time of its shared file in git's folder.` |
+| O9.3 | ``The remote `{name}` is left out of the copy: git keeps no branch under that name.`` |
+| O9.4 | `The reader of ignore patterns asks git with no time limit.` |
+| O10 | closing line of a run that could not be made, exit 1: `BROKEN: the checks could not run — none was made` |
+| O10.1 | `BROKEN: {module}: the project at {path} cannot be read: {reason} — fix: name a folder of a git repository that git can read there, or run it from inside one` — `{reason}` is a text of `O8.1` |
+| O10.2 | `BROKEN: {module}: the scratch folder {path} lies inside the project, which is only read — fix: name a folder outside the project with --scratch <folder>` — said before anything is made there. A worktree's main checkout and git's own folder count as the project, and so does the system's temporary folder where it lies there |
+| O10.3 | `BROKEN: {module}: the scratch folder {path} cannot be made ({the system's reason}) — fix: name a folder you can write in with --scratch <folder>` |
+| O11 | `--help` on a module's `diagnose.sh`: `usage: diagnose.sh --checks [<project>] [--scratch <folder>]`, then two lines: `  --checks   look at how this module is set up in the project, the current folder by default`, `  --scratch  the one folder to write in, outside the project; by default one of its own, removed at the end`; exit 0 |

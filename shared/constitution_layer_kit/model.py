@@ -53,7 +53,7 @@ class Mode(StrEnum):
     HOOK = "hook"
     SCAN = "scan"
     ACT = "act"  # a second entry point that changes files: a generator, never a gate
-    REPORT = "report"  # the effect report: it reads and counts, and changes and judges no file
+    REPORT = "report"  # the effect report and the checks of a setup: they read, and change and judge no file
 
 
 class SkipKind(StrEnum):
@@ -98,6 +98,7 @@ class SharedKey(StrEnum):
     C17 = "C17"
     U5 = "U5"  # the effect report could not run
     U6 = "U6"  # the shared effect entry could not run
+    O10 = "O10"  # the checks of a module's setup could not run
 
 
 @dataclass(frozen=True, slots=True)

@@ -12,6 +12,7 @@ holding any other document: no text here cites one.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 from collections.abc import Sequence
 
@@ -48,6 +49,17 @@ def echoed(value: str) -> str:
     """A value echoed in a message: cut as `shown` cuts, then escaped. For a value that only points
     at something the reader can see elsewhere — a dial key, a pattern, a phrase, a command word."""
     return escaped(shown(value))
+
+
+# What moves the cursor or turns the direction of a line: a name with one could write a line of a report.
+_UNSEEN = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ud800-\udfff]")
+
+
+def visible(line: str) -> str:
+    """A line with nothing in it that moves the cursor: each such character shown as Python writes it. For a
+    whole line of a report that echoes a stranger's names, beside `escaped` and `echoed` on its values: it
+    leaves their backslashes as they are, so no value is escaped twice."""
+    return _UNSEEN.sub(lambda found: ascii(found[0])[1:-1], line)
 
 
 def patterns(territory: Sequence[str]) -> str:
@@ -816,4 +828,147 @@ def u8_help(entry: str, usage: str) -> str:
         "  --reader       let a fresh reader judge the rules no pattern can see, on a subscription login\n"
         "  --transcripts  a folder of session transcripts, for the sessions whose transcript no log names\n"
         "  --since        count only what stands on that day or later"
+    )
+
+
+# ---------------------------------------------------------------- the checks of a module's setup (O1 to O11)
+# What `diagnose` prints: a report, never a verdict, and none of it is red. The texts of what a check saw are
+# the module's. Each line goes through `visible`, since it can echo a name of the project.
+
+
+def o1_check(key: str, title: str) -> str:
+    return f"{key}  {title}"
+
+
+def o2_seen(kind: str, what: str, evidence: Sequence[str], means: str, fix: str | None) -> str:
+    """One thing a check saw: the kind and the setting, the lines that show it, what it means, and one fix."""
+    first, *more = evidence
+    lines = [f"  {kind}: {what}", f"    seen:   {first}"]
+    lines += [f"            {line}" for line in more]
+    lines.append(f"    means:  {means}")
+    if fix:
+        lines.append(f"    fix:    {fix}")
+    return "\n".join(map(visible, lines))
+
+
+def o3_ran(amount: str, quiet: bool) -> str:
+    return visible(
+        "  ran" + (", nothing to report" if quiet else "") + (f"; looked at {amount}" if amount else "")
+    )
+
+
+def o4_could_not_run(reason: str, partly: bool) -> str:
+    return visible(f"  could not run{' to the end' if partly else ''}: {reason}")
+
+
+def o5_nothing_to_look_at(reason: str, partly: bool) -> str:
+    return visible(f"  had nothing {'more ' if partly else ''}to look at: {reason}")
+
+
+def o6_limits(limits: Sequence[str]) -> str:
+    return "\n".join(["What this run could not see here:", *(visible(f"  - {text}") for text in limits)])
+
+
+def o7_closing(checks: int, stopped: int, idle: int, kinds: Sequence[tuple[str, int]]) -> str:
+    return (
+        f"{checks - stopped - idle} of {checks} checks ran, {stopped} could not,"
+        f" {idle} had nothing to look at. " + ", ".join(f"{kind}: {count}" for kind, count in kinds)
+    )
+
+
+# why a check could not look (the {reason} of O4)
+
+
+def o8_no_plain_file(path: str) -> str:
+    return f"`{escaped(path)}` is no plain file"
+
+
+def o8_unreadable(path: str, reason: str) -> str:
+    return f"`{escaped(path)}` cannot be read: {escaped(reason)}"
+
+
+def o8_not_started(program: str, reason: str) -> str:
+    return f"{escaped(program)} did not start: {escaped(reason)}"
+
+
+def o8_no_answer(program: str, seconds: float) -> str:
+    return f"{escaped(program)} did not answer within {seconds:g} seconds"
+
+
+def o8_git_failed(subcommand: str, detail: str) -> str:
+    return f"git {subcommand} failed: {escaped(detail)}"
+
+
+def o8_script_ended(script: str, code: int, said: str) -> str:
+    return f"{script} ended with exit {code}: {echoed(said)}"
+
+
+def o8_defect(name: str, detail: str) -> str:
+    return f"the check itself failed: {name}: {escaped(detail)}"
+
+
+# what a run could not see in this project (the lines under O6)
+
+
+def o9_rules_not_committed(path: str) -> str:
+    return f"A change of `.gitignore` that no commit holds is not in the copy: `{escaped(path)}`."
+
+
+def o9_version_manager(file: str) -> str:
+    return (
+        f"`{file}` names a Python for a version manager. Of those, this run follows pyenv alone, so the"
+        " module's scripts may have run with another Python than a session's."
+    )
+
+
+def o9_split_index() -> str:
+    return "Git keeps a split index here. Each read renews the time of its shared file in git's folder."
+
+
+def o9_remote_left_out(remote: str) -> str:
+    return f"The remote `{echoed(remote)}` is left out of the copy: git keeps no branch under that name."
+
+
+def o9_no_time_limit() -> str:
+    return "The reader of ignore patterns asks git with no time limit."
+
+
+# the run could not be made
+
+
+def o10_could_not_run() -> str:
+    return "BROKEN: the checks could not run — none was made"
+
+
+def o10_project(path: str, detail: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the project at {visible(escaped(path))} cannot be read: {visible(detail)}",
+        "name a folder of a git repository that git can read there, or run it from inside one",
+    )
+
+
+def o10_scratch_inside(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the scratch folder {visible(escaped(path))} lies inside the project, which is only read",
+        "name a folder outside the project with --scratch <folder>",
+    )
+
+
+def o10_no_scratch(path: str, reason: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the scratch folder {visible(escaped(path))} cannot be made ({echoed(reason)})",
+        "name a folder you can write in with --scratch <folder>",
+    )
+
+
+def o11_help(entry: str, usage: str) -> str:
+    """What `--help` prints: the usage and what each flag does."""
+    return (
+        f"usage: {entry} {usage}\n"
+        "  --checks   look at how this module is set up in the project, the current folder by default\n"
+        "  --scratch  the one folder to write in, outside the project; by default one of its own, removed at"
+        " the end"
     )
