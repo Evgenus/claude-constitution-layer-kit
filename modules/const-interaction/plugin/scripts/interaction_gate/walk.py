@@ -136,6 +136,7 @@ class _Open:
     goes_on: bool  # the word goes on after it
     quoted: bool = False  # a `${` in double quotes, or in such a one
     cases: int = 0  # the `case` in it that no `esac` has ended: a `)` then ends a pattern, and closes nothing
+    process: bool = False  # a `<(` or a `>(`
 
 
 @dataclass(slots=True)
@@ -152,8 +153,13 @@ class _Walk:
     commands: list[str] = field(default_factory=list)  # the substitutions in it
     opened: list[_Open] = field(default_factory=list)  # innermost last
     substituted: list[int] = field(default_factory=list)  # where the contents of each open `$(` start
-    # of each body after this line: whether the tabs before its end word go, and that word as written
-    waiting: list[tuple[str, str]] = field(default_factory=list)
+    # of each body after this line: whether the tabs before its end word go, that word as written, and the
+    # number of `$(`, `<(` and `>(` open at its operator: a body is the text's that holds the operator, and
+    # ends with it
+    waiting: list[tuple[str, str, int]] = field(default_factory=list)
+    processes: int = 0  # the `<(` and `>(` open
+    bare: list[bool] = field(default_factory=list)  # of each `(` open outside a `$(`: is it a `<(` or `>(`
+    angle: int = -1  # just after the last `<` or `>` outside quotes
     operator: int = 0  # up to here no `<<` starts a heredoc: in a `<<<`, or in an arithmetic `((…))`
     in_word: bool = False
     command: bool = True  # the next word starts a command
@@ -222,10 +228,12 @@ class _Walk:
         if self.substituted:
             return
         if ch == "`":
-            # in double quotes a backslash escapes a `"` in it too; in a `${…}` there shells differ
+            # in double quotes a backslash escapes a `"` in it too; in a `${…}` there shells differ, and so
+            # they do above a heredoc body, where a `"` may be a plain character: read both ways there
             inner = self.opened[-1] if self.opened else _Open(_Closes.TEXT, False)
             quote = inner.closes is _Closes.QUOTE
-            ways = [r'`$\\"'] * (quote or inner.quoted) + [r"`$\\"] * (not quote)
+            body = any(opened.closes is _Closes.BODY for opened in self.opened)
+            ways = [r'`$\\"'] * (quote or inner.quoted) + [r"`$\\"] * (not quote or body)
             self.commands += [re.sub(rf"\\([{marks}])", r"\1", whole["held"]) for marks in ways]
 
     def _close(self) -> None:
@@ -237,7 +245,15 @@ class _Walk:
             start = self.substituted.pop()
             if not self.substituted:
                 self.commands.append(self.text[start : self.i])
+        if closed.closes is _Closes.PARENTHESIS and (closed.goes_on or closed.process):
+            self._ended(closed.process)
         self._take(1, closed.goes_on, not closed.goes_on)
+
+    def _ended(self, process: bool) -> None:
+        """An operator in the `$(…)`, `<(…)` or `>(…)` that closes here, whose line did not end in it, has no
+        body: `$(cat <<EOF)`."""
+        self.processes -= process
+        self.waiting = [one for one in self.waiting if one[2] <= len(self.substituted) + self.processes]
 
     def _arithmetic(self, i: int) -> None:
         if match := ARITHMETIC.match(self.text, i):
@@ -255,15 +271,24 @@ class _Walk:
             return
         if ch == "(":
             self._arithmetic(self.i)
+            process = self.angle == self.i
+            self.processes += process
             if self.opened:
-                self.opened.append(_Open(_Closes.PARENTHESIS, False))
+                self.opened.append(_Open(_Closes.PARENTHESIS, False, process=process))
+            else:
+                self.bare.append(process)
+        elif ch == ")" and self.bare and self.bare.pop():
+            self._ended(True)
         elif ch == "<" and self.i >= self.operator:
             if match := HEREDOC.match(self.text, self.i):
-                self.waiting.append((match[1], match[2]))
+                self.waiting.append((match[1], match[2], len(self.substituted) + self.processes))
             self.operator = self.i + (3 if self.text.startswith("<<<", self.i) else 2)
+        if ch in "<>":
+            self.angle = self.i + 1
         self._take(1, ch not in " \t\n;&|<>()", ch in "\n;&|()" or (self.command and ch in " \t"))
         if ch == "\n" and self.waiting:
-            self.i, bodies = _past_bodies(self.text, self.i, self.waiting, self.way)
+            ends = [(tabs, written) for tabs, written, _ in self.waiting]
+            self.i, bodies = _past_bodies(self.text, self.i, ends, self.way)
             self.waiting = []
             for body in [] if self.substituted else bodies:  # the contents of a `$(` are walked again whole
                 in_body = _Open(_Closes.BODY, True, True)
