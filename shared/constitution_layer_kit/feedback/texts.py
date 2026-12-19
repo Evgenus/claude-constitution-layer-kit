@@ -4,9 +4,10 @@ Each function's name starts with the stable key of its text, of the family ``K``
 entry itself, ``k10_`` to ``k19_`` the tool ``text``, ``k20_`` to ``k29_`` ``counts``, ``k30_`` to ``k39_``
 ``gates``, ``k40_`` to ``k49_`` ``tasks``, ``k50_`` to ``k59_`` ``write`` and ``k60_`` to ``k69_``
 ``check``; a later text takes the next free key of its tool's tens, and where those are full the first
-free key of the tens after ``k69_``, as ``k70_`` of ``tasks``. A refusal states what failed, why the
-rule exists in one clause, and the exact fix; a could-not-run text is one self-sufficient line. A plugin is
-printed by the part of its id before ``@``, never by its marketplace's name. No text cites a document.
+free key of the tens after ``k69_``, as ``k70_`` of ``tasks`` and ``k71_`` of ``write``. A refusal states
+what failed, why the rule exists in one clause, and the exact fix; a could-not-run text is one
+self-sufficient line. A plugin is printed by the part of its id before ``@``, never by its marketplace's
+name. No text cites a document.
 
 The instruction text the tool ``text`` prints is package data, read here once at import, so that a
 package built without it fails at its first import and never later, in the middle of a run.
@@ -390,10 +391,11 @@ def k40_tasks_first_line() -> str:
 
 def k41_task(number: int, commit: str, date: str, commits: int, files: int, subject: str) -> str:
     """K41. One finished unit of work: its T-number, the first 12 characters of its commit's id, for the
-    session to look closer with ``git show --stat``, its date, its number of commits and files, and its
-    subject, cut at 80 characters, with a backslash, a line break and every character of the categories Cc,
-    Cf, Zl and Zp escaped: a control, a format character such as a direction override or a zero-width
-    space, and the line and paragraph separators. An empty subject leaves no space at the line's end."""
+    session to look closer with ``git diff --name-only --no-renames``, its date, its number of commits and
+    files, and its subject, cut at 80 characters, with a backslash, a line break and every character of the
+    categories Cc, Cf, Zl and Zp escaped: a control, a format character such as a direction override or a
+    zero-width space, and the line and paragraph separators. An empty subject leaves no space at the line's
+    end."""
     kept = "".join(_one_char(char) for char in echoed(subject))
     head = f"T{number} {escaped(commit[:12])} {escaped(date)}: {commits} commit(s), {files} file(s):"
     return f"{head} {kept}" if kept else head
@@ -621,6 +623,21 @@ def k59_write_could_not_run(detail: str) -> str:
         f"BROKEN: write could not run: {escaped(detail)} — fix: run {ENTRY} write --file <path> --section"
         " <name> with the section's text on standard input, naming a file in a folder that exists and that"
         " you may write, since write makes no folder"
+    )
+
+
+def k71_pattern_name(path: str) -> str:
+    """K71. A file name that holds a character git reads in a pathspec, or a control character; the key of
+    ``write`` after its tens were full. The path shows each control character by its code point, as a
+    subject of K41 does, since such a character is a cause of the refusal."""
+    shown = "".join(_one_char(char) for char in escaped(path))
+    return (
+        f"RED: write: the file name of {shown} holds *, ?, [, ], a backslash, : or a control"
+        " character\n"
+        "  why: git would read such a name as a pattern, so its answer on whether the file is ignored could"
+        " be about another file\n"
+        "  fix: name the file with letters, digits, '.', '-', '_' and spaces, such as"
+        " kit-feedback-<today's date>.md, and run write again with that --file"
     )
 
 

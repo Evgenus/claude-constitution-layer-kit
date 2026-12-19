@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 from constitution_layer_kit import __version__
-from constitution_layer_kit.feedback import sheet
+from constitution_layer_kit.feedback import sheet, write
 from constitution_layer_kit.feedback.__main__ import main
 
 SHARED = Path(__file__).resolve().parent.parent  # the folder that holds the package's source
@@ -474,29 +474,103 @@ def test_git_that_answers_neither_yes_nor_no_is_no_refusal(
     assert not (repo / target).exists()
 
 
-def test_a_name_git_would_read_as_a_pathspec_is_asked_as_that_one_file(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+PATTERN_NAME = (
+    " holds *, ?, [, ], a backslash, : or a control character\n"
+    "  why: git would read such a name as a pattern, so its answer on whether the file is ignored could be"
+    " about another file\n"
+    "  fix: name the file with letters, digits, '.', '-', '_' and spaces, such as kit-feedback-<today's"
+    " date>.md, and run write again with that --file\n"
+)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        ":(top)x.md",
+        "[Tt]ally.md",
+        "?ally.md",
+        "*ally.md",
+        "t]ally.md",
+        "t\\ally.md",
+        "t:ally.md",
+        "t\x01ally.md",
+    ],
+)
+def test_a_file_name_git_would_read_as_a_pattern_is_refused(
+    name: str, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Git's ignore question reads a bare name as a pathspec. `:(top)x.md` in a folder git does not ignore
-    would be answered for the ignored `x.md` at the top; a name with `[`, `?` or `*` would match the tracked
-    `tally.md` beside it and read as not ignored. Each is asked as that one file: the first is refused, the
-    others are written, and so is an ordinary ignored name."""
-    (repo / "notes").mkdir()
+    """Git's ignore question reads the name as a pathspec and matches its ignore patterns against the
+    escaped text, so a bare `:(top)x.md` would be answered for the ignored `x.md` at the top, and a name with
+    `[`, `?` or `*` can be matched by the pattern `*ally.md` meant for the tracked `tally.md` beside it. Such
+    a name, one with `]`, a backslash or `:`, and one with a control character are refused before git is
+    asked: no git call starts and the folder's listing stays as it was."""
     (repo / "box").mkdir()
     (repo / "box" / "tally.md").write_text("someone's work\n", encoding="utf-8")
     (repo / "box" / ".gitignore").write_text("*ally.md\n", encoding="utf-8")
     with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
         handle.write("/x.md\n")
     git(repo, "add", "-f", "box")
-    target = str(Path("notes", ":(top)x.md"))
+    asked: list[list[str]] = []
+    real = write._git
+
+    def spy(folder: write.Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
+        asked.append(args)
+        return real(folder, args)
+
+    monkeypatch.setattr(write, "_git", spy)
+    before = files_under(repo)
+    target = str(Path("box", name))
+    assert written(monkeypatch, target, "run", "x") == 2
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    shown = target.replace("\\", "\\\\").replace("\x01", "\\x01")
+    assert printed.err == f"RED: write: the file name of {shown}{PATTERN_NAME}"
+    assert (asked, files_under(repo)) == ([], before)
+
+
+def test_the_refusal_of_a_pattern_name_typed_by_hand(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """K71 written out whole, once, for a name with `[` in the folder git ignores."""
+    target = str(Path("private", "[Tt]ally.md"))
+    assert written(monkeypatch, target, "run", "x") == 2
+    assert capsys.readouterr().err == (
+        f"RED: write: the file name of {target} holds *, ?, [, ], a backslash, : or a control character\n"
+        "  why: git would read such a name as a pattern, so its answer on whether the file is ignored could"
+        " be about another file\n"
+        "  fix: name the file with letters, digits, '.', '-', '_' and spaces, such as kit-feedback-<today's"
+        " date>.md, and run write again with that --file\n"
+    )
+    assert not (repo / target).exists()
+
+
+@pytest.mark.parametrize("name", ["kit feedback.md", "kit-feedback-café.md", "kit-feedback-2026-12-19.md"])
+def test_a_plain_file_name_is_written_where_git_ignores_it(
+    name: str, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A space, a letter outside ASCII and the instruction text's default name, a date with hyphens, pass."""
+    target = str(Path("private", name))
+    assert written(monkeypatch, target, "run", name) == 0, capsys.readouterr().err
+    assert read_sections((repo / target).read_text(encoding="utf-8"))["run"] == name
+
+
+def test_a_folder_named_with_a_pattern_character_is_matched_as_it_is(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Git is started in the target's folder, so a folder's name is no part of the pathspec; git matches it
+    as it is. The pattern `/a[b]/` covers the folder `ab` and not `a[b]`, whose file git could commit and
+    which is refused; once `/a\\[b]/` covers `a[b]` itself, the file in it is written."""
+    (repo / "a[b]").mkdir()
+    (repo / "ab").mkdir()
+    (repo / ".gitignore").write_text("/a[b]/\n", encoding="utf-8")
+    target = str(Path("a[b]", "kit-feedback.md"))
     assert written(monkeypatch, target, "run", "x") == 2
     assert capsys.readouterr().err == f"RED: write: {target}{NOT_IGNORED}"
     assert not (repo / target).exists()
-    for name in ("[Tt]ally.md", "?ally.md", "*ally.md", "zally.md"):
-        target = str(Path("box", name))
-        assert written(monkeypatch, target, "run", name) == 0, capsys.readouterr().err
-        assert read_sections((repo / target).read_text(encoding="utf-8"))["run"] == name
-    assert (repo / "box" / "tally.md").read_text(encoding="utf-8") == "someone's work\n"
+    assert written(monkeypatch, str(Path("ab", "kit-feedback.md")), "run", "x") == 0, capsys.readouterr().err
+    (repo / ".gitignore").write_text("/a\\[b]/\n", encoding="utf-8")
+    assert written(monkeypatch, target, "run", "x") == 0, capsys.readouterr().err
+    assert read_sections((repo / target).read_text(encoding="utf-8"))["run"] == "x"
 
 
 # ---------------------------------------------------------------- the temporary file and its name

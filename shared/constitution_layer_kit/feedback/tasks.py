@@ -50,7 +50,7 @@ SINCE = "--since"
 LIMIT = "--limit"
 DEFAULT_LIMIT = 10
 MOST = 100
-ID_SHOWN = 12  # the characters of a commit's id each line shows, for `git show --stat` to take
+ID_SHOWN = 12  # the characters of a commit's id each line shows, for `git diff --name-only` to take
 # Every call reads: no pager, and no optional lock, so that no call refreshes the index's cached file data.
 READ_ONLY = ("--no-pager", "--no-optional-locks")
 # The refs the main branch is looked for in, after the one `refs/remotes/origin/HEAD` points at.

@@ -10,13 +10,16 @@ heading is kept, are the helper ``sheet``'s.
 The question is asked of the repository that holds the target: git is started in the target's folder, by
 its real path, with none of the variables that name a repository to git, so a path in another repository, a
 nested one or a submodule is judged by that repository. A folder that is in no repository is taken as it
-is. Git's ignore question takes the file's name with ``./`` before it and each ``*``, ``?``, ``[`` and
-backslash escaped by a backslash, so that git reads no pathspec magic and no glob in it. It is a gate,
-whose refusals are deterministic and teach their fix, and which writes nothing when it refuses: a section
-outside the list (K52), a path that is a symbolic link, one that leads nowhere too (K53), a path inside the
-folder where git keeps a repository's own data, a path that names a file git tracks, in any letter case
-where that repository's ``core.ignorecase`` is set, and a path its repository does not ignore (K51), and an
-existing file that it did not make (K54).
+is. Git's ignore question takes the file's name with ``./`` before it, so that git reads no pathspec magic
+in it. Git matches its ignore patterns against the escaped text of a pathspec, so no escaping makes a glob
+character safe there: a file name that holds ``*``, ``?``, ``[``, ``]``, a backslash, ``:`` or a control
+character is refused before any question to git (K71). The folders of the path are not git's pathspec, since
+git is started in the target's folder, and git matches them as they are. It is a gate, whose refusals are
+deterministic and teach their fix, and which writes nothing when it refuses: a section outside the list
+(K52), a path that is a symbolic link, one that leads nowhere too (K53), such a file name (K71), a path
+inside the folder where git keeps a repository's own data, a path that names a file git tracks, in any
+letter case where that repository's ``core.ignorecase`` is set, and a path its repository does not ignore
+(K51), and an existing file that it did not make (K54).
 
 The new file is written whole. Where git ignores the name of a temporary file beside the target, made of
 the target's stem, a random part and the target's suffix, or where the folder is in no repository, the
@@ -40,11 +43,11 @@ from __future__ import annotations
 
 import errno
 import os
-import re
 import secrets
 import stat
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,7 +64,7 @@ GIT_FOLDER = ".git"
 _IGNORED, _NOT_IGNORED = 0, 1  # the exits of `git check-ignore -q`; any other is no answer
 _NAME_TRIES = 16  # temporary names tried before the folder is taken to refuse new names
 _NOFOLLOW: int = getattr(os, "O_NOFOLLOW", 0)  # never through a link put there after the question
-_GLOB = re.compile(r"[*?\[\\]")  # the characters git reads as a glob in a pathspec, escaped by `pathspec`
+_PATTERN_CHARACTERS = frozenset("*?[]\\:")  # what git reads in a pathspec as a glob, an escape or magic
 
 
 class Refused(Exception):
@@ -85,10 +88,16 @@ class Folder:
 
 
 def pathspec(name: str) -> str:
-    """A file name as a pathspec that git reads as that one file of the current folder: ``./`` before it, so
-    that no pathspec magic such as ``:(top)`` is read, and each ``*``, ``?``, ``[`` and backslash escaped by
-    a backslash, so that no glob is."""
-    return "./" + _GLOB.sub(r"\\\g<0>", name)
+    """A file name as a pathspec of the current folder: ``./`` before it, so that no pathspec magic such as
+    ``:(top)`` is read. It is that one file only for a name that `_plain_name` lets pass."""
+    return "./" + name
+
+
+def _plain_name(path: str) -> None:
+    """K71 where the file's name holds a character git reads in a pathspec, or a control character."""
+    name = Path(path).name
+    if any(char in _PATTERN_CHARACTERS or unicodedata.category(char) == "Cc" for char in name):
+        raise Refused(texts.k71_pattern_name(path))
 
 
 def _git(folder: Folder, args: list[str]) -> subprocess.CompletedProcess[bytes]:
@@ -269,6 +278,7 @@ def _run(path: str, name: str) -> None:
     section = _section(name)
     if os.path.islink(path):
         raise Refused(texts.k53_link(path))
+    _plain_name(path)
     repository_folder = _ask_git(path)
     old = _old(path)
     text = _stdin()
