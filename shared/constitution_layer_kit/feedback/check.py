@@ -10,7 +10,9 @@ repository is the shared package's; the reads of ``check`` itself run with no pa
   - every part, between the ``/``, of every local and remote branch name and of every tag name, and within a
     part each piece of letters, a hyphen and digits, such as a ticket's id;
   - every author and committer name and address of the newest 5,000 commits: the whole name, each word of
-    it, each part of a word between ``-``, the whole address, its part before the ``@``, and its host.
+    it and each part of a word between ``-``, the punctuation at a word's or a part's two ends taken off
+    (``Smith,`` gives ``Smith``; the ``'`` inside ``O'Brien`` stays), the whole address, its part before
+    the ``@``, and its host.
 A host is searched whole, and so is each of its labels of 4 characters or more but the last, ``www``,
 ``git``, ``gitlab`` and ``github``; the two public forges' hosts, ``github.com`` and ``gitlab.com``, are
 dropped whole. A word shorter than 4 characters is dropped, and so is a word of ``STOP``, a top-level name
@@ -56,6 +58,7 @@ import stat
 import subprocess
 import sys
 import typing
+import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -269,14 +272,36 @@ def _refs(top: Path, *spaces: str) -> list[str]:
     return words
 
 
+def _unpunctuated(word: str) -> str:
+    """A word with the punctuation at its two ends taken off, each character of a Unicode category `P…`:
+    `Smith,` gives `Smith` and `(Fred)` gives `Fred`; the `'` inside `O'Brien` stays."""
+    start, end = 0, len(word)
+    while start < end and unicodedata.category(word[start]).startswith("P"):
+        start += 1
+    while end > start and unicodedata.category(word[end - 1]).startswith("P"):
+        end -= 1
+    return word[start:end]
+
+
+def name_words(name: str) -> list[str]:
+    """The words of a person's name: the name whole, as it is, each word of it split on spaces with the
+    punctuation at its two ends taken off, and each part of such a word between `-`, its own ends taken off
+    too."""
+    words = [name]
+    for raw in name.split():
+        word = _unpunctuated(raw)
+        words.append(word)
+        words.extend(_unpunctuated(part) for part in word.split("-"))
+    return words
+
+
 def _authors(top: Path) -> list[str]:
     fields = "%x00".join(("%an", "%ae", "%cn", "%ce", "%aN", "%aE", "%cN", "%cE"))
     words: list[str] = []
     for line in _git(top, ["log", "--all", "-n", str(HISTORY), f"--format={fields}"]).splitlines():
         values = line.split("\0")
         for name in values[0::2]:
-            words.extend([name, *name.split()])
-            words.extend(part for word in name.split() for part in word.split("-"))
+            words.extend(name_words(name))
         for address in values[1::2]:
             user, _, host = address.partition("@")
             words.extend([address, user, *(host_words(host) if host else [])])

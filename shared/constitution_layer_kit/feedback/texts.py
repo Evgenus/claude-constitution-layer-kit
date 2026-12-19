@@ -620,7 +620,8 @@ def k58_write_usage() -> str:
 
 def k59_write_could_not_run(detail: str) -> str:
     """K59. ``write`` could not run: a call it cannot use, in argparse's words, as a flag given twice or as an
-    empty ``--file``, standard input that is closed, or a write the system refuses, the path and the system's
+    empty ``--file``, an environment that sets ``GIT_DIR`` or ``GIT_WORK_TREE``, standard input that is
+    closed, or a write the system refuses, the path and the system's
     words: a folder that does not exist, a path that is a folder, a folder that may not be written."""
     return (
         f"BROKEN: write could not run: {escaped(detail)} — fix: run {ENTRY} write --file <path> --section"

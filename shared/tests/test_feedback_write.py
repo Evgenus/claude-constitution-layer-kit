@@ -745,6 +745,42 @@ def test_a_run_in_no_repository_takes_the_path(tmp_path: Path, monkeypatch: pyte
 
 # ---------------------------------------------------------------- could not run: exit 1, nothing written
 
+
+@pytest.mark.parametrize(
+    "names", [("GIT_DIR", "GIT_WORK_TREE"), ("GIT_DIR",), ("GIT_WORK_TREE",)], ids=lambda n: "+".join(n)
+)
+def test_a_repository_named_by_the_environment_stops_write_before_git_is_asked(
+    names: tuple[str, ...],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A repository made with `git --git-dir=<store> --work-tree=<tree> init`, `write` run from the tree with
+    the variables of `names` set on purpose: git in the target's folder, the variables dropped, would find no
+    repository and the file would stand untracked. So `write` writes nothing, and nothing is untracked."""
+    store, tree = tmp_path / "store.git", tmp_path / "tree"
+    (tree / "notes").mkdir(parents=True)
+    located = [f"--git-dir={store}", f"--work-tree={tree}"]
+    git(tmp_path, *located, "init", "-q", "-b", "main")
+    monkeypatch.chdir(tree)
+    values = {"GIT_DIR": str(store), "GIT_WORK_TREE": str(tree)}
+    for name in names:
+        monkeypatch.setenv(name, values[name])
+    before = files_under(tree)
+    assert written(monkeypatch, str(Path("notes", "kit-feedback.md")), "run", "a run of the tools\n") == 1
+    shown = " and ".join(names)
+    assert capsys.readouterr().err == (
+        f"BROKEN: write could not run: the environment sets {shown}, so the folder of --file does not tell"
+        f" which repository holds the path; run write with {shown} unset{FIX59}{K3}"
+    )
+    assert files_under(tree) == before
+    clean = {k: v for k, v in os.environ.items() if k not in REPOSITORY_VARIABLES}
+    status = subprocess.run(
+        ["git", *located, "status", "--porcelain"], cwd=tree, env=clean, check=True, capture_output=True
+    )
+    assert status.stdout == b""
+
+
 EMPTY_FILE = "argument --file: the value is empty, so it names no file"  # git would read it as every file
 
 

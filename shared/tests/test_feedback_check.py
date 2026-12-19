@@ -475,6 +475,42 @@ def test_names_hosts_tags_tickets_and_plurals_are_caught(
     assert red_lines(checked(capsys)[1]) == [f"RED: line 7, section run: {kind} '{word}'"]
 
 
+PUNCTUATED = ("Smith, Johnathan", "Dr. Ferdinand (Fred) Kowalczyk", "O'Brien-Nakamura, Siobhán")
+
+
+def punctuated_repository(root: Path) -> Path:
+    """A repository with one commit by each author of `PUNCTUATED`, names with punctuation around a word."""
+    make_repository(root, (), ())
+    for n, name in enumerate(PUNCTUATED):
+        who = ("-c", f"user.name={name}", "-c", f"user.email=writer{n}@example.invalid")
+        git(root, *who, "commit", "--allow-empty", "-qm", "x")
+    return root
+
+
+@pytest.mark.parametrize(
+    "word", ["Smith", "Johnathan", "Ferdinand", "Fred", "Kowalczyk", "O'Brien", "Nakamura", "Siobhán"]
+)
+def test_a_word_of_a_name_is_a_hit_without_the_punctuation_around_it(
+    word: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`Smith,` gives `Smith` and `(Fred)` gives `Fred`; `O'Brien-Nakamura,` gives `O'Brien` and `Nakamura`,
+    since only the punctuation at a word's two ends is taken off."""
+    monkeypatch.chdir(punctuated_repository(tmp_path / "names"))
+    write_section(monkeypatch, "run", f"said {word} here")
+    assert red_lines(checked(capsys)[1]) == [f"RED: line 7, section run: author '{word}'"]
+
+
+@pytest.mark.parametrize("word", ["Dr", "Brien"])
+def test_dr_is_too_short_and_brien_alone_is_no_hit_since_the_apostrophe_inside_o_brien_stays(
+    word: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`Dr.` gives `Dr`, under 4 characters and dropped; the `'` inside `O'Brien` is no punctuation around
+    a word, so `O'Brien` is searched whole and `Brien` alone is no hit."""
+    monkeypatch.chdir(punctuated_repository(tmp_path / "names"))
+    write_section(monkeypatch, "run", f"said {word} here")
+    assert checked(capsys)[0] == 0
+
+
 def test_a_branch_part_is_not_split_at_its_hyphens(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

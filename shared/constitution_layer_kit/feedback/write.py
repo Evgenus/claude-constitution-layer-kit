@@ -30,8 +30,9 @@ old file. Where git does not ignore that name, the file is written in place, wit
 a temporary file there could be committed; a stop in the middle can then leave the file cut short. Done, it
 prints K50.
 
-It could not run, K59, on a call it cannot use (a flag given twice, or an empty ``--file``, too), on
-standard input that is closed,
+It could not run, K59, on a call it cannot use (a flag given twice, or an empty ``--file``, too), where the
+caller's environment sets ``GIT_DIR`` or ``GIT_WORK_TREE``, before any question to git, since the folder
+then does not tell which repository holds the path, on standard input that is closed,
 or on a write the system refuses: a folder that does not exist (it makes no folder), a path that is a
 folder, a folder it may not write. Git that answers neither yes nor no, or that cannot be started, is K67,
 which names the call with ``-C`` and the target's folder as the path gives it, ``.`` for none; a git that
@@ -68,6 +69,7 @@ _IGNORED, _NOT_IGNORED = 0, 1  # the exits of `git check-ignore -q`; any other i
 _NAME_TRIES = 16  # temporary names tried before the folder is taken to refuse new names
 _NOFOLLOW: int = getattr(os, "O_NOFOLLOW", 0)  # never through a link put there after the question
 _PATTERN_CHARACTERS = frozenset("*?[]\\:")  # what git reads in a pathspec as a glob, an escape or magic
+_NAMING_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE")  # set, they and not the folder name the repository
 
 
 class Refused(Exception):
@@ -285,9 +287,23 @@ def _stdin() -> str:
     return sys.stdin.buffer.read().decode(sheet.ENCODING, sheet.ERRORS)
 
 
+def _not_named_by_the_environment() -> None:
+    """K59 where the caller's environment sets GIT_DIR or GIT_WORK_TREE, each by its presence alone: git asked
+    in the target's folder, those variables dropped, could find no repository where one holds the path, and
+    the file would stand untracked; kept, they would name a repository the folder does not tell."""
+    named = [variable for variable in _NAMING_VARIABLES if variable in os.environ]
+    if named:
+        shown = " and ".join(named)
+        raise sheet.BadCall(
+            f"the environment sets {shown}, so the folder of --file does not tell which repository holds the"
+            f" path; run write with {shown} unset"
+        )
+
+
 def _run(path: str, name: str) -> None:
     if not path:
         raise sheet.BadCall("argument --file: the value is empty, so it names no file")
+    _not_named_by_the_environment()
     section = _section(name)
     if os.path.islink(path):
         raise Refused(texts.k53_link(path))
