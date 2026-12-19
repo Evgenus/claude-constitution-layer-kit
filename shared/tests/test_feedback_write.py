@@ -31,6 +31,10 @@ FIX59 = (
     " naming a file in a folder that exists and that you may write, since write makes no folder\n"
 )
 REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX")
+# The global configuration of every git call of a test, the tool's own included: no automatic maintenance and
+# no automatic garbage collection. Git starts them in a detached process after a commit, among others, and
+# they could change the `.git` folder after a test has listed it. A file: `write` drops GIT_CONFIG_COUNT.
+NO_MAINTENANCE = "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"
 IDENTITY_VARIABLES = (
     "GIT_AUTHOR_NAME",
     "GIT_AUTHOR_EMAIL",
@@ -71,14 +75,19 @@ USAGE = (
 
 
 @pytest.fixture(autouse=True)
-def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Git as on a bare machine: no global or system configuration, no repository named by the environment."""
+def isolated(
+    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Git as on a bare machine: no system configuration, a global one of `NO_MAINTENANCE` alone, no
+    repository named by the environment."""
     home = tmp_path / "home"
     home.mkdir()
+    config = tmp_path_factory.mktemp("git-config") / "config"
+    config.write_text(NO_MAINTENANCE, encoding="utf-8")
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(home))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
     for name in (*REPOSITORY_VARIABLES, *IDENTITY_VARIABLES):
         monkeypatch.delenv(name, raising=False)
 

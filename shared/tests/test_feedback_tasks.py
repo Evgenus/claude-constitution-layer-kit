@@ -69,6 +69,10 @@ GIT_FAILED_PARTIAL = (
     " nothing and receives nothing — fix: outside this session, a person runs tasks in a clone of the"
     " project made without --filter"
 )
+# The global configuration of every git call of a test, the tool's own included: no automatic maintenance and
+# no automatic garbage collection. Git starts them in a detached process after a commit, among others, and
+# they could change the `.git` folder after a test has listed it.
+NO_MAINTENANCE = "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"
 # The first git that reads GIT_NO_LAZY_FETCH; an older one ignores it and downloads in a partial clone.
 NO_LAZY_FETCH_GIT = (2, 45)
 # The call `tasks` makes for the files of a commit that is no merge, as K48 shows it, with the commit's id.
@@ -79,12 +83,14 @@ SHOW_CALL = (
 
 
 @pytest.fixture(autouse=True)
-def _no_machine_git(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_machine_git(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every git call of a test, the tool's own included, reads none of the machine's git configuration and
-    none of the variables that name a repository."""
+    none of the variables that name a repository, and a global configuration of `NO_MAINTENANCE` alone."""
     for name in [name for name in os.environ if name.startswith("GIT_")]:
         monkeypatch.delenv(name)
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    config = tmp_path_factory.mktemp("git-config") / "config"
+    config.write_text(NO_MAINTENANCE, encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for role in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{role}_NAME", "Fixture Writer")

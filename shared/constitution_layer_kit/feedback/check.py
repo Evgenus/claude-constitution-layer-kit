@@ -1,7 +1,7 @@
 """The tool ``check``: the feedback file searched for the project's own words.
 
 Flag: ``--file <path>``, once; ``--help`` or ``-h`` prints the usage (K64). The words come from the
-repository of the current folder, read from git, and it writes no file itself. The read that finds the
+repository of the current folder, read from git, and ``check`` writes no file itself. The read that finds the
 repository is the shared package's; the reads of ``check`` itself run with no pager and no optional lock:
   - the repository's folder name, and the folder name of the main checkout where this is a worktree;
   - the first part of the path of every tracked file;
