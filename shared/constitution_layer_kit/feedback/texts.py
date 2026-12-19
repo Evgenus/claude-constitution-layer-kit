@@ -1,0 +1,315 @@
+"""Every text the feedback tools print, in one place, as functions with typed parameters.
+
+Each function's name starts with the stable key of its text, of the family ``K``: ``k1_`` to ``k9_`` the
+entry itself, ``k10_`` to ``k19_`` the tool ``text``, ``k20_`` to ``k29_`` ``counts``, ``k30_`` to ``k39_``
+``gates``, ``k40_`` to ``k49_`` ``tasks``, ``k50_`` to ``k59_`` ``write`` and ``k60_`` to ``k69_``
+``check``; a later text takes the next free key of its tool's tens. A refusal states what failed, why the
+rule exists in one clause, and the exact fix; a could-not-run text is one self-sufficient line. A plugin is
+printed by the part of its id before ``@``, never by its marketplace's name. No text cites a document.
+
+The instruction text the tool ``text`` prints is package data, read here once at import, so that a
+package built without it fails at its first import and never later, in the middle of a run.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from importlib.resources import files
+
+from ..messages import echoed, escaped
+
+ENTRY = "python3 -m constitution_layer_kit.feedback"  # the one entry, as a session types it
+DISTRIBUTION = "constitution-layer-kit"
+TEXT = files("constitution_layer_kit.feedback").joinpath("text.md").read_text(encoding="utf-8")
+
+# The six tools, in the order the usage lists them, each with its one line.
+_TOOL_LINES = {
+    "text": "print the instruction text to paste into a fresh session",
+    "counts": "count each rule's moments by the effect reports, and withhold any line of project text",
+    "gates": "run every check of each enabled plugin with --scan, and count its lines by verdict word",
+    "tasks": "list the newest finished units of work from git, for the session's eyes only",
+    "write": "write one section of the feedback file, its text on standard input",
+    "check": "search the feedback file for the project's own words, paths, addresses and links",
+}
+TOOLS: tuple[str, ...] = tuple(_TOOL_LINES)
+
+
+class Withheld(StrEnum):
+    """The kinds of line `counts` withholds, each counted on a line of its own per plugin."""
+
+    DISAGREE = "DISAGREE"
+    BROKEN = "BROKEN"
+    NOTE = "note"
+    OTHER = "other"
+
+
+class Section(StrEnum):
+    """The closed list of the feedback file's sections, in the file's order."""
+
+    RUN = "run"
+    SETUP = "setup"
+    COUNTS = "counts"
+    GATES = "gates"
+    TASKS = "tasks"
+    FRICTION = "friction"
+    WORKED = "worked"
+    ANSWERS = "answers"
+    NOT_READ = "not-read"
+
+
+class Hit(StrEnum):
+    """The kinds of word `check` finds in a feedback file."""
+
+    REPOSITORY = "repository name"
+    TOP_LEVEL = "top-level name"
+    REMOTE = "remote"
+    BRANCH = "branch name"
+    AUTHOR = "author"
+    PATH = "path"
+    ADDRESS = "address"
+    LINK = "link"
+
+
+def plugin_name(plugin: str) -> str:
+    """A plugin as every text prints it: the part of its id before ``@``, never its marketplace's name."""
+    return escaped(plugin.partition("@")[0])
+
+
+def _sections() -> str:
+    return ", ".join(str(section) for section in Section)
+
+
+# ---------------------------------------------------------------- the entry (K1-K9)
+
+
+def k1_usage() -> str:
+    """K1. What the entry prints for ``--help``, ``-h`` or no argument: the six tools, one line each."""
+    width = max(len(tool) for tool in TOOLS)
+    lines = [f"usage: {ENTRY} <tool> [--help]"]
+    lines.extend(f"  {tool.ljust(width)}  {line}" for tool, line in _TOOL_LINES.items())
+    lines.append("Each tool takes --help. Exit codes: 0 done, 1 could not run, 2 refused or found.")
+    return "\n".join(lines)
+
+
+def k2_unknown_tool(tool: str) -> str:
+    """K2. The refusal of a first argument that names no tool."""
+    return (
+        f"BROKEN: feedback has no tool '{echoed(tool)}' — fix: run {ENTRY} with one of {', '.join(TOOLS)},"
+        f" or {ENTRY} --help"
+    )
+
+
+def k3_could_not_run(tool: str) -> str:
+    """K3. The closing line the entry prints after a tool that could not run."""
+    return (
+        f"BROKEN: the feedback tool {echoed(tool)} could not run — nothing was done; the line above says why"
+    )
+
+
+# ---------------------------------------------------------------- the tool text (K10-K19)
+
+
+def k10_version(version: str) -> str:
+    """K10. The first line of the tool ``text``: the distribution and its version."""
+    return f"{DISTRIBUTION} {escaped(version)}: the instruction text of the feedback tools"
+
+
+def k11_text_usage() -> str:
+    """K11. What ``text --help`` prints."""
+    return (
+        f"usage: {ENTRY} text [--help]\n"
+        "  prints the version of the package on its first line, then the instruction text to paste into a"
+        " fresh session"
+    )
+
+
+def k12_text_refused(argument: str) -> str:
+    """K12. The refusal of an argument the tool ``text`` does not take."""
+    return (
+        f"BROKEN: text takes no argument '{echoed(argument)}' — fix: run {ENTRY} text with no argument,"
+        f" or {ENTRY} text --help"
+    )
+
+
+# ---------------------------------------------------------------- the tool counts (K20-K29)
+
+
+def k20_counts_headline(reports: int, enabled: int) -> str:
+    """K20. The headline of ``counts``: how many enabled plugins ship an effect report, of how many."""
+    return f"COUNTS: {reports} enabled plugin(s) ship an effect report, of {enabled} enabled for this project"
+
+
+def k21_withheld(plugin: str, n: int, kind: Withheld) -> str:
+    """K21. One plugin's withheld lines of one kind: how many, never what they said."""
+    return (
+        f"withheld: {plugin_name(plugin)}: {n} line(s) of the kind {kind}, since a line of no known form"
+        " could hold project text"
+    )
+
+
+def k22_report_failed(plugin: str, code: int) -> str:
+    """K22. A plugin's effect report that exited other than 0."""
+    return (
+        f"note: the effect report of {plugin_name(plugin)} exited {code}; the lines that say why are among"
+        " those withheld"
+    )
+
+
+def k23_no_list(detail: str) -> str:
+    """K23. ``counts`` could not run: the plugin list cannot be read."""
+    return (
+        f"BROKEN: counts: the plugin list could not be read: {echoed(detail)} — fix: install Claude Code with"
+        " claude on PATH, then run claude plugin list --json in this project and read why it fails"
+    )
+
+
+# ---------------------------------------------------------------- the tool gates (K30-K39)
+
+
+def k30_gates_headline(checks: int, plugins: int) -> str:
+    """K30. The headline of ``gates``: how many checks of how many enabled plugins were run."""
+    return (
+        f"GATES: {checks} check(s) of {plugins} enabled plugin(s), each run with --scan; no finding is shown"
+    )
+
+
+def k31_check(plugin: str, script: str, code: int, red: int, note: int, broken: int, other: int) -> str:
+    """K31. One check's run: its exit code and the count of its lines by their first word."""
+    return (
+        f"{plugin_name(plugin)} {escaped(script)}: exit {code}; lines: RED {red}, note {note},"
+        f" BROKEN {broken}, other {other}"
+    )
+
+
+def k32_timed_out(plugin: str, script: str, seconds: int) -> str:
+    """K32. One check that ran out of time."""
+    return (
+        f"{plugin_name(plugin)} {escaped(script)}: no answer within {seconds} seconds; it was stopped, and"
+        " counts as exit 1"
+    )
+
+
+# ---------------------------------------------------------------- the tool tasks (K40-K49)
+
+
+def k40_tasks_first_line() -> str:
+    """K40. The first line of ``tasks``: the list is for the session's eyes alone."""
+    return (
+        "TASKS: for the session's eyes only — no subject and no commit id below may go into the feedback"
+        " file; describe each task there by its T-number, in general words"
+    )
+
+
+def k41_task(number: int, date: str, commits: int, files: int, subject: str) -> str:
+    """K41. One finished unit of work: its T-number, date, number of commits and files, and subject."""
+    return f"T{number} {escaped(date)}: {commits} commit(s), {files} file(s): {escaped(subject)}"
+
+
+def k42_no_task(since: str) -> str:
+    """K42. No finished unit of work in the period; ``since`` is empty for the whole history."""
+    period = f"since {escaped(since)}" if since else "in the history"
+    return f"note: no finished task on the main branch {period}"
+
+
+def k43_no_repository() -> str:
+    """K43. ``tasks`` could not run: the current folder is in no git repository."""
+    return (
+        "BROKEN: tasks: the current folder is in no git repository — fix: run tasks from the top folder of"
+        " the project's clone"
+    )
+
+
+# ---------------------------------------------------------------- the tool write (K50-K59)
+
+
+def k50_written(section: Section, file: str) -> str:
+    """K50. The done line of ``write``."""
+    return f"done: the section {section} is written in {escaped(file)}"
+
+
+def k51_tracked_path(path: str) -> str:
+    """K51. A path inside the repository that git does not ignore."""
+    return (
+        f"RED: write: {escaped(path)} is inside the repository, and git does not ignore it\n"
+        "  why: a file git can see can be committed by accident, and would carry the project's words into its"
+        " history\n"
+        "  fix: name a file in a folder that git ignores, or outside the repository, and run write again with"
+        " that --file"
+    )
+
+
+def k52_unknown_section(section: str) -> str:
+    """K52. A section outside the closed list."""
+    return (
+        f"RED: write: there is no section '{echoed(section)}'\n"
+        "  why: the feedback file has a closed list of sections, so that its readers know where each thing"
+        " stands\n"
+        f"  fix: run write again with --section set to one of {_sections()}"
+    )
+
+
+def k53_link(path: str) -> str:
+    """K53. A path that is a link."""
+    return (
+        f"RED: write: {escaped(path)} is a link\n"
+        "  why: a link can lead the write to another file than the one named, a tracked one too\n"
+        "  fix: name the file itself with --file, never a link to it"
+    )
+
+
+def k54_not_ours(path: str) -> str:
+    """K54. An existing file that ``write`` did not make."""
+    return (
+        f"RED: write: {escaped(path)} exists, and write did not make it\n"
+        "  why: write changes only a feedback file of its own, so that it never overwrites someone's work\n"
+        "  fix: name a new file with --file, or a feedback file that write made before"
+    )
+
+
+def k55_title() -> str:
+    """K55. The fixed title line of the feedback file."""
+    return "# Feedback on the constitution kit"
+
+
+def k56_made_by(version: str) -> str:
+    """K56. The line under the title: the package version that made the file."""
+    return f"Made by the feedback tools of {DISTRIBUTION} {escaped(version)}."
+
+
+def k57_heading(section: Section) -> str:
+    """K57. The heading of one of the nine sections."""
+    return f"## {section}"
+
+
+# ---------------------------------------------------------------- the tool check (K60-K69)
+
+
+def k60_green(file: str) -> str:
+    """K60. The green line of ``check``."""
+    return (
+        f"GREEN: check found no project word and nothing shaped like a path, an address or a link in"
+        f" {escaped(file)}"
+    )
+
+
+def k61_hit(line: int, kind: Hit, word: str) -> str:
+    """K61. One hit: the feedback file's line number, the kind and the word."""
+    return (
+        f"RED: line {line}: {kind} '{echoed(word)}'\n"
+        "  why: the feedback file carries the kit's words alone, since the project's details are"
+        " confidential\n"
+        "  fix: rewrite that section in general words with write, then run check again"
+    )
+
+
+def k62_hits(hits: int) -> str:
+    """K62. The closing line of a ``check`` with hits."""
+    return f"check: {hits} hit(s); the file is not ready to send"
+
+
+def k63_no_file(path: str) -> str:
+    """K63. ``check`` could not run: the file is missing."""
+    return (
+        f"BROKEN: check: {escaped(path)} is no file — fix: name the feedback file that write made, with"
+        " --file"
+    )

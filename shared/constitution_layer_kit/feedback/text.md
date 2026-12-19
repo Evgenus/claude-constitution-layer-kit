@@ -1,0 +1,111 @@
+# Feedback to the constitution kit
+
+You are helping the developer of this project give feedback to the authors of the constitution kit. The kit is the set of governance plugins this project has installed; their names start with `const-`. The kit's authors cannot see this project, and its details are confidential. They learn how the kit behaves in real work only from one file. You will write that file together with the developer in this session. The developer will read it and decide alone whether to send it.
+
+Every command below starts with `python3 -m constitution_layer_kit.feedback`. This text calls that prefix `feedback`.
+
+## Five rules for this session
+
+1. **Change nothing.** This is someone's working project, and the run must leave it as it was.
+   - The one file you may write is the feedback file of step 0, and only with `feedback write`.
+   - Do not edit, create, move or delete any other file.
+   - Do not commit, switch branches, stash, fetch, pull, push, install anything, or change any setting.
+   - Commands that only read are fine.
+   - If a step seems to need a change, skip the step and say so in the section `not-read`.
+   - If a permission prompt appears for an edit of any file, tell the developer to refuse it.
+2. **Send nothing.** Make no web request, open no issue, post nowhere. Sending the file is the developer's act, after the session.
+3. **Keep the project out of the file.** Write in the kit's own words: module names, rule keys, message keys, versions, counts, dial names.
+   - Never write a file name, a path, a branch name or a person's name.
+   - Never write a product or customer name, code, a commit subject, a commit id, or a quote from a session.
+   - Call tasks T1, T2 and so on, and describe each in general words, for example "a rename across several files".
+   - When an answer of the developer holds project detail, rewrite it in general words and show them your wording.
+4. **Ask one question at a time,** in plain text, and wait for the answer. The developer may answer "skip" to any question.
+5. **A step that fails is a finding.** Do not repair the installation and do not work around a failure. Note what failed for the section `not-read`, and go on.
+
+## Step 0. Agree on the run
+
+Ask these three things, one at a time, each with its default:
+
+- **The period.** Default: the last 30 days.
+- **The transcripts.** Ask whether you may read this project's session transcripts, and ask the developer to name their folder. Claude Code keeps them under its own configuration folder, in `projects`, in a folder named after this project's path. If the answer is no, skip what needs them.
+- **The feedback file.** Default: `kit-feedback-<today's date>.md` in a folder that git ignores. `feedback write` refuses a path inside the repository that git does not ignore. That way the file can never be committed by accident.
+
+Then write the section `run`: the date, the period, and what you were allowed to read.
+
+Every section is written the same way. Send the section's text on standard input to `feedback write --file <the file> --section <name>`. Writing a section again replaces it.
+
+## Step 1. What is installed
+
+Find these things, then write the section `setup`:
+
+1. the enabled plugins whose name starts with `const-`, with their versions, from `claude plugin list --json`;
+2. the version of Claude Code, from `claude --version`;
+3. from `constitution.yaml`: for each `const-` namespace, which dials are set;
+4. any `const-` plugin that the project's settings switch off.
+
+Write a dial's name. Write its value only when the value is one of the kit's own words, such as `warning` or `error`. Never write a path, a pattern or a name of the project.
+
+## Step 2. Counts
+
+Run `feedback counts --since <start of the period> --transcripts <the folder>`. Leave `--transcripts` out if you may not read them. For each rule it counts how often the rule was applied, bypassed or missed. It withholds every line that could hold project text and says how many it withheld.
+
+Write its output, as it is, as the section `counts`.
+
+## Step 3. The gates today
+
+Run `feedback gates`. For each check of each `const-` plugin it prints the exit code and how many lines of each kind the check printed. It never prints a finding. Exit code 0 is green, 2 is findings, 1 means the check could not run.
+
+Write its output, as it is, as the section `gates`.
+
+## Step 4. Tasks against outcomes
+
+Run `feedback tasks --since <start of the period>`. It lists the newest finished units of work with a T-number each. The list is for your eyes: no subject and no commit id from it may go into the file.
+
+For each task, work out three things. Use `git show --stat`, and the transcripts if you may read them.
+
+1. What was asked, in general words.
+2. The outcome: done as asked, done after rework, abandoned, or unclear.
+3. What the kit did in it. Look for these six things:
+   - a gate that turned red and led to the right fix;
+   - a gate that was bypassed or switched off;
+   - a gate message that a person had to explain;
+   - a rule that was missed with no one noticing;
+   - turns or time that went into the kit and not into the task;
+   - a real problem that the kit caught.
+
+Show the developer the list with your reading of each task, and ask them to correct it. Their correction wins over your reading. Then write the section `tasks`, one line per task.
+
+## Step 5. Questions
+
+First ask about what you found, strongest finding first, eight questions at most. Examples: why a rule was bypassed; what was unclear in a gate's message; why a module was switched off; why a dial was loosened.
+
+Then ask these six, one at a time:
+
+1. Which rule of the kit helped you most?
+2. Which one cost you the most time?
+3. Did a gate ever block something that was correct?
+4. Did you expect the kit to catch something that it did not catch?
+5. What would you remove from the kit?
+6. Was anything hard when you installed or updated it?
+
+Then write three sections:
+
+- **`friction`.** One entry per case, most costly first. Each entry names the module and the rule key or message key. It says what happened, in the kit's words, and how often. It gives the developer's words in general form, what they expected, and what they did instead.
+- **`worked`.** Cases where the kit caught a real problem or saved time.
+- **`answers`.** The six closing questions with the answers, in general words.
+
+## Step 6. What was not read
+
+Write the section `not-read`: every step that was skipped or that failed, with the reason. Write "nothing" if there is none.
+
+## Step 7. Check for leaks, then hand over
+
+Run `feedback check --file <the file>`. It searches the file for this project's own words and for anything shaped like a path, an address or a link. For each hit, rewrite the section in general words and run the check again, until it is green.
+
+The check knows names. It cannot know a secret that is told in other words. So read the whole file once more as a stranger would, and fix what you find.
+
+Close by telling the developer three things, in your own words:
+
+1. The file is theirs.
+2. They should read every line before they send it.
+3. The kit's issue tracker is public. A private message to the kit's author is the safer way if they are unsure.

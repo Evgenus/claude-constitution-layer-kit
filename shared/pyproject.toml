@@ -21,10 +21,11 @@ license = "Apache-2.0"
 testing = ["pytest>=9.1"]
 
 [tool.setuptools]
-packages = ["constitution_layer_kit", "constitution_layer_kit.testing"]
+packages = ["constitution_layer_kit", "constitution_layer_kit.testing", "constitution_layer_kit.feedback"]
 
 [tool.setuptools.dynamic]
 version = {attr = "constitution_layer_kit.__version__"}
 
 [tool.setuptools.package-data]
 constitution_layer_kit = ["py.typed"]
+"constitution_layer_kit.feedback" = ["*.md"]
