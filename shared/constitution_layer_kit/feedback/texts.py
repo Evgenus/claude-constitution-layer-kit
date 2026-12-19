@@ -280,9 +280,16 @@ def k40_tasks_first_line() -> str:
     )
 
 
-def k41_task(number: int, date: str, commits: int, files: int, subject: str) -> str:
-    """K41. One finished unit of work: its T-number, date, number of commits and files, and subject."""
-    return f"T{number} {escaped(date)}: {commits} commit(s), {files} file(s): {escaped(subject)}"
+def k41_task(number: int, commit: str, date: str, commits: int, files: int, subject: str) -> str:
+    """K41. One finished unit of work: its T-number, the first 12 characters of its commit's id, for the
+    session to look closer with ``git show --stat``, its date, its number of commits and files, and its
+    subject, cut at 80 characters, with a backslash, a line break and every other control character
+    escaped."""
+    kept = "".join(
+        "\\t" if char == "\t" else f"\\x{ord(char):02x}" if ord(char) < 32 or 127 <= ord(char) < 160 else char
+        for char in echoed(subject)
+    )
+    return f"T{number} {escaped(commit[:12])} {escaped(date)}: {commits} commit(s), {files} file(s): {kept}"
 
 
 def k42_no_task(since: str) -> str:
@@ -296,6 +303,64 @@ def k43_no_repository() -> str:
     return (
         "BROKEN: tasks: the current folder is in no git repository — fix: run tasks from the top folder of"
         " the project's clone"
+    )
+
+
+def k44_tasks_usage() -> str:
+    """K44. What ``tasks --help`` prints."""
+    return (
+        f"usage: {ENTRY} tasks [--since <YYYY-MM-DD>] [--limit <n>] [--help]\n"
+        "  lists the newest finished tasks of the main branch from git, newest first, and changes nothing:"
+        " a merge with the commits it brought in, or a single commit\n"
+        "  --since  only the tasks committed on that day or later; the whole history when not given\n"
+        "  --limit  at most that many tasks, a whole number from 1 to 100; 10 when not given"
+    )
+
+
+def k45_tasks_refused(argument: str) -> str:
+    """K45. ``tasks`` could not run: an argument it does not take."""
+    return (
+        f"BROKEN: tasks takes no argument '{echoed(argument)}', since it reads only a period and a limit"
+        f" — fix: run {ENTRY} tasks with --since <YYYY-MM-DD>, --limit <n>, both or neither, or {ENTRY}"
+        " tasks --help"
+    )
+
+
+def k46_bad_since(value: str) -> str:
+    """K46. ``tasks`` could not run: a ``--since`` that is no calendar date; ``value`` empty for none
+    given."""
+    given = f"'{echoed(value)}'" if value else "no value"
+    return (
+        f"BROKEN: tasks: --since takes a calendar date as YYYY-MM-DD, not {given}, since the period starts"
+        f" on that day — fix: run {ENTRY} tasks --since with a day that exists, such as 2026-01-31, or"
+        " leave --since out for the whole history"
+    )
+
+
+def k47_bad_limit(value: str) -> str:
+    """K47. ``tasks`` could not run: a ``--limit`` that is no whole number from 1 to 100; ``value`` empty
+    for none given."""
+    given = f"'{echoed(value)}'" if value else "no value"
+    return (
+        f"BROKEN: tasks: --limit takes a whole number from 1 to 100, not {given}, since a longer list is more"
+        f" than a session reads closely — fix: run {ENTRY} tasks --limit with a number such as 20, or leave"
+        " --limit out for 10"
+    )
+
+
+def k48_git_failed(detail: str) -> str:
+    """K48. ``tasks`` could not run: a git call that reads the history answered with an error."""
+    return (
+        f"BROKEN: tasks: git could not read the main branch's history: {escaped(detail)} — fix: run git log"
+        " --first-parent in the project's clone, repair what it reports, then run tasks again"
+    )
+
+
+def k49_no_git() -> str:
+    """K49. ``tasks`` could not run: there is no git on PATH."""
+    return (
+        "BROKEN: tasks needs git on PATH, since it reads the history from git alone — fix: install git"
+        " (https://git-scm.com/downloads), then run tasks again"
     )
 
 

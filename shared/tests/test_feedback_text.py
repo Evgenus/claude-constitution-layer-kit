@@ -49,6 +49,8 @@ SAMPLES: dict[str, object] = {
     "commits": 3,
     "files": 8,
     "subject": "A sample subject",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "value": "2026-13-01",
     "since": "2026-11-19",
     "file": "kit-feedback-2026-12-19.md",
     "path": "kit-feedback-2026-12-19.md",
