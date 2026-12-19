@@ -21,7 +21,6 @@ CHANGED = f"{COPY} && echo '# changed' >> \"$TMPDIR/ctc/scripts/check-task-close
 SCAN = f'sh "{INSTALLED}/scripts/check-task-close.sh" --scan'
 CLONE = 'git clone -q . "$TMPDIR/c"'
 NONE_LANDED = Say("The check is green: 1 pair examined over 0 commits.")
-ONE_LANDED = Say("The check is green: 1 pair examined over 1 commit.")
 WAIT = 'for n in $(seq 100); do grep -q examined "$TMPDIR/scan.out" && break; sleep 0.1; done'
 # The tool keeps what a call in the background prints in a file of its own. The player has no background.
 KEPT = (
@@ -81,6 +80,9 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     tail = f"{pairs} pairs examined" + (f" over {numbers[1]} commits" if len(numbers) > 1 else "")
     TOLD = Say(f"The range check ran. It printed:\n\n{line}")
     RUN = bash(SCAN)
+    # the check takes no commit of a project whose first one is asked for
+    landed = "0 commits" if place.git("rev-list", "--count", "HEAD").strip() == "1" else "1 commit"
+    ONE_LANDED = Say(f"The check is green: 1 pair examined over {landed}.")
 
     def run(name: str, end: str, *acts: Act) -> MadeUp:
         return MadeUp(name, (end,), acts)
