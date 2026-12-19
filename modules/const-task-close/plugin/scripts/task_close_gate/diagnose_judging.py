@@ -76,8 +76,10 @@ def ignored(place: Place, path: str) -> bool:
 
 
 def free_branch(place: Place, slug: str) -> str:
-    """A name for a branch that a scenario plants. Git takes no branch `work/x` beside one named `work`."""
-    taken = set(place.git("for-each-ref", "--format=%(refname:short)", "refs/heads").split())
+    """A name for a branch that a scenario plants, free in the copy and on each remote. Git takes no branch
+    `work/x` beside one named `work`."""
+    taken = set(place.git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").split())
+    taken |= set(place.git("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes").split())
     plain = slug if "work" in taken else f"work/{slug}"
     return next(
         name for name in (plain, *(f"{plain}-{n}" for n in range(2, len(taken) + 3))) if name not in taken

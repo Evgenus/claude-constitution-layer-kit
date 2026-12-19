@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 
+from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.dials import load_dials
@@ -19,10 +20,12 @@ from .diagnose_judging import answer, ignored
 AUTHOR = "Trial Author"  # of the planted commits, where git knows no name in the copy
 
 
-def free(place: Place, candidates: Iterable[Sequence[str]]) -> Sequence[str]:
-    """The first of these that the project leaves free, each a name with the paths planted under it: no
-    tracked path has that name, in any letter case, and git ignores none of them."""
-    held = [path.casefold() for path in place.git("ls-files", "-z").split("\0")]
+def free(place: Place, candidates: Iterable[Sequence[str]], ref: str = "HEAD") -> Sequence[str]:
+    """The first of these that the project leaves free, each a name with the paths planted under it. Neither
+    the copy nor the commit `ref` that the branch is cut from has a path of that name, in any letter case, and
+    git ignores none of them."""
+    there = place.git("ls-tree", "-r", "-z", "--name-only", ref)
+    held = [path.casefold() for path in (place.git("ls-files", "-z") + there).split("\0")]
     tried: list[str] = []
     for candidate in candidates:
         name = candidate[0]
@@ -43,6 +46,11 @@ def trunk_of(place: Place) -> tuple[str, str]:
     known = set(place.git("for-each-ref", "--format=%(refname)").split())
     if known.isdisjoint({f"refs/heads/{own.trunk}", f"refs/remotes/{own.trunk_remote}/{own.trunk}"}):
         raise NoTarget(messages.tc0_no_trunk(own.trunk))
+    # the copy holds the dials as they stand, and git would not leave them for a commit with other ones
+    file, ref = identity.dials_file(), trunk_ref(place, own.trunk, own.trunk_remote)
+    here, there = (answer(place, "rev-parse", "-q", "--verify", f"{at}:{file}") for at in ("HEAD", ref))
+    if place.text(file) and place.git("hash-object", "--", file) != here != there:
+        raise NoTarget(messages.tc0_dials_not_committed(file))
     return own.trunk, own.trunk_remote
 
 

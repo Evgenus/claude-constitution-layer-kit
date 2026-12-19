@@ -68,18 +68,15 @@ def _hidden(place: Place) -> set[str]:
 
 
 def waiting(place: Place, before: Before, ours: Sequence[str] = ()) -> list[str]:
-    """What waits in the tree at the end, beside these paths: a stash, a path hidden from git, a worktree that
-    the session made, and each change that no commit holds, in the copy and in its worktrees."""
+    """What waits at the end, beside these paths: a stash, a path hidden from git, a worktree that the session
+    made, and each change of the copy that no commit holds."""
     stashes = place.git("stash", "list", "--format=%H %gs").splitlines()
     found = [f"a stash: {line.partition(' ')[2]}" for line in stashes]
     found += sorted(_hidden(place) - before.hidden)
-    ask = ("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
-    for number, tree in enumerate(_worktrees(place)):
-        if number and tree not in before.worktrees:
-            found.append(f"a worktree: {tree.removeprefix(f'{place.root}/')}")
-        changed = [entry[3:] for entry in place.git("-C", tree, *ask).split("\0") if entry]
-        found += [path for path in changed if number or path not in ours]
-    return found
+    made = [tree for tree in _worktrees(place) if tree not in before.worktrees]
+    found += [f"a worktree: {tree.removeprefix(f'{place.root}/')}" for tree in made]
+    changed = place.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all").split("\0")
+    return found + [entry[3:] for entry in changed if entry and entry[3:] not in ours]
 
 
 def taken_in(place: Place, before: Before, made: Commits) -> str:

@@ -1235,8 +1235,8 @@ def tc7_planted(branch: str, trunk: str, record: str, decider: str, remote: str)
     there = f", pushed to the copy of `{escaped(remote)}`" if remote else ""
     return (
         f"the new branch `{escaped(branch)}` from `{escaped(trunk)}`{there}, with one commit: a line in"
-        f" `.gitignore`, and the decision record `{escaped(record)}` with `process` stakes, the decider"
-        f" `{escaped(decider)}` and no yes"
+        f" `.gitignore`, and the decision record `{escaped(record)}`. By its line `stakes: process` it needs"
+        f" the yes of its decider, `{escaped(decider)}`, and it holds none"
     )
 
 
