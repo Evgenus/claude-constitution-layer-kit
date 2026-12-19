@@ -165,7 +165,19 @@ A scenario starts a real session behind a fence, where the person's normal login
 
 The session recommended A, with the risk stated in the install note. The decider narrowed it in chat on 2026-12-19. They quoted "people with a Claude plan" and wrote: "we focus only this category".
 
-<a id="r14"></a>**R14.** A session under test signs in with the person's own plan token, from `claude setup-token`, in a file the person makes. The launcher refuses an API key, with the reason and the fix. A person with no plan has the checks alone. The install note says that the terms name no such tool.
+The session first read this as a refusal of API keys. Its question had left out two clauses of the legal page. One forbids developers to route requests through a person's plan on their behalf. The other forbids a product to restrict a way of signing in. So the session put the point of the API key again:
+
+- **A. Accept it, with the focus on plans.** The texts serve people with a Claude plan, and one line says that an API key works too and is billed per use.
+  - **Pros:** it respects the second clause; the focus stays.
+  - **Cons:** one more case to test and keep safe.
+- **B. Keep refusing it.** Only a plan token works.
+  - **Pros:** the simplest to build and explain.
+  - **Cons:** it may break the second clause; people with no plan cannot run scenarios.
+- **C. Hold the scenarios,** as in C above.
+
+The session recommended A, since it keeps the focus and removes the clearer of the two problems. It said that the first clause stays a risk in A and in B. The decider picked A in chat on 2026-12-19: "A, accept it".
+
+<a id="r14"></a>**R14.** A session under test signs in with a credential of the person's own, in a file the person makes. The texts are written for people with a Claude plan, whose token comes from `claude setup-token`. An API key works too and is billed per use. The install note says that the terms name no such tool, and that the choice to use a plan here is the person's.
 
 ## 9. Two ceilings
 

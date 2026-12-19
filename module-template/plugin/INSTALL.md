@@ -89,9 +89,10 @@ section holds one sentence that says so, and nothing else.
    scenarios start short sessions in a copy of the project, on your own Claude plan, and only after
    you say yes to their price. They need macOS and a file you make: one line,
    `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone (`chmod 600`).
-   An API key is refused, and with no plan you have the checks alone. Anthropic's terms name no tool of this kind, so decide for yourself
-   whether to use your plan here. It blocks nothing and is never red. Delete this step for a module
-   with no diagnosis.
+   An API key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed. Anthropic's terms
+   name no tool of this kind, and they bar developers from using a person's plan on their behalf. Here
+   you start it yourself, with your own token. Decide for yourself whether to use your plan so. It
+   blocks nothing and is never red. Delete this step for a module with no diagnosis.
 8. Optional, the fixtures: the install holds no tests. Run them from a clone of the kit at the
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`),
    `python3 -m pytest <kit clone>/modules/const-<aspect-name>/tests -p no:cacheprovider`.
