@@ -1,0 +1,331 @@
+"""The tool ``counts``: it prints a plugin's report line only where the whole line has a known form, and
+withholds every other line, counted by kind. Run from the kit's top folder with the source first on the
+path, never the installed package: ``PYTHONPATH=shared python3 -m pytest shared/tests -W error``.
+
+Every expected line is typed by hand: an expectation built by a text's own function hides its defect."""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+from constitution_layer_kit.feedback import counts
+from constitution_layer_kit.feedback.__main__ import main
+from constitution_layer_kit.testing.harness import fake_program
+
+SHARED = Path(__file__).resolve().parent.parent  # the folder that holds the package's source
+ENTRY = "python3 -m constitution_layer_kit.feedback"
+REAL_RUN = subprocess.run
+
+# The lines of known form a fake report prints, each printed back unchanged.
+GOOD = (
+    "EFFECT: const-sample: 4 rule(s) over 3 session(s) since 2026-12-01, 0 transcript line(s) unread",
+    "EFFECT: const-sample_2.x: 1 rule(s) over 0 session(s), 12 transcript line(s) unread",
+    "  S1 (pattern): 4 moment(s): 2 applied, 1 bypassed, 1 missed — B1 1, B4 1",
+    "  S1.a (pattern): 0 moment(s): 0 applied, 0 bypassed, 0 missed",
+    "  S2 (reader): 5 moment(s), not judged — run again with --reader to judge them",
+    "  S3 (reader): 2 moment(s) without a verdict — the reader gave no outcome: its answer named none, or"
+    " claude failed or ran out of time",
+    "BROKEN: the report could not run — no rule counted",
+)
+# Lines that carry a marker of project text, each to be withheld: the kinds a report prints, and lines
+# that imitate a kept form with the marker where a name, a key, the window or the tail stands.
+BAD_DISAGREE = (
+    "DISAGREE: const-sample: the log names '/Users/ZQ01/work/plan.md' in session s1 at 2026-12-01T10:00:00Z,"
+    " and no run of the module's hooks in that session's transcript examined it — the transcript's count"
+    " stands"
+)
+BAD_BROKEN = "BROKEN: const-sample: --transcripts '/home/ZQ02/sessions' is no folder — fix: name the folder"
+BAD_NOTE = "note: const-sample: S9: the history of ZQ03-dials.yaml could not be read in full (exit 128)"
+BAD_OTHER = (
+    "the project ZQ04 is about payments",
+    "EFFECT: acme/ZQ05: 1 rule(s) over 1 session(s), 0 transcript line(s) unread",
+    "EFFECT: acme ZQ06: 1 rule(s) over 1 session(s), 0 transcript line(s) unread",
+    "EFFECT: 'ZQ07': 1 rule(s) over 1 session(s), 0 transcript line(s) unread",
+    "  ZQ08\tS1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed",
+    "  ZQ09é (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed",
+    "  S1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed ZQ10",
+    "EFFECT: const-sample: 1 rule(s) over 1 session(s) since ZQ11, 0 transcript line(s) unread",
+    "  S1 (pattern): 1 moment(s): 0 applied, 1 bypassed, 0 missed — B1 1 ZQ12",
+    "  docs/ZQ13.md (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed",
+    "  S1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed\rZQ14",
+    "  S1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed — ZQ15 1",
+    "BROKEN: the report could not run — no rule counted ZQ16",
+)
+NOT_UTF8 = b"\xff\xfe ZQ17 bytes no UTF-8 decoder takes\n"
+ON_STDERR = "ZQ18 a line on standard error"
+MARKERS = [f"ZQ{n:02d}" for n in range(1, 19)]
+HEADLINE_2_OF_3 = "COUNTS: 2 enabled plugin(s) ship an effect report, of 3 enabled for this project"
+WHY = ", since a line of no known form could hold project text"
+
+
+def fake_claude(folder: Path, body: str) -> dict[str, str]:
+    """The environment that puts a fake `claude` first on PATH, as the shared items' own does: CI has none."""
+    where = folder / "fake-bin"
+    where.mkdir()
+    fake_program(where / "claude", body)
+    return {"PATH": where.as_posix() + os.pathsep + os.environ.get("PATH", "")}
+
+
+def _repository(tmp_path: Path) -> Path:
+    top = tmp_path / "project"
+    top.mkdir()
+    REAL_RUN(["git", "init", "-q", str(top)], check=True)
+    return top.resolve()
+
+
+def _plugin(folder: Path, name: str) -> Path:
+    root = folder / name
+    root.mkdir(parents=True)
+    return root
+
+
+def _report(root: Path, lines: bytes, code: int, log: Path) -> None:
+    """A fake effect report: it logs its arguments, prints `lines` on stdout, a line on stderr, and exits."""
+    scripts = root / "scripts"
+    scripts.mkdir()
+    (root / "said").write_bytes(lines)
+    (scripts / "effect-report.sh").write_text(
+        f'printf "%s\\n" "$*" >> {shlex.quote(str(log))}\n'
+        f"cat {shlex.quote(str(root / 'said'))}\n"
+        f"printf '%s\\n' {shlex.quote(ON_STDERR)} >&2\n"
+        f"exit {code}\n",
+        encoding="utf-8",
+    )
+
+
+def _list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, top: Path, roots: Sequence[tuple[str, Path]]
+) -> None:
+    """A fake `claude` that lists the plugins `roots` as enabled for the project at `top`, and one plugin
+    enabled for another project, which no tool may start."""
+    listed = [{"id": i, "enabled": True, "installPath": str(r), "projectPath": str(top)} for i, r in roots]
+    listed.append({"id": "const-off@m", "enabled": False, "installPath": str(tmp_path), "scope": "user"})
+    listed.append(
+        {"id": "const-else@m", "enabled": True, "installPath": str(tmp_path), "projectPath": str(tmp_path)}
+    )
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(top)
+
+
+def _sample(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    """Three enabled plugins: one whose report prints every good and bad line and exits 3, one whose report
+    prints one good line, and one with no report. Returns the project and the log of the reports'
+    arguments."""
+    top, log = _repository(tmp_path), tmp_path / "arguments.log"
+    sample, quiet, plain = (_plugin(tmp_path / "plugins", n) for n in ("sample", "quiet", "plain"))
+    said = [*GOOD[:3], BAD_DISAGREE, BAD_BROKEN, *GOOD[3:], BAD_NOTE, *BAD_OTHER]
+    _report(sample, ("\n".join(said) + "\n").encode("utf-8") + NOT_UTF8, 3, log)
+    _report(quiet, (GOOD[1] + "\n").encode("utf-8"), 0, log)
+    _list(
+        tmp_path,
+        monkeypatch,
+        top,
+        [("const-sample@m", sample), ("const-quiet@m", quiet), ("const-plain@m", plain)],
+    )
+    return top, log
+
+
+def test_counts_prints_only_lines_of_known_form_and_no_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, log = _sample(tmp_path, monkeypatch)
+    folder = tmp_path / "transcripts"
+    folder.mkdir()
+    assert main(["counts", "--since", "2026-12-01", f"--transcripts={folder}"]) == 0
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    assert printed.out.splitlines() == [
+        HEADLINE_2_OF_3,
+        GOOD[1],
+        f"withheld: const-quiet: 1 line(s) of the kind other{WHY}",
+        *GOOD,
+        "  S1 (pattern): 1 moment(s): 1 applied, 0 bypassed, 0 missed",  # the part before the carriage return
+        f"withheld: const-sample: 1 line(s) of the kind DISAGREE{WHY}",
+        f"withheld: const-sample: 2 line(s) of the kind BROKEN{WHY}",
+        f"withheld: const-sample: 1 line(s) of the kind note{WHY}",
+        f"withheld: const-sample: 14 line(s) of the kind other{WHY}",
+        "note: the effect report of const-sample exited 3; the lines that say why are among those withheld",
+    ]
+    for marker in MARKERS:
+        assert marker not in printed.out, marker
+    assert log.read_text(encoding="utf-8").splitlines() == [f"--since 2026-12-01 --transcripts {folder}"] * 2
+
+
+def test_the_known_forms_are_matched_whole_never_by_their_start() -> None:
+    for line in GOOD:
+        assert counts.kept(line), line
+    for line in (
+        BAD_DISAGREE,
+        BAD_BROKEN,
+        BAD_NOTE,
+        *BAD_OTHER,
+        GOOD[0] + " ",
+        " " + GOOD[0],
+        GOOD[2] + "\n",
+    ):
+        assert not counts.kept(line), line
+
+
+def test_a_report_without_flags_is_started_without_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, log = _sample(tmp_path, monkeypatch)
+    assert main(["counts"]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == HEADLINE_2_OF_3
+    assert log.read_text(encoding="utf-8").splitlines() == ["", ""]
+
+
+def test_a_report_that_runs_out_of_time_is_said_and_its_lines_withheld(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _sample(tmp_path, monkeypatch)
+
+    def run(argv: Sequence[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        if argv[0] == "sh":
+            raise subprocess.TimeoutExpired(argv, 3600.0, output=f"{GOOD[0]}\nZQ19 then cut\n".encode())
+        return REAL_RUN(argv, **kwargs)  # type: ignore[call-overload, no-any-return]
+
+    monkeypatch.setattr(subprocess, "run", run)  # the one the runner of the tools starts every script by
+    assert main(["counts"]) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines() == [
+        HEADLINE_2_OF_3,
+        GOOD[0],
+        f"withheld: const-quiet: 1 line(s) of the kind other{WHY}",
+        "note: the effect report of const-quiet gave no answer within 3600 seconds; it was stopped, and the"
+        " lines it printed before are counted above",
+        GOOD[0],
+        f"withheld: const-sample: 1 line(s) of the kind other{WHY}",
+        "note: the effect report of const-sample gave no answer within 3600 seconds; it was stopped, and the"
+        " lines it printed before are counted above",
+    ]
+    assert "ZQ19" not in out
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder its mode forbids")
+def test_a_report_nobody_can_reach_is_said_never_passed_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top, log = _repository(tmp_path), tmp_path / "arguments.log"
+    shut = _plugin(tmp_path / "plugins", "shut")
+    _report(shut, b"", 0, log)
+    _list(tmp_path, monkeypatch, top, [("const-shut@m", shut)])
+    (shut / "scripts").chmod(0)
+    try:
+        assert main(["counts"]) == 0
+    finally:
+        (shut / "scripts").chmod(0o755)
+    assert capsys.readouterr().out.splitlines() == [
+        "COUNTS: 0 enabled plugin(s) ship an effect report, of 1 enabled for this project",
+        "note: the effect report of const-shut cannot be reached (Permission denied); it was not run",
+    ]
+    assert not log.exists()
+
+
+def test_a_plugin_list_that_cannot_be_read_is_a_could_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    top = _repository(tmp_path)
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, "exit 1\n")["PATH"])
+    monkeypatch.chdir(top)
+    assert main(["counts"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err == (
+        "BROKEN: counts: the plugin list could not be read: exit 1, no JSON list — fix: install Claude Code"
+        " with claude on PATH, then run claude plugin list --json in this project and read why it fails\n"
+        "BROKEN: the feedback tool counts could not run — nothing was done; the line above says why\n"
+    )
+
+
+REFUSED = (
+    "cannot use the argument '{0}': it is no flag of counts, a flag without its value, or a flag given twice"
+    f" — fix: run {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>], or {ENTRY} counts --help"
+)
+
+
+@pytest.mark.parametrize(
+    ("argv", "first"),
+    [
+        (["--reader"], "BROKEN: counts " + REFUSED.format("--reader")),
+        (["--since"], "BROKEN: counts " + REFUSED.format("--since")),
+        (["--since", "--transcripts", "x"], "BROKEN: counts " + REFUSED.format("--since")),
+        (["--since=2026-12-01", "--since", "2026-12-02"], "BROKEN: counts " + REFUSED.format("--since")),
+        (["extra"], "BROKEN: counts " + REFUSED.format("extra")),
+        (
+            ["--since", "2026-13-45"],
+            "BROKEN: counts: --since '2026-13-45' is no date — fix: write the date as YYYY-MM-DD, a day the"
+            " calendar has, such as 2026-12-01",
+        ),
+        (
+            ["--since=1.12.2026"],
+            "BROKEN: counts: --since '1.12.2026' is no date — fix: write the date as YYYY-MM-DD, a day the"
+            " calendar has, such as 2026-12-01",
+        ),
+        (
+            ["--transcripts", "no-such-folder"],
+            "BROKEN: counts: the value of --transcripts is no folder — fix: name the folder that holds this"
+            " project's session transcripts, the *.jsonl files",
+        ),
+    ],
+)
+def test_an_argument_counts_cannot_use_is_a_could_not_run_never_exit_2(
+    argv: list[str],
+    first: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert main(["counts", *argv]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err.splitlines() == [
+        first,
+        "BROKEN: the feedback tool counts could not run — nothing was done; the line above says why",
+    ]
+
+
+@pytest.mark.parametrize("argv", [["--help"], ["-h"], ["--since", "2026-12-01", "--help"]])
+def test_counts_help(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["counts", *argv]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"usage: {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>] [--help]",
+        "  starts the effect report of every enabled plugin that ships one, and prints only its lines of a"
+        " known form, which hold a module's name, rule keys and numbers alone",
+        "  --since        count only what stands on that day or later",
+        "  --transcripts  a folder of session transcripts, for the sessions whose transcript no log names",
+    ]
+
+
+def test_counts_runs_through_the_entry_as_a_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    top, _ = _sample(tmp_path, monkeypatch)
+    env = {**os.environ, "PYTHONPATH": str(SHARED)}
+    done = REAL_RUN(
+        [sys.executable, "-m", "constitution_layer_kit.feedback", "counts"],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=top,
+        timeout=120,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[:4] == [
+        HEADLINE_2_OF_3,
+        GOOD[1],
+        f"withheld: const-quiet: 1 line(s) of the kind other{WHY}",
+        GOOD[0],
+    ]
+    for marker in MARKERS:
+        assert marker not in done.stdout + done.stderr, marker

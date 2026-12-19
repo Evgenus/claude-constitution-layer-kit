@@ -56,6 +56,8 @@ SAMPLES: dict[str, object] = {
     "word": "sample",
     "hits": 2,
     "section": "notes",
+    "fix": "install Claude Code with claude on PATH",
+    "reason": "Permission denied",
 }
 
 

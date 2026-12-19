@@ -155,11 +155,61 @@ def k22_report_failed(plugin: str, code: int) -> str:
     )
 
 
-def k23_no_list(detail: str) -> str:
-    """K23. ``counts`` could not run: the plugin list cannot be read."""
+def k23_no_list(detail: str, fix: str) -> str:
+    """K23. ``counts`` could not run: the enabled plugins cannot be read, since the plugin list cannot be
+    read or the system withholds the project's folder; `detail` and `fix` are the shared text's own."""
+    return f"BROKEN: counts: {escaped(detail)} — fix: {fix}"
+
+
+def k24_counts_usage() -> str:
+    """K24. What ``counts --help`` prints."""
     return (
-        f"BROKEN: counts: the plugin list could not be read: {echoed(detail)} — fix: install Claude Code with"
-        " claude on PATH, then run claude plugin list --json in this project and read why it fails"
+        f"usage: {ENTRY} counts [--since <YYYY-MM-DD>] [--transcripts <dir>] [--help]\n"
+        "  starts the effect report of every enabled plugin that ships one, and prints only its lines of a"
+        " known form, which hold a module's name, rule keys and numbers alone\n"
+        "  --since        count only what stands on that day or later\n"
+        "  --transcripts  a folder of session transcripts, for the sessions whose transcript no log names"
+    )
+
+
+def k25_counts_refused(argument: str) -> str:
+    """K25. An argument ``counts`` cannot use: no flag of it, a flag without its value, or a flag twice."""
+    return (
+        f"BROKEN: counts cannot use the argument '{echoed(argument)}': it is no flag of counts, a flag"
+        f" without its value, or a flag given twice — fix: run {ENTRY} counts [--since <YYYY-MM-DD>]"
+        f" [--transcripts <dir>], or {ENTRY} counts --help"
+    )
+
+
+def k26_no_date(since: str) -> str:
+    """K26. A ``--since`` that is no calendar date: not of the form, or a day the calendar does not have."""
+    return (
+        f"BROKEN: counts: --since '{echoed(since)}' is no date — fix: write the date as YYYY-MM-DD, a day the"
+        " calendar has, such as 2026-12-01"
+    )
+
+
+def k27_no_folder() -> str:
+    """K27. A ``--transcripts`` that names no folder; the value is not echoed, since it is a path."""
+    return (
+        "BROKEN: counts: the value of --transcripts is no folder — fix: name the folder that holds this"
+        " project's session transcripts, the *.jsonl files"
+    )
+
+
+def k28_report_timed_out(plugin: str, seconds: int) -> str:
+    """K28. A plugin's effect report that ran out of time."""
+    return (
+        f"note: the effect report of {plugin_name(plugin)} gave no answer within {seconds} seconds; it was"
+        " stopped, and the lines it printed before are counted above"
+    )
+
+
+def k29_unreachable(plugin: str, reason: str) -> str:
+    """K29. A plugin whose effect report the system will not let be reached; its path is not printed."""
+    return (
+        f"note: the effect report of {plugin_name(plugin)} cannot be reached ({echoed(reason)}); it was not"
+        " run"
     )
 
 
@@ -186,6 +236,36 @@ def k32_timed_out(plugin: str, script: str, seconds: int) -> str:
     return (
         f"{plugin_name(plugin)} {escaped(script)}: no answer within {seconds} seconds; it was stopped, and"
         " counts as exit 1"
+    )
+
+
+def k33_gates_usage() -> str:
+    """K33. What ``gates --help`` prints."""
+    return (
+        f"usage: {ENTRY} gates [--help]\n"
+        "  starts every check-*.sh of each enabled plugin with --scan in the repository's top folder, and"
+        " prints per check its exit code and the count of its lines by their first word, never a line"
+    )
+
+
+def k34_gates_refused(argument: str) -> str:
+    """K34. An argument the tool ``gates`` does not take."""
+    return (
+        f"BROKEN: gates takes no argument '{echoed(argument)}' — fix: run {ENTRY} gates with no argument,"
+        f" or {ENTRY} gates --help"
+    )
+
+
+def k35_no_list(detail: str, fix: str) -> str:
+    """K35. ``gates`` could not run: the enabled plugins cannot be read, as K23 says for ``counts``."""
+    return f"BROKEN: gates: {escaped(detail)} — fix: {fix}"
+
+
+def k36_unreadable(plugin: str, reason: str) -> str:
+    """K36. A plugin whose scripts folder the system will not let be read; its path is not printed."""
+    return (
+        f"note: the scripts folder of {plugin_name(plugin)} cannot be read ({echoed(reason)}); its checks"
+        " were not run"
     )
 
 
