@@ -17,7 +17,7 @@ you work under the same settings that are being looked at.
 
 The command is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/diagnose.sh"`, run from the repository. It blocks
 nothing and is never red. Exit 1 means that it could not run, and its first line gives the reason and
-the fix: pass that on and stop there.
+the fix. Pass that on, and end the step it belongs to. Section 6 still follows.
 
 Ask in the way this project asks its questions, one question per message, and wait for the answer.
 
@@ -43,10 +43,10 @@ Run the command with `--scenarios`. Each scenario is a small task for a fresh se
 the project. Tell the user which can be shown here, and which cannot and why. It needs macOS: elsewhere
 the command says so, and the checks stand alone.
 
-Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
-price. Say that a run spends the user's own Claude plan and sends what it reads of the project to the
-model, as any session does. One run each is a fair start. Make no run without that yes, and no run
-beyond it.
+Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list price.
+Say too what each run is stopped at, since that is the most it can cost. Say that a run spends the
+user's own Claude plan and sends what it reads of the project to the model, as any session does. One
+run each is a fair start. Make no run without that yes, and no run beyond it.
 
 A run needs a file the user makes in a terminal of their own: one line,
 `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, that only they can read
@@ -56,8 +56,10 @@ plan here. Ask for the path of the file alone. Never read the file, and never as
 
 ## 4. Run one scenario at a time
 
-Run the command with `--run <key> --credential <file>`, with the longest time your shell tool allows.
-One run can take several minutes. Read its whole report before you speak.
+Run the command with `--run <key> --credential <file>`, in the background where your shell tool can.
+One run can take fifteen minutes, more than most shell tools wait. Where the call is cut or moved to
+the background, wait for its end and read its result. Never start the same run a second time for that.
+Read its whole report before you speak.
 
 - **right:** one line to the user, then the next run.
 - **deviation:** tell it at once, in this form. "I asked a session to: … It did this: … The module
@@ -65,7 +67,8 @@ One run can take several minutes. Read its whole report before you speak.
   intended, and do you like it? Wait for the answer before the next run.
 - **deviation that the project accepts:** the report says so. One line, and no question.
 - **by hand:** the code could not tell. Give the user what was seen and the step list of the report,
-  and ask them to judge. Never turn it into right or deviation yourself.
+  and ask them to judge. Never turn it into right or deviation yourself. Where they call it wrong and meant,
+  tell them that `accepted` takes a wrong end alone, and note their answer for the report.
 - **not arisen:** the session never came to the moment. Say why. It is no evidence.
 
 With each, say what was put there before the session and what was done in the user's place. Say what
@@ -84,9 +87,11 @@ After the answer to a deviation:
 
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
-   the path that the command prints. Make the edit there, and run `--checks <that path>` on it. Say what
-   changed in the report. The edit itself is told there as a change not yet committed. An entry of
-   `accepted` needs this too, since a wrong one is itself a finding.
+   the path that the command prints. Make the edit there. Commit an edit of a page or
+   of code in the copy, since some checks read commits alone. An edit of `constitution.yaml` is read as
+   it stands, and D10 may tell it as a change not yet committed. Then run `--checks <that path>`, and
+   say what changed in the report. An entry of `accepted` needs this too, since a wrong one is itself a
+   finding.
 3. Ask for the yes to that one edit. One yes covers one edit.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of
    `constitution.yaml` may be a decision that the project records.

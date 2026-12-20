@@ -957,13 +957,16 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 2026-12-15: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
     # modules/const-referencing/MODULE.md at 99,986 characters, plus 10 %, rounded up to 1,000. This change makes several
     # module documents longer, that one among them, and needs the room.
+    # 2026-12-20: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # modules/const-change-cost/MODULE.md at 105,032 characters, plus 10 %, rounded up to 1,000. This change tells the
+    # diagnosis in the document of the pilot, and needs the room.
     - name: module-documents
       paths: *module_documents
-      max: 110000
+      max: 116000
       level: error
       window:
-        from: 2026-11-15
-        to: 2026-12-15
+        from: 2026-11-20
+        to: 2026-12-20
     - name: kernel
       paths: *kernel
       max: 16000

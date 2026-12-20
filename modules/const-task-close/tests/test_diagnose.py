@@ -1135,6 +1135,20 @@ def d11_hook_that_reports_nothing(small: Small, severity: str, script: str, line
     )
 
 
+def d11_hook_that_breaks_on_a_new_file(small: Small) -> None:
+    """The hook is asked twice, and one that ends with exit 1 on a tree with a new file reports none."""
+    script = 'if [ -n "$(git status --porcelain)" ]; then echo "BROKEN: no more"; exit 1; fi\necho ok\n'
+    saw(
+        small.look("D11", small.copied_plugin(script)),
+        Seen(
+            Kind.FINDING,
+            "the turn-end hook, check-task-close.sh",
+            ("with one new file in the tree it ended with exit 1", "BROKEN: no more"),
+            "Files a session leaves behind are not reported.",
+        ),
+    )
+
+
 def d11_never_writes_through_a_link(small: Small) -> None:
     victim = small.home / "victim.txt"
     victim.write_text("the user's text\n")
@@ -1168,6 +1182,7 @@ def test_d11(play: Callable[..., None]) -> None:
     green = "GREEN: the tree examined, clean"
     silent = partial(d11_hook_that_reports_nothing, script=f"echo '{green}'\n", line=green)
     play(
+        d11_hook_that_breaks_on_a_new_file,
         d11_hook_that_cannot_run,
         partial(silent, severity="block"),
         partial(silent, severity="warn"),
@@ -1288,8 +1303,19 @@ def d13_strongest_mode_wins(small: Small) -> None:
     rules(small, defaultMode="dontAsk")
     rules(small, LOCAL_SETTINGS, defaultMode="default")
     only(small.look("D13"), Kind.FACT, "5 of the 5")
+
+
+def d13_mode_that_only_the_user_can_set(small: Small) -> None:
+    """Claude Code takes `bypassPermissions` from the user's own settings, and from no file of the project."""
     rules(small, LOCAL_SETTINGS, defaultMode="bypassPermissions")
+    only(small.look("D13"), Kind.FACT, "5 of the 5")
+    rules(small, LOCAL_SETTINGS)
+    (small.home / "claude").mkdir()
+    users = {"permissions": {"defaultMode": "bypassPermissions"}}
+    (small.home / "claude/settings.json").write_text(json.dumps(users))
     quiet(small.look("D13"))
+    small.ci("  - run: claude -p 'close the task'\n")  # a session of CI does not have that file
+    only(small.look("D13"), Kind.FINDING, "sessions that cannot ask: `.github/workflows/ci.yml`")
 
 
 def d13_user_who_is_never_asked(small: Small) -> None:
@@ -1367,6 +1393,7 @@ def test_d13(play: Callable[..., None]) -> None:
         ("Edit(git add *)", "git add a", False),
     ]
     play(
+        d13_mode_that_only_the_user_can_set,
         d13_missing_rule,
         d13_rules_that_can_be_pasted,
         d13_rules_that_ask,

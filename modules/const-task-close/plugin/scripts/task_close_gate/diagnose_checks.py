@@ -408,7 +408,7 @@ def d13(project: Project) -> Iterator[Seen]:
     held = {one.name: one.permissions for one in settings(project)}
     scan = f'Bash(sh "{project.scripts / SCAN}" *)'
     taught = {**TAUGHT, f'sh "{project.scripts / SCAN}" --scan': scan}
-    mode = [rules.mode for rules in held.values() if rules.mode][-1:]
+    mode = [rules.mode for name, rules in held.items() if rules.mode and _takes(name, rules.mode)][-1:]
     here = [messages.d13_mode("dontAsk")] if mode == ["dontAsk"] else []
     here += [messages.d13_denies_unasked()] if held[USERS].denies_unasked else []
     ci = ci_files(project)
@@ -426,6 +426,11 @@ def d13(project: Project) -> Iterator[Seen]:
     cannot_ask = [*([messages.d13_ci(alone)] if alone else []), *here]
     file = SHARED if alone else ""
     yield messages.d13_no_rule(missing, len(taught), cannot_ask, file, scan in missing)
+
+
+def _takes(name: str, mode: str) -> bool:
+    """Whether Claude Code takes this mode from this file: the two widest count in the user's own alone."""
+    return name == USERS or mode not in ("auto", "bypassPermissions")
 
 
 def _that_fit(rules: Sequence[str], taught: dict[str, str]) -> list[str]:
