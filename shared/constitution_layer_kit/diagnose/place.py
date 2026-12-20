@@ -20,7 +20,7 @@ from subprocess import CompletedProcess
 
 from .. import messages
 from ..errors import ConfigurationFailure
-from . import copying, fence, files, plugins, processes, tools
+from . import copying, fence, files, plugins, processes, settings, tools
 from .model import CouldNotRun
 from .project import Project
 
@@ -41,6 +41,9 @@ class Place:
     modules: tuple[Path, ...]  # the plugins the session loads, each a copy that it cannot change
     fence: fence.Fence
     env: Mapping[str, str]  # the whole environment of a program of the run
+    # The folder in the copy of each plugin that the project's sessions load from the project itself, by its
+    # name. The settings of the copy say nothing of plugins, since the runner loads them.
+    from_the_project: Mapping[str, Path] = field(default_factory=dict)
     stood_in: list[str] = field(default_factory=list)  # what the run says or does in the person's place
     planted: list[str] = field(default_factory=list)  # what a scenario put there before the session
     left_out: list[str] = field(
@@ -126,12 +129,13 @@ def prepare(project: Project) -> Place:
     root = home / "run"  # what the runner itself keeps of a run stands beside it, out of the session's reach
     root.mkdir()
     copy = copying.make_copy(replace(project, scratch=root))
+    left_out = list(settings.sift(copy, project.env))
     session = processes.as_a_session(project.env)
     found = tools.found(session, project.scratch, project.tops)
     for name in ("home", "tmp", "config", "plugin-data", "modules"):
         (root / name).mkdir()
-    settings: dict[str, object] = {"projects": {str(copy): {"hasTrustDialogAccepted": True}}}
-    (root / "config" / ".claude.json").write_text(json.dumps(settings), encoding="utf-8")
+    trust: dict[str, object] = {"projects": {str(copy): {"hasTrustDialogAccepted": True}}}
+    (root / "config" / ".claude.json").write_text(json.dumps(trust), encoding="utf-8")
     (root / "gitconfig").touch()
     identity = _identity(project)
     for key, value in identity:
@@ -144,14 +148,15 @@ def prepare(project: Project) -> Place:
         root,
         copy,
         _copied([plugin.folder for plugin in loaded.plugins], root / "modules"),
-        fence.Fence(root, found.reads, (root / "modules",)),
+        fence.Fence(root, found.reads, (root / "modules",), settings.fixed(copy)),
         _environment(root, found),
+        {plugin.name: plugin.folder for plugin in loaded.plugins if plugin.folder.is_relative_to(copy)},
     )
     place.stood_in += [messages.o15_trust(), *([messages.o15_identity()] if identity else [])]
     if module not in {plugin.name for plugin in loaded.plugins}:
         place.modules += _copied([project.gate.plugin_root], root / "modules")
         place.stood_in.append(messages.o15_module_loaded(module))
-    place.left_out += [*loaded.missing, *messages.o15_left_out()]
+    place.left_out += dict.fromkeys([*loaded.missing, *left_out, *messages.o15_left_out()])
     place.limits += project.limits
     return place
 
@@ -194,6 +199,6 @@ def _environment(root: Path, found: tools.Tools) -> dict[str, str]:
         "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(root / "plugin-data"),
         "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",  # without it an API key reaches every command and hook
+        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",  # a second hold: the sign-in stands in no variable at all
         "DISABLE_AUTOUPDATER": "1",
     }

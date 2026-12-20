@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from time import monotonic
 
@@ -19,6 +19,9 @@ LINE = 20_000_000  # a longer line of the stream is cut, and then no event
 # What stands for the person's yes, since nobody is there to ask. A deny rule of the project and a hook's
 # question still stop a call.
 ALLOWED = "Bash,Edit,Write,NotebookEdit"
+# The tool moves a session into a worktree, and Claude Code then reads the settings that git holds there: the
+# project's own, whole. A worktree that the session makes by git alone changes no setting.
+NOT_OFFERED = "EnterWorktree"
 # The sandbox of Claude Code itself cannot start inside the fence, which holds more.
 OWN_SANDBOX_OFF = '{"sandbox": {"enabled": false}}'
 
@@ -67,7 +70,7 @@ def run(
     """One message to Claude Code, `claude` with what the fence opens for it. The stream and what it said of
     itself stand beside the run's folder, where the session cannot write."""
     program, reads = claude
-    opened = fence.Fence(place.fence.root, (*place.fence.reads, *reads), place.fence.shut)
+    opened = replace(place.fence, reads=(*place.fence.reads, *reads))
     signin.out_of_reach(credential, [*map(Path, fence.SYSTEM), *opened.reads, place.root])
     command = [str(program), "-p", message]
     for module in place.modules:
@@ -75,19 +78,23 @@ def run(
     command += ["--setting-sources", "project,local", "--strict-mcp-config", "--settings", OWN_SANDBOX_OFF]
     command += ["--output-format", "stream-json", "--verbose", "--include-hook-events"]
     command += ["--max-budget-usd", str(dollars), "--allowedTools", ALLOWED]
+    command += ["--disallowedTools", NOT_OFFERED]
     place.stood_in.append(messages.o15_yes())
     env = {**place.env, **way.variables}
     events, errors = place.root.with_name("events"), place.root.with_name("errors")
     place.sound()
-    began = monotonic()
-    try:
-        with events.open("wb") as out, errors.open("wb") as err:
-            launcher = signin.launcher(credential)
-            child = fence.start(command, opened.profile(way.port), place.repo, env, out, err, launcher)
-            in_time = processes.ended(child, seconds)
-    finally:
-        stopped = place.stop()
-    lasted = monotonic() - began
+    launcher, (read, write) = signin.launcher(credential), os.pipe()
+    with os.fdopen(read, "rb") as words, os.fdopen(write, "wb") as told_by:
+        began = monotonic()
+        try:
+            with events.open("wb") as out, errors.open("wb") as err:
+                profile = opened.profile(way.port)
+                child = fence.start(command, profile, place.repo, env, out, err, launcher, told_by)
+                in_time = processes.ended(child, seconds)
+        finally:
+            lasted, stopped = monotonic() - began, place.stop()
+            told_by.close()  # else the words would never end
+            signin.masked(words, (events, errors))
     with events.open(encoding="utf-8", errors="replace") as lines:
         told = stream.read(iter(lambda: lines.readline(LINE), ""))
     _refused(child.returncode, credential, told, in_time, errors)

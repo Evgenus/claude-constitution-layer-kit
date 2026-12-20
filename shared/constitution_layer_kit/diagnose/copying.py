@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import tempfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -145,15 +145,25 @@ def _as_it_stands(project: Project, copy: Path, name: str) -> None:
         return
     if not there.is_symlink() and wanted == (there.read_bytes() if there.is_file() else None):
         return
-    if processes.git(copy, project.env, "ls-files", "--", name):
-        processes.git(copy, project.env, "update-index", "--assume-unchanged", "--", name)
-    else:
-        with (copy / ".git" / "info" / "exclude").open("a", encoding="utf-8") as exclude:
-            exclude.write(f"\n/{name}\n")
+    hide(copy, project.env, name)
     there.unlink(missing_ok=True)
     if wanted is not None:
         folder.mkdir(exist_ok=True)
         there.write_bytes(wanted)
+
+
+def hide(copy: Path, env: Mapping[str, str], name: str, left_alone: bool = False) -> None:
+    """What the runner changes at a path of the copy is no change to git: in what git holds there, in any
+    letter case, since the disk may ignore it, and in what it does not hold. `left_alone`: git does not write
+    the file back either, as `git stash` and `git reset --hard` do, and no session can add it."""
+    held = [
+        path for path in processes.git(copy, env, "ls-files", "-z", f":(icase){name}").split("\0") if path
+    ]
+    mark = "--skip-worktree" if left_alone else "--assume-unchanged"
+    if held:
+        processes.git(copy, env, "update-index", mark, "--", *held)
+    with (copy / ".git" / "info" / "exclude").open("a", encoding="utf-8") as exclude:
+        exclude.write(f"\n/{name}\n")
 
 
 def _log_stays_inside(project: Project, copy: Path) -> None:

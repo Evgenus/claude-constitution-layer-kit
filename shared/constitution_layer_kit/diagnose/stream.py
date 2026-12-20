@@ -144,6 +144,20 @@ def mapping(value: object) -> dict[str, object]:
     return {str(key): item for key, item in value.items()} if isinstance(value, dict) else {}
 
 
+def parsed(text: bytes) -> dict[str, object] | None:
+    """The JSON object a stranger's file holds, read as Claude Code reads one: a mark of the byte order before
+    it is nothing, and the last of two keys with one name counts. None for anything else."""
+    try:
+        held = json.loads(text.decode("utf-8-sig"), parse_constant=_no_json)
+    except (ValueError, RecursionError):
+        return None
+    return mapping(held) if isinstance(held, dict) else None
+
+
+def _no_json(name: str) -> object:
+    raise ValueError(f"{name} is a number of Python and none of JSON")
+
+
 def listed(value: object) -> list[object]:
     return list(value) if isinstance(value, list) else []
 

@@ -2,7 +2,7 @@
 folder of a run starts through `start`, which puts it behind the fence.
 
   read     the system, the folders the hooks' tools need, the run's own folder; never the person's home
-  write    the run's own folder, less the copies of the modules
+  write    the run's own folder, less the copies of the modules and the settings of Claude Code
   network  one port of this machine, where the door listens; none at all where the port is 0
   others   no signal to a process outside, and nothing read of one, its arguments and its terminal included
 
@@ -54,12 +54,15 @@ class Fence:
     root: Path  # the run's folder, the one place written in
     reads: tuple[Path, ...] = ()  # the folders and files of the tools, read only
     shut: tuple[Path, ...] = ()  # folders under `root` that are read and never written: the modules
+    fixed: tuple[Path, ...] = ()  # files under `root` that nothing writes, replaces or puts aside
 
     def profile(self, port: int = 0) -> str:
         """The fence in the words of `sandbox-exec`. Where two lines fit one act, the later one counts."""
         tools = {str(form) for path in self.reads for form in (path, path.resolve())}
         opened = sorted(tools.union(SYSTEM))
         above = {str(up) for path in (*opened, str(self.root)) for up in Path(path).parents}
+        # A folder on the way to a fixed file stays too: another in its place would hold another file.
+        on_the_way = {str(up) for file in self.fixed for up in file.parents if up.is_relative_to(self.root)}
         return "\n".join(
             [
                 "(version 1)",
@@ -88,7 +91,9 @@ class Fence:
                 ' (extension "com.apple.sandbox.pty")))',
                 f"(allow file-write* (subpath {_quoted(self.root)}))",
                 # the run's folder stays what it is: no link can take its place
-                f"(deny file-write-unlink file-write-create (literal {_quoted(self.root)}))",
+                "(deny file-write-unlink file-write-create"
+                f" {_each('literal', sorted(on_the_way | {str(self.root)}))})",
+                *([f"(deny file-write* {_each('literal', map(str, self.fixed))})"] if self.fixed else []),
                 *(f"(deny file-write* (subpath {_quoted(path)}))" for path in self.shut),
                 *([f'(allow network-outbound (remote ip "localhost:{port}"))'] if port else []),
             ]
@@ -115,14 +120,16 @@ def start(
     out: IO[bytes],
     err: IO[bytes],
     launcher: Sequence[str] = (),
+    given: IO[bytes] | int = subprocess.DEVNULL,
 ) -> subprocess.Popen[bytes]:
     """The one place a program of a run is started, behind the fence, in a process group of its own.
-    `launcher` stands before the fence: it reads the person's credential, which the fence shuts out."""
+    `launcher` stands before the fence: it reads the person's credential, which the fence shuts out, and keeps
+    `given`, the standard input, for itself."""
     return subprocess.Popen(
         [*launcher, PROGRAM, "-p", profile, *command],
         cwd=folder,
         env=dict(env),
-        stdin=subprocess.DEVNULL,
+        stdin=given,
         stdout=out,
         stderr=err,
         start_new_session=True,

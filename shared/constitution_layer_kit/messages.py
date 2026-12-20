@@ -1089,7 +1089,18 @@ def o10_no_session(reason: str) -> Broken:
     return Broken(
         SharedKey.O10,
         f"{_ns()}: the session ended before it did a thing: {visible(echoed(reason))}",
-        "mend what that line says; where it names the login, make a new token with `claude setup-token`",
+        "mend what that line says; where it names the login, make a new token with `claude setup-token`;"
+        " where a new one gives the same line, your release of Claude Code takes no sign-in through a pipe,"
+        " so tell the kit its version",
+    )
+
+
+def o10_not_masked() -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: your credential could not be taken out of what the session printed, so none of it"
+        " was read",
+        "see that the disk of the scratch folder has room, and make the run again",
     )
 
 
@@ -1332,6 +1343,7 @@ def o15_left_out() -> tuple[str, ...]:
         "your own settings, instructions, memory, and the plugins that only your settings enable",
         "connectors, the project's `.mcp.json` among them",
         "the network, save the model",
+        "the tool `EnterWorktree`, since the session would then read the project's settings whole",
         "Claude Code's own sandbox: the fence stands in its place",
         "changes that no commit holds, save the dials file and Claude Code's local settings",
         "what git does not carry: installed packages, ignored files, and hooks in `.git/hooks`",
@@ -1345,6 +1357,11 @@ def o15_plugin_not_found(plugin: str) -> str:
 
 def o15_settings_unread(file: str) -> str:
     return f"what `{file}` sets: the file could not be read as settings"
+
+
+def o15_keys_left_out(file: str, keys: Sequence[str]) -> str:
+    named = ", ".join(f"`{visible(echoed(key))}`" for key in keys)
+    return f"of `{file}`: {named}, since a run keeps only the settings it knows to be safe with your sign-in"
 
 
 # why a run goes to a person (what was seen, of a verdict the runner gives)

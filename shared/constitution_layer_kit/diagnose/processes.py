@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
+from typing import IO
 
 from .. import messages
 from .model import CouldNotRun
@@ -27,21 +28,24 @@ NOT_A_SESSIONS = re.compile("PYTHON(PATH|HOME)|PYENV_(VERSION|DIR)|_PYENV_.*")
 
 
 def answer(
-    command: Sequence[str], folder: Path, seconds: float, env: Mapping[str, str], stdin: str = ""
+    command: Sequence[str], folder: Path, seconds: float, env: Mapping[str, str], stdin: str | IO[bytes] = ""
 ) -> subprocess.CompletedProcess[bytes]:
-    """One process, in a group of its own. When it ends, or its time does, the whole group ends. A process
-    that starts a session of its own leaves the group, and can outlive the call: a known limit."""
+    """One process, in a group of its own, given a text or an open file. When it ends, or its time does, the
+    whole group ends. A process that starts a session of its own leaves the group, and can outlive the call: a
+    known limit."""
     name = " ".join(Path(word).name for word in command[:2])
     pipe = subprocess.PIPE
+    given: IO[bytes] | int = pipe if isinstance(stdin, str) else stdin
+    text = os.fsencode(stdin) if isinstance(stdin, str) else None
     try:
         child = subprocess.Popen(
-            command, cwd=folder, env=dict(env), stdin=pipe, stdout=pipe, stderr=pipe, start_new_session=True
+            command, cwd=folder, env=dict(env), stdin=given, stdout=pipe, stderr=pipe, start_new_session=True
         )
     except OSError as exc:
         raise CouldNotRun(messages.o8_not_started(name, exc.strerror or str(exc))) from exc
     with child:
         try:
-            out, err = child.communicate(os.fsencode(stdin), timeout=seconds)
+            out, err = child.communicate(text, timeout=seconds)
         except subprocess.TimeoutExpired as exc:
             raise CouldNotRun(messages.o8_no_answer(name, seconds)) from exc
         finally:

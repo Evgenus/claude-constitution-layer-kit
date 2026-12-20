@@ -86,15 +86,16 @@ def plain(acts: Sequence[Act] = (), cut: bool = False) -> Iterator[None]:
         out: IO[bytes],
         err: IO[bytes],
         launcher: Sequence[str] = (),
+        given: IO[bytes] | int = subprocess.DEVNULL,  # the launcher's, which is not played
     ) -> subprocess.Popen[bytes]:
-        given = list(command)
+        words = list(command)
         if command[0] == str(PROGRAM):
             named = zip(command, command[1:], strict=False)
             modules = [Path(after) for word, after in named if word == "--plugin-dir"]
             _Player(folder, env, out, modules).play(acts, cut)
-            given, folder = ["sleep", "30"] if cut else ["true"], Path("/")  # the copy may be gone by now
+            words, folder = ["sleep", "30"] if cut else ["true"], Path("/")  # the copy may be gone by now
         return subprocess.Popen(
-            given,
+            words,
             cwd=folder,
             env=dict(env),
             stdin=subprocess.DEVNULL,

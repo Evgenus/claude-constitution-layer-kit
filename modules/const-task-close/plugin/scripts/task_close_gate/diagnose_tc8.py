@@ -19,7 +19,6 @@ from functools import partial
 from pathlib import Path, PurePosixPath
 
 from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import plugins
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -121,11 +120,15 @@ def chosen(place: Place) -> Way:
                     wrappers[script] = inner[0]
     if not named:
         raise NoTarget(messages.tc8_no_text())
-    loaded = plugins.loaded(place.repo, place.repo, (), place.root / "config").plugins
-    own = [plugin.folder for plugin in loaded if plugin.name == identity.current().namespace]
     texts = tuple(dict.fromkeys([*named, *wrappers.values()]))
     settings = own_dials(place.text(identity.dials_file())) or dials.parse({})
-    return Way(texts, wrappers, settings.trunk, module_of(place), own[0] if own else None)
+    return Way(
+        texts,
+        wrappers,
+        settings.trunk,
+        module_of(place),
+        place.from_the_project.get(identity.current().namespace),
+    )
 
 
 def _is_the_check(path: str) -> bool:

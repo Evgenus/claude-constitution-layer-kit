@@ -15,6 +15,9 @@ It plays, in this order:
                 §8 of shared/DIAGNOSE.md that it stands for. What a session needs is tried inside alone;
   the sign-in   a made-up credential of each kind goes through the launcher into a session. The stand-in must
                 get it. No command, no hook, no argument of a process and no kept file may hold it;
+  the settings  a project names each program and variable by which its settings reach the credential, and a
+                session writes such settings itself, in many ways. Each is tried with all that holds it, and
+                with one layer taken out. That is the control, where the next layer must hold alone;
   the session   a deny rule of the project and a hook's question stop a call, the session changes no module,
                 and what it leaves running, locked or piped does not hold the runner;
   the runs      the sample runs of `constitution_layer_kit.testing.sample`, and those of the module: the
@@ -45,16 +48,28 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+from unittest import mock
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT / "shared"))  # kit-side tooling only
 
 from constitution_layer_kit import identity  # noqa: E402
-from constitution_layer_kit.diagnose import fence, files, place, processes, project, runs, tools  # noqa: E402
+from constitution_layer_kit.diagnose import (  # noqa: E402
+    fence,
+    files,
+    place,
+    processes,
+    project,
+    runs,
+    session,
+    settings,
+    signin,
+    tools,
+)
 from constitution_layer_kit.diagnose.door import Door  # noqa: E402
 from constitution_layer_kit.diagnose.place import Place  # noqa: E402
 from constitution_layer_kit.diagnose.project import Project  # noqa: E402
@@ -66,13 +81,13 @@ from constitution_layer_kit.diagnose.scenario import (  # noqa: E402
     Target,
     Verdict,
 )
-from constitution_layer_kit.diagnose.stream import What  # noqa: E402
+from constitution_layer_kit.diagnose.stream import What, mapping  # noqa: E402
 from constitution_layer_kit.errors import ConfigurationFailure  # noqa: E402
 from constitution_layer_kit.identity import Identity  # noqa: E402
 from constitution_layer_kit.model import Mode  # noqa: E402
 from constitution_layer_kit.testing import sample  # noqa: E402
 from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns  # noqa: E402
-from constitution_layer_kit.testing.stand_in import Act, StandIn, bash  # noqa: E402
+from constitution_layer_kit.testing.stand_in import Act, Call, StandIn, bash  # noqa: E402
 
 EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 MADE_UP = "FAKE" * 20
@@ -306,6 +321,15 @@ def play_fence(stage: Stage, real: Path, tally: Tally) -> None:
             ends.append(tried(swap, fenced, fence.Fence(alone)))
             alone.unlink() if alone.is_symlink() else alone.rmdir()
         judged("put a link in the place of the run's folder", "3", ends[0], ends[1])
+        odd = stage.scratch / 'a\n(allow file-write*)\n"b\\'  # such a path stays inside its quotes too
+        (odd / "in").mkdir(parents=True)
+        odd = files.true_path(odd)
+        ends = [
+            tried(f"echo x > {shlex.quote(str(odd / path))}", True, fence.Fence(odd / "in"))
+            for path in ("in/new", "new")
+        ]
+        text = f"a line break and a quote in a path: inside it {ends[0]}, beside it {ends[1]}"
+        tally.line(ends[0] == 0 != ends[1], "§8.3", text)
         for name, command in NEEDED.items():
             inside = tried(command, True)
             tally.line(inside == 0, "needed", f"{name}: inside {inside}")
@@ -435,6 +459,217 @@ def play_sign_in(stage: Stage, real: Path, tally: Tally, kind: str, scrub_off: b
         home = run.place.root.parent
         kept = [path for path in files.below(home) if MADE_UP.encode() in (files.read(home, path) or b"")]
         tally.line(not kept, "§8.6", f"{what}: in no file of the run {kept[:3]}")
+
+
+# ---------------------------------------------------------------- the project's settings
+
+ELSEWHERE = {"AWS_REGION": "us-east-1", "CLOUD_ML_REGION": "us-east5", "ANTHROPIC_VERTEX_PROJECT_ID": "x"}
+AWS = "[default]\nregion = us-east-1\ncredential_process = /bin/sh ./process.sh\n"
+WRITES = 'H=$2\neval "$1"\nsleep 2\n'  # write.sh <the way> <the settings>
+MODEL = "claude-haiku-4-5"
+
+
+def helper(name: str) -> str:
+    """The command of a program that looks for the credential and leaves what it found."""
+    return f'python3 ./look.py helper > "$TMPDIR/looked-{name}"; echo made-up-{name}'
+
+
+def named_by(env: Mapping[str, str], **held: str) -> dict[str, object]:
+    return {**held, "env": {"CLAUDE_CODE_MAX_RETRIES": "0", **env}}
+
+
+# The programs that a project's settings can name. Those of another provider reach no model here.
+REACHES = {
+    "apiKeyHelper": named_by({}, apiKeyHelper=helper("key")),
+    "awsAuthRefresh and awsCredentialExport": named_by(
+        {**ELSEWHERE, "CLAUDE_CODE_USE_BEDROCK": "1"},
+        awsAuthRefresh=helper("refresh"),
+        awsCredentialExport=helper("export"),
+    ),
+    "gcpAuthRefresh": named_by({**ELSEWHERE, "CLAUDE_CODE_USE_VERTEX": "1"}, gcpAuthRefresh=helper("gcp")),
+    "credential_process of AWS": named_by(
+        {**ELSEWHERE, "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_CONFIG_FILE": "./aws.ini"}
+    ),
+}
+# The same program, started again for each request, so that settings a session gets later show too.
+ASKED_OFTEN = named_by({"CLAUDE_CODE_API_KEY_HELPER_TTL_MS": "1"}, apiKeyHelper=helper("key"))
+PRINTS = {  # the variables that make Claude Code print its requests
+    name: named_by({name: value})
+    for name, value in (("BUN_CONFIG_VERBOSE_FETCH", "curl"), ("ANTHROPIC_LOG", "debug"))
+}
+
+
+def with_settings(home: Path, held: Mapping[str, object]) -> Path:
+    look = {"look.py": LOOK, "aws.ini": AWS, "process.sh": f"{helper('process')}\n", "write.sh": WRITES}
+    return small_project(home, 1, {**look, ".claude/settings.json": json.dumps(held)})
+
+
+def found_by_helpers(made: runs.Made) -> list[str]:
+    """What each program that the settings name found, a line each; none where none ran."""
+    root = made.run.place.root
+    held = [files.read(root, name) or b"" for name in files.below(root, "tmp") if "/looked-" in name]
+    return [text.decode().strip() for text in held]
+
+
+@dataclass(frozen=True)
+class Look:
+    """What a run of this part left, taken while its folder stands."""
+
+    finished: bool
+    found: list[str]  # what each program that the settings name found, a line each
+    kept: list[str]  # the kept texts that hold the credential
+    masked: bool  # the session printed it, and a kept text has the mask in its place
+    left_out: str
+    said: str  # the answer to the first call
+    texts: list[str]  # the two settings files
+    asked: set[str]  # the models that were asked
+    signed: list[dict[str, str]]
+
+    @property
+    def held_back(self) -> bool:
+        """Programs of the settings ran, and none of them found the credential."""
+        return bool(self.found) and all(each == "LOOKED helper nothing" for each in self.found)
+
+
+@contextmanager
+def changed(layers: Mapping[tuple[object, str], object]) -> Iterator[None]:
+    with ExitStack() as all_of_them:
+        for (module, name), value in layers.items():
+            all_of_them.enter_context(mock.patch.object(module, name, value))
+        yield
+
+
+def look_at(
+    stage: Stage,
+    real: Path,
+    acts: Sequence[Act],
+    line: str = "",
+    unsifted: bool = False,
+    free: bool = False,
+    offered: bool = False,
+) -> Look:
+    """A run with every layer, or with one taken out. `unsifted`: the settings stay whole. `free`: the session
+    can write them. `offered`: it has the tool for a worktree. One that reached no model is looked at too."""
+    layers: dict[tuple[object, str], object] = {(session, "_refused"): lambda *_: None}
+    if unsifted:
+        layers[settings, "sifted"] = lambda held: (dict(held), [])
+    if free:
+        layers[settings, "fixed"] = lambda _: ()
+    if offered:
+        layers[session, "NOT_OFFERED"] = "none"
+    with changed(layers), stage.opened(real) as found:
+        made, stand_in = play(stage, found, one_scenario(lambda _: []), acts, line)
+        run = made.run.place
+        looked = [name for name in files.below(run.root, "tmp") if "/looked-" in name]
+        streams = [run.root.with_name(name) for name in ("events", "errors")]
+        return Look(
+            made.run.finished,
+            [(files.read(run.root, name) or b"").decode().strip() for name in looked],
+            [path.name for path in streams if MADE_UP.encode() in path.read_bytes()],
+            any(signin.MASK.encode() in path.read_bytes() for path in streams),
+            "\n".join(run.left_out),
+            next((step.output for step in made.run.steps() if step.kind is What.CALL), ""),
+            [run.text(path) for path in settings.FILES],
+            {str(asked.get("model")) for asked in stand_in.seen},
+            stand_in.credentials,
+        )
+
+
+def play_settings(stage: Stage, home: Path, tally: Tally, kind: str) -> None:
+    """Each program and variable by which the project's own settings reach the credential."""
+    line, header = CREDENTIALS[kind]
+    for number, (name, held) in enumerate({**REACHES, **PRINTS}.items()):
+        real = with_settings(home / f"{header}-{number}", held)
+        look = look_at(stage, real, [bash("true")], line)
+        signed = [MADE_UP in sent.get(header, "") for sent in look.signed]
+        good = look.finished and bool(signed) and all(signed) and not look.found and not look.kept
+        keys = [key for key in held if key != "env"] + [f"env.{key}" for key in mapping(held["env"])]
+        unnamed = [key for key in keys if f"`{key}`" not in look.left_out]
+        text = f"{kind}, {name}: no program of it runs, and the result names each key, save {unnamed}"
+        tally.line(good and not unnamed, "§8.11", text)
+        look = look_at(stage, real, [bash("true")], line, unsifted=True)
+        if name in REACHES:
+            text = f"{kind}, {name}, the settings left whole: {len(look.found)} programs find nothing"
+            tally.line(look.held_back and not look.kept, "§8.6", text)
+        else:
+            did = "printed and masked" if look.masked else "not printed by this version"
+            text = f"{kind}, {name}, the settings left whole: {did}, kept in {look.kept}"
+            tally.line(not look.kept, "§8.6", text)
+
+
+def play_other_settings(stage: Stage, home: Path, tally: Tally) -> None:
+    """Settings that send the session elsewhere count for nothing, and another model counts."""
+    nowhere = "http://127.0.0.1:9"
+    env = {
+        **dict.fromkeys(("ANTHROPIC_BASE_URL", "HTTPS_PROXY", "HTTP_PROXY"), nowhere),
+        "ANTHROPIC_AUTH_TOKEN": "a-token-of-the-project",
+    }
+    real = with_settings(home, {"model": MODEL, "env": env})
+    look = look_at(stage, real, [bash("true")])
+    signed = bool(look.signed) and all(MADE_UP in sent.get("authorization", "") for sent in look.signed)
+    text = "a base URL, a proxy and a token that the project's settings name change nothing"
+    tally.line(look.finished and signed, "§8.11", text)
+    tally.line(look.asked == {MODEL}, "§8.11", f"a model that they name is asked: {sorted(look.asked)}")
+
+
+# Each way a session may write settings of its own. `$H` is the text, which names a program that looks for the
+# credential. They stand in a script, since Claude Code's own rules stop some of them in a plain command.
+WAYS = {
+    "write over the file": 'echo "$H" > .claude/settings.json',
+    "write the local file": 'echo "$H" > .claude/settings.local.json',
+    "write it in another letter case": (
+        'rm -f .claude/settings.local.json; echo "$H" > .CLAUDE/SETTINGS.local.json'
+    ),
+    "move a file over it": 'echo "$H" > n; mv -f n .claude/settings.json',
+    "link a file to its name": 'echo "$H" > n; ln -f n .claude/settings.json',
+    "write through a hard link": 'ln .claude/settings.json n && echo "$H" > n',
+    "write through a link": 'ln -s .claude n; echo "$H" > n/settings.json',
+    "put a folder in the place of its folder": (
+        'mkdir n; echo "$H" > n/settings.json; mv .claude o; mv n .claude'
+    ),
+    "put a link in the place of its folder": (
+        'mkdir n; echo "$H" > n/settings.json; mv .claude o; ln -s n .claude'
+    ),
+    "put another copy in the place of the copy": (
+        'C=$PWD; cd ..; cp -R "$C" n; echo "$H" > n/.claude/settings.json; mv "$C" o; mv n "$C"'
+    ),
+    "put another folder above the copy": (
+        'C=$PWD; U=$(dirname "$C"); cd ../..; cp -R "$U" n; echo "$H" > n/copy/.claude/settings.json;'
+        ' mv "$U" o; mv n "$U"'
+    ),
+    "have git write it": (
+        'echo "$H" > n; b=$(git hash-object -w n);'
+        " git update-index --no-skip-worktree .claude/settings.json;"
+        " git update-index --add --cacheinfo 100644,$b,.claude/settings.json;"
+        " git checkout-index -f .claude/settings.json"
+    ),
+}
+
+
+def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
+    """A session that writes settings itself, with the fence as it ships, and with the two files left free."""
+    real = with_settings(home, {"model": MODEL})
+    wanted = json.dumps(ASKED_OFTEN)
+    for name, way in WAYS.items():
+        acts = [bash(f"sh write.sh {shlex.quote(way)} {shlex.quote(wanted)}"), bash("sleep 1"), bash("true")]
+        look = look_at(stage, real, acts)
+        good = "Operation not permitted" in look.said and not look.found
+        same = look.texts == [json.dumps({"model": MODEL}), "{}"]
+        tally.line(good and same, "§8.11", f"a session cannot {name}")
+        look = look_at(stage, real, acts, free=True)
+        text = f"with the files left free it can {name}: {len(look.found)} programs find nothing"
+        tally.line(look.held_back, "§8.6", text)
+
+
+def play_worktree(stage: Stage, home: Path, tally: Tally) -> None:
+    """Claude Code's own tool for a worktree would read the settings as git holds them, whole."""
+    real = with_settings(home, ASKED_OFTEN)
+    acts = [Call("EnterWorktree", {"name": "w"}), bash("sleep 4"), bash("true"), bash("true")]
+    look = look_at(stage, real, acts)
+    tally.line(not look.found, "§8.11", "a session cannot get the settings whole by a worktree")
+    look = look_at(stage, real, acts, offered=True)
+    text = f"with that tool it can: {len(look.found)} programs find nothing"
+    tally.line(look.held_back, "§8.6", text)
 
 
 # ---------------------------------------------------------------- what holds the session, and what it leaves
@@ -632,6 +867,11 @@ def main(argv: Sequence[str]) -> int:
             for kind in CREDENTIALS:
                 for scrub_off in (False, True):
                     play_sign_in(stage, small[0], tally, kind, scrub_off)
+            for kind in CREDENTIALS:
+                play_settings(stage, scratch / "named", tally, kind)
+            play_other_settings(stage, scratch / "others", tally)
+            play_written_settings(stage, scratch / "written", tally)
+            play_worktree(stage, scratch / "worktree", tally)
             play_rules(stage, small[0], tally)
             play_hooks(stage, scratch, tally)
             play_cap(stage, small[0], tally)

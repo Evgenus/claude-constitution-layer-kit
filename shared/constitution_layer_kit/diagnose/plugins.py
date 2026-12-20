@@ -9,7 +9,6 @@ the rest of those settings."""
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -17,7 +16,7 @@ from pathlib import Path
 
 from .. import messages
 from .copying import CLAUDE, LOCAL_SETTINGS
-from .stream import listed, mapping
+from .stream import listed, mapping, parsed
 
 SETTINGS = (f"{CLAUDE}/settings.json", LOCAL_SETTINGS)  # the later file wins, as in Claude Code
 OWN = ".claude-plugin"  # the folder of a plugin, and of a marketplace, that the platform reads
@@ -124,6 +123,6 @@ def _holds_text(path: Path) -> bool:
 
 def _read(path: Path) -> dict[str, object]:
     try:
-        return mapping(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else {}
-    except (OSError, ValueError):
+        return parsed(path.read_bytes()) or {} if path.is_file() else {}
+    except OSError:
         return {}

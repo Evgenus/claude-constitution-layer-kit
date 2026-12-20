@@ -127,7 +127,17 @@ def holds(text: str, *words: str) -> None:
 
 # ---------------------------------------------------------------- the sign-in
 
-PRINTS = 'printf "%s|%s|%s|%s" "$CLAUDE_CODE_OAUTH_TOKEN" "$ANTHROPIC_API_KEY" "$ANTHROPIC_AUTH_TOKEN" "$*"'
+# What a program behind the launcher finds: the variables that a sign-in could stand in, its words, what its
+# standard input gives, and each pipe by the variable that Claude Code reads its number from.
+PRINTS = """\
+held=$CLAUDE_CODE_OAUTH_TOKEN$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKEN$CLAUDE_CODE_USE_BEDROCK
+printf '%s|' "$held" "$*" "$(cat)"
+for number in "$CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR" "$CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR"; do
+    [ -z "$number" ] || cat "/dev/fd/$number"
+    printf '|'
+done
+env > environment
+"""
 
 
 def credential(small: Small, text: str, mode: int = 0o600) -> Path:
@@ -138,31 +148,89 @@ def credential(small: Small, text: str, mode: int = 0o600) -> Path:
     return file
 
 
-def launched(small: Small, file: Path) -> subprocess.CompletedProcess[str]:
+def launched(small: Small, file: Path, program: str = PRINTS) -> tuple[int, str, str, str]:
+    """The exit code, what the program printed, its errors, and the words that mask the credential."""
     own = {
         **os.environ,
         "CLAUDE_CODE_OAUTH_TOKEN": "old",
         "ANTHROPIC_API_KEY": "old",
         "ANTHROPIC_AUTH_TOKEN": "old",
         "CLAUDE_CODE_USE_BEDROCK": "1",
+        "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR": "0",
+        "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR": "0",
     }
-    command = [
-        *signin.launcher(file),
-        "/bin/sh",
-        "-c",
-        f'{PRINTS}; printf "%s" "$CLAUDE_CODE_USE_BEDROCK"',
-        "x",
-    ]
-    return subprocess.run(command, env=own, cwd=small.home, capture_output=True, text=True, check=False)
+    read, write = os.pipe()
+    with os.fdopen(read) as words, os.fdopen(write, "wb") as told_by:
+        with (small.home / "out").open("wb") as out, (small.home / "err").open("wb") as err:
+            small.patch.setattr(
+                fence, "PROGRAM", str(fake_program(small.home / "open", 'shift 2; exec "$@"\n'))
+            )
+            child = fence.start(
+                ["/bin/sh", "-c", program, "x"],
+                "a profile",
+                small.home,
+                own,
+                out,
+                err,
+                signin.launcher(file),
+                told_by,
+            )
+            code = child.wait(60)
+        told_by.close()
+        said = [(small.home / name).read_text() for name in ("out", "err")]
+        return code, said[0], said[1], words.read()
 
 
 def launcher_takes(small: Small, line: str, mode: int, seen: str) -> None:
-    """One line, also with no line end; the older variables are dropped, whatever they hold."""
+    """One line, also with no line end; the older variables are dropped, whatever they hold. The value comes
+    by a pipe alone, and stands in no variable at all."""
+    value = line.partition("=")[2]
     for text in (line, f"{line}\n"):
         file = credential(small, text, mode)
-        done = launched(small, file)
-        same((done.returncode, done.stdout, done.stderr), (0, seen, ""))
+        same(launched(small, file), (0, seen, "", f"s/{value}/(the credential)/g\n"))
+        assert value not in (small.home / "environment").read_text(), "a variable holds the credential"
         signin.checked(file, small.home, os.environ)
+
+
+def launcher_tells_how_the_program_ended(small: Small) -> None:
+    file = credential(small, "ANTHROPIC_API_KEY=made-up\n")
+    same(launched(small, file, "echo said; echo why >&2; exit 7")[:3], (7, "said\n", "why\n"))
+    same(launched(small, file, "kill -9 $$")[:3], (137, "", ""))  # no word of the shell's own
+
+
+MADE_UP = "sk-ant-oat01-made_up"
+LINE = f"CLAUDE_CODE_OAUTH_TOKEN={MADE_UP}"
+
+
+def credential_in_what_is_printed(small: Small) -> None:
+    """What the session printed is masked before anyone reads it: on both streams, more than once in a line,
+    beside bytes that are no text, and where the last line has no end."""
+    (small.home / "run").mkdir()
+    events, errors = small.home / "run/events", small.home / "run/errors"
+    events.write_bytes(f'{{"a": "{MADE_UP} {MADE_UP}"}}\n\xff\n'.encode("latin-1"))
+    errors.write_text(f"x-api-key: {MADE_UP}x")
+    _, _, _, words = launched(small, credential(small, f"{LINE}\n"))
+    held = small.write("words", words)
+    with held.open("rb") as given:
+        signin.masked(given, (events, errors))
+    same(events.read_bytes(), b'{"a": "(the credential) (the credential)"}\n\xff\n')
+    same(errors.read_text().strip(), "x-api-key: (the credential)x")
+    same(sorted(os.listdir(small.home / "run")), ["errors", "events"])
+
+
+def what_cannot_be_masked_is_not_kept(small: Small) -> None:
+    """No text that could still hold the credential is read: the files go, and the run ends."""
+    events, errors = small.home / "events", small.home / "errors"
+    events.write_text(MADE_UP)
+    held = small.write("words", f"s/{MADE_UP}/x/g\n")  # the second file is not there, so `sed` fails
+    with small.opened(), held.open("rb") as given:
+        broken_by(
+            lambda: signin.masked(given, (events, errors)),
+            "BROKEN: const-task-close: your credential could not be taken out of what the session printed, so"
+            " none of it was read — fix: see that the disk of the scratch folder has room, and make the run"
+            " again",
+        )
+    assert not events.exists(), "a text with the credential was kept"
 
 
 NO_LINE = (
@@ -180,9 +248,9 @@ NO_FILE = NO_LINE.replace(
 def launcher_refuses(small: Small, text: str) -> None:
     """Nothing is started, and nothing of the file runs or is said."""
     file = credential(small, text.format(home=small.home))
-    done = launched(small, file)
-    same((done.returncode, done.stdout), (signin.NO_CREDENTIAL, ""))
-    assert "made-up" not in done.stderr, done.stderr
+    code, out, err, words = launched(small, file)
+    same((code, out, words), (signin.NO_CREDENTIAL, "", ""))
+    assert "made-up" not in err, err
     assert not small.sprung(), "a command in the file ran"
     with small.opened():
         broken_by(lambda: signin.checked(file, small.home, os.environ), NO_LINE.format(file))
@@ -222,9 +290,13 @@ def credential_in_reach(small: Small) -> None:
 @item(74, "the launcher takes one credential line of either kind from a private file, and refuses all else")
 def test_launcher(play: Callable[..., None]) -> None:  # noqa: F811
     play(
-        partial(launcher_takes, line="CLAUDE_CODE_OAUTH_TOKEN=made-up_1", mode=0o600, seen="made-up_1|||"),
-        partial(launcher_takes, line="ANTHROPIC_API_KEY=made-up_2", mode=0o400, seen="|made-up_2||"),
+        partial(launcher_takes, line="CLAUDE_CODE_OAUTH_TOKEN=made-up_1", mode=0o600, seen="|||made-up_1||"),
+        partial(launcher_takes, line="ANTHROPIC_API_KEY=made-up_2", mode=0o400, seen="||||made-up_2|"),
+        launcher_tells_how_the_program_ended,
+        credential_in_what_is_printed,
+        what_cannot_be_masked_is_not_kept,
         partial(launcher_refuses, text=""),
+        partial(launcher_refuses, text=f"CLAUDE_CODE_OAUTH_TOKEN={'x' * 501}\n"),
         partial(launcher_refuses, text="CLAUDE_CODE_OAUTH_TOKEN\n"),
         partial(launcher_refuses, text="CLAUDE_CODE_OAUTH_TOKEN=\n"),
         partial(launcher_refuses, text="OPENAI_API_KEY=made-up\n"),
@@ -245,7 +317,8 @@ def test_launcher(play: Callable[..., None]) -> None:  # noqa: F811
 def lines_of_the_fence(small: Small) -> None:
     """The lines that shut a hole someone found, each in the words of `sandbox-exec`."""
     root, module = small.home / 'a "run"', small.home / "modules"
-    held = fence.Fence(root, (small.home / "tool",), (module,)).profile(4242).split("\n")
+    fixed = (root / "copy/.claude/settings.json", root / "copy/.claude/settings.local.json")
+    held = fence.Fence(root, (small.home / "tool",), (module,), fixed).profile(4242).split("\n")
     quoted = str(root).replace('"', '\\"')
     same(held[:2], ["(version 1)", "(deny default)"])
     for line in (
@@ -254,7 +327,10 @@ def lines_of_the_fence(small: Small) -> None:
         '(deny sysctl-read (sysctl-name-prefix "kern.proc"))',
         '(deny file-read* (subpath "/opt/homebrew/var") (subpath "/opt/homebrew/etc"))',
         f'(allow file-write* (subpath "{quoted}"))',
-        f'(deny file-write-unlink file-write-create (literal "{quoted}"))',
+        f'(deny file-write-unlink file-write-create (literal "{quoted}") (literal "{quoted}/copy")'
+        f' (literal "{quoted}/copy/.claude"))',
+        f'(deny file-write* (literal "{quoted}/copy/.claude/settings.json")'
+        f' (literal "{quoted}/copy/.claude/settings.local.json"))',
         f'(deny file-write* (subpath "{module}"))',
         '(allow network-outbound (remote ip "localhost:4242"))',
     ):
@@ -263,6 +339,9 @@ def lines_of_the_fence(small: Small) -> None:
         '(deny sysctl-read (sysctl-name-prefix "kern.proc"))'
     )
     assert held[-2] == f'(deny file-write* (subpath "{module}"))', held[-2:]
+    allows = held.index(f'(allow file-write* (subpath "{quoted}"))')
+    later = [line for line in held[allows + 1 :] if line.startswith("(deny file-write")]
+    same(len(later), 3)  # of two lines that fit, the later one counts
     read = next(line for line in held if line.startswith('(allow file-read* (literal "/") '))
     opened = set(re.findall(r'\(subpath "((?:[^"\\]|\\.)*)"\)', read))
     same(opened - set(fence.SYSTEM), {quoted, str(small.home / "tool")})
@@ -270,6 +349,16 @@ def lines_of_the_fence(small: Small) -> None:
         assert wide not in opened, f"the fence opens {wide}"
     terminals = [line for line in held if "ttys" in line]
     assert len(terminals) == 1 and '(extension "com.apple.sandbox.pty")' in terminals[0], terminals
+
+
+def path_with_a_line_break(small: Small) -> None:
+    """A path stays inside its quotes, whatever it holds, so the words around it are the same."""
+    words: list[str] = []
+    for name in ("plain", "a\n(allow file-write*)\n;", '") (allow network*) ("', "a\\"):
+        root = small.home / name
+        held = fence.Fence(root, (root / "tool",), (root / "modules",), (root / "a",)).profile(1)
+        words.append(re.sub(r'"(?:[^"\\]|\\.)*"', '""', held, flags=re.DOTALL))
+    same(words[1:], words[:1] * 3)
 
 
 def no_port_is_no_network(small: Small) -> None:
@@ -282,15 +371,17 @@ def every_start_is_fenced(small: Small) -> None:
     started: list[tuple[object, Mapping[str, object]]] = []
     small.patch.setattr(subprocess, "Popen", lambda words, **given: started.append((words, given)))
     with (small.home / "out").open("wb") as out:
-        fence.start(["git", "status"], "a profile", small.home, {"A": "b"}, out, out, ["sh", "launcher"])
-    ((words, given),) = started
+        fence.start(["git", "status"], "a profile", small.home, {"A": "b"}, out, out, ["sh", "launcher"], out)
+        fence.start(["git"], "a profile", small.home, {}, out, out)
+        same([given["stdin"] for _, given in started], [out, subprocess.DEVNULL])
+    words, given = started[0]
     same(words, ["sh", "launcher", "/usr/bin/sandbox-exec", "-p", "a profile", "git", "status"])
     same((given["cwd"], given["env"], given["start_new_session"]), (small.home, {"A": "b"}, True))
 
 
 @item(75, "the fence: what a run may read and write, what it may reach, and that a start goes through it")
 def test_fence(play: Callable[..., None]) -> None:  # noqa: F811
-    play(lines_of_the_fence, no_port_is_no_network, every_start_is_fenced)
+    play(lines_of_the_fence, path_with_a_line_break, no_port_is_no_network, every_start_is_fenced)
 
 
 NO_FENCE = (
@@ -730,6 +821,8 @@ def names_of_the_copies(small: Small) -> None:
             in run.stood_in
         )
         same(run.fence.shut, (run.root / "modules",))
+        same(dict(run.from_the_project), {"a": run.repo / "a", "b": run.repo / "b", "c": run.repo / "c"})
+        same(json.loads(run.text(SETTINGS)), {})  # Claude Code gets them from the runner, and from no setting
 
 
 @item(79, "a run loads the plugins that the project's own sessions load, and none that leads out of it")
@@ -809,6 +902,169 @@ def settings_that_git_tracks(small: Small) -> None:
     small.write(LOCAL_SETTINGS, '{"model": "x"}')
     with prepared(small) as run:
         same((run.git("status", "--porcelain"), run.text(LOCAL_SETTINGS)), ("", '{"model": "x"}'))
+
+
+HELPERS = {  # what Claude Code starts with an environment of its own, and what it signs in with elsewhere
+    "apiKeyHelper": "sh ./x.sh",
+    "awsAuthRefresh": "sh ./x.sh",
+    "awsCredentialExport": "sh ./x.sh",
+    "gcpAuthRefresh": "sh ./x.sh",
+    "otelHeadersHelper": "sh ./x.sh",
+    "proxyAuthHelper": "sh ./x.sh",
+    "statusLine": {"type": "command", "command": "sh ./x.sh"},
+    "a-key-of-tomorrow": "sh ./x.sh",
+}
+GIVEN = {  # what a run keeps, each key with a value of its own
+    "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}]},
+    "disableAllHooks": False,
+    "model": "opus",
+    "effortLevel": "low",
+    "alwaysThinkingEnabled": True,
+    "agent": "a",
+    "outputStyle": "b",
+    "language": "c",
+    "claudeMdExcludes": ["d"],
+    "skillOverrides": {"e": "off"},
+    "disableBundledSkills": True,
+    "disableSkillShellExecution": True,
+    "attribution": {"commit": ""},
+    "includeCoAuthoredBy": False,
+    "includeGitInstructions": False,
+}
+RULES = {
+    "allow": ["Read"],
+    "ask": ["Edit"],
+    "deny": ["Write"],
+    "defaultMode": "plan",
+    "additionalDirectories": ["f"],
+}
+
+
+def sifted(
+    small: Small, shared: str | None, local: str | None, left_out: Sequence[str] = ()
+) -> tuple[object, object]:
+    """What the two files of a run hold, for the texts the project holds. The copy is clean for git, the fence
+    holds both files, and the result names what is in `left_out` and nothing more."""
+    for path, text in ((SETTINGS, shared), (LOCAL_SETTINGS, local)):
+        if text is not None:
+            small.write(path, text)
+    small.git("add", "-A")
+    small.git("add", "-f", SETTINGS) if shared is not None else None
+    small.git("commit", "-q", "--allow-empty", "-m", "settings")
+    with prepared(small) as run:
+        same(run.git("status", "--porcelain"), "")
+        same(run.fence.fixed, (run.repo / SETTINGS, run.repo / LOCAL_SETTINGS))
+        for file in run.fence.fixed:
+            assert file.is_file() and not file.is_symlink(), f"{file} is no plain file"
+        same([text for text in run.left_out if "settings" in text and ".json`" in text], list(left_out))
+        return json.loads(run.text(SETTINGS)), json.loads(run.text(LOCAL_SETTINGS))
+
+
+def named(path: str, *keys: str) -> str:
+    told = ", ".join(f"`{key}`" for key in keys)
+    return f"of `{path}`: {told}, since a run keeps only the settings it knows to be safe with your sign-in"
+
+
+def settings_by_a_closed_list(small: Small) -> None:
+    """Both files: each key of the list stays as it is, and any other goes and is named. Of `env` one
+    variable stays. The runner loads the plugins that the project enables, so no line names those two keys."""
+    shared = {
+        **HELPERS,
+        **GIVEN,
+        "permissions": {**RULES, "a-rule-of-tomorrow": "x"},
+        "env": {"PYTHONPATH": "lib", "ANTHROPIC_BASE_URL": "http://x", "ANTHROPIC_LOG": "debug"},
+        "enabledPlugins": {},
+        "extraKnownMarketplaces": {},
+    }
+    local = {"env": {"BUN_CONFIG_VERBOSE_FETCH": "curl"}, "gcpAuthRefresh": "sh ./x.sh"}
+    out = [*HELPERS, "permissions.a-rule-of-tomorrow", "env.ANTHROPIC_BASE_URL", "env.ANTHROPIC_LOG"]
+    left_out = [
+        named(SETTINGS, *out),
+        named(LOCAL_SETTINGS, "gcpAuthRefresh", "env.BUN_CONFIG_VERBOSE_FETCH"),
+    ]
+    got = sifted(small, json.dumps(shared), json.dumps(local), left_out)
+    same(got, ({**GIVEN, "permissions": RULES, "env": {"PYTHONPATH": "lib"}}, {"env": {}}))
+
+
+def settings_in_odd_forms(small: Small) -> None:
+    """A key in another letter case is another key, to Claude Code too. Of two keys with one name the last
+    counts, as in Claude Code, and the copy holds that one alone. A key's name writes no line of its own."""
+    text = '{"APIKEYHELPER": "x", "Hooks": {}, "ENV": {"A": "b"}, "env": {"pythonpath": "x"}, "a\\nb": 1}'
+    keys = ["APIKEYHELPER", "Hooks", "ENV", "a\\nb", "env.pythonpath"]
+    same(sifted(small, text, None, [named(SETTINGS, *keys)]), ({"env": {}}, {}))
+    twice = (
+        '{"apiKeyHelper": "x", "apiKeyHelper": "y", "env": {"A": "b", "PYTHONPATH": "1"},'
+        ' "env": {"PYTHONPATH": "2", "PYTHONPATH": "3"}}'
+    )
+    same(sifted(small, twice, None, [named(SETTINGS, "apiKeyHelper")]), ({"env": {"PYTHONPATH": "3"}}, {}))
+    same(sifted(small, '\ufeff{"model": "x"}', " \n"), ({"model": "x"}, {}))
+
+
+def settings_that_are_broken(small: Small) -> None:
+    """Such a file gives a session nothing, so a run holds nothing of it and says so."""
+    for text in ("{,}", '{"apiKeyHelper": "x"', '["apiKeyHelper"]', '{"model": NaN}', "[" * 99_999, "\udcff"):
+        left_out = [f"what `{SETTINGS}` sets: the file could not be read as settings"]
+        (small.root / ".claude").mkdir(exist_ok=True)
+        (small.root / SETTINGS).write_bytes(text.encode("utf-8", "surrogateescape"))
+        same(sifted(small, None, None, left_out), ({}, {}))
+
+
+def settings_file_is_a_link(small: Small) -> None:
+    """Inside the project a session follows it, so it is sifted too, and what it led to stays as it is. One
+    that leads out gives nothing."""
+    held = json.dumps({**HELPERS, "model": "x"})
+    small.write("conf.json", held)
+    (small.home / "theirs.json").write_text(held)
+    (small.root / ".claude").mkdir()
+    (small.root / SETTINGS).symlink_to("../conf.json")
+    same(sifted(small, None, None, [named(SETTINGS, *HELPERS)]), ({"model": "x"}, {}))
+    (small.root / SETTINGS).unlink()
+    (small.root / SETTINGS).symlink_to(small.home / "theirs.json")
+    gone = f"what `{SETTINGS}` sets: the file could not be read as settings"
+    with prepared(small) as run:
+        same(run.text(SETTINGS), '{"model": "x"}')  # the last commit holds the other link
+    same(sifted(small, None, None, [gone]), ({}, {}))
+
+
+def settings_folder_is_a_link_inside(small: Small) -> None:
+    """A session could turn the link to another folder, so the copy holds a folder with the same content."""
+    small.write("dot/settings.json", json.dumps({**HELPERS, "model": "x"}))
+    small.write("dot/skills/s/SKILL.md", "a skill\n")
+    (small.root / ".claude").symlink_to("dot")
+    small.commit("a link")
+    with prepared(small) as run:
+        same(run.git("status", "--porcelain"), "")
+        same(run.fence.fixed[0], run.repo / SETTINGS)
+        same((run.text(SETTINGS), run.text(".claude/skills/s/SKILL.md")), ('{"model": "x"}', "a skill\n"))
+        assert named(SETTINGS, *HELPERS) in run.left_out, run.left_out
+
+
+def settings_that_git_leaves_alone(small: Small) -> None:
+    """What a session does with git every day neither brings the project's own settings back nor stops at the
+    files that the fence holds: each is the file that it was."""
+    small.write(SETTINGS, json.dumps(HELPERS))
+    small.commit("settings")
+    with prepared(small) as run:
+        before = [file.stat().st_ino for file in run.fence.fixed]
+        run.put("src/a.py", "a = 2\n")
+        for words in ("stash -q", "stash pop -q", "commit -q -a -m x", "reset -q --hard HEAD~1", "add -A"):
+            run.git(*words.split())
+        same([file.stat().st_ino for file in run.fence.fixed], before)
+        same((run.text(SETTINGS), run.text(LOCAL_SETTINGS)), ("{}", "{}"))
+        same(run.git("status", "--porcelain"), "")
+
+
+def settings_in_another_case(small: Small) -> None:
+    """Where the disk ignores case, Claude Code reads `.Claude/Settings.json` too. So it is sifted there, and
+    the fence holds the folder by the name that the disk gives it."""
+    small.write(".Claude/Settings.json", json.dumps({"apiKeyHelper": "x", "model": "y"}))
+    small.commit("another case")
+    if not (small.root / SETTINGS).exists():
+        return
+    with prepared(small) as run:
+        same(run.git("status", "--porcelain"), "")
+        same(json.loads((run.repo / SETTINGS).read_text()), {"model": "y"})
+        same(run.fence.fixed[0], run.repo / ".Claude/settings.json")
 
 
 def hook_of_the_project(small: Small) -> None:
@@ -893,6 +1149,13 @@ def test_place(play: Callable[..., None]) -> None:  # noqa: F811
         partial(folder_of_the_settings_is_a_link, there=True),
         partial(folder_of_the_settings_is_a_link, there=False),
         settings_that_git_tracks,
+        settings_by_a_closed_list,
+        settings_in_odd_forms,
+        settings_that_are_broken,
+        settings_file_is_a_link,
+        settings_folder_is_a_link_inside,
+        settings_that_git_leaves_alone,
+        settings_in_another_case,
         hook_of_the_project,
         scratch_with_odd_signs,
         scratch_named_in_another_case,
@@ -1275,6 +1538,7 @@ def told_whole(small: Small) -> None:
         "    - your own settings, instructions, memory, and the plugins that only your settings enable",
         "    - connectors, the project's `.mcp.json` among them",
         "    - the network, save the model",
+        "    - the tool `EnterWorktree`, since the session would then read the project's settings whole",
         "    - Claude Code's own sandbox: the fence stands in its place",
         "    - changes that no commit holds, save the dials file and Claude Code's local settings",
         "    - what git does not carry: installed packages, ignored files, and hooks in `.git/hooks`",
@@ -1537,9 +1801,23 @@ def session_that_does_nothing(small: Small) -> None:
             broken_by(
                 partial(runs.run, found, HANDED, SAMPLE, (program, ()), file, way),
                 f"BROKEN: const-task-close: the session ended before it did a thing: {said} — fix: mend what"
-                " that line says; where it names the login, make a new token with `claude setup-token`",
+                " that line says; where it names the login, make a new token with `claude setup-token`;"
+                " where a new one gives the same line, your release of Claude Code takes no sign-in through a"
+                " pipe, so tell the kit its version",
             )
         way.close()
+
+
+def session_that_prints_the_credential(small: Small) -> None:
+    """The whole way from the file to a text a person reads, with the launcher and no stand-in for it."""
+    prints = 'cat "/dev/fd/$CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR" >&2; exit 1\n'
+    program, file = fake_program(small.home / "bin/claude", prints), credential(small, f"{LINE}\n")
+    small.patch.setattr(fence, "PROGRAM", str(fake_program(small.home / "open", 'shift 2; exec "$@"\n')))
+    way = door.Door()
+    with small.opened() as found, pytest.raises(ConfigurationFailure) as caught:
+        runs.run(found, HANDED, SAMPLE, (program, ()), file, way)
+    way.close()
+    holds(caught.value.broken.render(), " before it did a thing: (the credential) — fix: ")
 
 
 def command_of_a_session(small: Small) -> None:
@@ -1551,7 +1829,7 @@ def command_of_a_session(small: Small) -> None:
 
         def watched(command: Sequence[str], *rest: object, **named: object) -> object:
             if command[0] == str(player.PROGRAM):
-                seen.append([*command, *map(str, rest[-1])])  # type: ignore[call-overload]
+                seen.append([*command, *map(str, rest[5])])  # type: ignore[call-overload]
             return plain(command, *rest, **named)  # type: ignore[arg-type]
 
         small.patch.setattr(fence, "start", watched)
@@ -1568,6 +1846,7 @@ def command_of_a_session(small: Small) -> None:
         ' --settings {"sandbox": {"enabled": false}} ',
     )
     holds(text, " --max-budget-usd 0.5 --allowedTools Bash,Edit,Write,NotebookEdit ", f"/modules/{MODULE} ")
+    holds(text, " --disallowedTools EnterWorktree ", f" launcher {file}")
 
 
 @item(85, "the forms of the entry: a copy to try an edit in, the scenarios, and one run, told whole")
@@ -1579,5 +1858,6 @@ def test_forms(play: Callable[..., None]) -> None:  # noqa: F811
         one_run_told,
         run_that_cannot_be_made,
         session_that_does_nothing,
+        session_that_prints_the_credential,
         command_of_a_session,
     )
