@@ -16,9 +16,11 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import replace
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 from unittest import mock
 
+import ends_in_words
 import made_up_tc1
 import made_up_tc2
 import made_up_tc3
@@ -50,6 +52,7 @@ from task_close_gate import (
     diagnose_tc7,
     diagnose_tc8,
     diagnose_told,
+    messages,
 )
 from task_close_gate.diagnose_change import Checked
 from task_close_gate.diagnose_checks import CHECKS
@@ -1933,3 +1936,18 @@ def test_diagnosis_tables_agree() -> None:
         ends = [tuple(re.findall(r"`([A-Z-]+)`:", cell)) for cell in (right, wrong)]
         scenario = SCENARIOS[key.strip()]
         same((key, ends), (key, [tuple(scenario.right), tuple(scenario.wrong)]))
+
+
+@item(98, "the sentence of every end of the eight scenarios, word for word")
+def test_ends_in_words() -> None:
+    """No document repeats these texts, so the tests hold them whole, with the order of the ends."""
+    kinds = ("right", "wrong", "by_hand", "not_arisen")
+    for number in range(1, 9):
+        ends = import_module(f"task_close_gate.diagnose_tc{number}").ENDS
+        found = {kind: list(getattr(ends, kind).items()) for kind in kinds}
+        typed = ends_in_words.ENDS[f"TC-{number}"]
+        same(found, {kind: list(typed[kind].items()) for kind in kinds})
+    same(
+        messages.tc8_ran_too("sh other.sh"),
+        "another copy of the check, or one on another folder, ran too: `sh other.sh`",
+    )

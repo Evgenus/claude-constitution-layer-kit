@@ -221,9 +221,27 @@ Nobody ruled on these one by one. The session took them, and the yes on this cha
 
 <a id="r25"></a>**R25.** If Anthropic's terms rule the use of R14 out, the way of signing in is ruled again.
 
+## 11. Where the texts of a diagnosis are written out
+
+[Rule 9 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r9) had a module's document write out each message its code prints. The diagnosis of the pilot prints about 290 texts, some 27,000 characters. Its document had about 1,100 left under its ceiling.
+
+- **A. In the code and its tests alone.** The rule stays for errors and for findings that can block work. The texts of a diagnosis are left out, and the tests hold them typed by hand.
+  - **Pros:** each text stands once, so no copy can go out of date; no pages are added in the eleven other modules.
+  - **Cons:** nobody can read all these texts in one document; it makes an exception to the rule.
+- **B. On a page of its own in the module's folder.** The rule stays.
+  - **Pros:** all texts are read and reviewed in one place.
+  - **Cons:** up to twelve long pages repeat the code; no check compares the two.
+- **C. In the document, with a higher ceiling,** of about 137,000 characters.
+  - **Pros:** everything about a module stays in one document.
+  - **Cons:** it is the longest kind of document already.
+
+The session recommended A, since a report blocks nothing and a copy that nobody compares goes out of date. The decider picked A in chat on 2026-12-20: "A, code and tests".
+
+<a id="r26"></a>**R26.** A module's document leaves out the texts of its diagnosis: those of its checks, its scenarios and their ends. They stand in the module's code and, typed by hand, in its fixtures. The rule on every other message stands.
+
 ## Applied
 
-The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23 and R25, with the diagnosis of the pilot. The eleven other modules write `none` in the new section. The decider chose in chat on 2026-12-19 that this record lands with the build: "A, with the build". R7, R8, R11 and R24 wait for the wave and the run before it, which the rollout plan holds. So every item has its home, and the record is born `inactive`.
+The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23, R25 and R26, with the diagnosis of the pilot. The eleven other modules write `none` in the new section. The decider chose in chat on 2026-12-19 that this record lands with the build: "A, with the build". R7, R8, R11 and R24 wait for the wave and the run before it, which the rollout plan holds. So every item has its home, and the record is born `inactive`.
 
 ## Carry list
 
@@ -252,3 +270,4 @@ The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23 and R25,
 23. R23 — [the skill row of template §6](../../module-template/MODULE.md#t6).
 24. R24 — pending: [item 9.47 of the rollout plan](../rollout-plan.md#s9-47).
 25. R25 — [limit 9 of the runner's page](../../shared/DIAGNOSE.md#g9).
+26. R26 — [rule 9 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r9); [rule 1 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r1); [the error messages of template §6](../../module-template/MODULE.md#t6).
