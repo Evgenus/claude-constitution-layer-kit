@@ -111,7 +111,7 @@ The session recommended C, since judges are the costly part. The decider picked 
 
 The session recommended A, by a small margin over B, since each module then reads only its own block. The decider picked A in chat on 2026-12-16: "A, module's dials".
 
-<a id="r9"></a>**R9.** An accepted behaviour is an entry of the dial `accepted` in the namespace of the module whose scenario showed it. It holds the scenario, what was seen and the reason. The skill shows the entry together with the two questions. The answer "yes, I meant that" is the yes for writing it. It is tried in the copy before that, and no second question follows.
+<a id="r9"></a>**R9.** An accepted behaviour is an entry of the dial `accepted` in the namespace of the module whose scenario showed it. It holds the scenario, what was seen and the reason. The skill shows the entry together with the two questions. The answer "yes, I meant that" is the yes for writing it. It is tried in the copy before it is written, and no second question follows.
 
 <a id="r10"></a>**R10.** A behaviour that has changed since its entry is asked about again.
 
