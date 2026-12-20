@@ -62,8 +62,8 @@ def _made(
     checks: Callable[[], Sequence[Check]],
     scenarios: Callable[[], Scenarios] | None,
 ) -> int:
-    """Its lines go to the screen and to the platform's data folder for the plugin, never to the folder the
-    dial `log_dir` names: that one lies in the checkout, which is only read."""
+    """Its lines go to the screen and to the platform's data folder for the plugin where it names one. They
+    never go to the folder the dial `log_dir` names: that one lies in the checkout, which is only read."""
     if any(argument in HELP for argument in argv):
         output.out(messages.o11_help("diagnose.sh", USAGE))
         return EXIT_GREEN

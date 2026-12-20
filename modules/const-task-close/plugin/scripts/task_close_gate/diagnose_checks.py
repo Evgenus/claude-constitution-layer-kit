@@ -427,8 +427,10 @@ def d13(project: Project) -> Iterator[Seen]:
     if not missing or (mode == ["bypassPermissions"] and not alone):
         return
     cannot_ask = [*([messages.d13_ci(alone)] if alone else []), *here]
-    file = SHARED if alone else ""
-    yield messages.d13_no_rule(missing, len(taught), cannot_ask, file, scan in missing)
+    wanted = list(taught.values()) if alone else missing  # there the rules of the file do not count either
+    yield messages.d13_no_rule(
+        len(missing), len(taught), wanted, cannot_ask, SHARED if alone else "", scan in wanted
+    )
 
 
 def _takes(name: str, mode: str) -> bool:

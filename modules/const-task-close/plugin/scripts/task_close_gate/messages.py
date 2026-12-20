@@ -12,6 +12,7 @@ holding any other document: no text here cites one.
 from __future__ import annotations
 
 import json
+import shlex
 from collections.abc import Callable, Mapping, Sequence
 
 from constitution_layer_kit import identity
@@ -822,22 +823,22 @@ def d13_ci(paths: Sequence[str]) -> str:
 
 
 def d13_no_rule(
-    missing: Sequence[str], taught: int, cannot_ask: Sequence[str], name: str, scan: bool
+    missing: int, taught: int, wanted: Sequence[str], cannot_ask: Sequence[str], name: str, scan: bool
 ) -> Seen:
-    """`missing`: the rules to add, each shown as JSON writes it, so that it can be pasted and is escaped
-    there; `name`: the one file that a session of CI has, or "" where CI starts none; `scan`: the scan's rule
-    is missing."""
-    rules = ", ".join(f"`{json.dumps(rule)}`" for rule in missing)
+    """`wanted`: the rules to add, each as it can be pasted: as JSON writes it, or in quotes of the shell for
+    a command of CI; `name`: the one file that a session of CI has, or "" where CI starts none; `scan`: the
+    scan's rule is among them."""
+    rules = ", ".join(f"`{shlex.quote(rule) if name else json.dumps(rule)}`" for rule in wanted)
     unasked = f"; sessions that cannot ask: {', '.join(cannot_ask)}" if cannot_ask else ""
     return Seen(
         Kind.FINDING if cannot_ask else Kind.FACT,
         "`permissions.allow`" + (f" of {name}" if name else ""),
-        (f"no rule there fits {len(missing)} of the {taught} commands the module teaches{unasked}",),
+        (f"no rule there fits {missing} of the {taught} commands the module teaches{unasked}",),
         "A session with you at it may ask first. A session that cannot ask is refused, and leaves its files"
         " or skips the scan.",
         (
-            f"Give the session of that workflow {rules} after `--allowedTools`. A rule of a settings file"
-            " waits until a person trusts the folder, and `claude -p` never asks for that."
+            f"Give the session of that workflow {rules} after `--allowedTools`. A rule of the project's"
+            " settings file waits until a person trusts the folder, and `claude -p` never asks for that."
             if name
             else f"Add {rules} to the list, if sessions here run with nobody to ask."
         )

@@ -1305,12 +1305,22 @@ def d13_ci_has_no_rule_of_this_machine(small: Small, command: str, alone: bool) 
     )
     same(looked.seen[0].evidence, (wanted,))
     fix = str(looked.seen[0].fix)
-    assert fix.startswith('Give the session of that workflow `"Bash(git add *)"`'), fix
+    assert fix.startswith("Give the session of that workflow `'Bash(git add *)'`"), fix
     said = (
-        " after `--allowedTools`. A rule of a settings file waits until a person trusts the folder, and"
-        " `claude -p` never asks for that. The last rule holds the plugin folder of this run."
+        " after `--allowedTools`. A rule of the project's settings file waits until a person trusts the"
+        " folder, and `claude -p` never asks for that. The last rule holds the plugin folder of this run."
     )
     assert said in fix, fix
+
+
+def d13_some_rules_in_ci(small: Small) -> None:
+    """The rules that the tracked file has do not count there either, so the fix gives every rule."""
+    rules(small, allow=ALLOW[:-1])
+    small.ci("  - run: claude -p 'close the task'\n")
+    looked = small.look("D13")
+    only(looked, Kind.FINDING, "no rule there fits 1 of the 5")
+    given = re.findall(r"`'(Bash\(.*?\))'`", str(looked.seen[0].fix))
+    same((len(given), given[:4]), (5, ALLOW[:-1]))
 
 
 def d13_rules_that_wait_for_trust(small: Small) -> None:
@@ -1436,6 +1446,7 @@ def test_d13(play: Callable[..., None]) -> None:
             partial(d13_ci_has_no_rule_of_this_machine, command=command, alone=alone)
             for command, alone in calls.items()
         ),
+        d13_some_rules_in_ci,
         d13_rules_that_wait_for_trust,
         d13_strongest_mode_wins,
         d13_user_who_is_never_asked,

@@ -7,7 +7,7 @@ status: active
 
 # The diagnosis of a module
 
-The template rules of [section 14](MODULE.md#t14) of the module template. The shared runner, its fence and its limits are on [the runner's page](../shared/DIAGNOSE.md#g6). Like the template, this page stands in no policy's territory, and a module's document does not copy it.
+The template rules of [section 14](MODULE.md#t14) of the module template. The shared runner, its fence and its limits are on [the runner's page](../shared/DIAGNOSE.md#g6). Like the template, this page stands in no policy's territory, and a module's document does not copy it. A diagnosis has both parts, checks and scenarios. A module that does not ship them yet writes `none` in its section 14.
 
 <a id="d1"></a>
 ## Checks
@@ -26,7 +26,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. The sh
 5. A judge says whether the moment arose. Where it cannot tell, it says so, and a person reads the run.
 6. A judge is trusted only after an attack. Someone who did not write it makes up runs that should fool it. Every such run that did fool it stays as a case of the fixtures.
 7. A scenario whose condition the project does not meet is skipped, and the run says so.
-8. Its price is measured by paid runs with the real model, made on the decider's word. Before a release, the made-up runs are played on macOS too, as a live item of [§10](MODULE.md#t10).
+8. Its price is measured by paid runs with the real model, made on the decider's word. The made-up runs are played on macOS too, as a live item of [§10](MODULE.md#t10), when [the gate-list page](../docs/guide/gate-list-and-ci.md#g1) asks it.
 
 <a id="d3"></a>
 ## Skill
@@ -48,4 +48,4 @@ The template rules of [section 14](MODULE.md#t14) of the module template. The sh
 <a id="d4"></a>
 ## Accepted
 
-**Accepted** *(template rule)*. Where the user meant a behaviour, the skill shows an entry for the module's dial `accepted`, tried in a copy as any edit. The answer "yes, I meant that" is the yes for that one entry, and nobody asks a second time. An entry names a wrong end, and the name alone is compared. A later run with that end is told as accepted and not asked about. A run with another wrong end is asked about. An entry that names no scenario of the module, or no wrong end of that scenario, is a finding of the checks.
+**Accepted** *(template rule)*. Where the user meant a behaviour, the project gets an entry of the module's dial `accepted`. The skill shows it together with the two questions, its reason still open. The answer "yes, I meant that" is the yes for that one entry. It is tried in a copy before it is written, and nobody asks a second time. An entry names a wrong end, and the name alone is compared. A later run with that end is told as accepted and not asked about. A run with another wrong end is asked about. An entry that names no scenario of the module, or no wrong end of that scenario, is a finding of the checks.

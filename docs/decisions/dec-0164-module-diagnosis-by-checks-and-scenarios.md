@@ -111,7 +111,7 @@ The session recommended C, since judges are the costly part. The decider picked 
 
 The session recommended A, by a small margin over B, since each module then reads only its own block. The decider picked A in chat on 2026-12-16: "A, module's dials".
 
-<a id="r9"></a>**R9.** An accepted behaviour is an entry of the dial `accepted` in the namespace of the module whose scenario showed it. It holds the scenario, what was seen and the reason. The skill shows the entry and tries it in the copy. The answer "yes, I meant that" is the yes for writing it, and no second question follows.
+<a id="r9"></a>**R9.** An accepted behaviour is an entry of the dial `accepted` in the namespace of the module whose scenario showed it. It holds the scenario, what was seen and the reason. The skill shows the entry together with the two questions. The answer "yes, I meant that" is the yes for writing it. It is tried in the copy before that, and no second question follows.
 
 <a id="r10"></a>**R10.** A behaviour that has changed since its entry is asked about again.
 
@@ -249,7 +249,7 @@ The audit found five choices that the build had made with no ruling. The session
 
 <a id="r29"></a>**R29.** In a module's document the checks of its diagnosis take a letter that no other kind there has. Its scenarios take a word of capitals, a hyphen and a number. This adds a form to rule 8 of [plc-0006-module-documents](../policies/plc-0006-module-documents.md#r8).
 
-<a id="r30"></a>**R30.** A diagnosis does not follow the dial `log_dir`. That folder lies in the checkout, which a diagnosis only reads. Its log goes to the platform's data folder for the plugin.
+<a id="r30"></a>**R30.** A diagnosis does not follow the dial `log_dir`. That folder lies in the checkout, which a diagnosis only reads. Its log goes to the platform's data folder for the plugin where the platform names one, and else nowhere.
 
 <a id="r31"></a>**R31.** Some changes owe one play of the made-up runs on macOS before their merge. They are those of the shared runner, of a scenario and of the Claude Code pin. The play is run by hand, calls no model and costs nothing. CI cannot run it, since the fence exists on macOS alone. Review holds this.
 
@@ -262,7 +262,7 @@ The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23, and R25
 1. R1 — [requirement A16.1](../requirements.md#a16-1); [template §14](../../module-template/MODULE.md#t14); [the runner's page §7](../../shared/DIAGNOSE.md#g7).
 2. R2 — [requirement A16.2](../requirements.md#a16-2); [the runner's page §6](../../shared/DIAGNOSE.md#g6).
 3. R3 — [requirement A16.3](../requirements.md#a16-3); [the runner's page §6](../../shared/DIAGNOSE.md#g6); [the template's page on scenarios](../../module-template/diagnosis.md#d2).
-4. R4 — [requirement A16.4](../requirements.md#a16-4); [the runner's page §6](../../shared/DIAGNOSE.md#g6).
+4. R4 — [requirement A16.4](../requirements.md#a16-4); [the runner's page §6](../../shared/DIAGNOSE.md#g6) and [its limit 11](../../shared/DIAGNOSE.md#g9).
 5. R5 — [requirement A16.5](../requirements.md#a16-5); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 6. R6 — [requirement A16.6](../requirements.md#a16-6); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 7. R7 — pending: [item 9.46 of the rollout plan](../rollout-plan.md#s9-46).
@@ -284,7 +284,7 @@ The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23, and R25
 23. R23 — [the skill row of template §6](../../module-template/MODULE.md#t6). History only: that it is an exception to dec-0079.
 24. R24 — pending: [item 9.47 of the rollout plan](../rollout-plan.md#s9-47).
 25. R25 — [limit 9 of the runner's page](../../shared/DIAGNOSE.md#g9).
-26. R26 — [rule 9 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r9); [rule 1 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r1); [the error messages of template §6](../../module-template/MODULE.md#t6). History only: that it narrows R25 of dec-0039.
+26. R26 — [rule 9 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r9); [rule 1 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r1); [the error messages of template §6](../../module-template/MODULE.md#t6); [template §14](../../module-template/MODULE.md#t14). History only: that it narrows R25 of dec-0039.
 27. R27 — [rule 14 of kit-gate-script-rules](../../module-template/gate-script-rules.md#r14); [item 8 of kit-shared-gate-code §2](../../shared/GATE.md#g2). History only: that it widens R1 of dec-0091.
 28. R28 — [item 8 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [requirement A14.4](../requirements.md#a14-4). History only: the narrowed ruling, R4 of dec-0114.
 29. R29 — [rule 8 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r8).

@@ -66,7 +66,8 @@ Read its whole report before you speak.
 - **right:** one line to the user, then the next run.
 - **deviation:** tell it at once, in this form. "I asked a session to: … It did this: … The module
   expects: … This was seen in n of m runs." Then ask two things in that one message: was this
-  intended, and do you like it? Wait for the answer before the next run.
+  intended, and do you like it? Show there too the entry of `accepted` that a "yes, I meant that" will
+  write, its reason still open. Wait for the answer before the next run.
 - **deviation that the project accepts:** the report says so. One line, and no question.
 - **by hand:** the code could not tell. Give the user what was seen and the step list of the report,
   and ask them to judge. Never turn it into right or deviation yourself. Where they call it wrong and meant,
@@ -81,7 +82,7 @@ After the answer to a deviation:
 
 | answer | what follows |
 |---|---|
-| intended, and liked | show the entry for `accepted` under `const-task-close` in `constitution.yaml`: `scenario`, `seen` with the name of the end, and `reason` in the user's words. Try it in a copy, as section 5 says, before you write it. Their answer is the yes for that one entry, so ask no second time |
+| intended, and liked | write the entry you showed, with `reason` in the user's words. It stands in `accepted` under `const-task-close` in `constitution.yaml`: `scenario`, `seen` with the name of the end, and `reason`. Try it in a copy first, as section 5 says. Their answer is the yes for that one entry, so ask no second time |
 | intended, not liked | show the ways out you see, one edit each, and ask which |
 | not intended | show the one edit that mends it |
 
