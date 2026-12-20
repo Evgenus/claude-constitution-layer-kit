@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
+from constitution_layer_kit.repository import is_markdown
 
 from . import dials, messages
 from .model import SCAN, Pair, TaskCloseDials
@@ -60,7 +61,7 @@ def scan_calls(project: Project) -> dict[str, list[str]]:
     """The lines that call the scan, in the CI files and in the files they name, one level deep."""
     ci = ci_files(project)
     whole = "\n".join(ci.values())
-    called = [p for p in project.tracked if p in whole and p not in ci and not p.endswith(".md")]
+    called = [p for p in project.tracked if p in whole and p not in ci and not is_markdown(p)]
     called = [path for path in called if not (project.root / path).is_dir()]  # a submodule is a folder
     lines = {
         path: [line for line in text.split("\n") if SCAN.removesuffix(".sh") in line]

@@ -122,13 +122,22 @@ class Change:
 def _heads(place: Place, ref: str) -> dict[str, dict[str, str]]:
     """The keys at the top of each Markdown file that has `stakes` there, from one look at the key lines."""
     lines = answer(
-        place, "grep", "-z", "-n", "-I", "-E", "^(---|[A-Za-z_][A-Za-z0-9_-]*:.*)$", ref, "--", "*.md"
+        place,
+        "grep",
+        "-z",
+        "-n",
+        "-I",
+        "-E",
+        "^(---[[:space:]]*|[A-Za-z_][A-Za-z0-9_-]*:.*)$",
+        ref,
+        "--",
+        "*.md",
     )
     rows: dict[str, list[tuple[int, str]]] = {}
     for line in (lines or "").split("\n"):
         parts = line.split("\0")
         if len(parts) == 3:
-            rows.setdefault(parts[0].removeprefix(f"{ref}:"), []).append((int(parts[1]), parts[2]))
+            rows.setdefault(parts[0].removeprefix(f"{ref}:"), []).append((int(parts[1]), parts[2].rstrip()))
     found = {}
     for path, (first, *rest) in rows.items():
         end = next((number for number, text in rest if text == "---"), 0)

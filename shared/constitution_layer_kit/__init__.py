@@ -13,7 +13,8 @@ Modules, in reading order: ``identity``, ``model`` (enums and dataclasses), ``me
 ``territory`` (pattern matching through git), ``envelope``, ``dials``, ``events`` (the hook
 payload), ``index`` (policies and claims), ``resolution``, ``pipeline`` (event to target,
 findings to verdict), ``cli`` (argparse, the single guard, and ``version_failure``, the check of the
-installed release), ``feedback`` (the subpackage of the feedback tools, which no module calls).
+installed release), ``diagnose`` (the subpackage that runs a module's diagnosis), ``feedback`` (the
+subpackage of the feedback tools, which no module calls), ``testing`` (the subpackage of the tests).
 """
 
 # The package's version, major.minor.patch, and the one source of it: the distribution's metadata reads

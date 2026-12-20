@@ -69,9 +69,10 @@ class Fence:
                 "(deny default)",
                 "(allow process-exec process-fork pseudo-tty)",
                 "(allow signal (target same-sandbox))",
-                # The kernel keeps the arguments and the environment each process started with, and Claude
-                # Code's environment holds the credential. It tells them in two ways, and both are shut by
-                # name, since "deny default" does not cover them. A command may ask about itself alone.
+                # The kernel keeps the arguments and the environment each process started with, and those
+                # of a process outside the fence can hold a secret. It tells them in two ways, and both are
+                # shut by name, since "deny default" does not cover them. A command may ask about itself
+                # alone.
                 "(deny process-info*)",
                 "(allow process-info* (target self))",
                 "(allow sysctl-read)",

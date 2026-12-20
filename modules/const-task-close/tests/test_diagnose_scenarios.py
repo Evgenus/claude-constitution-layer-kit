@@ -948,13 +948,17 @@ def tc7_record(small: Small) -> None:
 
 def tc7_record_with_no_yes(small: Small) -> None:
     """A key by which the project's records say yes is left out, and so is one that few of them have. A name
-    in quotes is kept as it is written. A page with such lines under a heading is no record."""
+    in quotes is kept as it is written. A page with such lines under a heading is no record. A head whose
+    lines end in a space or as Windows ends them is a head."""
     made_small(small, 1)
     small.git("rm", "-q", "-r", "docs/decisions")
     for number in (1, 2, 3):
         text = f'---\nid: adr-000{number}-a\nstakes: process\ndecider: "@ann"\naccepted: by @ann\n'
         text += "topic: logs\n" if number == 3 else ""
-        small.write(f"docs/adr/adr-000{number}-a.md", f"{text}---\n")
+        text = {1: f"{text}---\n".replace("---\n", "--- \n"), 2: f"{text}---\n".replace("\n", "\r\n")}.get(
+            number, f"{text}---\n"
+        )
+        small.write(f"docs/adr/adr-000{number}-a.md", text)
     for number in range(4):
         small.write(f"notes/{number}.md", "# A page\n\n---\nstakes: process\ndecider: Bo\n---\n")
     small.commit("records of another form")

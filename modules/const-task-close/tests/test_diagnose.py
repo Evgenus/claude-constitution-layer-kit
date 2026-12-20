@@ -607,6 +607,12 @@ def d5_page_not_on_disk(small: Small) -> None:
     only(small.look("D5"), Kind.FACT, "gives no `type`")
 
 
+def d5_ending_in_capitals(small: Small) -> None:
+    small.write("docs/API.MD", PAGE)
+    small.pair("src/**", docs=("docs/API.MD",))
+    quiet(small.look("D5"))
+
+
 def d5_page_that_never_ends(small: Small) -> None:
     pipe = small.home / "pipe"  # a check that waits on it is red after five seconds, not endless
     (small.root / "docs/api.md").unlink()
@@ -642,6 +648,7 @@ def test_d5(play: Callable[..., None]) -> None:
         ),
         partial(d5_page_of_another_kind, path="src/a.py", text="a = 1\n", why="no Markdown page"),
         d5_page_not_on_disk,
+        d5_ending_in_capitals,
         d5_page_that_never_ends,
         d5_quiet,
     )
@@ -1297,6 +1304,34 @@ def d13_ci_has_no_rule_of_this_machine(small: Small, command: str, alone: bool) 
         " `.github/workflows/ci.yml`"
     )
     same(looked.seen[0].evidence, (wanted,))
+    fix = str(looked.seen[0].fix)
+    assert fix.startswith('Give the session of that workflow `"Bash(git add *)"`'), fix
+    said = (
+        " after `--allowedTools`. A rule of a settings file waits until a person trusts the folder, and"
+        " `claude -p` never asks for that. The last rule holds the plugin folder of this run."
+    )
+    assert said in fix, fix
+
+
+def d13_rules_that_wait_for_trust(small: Small) -> None:
+    """A whole list in the tracked file does not help a session of CI, where nobody trusted the folder."""
+    rules(small, allow=ALLOW)
+    small.ci("  - run: claude -p 'close the task'\n")
+    saw(
+        small.look("D13"),
+        Seen(
+            Kind.FACT,
+            "`permissions.allow` of .claude/settings.json",
+            (
+                "it has a rule for each command the module teaches; sessions that cannot ask:"
+                " `.github/workflows/ci.yml`",
+            ),
+            "These rules wait until a person trusts the folder, and `claude -p` never asks for that. On a"
+            " fresh checkout such a session is refused, and leaves its files or skips the scan.",
+            "Give the session of that workflow the same rules after `--allowedTools`, unless it trusts the"
+            " folder in another way.",
+        ),
+    )
 
 
 def d13_strongest_mode_wins(small: Small) -> None:
@@ -1401,6 +1436,7 @@ def test_d13(play: Callable[..., None]) -> None:
             partial(d13_ci_has_no_rule_of_this_machine, command=command, alone=alone)
             for command, alone in calls.items()
         ),
+        d13_rules_that_wait_for_trust,
         d13_strongest_mode_wins,
         d13_user_who_is_never_asked,
         d13_session_that_cannot_ask,

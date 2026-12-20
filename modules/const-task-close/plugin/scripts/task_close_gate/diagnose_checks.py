@@ -15,6 +15,7 @@ from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.envelope import parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import STOP, MetaType, Severity, Status
+from constitution_layer_kit.repository import is_markdown
 
 from . import diagnose_accepted, dials, history, messages
 from .diagnose_platform import SHARED, USERS, fits, hooks_run, plugin_holds_a_stop, settings
@@ -152,7 +153,7 @@ def _no_page_of_today(path: str, text: str) -> str | None:
     """Why a file of `docs` does not say that it is a page of how things are now, or None."""
     envelope = parse_envelope(text)
     kind, status = envelope.text("type"), envelope.text("status")
-    if not path.endswith(".md"):
+    if not is_markdown(path):
         return messages.d5_no_markdown()
     if kind is None:
         return messages.d5_no_type()
@@ -421,6 +422,8 @@ def d13(project: Project) -> Iterator[Seen]:
     shared = held[SHARED].allow if SHARED in project.tracked else ()
     allowed = shared if alone else [rule for rules in held.values() for rule in rules.allow]
     missing = [rule for command, rule in taught.items() if not any(fits(r, command) for r in allowed)]
+    if alone and not missing:
+        yield messages.d13_needs_trust(SHARED, alone)
     if not missing or (mode == ["bypassPermissions"] and not alone):
         return
     cannot_ask = [*([messages.d13_ci(alone)] if alone else []), *here]

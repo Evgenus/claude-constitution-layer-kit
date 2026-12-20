@@ -825,7 +825,8 @@ def d13_no_rule(
     missing: Sequence[str], taught: int, cannot_ask: Sequence[str], name: str, scan: bool
 ) -> Seen:
     """`missing`: the rules to add, each shown as JSON writes it, so that it can be pasted and is escaped
-    there; `name`: the one file whose rules count, or "" where all do; `scan`: the scan's rule is missing."""
+    there; `name`: the one file that a session of CI has, or "" where CI starts none; `scan`: the scan's rule
+    is missing."""
     rules = ", ".join(f"`{json.dumps(rule)}`" for rule in missing)
     unasked = f"; sessions that cannot ask: {', '.join(cannot_ask)}" if cannot_ask else ""
     return Seen(
@@ -834,13 +835,30 @@ def d13_no_rule(
         (f"no rule there fits {len(missing)} of the {taught} commands the module teaches{unasked}",),
         "A session with you at it may ask first. A session that cannot ask is refused, and leaves its files"
         " or skips the scan.",
-        f"Add {rules} to the list, if sessions here run with nobody to ask."
+        (
+            f"Give the session of that workflow {rules} after `--allowedTools`. A rule of a settings file"
+            " waits until a person trusts the folder, and `claude -p` never asks for that."
+            if name
+            else f"Add {rules} to the list, if sessions here run with nobody to ask."
+        )
         + (
             " The last rule holds the plugin folder of this run. Name the one your sessions use, and write it"
             " anew after an update, since the folder holds the version."
             if scan
             else ""
         ),
+    )
+
+
+def d13_needs_trust(name: str, paths: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`permissions.allow` of {name}",
+        (f"it has a rule for each command the module teaches; sessions that cannot ask: {d13_ci(paths)}",),
+        "These rules wait until a person trusts the folder, and `claude -p` never asks for that. On a fresh"
+        " checkout such a session is refused, and leaves its files or skips the scan.",
+        "Give the session of that workflow the same rules after `--allowedTools`, unless it trusts the folder"
+        " in another way.",
     )
 
 
