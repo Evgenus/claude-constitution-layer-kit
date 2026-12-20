@@ -139,6 +139,19 @@ for m in ~/dev/claude-constitution-layer-kit/modules/const-*; do claude plugin u
 
 The shared package updates apart from the plugins. A plugin that needs a later release than the one installed stops its gates with a line. The line names the release and the plugin's own `INSTALL.md`. So when the plugins are updated first, those gates check nothing until the release is installed, and in a session they block nothing. Run the command of [prerequisite 3](#s1) at that tag.
 
+<a id="s7"></a>
+## Send feedback to the kit
+
+The kit's authors cannot see your project. You can tell them how the kit behaves there by one file that you make and send. The tools that help you make it are in the shared package from version 2.10.0 on. Install a release at that version or later as [prerequisite 3](#s1) says, with that release's tag in place of the tag there.
+
+1. In the project's top folder, run `python3 -m constitution_layer_kit.feedback text`.
+2. Paste what it prints into a fresh Claude Code session opened in that folder.
+3. Answer its questions.
+4. Read the file it writes, every line.
+5. Send it yourself, as a public issue of the kit's repository or, safer when unsure, by a private way you have to the kit's authors.
+
+The tools change no tracked file, and their own code sends nothing. The session is only asked to change nothing, so refuse any prompt to edit a file. The file goes to a path that git ignores, or to a place outside the repository. The last tool searches the file for the project's own names, and it cannot know a secret told in other words.
+
 <a id="s5"></a>
 ## Uninstall
 
