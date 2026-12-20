@@ -18,7 +18,7 @@ Every module is published, at manifest version `0.1.0` or later. A project insta
 2. The kit's public GitHub repository, `Evgenus/claude-constitution-layer-kit`, from which the modules are installed: git clones it with no credentials. And a local clone of it, for example at `~/dev/claude-constitution-layer-kit`: the commands below take the module names, the kernel, the scans and the fixtures from it.
 3. git, and Python 3.12 or newer as `python3` with the shared distribution `constitution-layer-kit`, for every gate. No plugin carries its package, `constitution_layer_kit`: each gate imports it from the `python3` your hooks run, so install the distribution there once. It brings PyYAML with it. pip clones the kit's repository with git and builds the distribution at the release tag. A module that needs a later release says so on its first line and points at its own `INSTALL.md`: install that tag then. pytest is needed only to run a module's fixtures, which is optional; no module's `requirements.txt` names pytest or pytest-xdist, since no gate needs them:
    ```bash check=none
-   python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.9.0#subdirectory=shared"
+   python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
    python3 -m pip install "pytest>=9.1"   # optional, for the fixtures: the floor of the shared package's extra testing
    ```
 4. Vale 3.23.0 or newer for [`const-language`](docs/requirements.md#const-language), and lychee 0.24.2 or newer for [`const-referencing`](docs/requirements.md#const-referencing):
@@ -138,6 +138,19 @@ for m in ~/dev/claude-constitution-layer-kit/modules/const-*; do claude plugin u
 ```
 
 The shared package updates apart from the plugins. A plugin that needs a later release than the one installed stops its gates with a line. The line names the release and the plugin's own `INSTALL.md`. So when the plugins are updated first, those gates check nothing until the release is installed, and in a session they block nothing. Run the command of [prerequisite 3](#s1) at that tag.
+
+<a id="s7"></a>
+## Send feedback to the kit
+
+The kit's authors cannot see your project. You can tell them how the kit behaves there by one file that you make and send. The tools that help you make it are in the shared package from version 2.10.0 on. Install a release at that version or later as [prerequisite 3](#s1) says, with that release's tag in place of the tag there.
+
+1. In the project's top folder, run `python3 -m constitution_layer_kit.feedback text`.
+2. Paste what it prints into a fresh Claude Code session opened in that folder.
+3. Answer its questions.
+4. Read the file it writes, every line.
+5. Send it yourself, as a public issue of the kit's repository or, safer when unsure, by a private way you have to the kit's authors.
+
+The tools change no tracked file, and their own code sends nothing. The session is only asked to change nothing, so refuse any prompt to edit a file. The file goes to a path that git ignores, or to a place outside the repository. The last tool searches the file for the project's own names, and it cannot know a secret told in other words.
 
 <a id="s5"></a>
 ## Uninstall

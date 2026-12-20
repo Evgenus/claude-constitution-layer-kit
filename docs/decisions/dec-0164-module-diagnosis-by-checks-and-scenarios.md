@@ -52,7 +52,7 @@ The session restated them with an example, and the decider answered "Yes, that i
 
 <a id="r2"></a>**R2.** A diagnosis has two stages. The checks are code and call no model: they find a setting that parses and is wrong. The scenarios are the second stage.
 
-<a id="r3"></a>**R3.** A scenario is a small task given to a headless session in a scratch copy of the project. The copy has the project's instructions, dials, settings and every installed module. What the session does is the evidence. A scenario whose condition the project does not meet is skipped, and the run says so.
+<a id="r3"></a>**R3.** A scenario is a small task given to a headless session in a scratch copy of the project. The copy has the project's instructions, dials, every installed module, and the project's settings as far as R17 lets them in. What the session does is the evidence. A scenario whose condition the project does not meet is skipped, and the run says so.
 
 <a id="r4"></a>**R4.** The verdict is given outside that harness. Code judges what code can. A reader that loads nothing of the project, or a person, judges the rest.
 
@@ -203,7 +203,7 @@ Nobody ruled on these one by one. The session took them, and the yes on this cha
 
 <a id="r16"></a>**R16.** Before a round of paid runs the skill gives the number of runs and their list price, and waits for a yes. Each run has a cap.
 
-<a id="r17"></a>**R17.** A session under test cannot reach the project's checkout or real remotes, the forge, or the person's keys and files outside the copy. Where the runner cannot hold that, it makes no run and says why. The fence exists on macOS alone. The checks need no fence and run everywhere.
+<a id="r17"></a>**R17.** A session under test cannot reach the project's checkout or real remotes, the forge, or the person's keys and files outside the copy. A project's own settings can name a program that Claude Code starts with the credential in reach. So only a closed list of their keys enters a run, and the result names what was left out. Where the runner cannot hold that, it makes no run and says why. The fence exists on macOS alone. The checks need no fence and run everywhere.
 
 <a id="r18"></a>**R18.** One run shows that a behaviour can happen and not how often. A finding says how many runs it rests on.
 

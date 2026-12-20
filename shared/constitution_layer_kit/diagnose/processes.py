@@ -70,7 +70,10 @@ def ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
 
 def stop_in(folder: Path, env: Mapping[str, str]) -> bool:
     """Stops each process of the person whose working folder lies in `folder`, such as one that started a
-    session of its own and so left every group. False where some still stand after that."""
+    session of its own and so left every group. False where some still stand after that, and for a folder whose
+    path the list of processes writes in other signs, such as one with a line break."""
+    if not str(folder).isprintable():
+        return False
     for _ in range(5):
         found = [pid for pid, at in _working_folders(env) if at.is_relative_to(folder) and pid != os.getpid()]
         if not found:

@@ -58,6 +58,7 @@ plc-0008-rollout-plan:
 
 plc-0009-shared-code:
   territory: &shared_code   # anchored: a ceiling of the length gate below holds exactly this territory
+    - "shared/FEEDBACK.md"
     - "shared/GATE.md"
     - "shared/MESSAGES.md"
     - "shared/ITEMS.md"
@@ -167,6 +168,7 @@ const-task-close:                     # task close as one act: a change that tou
       code:
         - "shared/constitution_layer_kit/**"
       docs:
+        - "shared/FEEDBACK.md"
         - "shared/GATE.md"
         - "shared/MESSAGES.md"
         - "shared/ITEMS.md"

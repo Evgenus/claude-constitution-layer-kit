@@ -66,7 +66,7 @@ The modules are published, each at version `0.1.0` or later. The kit is its own 
 
 ## Get started
 
-The [install guide](INSTALL.md) bootstraps a new project step by step. It starts with the prerequisites, the modules loaded first and two questions for you. Then come the dials file, the kernel copied, the first policies and the first record. A scan of every module follows, then a merge that names your yes. It also covers installing one module, updating and uninstalling. CI runs its commands on every change to the kit.
+The [install guide](INSTALL.md) bootstraps a new project step by step. It starts with the prerequisites, the modules loaded first and two questions for you. Then come the dials file, the kernel copied, the first policies and the first record. A scan of every module follows, then a merge that names your yes. It also covers installing one module, updating and uninstalling. CI runs its commands on every change to the kit. A project that uses the kit can send feedback to its authors, as [the install guide](INSTALL.md#s7) says.
 
 ## Repository map
 
