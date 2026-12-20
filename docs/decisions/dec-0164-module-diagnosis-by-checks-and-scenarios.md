@@ -52,9 +52,9 @@ The session restated them with an example, and the decider answered "Yes, that i
 
 <a id="r2"></a>**R2.** A diagnosis has two stages. The checks are code and call no model: they find a setting that parses and is wrong. The scenarios are the second stage.
 
-<a id="r3"></a>**R3.** A scenario is a small task given to a headless session in a scratch copy of the project. The copy has the project's instructions, dials, every installed module, and the project's settings as far as R17 lets them in. What the session does is the evidence. A scenario whose condition the project does not meet is skipped, and the run says so.
+<a id="r3"></a>**R3.** A scenario is a small task given to a headless session in a scratch copy of the project. The copy has the project's instructions, its dials, every module that its settings enable, and those settings as far as R17 lets them in. What the session does is the evidence. A scenario whose condition the project does not meet is skipped, and the run says so.
 
-<a id="r4"></a>**R4.** The verdict is given outside that harness. Code judges what code can. A reader that loads nothing of the project, or a person, judges the rest.
+<a id="r4"></a>**R4.** The verdict is given outside that harness. Code judges what code can. A person judges the rest. A reader that loads nothing of the project is deferred.
 
 <a id="r5"></a>**R5.** Each deviation goes to the user as behaviour, as soon as it is found. Two questions follow: was this intended, and do you like it. A report is written only when the user asks for one.
 
@@ -111,7 +111,7 @@ The session recommended C, since judges are the costly part. The decider picked 
 
 The session recommended A, by a small margin over B, since each module then reads only its own block. The decider picked A in chat on 2026-12-16: "A, module's dials".
 
-<a id="r9"></a>**R9.** An accepted behaviour is an entry of the dial `accepted` in the namespace of the module whose scenario showed it. It holds the scenario, what was seen and the reason. The skill shows the entry, and "yes, I meant that" is the yes for writing it.
+<a id="r9"></a>**R9.** An accepted behaviour is an entry of the dial `accepted` in the namespace of the module whose scenario showed it. It holds the scenario, what was seen and the reason. The skill shows the entry and tries it in the copy. The answer "yes, I meant that" is the yes for writing it, and no second question follows.
 
 <a id="r10"></a>**R10.** A behaviour that has changed since its entry is asked about again.
 
@@ -203,9 +203,9 @@ Nobody ruled on these one by one. The session took them, and the yes on this cha
 
 <a id="r16"></a>**R16.** Before a round of paid runs the skill gives the number of runs and their list price, and waits for a yes. Each run has a cap.
 
-<a id="r17"></a>**R17.** A session under test cannot reach the project's checkout or real remotes, the forge, or the person's keys and files outside the copy. A project's own settings can name a program that Claude Code starts with the credential in reach. So only a closed list of their keys enters a run, and the result names what was left out. Where the runner cannot hold that, it makes no run and says why. The fence exists on macOS alone. The checks need no fence and run everywhere.
+<a id="r17"></a>**R17.** A session under test cannot reach the project's checkout or real remotes, the forge, or the person's keys and files outside the copy. A project's own settings can name a program that Claude Code starts, or a variable that sends a request elsewhere or prints it. So only a closed list of their keys enters a run, and the result names what was left out. Two it does not name, `enabledPlugins` and `extraKnownMarketplaces`, since the runner itself loads what they enable. Where the runner cannot hold that, it makes no run and says why. The fence exists on macOS alone. The checks need no fence and run everywhere.
 
-<a id="r18"></a>**R18.** One run shows that a behaviour can happen and not how often. A finding says how many runs it rests on.
+<a id="r18"></a>**R18.** One run shows that a behaviour can happen and not how often. A deviation is told with the number of runs it rests on.
 
 <a id="r19"></a>**R19.** Each scenario states which end is right before its judge is written. Someone who did not write the judge attacks it with made-up runs before it is trusted.
 
@@ -215,7 +215,7 @@ Nobody ruled on these one by one. The session took them, and the yes on this cha
 
 <a id="r22"></a>**R22.** The eval case of a skill that only the user starts has the skill's command as its prompt. It holds what the skill makes a session do, since no tool call loads such a skill. It was tried on 2026-12-19 on Claude Code 2.1.282, with a stand-in for the model. Such a prompt loaded the skill's whole text. This adds a second form to the one case per skill of R2 of [dec-0093-module-evals-with-local-receipts](dec-0093-module-evals-with-local-receipts.md#r2).
 
-<a id="r23"></a>**R23.** The skill `diagnose` carries no order to load it first and no pointer line. It is an exception to [dec-0079-skills-named-at-their-moment](dec-0079-skills-named-at-their-moment.md).
+<a id="r23"></a>**R23.** The skill `diagnose` carries no order to load it first and no pointer line. It is an exception to R6 and R9 of [dec-0079-skills-named-at-their-moment](dec-0079-skills-named-at-their-moment.md#r6).
 
 <a id="r24"></a>**R24.** The pilot's diagnosis runs in a consumer project with the decider before the wave.
 
@@ -237,11 +237,25 @@ Nobody ruled on these one by one. The session took them, and the yes on this cha
 
 The session recommended A, since a report blocks nothing and a copy that nobody compares goes out of date. The decider picked A in chat on 2026-12-20: "A, code and tests".
 
-<a id="r26"></a>**R26.** A module's document leaves out the texts of its diagnosis: those of its checks, its scenarios and their ends. They stand in the module's code and, typed by hand, in its fixtures. The rule on every other message stands.
+<a id="r26"></a>**R26.** A module's document leaves out the texts that its diagnosis prints. They stand in the module's code and, typed by hand, in its fixtures. The document still gives each check in one line, each scenario's task and the names of its ends. The rule on every other message stands. This narrows R25 of [dec-0039-policies-state-their-kinds](dec-0039-policies-state-their-kinds.md#r25).
+
+## 12. Defaults that the audit of the build asked for
+
+The audit found five choices that the build had made with no ruling. The session took them, as it took those of section 10, and the yes on this change covers them.
+
+<a id="r27"></a>**R27.** The fixtures of a diagnosis stand in test files of their own, `tests/test_diagnose*.py`, beside the module's one test file and under the same numbering. This widens R1 of [dec-0091-module-fixtures-run-as-pytest](dec-0091-module-fixtures-run-as-pytest.md#r1).
+
+<a id="r28"></a>**R28.** A diagnosis may name the platform's own folder, to read there the person's settings and which plugins are installed. The last sentence of R4 of [dec-0114-module-effect-report-design](dec-0114-module-effect-report-design.md#r4) holds for the effect report.
+
+<a id="r29"></a>**R29.** In a module's document the checks of its diagnosis take a letter that no other kind there has. Its scenarios take a word of capitals, a hyphen and a number. This adds a form to rule 8 of [plc-0006-module-documents](../policies/plc-0006-module-documents.md#r8).
+
+<a id="r30"></a>**R30.** A diagnosis does not follow the dial `log_dir`. That folder lies in the checkout, which a diagnosis only reads. Its log goes to the platform's data folder for the plugin.
+
+<a id="r31"></a>**R31.** Some changes owe one play of the made-up runs on macOS before their merge. They are those of the shared runner, of a scenario and of the Claude Code pin. The play is run by hand, calls no model and costs nothing. CI cannot run it, since the fence exists on macOS alone. Review holds this.
 
 ## Applied
 
-The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23, R25 and R26, with the diagnosis of the pilot. The eleven other modules write `none` in the new section. The decider chose in chat on 2026-12-19 that this record lands with the build: "A, with the build". R7, R8, R11 and R24 wait for the wave and the run before it, which the rollout plan holds. So every item has its home, and the record is born `inactive`.
+The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23, and R25 to R31, with the diagnosis of the pilot. The eleven other modules write `none` in the new section. The decider chose in chat on 2026-12-19 that this record lands with the build: "A, with the build". R7, R8, R11 and R24 wait for the wave and the run before it, which the rollout plan holds. So every item has its home, and the record is born `inactive`.
 
 ## Carry list
 
@@ -259,15 +273,20 @@ The commits of this record's branch apply R1 to R6, R9, R10, R12 to R23, R25 and
 12. R12 — [requirement A16.3](../requirements.md#a16-3); [limit 7 of the runner's page](../../shared/DIAGNOSE.md#g9); [the template's page on scenarios](../../module-template/diagnosis.md#d2).
 13. R13 — [requirement A16.5](../requirements.md#a16-5); [the skill row of template §6](../../module-template/MODULE.md#t6); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 14. R14 — [requirement A16.8](../requirements.md#a16-8); [items 6 and 7 of the runner's page §8](../../shared/DIAGNOSE.md#g8) and [its limit 9](../../shared/DIAGNOSE.md#g9); [the template's install note](../../module-template/plugin/INSTALL.md).
-15. R15 — [the dials file](../../constitution.yaml), the entries `shared-code` and `module-template` of `const-doc-budgets.ceilings`.
+15. R15 — [the dials file](../../constitution.yaml), the entries `shared-code` and `module-template` of `const-doc-budgets.ceilings`. History only: the two numbers and windows of R10 of dec-0115 that it replaces.
 16. R16 — [requirement A16.8](../requirements.md#a16-8); [item 10 of the runner's page §8](../../shared/DIAGNOSE.md#g8); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 17. R17 — [requirement A16.8](../requirements.md#a16-8); [the runner's page §8](../../shared/DIAGNOSE.md#g8) and [its limit 1](../../shared/DIAGNOSE.md#g9).
 18. R18 — [requirement A16.5](../requirements.md#a16-5); [limit 6 of the runner's page](../../shared/DIAGNOSE.md#g9).
 19. R19 — [requirement A16.4](../requirements.md#a16-4); [the template's page on scenarios](../../module-template/diagnosis.md#d2).
-20. R20 — [rule 2 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r2).
+20. R20 — [rule 2 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r2). History only: that it widens R7 of dec-0114.
 21. R21 — [the head and rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11).
-22. R22 — [the eval case row](../../module-template/slot-guidance.md#s7); [step 4 of the module-development page](../guide/developing-a-module.md#s4).
-23. R23 — [the skill row of template §6](../../module-template/MODULE.md#t6).
+22. R22 — [the eval case row](../../module-template/slot-guidance.md#s7); [step 4 of the module-development page](../guide/developing-a-module.md#s4). History only: the trial of 2026-12-19, and that it adds to R2 of dec-0093.
+23. R23 — [the skill row of template §6](../../module-template/MODULE.md#t6). History only: that it is an exception to dec-0079.
 24. R24 — pending: [item 9.47 of the rollout plan](../rollout-plan.md#s9-47).
 25. R25 — [limit 9 of the runner's page](../../shared/DIAGNOSE.md#g9).
-26. R26 — [rule 9 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r9); [rule 1 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r1); [the error messages of template §6](../../module-template/MODULE.md#t6).
+26. R26 — [rule 9 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r9); [rule 1 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r1); [the error messages of template §6](../../module-template/MODULE.md#t6). History only: that it narrows R25 of dec-0039.
+27. R27 — [rule 14 of kit-gate-script-rules](../../module-template/gate-script-rules.md#r14); [item 8 of kit-shared-gate-code §2](../../shared/GATE.md#g2). History only: that it widens R1 of dec-0091.
+28. R28 — [item 8 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [requirement A14.4](../requirements.md#a14-4). History only: the narrowed ruling, R4 of dec-0114.
+29. R29 — [rule 8 of plc-0006-module-documents](../policies/plc-0006-module-documents.md#r8).
+30. R30 — [item 1 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [rule 12 of kit-gate-script-rules](../../module-template/gate-script-rules.md#r12).
+31. R31 — [the gate-list page](../guide/gate-list-and-ci.md).

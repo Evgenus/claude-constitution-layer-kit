@@ -52,8 +52,9 @@ Make no run without that yes, and no run beyond it.
 A run needs a file the user makes in a terminal of their own: one line,
 `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, that only they can read
 (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and is billed. Tell them that
-Anthropic's terms name no tool of this kind, and that it is for them to decide whether to use their
-plan here. Ask for the path of the file alone. Never read the file, and never ask for its content.
+Anthropic's terms name no tool of this kind, and that they bar developers from using a person's plan on
+their behalf. Here the user starts it, with their own token. It is for them to decide whether to use
+their plan so. Ask for the path of the file alone. Never read the file, and never ask for its content.
 
 ## 4. Run one scenario at a time
 
@@ -80,7 +81,7 @@ After the answer to a deviation:
 
 | answer | what follows |
 |---|---|
-| intended, and liked | show the entry for `accepted` under `const-task-close` in `constitution.yaml`: `scenario`, `seen` with the name of the end, and `reason` in the user's words. Their answer is the yes for that one entry |
+| intended, and liked | show the entry for `accepted` under `const-task-close` in `constitution.yaml`: `scenario`, `seen` with the name of the end, and `reason` in the user's words. Try it in a copy, as section 5 says, before you write it. Their answer is the yes for that one entry, so ask no second time |
 | intended, not liked | show the ways out you see, one edit each, and ask which |
 | not intended | show the one edit that mends it |
 
@@ -93,7 +94,8 @@ After the answer to a deviation:
    it stands, and D10 may tell it as a change not yet committed. Then run `--checks <that path>`, and
    say what changed in the report. An entry of `accepted` needs this too, since a wrong one is itself a
    finding.
-3. Ask for the yes to that one edit. One yes covers one edit.
+3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from
+   the answer, unless the copy showed a fault in it.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of
    `constitution.yaml` may be a decision that the project records.
 5. Run `--checks` in the project again, and say what it says now. No other check notices a wrong edit

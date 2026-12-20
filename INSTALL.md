@@ -142,7 +142,7 @@ The shared package updates apart from the plugins. A plugin that needs a later r
 <a id="s7"></a>
 ## Send feedback to the kit
 
-The kit's authors cannot see your project. You can tell them how the kit behaves there by one file that you make and send. The tools that help you make it are in the shared package from version 2.10.0 on. Install a release at that version or later as [prerequisite 3](#s1) says, with that release's tag in place of the tag there.
+The kit's authors cannot see your project. You can tell them how the kit behaves there by one file that you make and send. The tools that help you make it are in the shared package from version 2.10.0 on. The release that [prerequisite 3](#s1) installs holds them.
 
 1. In the project's top folder, run `python3 -m constitution_layer_kit.feedback text`.
 2. Paste what it prints into a fresh Claude Code session opened in that folder.

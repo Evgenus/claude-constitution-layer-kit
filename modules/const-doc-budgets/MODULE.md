@@ -40,7 +40,7 @@ A document a project keeps grows with every change that touches it. Nobody measu
 5. [dec-0020-gate-script-rules](../../docs/decisions/dec-0020-gate-script-rules.md) — the gate-script rules the module's scripts follow.
 6. [dec-0022-output-log-through-logging](../../docs/decisions/dec-0022-output-log-through-logging.md) — the output log is built on the standard library's `logging`.
 7. [dec-0038-log-record-per-print](../../docs/decisions/dec-0038-log-record-per-print.md) — one log record per print.
-8. [dec-0026-imports-at-the-top](../../docs/decisions/dec-0026-imports-at-the-top.md) — every import at the top of its file.
+8. [dec-0026-imports-at-the-top](../../docs/decisions/dec-0026-imports-at-the-top.md) — every import at the top of its file, save the marked ones.
 9. [dec-0025-shared-gate-code-linked](../../docs/decisions/dec-0025-shared-gate-code-linked.md) — the shared code was linked into the plugin; item 17 says what became of the link.
 10. [dec-0010-module-research-per-module](../../docs/decisions/dec-0010-module-research-per-module.md) — the mechanism choices of [§6](#t6) rest on this module's own dated comparison.
 11. [dec-0042-interaction-module-rulings](../../docs/decisions/dec-0042-interaction-module-rulings.md) — a gate whose own dial leaves it examining nothing says so in one line at session start.

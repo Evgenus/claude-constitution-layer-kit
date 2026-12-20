@@ -81,7 +81,7 @@ Four fixed sub-slots follow the table:
 
 **Gate-script rules** *(template rule)*: every Python script a module ships follows [kit-gate-script-rules](gate-script-rules.md). The fresh-context validation checks them.
 
-**Error messages** *(slot)*. Every check's error message is written here as part of the design — the module's own. The shared texts are written out once, in [kit-shared-gate-code §3](../shared/MESSAGES.md#g3), and the module's table links there. It is the highest-bandwidth channel for teaching an agent mid-session: state what failed, why the rule exists (one clause), and the exact fix. Reviewed like code; copied verbatim into the script. The texts of a diagnosis ([§14](#t14)) are left out: a report that blocks nothing prints them, and the fixtures hold them typed by hand. The table is `| key | first line | why | fix |`, one row per key of the module's messages module. Some texts are no finding: a skip reason, the count line's tail, a session-start line, a note, a dial failure. Such a text fills the cells it has and writes `—` in the others.
+**Error messages** *(slot)*. Every check's error message is written here as part of the design — the module's own. The shared texts are written out once, in [kit-shared-gate-code §3](../shared/MESSAGES.md#g3), and the module's table links there. It is the highest-bandwidth channel for teaching an agent mid-session: state what failed, why the rule exists (one clause), and the exact fix. Reviewed like code; copied verbatim into the script. The texts that a diagnosis prints ([§14](#t14)) are left out: a report that blocks nothing prints them, and the fixtures hold them typed by hand. The table is `| key | first line | why | fix |`, one row per key of the module's messages module. Some texts are no finding: a skip reason, the count line's tail, a session-start line, a note, a dial failure. Such a text fills the cells it has and writes `—` in the others.
 
 **Installed components reference nothing in the kit** *(template rule)*. See [the rule](slot-guidance.md#s11).
 
@@ -157,7 +157,7 @@ The paragraphs **Judge**, **Ways** and **Code** *(template rule)* stand in [the 
 <a id="t14"></a>
 ## 14. Diagnosis
 
-How the module tells a person whether it is set up in their project as the team expects, [aspect A16](../docs/requirements.md#a16). The record is [dec-0164-module-diagnosis-by-checks-and-scenarios](../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md). A module that ships no diagnosis yet writes `none` here, with its reason. Two tables, the checks and the scenarios:
+How the module tells a person whether it is set up in their project as the team expects, [aspect A16](../docs/requirements.md#a16). The record is [dec-0164-module-diagnosis-by-checks-and-scenarios](../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md). A module that ships no diagnosis yet writes `none` here, with its reason. Two tables: each check in one line, and each scenario's task with the names of its ends:
 
 | # | check | what it finds |
 |---|---|---|
