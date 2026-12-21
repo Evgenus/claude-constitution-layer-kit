@@ -34,8 +34,9 @@ these keys, the JSON keys as written:
                     package that python3 finds, and the report measures what the working tree prints) and,
                     on stdin, the least event a session's start sends (`EVENT`; an empty stdin makes a
                     hook print its BROKEN line for input that is no JSON, not what a session sees), plus
-                    the `description` of each skill's front matter: what reaches the model at every
-                    session start before anything is asked;
+                    the `description` of each skill's front matter, save one with
+                    `disable-model-invocation: true`, which only a person starts and no session
+                    loads: what reaches the model at every session start before anything is asked;
   hook_events       the event keys of plugin/hooks/hooks.json, 0 when it is absent;
   code_lines,       the non-blank lines that are no comment and, in Python, no docstring, of the `.py` and
   test_lines        `.sh` files git tracks under plugin/scripts/ and plugin/hooks/ (code) and tests/
@@ -372,7 +373,8 @@ def read_document(text: str, path: str, into: Metrics) -> None:
 
 
 def read_skills(module: Path, into: Metrics) -> int:
-    """The skills' count and characters into `into`; returns the characters of their descriptions."""
+    """The skills' count and characters into `into`; returns the characters of the descriptions that
+    every session loads, so not of a skill that only a person starts."""
     described = 0
     for skill in sorted(module.glob("plugin/skills/*/SKILL.md")):
         text = readable(skill)
@@ -393,7 +395,8 @@ def read_skills(module: Path, into: Metrics) -> int:
                 f"{where}: no front matter with a `description` string\n  why: {WHY_READ}\n"
                 "  fix: open the file with `---`, a `description:` key and its text, and `---`"
             )
-        described += len(data["description"])
+        if data.get("disable-model-invocation") is not True:
+            described += len(data["description"])
     return described
 
 

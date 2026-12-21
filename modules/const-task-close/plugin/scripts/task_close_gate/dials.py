@@ -1,6 +1,7 @@
 """This module's own dials, parsed once from its namespace as the shared reader hands it over:
 `coverage`, a list of `{name, code, docs}`; `trunk`; `trunk_remote`; `declaration_key`; `working_files`. A key
-that is none of the seven this module reads is a configuration failure, never a setting ignored."""
+that is none of those this module knows is a configuration failure, never a setting ignored. `accepted` is
+known and taken with any value: the module's diagnosis judges it, and a wrong entry stops no gate."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
 from .model import (
+    ACCEPTED,
     DEFAULT_KEY,
     DEFAULT_REMOTE,
     DEFAULT_TRUNK,
@@ -27,7 +29,7 @@ from .model import (
     TaskCloseDials,
 )
 
-KEYS = (*GATE_KEYS, "coverage", "trunk", "trunk_remote", "declaration_key", "working_files")
+KEYS = (*GATE_KEYS, "coverage", "trunk", "trunk_remote", "declaration_key", "working_files", ACCEPTED)
 PAIR_KEYS = {"name", "code", "docs"}
 
 

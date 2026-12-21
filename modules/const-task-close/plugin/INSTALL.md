@@ -10,7 +10,7 @@ silently skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.8.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-task-close needs the Python package constitution-layer-kit`,
 `BROKEN: const-task-close needs constitution-layer-kit` or
@@ -51,6 +51,7 @@ A line that starts `BROKEN: const-task-close needs the Python package constituti
      trunk_remote: origin       # the remote whose tracking branch of the trunk is read beside the local one
      declaration_key: No-Doc-Impact   # the trailer key of a no-impact declaration
      working_files: []          # patterns of a task's working files; tracked matches are listed at the scan
+     accepted: []               # behaviours of a session that the team means; see step 9
      severity: block            # block (default) | warn — the turn-end hook only
      # log_dir: .gate-logs      # optional, and the directory must be git-ignored; see step 7
    ```
@@ -71,6 +72,8 @@ then the dial that gives it.
 - **Read the trunk from another remote.** Set `trunk_remote` to that remote's name.
 - **Declare no impact under another trailer key.** Set `declaration_key` to that key.
 - **List the working files of a task.** Add patterns to `working_files`. A tracked match is a note.
+- **Say that a behaviour is meant.** Add an entry to `accepted`. It has three keys: `scenario`, `seen` for
+  the name of the end, and `reason`. The diagnosis (step 9) shows you the entry. The gate never judges it.
 - **Let a turn end without a request to commit.** Set `severity` to `warn` (step 4). The range
   check ignores it.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).
@@ -150,13 +153,25 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    run by hand finds sessions only through the log of step 7, where `log_dir` is set. `--since` keeps what
    happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
    it could not run.
-9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-task-close/tests -p no:cacheprovider` — all green. The fixtures need
+9. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-task-close:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing. The scenarios start short sessions in a copy of the
+   project, on your own Claude plan, and only after you say yes to their price. They need macOS and a file
+   you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone
+   (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed.
+   Anthropic's terms name no tool of this kind, and they bar developers from using a person's plan on their
+   behalf. Here you start it yourself, with your own token. Decide for yourself whether to use your plan so.
+   It blocks nothing and is never red.
+10. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-task-close/tests -p no:cacheprovider` — all green. The fixtures need
    git 2.45 or newer, since one of them builds a repository in each ref store. On an older git that fixture
    is red and the rest run.
 
 ## CLAUDE.md line
 
-10. CLAUDE.md line: none. The skills `/const-task-close:close-task` and
+11. CLAUDE.md line: none. The skills `/const-task-close:close-task` and
    `/const-task-close:commit-before-edit` are named at their moment. The pointer line printed at
    session start and at each subagent's start names them (326 characters, advisory). So does the line after the count line of every red of the turn-end hook the model reads, and of the scan.
 

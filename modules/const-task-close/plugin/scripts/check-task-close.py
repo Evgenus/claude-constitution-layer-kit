@@ -25,8 +25,9 @@ Reads:    from the event: hook_event_name, cwd, session_id, transcript_path, sto
           constitution.yaml: this module's dials const-task-close.coverage (a list of
           {name, code, docs}), .trunk (a branch name; default main), .trunk_remote (a
           remote's name; default origin), .declaration_key (a trailer key; default
-          No-Doc-Impact), .working_files (patterns), .severity (block | warn) and .log_dir; the
-          file as a whole is validated as every gate does. No policy is read; no envelope is
+          No-Doc-Impact), .working_files (patterns), .severity (block | warn) and .log_dir; .accepted
+          is taken with any value, since only the diagnosis reads it; the file as a whole is validated as
+          every gate does. No policy is read; no envelope is
           judged.
 The check: in the scan, every pair whose code patterns match a path of the range, its own
           documents excepted, has one of its documents among the range's paths, or a
@@ -60,7 +61,7 @@ import os
 import sys
 
 FLOOR = (3, 12)
-REQUIRES = "2.8.0"  # the release of the Python package constitution-layer-kit this file needs
+REQUIRES = "2.11.0"  # the release of the Python package constitution-layer-kit this file needs
 
 # Percent formatting on purpose: this file must parse on any Python 3, and f-strings do not.
 TOO_OLD = (
