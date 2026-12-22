@@ -92,6 +92,8 @@ def d3(project: Project) -> Iterator[Seen]:
     told = f"RED: {path}: " in said
     if ran.code == 1:
         yield messages.d3_hook_breaks(ran.lines[0] if ran.lines else "")
+    elif warns and told and ran.code == 2:
+        yield messages.d3_blocks_under_warn(path)
     elif not told or ran.code != (0 if warns else 2) or (warns and "additionalContext" not in said):
         yield messages.d3_hook_is_silent(path, ran.code, ran.lines[:1], warns)
 

@@ -96,7 +96,8 @@ After the answer to a deviation:
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
    the path that the command prints. Make the edit there. The checks read `constitution.yaml` as it
    stands, and the documents as the copy's last commit holds them. So commit an edit of a document in
-   the copy first; an edit of `constitution.yaml` alone needs no commit. Then run `--checks <that
+   the copy first; an edit of `constitution.yaml` alone needs no commit. A new CI file is seen once
+   `git add` has put it in the copy's index. Then run `--checks <that
    path>`, and say what changed in the report. An entry of `accepted` needs this too, since a wrong one
    is itself a finding.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from

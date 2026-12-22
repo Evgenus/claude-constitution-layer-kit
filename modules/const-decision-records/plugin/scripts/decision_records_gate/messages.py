@@ -296,7 +296,7 @@ def d1_examines_nothing() -> str:
 
 
 def d1_notes() -> str:
-    return "The scan passes, with a note on a record policy that governs no document."
+    return "The scan passes, and it prints a note, which stands above word for word."
 
 
 def d1_passes() -> str:
@@ -362,6 +362,16 @@ def d3_hook_is_silent(path: str, code: int, lines: Sequence[str], warns: bool) -
             *(escaped(line) for line in lines),
         ),
         "A session that writes a decision record with no stakes is not stopped, and not told.",
+    )
+
+
+def d3_blocks_under_warn(path: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`severity: warn` in `{_file()}`, under `{_ns()}`",
+        (f"asked about a write of `{escaped(path)}` with no `stakes`, the hook gave exit 2 and refused it",),
+        "The setting says a finding is reported and the write goes through, and the hook blocks it all the"
+        " same.",
     )
 
 

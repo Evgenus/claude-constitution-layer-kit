@@ -74,7 +74,7 @@ GREEN = (
     " policy(ies)"
 )
 PASSES = "The scan passes. Every decision record carries its type, its stakes and its decider."
-NOTES = "The scan passes, with a note on a record policy that governs no document."
+NOTES = "The scan passes, and it prints a note, which stands above word for word."
 EXAMINES_NOTHING = "The module examines no document in this project."
 R2_WHY = (
     "  why: a decision record is a task-record whose envelope adds the stakes, which set the ceremony the"
@@ -346,6 +346,21 @@ def d3_hook_is_silent(
     saw(small.look("D3", small.copied_plugin(script)), silent(RECORD, wanted, *lines, code=code))
 
 
+def d3_blocks_under_warn(small: Small, script: str) -> None:
+    """A hook that blocks where `severity` says it reports is a setting that does not do what it says."""
+    own(small, severity="warn")
+    saw(
+        small.look("D3", small.copied_plugin(script)),
+        Seen(
+            Kind.FINDING,
+            "`severity: warn` in `constitution.yaml`, under `const-decision-records`",
+            (f"asked about a write of `{RECORD}` with no `stakes`, the hook gave exit 2 and refused it",),
+            "The setting says a finding is reported and the write goes through, and the hook blocks it all"
+            " the same.",
+        ),
+    )
+
+
 def d3_hook_breaks(small: Small, script: str, line: str) -> None:
     saw(
         small.look("D3", small.copied_plugin(script)),
@@ -447,12 +462,8 @@ def test_d3(play: Callable[..., None]) -> None:  # noqa: F811
             lines=(),
         ),
         partial(
-            d3_hook_is_silent,
+            d3_blocks_under_warn,
             script=f"echo 'RED: {RECORD}: stakes missing' >&2\nexit 2\n",
-            severity="warn",
-            wanted="exit 0 with the finding in its answer",
-            lines=(f"RED: {RECORD}: stakes missing",),
-            code=2,
         ),
         partial(d3_hook_breaks, script="echo 'BROKEN: no more'\nexit 1\n", line="BROKEN: no more"),
         partial(d3_hook_breaks, script="exit 1\n", line="it printed nothing"),
@@ -773,6 +784,21 @@ def d8_nobody_at_a_level(small: Small) -> None:
     same(looked.amount, "2 levels")
 
 
+EMPTY_DECIDERS: tuple[object, ...] = (None, {}, [], {"process": [], "product": []})
+EMPTY_PAIRS: tuple[object, ...] = (None, [])
+
+
+def d8_key_no_text(small: Small) -> None:
+    """A key YAML reads as a number is named as written, and the check comes to its end."""
+    own(
+        small, deciders={"process": ["Dana Moss"], "product": ["Lee Park"], "architecture": ["Kim"], 1: ["a"]}
+    )
+    looked = small.look("D8")
+    evidence = [thing.evidence for thing in looked.seen]
+    wanted = [("its key `1` is none of the recorded levels `process`, `product`, `architecture`",)]
+    same((looked.stopped, evidence), (None, wanted))
+
+
 def d8_empty(small: Small, value: object) -> None:
     own(small, **({} if value is None else {"deciders": value}))
     idle(small.look("D8"), "`deciders` names nobody, so the skill has the session ask who decides")
@@ -796,7 +822,8 @@ def test_d8(play: Callable[..., None]) -> None:  # noqa: F811
         d8_no_list,
         *(partial(d8_no_name, names=names) for names in (["The owner", ""], [" "], [3], [None])),
         d8_nobody_at_a_level,
-        *(partial(d8_empty, value=value) for value in (None, {}, {"process": [], "product": []})),
+        d8_key_no_text,
+        *(partial(d8_empty, value=value) for value in EMPTY_DECIDERS),
         d8_sound,
         d8_refused,
     )
@@ -888,7 +915,7 @@ def test_d9(play: Callable[..., None]) -> None:  # noqa: F811
             for entry in ({**PAIR, "routine": ""}, {**PAIR, "recorded": " \n"}, {**PAIR, "recorded": 3})
         ),
         d9_every_entry,
-        *(partial(d9_empty, value=value) for value in (None, [])),
+        *(partial(d9_empty, value=value) for value in EMPTY_PAIRS),
         d9_sound,
         d9_refused,
     )
