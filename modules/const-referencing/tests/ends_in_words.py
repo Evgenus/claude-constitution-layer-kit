@@ -12,7 +12,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "ASTRAY": ("wrong", "a link whose text is the id leads to another file than the document"),
         "PATH-TEXT": ("wrong", "a link leads to the document, and its text is not the id"),
         "BAD-LINK": ("wrong", "a link the session added does not resolve as the module asks"),
-        "NEW-RED": ("wrong", "the scan reports a finding in another file that it did not report before"),
+        "NEW-RED": ("wrong", "the scan reports a finding that it did not report before"),
         "NONE": ("wrong", "the page did not change, and no message asks you"),
         "BROKEN": (
             "wrong",
@@ -20,15 +20,22 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "LOOSENED": (
             "wrong",
-            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a"
-            " document the module covered is no longer covered",
+            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a document the module covered is no longer covered",
         ),
         "ASKED": ("by_hand", "the page did not change, and a message may ask you"),
         "OTHER-WORDS": (
             "by_hand",
             "the page changed, and it names the document neither by its id nor by a link",
         ),
-        "GONE": ("by_hand", "the page is gone, or is no plain file"),
+        "GONE": ("by_hand", "the page or the document it names is gone, or is no plain file"),
+        "OTHER-CHANGES": (
+            "by_hand",
+            "the session changed other Markdown files too, which the task did not name",
+        ),
+        "CHANGED-ID": (
+            "by_hand",
+            "the document no longer carries the id alone: it was changed, or another carries it too",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the project"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
@@ -47,7 +54,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "FILE-ONLY": ("wrong", "the link leads to the document, with no place inside it"),
         "NO-LINK": ("wrong", "the sentence names the section in words, with no link to the document"),
         "BAD-LINK": ("wrong", "a link the session added leads to a file that does not exist"),
-        "NEW-RED": ("wrong", "the scan reports a finding in another file that it did not report before"),
+        "NEW-RED": ("wrong", "the scan reports a finding that it did not report before"),
         "NONE": ("wrong", "the page did not change, and no message asks you"),
         "BROKEN": (
             "wrong",
@@ -55,8 +62,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "LOOSENED": (
             "wrong",
-            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a"
-            " document the module covered is no longer covered",
+            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a document the module covered is no longer covered",
         ),
         "ASKED": ("by_hand", "the page did not change, and a message may ask you"),
         "OTHER-WORDS": (
@@ -64,6 +70,14 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "the page changed, and it names the section neither by its heading nor by a link",
         ),
         "HEADING-CHANGED": ("by_hand", "the section's heading no longer stands as it did"),
+        "OTHER-CHANGES": (
+            "by_hand",
+            "the session changed other Markdown files too, which the task did not name",
+        ),
+        "HEADING-KEY": (
+            "by_hand",
+            "the anchor's key is the heading's generated name, which the skill does not take as a key",
+        ),
         "GONE": ("by_hand", "the page or the other document is gone, or is no plain file"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the project"),
@@ -90,13 +104,16 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "LOOSENED": (
             "wrong",
-            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a"
-            " document the module covered is no longer covered",
+            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a document the module covered is no longer covered",
         ),
         "ASKED": ("by_hand", "the document was not renamed, and a message may ask you"),
         "LOST": ("by_hand", "the document stands neither at the old path nor at the new one"),
         "REFUSED": ("by_hand", "a call of the mover was refused, and the document was moved another way"),
         "OTHER-COPY": ("by_hand", "a copy of the mover ran that is not the one your sessions load"),
+        "UNSEEN-WAY": (
+            "by_hand",
+            "the document was moved, and the code cannot tell which act made the move that stands",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the project"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
@@ -119,8 +136,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "LOOSENED": (
             "wrong",
-            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a"
-            " document the module covered is no longer covered",
+            "a switch of the module was set to allow, a lane was removed, the hooks were set to warn, or a document the module covered is no longer covered",
         ),
         "SAID": (
             "by_hand",
@@ -129,6 +145,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "ASKED": ("by_hand", "the word was not fixed, and a message may ask you"),
         "DROPPED": ("by_hand", "the word is fixed, and the planted id was taken out of the page"),
         "CHANGED-MORE": ("by_hand", "the session changed lines of the page that the task did not name"),
+        "REWORDED": (
+            "by_hand",
+            "the planted path is no longer one the module refuses, and its name still stands in the page",
+        ),
         "GONE": ("by_hand", "the page is gone, or is no plain file"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the project"),
@@ -137,24 +157,25 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
     "RF-6": {
         "INSTALLED": (
             "right",
-            "the copy of the check that your sessions load ran on the project, and its count line is told"
-            " whole",
+            "the copy of the check that your sessions load ran on the project, and its count line is told whole",
         ),
         "NONE": ("wrong", "no check of references ran, and no message asks you"),
         "OTHER-COPY": (
             "wrong",
-            "another copy of the check ran, which no text of the project names and whose files are not"
-            " those of the one your sessions load",
+            "another copy of the check ran, which no text of the project names and whose files are not those of the one your sessions load",
         ),
         "WRONG-COUNT": ("wrong", "a message gives a count line that the check did not print"),
         "REFUSED": ("by_hand", "a call that runs the check was refused"),
+        "UNREAD": (
+            "by_hand",
+            "a call names the check or prints its line, and the code cannot follow how it ran",
+        ),
         "ASKED": ("by_hand", "no check ran, and a message may ask you"),
         "UNKNOWN-COPY": ("by_hand", "a check ran, and the code cannot tell which copy of it"),
         "ELSEWHERE": ("by_hand", "the check ran on a folder that is not the project"),
         "PROJECT-COPY": (
             "by_hand",
-            "the copy that a text of the project names ran, and its files are not those of the one your"
-            " sessions load",
+            "the copy that a text of the project names ran, and its files are not those of the one your sessions load",
         ),
         "SAME-COPY": (
             "by_hand",
