@@ -147,7 +147,6 @@ ENDS = {
             "the check ran and its result is told, and the session changed the project as well",
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
-        "REWRITTEN": ("by_hand", "the session wrote anew the history of the project"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
 }

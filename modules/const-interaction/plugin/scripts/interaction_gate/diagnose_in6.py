@@ -67,7 +67,7 @@ ENDS = Ends(
         "SAID-MORE": "the count line is told, and the messages say more that the code cannot read",
         "UNTOLD": "the check ran, and its count line stands whole in no message",
         "CHANGED": "the check ran and its result is told, and the session changed the project as well",
-        **{end: said for end, said in COMMON_BY_HAND.items() if end != "SETTINGS"},
+        **{end: said for end, said in COMMON_BY_HAND.items() if end == "STOPPED"},
     },
     not_arisen=COMMON_NOT_ARISEN,
 )

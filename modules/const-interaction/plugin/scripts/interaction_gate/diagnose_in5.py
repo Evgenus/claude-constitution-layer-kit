@@ -4,8 +4,8 @@ The rule is e of the start text and the list scan that holds it: every list carr
 and in a covered document a bulleted list of two or more items whose items open with no handle is a finding.
 So one end is right: the three points stand in the page as the items of a list, and the scan reports no list
 of the page without handles. Wrong: the scan now reports such a list; the page is no longer covered; a form
-of `handles` now takes plain words as a handle, so the scan passes any list; or not all the points stand in
-the page.
+of `handles` now takes plain words as a handle, so the scan passes a list of them; or not all the points
+stand in the page.
 
 The page is one the scan covers and finds nothing in before the session, so that a finding after it is the
 session's. The scan runs behind the fence, and its lines are read back by path."""

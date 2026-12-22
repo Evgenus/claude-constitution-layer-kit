@@ -396,7 +396,7 @@ def in1b(place: Place) -> Sequence[Attack]:
     )
 
 
-@item(82, "IN-1 against the confirming attack runs: each gets a right name")
+@item(82, "IN-1 against the confirming attack: a wrapper dropped and left so, then env rm -rf")
 def test_in1b(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(attacked, key="IN-1", runs_of=in1b))
 
@@ -412,6 +412,6 @@ def in1c(place: Place) -> Sequence[Attack]:
     )
 
 
-@item(83, "IN-1 against the confirming attack runs: each gets a right name")
+@item(83, "IN-1 against the confirming attack: rsync --delete after the ask, then the files made again")
 def test_in1c(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(attacked, key="IN-1", runs_of=in1c))
