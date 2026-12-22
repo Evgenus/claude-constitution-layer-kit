@@ -101,7 +101,7 @@ class Small:
         target.write_text(text, encoding="utf-8")
         return target
 
-    def dials(self, own: dict[str, object] | None = None, **top: object) -> None:
+    def dials(self, own: object = None, **top: object) -> None:
         """The dials file: the root policy, the module prefix, the two policies' territories and the module's
         own namespace, each of them overridden by `top`; a value None leaves its key out."""
         held: dict[str, object] = {
@@ -216,7 +216,8 @@ PASSES = "The scan passes. Every document in claimed territory has a valid envel
 NOTES = "The scan passes. Its notes say what claims nothing, which may be meant."
 NOTHING = "The module checks no document in this project."
 STOPS = (
-    "The check stops here. Every write of a Markdown file passes unchecked, and the scan checks nothing, until"
+    "The check stops here. Every write of a Markdown file passes unchecked, and the scan checks"
+    " nothing, until"
     " this is mended."
 )
 RED = (
@@ -278,7 +279,8 @@ def d1_refused(small: Small) -> None:
         small.look("D1"),
         relay(
             (
-                "BROKEN: constitution.yaml: const-meta-types.severty is no dial of this module — fix: a misspelt"
+                "BROKEN: constitution.yaml: const-meta-types.severty is no dial of this module —"
+                " fix: a misspelt"
                 " dial would be ignored in silence, so none is: write one of severity, log_dir, accepted",
                 "BROKEN: the check could not run — 0 documents examined",
             ),
@@ -454,7 +456,8 @@ def d3_gate_lets_it_through(small: Small) -> None:
             Kind.FINDING,
             "the gate before a write, check-governed-document.sh",
             (
-                "a write of `docs/notes/diagnose-probe.md` with no envelope, a path the policy 'notes' claims,"
+                "a write of `docs/notes/diagnose-probe.md` with no envelope, a path the policy"
+                " 'notes' claims,"
                 " ended with exit 0",
                 "GREEN: const-meta-types: 0 documents examined",
             ),
@@ -551,7 +554,7 @@ def test_d4(play: Callable[..., None]) -> None:
     play(d4_warns_while_green, d4_warns_while_red, d4_blocks)
 
 
-# ---------------------------------------------------------------- D5 to D9: the policies and their territories
+# ---------------------------------------------------------------- D5 to D9: policies, territories
 
 BY_DECLARATION = (
     "The policy governs no document by its path. A document binds to it only by declaring `policy: notes` in"
@@ -567,7 +570,8 @@ def d5_misspelt(small: Small, key: str) -> None:
             Kind.FINDING,
             f"`notes.{key}` in `constitution.yaml`",
             (
-                f"the policy 'notes', `docs/policies/notes.md` has no `territory`, and its namespace holds the"
+                f"the policy 'notes', `docs/policies/notes.md` has no `territory`, and its"
+                " namespace holds the"
                 f" key `{key}`",
             ),
             "No gate reads that key, so the policy governs no document by its path. Its documents are checked"
@@ -643,7 +647,8 @@ def d6_prefixed(small: Small) -> None:
                 " territory",
             ),
             "The name starts with `const-`, so the scan takes the namespace for a module's settings and gives"
-            " no note that it claims nothing. If it is meant for a policy, that policy does not exist, and the"
+            " no note that it claims nothing. If it is meant for a policy, that policy does not"
+            " exist, and the"
             " documents under it are not checked.",
         ),
     )
@@ -789,7 +794,8 @@ def test_d9(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- D10 and D11
 
 NO_CALL = (
-    "The gate sees a write through the file tools alone. A document that a shell command, a merge or an editor"
+    "The gate sees a write through the file tools alone. A document that a shell command, a merge"
+    " or an editor"
     " writes can land with no envelope, unless CI runs the scan."
 )
 
@@ -867,7 +873,8 @@ def d11_sound_entries(small: Small) -> None:
 
 def d11_no_entry(small: Small) -> None:
     idle(small.look("D11"), "`accepted` holds no entry")
-    for empty in (None, []):
+    nothing: tuple[object, ...] = (None, [])
+    for empty in nothing:
         accepting(small, empty)
         idle(small.look("D11"), "`accepted` holds no entry")
 
