@@ -547,8 +547,9 @@ def with_the_shell(shell_yes: bool) -> Scenario:
 
 
 def command_line(small: Small, shell_yes: bool, allowed: str) -> None:
-    """The words Claude Code is started with: the yes of `--allowedTools` without the shell for LO-1, and with
-    it for the same scenario that says yes to the shell."""
+    """The words Claude Code is started with: the yes of `--allowedTools` without the shell for LO-1. The yes
+    with the shell is the runner's old way, which the first module's tests hold; this module holds the new
+    way, which it is the first to meet."""
     made_small(small)
     scenario = with_the_shell(shell_yes)
     seen: list[Sequence[str]] = []
@@ -598,7 +599,5 @@ def test_lo1_yes(play: Callable[..., None]) -> None:
     play(
         without_the_shell,
         partial(command_line, shell_yes=False, allowed="Edit,Write,NotebookEdit"),
-        partial(command_line, shell_yes=True, allowed="Bash,Edit,Write,NotebookEdit"),
         partial(yes_told, shell_yes=False, line=WITHOUT, other=WITH),
-        partial(yes_told, shell_yes=True, line=WITH, other=WITHOUT),
     )

@@ -249,10 +249,12 @@ def d1_home_of_two_policies(small: Small) -> None:
 
 
 def d1_refusal_of_a_file_no_commit_holds(small: Small) -> None:
-    """The template, then a kind's policy, that the checkout holds and the copy does not."""
+    """The template, then a kind's policy, that the checkout holds and the copy does not. A file no commit
+    holds whose path ends the named one, `t.md` beside `docs/t.md`, is named in no note."""
     small.dials(templates=[NOTE_TEMPLATE])
     small.commit("a template to come")
     write_template(small)
+    small.write("t.md", "A stray file, whose path ends the template's.\n")
     note = UNCOMMITTED.format("docs/t.md")
     saw(look(small, "D1"), relay(dry("notes"), (MISSING, NOT_WRITTEN), TEMPLATE + note), POLICIES)
     small.dials()

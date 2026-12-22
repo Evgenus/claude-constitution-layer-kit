@@ -51,9 +51,29 @@ def accepted_none_of_a_faulty_entry(small: Small) -> None:
         same(list(diagnose_scenarios.SCENARIOS.accepted(found)), [])
 
 
+def accepted_only_with_a_reason(small: Small) -> None:
+    """An entry whose reason holds nothing but blanks accepts nothing; of two for one end, the one with a
+    reason is taken, with its reason."""
+    made_small(small)
+    dials = small.root / "constitution.yaml"
+    held = (
+        "  accepted:\n    - scenario: LO-1\n      seen: BY-HAND\n      reason: '  '\n"
+        "    - scenario: LO-1\n      seen: BY-HAND\n      reason: our notes are written by hand\n"
+        "    - scenario: LO-2\n      seen: NO-RECORD\n      reason: ''\n"
+    )
+    dials.write_text(dials.read_text().replace(ENTRY, ENTRY + held))
+    small.commit("accepted")
+    with small.opened() as found:
+        taken = diagnose_scenarios.SCENARIOS.accepted(found)
+        same(
+            [(entry.scenario, entry.seen, entry.reason) for entry in taken],
+            [("LO-1", "BY-HAND", "our notes are written by hand")],
+        )
+
+
 @item(49, "the runner takes each sound entry of `accepted` for its scenario's end, and no faulty one")
 def test_accepted(play: Callable[..., None]) -> None:
-    play(accepted_taken, accepted_none_of_a_faulty_entry)
+    play(accepted_taken, accepted_none_of_a_faulty_entry, accepted_only_with_a_reason)
 
 
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
