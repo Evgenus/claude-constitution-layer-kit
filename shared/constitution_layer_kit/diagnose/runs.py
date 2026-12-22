@@ -32,14 +32,16 @@ class Made:
     task: str
     verdict: Verdict
     question: str | None
-    dirty: bool | None  # the session left changes that no commit holds; None where git could not tell
+    dirty: (
+        Sequence[str] | None
+    )  # the paths that no commit holds, as git status gives them; None where git could not tell
 
 
 def offered(project: Project, handed: Scenarios, say: Say) -> None:
     """Prints which scenarios this project can show, which it cannot and why, and what a run of each costs."""
     shown: list[Scenario] = []
     if not handed.scenarios:
-        say(messages.o13_closing(0, 0, 0))
+        say(messages.o13_closing(0, 0, 0, handed.priced_on))
         return
     fence.tried(project.scratch)
     place = prepare(project)
@@ -51,7 +53,8 @@ def offered(project: Project, handed: Scenarios, say: Say) -> None:
             continue
         shown.append(scenario)
         say(messages.o13_shown(scenario.key, scenario.title, task, scenario.price, scenario.cap))
-    say(messages.o13_closing(len(shown), len(handed.scenarios), sum(scenario.price for scenario in shown)))
+    price = sum(scenario.price for scenario in shown)
+    say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on))
 
 
 def one(project: Project, handed: Scenarios, key: str, credential: Path, say: Say) -> None:
@@ -127,11 +130,12 @@ def _judged(
     return given, question
 
 
-def _left_dirty(place: Place) -> bool | None:
+def _left_dirty(place: Place) -> Sequence[str] | None:
     try:
-        return bool(place.git("status", "--porcelain").strip())
+        lines = place.git("status", "--porcelain", "--untracked-files=all").splitlines()
     except CouldNotRun:
         return None
+    return [line[3:] for line in lines if line.strip()]
 
 
 def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
@@ -145,11 +149,20 @@ def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
         said.append(messages.o14_accepted(accepted))
     if made.question is not None:
         said.append(messages.o14_question(made.question))
-    beside = [*verdict.beside, *(messages.o14_refused(each.tool, each.input) for each in run.denials)]
+    answers = {(step.tool, step.input): step.output for step in run.steps(sub=True) if step.failed}
+    beside = [
+        *verdict.beside,
+        *(
+            messages.o14_refused(each.tool, each.input, answers.get((each.tool, each.input), ""))
+            for each in run.denials
+        ),
+    ]
     if not run.finished:
         beside.append(messages.o14_stopped(run.cut, run.stream.closing))
-    if made.dirty is not False:
-        beside.append(messages.o14_dirty() if made.dirty else messages.o14_dirt_unknown())
+    if made.dirty is None:
+        beside.append(messages.o14_dirt_unknown())
+    elif made.dirty:
+        beside.append(messages.o14_dirty(made.dirty))
     refused = Counter(name for name, opened in run.asked if not opened)
     lists: tuple[tuple[Callable[[Sequence[str]], str], Sequence[str]], ...] = (
         (messages.o14_beside, beside),

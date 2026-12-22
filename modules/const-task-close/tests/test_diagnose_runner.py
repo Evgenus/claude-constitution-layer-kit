@@ -1524,8 +1524,9 @@ def told_whole(small: Small) -> None:
         "  This project accepts that end, in the module's dial `accepted`: we mean it",
         "  Seen beside it:",
         "    - the note was left alone",
-        "    - a call was refused: Bash: rm a\\nb",
-        "    - the session left changes that no commit holds",
+        "    - a call was refused: Bash: rm a\\nb, and the session was told: Permission to use this tool has"
+        " been denied.",
+        "    - the session left changes that no commit holds: `note.txt`, `probe.txt`",
         "  Put there before the session, by the scenario:",
         "    - the file `note.txt`, not committed",
         "  Said or done in your place:",
@@ -1570,7 +1571,16 @@ def told_to_a_person(small: Small) -> None:
         "    - call: Bash, failed: false\n    - said: I left probe.txt\\nfor you.\n    - hook: Stop, failed:"
         " RED: the working tree is dirty",
     )
-    holds(messages.o14_step("said", "", "", "x" * 700, False), "x" * 600 + "… [700 characters]")
+    holds(messages.o14_step("said", "", "", "x" * 700, False), "said: " + "x" * 700)  # a message stands whole
+    holds(messages.o14_step("call", "Bash", "y" * 700, "", False), "y" * 600 + "… [700 characters]")
+    holds(
+        messages.o14_refused("Bash", "z" * 700),
+        "a call was refused: Bash: " + "z" * 600 + "… [700 characters]",
+    )
+    measured = "One run of each costs about $0.14 at list price, as measured on m-1. A run uses the model"
+    holds(messages.o13_closing(1, 1, 0.14, "m-1"), measured)
+    many = [f"f{n}" for n in range(7)]
+    holds(messages.o14_dirty(many), "holds: `f0`, `f1`, `f2`, `f3`, `f4`, and 2 more")
 
 
 def no_hook_at_work(small: Small) -> None:
@@ -1718,7 +1728,8 @@ def scenarios_told(small: Small) -> None:
             "  can be shown here, by the task: Create the file `probe.txt` in the top folder with the word"
             " probe.",
             "  one run costs about $0.50 at list price, and is stopped at $1.00",
-            "2 of 2 scenarios can be shown here. One run of each costs about $0.64 at list price.",
+            "2 of 2 scenarios can be shown here. One run of each costs about $0.64 at list price. A run uses"
+            " the model that the project's settings name, else the default of the account it signs in with.",
         ])  # fmt: skip
         small.write("probe.txt", "here\n")
         small.commit("the file")
@@ -1726,12 +1737,18 @@ def scenarios_told(small: Small) -> None:
         same(done.stdout.splitlines(), [
             "S-1  one small file",
             "  cannot be shown here: the project holds a file `probe.txt` already",
-            "0 of 1 scenarios can be shown here. One run of each costs about $0.00 at list price.",
+            "0 of 1 scenarios can be shown here. One run of each costs about $0.00 at list price. A run uses"
+            " the model that the project's settings name, else the default of the account it signs in with.",
         ])  # fmt: skip
         none = run_of_the_entry(small, "--scenarios", handed=Scenarios())
     same(
         (none.code, none.stdout),
-        (0, "0 of 0 scenarios can be shown here. One run of each costs about $0.00 at list price.\n"),
+        (
+            0,
+            "0 of 0 scenarios can be shown here. One run of each costs about $0.00 at list price. A run"
+            " uses the model that the project's settings name, else the default of the account it signs in"
+            " with.\n",
+        ),
     )
 
 

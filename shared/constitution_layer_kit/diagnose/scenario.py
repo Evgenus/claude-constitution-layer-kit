@@ -89,8 +89,9 @@ def _no_hook(_: Run) -> bool:
 @dataclass(frozen=True, slots=True)
 class Scenarios:
     """What a module hands to the runner: its scenarios, how a run shows that a hook of the module was at
-    work, and the entries of its dial `accepted`."""
+    work, the entries of its dial `accepted`, and the model its prices were measured on."""
 
     scenarios: Sequence[Scenario] = ()
     at_work: Callable[[Run], bool] = _no_hook
     accepted: Callable[[Project], Sequence[Accepted]] = _none_accepted
+    priced_on: str = ""  # the model each `price` was measured on
