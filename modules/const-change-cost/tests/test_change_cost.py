@@ -4332,6 +4332,7 @@ ENTRY_FILES = (
         "",
         "BROKEN: the setup could not run — setup-commit-log.sh --check shows what stands",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(

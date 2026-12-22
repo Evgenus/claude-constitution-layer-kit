@@ -13,7 +13,8 @@ Reads:    with --session alone, the hook's event on stdin, where CLAUDE_PLUGIN_D
           from the environment CLAUDE_CODE_SESSION_ID for --session and CLAUDE_PLUGIN_DATA, where the
           pinned ccusage is installed; with CLAUDE_PLUGIN_DATA unset, as in a person's shell, the data
           folder that a hook recorded in the file plugin-data beside the logs.
-          Where it is set, the count records it there. It reads no dials file: the module has no dials.
+          Where it is set, the count records it there. It reads no dials file: no rule of the count has a
+          dial.
 Writes:   the file of counts; and, with --session, one start line, source `stop`, where the event is the
           counted session's and no start line of that session holds its transcript_path. A session with no
           start line gets none.

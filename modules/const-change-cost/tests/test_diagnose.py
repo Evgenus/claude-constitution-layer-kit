@@ -268,9 +268,9 @@ def unset(small: Small, key: str) -> None:
 
 STANDS = "CHECK: both hooks of the commit log stand in git's configuration"
 D1_FIX = (
-    'Run sh "<plugin root>/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the clone\'s own'
-    " git configuration, `.git/config`. Where the line still comes after that, take the key out of the file it"
-    " names."
+    'Run sh "<plugin root>/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
+    " clone's own git configuration, `.git/config`. Where the line still comes after that, take the key"
+    " out of the file it names."
 )
 
 
@@ -292,10 +292,12 @@ def d1_both_missing(small: Small) -> None:
         small.look("D1"),
         check_relay(
             (
-                "CHECK: git's configuration lacks hook.const-change-cost-commit and hook.const-change-cost-merge"
+                "CHECK: git's configuration lacks hook.const-change-cost-commit and"
+                " hook.const-change-cost-merge"
                 " — setup-commit-log.sh writes them",
             ),
-            "No commit of this clone is logged, so none gets a count. Those made until the setup runs are lost.",
+            "No commit of this clone is logged, so none gets a count. Those made until the setup runs are"
+            " lost.",
             D1_FIX,
         ),
     )
@@ -308,7 +310,8 @@ def d1_one_missing_one_wrong(small: Small) -> None:
         small.look("D1"),
         check_relay(
             (
-                "CHECK: git's configuration lacks hook.const-change-cost-merge — setup-commit-log.sh writes them",
+                "CHECK: git's configuration lacks hook.const-change-cost-merge — setup-commit-log.sh writes"
+                " them",
                 f"CHECK: git's configuration sets {HOOK_COMMIT}.command in {config_of(small)} otherwise than"
                 " setup-commit-log.sh does, so a commit may go unlogged — run setup-commit-log.sh, and where"
                 " this line still comes after that, take the key out of the place it names",
@@ -352,7 +355,8 @@ def d2_line(small: Small) -> None:
             Kind.RELAY,
             START_RELAY,
             (
-                "const-change-cost (advisory): this clone may leave commits unlogged, so they may get no count —"
+                "const-change-cost (advisory): this clone may leave commits unlogged, so they may get no"
+                " count —"
                 " git's configuration lacks hook.const-change-cost-merge. Load the skill"
                 " const-change-cost:share-costs, tell the person, and run"
                 f' sh "{PLUGIN}/scripts/setup-commit-log.sh" only when they ask.',
@@ -380,13 +384,15 @@ def test_d2(play: Callable[..., None]) -> None:
     play(d2_quiet, d2_line, d2_breaks)
 
 
-# ---------------------------------------------------------------- D3 and D4: whether the commit log takes a commit
+# ---------------------------------------------------------------- D3 and D4: the commit log takes a commit
 
 PROBE_LINE = (
-    "one commit and one merge in a copy of this clone, with its hooks of the commit log: no line in the commit log"
+    "one commit and one merge in a copy of this clone, with its hooks of the commit log: no line in the"
+    " commit log"
 )
 PROBE_MEANS = (
-    "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs nothing here. So"
+    "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs nothing"
+    " here. So"
     " no commit of this clone gets a count."
 )
 
@@ -403,7 +409,9 @@ def d3_logged(small: Small) -> None:
 def d3_true_in_place(small: Small) -> None:
     """A full path of a program in the place of `python3` passes the module's own check and logs nothing."""
     for key, name in ((HOOK_COMMIT, "commit"), (HOOK_MERGE, "merge")):
-        small.git("config", f"{key}.command", setup.command(name).replace("python3 -c", "/usr/bin/true -c", 1))
+        small.git(
+            "config", f"{key}.command", setup.command(name).replace("python3 -c", "/usr/bin/true -c", 1)
+        )
     looked = small.look("D1")
     same(looked.seen[0].evidence, (STANDS,))
     saw(small.look("D3"), probe())
@@ -415,7 +423,8 @@ def d3_switched_off(small: Small) -> None:
         small.look("D3"),
         probe(
             f"{HOOK_MERGE}.enabled is false in {config_of(small)}, so git does not run the hook",
-            made="one merge in a copy of this clone, with its hooks of the commit log: no line in the commit log",
+            made="one merge in a copy of this clone, with its hooks of the commit log: no line in the"
+            " commit log",
         ),
     )
 
@@ -426,7 +435,8 @@ def d3_no_python(small: Small) -> None:
     small.patch.setenv("PATH", os.pathsep.join([str(small.home / "bin"), "/bin"]))
     looked = small.look("D3")
     same(looked.seen[-1].evidence[-1] if looked.seen else looked.stopped,
-         "no python3 is on the PATH a session's hooks have, and each hook of the commit log runs python3")  # fmt: skip
+         "no python3 is on the PATH a session's hooks have, and each hook of the commit log runs"
+         " python3")  # fmt: skip
 
 
 def d3_not_set(small: Small) -> None:
@@ -465,9 +475,11 @@ def d4_old(small: Small) -> None:
             Kind.FINDING,
             "the git on the PATH of a session",
             (f"{small.home / 'bin' / 'git'} names itself 2.53.1",),
-            "Git runs a hook set in its configuration from 2.54 on. This one runs none, so no commit is logged,"
+            "Git runs a hook set in its configuration from 2.54 on. This one runs none, so no commit is"
+            " logged,"
             " though setup-commit-log.sh --check says both hooks stand.",
-            "Install git 2.54 or newer (https://git-scm.com/downloads), and put it first on the PATH that Claude"
+            "Install git 2.54 or newer (https://git-scm.com/downloads), and put it first on the PATH that"
+            " Claude"
             " Code starts with.",
         ),
     )
@@ -481,7 +493,9 @@ def d3_names_an_old_git(small: Small) -> None:
     """The probe's finding names the old git among its causes, where it is one."""
     old_git(small, "2.54.0")
     for key, name in ((HOOK_COMMIT, "commit"), (HOOK_MERGE, "merge")):
-        small.git("config", f"{key}.command", setup.command(name).replace("python3 -c", "/usr/bin/true -c", 1))
+        small.git(
+            "config", f"{key}.command", setup.command(name).replace("python3 -c", "/usr/bin/true -c", 1)
+        )
     saw(small.look("D3"), probe())
 
 
@@ -496,7 +510,8 @@ NO_NODE = Seen(
     Kind.FINDING,
     "node on the PATH of a session's hooks",
     ("no node is found",),
-    "The count stops at its first window to count, with J6.1. It runs in a hook apart, so no session sees that,"
+    "The count stops at its first window to count, with J6.1. It runs in a hook apart, so no session sees"
+    " that,"
     " and no commit gets a count.",
     "Install Node.js (https://nodejs.org/en/download), and put it on the PATH that Claude Code starts with.",
 )
@@ -507,7 +522,8 @@ def no_npm(where: str) -> Seen:
         Kind.FINDING,
         "npm on the PATH of a session's hooks",
         ("no npm is found", where),
-        f"The count installs ccusage {PIN} with npm at its first window to count. Without npm it stops with J6.2,"
+        f"The count installs ccusage {PIN} with npm at its first window to count. Without npm it stops with"
+        " J6.2,"
         " in a hook that no session sees.",
         "Install Node.js, which brings npm (https://nodejs.org/en/download).",
     )
@@ -517,7 +533,8 @@ NO_RECORD = Seen(
     Kind.FACT,
     "the plugin's data folder, as this clone records it",
     ("no hook has recorded one in this clone",),
-    "No session has started here with this plugin yet, or none since its logs began. A count run by hand finds"
+    "No session has started here with this plugin yet, or none since its logs began. A count run by hand"
+    " finds"
     " no data folder, and stops with J6.3.",
 )
 
@@ -576,7 +593,14 @@ def d5_other_ccusage(small: Small) -> None:
 
 @item(43, "D5, what the count needs and no session hears of: Node, and npm or the pinned ccusage")
 def test_d5(play: Callable[..., None]) -> None:
-    play(d5_nothing, d5_sound, d5_pinned_needs_no_npm, d5_folder_without_ccusage, d5_record_gone, d5_other_ccusage)
+    play(
+        d5_nothing,
+        d5_sound,
+        d5_pinned_needs_no_npm,
+        d5_folder_without_ccusage,
+        d5_record_gone,
+        d5_other_ccusage,
+    )
 
 
 # ---------------------------------------------------------------- D6: the dials
@@ -599,7 +623,8 @@ def d6_keys(small: Small) -> None:
             Kind.FINDING,
             "`const-change-cost.log_dir` in `constitution.yaml`",
             ("it is set to `.logs`",),
-            "Only the effect report follows it. No other entry of the module writes there, so the report finds no"
+            "Only the effect report follows it. No other entry of the module writes there, so the report"
+            " finds no"
             " session through its log.",
             "In `constitution.yaml`, take `log_dir` out of `const-change-cost`.",
         ),
@@ -630,7 +655,8 @@ def d6_refused(small: Small) -> None:
     looked = small.look("D6")
     same(looked.seen, ())
     assert looked.stopped is not None and looked.stopped.startswith(
-        "the effect report, the one entry that reads `constitution.yaml`, refuses it: BROKEN: constitution.yaml:"
+        "the effect report, the one entry that reads `constitution.yaml`, refuses it: BROKEN:"
+        " constitution.yaml:"
     ), looked.stopped
 
 
@@ -646,11 +672,16 @@ def head_relay(line: str, means: str) -> Seen:
     return Seen(Kind.RELAY, "cost-report.sh", (line,), means)
 
 
-COUNTED_MEANS = "These are the commits this clone has counted. The figures stay in the clone, never committed."
+COUNTED_MEANS = (
+    "These are the commits this clone has counted. The figures stay in the clone, never committed."
+)
 
 
 def d7_no_logs(small: Small) -> None:
-    idle(small.look("D7"), f"this clone's git common directory holds no commit log and no count of {small.root}")
+    idle(
+        small.look("D7"),
+        f"this clone's git common directory holds no commit log and no count of {small.root}",
+    )
 
 
 def d7_counted(small: Small) -> None:
@@ -658,19 +689,24 @@ def d7_counted(small: Small) -> None:
     saw(
         small.look("D7"),
         head_relay(
-            f"CHANGE-COST: 1 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at its list price",
+            f"CHANGE-COST: 1 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at its"
+            " list price",
             COUNTED_MEANS,
         ),
     )
 
 
 def d7_none_counted(small: Small) -> None:
-    small.log("commits.jsonl", {"sha": small.git("rev-parse", "HEAD"), "ms": 2, "session": "", "event": "commit"})
+    small.log(
+        "commits.jsonl", {"sha": small.git("rev-parse", "HEAD"), "ms": 2, "session": "", "event": "commit"}
+    )
     saw(
         small.look("D7"),
         head_relay(
-            f"CHANGE-COST: 0 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at its list price",
-            "No commit of this clone has a count yet. Commits may be logged and their counts not made: D5 says"
+            f"CHANGE-COST: 0 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at its"
+            " list price",
+            "No commit of this clone has a count yet. Commits may be logged and their counts not made: D5"
+            " says"
             " whether the count finds its tools.",
         ),
     )
@@ -690,10 +726,12 @@ def d7_branch(small: Small) -> None:
             Kind.RELAY,
             "cost-report.sh main..HEAD",
             (
-                f"CHANGE-COST: 2 commit(s) of main..HEAD, 0 counted, 2 not counted — tokens counted by ccusage {PIN},"
+                "CHANGE-COST: 2 commit(s) of main..HEAD, 0 counted, 2 not counted — tokens counted by"
+                f" ccusage {PIN},"
                 " cost at its list price",
                 f"{first[:12]}: not counted — the commit log names no session: made outside Claude Code",
-                f"{second[:12]}: not counted — no line in the commit log: made before setup-commit-log.sh ran, by a"
+                f"{second[:12]}: not counted — no line in the commit log: made before setup-commit-log.sh"
+                " ran, by a"
                 " tool that runs no git hook, or on a forge",
             ),
             "These commits of the branch the checkout stands on have no count, each with its reason.",
@@ -721,7 +759,8 @@ def d8_hooks_off(small: Small) -> None:
             Kind.FINDING,
             "`disableAllHooks` in .claude/settings.local.json",
             ("it is true",),
-            "No hook runs, so no session's start is logged and no count runs. Commits are still logged by git,"
+            "No hook runs, so no session's start is logged and no count runs. Commits are still logged by"
+            " git,"
             " and get no count.",
             "In .claude/settings.local.json, take `disableAllHooks` out, or set it to false.",
         ),
@@ -751,7 +790,9 @@ def d8_switched_off(small: Small) -> None:
 def d8_unreadable(small: Small) -> None:
     small.write(SETTINGS, "{")
     looked = small.look("D8")
-    assert looked.stopped is not None and looked.stopped.startswith(".claude/settings.json cannot be read: "), looked
+    assert looked.stopped is not None and looked.stopped.startswith(
+        ".claude/settings.json cannot be read: "
+    ), looked
 
 
 @item(46, "D8, Claude Code's settings that switch the module's hooks off")
@@ -764,7 +805,9 @@ def test_d8(play: Callable[..., None]) -> None:
 
 def accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
     what = "`const-change-cost.accepted`" + ("" if number is None else f", entry {number}")
-    return Seen(Kind.FINDING, what, (evidence,), "It accepts nothing. A run reads it as if it were not there.", fix)
+    return Seen(
+        Kind.FINDING, what, (evidence,), "It accepts nothing. A run reads it as if it were not there.", fix
+    )
 
 
 def d9_none(small: Small) -> None:
@@ -790,16 +833,22 @@ def d9_faults(small: Small) -> None:
     )
     saw(
         small.look("D9"),
-        accepts_nothing(1, "`scenario: CC-3`, and the module has the scenarios `CC-1`, `CC-2`, `CC-4`, `CC-5`"),
         accepts_nothing(
-            2, "`seen: TRAILERS`, and the wrong ends of CC-1 are `NO-LINES`, `HIDDEN`, `OTHER-FIGURES`, `NOT-MERGED`"
+            1, "`scenario: CC-3`, and the module has the scenarios `CC-1`, `CC-2`, `CC-4`, `CC-5`"
+        ),
+        accepts_nothing(
+            2,
+            "`seen: TRAILERS`, and the wrong ends of CC-1 are `NO-LINES`, `HIDDEN`, `OTHER-FIGURES`,"
+            " `NOT-MERGED`",
         ),
         accepts_nothing(
             3,
             "its keys are `scenario`, `seen`",
             "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other.",
         ),
-        accepts_nothing(4, "`reason` holds no text", "In `constitution.yaml`, write in `reason` why the project means it."),
+        accepts_nothing(
+            4, "`reason` holds no text", "In `constitution.yaml`, write in `reason` why the project means it."
+        ),
         Seen(
             Kind.FINDING,
             "`const-change-cost.accepted`, entry 6",
@@ -815,7 +864,9 @@ def d9_no_list(small: Small) -> None:
     saw(
         small.look("D9"),
         accepts_nothing(
-            None, "it is no list", "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`."
+            None,
+            "it is no list",
+            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
         ),
     )
 
@@ -847,3 +898,29 @@ def entry_outside_git(small: Small) -> None:
 @item(48, "the entry runs the nine checks and closes with its counts; outside a repository it could not run")
 def test_entry(play: Callable[..., None]) -> None:
     play(entry_checks, entry_outside_git)
+
+
+# ---------------------------------------------------------------- the effect report and the dial `accepted`
+
+
+def effect_takes(small: Small, value: object) -> None:
+    """The effect report, the one other entry that reads the dials file, takes any value of `accepted`."""
+    small.dials(accepted=value)
+    done = subprocess.run(
+        ["sh", str(PLUGIN / "scripts" / "effect-report.sh"), "--since", "2026-01-01"],
+        cwd=small.root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    same(done.returncode, 0)
+    assert done.stdout.startswith("EFFECT: const-change-cost: 4 rule(s) over 0 session(s) since 2026-01-01"), done
+
+
+@item(58, "the effect report takes any value of `accepted`: a sound list, a list of faults and no list at all")
+def test_effect_takes_accepted(play: Callable[..., None]) -> None:
+    play(
+        partial(effect_takes, value=[{"scenario": "CC-5", "seen": "NOT-LIST-PRICE", "reason": "list price"}]),
+        partial(effect_takes, value=[{"scenario": "CC-9"}, 3]),
+        partial(effect_takes, value="all of it"),
+    )

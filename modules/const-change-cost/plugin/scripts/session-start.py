@@ -6,8 +6,8 @@ Modes:    no arguments  read one SessionStart event on stdin, append the session
           and print the start line while a hook of the commit log is missing from git's configuration, or
           is set there otherwise than setup-commit-log.sh sets it.
 Reads:    from the event: session_id, source, transcript_path and cwd; from git, within 3 s each: the
-          common directory and the two hooks' keys, each value with its file. It reads no dials file: the
-          module has no dials.
+          common directory and the two hooks' keys, each value with its file. It reads no dials file: no
+          rule of the count has a dial.
 Writes:   one line, the session, the time in milliseconds by this script's own clock, the source and the
           transcript's path, to starts.jsonl in the folder const-change-cost/ of the clone's git common
           directory, making the folder where it is missing; and, where CLAUDE_PLUGIN_DATA is set, that

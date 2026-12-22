@@ -13,7 +13,7 @@ network once: it downloads the pinned ccusage from the npm registry into the plu
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.12.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-change-cost needs the Python package constitution-layer-kit`,
 `BROKEN: const-change-cost needs constitution-layer-kit` or
@@ -22,7 +22,7 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 ## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
-   session). Five hooks and one skill come with it. Two of them print the pointer line of step 8. At every session start, a hook appends the
+   session). Five hooks and two skills come with it, one of which only you start (step 7). Two of the hooks print the pointer line of step 9. At every session start, a hook appends the
    session's id, its start time, its source and its transcript's path to the start log. At each start
    it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
@@ -52,7 +52,14 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 <a id="dials"></a>
 ## Settings
 
-This module has no dials of its own, and step 6 says what its effect report reads from
+This module has one dial of its own, `accepted`, for its diagnosis (step 7). It holds the behaviours
+of a session that the team means, and is an empty list by default:
+```yaml
+const-change-cost:
+  accepted: []                     # behaviours of a session that the team means; see step 7
+```
+An entry has three keys: `scenario`, `seen` for the name of the end, and `reason`. The diagnosis shows
+you the entry. Nothing else of the module reads it. Step 6 says what the effect report reads from
 `constitution.yaml`.
 
 ## Run and observe
@@ -119,20 +126,33 @@ This module has no dials of its own, and step 6 says what its effect report read
    sh <plugin root>/scripts/effect-report.sh --transcripts <dir> --since <YYYY-MM-DD>
    ```
    `<dir>` is the folder where Claude Code keeps this project's session transcripts. A run by hand
-   reads sessions only through that folder. This module has no dials of its own, and the report is
-   its only part that reads `constitution.yaml`. It takes the kernel keys, the namespaces'
-   territories and, under `const-change-cost`, the keys `severity` and `log_dir`. Leave `log_dir`
+   reads sessions only through that folder. The report and the diagnosis of step 7 are the parts
+   that read `constitution.yaml`. The report takes the kernel keys, the namespaces' territories and,
+   under `const-change-cost`, the keys `severity` and `log_dir`. Leave `log_dir`
    unset: no other part writes to that folder, so the report would find no session there. `--since`
    keeps what happened on or after that date. It blocks nothing and is never red: exit 0 once
    printed, 1 when it could not run.
-7. Optional, the fixtures: the install holds no tests. So run
+7. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-change-cost:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing in the project. One of them makes a commit and a merge
+   in a copy outside it, to see whether the commit log takes them. The scenarios start short sessions
+   in a copy of the project, on your own Claude plan, and only after you say yes to their price. They
+   need macOS and a file you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from
+   `claude setup-token`, readable by you alone (`chmod 600`). An API key works too, as
+   `ANTHROPIC_API_KEY=<key>`, and each run is then billed. Anthropic's terms name no tool of this kind,
+   and they bar developers from using a person's plan on their behalf. Here you start it yourself, with
+   your own token. Decide for yourself whether to use your plan so. It blocks nothing and is never red.
+8. Optional, the fixtures: the install holds no tests. So run
    `python3 -m pytest <kit clone>/modules/const-change-cost/tests -p no:cacheprovider` from a clone of
    the kit, at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). They need git
    2.54 or newer, Node, npm and the network once, to install the pinned ccusage into a scratch folder.
 
 ## CLAUDE.md line
 
-8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by a pointer line. It is
+9. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by a pointer line. It is
    printed at every session start and given to every subagent at its start, 182 characters each time. The start
    line of step 2 names the skill too.
 
