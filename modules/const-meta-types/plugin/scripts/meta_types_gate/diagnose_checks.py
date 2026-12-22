@@ -187,8 +187,9 @@ def d6(project: Project) -> Iterator[Seen]:
 
 
 def d7(project: Project) -> Counted:
-    """Two territories that would both claim a document no file holds yet. Where a file lies in both, the scan
-    is red with F7 already, and D1 says it."""
+    """Two territories that would both claim a document no file holds yet, tried on paths made up from their
+    patterns: each pattern's own, and the folder of one with the name of another. Where a file lies in both,
+    the scan is red with F7 already, and D1 says it."""
     found = index(project)
     policies = sorted(found.policies.values(), key=lambda p: p.id)
     pairs = 0
@@ -198,9 +199,11 @@ def d7(project: Project) -> Counted:
         pairs += 1
         if set(one.claims) & set(other.claims):
             continue
-        made = sorted(
-            {path for p in (*one.territory, *other.territory) if not p.startswith("!") for path in probes(p)}
-        )
+        alone = {
+            path for p in (*one.territory, *other.territory) if not p.startswith("!") for path in probes(p)
+        }
+        # a folder of one pattern with the name of another: `docs/notes/**` and `docs/**/plan-*.md` meet there
+        made = sorted({os.path.join(os.path.dirname(a), os.path.basename(b)) for a in alone for b in alone})
         both = sorted(
             claimed_by(project.matcher, one.territory, made)
             & claimed_by(project.matcher, other.territory, made)
