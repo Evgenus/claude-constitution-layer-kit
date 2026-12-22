@@ -429,7 +429,7 @@ def d13(project: Project) -> Iterator[Seen]:
     cannot_ask = [*([messages.d13_ci(alone)] if alone else []), *here]
     wanted = list(taught.values()) if alone else missing  # there the rules of the file do not count either
     yield messages.d13_no_rule(
-        len(missing), len(taught), wanted, cannot_ask, SHARED if alone else "", scan in wanted
+        len(missing), len(taught), wanted, cannot_ask, SHARED if alone else "", scan in wanted, list(held)
     )
 
 
@@ -497,8 +497,10 @@ def d15(project: Project) -> Iterator[Seen]:
         project.limit(messages.d15_declared_elsewhere())
     found = [messages.d15_of_settings(one.name) for one in held if one.holds_a_stop]
     enabled: dict[str, bool] = {}
+    where: dict[str, str] = {}  # the file whose word counts, the strongest that names the plugin
     for one in held:
         enabled |= one.plugins
+        where |= dict.fromkeys(one.plugins, one.name)
     unknown: list[tuple[str, str]] = []
     for plugin in (name for name, on in enabled.items() if on):
         if plugin.partition("@")[0] == project.gate.namespace:
@@ -509,7 +511,7 @@ def d15(project: Project) -> Iterator[Seen]:
             unknown.append((plugin, str(exc)))
             continue
         if holds:
-            found.append(messages.d15_of_plugin(plugin, listed))
+            found.append(messages.d15_of_plugin(plugin, listed, where[plugin]))
     if found:
         yield messages.d15_other_hooks(found)
     if unknown:

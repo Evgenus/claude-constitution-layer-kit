@@ -27,12 +27,12 @@ status: active
 | [s6](#s6) | Decision record #1 | B | ✅ | 1 | 0 | 0 | 100% |
 | [s7](#s7) | Commit each step with honest messages | B | ✅ | 1 | 0 | 0 | 100% |
 | [s8](#s8) | [`const-locations`](requirements.md#const-locations) and [`const-task-close`](requirements.md#const-task-close) | C | ✅ | 2 | 0 | 0 | 100% |
-| [s9](#s9) | The other remaining modules, and the kit work logged beside them | C | 🔄 | 55 | 3 | 3 | 94% |
+| [s9](#s9) | The other remaining modules, and the kit work logged beside them | C | 🔄 | 56 | 2 | 3 | 96% |
 | [s10](#s10) | Publish: the remote, the marketplace and CI, then `0.1.0` | D | ✅ | 13 | 0 | 0 | 100% |
 | [s10a](#s10a) | The first release of the shared package | D | ✅ | 1 | 0 | 0 | 100% |
 | [s10b](#s10b) | The release 2.0.0 of the shared package | D | ✅ | 1 | 0 | 0 | 100% |
 | [s11](#s11) | Switch the project from path load to marketplace install | D | ⏳ | 0 | 1 | 0 | 0% |
-| all | the whole plan | all | 🔄 | 91 | 4 | 7 | 95% |
+| all | the whole plan | all | 🔄 | 92 | 3 | 7 | 96% |
 
 <a id="phase-a"></a>
 ## Phase A — Kit as consumer zero: the document-shaped accumulating modules (~1 week)
@@ -145,7 +145,7 @@ status: active
    - <a id="s9-44"></a>**9.44** ✅ Logged 2026-11-14 by the carry audit of items 9.42 and 9.43: two gaps of [kit-shared-gate-code](../shared/GATE.md). Done 2026-11-16, record [dec-0137-reached-files-and-interrupts-said](decisions/dec-0137-reached-files-and-interrupts-said.md), the yes given. An interrupt prints a closing line, and a file the gate cannot reach is said on every interpreter. Two older gaps closed with them, by the decider's pick of 2026-11-16.
    - <a id="s9-45"></a>**9.45** 💤 Logged 2026-11-16 by the carry audit of item 9.44: nineteen candidates, none worse than before that item. Each waits for a consumer who meets it, by the decider's pick of that day. The pull request of item 9.44, "Work: shared-gaps", lists them.
    - <a id="s9-46"></a>**9.46** ⏳ The diagnosis of the eleven other modules, in one wave after [`const-task-close`](requirements.md#const-task-close), the pilot. Each ships its checks and its scenarios as [aspect A16](requirements.md#a16) says. It fills [template §14](../module-template/MODULE.md#t14), gains the dial `accepted` and the skill, and its scenarios' judges are attacked. For [`const-change-cost`](requirements.md#const-change-cost) the dial narrows R11 of [dec-0117-change-cost-module-rulings](decisions/dec-0117-change-cost-module-rulings.md#r11).
-   - <a id="s9-47"></a>**9.47** ⏳ Before item 9.46: the pilot's diagnosis run in a consumer project with the decider, its questions put as it goes.
+   - <a id="s9-47"></a>**9.47** ✅ Before item 9.46: the pilot's diagnosis run in a consumer project with the decider, its questions put as it goes. Done 2026-12-21, on release 2.11.0 and Claude Code 2.1.286, with the decider, as R24 of [dec-0164-module-diagnosis-by-checks-and-scenarios](decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md#r24) asks. The checks found no fault and told three facts. Six scenarios ran, for $0.60 at list price: five were right, one by the decider's own judgment, and one had no verdict. The run showed twelve faults of the diagnosis itself, F1 to F12, which the change of release 2.12.0 mends.
 
    A project that cannot run hooks carries a copy of the rules text of [`const-interaction`](requirements.md#const-interaction) in its `CLAUDE.md`, labeled manual and version-drifting. That is the fallback that module's install note names.
 

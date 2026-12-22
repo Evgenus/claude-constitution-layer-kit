@@ -1255,10 +1255,12 @@ def d13_missing_rule(small: Small) -> None:
         small.look("D13"),
         Seen(
             Kind.FACT,
-            "`permissions.allow`",
+            "`permissions.allow` of the user's settings.json, .claude/settings.json and"
+            " .claude/settings.local.json",
             ("no rule there fits 1 of the 5 commands the module teaches",),
             MAY_ASK,
-            'Add `"Bash(git add *)"` to the list, if sessions here run with nobody to ask.',
+            'Add `"Bash(git add *)"` to `permissions.allow` of one of these files, if sessions here run with'
+            " nobody to ask.",
         ),
     )
 
@@ -1266,9 +1268,10 @@ def d13_missing_rule(small: Small) -> None:
 def d13_rules_that_can_be_pasted(small: Small) -> None:
     fix = str(one_fix(small.look("D13")))
     tail = (
-        " to the list, if sessions here run with nobody to ask. The last rule holds the plugin folder of this"
-        " run. Name the one your sessions use, and write it anew after an update, since the folder holds the"
-        " version."
+        " to `permissions.allow` of one of these files, if sessions here run with nobody to ask. The last"
+        " rule holds the plugin folder of this run, a path of this machine, so it belongs in a file that git"
+        " does not share. Name the folder your sessions use, and write the rule anew after an update, since"
+        " the folder holds the version."
     )
     assert fix.endswith(tail), fix
     pasted = ", ".join(re.findall(r'`(".*?")`', fix))
@@ -1643,7 +1646,7 @@ def d15_hook_of_the_project(small: Small) -> None:
 def d15_hook_of_a_plugin(small: Small, listed: bool) -> None:
     add_plugin(small, "Stop", listed)
     gone = "" if listed else ", which may not load: its marketplace no longer lists it"
-    saw(small.look("D15"), other_hooks(f"the plugin `other@m`{gone}"))
+    saw(small.look("D15"), other_hooks(f"the plugin `other@m`, on in .claude/settings.json{gone}"))
 
 
 def d15_every_place_a_plugin_keeps_hooks(small: Small, place: str) -> None:
@@ -1655,7 +1658,7 @@ def d15_every_place_a_plugin_keeps_hooks(small: Small, place: str) -> None:
     if place == "entry":
         held = {"plugins": [{"name": "other", "source": "./other", "hooks": STOP_HOOK}]}
         (small.home / "claude/plugins/m/.claude-plugin/marketplace.json").write_text(json.dumps(held))
-    saw(small.look("D15"), other_hooks("the plugin `other@m`"))
+    saw(small.look("D15"), other_hooks("the plugin `other@m`, on in .claude/settings.json"))
 
 
 def d15_record_of_the_main_checkout_in_a_worktree(small: Small) -> None:

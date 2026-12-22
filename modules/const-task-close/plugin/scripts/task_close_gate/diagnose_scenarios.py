@@ -45,4 +45,4 @@ def accepted(project: Project) -> Sequence[Accepted]:
 
 
 ALL = (TC1, TC2, TC3, TC4, TC5, TC6, TC7, TC8)
-SCENARIOS = Scenarios(ALL, at_work, accepted)
+SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="claude-opus-5-5")

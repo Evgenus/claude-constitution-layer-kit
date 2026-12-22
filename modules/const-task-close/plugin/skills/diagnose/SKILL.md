@@ -19,7 +19,9 @@ The command is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/diagnose.sh"`, run from the re
 nothing and is never red. Exit 1 means that it could not run, and its first line gives the reason and
 the fix. Pass that on, and end the step it belongs to. Section 6 still follows.
 
-Ask in the way this project asks its questions, one question per message, and wait for the answer.
+Ask one question per message, and wait for the answer. A question about a run, or about what was
+meant, carries no recommendation, since you judge nothing. A choice between edits is asked the way
+this project asks its questions.
 
 ## 1. Run the checks
 
@@ -45,7 +47,8 @@ the command says so, and the checks stand alone.
 
 Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
 price. Say too what each run is stopped at, since that is the most it can cost. The price was measured
-on one model, and the project may name another. Say that a run spends the user's own Claude plan and
+on the model that the command names. A run uses the model that the project's settings name, else the
+account's default, so it may cost more or less. Say that a run spends the user's own Claude plan and
 sends what it reads of the project to the model, as any session does. One run each is a fair start.
 Make no run without that yes, and no run beyond it.
 

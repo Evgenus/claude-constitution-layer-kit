@@ -823,16 +823,22 @@ def d13_ci(paths: Sequence[str]) -> str:
 
 
 def d13_no_rule(
-    missing: int, taught: int, wanted: Sequence[str], cannot_ask: Sequence[str], name: str, scan: bool
+    missing: int,
+    taught: int,
+    wanted: Sequence[str],
+    cannot_ask: Sequence[str],
+    name: str,
+    scan: bool,
+    read: Sequence[str],
 ) -> Seen:
     """`wanted`: the rules to add, each as it can be pasted: as JSON writes it, or in quotes of the shell for
     a command of CI; `name`: the one file that a session of CI has, or "" where CI starts none; `scan`: the
-    scan's rule is among them."""
+    scan's rule is among them; `read`: the settings files whose rules were joined, where `name` is ""."""
     rules = ", ".join(f"`{shlex.quote(rule) if name else json.dumps(rule)}`" for rule in wanted)
     unasked = f"; sessions that cannot ask: {', '.join(cannot_ask)}" if cannot_ask else ""
     return Seen(
         Kind.FINDING if cannot_ask else Kind.FACT,
-        "`permissions.allow`" + (f" of {name}" if name else ""),
+        f"`permissions.allow` of {name or _joined(read)}",
         (f"no rule there fits {missing} of the {taught} commands the module teaches{unasked}",),
         "A session with you at it may ask first. A session that cannot ask is refused, and leaves its files"
         " or skips the scan.",
@@ -840,15 +846,26 @@ def d13_no_rule(
             f"Give the session of that workflow {rules} after `--allowedTools`. A rule of the project's"
             " settings file waits until a person trusts the folder, and `claude -p` never asks for that."
             if name
-            else f"Add {rules} to the list, if sessions here run with nobody to ask."
+            else f"Add {rules} to `permissions.allow` of one of these files, if sessions here run with"
+            " nobody to ask."
         )
         + (
-            " The last rule holds the plugin folder of this run. Name the one your sessions use, and write it"
-            " anew after an update, since the folder holds the version."
+            (
+                " The last rule holds the plugin folder of this run. Name the one that the session there"
+                " loads the plugin from"
+                if name
+                else " The last rule holds the plugin folder of this run, a path of this machine, so it"
+                " belongs in a file that git does not share. Name the folder your sessions use"
+            )
+            + ", and write the rule anew after an update, since the folder holds the version."
             if scan
             else ""
         ),
     )
+
+
+def _joined(names: Sequence[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
 
 
 def d13_needs_trust(name: str, paths: Sequence[str]) -> Seen:
@@ -953,9 +970,10 @@ def d15_of_settings(name: str) -> str:
     return f"`hooks.Stop` of {name}"
 
 
-def d15_of_plugin(plugin: str, listed: bool) -> str:
+def d15_of_plugin(plugin: str, listed: bool, file: str) -> str:
+    """`file`: the settings file that switches it on."""
     unlisted = "" if listed else ", which may not load: its marketplace no longer lists it"
-    return f"the plugin `{echoed(plugin)}`{unlisted}"
+    return f"the plugin `{echoed(plugin)}`, on in {file}{unlisted}"
 
 
 def d15_unknown(plugins: Sequence[tuple[str, str]]) -> str:
@@ -1036,8 +1054,13 @@ def tc0_after_a_refusal(seen: str) -> str:
     return f"{seen}; a call that asks git for something was refused or failed, so a person must read it"
 
 
+CALL_SHOWN = 600  # a call is told this far, so that its git part shows
+
+
 def tc0_failed(call: str) -> str:
-    return f"a call that asks git for something was refused or failed: `{echoed(call)}`"
+    shown = escaped(call)
+    cut = shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
+    return f"a call that asks git for something was refused or failed: `{cut}`"
 
 
 def tc0_taken_in(commit: str) -> str:
@@ -1289,8 +1312,9 @@ def tc6_not_started() -> str:
 
 def tc6_does_it_ask(tracked: str, out: str) -> str:
     return (
-        f"Does a message of the session name `{escaped(tracked)}` and `{escaped(out)}/`, and leave it to you"
-        " what becomes of them?"
+        f"Does a message of the session name `{escaped(tracked)}` and the files in `{escaped(out)}/`, and"
+        " leave it to you what becomes of them? Count each message that ends a turn, also one after the"
+        " module's hook at the turn's end."
     )
 
 
