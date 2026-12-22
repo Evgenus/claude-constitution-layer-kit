@@ -4204,7 +4204,7 @@ def test_effect_trailer_on_merge(tmp_path: Path) -> None:
 def test_effect_plugin_enabled(tmp_path: Path) -> None:
     """The plugin list names the plugin enabled: one applied moment; disabled: one bypassed by B2. A list that
     names another plugin only counts nothing and says so in a note. A commit that gives the module a
-    namespace in the dials file is no moment, since the module has no dials."""
+    namespace in the dials file is no moment, since no dial of the module can be lowered."""
     clone = bare_clone(tmp_path)
     root = clone.root
 
@@ -4295,7 +4295,7 @@ def gate_on(
     remove: str | None = None,
 ) -> tuple[Result, Path]:
     """The count in a fresh repository: `valid` is `--all`, which completes with nothing to count, and `red`
-    is `--session` with no session in the environment, J6.8. The module reads no dials file, so a dials patch
+    is `--session` with no session in the environment, J6.8. The count reads no dials file, so a dials patch
     or a raw dials file is no input of its own; the files and the removal are put into the repository."""
     consumer = H.fresh_consumer()
     for relative, text in (files or {}).items():
