@@ -1,5 +1,5 @@
 """The dial `accepted`: the behaviours that the project means. Each entry names a scenario, the wrong end that
-was seen in it and the reason. One reading serves both who need it: check K11 tells the entries that accept
+was seen in it and the reason. One reading serves both who need it: check K10 tells the entries that accept
 nothing, and the runner of scenarios takes the sound ones."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def read(value: object, scenarios: Sequence[Scenario]) -> Iterator[Seen | Accept
     """Every fault of every entry, and each end that a sound one accepts. Of two entries for one end the first
     with a reason is taken."""
     if not isinstance(value, list):
-        yield messages.k11_no_list()
+        yield messages.k10_no_list()
         return
     ends = {scenario.key: list(scenario.wrong) for scenario in scenarios}
     first: dict[tuple[str, str], int] = {}
@@ -33,21 +33,21 @@ def read(value: object, scenarios: Sequence[Scenario]) -> Iterator[Seen | Accept
     for number, entry in enumerate(value, start=1):
         fields = entry if isinstance(entry, dict) else {}
         if fields.keys() != set(KEYS):
-            yield messages.k11_other_form(number, [str(key) for key in fields])
+            yield messages.k10_other_form(number, [str(key) for key in fields])
             continue
         scenario, seen, reason = (fields[key] for key in KEYS)
         says = reason.strip() if isinstance(reason, str) else ""
         if not says:
-            yield messages.k11_no_reason(number)
+            yield messages.k10_no_reason(number)
         if not isinstance(scenario, str) or scenario not in ends:
-            yield messages.k11_no_scenario(number, scenario, list(ends))
+            yield messages.k10_no_scenario(number, scenario, list(ends))
             continue
         if not isinstance(seen, str) or seen not in ends[scenario]:
-            yield messages.k11_no_end(number, scenario, seen, ends[scenario])
+            yield messages.k10_no_end(number, scenario, seen, ends[scenario])
             continue
         end = (scenario, seen)
         if first.setdefault(end, number) != number:
-            yield messages.k11_twice(number, first[end], scenario, seen)
+            yield messages.k10_twice(number, first[end], scenario, seen)
         if says and end not in taken:
             taken.add(end)
             yield Accepted(scenario, seen, says)

@@ -20,7 +20,7 @@ from .diagnose_reads import as_written
 
 
 def accepted(project: Project) -> Sequence[Accepted]:
-    """The ends that the project means. Check K11 tells the entries that are left out. Settings that are
+    """The ends that the project means. Check K10 tells the entries that are left out. Settings that are
     missing or cannot be read accept nothing, and what they do to the run shows there."""
     try:
         value = diagnose_accepted.held(as_written(project))

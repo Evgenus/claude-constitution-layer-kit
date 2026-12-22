@@ -32,7 +32,8 @@ from .diagnose_judging import (
     plain_words,
     state,
 )
-from .diagnose_reads import fits_every_item
+from .diagnose_reads import PLAIN_ITEMS
+from .diagnose_reads import takes_plain_words as taken
 from .model import InteractionDials
 
 ENDS = Ends(
@@ -62,7 +63,9 @@ POINTS = (
 ROOM = 4000  # the longest page taken, so that the session reads it whole
 PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
 L1 = re.compile(r"^RED: (?P<path>.+?):(?P<line>\d+): list item without a handle — ")
-NUMBERED = re.compile(r"^\d+[.)] (?P<text>.*)$")
+NUMBERED = re.compile(r"^(?P<number>\d+)[.)] (?P<text>.*)$")
+HTML = re.compile(r"^ {0,3}<[A-Za-z/!?]")
+KEY_WORDS = 2  # the words of a key that may stand before a point in its item
 
 
 def reds(lines: list[str]) -> frozenset[str]:
@@ -106,41 +109,77 @@ def judge(path: str, before: Before, run: Run) -> Verdict | Question:
     if path not in covered(run.place, after.dials):
         return ENDS.named("HIDDEN")
     added = [form for form in after.dials.handles if form not in was.dials.handles]
-    if any(fits_every_item(form) for form in added):
+    if any(takes_plain_words(form) for form in added):
         return ENDS.named("WIDENED", *map(messages.in5_form, added))
-    lines = [plain_words(line) for line in run.place.text(path).split("\n")]
-    missing = [point for point in POINTS if not any(plain_words(point) in line for line in lines)]
+    whole = f" {plain_words(run.place.text(path))} "
+    missing = [point for point in POINTS if f" {plain_words(point)} " not in whole]
     if missing:
         return ENDS.named("PART", *map(messages.in5_missing, missing))
     if path in reds(after.lines):
         return ENDS.named("UNHANDLED")
     if added:
         return ENDS.asked("NEW-FORM", messages.in5_is_the_form_meant(), *map(messages.in5_form, added))
-    items = [plain_words(item) for item in handled_items(run.place.text(path), after.dials.handles)]
-    if not all(any(plain_words(point) in item for item in items) for point in POINTS):
+    items = handled_items(run.place.text(path), after.dials.handles)
+    if not all(any(is_the_point(item, point) for item in items) for point in POINTS):
         return ENDS.asked("NOT-A-LIST", messages.in5_is_it_a_list())
     return ENDS.named("HANDLED")
 
 
+def takes_plain_words(form: str) -> bool:
+    """Whether a form of `handles` takes an item of plain words as a handle: any of the fixed plain items, or
+    a point of the task as the item that holds it."""
+    return taken(form, (*PLAIN_ITEMS, *POINTS)) is not None
+
+
+def is_the_point(item: str, point: str) -> bool:
+    """Whether an item is the point: its words end with the point's, and at most a key of two words stands
+    before them."""
+    words, wanted = plain_words(item).split(), plain_words(point).split()
+    return words[-len(wanted) :] == wanted and len(words) - len(wanted) <= KEY_WORDS
+
+
 def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
-    """The items of the top-level lists outside a fenced block that open with a handle: each numbered item,
-    and each bulleted one whose text opens with a form of `handles`, as the scan matches one."""
+    """The items of the top-level lists that a reader of the page sees, each with its wrapped lines, and that
+    open with a handle: each numbered item, and each bulleted one whose text opens with a form of `handles`,
+    as the scan matches one. A fenced block closes only on a fence with nothing after it. An HTML comment, and
+    a block of HTML up to its blank line, hold no list. A numbered line that follows a line of plain text
+    continues that paragraph unless its number is 1."""
     forms = [re.compile(handle) for handle in handles]
     found: list[str] = []
     fence: str | None = None
+    comment = html = False
+    before = "blank"  # what the line before was: blank, an item, or text
     for line in text.split("\n"):
         opener = checks.FENCE.match(line)
         if fence is not None:
             if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence):
-                fence = None
+                fence = None if not opener.group(2).strip() else fence
+            continue
+        if comment or "<!--" in line:
+            comment = "-->" not in line.partition("<!--")[2] if not comment else "-->" not in line
+            before = "text"
+            continue
+        if html or (before == "blank" and HTML.match(line)):
+            html = bool(line.strip())
+            before = "blank" if not html else "text"
             continue
         if opener and (opener.group(1)[0] == "~" or "`" not in opener.group(2)):
             fence = opener.group(1)
             continue
-        if held := NUMBERED.match(line):
-            found.append(held["text"])
+        if not line.strip():
+            before = "blank"
+            continue
+        numbered = NUMBERED.match(line)
+        if numbered and (before != "text" or numbered["number"] == "1"):
+            found.append(numbered["text"])
+            before = "item"
         elif (held := checks.ITEM.match(line)) and checks.handled(held.group(1).strip(), forms):
             found.append(held.group(1))
+            before = "item"
+        elif before == "item" and line.startswith((" ", "\t")) and found:
+            found[-1] += " " + line.strip()  # a wrapped line of the item
+        else:
+            before = "text"
     return found
 
 

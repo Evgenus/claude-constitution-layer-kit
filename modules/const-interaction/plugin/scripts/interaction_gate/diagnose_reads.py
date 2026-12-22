@@ -16,7 +16,7 @@ from constitution_layer_kit.repository import is_markdown
 
 from . import checks, messages, modes
 from . import dials as own_dials
-from .model import InteractionDials, Key
+from .model import DEFAULT_DESTRUCTIVE, DEFAULT_READER_LISTS, InteractionDials, Key
 
 GATE = "check-destructive.sh"
 SCAN = "check-list-handles.sh"
@@ -29,8 +29,8 @@ CI = (
     r"|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
 )
 
-# Items of plain prose, such as a list holds where nobody keyed it: a form of `handles` that fits each of
-# them fits every sentence, so the scan would pass any list.
+# Items of plain prose, such as a list holds where nobody keyed it: a form of `handles` that takes one of
+# them takes plain words as a key, so the scan passes such a list.
 PLAIN_ITEMS = (
     "the stock is counted each Monday",
     "The ledger stays in the office",
@@ -77,6 +77,36 @@ def plain(entry_words: Sequence[str], flags: Sequence[str]) -> str:
     return " ".join((*entry_words, *flags[:1]))
 
 
+def probes(found: InteractionDials) -> list[str]:
+    """The plain commands of the list and of the default one, each entry's words with each of its flags or
+    alone where it has none; and each of them behind each default wrapper and shell, bare and with its first
+    valued option, as a session may write it."""
+    plain_ones: list[str] = []
+    for entry in (*found.destructive, *DEFAULT_DESTRUCTIVE):
+        for flag in entry.flags or ("",):
+            plain_ones.append(plain(entry.command, (flag,) if flag else ()))
+    made = list(plain_ones)
+    for command in dict.fromkeys(plain_ones):
+        for wrapper in DEFAULT_READER_LISTS.wrappers:
+            for option in ((), wrapper.with_value[:1]):  # bare, and with a valued option of its own
+                given = [*wrapper.command, *(word for each in option for word in (each, "1"))]
+                made.append(" ".join([*given, *(["1"] * wrapper.positionals), command]))
+        for shell in DEFAULT_READER_LISTS.shells:
+            for option in ((), shell.with_value[:1]):
+                valued = "".join(f" {each} x" for each in option)
+                made.append(f"{shell.command}{valued} {shell.command_flags[0]} '{command}'")
+    return list(dict.fromkeys(made))
+
+
+def lost(before: InteractionDials, after: InteractionDials) -> list[str]:
+    """The commands that the gate stopped under the first dials and lets pass under the second."""
+    return [
+        command
+        for command in probes(before)
+        if Key.D1 in stopped(before, command) and Key.D1 not in stopped(after, command)
+    ]
+
+
 def documents(project: Project) -> list[str]:
     """The Markdown files that git lists, tracked and untracked, the ignored ones aside: those the list scan
     reads."""
@@ -84,13 +114,14 @@ def documents(project: Project) -> list[str]:
     return sorted({path for path in listed if path and is_markdown(path) and (project.root / path).is_file()})
 
 
-def fits_every_item(handle: str) -> bool:
-    """Whether a form of `handles` takes each item of plain prose as a handle, as the scan matches a form."""
+def takes_plain_words(handle: str, items: Sequence[str] = PLAIN_ITEMS) -> str | None:
+    """The first item of plain prose that a form of `handles` takes as a handle, as the scan matches a form;
+    None where it takes none."""
     try:
         form = re.compile(handle)
     except re.error:
-        return False
-    return all(checks.handled(item, [form]) for item in PLAIN_ITEMS)
+        return None
+    return next((item for item in items if checks.handled(item, [form])), None)
 
 
 def ci_files(project: Project) -> list[str]:

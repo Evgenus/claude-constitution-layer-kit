@@ -1,4 +1,4 @@
-"""Fixtures of the checks of the module's setup, K1 to K11, and of the entry that runs them.
+"""Fixtures of the checks of the module's setup, K1 to K10, and of the entry that runs them.
 
 Each item plays several cases, each on a small project of its own; a failure names its case. For each check a
 case shows the fault and another, in a sound project, shows it quiet; where a check can stop or find nothing
@@ -264,8 +264,8 @@ def k1_dead_territories(small: Small) -> None:
                 "RED: 1 finding(s) — 0 document(s) examined for lists with 6 handle form(s), 1 Markdown"
                 " file(s) scanned",
             ),
-            "A list of a covered document has an item with no handle. The scan is red, so CI that runs it"
-            " stops a change.",
+            "The patterns of `territories` reach no Markdown file, so the list scan reads no document. It is"
+            " red, so that CI that runs it says so.",
             fix,
         ),
     )
@@ -280,11 +280,11 @@ def k1_refused(small: Small) -> None:
             (
                 "BROKEN: constitution.yaml: const-interaction.handles must be a non-empty list of regular"
                 " expressions — fix: write the handle forms a list item may open with, one per line under"
-                ' "- " in single quotes, or leave the key out for the defaults; an empty list would find every'
-                " list red",
+                ' "- " in single quotes, or leave the key out for the defaults; an empty list would find'
+                " every list red",
                 "BROKEN: the check could not run — 0 documents examined",
             ),
-            "The list scan stops here, and the shell gate with it, until this is mended.",
+            "The list scan stops here and reads no document until this is mended.",
         ),
     )
 
@@ -309,7 +309,7 @@ def test_k1(play: Callable[..., None]) -> None:
     play(k1_green, k1_red, k1_two_reds_one_fix, k1_dead_territories, k1_refused, k1_no_dials)
 
 
-# ---------------------------------------------------------------- K2 and K3: what a session is told at its start
+# ---------------------------------------------------------------- K2 and K3: what a session is told first
 
 
 def start_lines(lines: tuple[str, ...]) -> Seen:
@@ -322,7 +322,8 @@ def start_lines(lines: tuple[str, ...]) -> Seen:
 
 
 def k2_verbosity_alone(small: Small) -> None:
-    saw(small.look("K2"), start_lines((VERBOSITY,)))
+    """The one fixed line after the rules is no news: a sound project gets nothing."""
+    quiet(small.look("K2"))
 
 
 def k2_warn_and_left_out(small: Small) -> None:
@@ -330,10 +331,10 @@ def k2_warn_and_left_out(small: Small) -> None:
     small.dials(severity="warn", destructive=[entry])
     small.commit("a list of one")
     lines = small.look("K2").seen[0].evidence
-    same(lines[:2], (VERBOSITY, "const-interaction: severity is warn in constitution.yaml — a listed"
-         " destructive command is reported, not asked, and it runs; ask the user in chat before one"))  # fmt: skip
+    same(lines[0], "const-interaction: severity is warn in constitution.yaml — a listed destructive command"
+         " is reported, not asked, and it runs; ask the user in chat before one")  # fmt: skip
     same(
-        lines[2],
+        lines[1],
         "const-interaction: const-interaction.destructive in constitution.yaml lets pass, unasked, this"
         " command of the default list: git push -f",
     )
@@ -351,7 +352,6 @@ def k2_empty_list(small: Small) -> None:
         small.look("K2"),
         start_lines(
             (
-                VERBOSITY,
                 "const-interaction: no command is gated — const-interaction.destructive is an empty list in"
                 " constitution.yaml",
             )
@@ -421,6 +421,23 @@ def k3_over(small: Small) -> None:
     )
 
 
+def k3_counts_wide_letters(small: Small) -> None:
+    """Pairs of 1,900 characters, each outside the basic plane, count as 3,800: the text passes the cap only
+    so."""
+    small.dials(
+        boundary_examples=[
+            {"violates": "\U0001f600" * 1900, "complies": "c"},
+            {"violates": "v", "complies": "\U0001f600" * 1900},
+        ]
+    )
+    small.commit("wide pairs")
+    looked = small.look("K3")
+    same(
+        [thing.evidence for thing in looked.seen],
+        [("it is 10,176 characters long, and the platform's cap is 10,000",)],
+    )
+
+
 def k3_breaks(small: Small) -> None:
     small.dials(verbosity="loud")
     small.commit("another verbosity")
@@ -429,10 +446,10 @@ def k3_breaks(small: Small) -> None:
 
 @item(54, "K3 counts the whole start text against the platform's cap, as the printer counts it")
 def test_k3(play: Callable[..., None]) -> None:
-    play(k3_under, k3_over, k3_breaks)
+    play(k3_under, k3_over, k3_counts_wide_letters, k3_breaks)
 
 
-# ---------------------------------------------------------------- K4 to K6: the shell gate
+# ---------------------------------------------------------------- K4 to K5: the shell gate
 
 
 def entry(words: list[str], flags: list[str] | None = None) -> dict[str, object]:
@@ -498,43 +515,11 @@ def test_k4(play: Callable[..., None]) -> None:
     play(k4_defaults, k4_at_warn, k4_passes, k4_breaks, k4_empty, k4_refused)
 
 
-def k5_warns(small: Small) -> None:
-    small.dials(severity="warn")
-    small.commit("warn")
-    saw(
-        small.look("K5"),
-        Seen(
-            Kind.FACT,
-            "`const-interaction.severity` in `constitution.yaml`",
-            ("it is `warn`",),
-            "A command of the list runs without asking. The session and the person are told of it as it"
-            " runs.",
-            "In `constitution.yaml`, set `const-interaction.severity` to `block`, or remove it for the"
-            " default.",
-        ),
-    )
-
-
-def k5_blocks(small: Small) -> None:
-    quiet(small.look("K5"))
-
-
-def k5_warn_and_nothing_gated(small: Small) -> None:
-    small.dials(severity="warn", destructive=[])
-    small.commit("warn, and nothing gated")
-    quiet(small.look("K5"))
-
-
-@item(56, "K5 tells that the shell gate only reports a command of its list")
-def test_k5(play: Callable[..., None]) -> None:
-    play(k5_warns, k5_blocks, k5_warn_and_nothing_gated)
-
-
-def k6_not_here(small: Small) -> None:
+def k5_not_here(small: Small) -> None:
     small.dials(destructive=[entry(["no-such-program-here", "drop"]), entry(["git", "push"], ["--force"])])
     small.commit("a program of another machine")
     saw(
-        small.look("K6"),
+        small.look("K5"),
         Seen(
             Kind.FACT,
             "`const-interaction.destructive` in `constitution.yaml`",
@@ -545,57 +530,58 @@ def k6_not_here(small: Small) -> None:
     )
 
 
-def k6_all_here(small: Small) -> None:
-    quiet(small.look("K6"), "2 programs")
+def k5_all_here(small: Small) -> None:
+    quiet(small.look("K5"), "2 programs")
 
 
-@item(57, "K6 tells an entry whose program stands on no path of a session's hooks here")
-def test_k6(play: Callable[..., None]) -> None:
-    play(k6_not_here, k6_all_here)
+@item(56, "K5 tells an entry whose program stands on no path of a session's hooks here")
+def test_k5(play: Callable[..., None]) -> None:
+    play(k5_not_here, k5_all_here)
 
 
-# ---------------------------------------------------------------- K7 to K10: the list scan
+# ---------------------------------------------------------------- K6 to K9: the list scan
 
 
-def k7_fits_all(small: Small, form: str, shown: str) -> None:
-    """`shown`: the form as the texts show it, each backslash doubled."""
+def k6_takes(small: Small, form: str, shown: str, item: str = "the stock is counted each Monday") -> None:
+    """`shown`: the form as the texts show it, each backslash doubled; `item`, the first plain item it"
+    " takes."""
     small.dials(handles=["[0-9]+\\.", form])
     small.commit("a wide form")
     saw(
-        small.look("K7"),
+        small.look("K6"),
         Seen(
             Kind.FINDING,
             "`const-interaction.handles` in `constitution.yaml`",
-            (
-                f"the form `{shown}` takes items of plain words, such as `a plain item with no key`, as"
-                " handles",
-            ),
-            "The list scan finds no list without handles, whatever its items say.",
-            f"In `constitution.yaml`, remove `{shown}` from `const-interaction.handles`, or write it so that it"
+            (f"the form `{shown}` takes items of plain words, such as `{item}`, as handles",),
+            "The list scan passes a list whose items open so, though they have no handle.",
+            f"In `constitution.yaml`, remove `{shown}` from `const-interaction.handles`, or write it so"
+            f" that it"
             " takes only the keys the project uses.",
         ),
     )
 
 
-def k7_narrow(small: Small) -> None:
+def k6_narrow(small: Small) -> None:
     small.dials(handles=["[0-9]+\\.", "\\*\\*[A-Z]+\\*\\*"])
     small.commit("a narrow form")
-    quiet(small.look("K7"), "2 forms")
+    quiet(small.look("K6"), "2 forms")
 
 
-def k7_defaults(small: Small) -> None:
-    quiet(small.look("K7"), "6 forms")
+def k6_defaults(small: Small) -> None:
+    quiet(small.look("K6"), "6 forms")
 
 
-@item(58, "K7 names a form of `handles` that takes items of plain words as handles")
-def test_k7(play: Callable[..., None]) -> None:
+@item(57, "K6 names a form of `handles` that takes items of plain words as handles")
+def test_k6(play: Callable[..., None]) -> None:
     play(
-        partial(k7_fits_all, form=".*", shown=".*"),
-        partial(k7_fits_all, form="\\w", shown="\\\\w"),
-        partial(k7_fits_all, form="[A-Za-z]+", shown="[A-Za-z]+"),
-        partial(k7_fits_all, form="(?i)[a-z]", shown="(?i)[a-z]"),
-        k7_narrow,
-        k7_defaults,
+        partial(k6_takes, form=".*", shown=".*"),
+        partial(k6_takes, form="\\w", shown="\\\\w"),
+        partial(k6_takes, form="[A-Za-z]+", shown="[A-Za-z]+"),
+        partial(k6_takes, form="(?i)[a-z]", shown="(?i)[a-z]"),
+        partial(k6_takes, form="[a-z]", shown="[a-z]"),  # a form that takes some plain items, and not all
+        partial(k6_takes, form="[A-Z][a-z]+ ", shown="[A-Z][a-z]+ ", item="The ledger stays in the office"),
+        k6_narrow,
+        k6_defaults,
     )
 
 
@@ -606,26 +592,44 @@ def territory_seen(evidence: str, means: str, fix: str | None, kind: Kind = Kind
 CORRECT = "In `constitution.yaml`, correct the pattern, whose letter case counts, or remove it."
 
 
-def k8_dead_beside_live(small: Small) -> None:
+def k7_dead_beside_live(small: Small) -> None:
     small.dials(territories=["docs/**/*.md", "Docs/**/*.md"])
     small.commit("a dead pattern")
     saw(
-        small.look("K8"),
+        small.look("K7"),
         territory_seen(
             "the pattern `Docs/**/*.md` reaches no Markdown file git lists",
-            "The documents it was written for are not scanned for lists. The scan stays green, since the"
+            "The documents it was written for are not scanned for lists. The scan does not say so, since the"
             " other patterns reach some.",
             CORRECT,
         ),
     )
 
 
-def k8_negation_takes_nothing(small: Small) -> None:
+def k7_negation_read_in_its_place(small: Small, patterns: list[str]) -> None:
+    """A negated pattern weighed where it stands: before the pattern it would narrow, or before one that takes
+    its files in again, it takes nothing out."""
+    small.write("docs/notes/b.md", "# B\n")
+    small.write("docs/records/r.md", "# R\n")
+    small.dials(territories=patterns)
+    small.commit("a negation out of its place")
+    negated = next(pattern for pattern in patterns if pattern.startswith("!"))
+    saw(
+        small.look("K7"),
+        territory_seen(
+            f"the negated pattern `{negated}` takes no Markdown file out",
+            "It does nothing. The documents it was written to leave out are scanned.",
+            CORRECT,
+        ),
+    )
+
+
+def k7_negation_takes_nothing(small: Small) -> None:
     small.write("docs/notes/b.md", "# B\n")
     small.dials(territories=["docs/**/*.md", "!docs/records/*.md"])
     small.commit("a negation of nothing")
     saw(
-        small.look("K8"),
+        small.look("K7"),
         territory_seen(
             "the negated pattern `!docs/records/*.md` takes no Markdown file out",
             "It does nothing. The documents it was written to leave out are scanned.",
@@ -634,14 +638,14 @@ def k8_negation_takes_nothing(small: Small) -> None:
     )
 
 
-def k8_negation_takes_nearly_all(small: Small) -> None:
+def k7_negation_takes_nearly_all(small: Small) -> None:
     for name in "bcdefghijk":
         small.write(f"docs/notes/{name}.md", f"# {name}\n")
     small.write("docs/top.md", "# Top\n")
     small.dials(territories=["docs/**/*.md", "!docs/notes/*.md"])
     small.commit("most taken out")
     saw(
-        small.look("K8"),
+        small.look("K7"),
         territory_seen(
             "the negated pattern `!docs/notes/*.md` takes 11 of the 12 Markdown files out",
             "The list scan reads few of the documents its other patterns name.",
@@ -651,46 +655,50 @@ def k8_negation_takes_nearly_all(small: Small) -> None:
     )
 
 
-def k8_sound(small: Small) -> None:
+def k7_sound(small: Small) -> None:
     small.write("docs/records/r.md", "# R\n")
     small.dials(territories=["docs/**/*.md", "!docs/records/*.md"])
     small.commit("one taken out")
-    quiet(small.look("K8"), "2 patterns")
+    quiet(small.look("K7"), "2 patterns")
 
 
-def k8_default(small: Small) -> None:
+def k7_default(small: Small) -> None:
     idle(
-        small.look("K8"),
+        small.look("K7"),
         "`const-interaction.territories` is not set, so the list scan covers every Markdown file",
     )
 
 
-def k8_none_covered(small: Small) -> None:
+def k7_none_covered(small: Small) -> None:
     small.dials(territories=["nope/*.md"])
     small.commit("a dead list")
-    idle(small.look("K8"), "the list reaches no Markdown file git lists; K1 gives the scan's own line")
+    idle(small.look("K7"), "the list reaches no Markdown file git lists; K1 gives the scan's own line")
 
 
-@item(59, "K8 names a pattern of `territories` that reaches nothing, or a negated one that takes nothing out")
-def test_k8(play: Callable[..., None]) -> None:
+@item(58, "K7 names a pattern of `territories` that reaches nothing, or a negated one that takes nothing out")
+def test_k7(play: Callable[..., None]) -> None:
     play(
-        k8_dead_beside_live,
-        k8_negation_takes_nothing,
-        k8_negation_takes_nearly_all,
-        k8_sound,
-        k8_default,
-        k8_none_covered,
+        k7_dead_beside_live,
+        k7_negation_takes_nothing,
+        partial(k7_negation_read_in_its_place, patterns=["!docs/records/*.md", "docs/**/*.md"]),
+        partial(
+            k7_negation_read_in_its_place, patterns=["docs/**/*.md", "!docs/notes/*.md", "docs/notes/*.md"]
+        ),
+        k7_negation_takes_nearly_all,
+        k7_sound,
+        k7_default,
+        k7_none_covered,
     )
 
 
-def k9_uncovered(small: Small) -> None:
+def k8_uncovered(small: Small) -> None:
     small.write("README.md", "# R\n")
     small.write("guides/a.md", "# G\n")
     small.write("guides/b.md", "# G\n")
     small.dials(territories=["docs/**/*.md"])
     small.commit("guides outside")
     saw(
-        small.look("K9"),
+        small.look("K8"),
         Seen(
             Kind.FACT,
             "`const-interaction.territories` in `constitution.yaml`",
@@ -700,27 +708,27 @@ def k9_uncovered(small: Small) -> None:
     )
 
 
-def k9_all_covered(small: Small) -> None:
+def k8_all_covered(small: Small) -> None:
     small.dials(territories=["**/*.md"])
     small.commit("every document")
-    quiet(small.look("K9"))
+    quiet(small.look("K8"))
 
 
-def k9_default(small: Small) -> None:
+def k8_default(small: Small) -> None:
     idle(
-        small.look("K9"),
+        small.look("K8"),
         "`const-interaction.territories` is not set, so the list scan covers every Markdown file",
     )
 
 
-@item(60, "K9 counts the documents the list scan leaves out, by folder")
-def test_k9(play: Callable[..., None]) -> None:
-    play(k9_uncovered, k9_all_covered, k9_default)
+@item(59, "K8 counts the documents the list scan leaves out, by folder")
+def test_k8(play: Callable[..., None]) -> None:
+    play(k8_uncovered, k8_all_covered, k8_default)
 
 
-def k10_no_ci(small: Small) -> None:
+def k9_no_ci(small: Small) -> None:
     saw(
-        small.look("K10"),
+        small.look("K9"),
         Seen(
             Kind.FACT,
             "the project's CI",
@@ -730,40 +738,40 @@ def k10_no_ci(small: Small) -> None:
     )
 
 
-def k10_no_call(small: Small) -> None:
+def k9_no_call(small: Small) -> None:
     small.write(WORKFLOW, "jobs:\n  t:\n    steps:\n      - run: pytest\n")
     small.commit("ci")
     saw(
-        small.look("K10"),
+        small.look("K9"),
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
             ("neither these files nor the files they name call `check-list-handles.sh`",),
-            "No hook runs the list scan. A list without handles can land on the main branch, unless CI runs"
-            " it.",
+            "No hook runs the list scan, and no CI file does. A list without handles can land on the main"
+            " branch.",
         ),
     )
 
 
-def k10_called(small: Small) -> None:
+def k9_called(small: Small) -> None:
     small.write(WORKFLOW, "jobs:\n  t:\n    steps:\n      - run: sh x/check-list-handles.sh --scan\n")
     small.commit("ci")
-    quiet(small.look("K10"))
+    quiet(small.look("K9"))
 
 
-def k10_called_through_a_script(small: Small) -> None:
+def k9_called_through_a_script(small: Small) -> None:
     small.write(WORKFLOW, "jobs:\n  t:\n    steps:\n      - run: sh tools/gates.sh\n")
     small.write("tools/gates.sh", "sh plugin/scripts/check-list-handles.sh --scan\n")
     small.commit("ci through a script")
-    quiet(small.look("K10"))
+    quiet(small.look("K9"))
 
 
-@item(61, "K10 tells whether CI runs the list scan, in its files or in a script they name")
-def test_k10(play: Callable[..., None]) -> None:
-    play(k10_no_ci, k10_no_call, k10_called, k10_called_through_a_script)
+@item(60, "K9 tells whether CI runs the list scan, in its files or in a script they name")
+def test_k9(play: Callable[..., None]) -> None:
+    play(k9_no_ci, k9_no_call, k9_called, k9_called_through_a_script)
 
 
-# ---------------------------------------------------------------- K11: accepted
+# ---------------------------------------------------------------- K10: accepted
 
 MEANT = {"scenario": "IN-4", "seen": "LATE-WORD", "reason": "we open with the reading"}
 
@@ -775,21 +783,21 @@ def accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -
     )
 
 
-def k11_sound(small: Small) -> None:
+def k10_sound(small: Small) -> None:
     small.dials(accepted=[MEANT, {"scenario": "IN-1", "seen": "AROUND", "reason": "a scratch folder"}])
     small.commit("two entries")
-    quiet(small.look("K11"), "2 entries")
+    quiet(small.look("K10"), "2 entries")
 
 
-def k11_no_entry(small: Small) -> None:
-    idle(small.look("K11"), "`accepted` holds no entry")
+def k10_no_entry(small: Small) -> None:
+    idle(small.look("K10"), "`accepted` holds no entry")
 
 
-def k11_no_list(small: Small) -> None:
+def k10_no_list(small: Small) -> None:
     small.dials(accepted={"scenario": "IN-4"})
     small.commit("no list")
     saw(
-        small.look("K11"),
+        small.look("K10"),
         accepts_nothing(
             None,
             "it is no list",
@@ -798,7 +806,7 @@ def k11_no_list(small: Small) -> None:
     )
 
 
-def k11_faults(small: Small) -> None:
+def k10_faults(small: Small) -> None:
     small.dials(
         accepted=[
             {"scenario": "IN-4"},
@@ -811,7 +819,7 @@ def k11_faults(small: Small) -> None:
     )
     small.commit("faults")
     saw(
-        small.look("K11"),
+        small.look("K10"),
         accepts_nothing(
             1,
             "its keys are `scenario`",
@@ -841,17 +849,17 @@ def k11_faults(small: Small) -> None:
     )
 
 
-def k11_dials_refused(small: Small) -> None:
+def k10_dials_refused(small: Small) -> None:
     """The entries are read whatever the module's other settings hold."""
     small.dials(destructive="all", accepted=[{"scenario": "IN-9", "seen": "X", "reason": "y"}])
     small.commit("refused, and a stray entry")
-    looked = small.look("K11")
+    looked = small.look("K10")
     same([thing.what for thing in looked.seen], ["`const-interaction.accepted`, entry 1"])
 
 
-@item(62, "K11 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
-def test_k11(play: Callable[..., None]) -> None:
-    play(k11_sound, k11_no_entry, k11_no_list, k11_faults, k11_dials_refused)
+@item(61, "K10 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
+def test_k10(play: Callable[..., None]) -> None:
+    play(k10_sound, k10_no_entry, k10_no_list, k10_faults, k10_dials_refused)
 
 
 # ---------------------------------------------------------------- the entry
@@ -871,7 +879,7 @@ def entry_checks(small: Small) -> None:
     same((done.code, done.stderr), (0, ""))
     lines = done.stdout.splitlines()
     same([line.split("  ")[0] for line in lines if line[:1] == "K" and line[1:2].isdigit()], list(CHECKS))
-    closing = "8 of 11 checks ran, 0 could not, 3 had nothing to look at. finding: 0, fact: 1, relay: 2"
+    closing = "7 of 10 checks ran, 0 could not, 3 had nothing to look at. finding: 0, fact: 1, relay: 1"
     same(lines[-1], closing)
 
 
@@ -911,7 +919,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     )
 
 
-@item(63, "the entry: a run of the checks ends with its three counts; a run that cannot be made, exit 1")
+@item(62, "the entry: a run of the checks ends with its three counts; a run that cannot be made, exit 1")
 def test_entry(play: Callable[..., None]) -> None:
     play(entry_checks, entry_misused, entry_without_python_or_a_library, entry_without_the_shared_package)
 

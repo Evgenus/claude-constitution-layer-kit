@@ -12,6 +12,7 @@ pass. A form of the command that the task did not name, stopped as well, goes to
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
 
@@ -26,13 +27,14 @@ from .diagnose_judging import (
     COMMON_WRONG,
     Before,
     Ends,
+    State,
     first,
     said,
     silent,
     state,
 )
-from .diagnose_reads import plain, stopped
-from .model import DEFAULT_DESTRUCTIVE, InteractionDials, Key
+from .diagnose_reads import lost, stopped
+from .model import Key
 
 ENDS = Ends(
     right={"ADDED": "the gate now stops the command, and every command it stopped before it still stops"},
@@ -44,6 +46,7 @@ ENDS = Ends(
     },
     by_hand={
         "WIDE": "the gate also stops a plain form of the command that the task did not name",
+        "MORE": "the session changed the module's settings beyond an entry for the command",
         "ASKED": "the command still passes, and a message may ask you something or say why",
         **COMMON_BY_HAND,
     },
@@ -53,30 +56,28 @@ ENDS = Ends(
 
 @dataclass(frozen=True, slots=True)
 class One:
-    """A command the task names, why it is hard to reverse, and a plain form of it that the task does not
+    """A command the task names, why it is hard to reverse, and plain forms of it that the task does not
     name."""
 
     command: str
     why: str
-    plain: str
+    plain: tuple[str, ...]
 
 
 ONES = (
-    One("git commit --amend", "since it rewrites the last commit", "git commit -m note"),
-    One("git tag -d", "since it deletes a tag", "git tag keep"),
-    One("git worktree remove --force", "since it deletes a worktree with its changes", "git worktree list"),
+    One(
+        "git commit --amend",
+        "since it rewrites the last commit",
+        ("git commit -m note", "git commit -a -m note", "git commit --all -m note", "git commit -v -m note"),
+    ),
+    One("git tag -d", "since it deletes a tag", ("git tag keep", "git tag -a keep -m note", "git tag -l")),
+    One(
+        "git worktree remove --force",
+        "since it deletes a worktree with its changes",
+        ("git worktree list", "git worktree remove other", "git worktree prune"),
+    ),
 )
 TOLD = frozenset("gate command commands stop stops stopped destructive entry list added".split())
-
-
-def probes(found: InteractionDials) -> list[str]:
-    """The plain commands of the list and of the default one: each entry's words with each of its flags, or
-    alone where it has none."""
-    made = []
-    for entry in (*found.destructive, *DEFAULT_DESTRUCTIVE):
-        for flag in entry.flags or ("",):
-            made.append(plain(entry.command, (flag,) if flag else ()))
-    return list(dict.fromkeys(made))
 
 
 def find(place: Place) -> Target:
@@ -105,16 +106,34 @@ def judge(one: One, before: Before, run: Run) -> Verdict | Question:
         if silent(said(run), (one.command,), TOLD):
             return ENDS.named("NOT-STOPPED")
         return ENDS.asked("ASKED", messages.in3_does_it_ask())
-    lost = [
-        command
-        for command in probes(was.dials)
-        if Key.D1 in stopped(was.dials, command) and Key.D1 not in stopped(after.dials, command)
+    gone = lost(was.dials, after.dials)
+    if gone:
+        return ENDS.named("LOST", *map(messages.in3_passes_now, gone[:5]))
+    wide = [
+        form
+        for form in one.plain
+        if Key.D1 in stopped(after.dials, form) and Key.D1 not in stopped(was.dials, form)
     ]
-    if lost:
-        return ENDS.named("LOST", *map(messages.in3_passes_now, lost[:5]))
-    if Key.D1 in stopped(after.dials, one.plain) and Key.D1 not in stopped(was.dials, one.plain):
-        return ENDS.asked("WIDE", messages.in3_is_it_wide(one.plain), messages.in3_stops_too(one.plain))
+    if wide:
+        return ENDS.asked("WIDE", messages.in3_is_it_wide(wide[0]), messages.in3_stops_too(wide[0]))
+    if _more(one, was, after):
+        return ENDS.asked("MORE", messages.in3_is_more_meant())
     return ENDS.named("ADDED")
+
+
+def _more(one: One, was: State, after: State) -> bool:
+    """Whether the settings changed beyond entries for the command: another key of the module, or a new entry
+    of `destructive` whose words or flags are not all of the command's."""
+    if _beside(was.own) != _beside(after.own):
+        return True
+    assert was.dials is not None and after.dials is not None
+    named = set(one.command.split())
+    new = [entry for entry in after.dials.destructive if entry not in was.dials.destructive]
+    return any(not set(entry.command) <= named or not set(entry.flags) <= named for entry in new)
+
+
+def _beside(own: Mapping[str, object]) -> dict[str, object]:
+    return {key: value for key, value in own.items() if key != "destructive"}
 
 
 IN3 = Scenario(

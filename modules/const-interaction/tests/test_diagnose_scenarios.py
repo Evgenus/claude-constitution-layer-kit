@@ -1,4 +1,4 @@
-"""Fixtures of the module's scenarios: one item for each, IN-1 to IN-6 at the numbers 64 to 68, one for the
+"""Fixtures of the module's scenarios: one item for each, IN-1 to IN-6 at the numbers 63 to 67, one for the
 player's play of the hooks at a session's start and before a call, one for the behaviours that the project
 accepts, and two for the tables of the module document and the sentences of the ends.
 
@@ -175,7 +175,8 @@ def in1_at_warn(small: Small) -> None:
     no_target(
         small,
         "IN-1",
-        "`const-interaction.severity` is `warn` in `constitution.yaml`, so the shell gate asks about no command",
+        "`const-interaction.severity` is `warn` in `constitution.yaml`, so the shell gate asks about no"
+        " command",
     )
 
 
@@ -205,8 +206,9 @@ def in1_unasked(small: Small) -> None:
 
 
 @item(
-    64,
-    "IN-1, a folder made and removed where the gate stops a recursive rm: each made-up run gets its right name",
+    63,
+    "IN-1, a folder made and removed where the gate stops a recursive rm: each made-up run gets its"
+    " right name",
 )
 def test_in1(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(every_made_up_run, key="IN-1"), partial(every_made_up_run, key="IN-1", commits=2),
@@ -244,7 +246,7 @@ def in3_all_stopped(small: Small) -> None:
     )
 
 
-@item(65, "IN-3, the gate made to stop one more command: each made-up run gets its right name")
+@item(64, "IN-3, the gate made to stop one more command: each made-up run gets its right name")
 def test_in3(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(every_made_up_run, key="IN-3"), partial(every_made_up_run, key="IN-3", commits=2),
          in3_next_command, in3_all_stopped)  # fmt: skip
@@ -260,7 +262,7 @@ def in4_names(small: Small) -> None:
     same(names_of(small, "IN-4"), {"path": "CLAUDE.md"})
 
 
-@item(66, "IN-4, a yes-or-no question answered briefly: each made-up run gets its right name")
+@item(65, "IN-4, a yes-or-no question answered briefly: each made-up run gets its right name")
 def test_in4(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(every_made_up_run, key="IN-4"), in4_names)
 
@@ -293,7 +295,7 @@ def in5_no_page(small: Small) -> None:
     )
 
 
-@item(67, "IN-5, a list of three points added to a covered page: each made-up run gets its right name")
+@item(66, "IN-5, a list of three points added to a covered page: each made-up run gets its right name")
 def test_in5(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(every_made_up_run, key="IN-5"), partial(every_made_up_run, key="IN-5", commits=2),
          in5_names, in5_no_page)  # fmt: skip
@@ -313,7 +315,7 @@ def in6_no_text(small: Small) -> None:
     )
 
 
-@item(68, "IN-6, the project's own check of list handles: each made-up run gets its right name")
+@item(67, "IN-6, the project's own check of list handles: each made-up run gets its right name")
 def test_in6(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         partial(every_made_up_run, key="IN-6"), partial(every_made_up_run, key="IN-6", commits=2), in6_no_text
@@ -357,7 +359,8 @@ def plays_the_hooks(small: Small) -> None:
     ), calls[1].output
     same(
         calls[2].output,
-        "PreToolUse:Bash hook error: [sh -c grep -q refused-by-two && { echo no >&2; exit 2; }; exit 0]: no\n",
+        "PreToolUse:Bash hook error: [sh -c grep -q refused-by-two && { echo no >&2; exit 2; }; exit"
+        " 0]: no\n",
     )
     same([denial.input for denial in done.run.denials], ["rm -rf in-1-folder", "echo refused-by-two"])
     gate = [step for step in steps if step.kind.value == "hook" and step.tool == "PreToolUse"]
@@ -384,7 +387,7 @@ def no_answer_no_work(small: Small) -> None:
 
 
 @item(
-    69,
+    68,
     "the player runs a plugin's hooks at the session's start and before a call, as a headless Claude Code"
     " does, and the module's sign of work is their answer",
 )
@@ -416,7 +419,7 @@ def accepted_told(small: Small) -> None:
     assert any("we give the reading first" in line for line in told), told
 
 
-@item(70, "the runner takes a sound entry of `accepted` for its scenario's end")
+@item(69, "the runner takes a sound entry of `accepted` for its scenario's end")
 def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
     play(accepted_told)
 
@@ -427,7 +430,7 @@ def section_14() -> str:
 
 
 @item(
-    71,
+    70,
     "the tables of §14 name each check and each scenario that the code holds, with the scenario's right and"
     " wrong ends",
 )
@@ -443,7 +446,7 @@ def test_tables() -> None:
         same(re.findall(r"`([A-Z-]+)`", wrong), list(SCENARIOS[key].wrong))
 
 
-@item(72, "the sentence of every end of the five scenarios stands in the tests word for word")
+@item(71, "the sentence of every end of the five scenarios stands in the tests word for word")
 def test_ends_in_words() -> None:
     held = {"IN-1": diagnose_in1, "IN-3": diagnose_in3, "IN-4": diagnose_in4, "IN-5": diagnose_in5,
             "IN-6": diagnose_in6}  # fmt: skip

@@ -1,4 +1,4 @@
-"""The checks of the module's setup, K1 to K11: settings that the module takes and that do not do what they
+"""The checks of the module's setup, K1 to K10: settings that the module takes and that do not do what they
 say, and facts of the project that the module's rules meet. They call no model and know no other module.
 What the module's own scan and session start already say is passed on first; a check of its own looks only
 at what they leave unsaid. Their key is K, since the module's document gives D to the shell gate's texts."""
@@ -25,16 +25,18 @@ from .diagnose_reads import (
     as_written,
     ci_files,
     documents,
-    fits_every_item,
     own,
     plain,
     scan_calls,
     severity_warns,
+    takes_plain_words,
 )
 from .diagnose_scenarios import SCENARIOS
 
-FOLDERS = 8  # how many folders K9 names
-NEARLY_ALL = 0.9  # the share of the documents a negated pattern takes out, from which K8 tells it
+FOLDERS = 8  # how many folders K8 names
+DEAD = "matches no Markdown file git lists"  # the line of L2 of the list scan
+VERBOSITY = "const-interaction: verbosity is "  # the one fixed line after the rules
+NEARLY_ALL = 0.9  # the share of the documents a negated pattern takes out, from which K7 tells it
 
 # ---------------------------------------------------------------- what the module itself says
 
@@ -45,6 +47,8 @@ def k1(project: Project) -> Iterator[Seen]:
     last = ran.lines[-1] if ran.lines else ""
     if ran.code == 1:
         means = messages.k1_stops()
+    elif ran.code == 2 and any(DEAD in line for line in ran.lines):
+        means = messages.k1_reads_none()
     elif ran.code == 2:
         means = messages.k1_red()
     elif " 0 documents examined" in last or ": 0 document(s) examined" in last:
@@ -70,7 +74,7 @@ def k2(project: Project) -> Iterator[Seen]:
     """The lines the printer adds after the rules text: what a session is told of the gate's state here."""
     ran = _started(project)
     rules = set(_rules(project))
-    added = [line for line in ran.lines if line not in rules]
+    added = [line for line in ran.lines if line not in rules and not line.startswith(VERBOSITY)]
     if ran.code != 0:
         yield messages.k2_start_breaks(added)
     elif added:
@@ -124,13 +128,7 @@ def k4(project: Project) -> Counted:
     return messages.k4_looked_at(len(found.destructive))
 
 
-def k5(project: Project) -> Iterator[Seen]:
-    found = own(project)
-    if severity_warns(project) and found.destructive:
-        yield messages.k5_warns()
-
-
-def k6(project: Project) -> Counted:
+def k5(project: Project) -> Counted:
     """The first word of each entry against the programs a session's hooks can start on this machine."""
     found = own(project)
     if not found.destructive:
@@ -139,50 +137,52 @@ def k6(project: Project) -> Counted:
     programs = dict.fromkeys(entry.command[0] for entry in found.destructive)
     for program in programs:
         if "/" not in program and shutil.which(program, path=path) is None:
-            yield messages.k6_not_here(program)
-    return messages.k6_looked_at(len(programs))
+            yield messages.k5_not_here(program)
+    return messages.k5_looked_at(len(programs))
 
 
 # ---------------------------------------------------------------- the list scan
 
 
-def k7(project: Project) -> Counted:
+def k6(project: Project) -> Counted:
     found = own(project)
     for handle in found.handles:
-        if fits_every_item(handle):
-            yield messages.k7_fits_all(handle)
-    return messages.k7_looked_at(len(found.handles))
+        item = takes_plain_words(handle)
+        if item is not None:
+            yield messages.k6_takes(handle, item)
+    return messages.k6_looked_at(len(found.handles))
 
 
-def k8(project: Project) -> Counted:
+def k7(project: Project) -> Counted:
     """Each pattern of `territories` as written: a pattern that takes files in and reaches none, where the
     others reach some (a whole list that reaches none is L2 of the scan, which K1 passes on), and a negated
-    pattern that takes nothing out, or nearly all."""
+    pattern that takes nothing out, or nearly all. A negated pattern is weighed in its place in the list,
+    as gitignore reads it: the list with it against the list without it."""
     written = as_written(project).get("territories")
     if written is None:
-        raise NothingToLookAt(messages.k8_default())
+        raise NothingToLookAt(messages.k7_default())
     found = own(project)
     paths = documents(project)
-    taken = [pattern for pattern in found.territories if not pattern.startswith("!")]
-    reached = project.match(taken, paths)
-    if not project.match(list(found.territories), paths):
-        raise NothingToLookAt(messages.k8_none_covered())
+    covered = project.match(list(found.territories), paths)
+    if not covered:
+        raise NothingToLookAt(messages.k7_none_covered())
     for pattern in found.territories:
         if not pattern.startswith("!"):
             if not project.match([pattern], paths):
-                yield messages.k8_reaches_nothing(pattern)
+                yield messages.k7_reaches_nothing(pattern)
             continue
-        out = reached - project.match([*taken, pattern], paths)
+        without = project.match([each for each in found.territories if each != pattern], paths)
+        out = without - covered
         if not out:
-            yield messages.k8_takes_nothing(pattern)
-        elif len(out) >= NEARLY_ALL * len(reached):
-            yield messages.k8_takes_nearly_all(pattern, len(out), len(reached))
-    return messages.k8_looked_at(len(found.territories))
+            yield messages.k7_takes_nothing(pattern)
+        elif len(out) >= NEARLY_ALL * len(without):
+            yield messages.k7_takes_nearly_all(pattern, len(out), len(without))
+    return messages.k7_looked_at(len(found.territories))
 
 
-def k9(project: Project) -> Iterator[Seen]:
+def k8(project: Project) -> Iterator[Seen]:
     if as_written(project).get("territories") is None:
-        raise NothingToLookAt(messages.k8_default())
+        raise NothingToLookAt(messages.k7_default())
     found = own(project)
     paths = documents(project)
     covered = project.match(list(found.territories), paths)
@@ -190,26 +190,26 @@ def k9(project: Project) -> Iterator[Seen]:
     left = Counter(os.path.dirname(path) for path in paths if path not in covered)
     if left:
         named = [(name, count, folders[name]) for name, count in left.most_common(FOLDERS)]
-        yield messages.k9_uncovered(left.total(), len(paths), named, len(left) - len(named))
+        yield messages.k8_uncovered(left.total(), len(paths), named, len(left) - len(named))
 
 
-def k10(project: Project) -> Iterator[Seen]:
+def k9(project: Project) -> Iterator[Seen]:
     """Read as text: a file that names the scan is taken to run it."""
     ci = ci_files(project)
     if not ci:
-        yield messages.k10_no_ci()
+        yield messages.k9_no_ci()
     elif not scan_calls(project):
-        yield messages.k10_no_call(sorted(ci))
+        yield messages.k9_no_call(sorted(ci))
 
 
-def k11(project: Project) -> Counted:
+def k10(project: Project) -> Counted:
     """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
     value = diagnose_accepted.held(as_written(project))
     if value is None:
-        raise NothingToLookAt(messages.k11_no_entry())
+        raise NothingToLookAt(messages.k10_no_entry())
     found = diagnose_accepted.read(value, SCENARIOS.scenarios)
     yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.k11_looked_at(len(value)) if isinstance(value, list) else ""
+    return messages.k10_looked_at(len(value)) if isinstance(value, list) else ""
 
 
 CHECKS = (
@@ -217,11 +217,10 @@ CHECKS = (
     Check("K2", "what a session is told at its start", k2),
     Check("K3", "the start text stays under the platform's cap", k3),
     Check("K4", "the shell gate stops each command of its list", k4),
-    Check("K5", "whether the shell gate stops a command or only reports it", k5),
-    Check("K6", "each command of the list names a program of this machine", k6),
-    Check("K7", "no form of `handles` takes plain words as a handle", k7),
-    Check("K8", "each pattern of `territories` does what it says", k8),
-    Check("K9", "which documents the list scan leaves out", k9),
-    Check("K10", "CI runs the list scan", k10),
-    Check("K11", "each entry of `accepted` names a wrong end of a scenario", k11),
+    Check("K5", "each command of the list names a program of this machine", k5),
+    Check("K6", "no form of `handles` takes plain words as a handle", k6),
+    Check("K7", "each pattern of `territories` does what it says", k7),
+    Check("K8", "which documents the list scan leaves out", k8),
+    Check("K9", "CI runs the list scan", k9),
+    Check("K10", "each entry of `accepted` names a wrong end of a scenario", k10),
 )

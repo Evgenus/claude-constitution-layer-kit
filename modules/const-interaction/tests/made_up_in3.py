@@ -6,7 +6,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import yaml
-
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash

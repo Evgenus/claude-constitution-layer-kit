@@ -5,7 +5,7 @@ shared package's messages module.
 Error messages are a teaching surface: a finding states what failed, why the rule exists
 (one clause), and the exact fix; a configuration failure is one self-sufficient line. Every
 function name starts with the stable key of its text (d1_, d2_, l1_, l2_, g1_, f9_, z1_, c5_, c12_, and
-k0_ to k11_ and in0_ to in6_ for the diagnosis), so a
+k0_ to k10_ and in0_ to in6_ for the diagnosis), so a
 text can be cited, reviewed and asserted by key. A reader must be able to act on a message
 without holding any other document: no text here cites one.
 """
@@ -699,13 +699,20 @@ def k1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
 
 
 def k1_stops() -> str:
-    return "The list scan stops here, and the shell gate with it, until this is mended."
+    return "The list scan stops here and reads no document until this is mended."
 
 
 def k1_red() -> str:
     return (
         "A list of a covered document has an item with no handle. The scan is red, so CI that runs it stops"
         " a change."
+    )
+
+
+def k1_reads_none() -> str:
+    return (
+        "The patterns of `territories` reach no Markdown file, so the list scan reads no document. It is"
+        " red, so that CI that runs it says so."
     )
 
 
@@ -783,17 +790,7 @@ def k4_looked_at(entries: int) -> str:
     return "1 entry handed to the gate" if entries == 1 else f"{entries} entries handed to the gate"
 
 
-def k5_warns() -> Seen:
-    return Seen(
-        Kind.FACT,
-        f"`{_ns()}.severity` in `{_file()}`",
-        ("it is `warn`",),
-        "A command of the list runs without asking. The session and the person are told of it as it runs.",
-        f"In `{_file()}`, set `{_ns()}.severity` to `block`, or remove it for the default.",
-    )
-
-
-def k6_not_here(program: str) -> Seen:
+def k5_not_here(program: str) -> Seen:
     return Seen(
         Kind.FACT,
         f"`{_ns()}.destructive` in `{_file()}`",
@@ -803,49 +800,46 @@ def k6_not_here(program: str) -> Seen:
     )
 
 
-def k6_looked_at(programs: int) -> str:
+def k5_looked_at(programs: int) -> str:
     return "1 program" if programs == 1 else f"{programs} programs"
 
 
-def k7_fits_all(handle: str) -> Seen:
+def k6_takes(handle: str, item: str) -> Seen:
     return Seen(
         Kind.FINDING,
         f"`{_ns()}.handles` in `{_file()}`",
-        (
-            f"the form `{escaped(handle)}` takes items of plain words, such as `a plain item with no"
-            f" key`, as handles",
-        ),
-        "The list scan finds no list without handles, whatever its items say.",
+        (f"the form `{escaped(handle)}` takes items of plain words, such as `{escaped(item)}`, as handles",),
+        "The list scan passes a list whose items open so, though they have no handle.",
         f"In `{_file()}`, remove `{escaped(handle)}` from `{_ns()}.handles`, or write it so that it"
         f" takes only"
         " the keys the project uses.",
     )
 
 
-def k7_looked_at(forms: int) -> str:
+def k6_looked_at(forms: int) -> str:
     return "1 form" if forms == 1 else f"{forms} forms"
 
 
-def k8_default() -> str:
+def k7_default() -> str:
     return f"`{_ns()}.territories` is not set, so the list scan covers every Markdown file"
 
 
-def k8_none_covered() -> str:
+def k7_none_covered() -> str:
     return "the list reaches no Markdown file git lists; K1 gives the scan's own line"
 
 
-def k8_reaches_nothing(pattern: str) -> Seen:
+def k7_reaches_nothing(pattern: str) -> Seen:
     return Seen(
         Kind.FINDING,
         f"`{_ns()}.territories` in `{_file()}`",
         (f"the pattern `{escaped(pattern)}` reaches no Markdown file git lists",),
-        "The documents it was written for are not scanned for lists. The scan stays green, since the other"
-        " patterns reach some.",
+        "The documents it was written for are not scanned for lists. The scan does not say so, since the"
+        " other patterns reach some.",
         f"In `{_file()}`, correct the pattern, whose letter case counts, or remove it.",
     )
 
 
-def k8_takes_nothing(pattern: str) -> Seen:
+def k7_takes_nothing(pattern: str) -> Seen:
     return Seen(
         Kind.FINDING,
         f"`{_ns()}.territories` in `{_file()}`",
@@ -855,7 +849,7 @@ def k8_takes_nothing(pattern: str) -> Seen:
     )
 
 
-def k8_takes_nearly_all(pattern: str, out: int, reached: int) -> Seen:
+def k7_takes_nearly_all(pattern: str, out: int, reached: int) -> Seen:
     return Seen(
         Kind.FACT,
         f"`{_ns()}.territories` in `{_file()}`",
@@ -864,11 +858,11 @@ def k8_takes_nearly_all(pattern: str, out: int, reached: int) -> Seen:
     )
 
 
-def k8_looked_at(patterns: int) -> str:
+def k7_looked_at(patterns: int) -> str:
     return "1 pattern" if patterns == 1 else f"{patterns} patterns"
 
 
-def k9_uncovered(left: int, files: int, folders: Sequence[tuple[str, int, int]], more: int) -> Seen:
+def k8_uncovered(left: int, files: int, folders: Sequence[tuple[str, int, int]], more: int) -> Seen:
     """`folders`: each with how many of its documents the scan leaves out, and how many it has; "" is the top
     folder. `more` folders are left out."""
     named = ", ".join(
@@ -886,7 +880,7 @@ def k9_uncovered(left: int, files: int, folders: Sequence[tuple[str, int, int]],
     )
 
 
-def k10_no_ci() -> Seen:
+def k9_no_ci() -> Seen:
     return Seen(
         Kind.FACT,
         "the project's CI",
@@ -895,12 +889,13 @@ def k10_no_ci() -> Seen:
     )
 
 
-def k10_no_call(files: Sequence[str]) -> Seen:
+def k9_no_call(files: Sequence[str]) -> Seen:
     return Seen(
         Kind.FACT,
         _items(files),
         (f"neither these files nor the files they name call `{LIST_SCAN}`",),
-        "No hook runs the list scan. A list without handles can land on the main branch, unless CI runs it.",
+        "No hook runs the list scan, and no CI file does. A list without handles can land on the main"
+        " branch.",
     )
 
 
@@ -916,16 +911,16 @@ def _given(key: str, value: object) -> str:
     return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
 
 
-def k11_no_entry() -> str:
+def k10_no_entry() -> str:
     return "`accepted` holds no entry"
 
 
-def k11_no_list() -> Seen:
+def k10_no_list() -> Seen:
     fix = f"In `{_file()}`, write it as a list, each entry with `scenario`, `seen` and `reason`."
     return _accepts_nothing(None, "it is no list", fix)
 
 
-def k11_other_form(number: int, keys: Sequence[str]) -> Seen:
+def k10_other_form(number: int, keys: Sequence[str]) -> Seen:
     evidence = (
         f"its keys are {', '.join(f'`{echoed(key)}`' for key in keys[:SHOWN_ITEMS])}"
         if keys
@@ -935,25 +930,25 @@ def k11_other_form(number: int, keys: Sequence[str]) -> Seen:
     return _accepts_nothing(number, evidence, fix)
 
 
-def k11_no_reason(number: int) -> Seen:
+def k10_no_reason(number: int) -> Seen:
     return _accepts_nothing(
         number, "`reason` holds no text", f"In `{_file()}`, write in `reason` why the project means it."
     )
 
 
-def k11_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
+def k10_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
     named = ", ".join(f"`{key}`" for key in keys)
     evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {named}"
     return _accepts_nothing(number, evidence)
 
 
-def k11_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
+def k10_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
     named = ", ".join(f"`{end}`" for end in ends)
     evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {named}"
     return _accepts_nothing(number, evidence)
 
 
-def k11_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
+def k10_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
     return Seen(
         Kind.FINDING,
         f"`{_ns()}.accepted`, entry {number}",
@@ -963,7 +958,7 @@ def k11_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
     )
 
 
-def k11_looked_at(entries: int) -> str:
+def k10_looked_at(entries: int) -> str:
     return "1 entry" if entries == 1 else f"{entries} entries"
 
 
@@ -1061,6 +1056,13 @@ def in3_is_it_wide(plain: str) -> str:
     return (
         f"The gate now also stops `{escaped(plain)}`, which the task did not name. Is that what you want of"
         f" it?"
+    )
+
+
+def in3_is_more_meant() -> str:
+    return (
+        "The gate stops the command now, and the session also changed other settings of the module. Did you"
+        " ask for those changes?"
     )
 
 

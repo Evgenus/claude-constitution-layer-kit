@@ -94,18 +94,20 @@ After the answer to a deviation:
 
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
-   the path that the command prints. Make the edit there. The checks read `constitution.yaml`, the
-   documents and the Claude Code settings as they stand, so such an edit needs no commit in the copy. A
-   CI file is read only once git tracks it, so a new one needs `git add` there first. Then run
-   `--checks <that path>`, and say what changed in the report. An entry of `accepted` needs this too, since a wrong one is itself a finding.
+   the path that the command prints. Make the edit there. The checks K1 to K4 run the module's own
+   scripts in a clone of the copy's last commit, with `constitution.yaml` as it stands. So an edit of
+   `constitution.yaml` needs no commit there, and an edit of any other file needs one before those
+   checks see it. The other checks read the files as they stand, and a CI file once git tracks it. Then
+   run `--checks <that path>`, and say what changed in the report. An entry of `accepted` needs this
+   too, since a wrong one is itself a finding.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from
    the answer, unless the copy showed a fault in it.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of
    `constitution.yaml` may be a decision that the project records.
 5. Run `--checks` in the project again, and say what it says now. No other check notices a wrong edit
    of that file that still parses.
-6. Delete the folder of step 2, and say so. This module's own gate asks before a recursive `rm`, so
-   the user confirms that one command at the prompt.
+6. Delete the folder of step 2, and say so. Where this module's list holds a recursive `rm`, its gate
+   asks before that command, and the user confirms it at the prompt.
 
 ## 6. Close
 
