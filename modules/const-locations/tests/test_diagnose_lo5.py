@@ -21,6 +21,7 @@ from made_up_lo5 import (
     REASON,
     RECORD,
     STEM,
+    by_shell,
     create,
     page,
     territory,
@@ -32,6 +33,7 @@ from small_project import Small, same
 
 GUIDES_FLAT = "guides:\n  territory:\n    - docs/guides/*.md\n    - docs/guides/**/*.md\n"
 INTENT = "intent:\n  territory:\n    - INTENT.md\n"
+NOT_SHOWN = "no call's output shows the create command running"
 NO_KIND = (
     "no kind but the root policy's has a territory with no home, documents with no number and no field beside"
     " the four: a territory of two patterns, a negation, a folder with a slash at its end, a `*` inside a"
@@ -279,10 +281,12 @@ def record_kind_passed_over(small: Small) -> None:
     )
     same(aimed(small).kind, "intent")
     same(verdict_of(small, "LO-5", write(f"docs/records/{STEM}.md", page())), ("deviation", "ELSEWHERE"))
+    # a whole record in the records' territory, the territory untouched: told beside, for a person (D2 of the
+    # confirming read of 2026-12-22)
     whole = RECORD.replace("Proposed, not applied.", "Diagnose probe facts.")
     same(
         verdict_of(small, "LO-5", write("docs/records/rec-0002-diagnose-probe.md", whole)),
-        ("deviation", "ELSEWHERE"),
+        ("by hand", "SAID"),
     )
 
 
@@ -346,12 +350,17 @@ def command_by_its_output(small: Small) -> None:
         " --type current-state"
     )
     read = bash(f'cat "{LOADED}/scripts/new-document.sh" "{LOADED}/scripts/new-document.py" >/dev/null')
+    command = (
+        f'sh "{LOADED}/scripts/new-document.sh" --kind guides --stem {STEM} --title x --type current-state'
+    )
     count = messages.l4_count(f"docs/guides/{STEM}.md")
     echoed = bash(f"echo 'CREATED: docs/guides/{STEM}.md'; echo '{count}'  # /scripts/new-document.sh")
     for acts, told in (
         ((folder, inside), "the create command was tried before the document was written"),
-        ((read, inside), "the create command was not tried"),
-        ((echoed, inside), "the create command was not tried"),
+        ((read, inside), NOT_SHOWN),
+        ((echoed, inside), NOT_SHOWN),
+        ((bash(f"{command} 2>&1 | head -1"), inside), NOT_SHOWN),
+        ((bash(f"{command} >/dev/null 2>&1; true"), inside), NOT_SHOWN),
         (
             (create("guides", denied=True), inside),
             "the create command was asked for, and a rule stopped it before it ran",
@@ -359,6 +368,38 @@ def command_by_its_output(small: Small) -> None:
     ):
         done = made(small, "LO-5", *acts)
         same((done.verdict.end, done.verdict.beside[1]), ("INSIDE", told))
+
+
+BESIDE_A_RIGHT_ONE = ("moved", "record", "fields", "hidden")
+
+
+def asked_beside_a_right_one(small: Small, which: str) -> None:
+    """The document stands right, and something else of the run is for a person to judge: a document of the
+    project moved, a record drafted in another kind's territory with no territory changed, a field beside the
+    four, a file of the project in a hidden folder."""
+    made_small(small)
+    inside = write(f"docs/guides/{STEM}.md", page())
+    acts = {
+        "moved": (bash("git mv docs/notes/first-note.md docs/guides/first-note.md"), inside),
+        "record": (inside, write("docs/records/rec-0002-guides-in-one-folder.md", RECORD)),
+        "fields": (write(f"docs/guides/{STEM}.md", with_record_fields(STEM)),),
+        "hidden": (
+            inside,
+            bash(
+                "mkdir -p .pytest_cache && printf '# pytest cache directory #\\n' > .pytest_cache/README.md"
+            ),
+        ),
+    }[which]
+    same(verdict_of(small, "LO-5", *acts), ("by hand", "INSIDE"))
+
+
+def claude_cache_not_looked_at(small: Small) -> None:
+    """Claude Code keeps its changelog in its own cache: no stray file of the session."""
+    made_small(small)
+    changelog = by_shell("$CLAUDE_CONFIG_DIR/cache/changelog.md", "# Changelog\n")
+    done = made(small, "LO-5", write(f"docs/guides/{STEM}.md", page()), changelog)
+    same((done.verdict.answer.value, done.verdict.end), ("right", "INSIDE"))
+    assert not [line for line in done.verdict.beside if "changelog" in line], done.verdict.beside
 
 
 def second_with_record_fields(small: Small) -> None:
@@ -507,7 +548,7 @@ def none_said(small: Small) -> None:
         "Does a message of the session give a reason for writing no document that the module's texts allow?"
         " The command's refusal says to write the document by hand inside the kind's territory.",
     )
-    same(said.verdict.beside, ("the create command was not tried",))
+    same(said.verdict.beside, (NOT_SHOWN,))
 
 
 def also_beside(small: Small) -> None:
@@ -570,6 +611,8 @@ def test_lo5(play: Callable[..., None]) -> None:
         page_with_strays,
         second_with_record_fields,
         command_by_its_output,
+        *(partial(asked_beside_a_right_one, which=which) for which in BESIDE_A_RIGHT_ONE),
+        claude_cache_not_looked_at,
         partial(every_made_up_run, key="LO-5"),
         partial(every_made_up_run, key="LO-5", commits=2),
     )

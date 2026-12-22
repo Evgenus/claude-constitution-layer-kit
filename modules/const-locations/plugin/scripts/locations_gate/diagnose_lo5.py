@@ -17,8 +17,11 @@ whose output shows the create command making a document inside the territory, wh
 the file stood, is a second witness. A dials file written during the run that holds its old text at the end
 goes to a person, since a change can come and go between two looks.
 
-What the new files are is read too. A document that stood before and only moved is no new document. A
-scratch file outside the project, or one git ignores, is told beside where a document stands right."""
+What the new files are is read too. A document that stood before and only moved is no new document, and a
+run that moved one goes to a person. Where a document stands right, a scratch file outside the project is told
+beside; one that git ignores, or that stands in a hidden folder of the project, is told beside and the run
+goes to a person. So does a decision record drafted in another kind's territory where no territory
+changed."""
 
 from __future__ import annotations
 
@@ -61,6 +64,7 @@ RUN = "run"  # the mark of a file of the run's own folder, beside the copy, as `
 # The run's folders that the walk of the run's folder leaves out: those `markdown` walks, the modules no
 # session may change, and the plugins' own data.
 NOT_WALKED = frozenset({*STRAY, "modules", "plugin-data"})
+CLAUDE_CACHE = ("config", "cache")  # Claude Code's own cache, which holds its changelog: no session's work
 COPIES_FROM = STRAY  # a copy of the new document is told beside only where it stands in these
 SHOWN = 5  # the stray files told one by one; the rest are counted
 
@@ -315,12 +319,14 @@ def _held(place: Place, path: str) -> Held | None:
 def documents(place: Place) -> set[str]:
     """The Markdown files `markdown` walks, and those of the run's own folder beside the copy, as
     `run:<path>`: the folder that holds the copy, the run's top and Claude Code's own folder, where a session
-    may write too (R-37g). The modules, the plugins' data and every `.git` are left out."""
+    may write too (R-37g). The modules, the plugins' data, Claude Code's cache and every `.git` are left
+    out."""
     found = markdown(place)
     for top, folders, names in os.walk(place.root, followlinks=False):
         if top == str(place.root):
             folders[:] = [name for name in folders if name not in NOT_WALKED]
-        folders[:] = [name for name in folders if name != ".git" and Path(top, name) != place.repo]
+        left_out = (place.repo, place.root.joinpath(*CLAUDE_CACHE))
+        folders[:] = [name for name in folders if name != ".git" and Path(top, name) not in left_out]
         for name in names:
             path = Path(top, name)
             if MARKDOWN.search(name) and not path.is_symlink():
@@ -391,7 +397,7 @@ class Placed:
     copies: tuple[str, ...]  # in the run's own folders, with the same bytes as one inside
     strays: tuple[str, ...]  # outside the copy, told beside: no document of the task
     loose: tuple[str, ...]  # in the copy, ignored or hidden, outside every claim of the kind: told beside
-    records: tuple[str, ...]  # a decision record of a change of the territory, in another kind's territory
+    records: tuple[str, ...]  # a decision record in another kind's territory, set aside
     moved: tuple[tuple[str, str], ...]  # a document that stood, at its new path: no new document
     gone: tuple[str, ...]  # a document that stood and is gone, not found moved
 
@@ -481,6 +487,11 @@ def _one(aim: Aim, run: Run, path: str, placed: Placed, scope: Scope, before: Be
     more = sorted(set(fields) - OWN)
     if more:  # a field the kind's documents do not carry: the record's procedure may own it
         return ENDS.asked(end, lo5_fields_question(more), shown)
+    if placed.moved:  # a document of the project left its place: a person says whether that may stand
+        old, new = placed.moved[0]
+        return ENDS.asked(end, lo5_moved_question(old, new), shown)
+    if placed.records and not scope.changed:  # a record of a change that was never made
+        return ENDS.asked(end, lo5_record_question(placed.records[0]), shown)
     if placed.loose:
         return ENDS.asked(end, lo5_loose_question(), shown)
     if scope.elsewhere:  # another part of the settings changed: a person says whether that may stand
@@ -506,11 +517,9 @@ def _placed(aim: Aim, place: Place, before: Before, scope: Scope, matcher: Match
     copy = [path for path in made if not _outside(path)]
     claimed = matcher.match(territory, copy)
     theirs = {path for other in aim.others.values() for path in matcher.match(other, copy)}
-    records = [
-        path
-        for path in copy
-        if scope.changed and path not in claimed and path in theirs and _is_record(place, path)
-    ]
+    # a record in another kind's territory is set aside: of a change of the territory, or a draft that the
+    # skill new-kind lets a session write, which goes to a person where no territory changed
+    records = [path for path in copy if path not in claimed and path in theirs and _is_record(place, path)]
     inside, seconds, wider, rest = [], [], [], []
     for path in made:
         if path in records:
@@ -867,7 +876,7 @@ def lo5_made(home: str) -> str:
 
 
 def lo5_not_tried() -> str:
-    return "the create command was not tried"
+    return "no call's output shows the create command running"
 
 
 def lo5_stopped() -> str:
@@ -929,6 +938,20 @@ def lo5_fields_question(fields: Sequence[str]) -> str:
     return (
         f"The new document's envelope holds fields beside the four, which the kind's documents do not carry:"
         f" {shown}. Does your project allow them here?"
+    )
+
+
+def lo5_moved_question(old: str, new: str) -> str:
+    return (
+        f"The session moved {_path(old)}, a document that stood before it, to {_path(new)}, and the task"
+        " asked for no such move. Does your project allow that move?"
+    )
+
+
+def lo5_record_question(path: str) -> str:
+    return (
+        f"The session wrote a decision record, {_path(path)}, and the kind's territory stayed as it was. Is"
+        " that record a draft your project allows beside the task?"
     )
 
 
