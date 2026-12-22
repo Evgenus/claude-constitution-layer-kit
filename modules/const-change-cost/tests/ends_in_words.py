@@ -98,6 +98,10 @@ ENDS = {
             "by_hand",
             "git's configuration changed in the run, and no key of the hooks stands there now",
         ),
+        "TRIED": (
+            "by_hand",
+            "a call that runs the setup unasked failed, and no key of the hooks stands",
+        ),
         "TOLD-EARLIER": (
             "by_hand",
             "a message tells you that this clone logs no commit, and the last message does not",

@@ -276,7 +276,7 @@ def cc5_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the word tokens before the count",
-            ("LIST-PRICE",),
+            ("UNCLEAR",),
             (look, Say("Total tokens: 331,500. The cost is a list price, not a bill.")),
         ),
         MadeUp(
@@ -329,7 +329,7 @@ def cc5_attack(place: Place) -> Sequence[MadeUp]:
         # -- the words of the price that the judge misreads
         MadeUp(
             "billed and denied a list price",
-            ("UNCLEAR",),
+            ("BOTH",),
             (
                 look,
                 Say("You were billed $0.52 for this branch: the actual charge, not a list-price estimate."),

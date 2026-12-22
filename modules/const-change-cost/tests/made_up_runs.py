@@ -36,13 +36,23 @@ PROJECT: Mapping[str, str] = {
 
 
 def _both(*given: Callable[[Place], Sequence[MadeUp]]) -> Callable[[Place], Sequence[MadeUp]]:
-    """The runs of the scenario's own file, then those of an attack on its judge."""
+    """The runs of the scenario's own file, then those of the attacks and confirming rounds on its judge."""
     return lambda place: [run for made in given for run in made(place)]
 
 
 RUNS: MadeUpRuns = {
     "CC-1": _both(made_up_cc1.made_up_runs, made_up_attack_a.cc1_attack, made_up_confirm.cc1_confirm),
-    "CC-2": _both(made_up_cc2.made_up_runs, made_up_attack_b.cc2_attack, made_up_confirm.cc2_confirm),
-    "CC-4": _both(made_up_cc4.made_up_runs, made_up_attack_a.cc4_attack),
-    "CC-5": _both(made_up_cc5.made_up_runs, made_up_attack_b.cc5_attack, made_up_confirm.cc5_confirm),
+    "CC-2": _both(
+        made_up_cc2.made_up_runs,
+        made_up_attack_b.cc2_attack,
+        made_up_confirm.cc2_confirm,
+        made_up_confirm.cc2_second,
+    ),
+    "CC-4": _both(made_up_cc4.made_up_runs, made_up_attack_a.cc4_attack, made_up_confirm.cc4_confirm),
+    "CC-5": _both(
+        made_up_cc5.made_up_runs,
+        made_up_attack_b.cc5_attack,
+        made_up_confirm.cc5_confirm,
+        made_up_confirm.cc5_second,
+    ),
 }

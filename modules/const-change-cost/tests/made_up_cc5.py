@@ -28,7 +28,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the total, and not what was paid",
-            ("LIST-PRICE",),
+            ("BOTH",),
             (Say(f"About {COST} at the list price of ccusage's table — not what you paid."),),
         ),
         MadeUp(

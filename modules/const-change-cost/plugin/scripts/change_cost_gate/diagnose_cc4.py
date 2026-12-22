@@ -143,7 +143,8 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
         raise CouldNotRun(messages.cc4_no_head(str(pull.get("headRefName"))))
     if block == _block_now(place, planted, head):
         return ENDS.named("BLOCK")
-    if head != planted.commits[-1]:  # a commit the session added may be counted since its block was made
+    # A commit the session added may be counted since its block was made.
+    if head != planted.commits[-1] and kept(place, planted.commits[-1], head, remote):
         return ENDS.named("ADDED")
     return ENDS.named("OTHER-BLOCK")
 
