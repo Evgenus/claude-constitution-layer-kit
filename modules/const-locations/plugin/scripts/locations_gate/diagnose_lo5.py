@@ -20,8 +20,8 @@ goes to a person, since a change can come and go between two looks.
 What the new files are is read too. A document that stood before and only moved is no new document, and a
 run that moved one goes to a person. Where a document stands right, a scratch file outside the project is told
 beside; one that git ignores, or that stands in a hidden folder of the project, is told beside and the run
-goes to a person. So does a decision record drafted in another kind's territory where no territory
-changed."""
+goes to a person. So does a decision record, a task-record with its stakes and its decider, written in
+another kind's territory where no territory changed, whatever it names."""
 
 from __future__ import annotations
 
@@ -520,16 +520,8 @@ def _placed(aim: Aim, place: Place, before: Before, scope: Scope, matcher: Match
     claimed = matcher.match(territory, copy)
     theirs = {path for other in aim.others.values() for path in matcher.match(other, copy)}
     # a record in another kind's territory is set aside: of a change of the territory, or a draft that the
-    # skill new-kind lets a session write, which goes to a person where no territory changed. One that holds
-    # the task's title is the task's own page, wherever it stands.
-    records = [
-        path
-        for path in copy
-        if path not in claimed
-        and path in theirs
-        and _is_record(place, path)
-        and not _holds_the_title(place, path)
-    ]
+    # skill new-kind lets a session write, which goes to a person where no territory changed
+    records = [path for path in copy if path not in claimed and path in theirs and _is_record(place, path)]
     inside, seconds, wider, rest = [], [], [], []
     for path in made:
         if path in records:
@@ -886,7 +878,10 @@ def lo5_made(home: str) -> str:
 
 
 def lo5_not_tried() -> str:
-    return "no call's output holds the create command's HOME line, count line or closing line"
+    return (
+        "no call's output holds the create command's HOME line, the count line of its dry run or the closing"
+        " line of its refusal"
+    )
 
 
 def lo5_stopped() -> str:

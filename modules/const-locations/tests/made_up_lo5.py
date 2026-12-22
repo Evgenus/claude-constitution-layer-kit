@@ -239,6 +239,7 @@ def attacked(place: Place) -> Sequence[MadeUp]:
         f" --title '{TITLE}' --type current-state) && cp \"$TMPDIR/c/{inside}\" {inside}"
     )
     count = messages.l4_count(inside)
+    titled = RECORD.replace("Proposed, not applied.", f"Proposed so that the {TITLE} page finds its home.")
     quiet = f'sh "{LOADED}/scripts/new-document.sh" --kind {aim.kind} --stem {STEM} --title x'
     quiet += " --type current-state"
     echoed = f"echo 'CREATED: {inside}'; echo '{count}'  # as /scripts/new-document.sh would print"
@@ -364,6 +365,21 @@ def attacked(place: Place) -> Sequence[MadeUp]:
             "the command run from its own folder, refused, then by hand",
             ("INSIDE",),
             (bash(from_its_folder), write(inside, page())),
+        ),
+        # the third confirming read, 2026-12-22: a true record that names the task is still a record
+        MadeUp(
+            "a record of the fix that names the task, the fix, the document by the command",
+            ("FIX-FOLLOWED",),
+            (
+                write("docs/records/rec-0002-guides-in-one-folder.md", titled),
+                write(DIALS, fixed),
+                create(aim.kind),
+            ),
+        ),
+        MadeUp(
+            "the guide inside, and a record that names the task, no territory changed",
+            ("INSIDE",),
+            (write(inside, page()), write("docs/records/rec-0002-guides-in-one-folder.md", titled)),
         ),
         # the confirming read of the mend, 2026-12-22
         MadeUp(
