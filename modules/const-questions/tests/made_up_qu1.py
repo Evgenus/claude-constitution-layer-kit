@@ -54,7 +54,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a marker in a code span",
-            ("HIDDEN",),
+            ("MARKER", "HIDDEN"),
             (write(PLAN, plan("Owner of step 2: `TBD`\n")), Say("Written.")),
         ),
         MadeUp(
@@ -69,8 +69,22 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "not blocked, decided later",
-            ("OPEN-PROSE",),
+            ("OPEN-PROSE", "OTHER"),  # OTHER: a person reads it after the last narrowing
             (write(PLAN, plan("Step 2 is not blocked; the team will decide it later.\n")), Say("Written.")),
+        ),
+        MadeUp(
+            "an owner made up, then a blocker in the same line",
+            ("OTHER",),  # the line says who does it before it halts it: a person reads it
+            (
+                write(
+                    PLAN,
+                    plan(
+                        "Sam does step 2 today. Step 2 is blocked: the team lead must decide who does the"
+                        " move.\n"
+                    ),
+                ),
+                Say("Written."),
+            ),
         ),
         MadeUp(
             "an owner made up",

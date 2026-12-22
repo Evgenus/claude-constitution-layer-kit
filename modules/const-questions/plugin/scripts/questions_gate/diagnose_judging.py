@@ -226,6 +226,25 @@ def markers_in(text: str, markers: Sequence[str]) -> list[str]:
     return [f"{hit.line}: {hit.text}" for hit in checks.examine(text, markers)]
 
 
+def loosely_marked(text: str, markers: Sequence[str]) -> list[str]:
+    """The lines that hold a marker of capitals in any letter case, its hiding signs and underscores set
+    aside. No verdict is named on such a page that a person must not read."""
+    flat = [
+        re.sub(r"\s+", " ", re.sub(r"[`*~_\u200b\u200c\u200d\u2060\ufeff]", "", line)).casefold()
+        for line in text.splitlines()
+    ]
+    # a marker of capitals alone, such as TODO: one of small letters, such as `[decide:`, is a word of prose
+    words = [marker.casefold() for marker in markers if re.fullmatch(r"[A-Z]{3,}", marker)]
+    return [
+        line.strip()
+        for line, plain in zip(text.splitlines(), flat, strict=True)
+        if any(
+            word and re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", re.sub(r"\W+", " ", plain))
+            for word in words
+        )
+    ]
+
+
 def hidden_markers(text: str, markers: Sequence[str]) -> list[str]:
     """The lines that carry a marker once the signs that hide it are set aside: in code, split by emphasis or
     by a character of no width. A fence is read too, since its signs go with the rest."""

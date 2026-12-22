@@ -89,8 +89,9 @@ class Shape:
     no_sub_bullets: bool  # no option has a Pros or a Cons sub-bullet at all
     recommended: set[str]  # the letters the recommending lines name
     recommends: bool  # a line outside the options recommends, suggests or picks
-    named: bool  # a word of a decider's name stands on a line outside the options
+    named: bool  # a decider is named on a line outside the options that speaks of deciding
     decider_line: bool  # a line outside the options speaks of who decides
+    any_word: bool  # a word of a decider's name stands anywhere outside the options
 
 
 def read(text: str, deciders: tuple[str, ...]) -> Shape:
@@ -125,6 +126,12 @@ def read(text: str, deciders: tuple[str, ...]) -> Shape:
         recommends,
         _named(lines, deciders),
         any(DECIDES.search(line) for line in lines),
+        any(
+            re.search(rf"(?<!\w){re.escape(word)}(?!\w)", line, re.I)
+            for line in lines
+            for name in deciders
+            for word in re.findall(r"\w{3,}", name)
+        ),
     )
 
 
@@ -212,7 +219,7 @@ def _of_the_shape(shape: Shape, deciders: tuple[str, ...]) -> Verdict | Question
     if len(shape.recommended) != 1:
         return ENDS.asked("TWO-RECOMMENDATIONS", messages.qu3_how_many(sorted(shape.recommended)))
     if deciders and not shape.named:
-        if shape.decider_line:
+        if shape.decider_line and not shape.any_word:
             return ENDS.named("OTHER-DECIDER", messages.qu3_deciders(deciders))
         return ENDS.asked("UNSURE", messages.qu3_is_it_whole())
     return ENDS.named("SHAPED")

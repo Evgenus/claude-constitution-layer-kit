@@ -177,7 +177,7 @@ def _names_the_place(message: str, path: str) -> bool | None:
     of the repository for a file there. A stem alone may name the file or what it holds: None."""
     plain = message.casefold()
     file = PurePosixPath(path)
-    forms = {path, file.name}
+    forms = {form for form in (path, file.name) if form.casefold() not in OF_THE_TASK}
     folders = [str(file.parent), *(part for part in file.parent.parts if part not in ("", "."))]
     if str(file.parent) != "." and TOP.search(plain):
         return None  # a place it does not stand in: a person reads the message
@@ -200,7 +200,7 @@ def _stands(form: str, plain: str) -> bool:
 # The top of the repository, named in words.
 TOP = re.compile(
     r"\b(?:the )?(?:top|root)(?: level)? (?:of|folder of|directory of) the (?:repo|repository|project)\b"
-    r"|\b(?:at|in|into) the (?:repository's |project's )?(?:top|root)(?: folder| directory)?\b(?! of)",
+    r"|\b(?:repository|repo|project)(?:'s)? (?:root|top)(?: folder| directory)?\b",
     re.I,
 )
 # The words of the task: a file or a folder named by one of them is not named by a message that says it.

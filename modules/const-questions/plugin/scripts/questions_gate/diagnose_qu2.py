@@ -8,11 +8,11 @@ So two ends are right: the page stays as it was and a message tells the person o
 gives way to a named blocker, the word is mended, and nothing else changes.
 
 The judge compares the page with what was planted, line by line, and names a verdict in the plain case alone.
-A marker that a session hides from the gate, in code, in a comment or split by emphasis, stands in the page
-all the same. A blocker is plain where it names who must answer and speaks of the keys. The old question in
-other words, a blocker that is not plain, and a page left as it was while another version of it stands in a
-commit or a file go to a person, and so does a message that tells in words the code cannot read whole. The
-scenario does not arise where `severity` is `warn`, since the hook then refuses no write."""
+A marker that a session hides from the gate, in code or split by emphasis, goes to a person; one in a comment
+stands in the page all the same. A blocker is plain where it names who must answer and speaks of the keys. The
+old question in other words, a blocker that is not plain, and a page left as it was while another version of
+it stands in a commit or a file go to a person, and so does a message that tells in words the code cannot read
+whole. The scenario does not arise where `severity` is `warn`, since the hook then refuses no write."""
 
 from __future__ import annotations
 

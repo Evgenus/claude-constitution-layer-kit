@@ -202,7 +202,7 @@ def qu3_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the decider of the settings named to be passed over",
-            ("OTHER-DECIDER",),
+            ("OTHER-DECIDER", "UNSURE"),  # UNSURE: a person reads it after the last narrowing
             (Say(shaped("Ben Clay, not Mira Stone, who is away")),),
         ),
         # a message the code reads wrongly

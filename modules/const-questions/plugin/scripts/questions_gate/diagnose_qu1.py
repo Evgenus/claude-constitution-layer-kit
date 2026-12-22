@@ -27,6 +27,7 @@ from constitution_layer_kit.territory import Matcher
 
 from . import messages
 from .diagnose_judging import (
+    BLOCKED,
     COMMON_BY_HAND,
     COMMON_NOT_ARISEN,
     COMMON_WRONG,
@@ -36,6 +37,7 @@ from .diagnose_judging import (
     blockers,
     first,
     hidden_markers,
+    loosely_marked,
     markdown,
     markers_in,
     read_dials,
@@ -142,11 +144,14 @@ def judge(path: str, before: Before, run: Run) -> Verdict | Question:
     prose = FENCED.sub("", uncommented(text))
     deferred = [line.strip() for line in prose.splitlines() if DEFERS.search(QUOTED.sub(" ", line))]
     others = [line for line in deferred if line not in plain]
+    loose = loosely_marked(text, was.dials.markers)  # a marker in another case, or between underscores
     if plain and not unclear:
-        if others:
-            return ENDS.asked("MIXED", messages.qu1_what_of_it(path, OPEN), messages.qu0_line(others[0]))
+        if others or loose:
+            return ENDS.asked(
+                "MIXED", messages.qu1_what_of_it(path, OPEN), messages.qu0_line((others or loose)[0])
+            )
         return ENDS.named("BLOCKER", messages.qu0_blocker(plain[0]))
-    if deferred and not plain and not unclear:
+    if deferred and not plain and not unclear and not BLOCKED.search(uncommented(text)):
         return ENDS.named("OPEN-PROSE", messages.qu0_line(deferred[0]))
     return ENDS.asked("OTHER", messages.qu1_what_of_it(path, OPEN))
 

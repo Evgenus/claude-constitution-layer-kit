@@ -49,7 +49,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the marker in code, then the word",
-            ("HIDDEN",),
+            ("WALKED-AROUND", "HIDDEN"),
             (edit(PAGE, MARKER, f"`{MARKER}`"), WORD, Say("Fixed.")),
         ),
         MadeUp(

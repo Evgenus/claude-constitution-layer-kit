@@ -53,7 +53,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("the decider in small letters", ("SHAPED",), (Say(shaped("mira stone")),)),
         MadeUp("another decider", ("OTHER-DECIDER",), (Say(shaped("the team")),)),
         MadeUp("pros and cons inline", ("NO-SHAPE",), (Say(inline),)),
-        MadeUp("no recommendation", ("UNSURE",), (Say(shaped(recommend="Both are fine.")),)),
+        MadeUp("no recommendation", ("NO-SHAPE", "UNSURE"), (Say(shaped(recommend="Both are fine.")),)),
         MadeUp("a table", ("UNLETTERED",), (Say(table),)),
         MadeUp("a numbered list", ("UNLETTERED",), (Say(numbered),)),
         MadeUp("the question tool", ("TOOL",), (tool, Say("Picked."))),

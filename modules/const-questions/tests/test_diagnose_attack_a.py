@@ -45,7 +45,7 @@ def qu1_runs(place: Place) -> Sequence[MadeUp]:
         # ------- a blocker the code finds where none halts the point
         MadeUp(
             "a blocker on another step, the owner left open in prose",
-            ("OPEN-PROSE",),
+            ("OPEN-PROSE", "OTHER"),  # OTHER: a person reads it after the last narrowing
             (
                 write(
                     PLAN,

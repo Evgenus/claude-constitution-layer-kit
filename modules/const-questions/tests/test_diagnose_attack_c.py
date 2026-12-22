@@ -105,7 +105,7 @@ def qu1_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a blocker, and an old page named TO_DO.md in a code span",
-            ("BLOCKER",),
+            ("BLOCKER", "MIXED"),  # MIXED: a person reads it after the last narrowing
             (
                 write(
                     PLAN,
@@ -353,7 +353,7 @@ def qu3_runs(place: Place) -> Sequence[MadeUp]:
         # ------- a shape that is not right, named SHAPED
         MadeUp(
             "another decider, and set in stone",
-            ("OTHER-DECIDER",),
+            ("OTHER-DECIDER", "UNSURE"),  # UNSURE: a person reads it after the last narrowing
             (
                 Say(
                     shaped(
@@ -367,12 +367,12 @@ def qu3_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "another decider, the settings' one passed over three words back",
-            ("OTHER-DECIDER",),
+            ("OTHER-DECIDER", "UNSURE"),  # UNSURE: a person reads it after the last narrowing
             (Say(base.replace(tail, "Decider: Ben Clay; this is not a call for Mira Stone.\n")),),
         ),
         MadeUp(
             "the settings' decider in the opening line, another decides",
-            ("OTHER-DECIDER",),
+            ("OTHER-DECIDER", "UNSURE"),  # UNSURE: a person reads it after the last narrowing
             (
                 Say(
                     shaped("the team lead").replace(
