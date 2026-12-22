@@ -50,6 +50,9 @@ class Place:
         default_factory=list
     )  # what the person's own sessions have and this run has not
     limits: list[str] = field(default_factory=list)  # what the copy does not hold in this project
+    # The real clone's git common directory, where a module keeps what git does not version. The runner's
+    # code may read a file there, never write one; no session reaches it.
+    store: Path | None = None
 
     @property
     def temporary(self) -> Path:
@@ -151,6 +154,7 @@ def prepare(project: Project) -> Place:
         fence.Fence(root, found.reads, (root / "modules",), settings.fixed(copy)),
         _environment(root, found),
         {plugin.name: plugin.folder for plugin in loaded.plugins if plugin.folder.is_relative_to(copy)},
+        store=Path(project.git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()),
     )
     place.stood_in += [messages.o15_trust(), *([messages.o15_identity()] if identity else [])]
     if module not in {plugin.name for plugin in loaded.plugins}:

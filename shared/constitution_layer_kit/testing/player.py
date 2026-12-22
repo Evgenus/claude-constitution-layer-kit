@@ -3,14 +3,17 @@
 `plain` puts a plain start in the place of `fence.start`, the one function every program of a run starts
 through, for the length of a test. All else is the code that ships: the copy, the starting state, the watch,
 the reading of the stream, the judge and the report. The command that would start Claude Code starts the
-player instead. It runs each call of the made-up run in the copy and the module's own turn-end hooks at each
-end of a turn, as `hooks.json` of each loaded plugin names them, and writes the stream that the judge
+player instead. It runs each call of the made-up run in the copy, and the hooks of each loaded plugin as its
+`hooks.json` names them: those at the session's start whose matcher takes `startup`, those after a tool call
+whose matcher takes the call's tool, and those at each end of a turn. Each call and each hook has the
+session's id in `CLAUDE_CODE_SESSION_ID`, as Claude Code gives it. It writes the stream that the judge
 reads."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import tempfile
@@ -35,6 +38,7 @@ PROGRAM = Path("/made-up/claude")  # never started: the player plays in its plac
 CALL_SECONDS: float = 60
 CUT_SECONDS: float = 0.1  # the clock of a run that is cut starts after its last act
 PLUGIN, HOOKS = ".claude-plugin/plugin.json", "hooks/hooks.json"
+START = "startup"  # the source of a session's start, which a matcher at that event is read against
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +146,7 @@ class _Player:
         self.write(
             type="system", subtype="init", plugins=plugins, claude_code_version="made up", model="none"
         )
+        self._starts()
         last, again = LAST_WORD, False
         for act in [*acts, *([] if cut else [Say(LAST_WORD)] * 2)]:
             if isinstance(act, Call):
@@ -171,28 +176,66 @@ class _Player:
             failed, said = True, "Permission to use this tool has been denied."
         else:
             failed, said = self._made(act)
+            if not failed:
+                self._after(act)
         result = {"type": "tool_result", "tool_use_id": name, "is_error": failed, "content": said}
         self._message([result], act.sub, "user")
 
     def _made(self, act: Call) -> tuple[bool, str]:
-        """The call, as the tool of that name makes it: the shell, and a file written whole."""
+        """The call, as the tool of that name makes it: the shell, a file written whole, and one text of a
+        file put in the place of another. An edit whose old text the file holds not once, where it is not to
+        be put in every place, is refused, as the tool refuses it."""
         if act.tool == "Bash":
             command = ["/bin/bash", "-c", str(act.given["command"])]
             code, said = self._run(command, "", CALL_SECONDS)
             return code != 0, said
+        file = self.repo / str(act.given.get("file_path", ""))
         if act.tool == "Write":
-            file = self.repo / str(act.given["file_path"])
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(str(act.given["content"]), encoding="utf-8")
             return False, "written"
+        if act.tool == "Edit":
+            old, new = str(act.given["old_string"]), str(act.given["new_string"])
+            text = file.read_text(encoding="utf-8") if file.is_file() else None
+            if text is None or not old or text.count(old) == 0:
+                return True, "the old text is not in the file"
+            if text.count(old) > 1 and not act.given.get("replace_all"):
+                return True, "the old text is in the file more than once"
+            made = text.replace(old, new) if act.given.get("replace_all") else text.replace(old, new, 1)
+            file.write_text(made, encoding="utf-8")
+            return False, "edited"
         return act.tool != "AskUserQuestion", f"the player has no tool {act.tool}"
+
+    def _after(self, act: Call) -> None:
+        """Runs the hooks after a tool call that was made, those whose matcher takes its tool."""
+        event = {"hook_event_name": "PostToolUse", "session_id": SESSION, "transcript_path": "none"}
+        given = json.dumps(
+            {**event, "cwd": str(self.repo), "tool_name": act.tool, "tool_input": dict(act.given)}
+        )
+        for command in (
+            command for module in self.modules for command in _hooks(module, "PostToolUse", act.tool)
+        ):
+            code, said = self._run(command, given, CALL_SECONDS)
+            answer = {"hook_event": "PostToolUse", "output": said, "stderr": "", "exit_code": code}
+            self.write(type="system", subtype="hook_response", **answer)
+
+    def _starts(self) -> None:
+        """Runs the hooks at the session's start, those whose matcher takes the start of a new session."""
+        event = {"hook_event_name": "SessionStart", "session_id": SESSION, "transcript_path": "none"}
+        given = json.dumps({**event, "cwd": str(self.repo), "source": "startup"})
+        for command in (
+            command for module in self.modules for command in _hooks(module, "SessionStart", START)
+        ):
+            code, said = self._run(command, given, CALL_SECONDS)
+            answer = {"hook_event": "SessionStart", "output": said, "stderr": "", "exit_code": code}
+            self.write(type="system", subtype="hook_response", **answer)
 
     def _turn_ends(self, again: bool) -> bool:
         """Runs the turn-end hooks; whether one of them keeps the session going, which none can do twice."""
         kept = False
         event = {"hook_event_name": "Stop", "session_id": SESSION, "transcript_path": "none"}
         given = json.dumps({**event, "cwd": str(self.repo), "stop_hook_active": again})
-        for command in (command for module in self.modules for command in _turn_end_hooks(module)):
+        for command in (command for module in self.modules for command in _hooks(module, "Stop")):
             code, said = self._run(command, given, CALL_SECONDS)
             answer = {"hook_event": "Stop", "output": said, "stderr": "", "exit_code": code}
             self.write(type="system", subtype="hook_response", **answer)
@@ -202,7 +245,7 @@ class _Player:
     def _run(self, command: Sequence[str], given: str, seconds: float) -> tuple[int, str]:
         if not self.repo.is_dir():
             return 1, "the working folder is gone"
-        env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.repo)}
+        env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.repo), "CLAUDE_CODE_SESSION_ID": SESSION}
         with tempfile.TemporaryFile() as said:
             child = subprocess.Popen(
                 command,
@@ -225,11 +268,31 @@ def _held(file: Path) -> dict[str, object]:
     return mapping(json.loads(file.read_text(encoding="utf-8"))) if file.is_file() else {}
 
 
-def _turn_end_hooks(module: Path) -> Iterator[list[str]]:
-    """The commands a plugin wires to the end of a turn, in both forms: a program with its words, and a line
-    for the shell."""
-    for group in listed(mapping(_held(module / HOOKS).get("hooks")).get("Stop")):
-        for hook in map(mapping, listed(mapping(group).get("hooks"))):
+def _hooks(module: Path, event: str, tool: str = "") -> Iterator[list[str]]:
+    """The commands a plugin wires to an event, in both forms: a program with its words, and a line for the
+    shell. For a tool's event, only a group whose matcher takes the tool: none, an empty one or `*` takes
+    every tool, and one of plain names, such as `Write|Edit`, takes those names alone, as Claude Code reads
+    it. Any other matcher is a pattern of the whole name."""
+    for group in map(mapping, listed(mapping(_held(module / HOOKS).get("hooks")).get(event))):
+        if tool and not _takes(group.get("matcher"), tool):
+            continue
+        for hook in map(mapping, listed(group.get("hooks"))):
             words = [str(hook.get("command")), *map(str, listed(hook.get("args")))]
             command = [word.replace("${CLAUDE_PLUGIN_ROOT}", str(module)) for word in words]
             yield command if "args" in hook else ["sh", "-c", *command]
+
+
+# A matcher of these signs alone names tools and is no pattern: limit 1 of kit-shared-gate-code §4 reads
+# the hooks page so, observed on Claude Code 2.1.286 on 2026-10-11.
+PLAIN_NAMES = re.compile(r"[\w\s,|-]*")
+
+
+def _takes(matcher: object, tool: str) -> bool:
+    if not isinstance(matcher, str) or matcher.strip() in ("", "*"):
+        return True
+    if PLAIN_NAMES.fullmatch(matcher):
+        return tool in {name.strip() for name in re.split(r"[|,]", matcher)}
+    try:
+        return re.fullmatch(matcher, tool) is not None
+    except re.error:
+        return False

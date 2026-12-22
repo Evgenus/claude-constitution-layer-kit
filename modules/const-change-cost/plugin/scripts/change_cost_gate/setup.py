@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import shlex
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -102,10 +103,14 @@ def is_own_command(text: str, name: str) -> bool:
 
 def judge_hooks(directory: Path) -> tuple[list[str], list[tuple[str, str | None]]]:
     """What git's configuration holds of the two hooks: the keys that are missing, and the keys that are set
-    otherwise than the setup sets them, each with the file of its last value, None for the environment. A hook
-    is missing where its `command` or its `event` is set nowhere. Git acts on the last `command`, and on all
-    `event` values, an empty one clearing those before it."""
-    values = gitpart.hook_values(directory)
+    otherwise than the setup sets them, each with the file of its last value, None for the environment."""
+    return judged(gitpart.hook_values(directory))
+
+
+def judged(values: Sequence[gitpart.HookValue]) -> tuple[list[str], list[tuple[str, str | None]]]:
+    """The same, of the values git reads, in git's order. A hook is missing where its `command` or its `event`
+    is set nowhere. Git acts on the last `command`, and on all `event` values, an empty one clearing those
+    before it."""
     missing: list[str] = []
     wrong: list[tuple[str, str | None]] = []
     for key, (git_event, name) in EVENT_OF.items():

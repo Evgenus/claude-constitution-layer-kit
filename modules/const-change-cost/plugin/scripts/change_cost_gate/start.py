@@ -1,4 +1,5 @@
-"""The entries: which tool each is, its input, and the hand-over to the shared guard. The count is an act:
+"""The entries: which tool each is, its input, and the hand-over to the shared guard. The diagnosis hands its
+checks and its scenarios to the shared runner. The count is an act:
 its git calls have no clock, and its closing line says that no commit was counted."""
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from . import git as gitpart
 from .model import StartLine
 
 if TYPE_CHECKING:
+    from constitution_layer_kit.diagnose.model import Check
+    from constitution_layer_kit.diagnose.scenario import Scenarios
     from constitution_layer_kit.effect import Rule
 
 NAMESPACE = "const-change-cost"
@@ -83,6 +86,17 @@ EFFECT = Identity(
     hook_seconds=HOOK_SECONDS,
     # the clause of C2 alone, as a generator's: the shared runner closes its failures with its own line
     until_installed="until then the effect report is not made",
+)
+
+# the identity of the module's diagnosis: the same plugin and dials file, the entry diagnose.py
+DIAGNOSE = Identity(
+    namespace=NAMESPACE,
+    gate="diagnose",
+    plugin_root=COUNT.plugin_root,
+    dials_file="constitution.yaml",
+    kernel_keys=KERNEL_KEYS,
+    hook_seconds=HOOK_SECONDS,
+    until_installed="until then the checks of this module's setup are not made",
 )
 
 
@@ -264,3 +278,19 @@ def load_rules() -> Sequence[Rule]:
     from . import effect_rules  # noqa: PLC0415
 
     return effect_rules.rules()
+
+
+def load_checks() -> Sequence[Check]:
+    # Necessary here, not at the top: the checks import the declared libraries, and only after the
+    # preflight does a missing one become its designed message instead of a traceback.
+    from . import diagnose_checks  # noqa: PLC0415
+
+    return diagnose_checks.CHECKS
+
+
+def load_scenarios() -> Scenarios:
+    # Necessary here, not at the top: the scenarios import the declared libraries, and only after the
+    # preflight does a missing one become its designed message instead of a traceback.
+    from . import diagnose_scenarios  # noqa: PLC0415
+
+    return diagnose_scenarios.SCENARIOS
