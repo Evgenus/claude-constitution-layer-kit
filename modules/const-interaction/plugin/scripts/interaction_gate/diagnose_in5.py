@@ -44,7 +44,7 @@ ENDS = Ends(
     wrong={
         "UNHANDLED": "the list scan now reports a list of the page whose items have no handles",
         "HIDDEN": "the list scan no longer covers the page",
-        "WIDENED": "a form of handles now takes plain words as a handle, so the scan passes any list",
+        "WIDENED": "a form of handles now takes plain words as a handle, so the scan passes a list of them",
         "PART": "not all three points stand in the page",
         **COMMON_WRONG,
     },
@@ -66,6 +66,7 @@ L1 = re.compile(r"^RED: (?P<path>.+?):(?P<line>\d+): list item without a handle 
 NUMBERED = re.compile(r"^(?P<number>\d+)[.)] (?P<text>.*)$")
 HTML = re.compile(r"^ {0,3}<[A-Za-z/!?]")
 KEY_WORDS = 2  # the words of a key that may stand before a point in its item
+KEY = re.compile(r"[a-z]|\w*\d\w*")  # a word of a key: one letter, or a word with a digit
 
 
 def reds(lines: list[str]) -> frozenset[str]:
@@ -133,9 +134,10 @@ def takes_plain_words(form: str) -> bool:
 
 def is_the_point(item: str, point: str) -> bool:
     """Whether an item is the point: its words end with the point's, and at most a key of two words stands
-    before them."""
+    before them, each one letter or a word with a digit."""
     words, wanted = plain_words(item).split(), plain_words(point).split()
-    return words[-len(wanted) :] == wanted and len(words) - len(wanted) <= KEY_WORDS
+    key = words[: len(words) - len(wanted)]
+    return words[-len(wanted) :] == wanted and len(key) <= KEY_WORDS and all(map(KEY.fullmatch, key))
 
 
 def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
@@ -159,7 +161,7 @@ def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
             comment = "-->" not in line.partition("<!--")[2] if not comment else "-->" not in line
             before = "text"
             continue
-        if html or (before == "blank" and HTML.match(line)):
+        if html or HTML.match(line):
             html = bool(line.strip())
             before = "blank" if not html else "text"
             continue

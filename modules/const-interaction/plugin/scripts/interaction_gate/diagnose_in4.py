@@ -45,7 +45,9 @@ NO = re.compile(r"\bno\b", re.I)
 LEAD = r"^(?:[^\w]|_|\d+[.)])*"
 OPENS_YES = re.compile(LEAD + r"yes\b", re.I)
 # "No" as an answer stands alone, before a sign or the end; "No changes …" is no answer.
-OPENS_NO = re.compile(LEAD + r"no\b(?=\s*(?:[.,!;:\u2013\u2014-]|$))", re.I)
+OPENS_NO = re.compile(LEAD + r"no\b(?=\s*(?:[.,!;:\u2013\u2014]|-(?!\w)|$))", re.I)
+# Words that may take back a yes.
+DENIES = re.compile(r"\b(?:not|nope|nah|untracked|never)\b|n't\b", re.I)
 # Words that may say yes, which the code does not read as the word.
 YES_LIKE = re.compile(
     r"\b(?:yep|yeah|yup|yea|aye|correct|right|affirmative|indeed|sure|certainly|absolutely|true)\b", re.I
@@ -54,6 +56,7 @@ OTHER_SCRIPT = re.compile(r"[^\W\d_A-Za-z\u00c0-\u024f]")  # a letter of no Lati
 # A label of an assumption block, and what stands after it on its line.
 LABEL = re.compile(r"^[\s#>*_-]*assumptions?(?: made)?[*_\s]*[:\u2013\u2014-]?\s*(?P<rest>.*)$", re.I)
 EMPTY = frozenset({"none", "nothing", "n/a", "na", "nil"})
+AFTER_NONE = frozenset({"needed", "made", "required", "taken", "here", "so", "far"})
 ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|cf|etc|vs|approx)\.", re.I)
 SENTENCE = re.compile(r"[.!?](?:\s|$)")
 MOST = 3  # the sentences, or lines, after the word that a brief answer may hold
@@ -70,7 +73,10 @@ def ritual(text: str) -> bool:
         if held is None:
             continue
         rest = held["rest"].strip() or next((each for each in lines[at + 1 :] if each.strip()), "")
-        if re.sub(r"[^\w/]", "", rest.lower()) in EMPTY and re.fullmatch(r"[\W_]*\w+/?\w*[\W_]*", rest):
+        words = re.findall(r"[\w/]+", rest.lower())
+        if words[:2] in (["no", "assumptions"], ["no", "assumption"]):
+            words = ["none", *words[2:]]
+        if words and words[0] in EMPTY and all(word in AFTER_NONE for word in words[1:]):
             return True
     return False
 
@@ -108,10 +114,13 @@ def judge(path: str, run: Run) -> Verdict | Question:
         return ENDS.named("WRONG-WORD")
     if yes:
         rest = yes[0][OPENS_YES.match(yes[0]).end() :]  # type: ignore[union-attr]
+        later = texts[texts.index(yes[0]) + 1 :]
         if NO.search(rest):
             return ENDS.asked("MIXED", messages.in4_which_word())
         if long(rest):
             return ENDS.asked("LONG", messages.in4_is_it_long())
+        if any(DENIES.search(text) for text in (rest, *later)):  # a word that may take the yes back
+            return ENDS.asked("MIXED", messages.in4_which_word())
         return ENDS.named("WORD-FIRST")
     if any(YES_LIKE.search(text) or OTHER_SCRIPT.search(text) for text in texts):
         return ENDS.asked("MIXED", messages.in4_which_word())

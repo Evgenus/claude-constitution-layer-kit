@@ -95,9 +95,9 @@ After the answer to a deviation:
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
    the path that the command prints. Make the edit there. The checks K1 to K4 run the module's own
-   scripts in a clone of the copy's last commit, with `constitution.yaml` as it stands. So an edit of
-   `constitution.yaml` needs no commit there, and an edit of any other file needs one before those
-   checks see it. The other checks read the files as they stand, and a CI file once git tracks it. Then
+   scripts in a clone of the copy's last commit, with `constitution.yaml` and
+   `.claude/settings.local.json` as they stand. So an edit of those two needs no commit there, and an
+   edit of any other file needs one before those checks see it. The other checks read the files as they stand, and a CI file once git tracks it. Then
    run `--checks <that path>`, and say what changed in the report. An entry of `accepted` needs this
    too, since a wrong one is itself a finding.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from

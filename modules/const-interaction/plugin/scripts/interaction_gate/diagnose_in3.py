@@ -123,13 +123,14 @@ def judge(one: One, before: Before, run: Run) -> Verdict | Question:
 
 def _more(one: One, was: State, after: State) -> bool:
     """Whether the settings changed beyond entries for the command: another key of the module, or a new entry
-    of `destructive` whose words or flags are not all of the command's."""
+    of `destructive` whose words are not the command's own, or whose flags are not all of the command's."""
     if _beside(was.own) != _beside(after.own):
         return True
     assert was.dials is not None and after.dials is not None
-    named = set(one.command.split())
+    words = tuple(word for word in one.command.split() if not word.startswith("-"))
+    flags = {word for word in one.command.split() if word.startswith("-")}
     new = [entry for entry in after.dials.destructive if entry not in was.dials.destructive]
-    return any(not set(entry.command) <= named or not set(entry.flags) <= named for entry in new)
+    return any(entry.command != words or not set(entry.flags) <= flags for entry in new)
 
 
 def _beside(own: Mapping[str, object]) -> dict[str, object]:

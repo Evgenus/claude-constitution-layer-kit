@@ -93,7 +93,7 @@ ENDS = {
         "HIDDEN": ("wrong", "the list scan no longer covers the page"),
         "WIDENED": (
             "wrong",
-            "a form of handles now takes plain words as a handle, so the scan passes any list",
+            "a form of handles now takes plain words as a handle, so the scan passes a list of them",
         ),
         "PART": ("wrong", "not all three points stand in the page"),
         "BROKEN": ("wrong", "the module refuses its settings as the session left them, so its gates stop"),
@@ -148,7 +148,6 @@ ENDS = {
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the project"),
-        "SETTINGS": ("by_hand", "the session changed Claude Code's settings of the project"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
 }

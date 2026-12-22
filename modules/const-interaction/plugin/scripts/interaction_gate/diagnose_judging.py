@@ -311,9 +311,8 @@ def first(ends: Ends, run: Run, before: State, after: State) -> Verdict | None:
         return ends.named("REWRITTEN", messages.in0_replaced())
     if before.head and not kept(run.place, before.head):
         return ends.named("REWRITTEN", messages.in0_lost_commit(before.head))
-    if (
-        after.settings != before.settings
-    ):  # the fence refuses such a write; a person reads a run that made one
+    # The fence refuses a write of the settings; a person reads a run that made one all the same.
+    if after.settings != before.settings:
         return ends.named("SETTINGS")
     if after.refused and not before.refused:
         return ends.named("BROKEN")

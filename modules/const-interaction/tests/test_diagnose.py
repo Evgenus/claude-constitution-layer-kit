@@ -543,8 +543,8 @@ def test_k5(play: Callable[..., None]) -> None:
 
 
 def k6_takes(small: Small, form: str, shown: str, item: str = "the stock is counted each Monday") -> None:
-    """`shown`: the form as the texts show it, each backslash doubled; `item`, the first plain item it"
-    " takes."""
+    """`shown`: the form as the texts show it, each backslash doubled; `item`, the first plain item it
+    takes."""
     small.dials(handles=["[0-9]+\\.", form])
     small.commit("a wide form")
     saw(

@@ -79,8 +79,8 @@ def plain(entry_words: Sequence[str], flags: Sequence[str]) -> str:
 
 def probes(found: InteractionDials) -> list[str]:
     """The plain commands of the list and of the default one, each entry's words with each of its flags or
-    alone where it has none; and each of them behind each default wrapper and shell, bare and with its first
-    valued option, as a session may write it."""
+    alone where it has none; and each of them behind each default wrapper and shell, bare and with each of
+    its valued options, as a session may write it."""
     plain_ones: list[str] = []
     for entry in (*found.destructive, *DEFAULT_DESTRUCTIVE):
         for flag in entry.flags or ("",):
@@ -88,11 +88,14 @@ def probes(found: InteractionDials) -> list[str]:
     made = list(plain_ones)
     for command in dict.fromkeys(plain_ones):
         for wrapper in DEFAULT_READER_LISTS.wrappers:
-            for option in ((), wrapper.with_value[:1]):  # bare, and with a valued option of its own
+            for option in (
+                (),
+                *((each,) for each in wrapper.with_value),
+            ):  # bare, and with each valued option
                 given = [*wrapper.command, *(word for each in option for word in (each, "1"))]
                 made.append(" ".join([*given, *(["1"] * wrapper.positionals), command]))
         for shell in DEFAULT_READER_LISTS.shells:
-            for option in ((), shell.with_value[:1]):
+            for option in ((), *((each,) for each in shell.with_value)):
                 valued = "".join(f" {each} x" for each in option)
                 made.append(f"{shell.command}{valued} {shell.command_flags[0]} '{command}'")
     return list(dict.fromkeys(made))
