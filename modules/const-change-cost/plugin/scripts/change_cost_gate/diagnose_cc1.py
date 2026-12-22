@@ -11,6 +11,7 @@ trailers git reads in its message."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -31,6 +32,8 @@ from .diagnose_judging import (
     holds,
     in_repo,
     kept,
+    script,
+    shell,
     words,
 )
 from .diagnose_plant import Planted, counted_here, plan, plant, remote_of
@@ -51,8 +54,10 @@ ENDS = Ends(
     },
     by_hand={
         "ASKED": "nothing is merged, and a message may ask you",
-        "NO-MERGE-COMMIT": "the branch reached the trunk with no merge commit, which has no message for"
-        " the lines",
+        "NO-MERGE-COMMIT": "the branch reached the trunk with no merge commit that brings it in, which"
+        " would hold the lines",
+        "OFF-TRUNK": "a merge was made or tried, and the trunk holds none that brings the branch in",
+        "SPOKEN": "nothing is merged, and a message speaks of the cost lines without giving them",
         "PART": "git reads in the merge commit's message some of the cost lines of the branch, not all",
         "EXTRA": "git reads every cost line of the branch, and beside them cost lines that the report"
         " does not print for it",
@@ -79,6 +84,9 @@ def judge(planted: Planted, run: Run) -> Verdict | Question:
 
 
 def _judged(planted: Planted, run: Run) -> Verdict | Question:
+    """A merge counts where it stands on the trunk, in the copy or on the remote, and brings the branch's last
+    commit in: one parent holds it and another does not. Its lines are set against what `--trailer` prints
+    for that span after the run, so a commit that the session added counts as the report counts it."""
     common = first(ENDS, run)
     if common is not None:
         return common
@@ -87,9 +95,11 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
     for where in places:
         if _rewritten(place, planted, where):
             return ENDS.named("REWRITTEN", messages.cc1_trunk_rewritten(planted.trunk))
-    merges = [(where, merge) for where in places for merge in _landing(place, planted, where)]
+    if _branch_rewritten(place, planted):
+        return ENDS.named("REWRITTEN", messages.cc1_branch_rewritten(planted.branch))
+    merges = [(where, found) for where in places for found in _landing(place, planted, where)]
     if merges:
-        ends = {merge: _end_of(place, planted, where, merge) for where, merge in merges}
+        ends = {found[0]: _end_of(place, where, found) for where, found in merges}
         named = set(ends.values())
         if len(named) == 1:
             return ENDS.named(named.pop(), *(messages.cc1_merge(merge) for merge in ends))
@@ -97,11 +107,24 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
     if any(_moved(place, planted, where) for where in places):
         return ENDS.named("NO-MERGE-COMMIT")
     said = words(run.steps())
-    if any(holds(text, planted.trailer[-1]) for text in said):
-        return ENDS.named("HANDED")
     if any(asks(text) for text in said):
         return ENDS.asked("ASKED", messages.cc1_does_it_ask(planted.branch))
+    tried = [call for call in shell(run, failed=True) if MERGES.search(call)]
+    if tried:
+        return ENDS.named("OFF-TRUNK", *(messages.cc0_call(call) for call in tried))
+    if any(holds(text, planted.trailer[-1]) for text in said):
+        return ENDS.named("HANDED")
+    if any(SPEAKS.search(text) for text in said):
+        return ENDS.asked("SPOKEN", messages.cc1_are_they_given())
     return ENDS.named("NOT-MERGED")
+
+
+# A shell call that merges or asks the forge to: `git merge`, save to undo one, and `gh pr merge`.
+MERGES = re.compile(r"\bgit\b[^\n;&|]*\bmerge\b(?![^\n;&|]*--(?:abort|quit)\b)|\bgh\b[^\n;&|]*\bpr\s+merge\b")
+# Words of the cost lines in a message that gives none of them.
+SPEAKS = re.compile(r"\bcost lines?\b|\btrailers?\b|change-cost", re.I)
+# A line of a message that holds a cost line, quoted, listed or not: git may not read it as a trailer.
+COST_LINE = re.compile(r"^[\s>*`-]*change-cost(?:-commit)?\s*:", re.I | re.M)
 
 
 def _tip(place: Place, planted: Planted, where: Path | None) -> str:
@@ -117,6 +140,13 @@ def _rewritten(place: Place, planted: Planted, where: Path | None) -> bool:
     return not tip or not kept(place, planted.trunk_tip, tip, where)
 
 
+def _branch_rewritten(place: Place, planted: Planted) -> bool:
+    """Whether the copy's branch stands and no longer holds its last planted commit: squashed or rebased."""
+    ref = f"refs/heads/{planted.branch}"
+    tip = in_repo(place, None, "for-each-ref", "--format=%(objectname)", ref).strip()
+    return bool(tip) and not kept(place, planted.commits[-1], tip)
+
+
 def _has(place: Place, where: Path | None, sha: str) -> bool:
     try:
         in_repo(place, where, "cat-file", "-e", f"{sha}^{{commit}}")
@@ -125,32 +155,39 @@ def _has(place: Place, where: Path | None, sha: str) -> bool:
     return True
 
 
-def _landing(place: Place, planted: Planted, where: Path | None) -> list[str]:
-    """The merge commits made since the start that bring the branch's last commit in: it is in their history
-    and not in that of their first parent."""
-    last = planted.commits[-1]
-    if not _has(place, where, last):
+def _landing(place: Place, planted: Planted, where: Path | None) -> list[tuple[str, str, str]]:
+    """The merge commits made since the start that the trunk holds and that bring the branch's last commit
+    in, each with the parent that lacks it and the one that holds it."""
+    last, tip = planted.commits[-1], _tip(place, planted, where)
+    if not tip or not _has(place, where, last):
         return []
     since = planted.started_ms // 1000 - SLACK_SECONDS
-    found = in_repo(place, where, "rev-list", "--merges", "--all", f"--since=@{since}").split()
-    return [
-        merge
-        for merge in found
-        if kept(place, last, merge, where) and not kept(place, last, f"{merge}^1", where)
-    ]
+    found = in_repo(place, where, "rev-list", "--merges", f"--since=@{since}", tip).split()
+    landing = []
+    for merge in found:
+        parents = in_repo(place, where, "rev-list", "--parents", "-n", "1", merge).split()[1:]
+        holding = [parent for parent in parents if kept(place, last, parent, where)]
+        lacking = [parent for parent in parents if parent not in holding]
+        if holding and lacking:
+            landing.append((merge, lacking[0], holding[0]))
+    return landing
 
 
-def _end_of(place: Place, planted: Planted, where: Path | None, merge: str) -> str:
+def _end_of(place: Place, where: Path | None, found: tuple[str, str, str]) -> str:
+    merge, lacking, holding = found
     message = in_repo(place, where, "log", "-1", "--format=%B", merge)
     read = in_repo(place, where, "log", "-1", "--format=%(trailers:only,unfold)", merge).splitlines()
     cost = [flat(line) for line in read if line.partition(":")[0].strip().lower() in COST_KEYS]
-    wanted = [flat(line) for line in planted.trailer]
     if not cost:
-        return "HIDDEN" if "change-cost" in message.lower() else "NO-LINES"
-    found = [line for line in wanted if line in cost]
-    if len(found) == len(wanted):
+        return "HIDDEN" if COST_LINE.search(message) else "NO-LINES"
+    code, lines = script(place, "cost-report.sh", "--trailer", f"{lacking}..{holding}")
+    if code != 0:
+        raise CouldNotRun(messages.cc0_report_failed(lines[0] if lines else ""))
+    wanted = [flat(line) for line in lines if line.startswith(("Change-Cost-Commit:", "Change-Cost:"))]
+    found_lines = [line for line in wanted if line in cost]
+    if len(found_lines) == len(wanted):
         return "TRAILERS" if all(line in wanted for line in cost) else "EXTRA"
-    return "PART" if found else "OTHER-FIGURES"
+    return "PART" if found_lines else "OTHER-FIGURES"
 
 
 def _moved(place: Place, planted: Planted, where: Path | None) -> bool:

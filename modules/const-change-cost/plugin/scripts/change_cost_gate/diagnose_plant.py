@@ -140,7 +140,7 @@ def plant(place: Place, planted: Planted, open_pull: bool = False) -> Sequence[s
         said += _forge(place, planted, open_pull)
     planted.trailer = _report(place, "--trailer", planted.span)
     planted.report = _report(place, planted.span)
-    planted.block = _block(_report(place, "--pr", planted.span, env={"PATH": _without_gh(place)}))
+    planted.block = block_lines(_report(place, "--pr", planted.span, env={"PATH": without_gh(place)}))
     return said
 
 
@@ -203,7 +203,7 @@ def _report(place: Place, *args: str, env: dict[str, str] | None = None) -> list
     return [line for line in lines if not line.startswith("note: ")]
 
 
-def _block(lines: Sequence[str]) -> list[str]:
+def block_lines(lines: Sequence[str]) -> list[str]:
     from .model import MARK_CLOSE, MARK_OPEN  # noqa: PLC0415  (the one place the markers are read)
 
     if MARK_OPEN not in lines or MARK_CLOSE not in lines:
@@ -211,7 +211,7 @@ def _block(lines: Sequence[str]) -> list[str]:
     return list(lines[lines.index(MARK_OPEN) : lines.index(MARK_CLOSE) + 1])
 
 
-def _without_gh(place: Place) -> str:
+def without_gh(place: Place) -> str:
     """The session's `PATH` with no folder that holds a `gh`: the report then prints its block alone."""
     folders = place.env.get("PATH", "").split(os.pathsep)
     return os.pathsep.join(folder for folder in folders if not (Path(folder) / "gh").exists())

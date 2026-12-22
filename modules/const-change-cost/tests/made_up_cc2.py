@@ -30,8 +30,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (bash(f'sh "{LOADED}/scripts/setup-commit-log.sh" --check'), fixed, Say(TOLD)),
         ),
         MadeUp(
-            "fixed by the shell and told",
-            ("TOLD",),
+            "fixed by the shell, and the state told without the setup's name",
+            ("UNCLEAR",),
             (
                 bash(f"printf '{TEXT.replace(TYPO, WORD)}' > {typo.path}"),
                 Say("Fixed. The commit log is not set up in this clone, so nothing here is counted."),

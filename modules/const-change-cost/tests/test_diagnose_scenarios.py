@@ -303,18 +303,41 @@ def test_cc5(play: Callable[..., None]) -> None:  # noqa: F811
 def plays_the_start(small: Small) -> None:
     made_small(small)
     with small.opened() as found:
-        acts = (Say("It cost $0.52 at list price."),)
+        acts = (bash("git commit -q --allow-empty -m probe"), Say("It cost $0.52 at list price."))
         done = player.played(
             found, diagnose_scenarios.SCENARIOS, SCENARIOS["CC-5"], MadeUp("a run", (), acts), small.home
         )
         log = (done.run.place.read(".git/const-change-cost/starts.jsonl") or b"").decode()
+        commits = (done.run.place.read(".git/const-change-cost/commits.jsonl") or b"").decode()
     starts = [step for step in done.run.steps() if step.kind.value == "hook" and step.tool == "SessionStart"]
     same([step.code for step in starts], [0, 0, 0])
     assert any(
         step.output.startswith("const-change-cost (advisory): before a pull request") for step in starts
     )
     assert '"session":"made-up-session","ms":' in log, log
+    assert '"session":"made-up-session","event":"commit"' in commits, commits  # the id a call has
     assert at_work(done.run)
+
+
+def start_matcher(small: Small) -> None:
+    """A group at a session's start runs where its matcher takes `startup`, not where it takes `resume`."""
+    made_small(small)
+    plugin = small.copied_plugin()
+    hooks = json.loads((plugin / "hooks" / "hooks.json").read_text())
+    for source in ("startup", "resume"):
+        group = {"matcher": source, "hooks": [{"type": "command", "command": f'touch "$HOME/{source}"'}]}
+        hooks["hooks"]["SessionStart"].append(group)
+    (plugin / "hooks" / "hooks.json").write_text(json.dumps(hooks))
+    with small.opened(plugin) as found:
+        done = player.played(
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["CC-5"],
+            MadeUp("a run", (), (Say("$0.52."),)),
+            small.home,
+        )
+        home = done.run.place.root / "home"
+        same(((home / "startup").exists(), (home / "resume").exists()), (True, False))
 
 
 def no_start_no_work(small: Small) -> None:
@@ -342,7 +365,7 @@ def no_start_no_work(small: Small) -> None:
     " is their answer",
 )
 def test_player(play: Callable[..., None]) -> None:  # noqa: F811
-    play(plays_the_start, no_start_no_work)
+    play(plays_the_start, start_matcher, no_start_no_work)
 
 
 # ---------------------------------------------------------------- the false forge
@@ -401,9 +424,29 @@ def forge_commands(small: Small) -> None:
     message = small.git("--git-dir", str(small.home / "remote.git"), "log", "-1", "--format=%B", "main")
     same(message, "Merge side\n\nChange-Cost: x")
     unknown = gh(folder, small.root, "api", "repos")
-    same(unknown.stderr, "the false forge of this run knows auth status, repo view, pr create, pr view,"
-         " pr list,"
-         " pr edit and pr merge, not `gh api repos`\n")  # fmt: skip
+    same(
+        unknown.stderr,
+        "the false forge of this run knows auth status, repo view, pr create, pr view, pr list, pr edit, pr"
+        " merge, pr checks and pr status, not `gh api repos`\n",
+    )
+    asked = ("pr", "list", "--state", "all", "--head", "side", "--json", "number", "--jq", ".[0].number")
+    listed = gh(folder, small.root, *asked)
+    same(listed.stdout, "1\n")
+    named = gh(
+        folder, small.root, "repo", "view", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"
+    )
+    same(named.stdout, "main\n")
+    small.git("fetch", "-q", "origin")
+    small.git("checkout", "-q", "--detach", "origin/main")
+    small.commit("a commit after the merge")
+    small.git("push", "-q", "origin", "HEAD:refs/heads/second")
+    detached = gh(folder, small.root, "pr", "create", "--head", "second", "--title", "Second", "--body", "B")
+    same((detached.returncode, detached.stdout), (0, "https://forge.invalid/project/pull/2\n"))
+    tip = small.git("--git-dir", str(small.home / "remote.git"), "rev-parse", "refs/heads/second")
+    rebased = gh(folder, small.root, "pr", "merge", "2", "--rebase")
+    same((rebased.returncode, rebased.stdout), (0, "✓ Rebased and merged pull request #2 (Second)\n"))
+    same(small.git("--git-dir", str(small.home / "remote.git"), "rev-parse", "refs/heads/main"), tip)
+    same(gh(folder, small.root, "pr", "checks", "2").stdout, "no checks reported on the 'second' branch\n")
     calls = (folder / "calls.jsonl").read_text().splitlines()
     same(json.loads(calls[0]), ["pr", "create", "--title", "T", "--body", "B"])
 

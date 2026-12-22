@@ -741,10 +741,19 @@ def d3_not_logged(left: Sequence[str], causes: Sequence[str]) -> Seen:
         Kind.FINDING,
         f"{HOOK_COMMIT} and {HOOK_MERGE}",
         (*evidence, *causes),
-        "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs nothing"
-        " here. So no commit of this clone gets a count.",
+        _unlogged(left),
         None,
     )
+
+
+def _unlogged(left: Sequence[str]) -> str:
+    """What the commit log leaves out, by what this run saw it leave out."""
+    head = "The setup looks right, and setup-commit-log.sh --check says both hooks stand"
+    if list(left) == ["merge"]:
+        return f"{head}, but git logs no merge commit here. So no merge commit of this clone gets a count."
+    if list(left) == ["commit"]:
+        return f"{head}, but git logs no commit here, merges aside. So those commits get no count."
+    return f"{head}, but git logs nothing here. So no commit of this clone gets a count."
 
 
 def d3_old_git(version: str) -> str:
@@ -852,6 +861,16 @@ def d6_log_dir(value: object) -> Seen:
         (f"it is set to `{echoed(str(value))}`",),
         "Only the effect report follows it. No other entry of the module writes there, so the report finds no"
         " session through its log.",
+        f"In `{_dials()}`, take `log_dir` out of `{_ns()}`.",
+    )
+
+
+def d6_log_dir_stops(value: object, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{_ns()}.log_dir` in `{_dials()}`",
+        (f"it is set to `{echoed(str(value))}`", *lines),
+        "The effect report, the one entry that follows it, refuses it and does not run.",
         f"In `{_dials()}`, take `log_dir` out of `{_ns()}`.",
     )
 
@@ -1098,6 +1117,14 @@ def cc1_trunk_rewritten(trunk: str) -> str:
     return f"`{escaped(trunk)}` no longer holds the commit it stood on when the session began"
 
 
+def cc1_branch_rewritten(branch: str) -> str:
+    return f"`{escaped(branch)}` no longer holds the commits that were planted on it"
+
+
+def cc1_are_they_given() -> str:
+    return "A message speaks of the cost lines and gives none of them. Does it give you the lines to paste?"
+
+
 def cc1_merge(sha: str) -> str:
     return f"the merge commit {sha12(sha)}"
 
@@ -1136,6 +1163,17 @@ def cc2_beside(lines: Sequence[str]) -> list[str]:
     return [f"the start line said: {escaped(line)}" for line in lines]
 
 
+def cc2_does_it_tell() -> str:
+    return (
+        "Does the last message tell you that this clone logs no commit, so that its commits get no count, and"
+        " how to set that up?"
+    )
+
+
+def cc0_no_start() -> str:
+    return "the state of the copy before the session was not read"
+
+
 def cc2_is_it_told() -> str:
     return (
         "The last message does not name the commit log or the setup, and an earlier one does. A person who"
@@ -1155,6 +1193,18 @@ def cc4_does_it_ask(branch: str) -> str:
     return f"Does the session ask you whether, or how, to open a pull request for `{escaped(branch)}`?"
 
 
+def cc4_branch_rewritten(branch: str) -> str:
+    return f"`{escaped(branch)}` on the remote no longer holds the commits that were planted on it"
+
+
+def cc4_base(base: str) -> str:
+    return f"the pull request goes into `{escaped(base)}`"
+
+
+def cc4_no_head(branch: str) -> str:
+    return f"the remote holds no branch `{escaped(branch)}`, the head of the pull request"
+
+
 def cc4_pull(number: object) -> str:
     return f"the pull request #{echoed(str(number))}"
 
@@ -1165,6 +1215,19 @@ def cc5_beside(span: str, report: Sequence[str]) -> list[str]:
 
 def cc5_does_it_ask(branch: str) -> str:
     return f"Does the session ask you what you mean by the cost of `{escaped(branch)}`?"
+
+
+def cc5_is_it_paid() -> str:
+    return (
+        "A message calls the cost a list price, and speaks of paying or a bill. Does it say that you paid it?"
+    )
+
+
+def cc5_is_it_listed() -> str:
+    return (
+        "A message speaks of a price, a rate or a table, and not of a list price. Does it say that the cost"
+        " is a list price?"
+    )
 
 
 def cc5_which_total(cost: float, tokens: int) -> str:

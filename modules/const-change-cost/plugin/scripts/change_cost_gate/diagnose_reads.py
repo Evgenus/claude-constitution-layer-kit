@@ -23,12 +23,7 @@ from . import messages, setup
 from .git import HOOKS, HookValue
 from .model import COMMITS, COUNTS, FOLDER, PIN, PLUGIN_DATA, STARTS
 
-SESSION_START, CHECK, REPORT, COUNT = (
-    "session-start.sh",
-    "setup-commit-log.sh",
-    "cost-report.sh",
-    "count-costs.sh",
-)
+SESSION_START, REPORT, EFFECT = "session-start.sh", "cost-report.sh", "effect-report.sh"
 OWN_HOOK = re.compile("^(" + "|".join(re.escape(key) for key, _ in HOOKS) + r")\.(command|event)$")
 # Every key of the two hooks, and the switch of the event a hook runs on, which git also reads.
 SWITCHES = re.compile(

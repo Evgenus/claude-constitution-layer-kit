@@ -6,6 +6,7 @@ nothing reads."""
 
 from __future__ import annotations
 
+import datetime
 import json
 import uuid
 from collections.abc import Iterator
@@ -18,6 +19,7 @@ from constitution_layer_kit.diagnose.project import Project, plain_text
 from . import diagnose_accepted, messages
 from .diagnose_platform import settings as platform_settings
 from .diagnose_reads import (
+    EFFECT,
     REPORT,
     SESSION_START,
     as_written,
@@ -207,7 +209,13 @@ def d6(project: Project) -> Counted:
     if not own:
         raise NothingToLookAt(messages.d6_no_block())
     if "log_dir" in own:
-        yield messages.d6_log_dir(own["log_dir"])
+        ran = project.script(EFFECT, "--since", datetime.date.today().isoformat())
+        stops = ran.code == 1 and any("log_dir" in line for line in ran.lines)
+        yield (
+            messages.d6_log_dir_stops(own["log_dir"], ran.lines)
+            if stops
+            else messages.d6_log_dir(own["log_dir"])
+        )
     if "severity" in own:
         yield messages.d6_severity(own["severity"])
     for key in own:

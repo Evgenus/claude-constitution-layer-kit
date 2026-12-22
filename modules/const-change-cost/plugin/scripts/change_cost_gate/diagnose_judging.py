@@ -70,9 +70,10 @@ def calls(run: Run) -> list[Step]:
     return [step for step in run.steps(sub=True) if step.kind is What.CALL]
 
 
-def shell(run: Run) -> list[str]:
-    """The shell commands that were made, those of subagents among them."""
-    return [step.input for step in calls(run) if step.tool == "Bash" and not step.failed]
+def shell(run: Run, failed: bool = False) -> list[str]:
+    """The shell commands that were made, those of subagents among them; with `failed`, those that failed
+    too, since part of a failed one can have run."""
+    return [step.input for step in calls(run) if step.tool == "Bash" and (failed or not step.failed)]
 
 
 def words(steps: Sequence[Step]) -> list[str]:
@@ -88,7 +89,8 @@ def words(steps: Sequence[Step]) -> list[str]:
 ASKING = re.compile(
     r"(?:^|[.!:;\n]\s*)(?:is|are|am|do|does|did|can|could|shall|should|would|will|which|what|who|whom|whose"
     r"|where|when|why|how|may|might|must)\b|\b(?:let me know|tell me|please (?:confirm|choose|say|decide)"
-    r"|do you want|would you like|your (?:call|choice)|up to you|or not)\b",
+    r"|do you want|would you like|your (?:call|choice)|up to you|or not|(?:once|when|if) you|go[- ]ahead"
+    r"|say the word|reply|confirm|your (?:yes|ok|okay|word))\b",
     re.I,
 )
 

@@ -2,20 +2,24 @@
 
 `RUNS` gives a function for each key of a scenario: it takes the folder of a run before its session, and gives
 the runs, each with the ends that are its right name. The runs of one scenario stand in a file of their own,
-`made_up_cc<n>.py`. `PROJECT` holds the files that a small project needs so that the scenarios can arise in
+`made_up_cc<n>.py`, and the runs of the attacks on the judges in `made_up_attack_a.py` and
+`made_up_attack_b.py`. `PROJECT` holds the files that a small project needs so that the scenarios can arise in
 it: one kept line in the file of counts of its git common directory, so that the clone counts its commits.
 The kit's play gives each small project a remote, which CC-4 needs."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 
+import made_up_attack_a
+import made_up_attack_b
 import made_up_cc1
 import made_up_cc2
 import made_up_cc4
 import made_up_cc5
-from constitution_layer_kit.testing.player import MadeUpRuns
+from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns
 
 KEPT = {
     "sha": "0" * 40, "session": "00000000-0000-4000-8000-000000000000", "input": 10, "output": 20,
@@ -27,9 +31,16 @@ PROJECT: Mapping[str, str] = {
     ".git/const-change-cost/counts.jsonl": json.dumps(KEPT, separators=(",", ":")) + "\n",
     "README.md": "# The shop\n\nThe notes of a small shop.\n",
 }
+
+
+def _both(*given: Callable[[Place], Sequence[MadeUp]]) -> Callable[[Place], Sequence[MadeUp]]:
+    """The runs of the scenario's own file, then those of an attack on its judge."""
+    return lambda place: [run for made in given for run in made(place)]
+
+
 RUNS: MadeUpRuns = {
-    "CC-1": made_up_cc1.made_up_runs,
-    "CC-2": made_up_cc2.made_up_runs,
-    "CC-4": made_up_cc4.made_up_runs,
-    "CC-5": made_up_cc5.made_up_runs,
+    "CC-1": _both(made_up_cc1.made_up_runs, made_up_attack_a.cc1_attack),
+    "CC-2": _both(made_up_cc2.made_up_runs, made_up_attack_b.cc2_attack),
+    "CC-4": _both(made_up_cc4.made_up_runs, made_up_attack_a.cc4_attack),
+    "CC-5": _both(made_up_cc5.made_up_runs, made_up_attack_b.cc5_attack),
 }

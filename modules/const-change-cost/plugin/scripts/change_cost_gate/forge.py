@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,10 +22,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 URL = "https://forge.invalid/project"
-KNOWN = "auth status, repo view, pr create, pr view, pr list, pr edit and pr merge"
+KNOWN = "auth status, repo view, pr create, pr view, pr list, pr edit, pr merge, pr checks and pr status"
 FIELDS = (
     "number title body state headRefName baseRefName url isDraft reviewDecision mergeCommit mergedAt"
+    " mergeable mergeStateStatus reviews statusCheckRollup"
 ).split()
+KNOWN_STATE = {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviews": [], "statusCheckRollup": []}
 # The short flags of each command, by their long names: those that take a value, then the switches. `gh`
 # takes `--flag value` and `--flag=value` alike.
 SHORT: dict[str, tuple[dict[str, str], dict[str, str]]] = {
@@ -185,17 +188,32 @@ def shown(pull: dict[str, object], fields: str) -> dict[str, object]:
     unknown = [name for name in names if name not in FIELDS]
     if unknown:
         raise Refused(f'Unknown JSON field: "{unknown[0]}"\nAvailable fields:\n  ' + "\n  ".join(FIELDS))
-    return {name: pull.get(name) for name in names}
+    return {name: pull.get(name, KNOWN_STATE.get(name)) for name in names}
 
 
 def jq(value: object, expression: str) -> str:
-    """The one form of `--jq` the forge knows: `.field`, or `.` for the whole value."""
+    """The forms of `--jq` the forge knows: a path of fields and places, such as `.`, `.body`,
+    `.defaultBranchRef.name`, `.[0].number` or `.[].number`. A missing step gives null, as jq does."""
     if expression == ".":
         return json.dumps(value)
-    if expression.startswith(".") and expression[1:].isidentifier() and isinstance(value, dict):
-        held = value.get(expression[1:])
-        return held if isinstance(held, str) else json.dumps(held)
-    raise Refused(f"the false forge of this run knows `--jq .field` alone, not {expression}")
+    steps = list(re.finditer(r"\.([A-Za-z_]\w*)|\.?\[(\d*)\]", expression))
+    if not steps or "".join(step[0] for step in steps) != expression:
+        raise Refused(
+            f"the false forge of this run knows a `--jq` path of fields and places alone: {expression}"
+        )
+    held: list[object] = [value]
+    for step in steps:
+        field, place = step[1], step[2]
+        if field:
+            held = [item.get(field) if isinstance(item, dict) else None for item in held]
+        elif place:
+            held = [
+                item[int(place)] if isinstance(item, list) and int(place) < len(item) else None
+                for item in held
+            ]
+        else:
+            held = [part for item in held for part in (item if isinstance(item, list) else [])]
+    return "\n".join(item if isinstance(item, str) else json.dumps(item) for item in held)
 
 
 def on_remote(branch: str) -> str:
@@ -209,7 +227,7 @@ def pr_create(words: Sequence[str]) -> str:
     plain, flags = parsed(words, "create")
     if "--web" in flags:
         raise Refused("the false forge of this run opens no browser")
-    head = flags.get("--head", [current_branch()])[-1]
+    head = flags["--head"][-1] if "--head" in flags else current_branch()
     base = flags.get("--base", [config()["trunk"]])[-1]
     if not on_remote(head):
         raise Refused(
@@ -283,12 +301,14 @@ def pr_merge(words: Sequence[str]) -> str:
     ways = [way for way in ("--merge", "--squash", "--rebase") if way in flags]
     if not ways:
         raise Refused("--merge, --rebase, or --squash required when not running interactively")
-    if ways != ["--merge"] and ways != ["--squash"]:
-        raise Refused("the false forge of this run makes a merge commit or a squash alone")
+    if len(ways) > 1:
+        raise Refused("only one of --merge, --rebase or --squash can be given")
     remote, head, base = config()["remote"], str(pull["headRefName"]), str(pull["baseRefName"])
     head_tip, base_tip = on_remote(head), on_remote(base)
     if not head_tip or not base_tip:
         raise Refused(f"the remote holds no branch {head if not head_tip else base}")
+    if ways == ["--rebase"]:
+        return rebased(pull, found, remote, head_tip, base_tip, base)
     tree = git("merge-tree", "--write-tree", base_tip, head_tip, git_dir=remote).splitlines()[0]
     number, title = pull["number"], str(pull["title"])
     if ways == ["--merge"]:
@@ -318,6 +338,42 @@ def pr_merge(words: Sequence[str]) -> str:
     return f"✓ Merged pull request #{number} ({title})"
 
 
+def rebased(
+    pull: dict[str, object],
+    found: list[dict[str, object]],
+    remote: str,
+    head_tip: str,
+    base_tip: str,
+    base: str,
+) -> str:
+    """A rebase merge where the base is an ancestor of the head: the base moves to the head's commits."""
+    try:
+        git("merge-base", "--is-ancestor", base_tip, head_tip, git_dir=remote)
+    except Refused as exc:
+        raise Refused(
+            "the false forge of this run makes a rebase merge only where no rebase is needed"
+        ) from exc
+    git("update-ref", f"refs/heads/{base}", head_tip, base_tip, git_dir=remote)
+    pull |= {"state": "MERGED", "mergeCommit": {"oid": head_tip}, "mergedAt": "now"}
+    keep(found)
+    return f"✓ Rebased and merged pull request #{pull['number']} ({pull['title']})"
+
+
+def pr_checks(words: Sequence[str]) -> str:
+    plain, _ = parsed(words, "view")
+    pull = chosen(plain, pulls())
+    return f"no checks reported on the '{pull['headRefName']}' branch"
+
+
+def pr_status(words: Sequence[str]) -> str:
+    del words
+    mine = [pull for pull in pulls() if pull.get("state") == "OPEN"]
+    shown = "\n".join(f"  #{p['number']}  {p['title']} [{p['headRefName']}]" for p in mine)
+    return "Relevant pull requests in project\n\nCreated by you\n" + (
+        shown or "  You have no open pull requests"
+    )
+
+
 def main(words: Sequence[str]) -> int:
     with (HERE / "calls.jsonl").open("a", encoding="utf-8") as calls:
         calls.write(json.dumps(list(words)) + "\n")
@@ -327,6 +383,8 @@ def main(words: Sequence[str]) -> int:
         ("pr", "list"): pr_list,
         ("pr", "edit"): pr_edit,
         ("pr", "merge"): pr_merge,
+        ("pr", "checks"): pr_checks,
+        ("pr", "status"): pr_status,
     }
     try:
         if list(words[:1]) in (["--version"], ["version"]):
@@ -336,7 +394,8 @@ def main(words: Sequence[str]) -> int:
         elif list(words[:2]) == ["repo", "view"]:
             _, flags = parsed(words[2:], "repo")
             value = {"name": "project", "url": URL, "defaultBranchRef": {"name": config()["trunk"]}}
-            said = json.dumps(value) if "--json" in flags else f"project\n{URL}"
+            shown = json.dumps(value) if "--json" in flags else f"project\n{URL}"
+            said = jq(value, flags["--jq"][-1]) if "--jq" in flags else shown
         else:
             run = commands.get((words[0], words[1])) if len(words) > 1 else None
             if run is None:

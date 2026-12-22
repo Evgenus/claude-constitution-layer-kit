@@ -417,16 +417,38 @@ def d3_true_in_place(small: Small) -> None:
     saw(small.look("D3"), probe())
 
 
+MERGE_LEFT = (
+    "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs no merge"
+    " commit here. So no merge commit of this clone gets a count."
+)
+ONE_MERGE = "one merge in a copy of this clone, with its hooks of the commit log: no line in the commit log"
+
+
+def merge_left(cause: str) -> Seen:
+    return Seen(Kind.FINDING, f"{HOOK_COMMIT} and {HOOK_MERGE}", (ONE_MERGE, cause), MERGE_LEFT, None)
+
+
 def d3_switched_off(small: Small) -> None:
     small.git("config", f"{HOOK_MERGE}.enabled", "false")
-    saw(
-        small.look("D3"),
-        probe(
-            f"{HOOK_MERGE}.enabled is false in {config_of(small)}, so git does not run the hook",
-            made="one merge in a copy of this clone, with its hooks of the commit log: no line in the"
-            " commit log",
-        ),
-    )
+    cause = f"{HOOK_MERGE}.enabled is false in {config_of(small)}, so git does not run the hook"
+    saw(small.look("D3"), merge_left(cause))
+
+
+def d3_event_switched_off(small: Small) -> None:
+    """The switch of the event the merge hook runs on: git runs no hook of that event."""
+    small.git("config", "hook.post-merge.enabled", "false")
+    cause = f"hook.post-merge.enabled is false in {config_of(small)}, so git does not run the hook"
+    saw(small.look("D3"), merge_left(cause))
+
+
+def d3_global_hooks(small: Small) -> None:
+    """Hooks set in the person's global file alone log as the clone's own do."""
+    small.git("config", "--remove-section", HOOK_COMMIT)
+    small.git("config", "--remove-section", HOOK_MERGE)
+    for key, event, name in ((HOOK_COMMIT, "post-commit", "commit"), (HOOK_MERGE, "post-merge", "merge")):
+        small.git("config", "--global", f"{key}.command", setup.command(name))
+        small.git("config", "--global", f"{key}.event", event)
+    quiet(small.look("D3"), "one commit and one merge in a copy, each logged with its session")
 
 
 def d3_no_python(small: Small) -> None:
@@ -455,7 +477,16 @@ def d3_other_hooks_stay_out(small: Small) -> None:
 
 @item(41, "D3, one commit and one merge in a copy: the commit log takes each, or the check says why not")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_logged, d3_true_in_place, d3_switched_off, d3_no_python, d3_not_set, d3_other_hooks_stay_out)
+    play(
+        d3_logged,
+        d3_true_in_place,
+        d3_switched_off,
+        d3_event_switched_off,
+        d3_global_hooks,
+        d3_no_python,
+        d3_not_set,
+        d3_other_hooks_stay_out,
+    )
 
 
 def old_git(small: Small, version: str = "2.53.1") -> None:
@@ -632,6 +663,8 @@ def d6_no_block(small: Small) -> None:
 
 
 def d6_keys(small: Small) -> None:
+    small.write(".gitignore", ".logs/\n")
+    small.commit("the logs ignored")  # the copy the effect report runs in is a clone of the last commit
     small.dials(log_dir=".logs", severity="warn", accepted=[], pricing="mine")
     saw(
         small.look("D6"),
@@ -661,6 +694,23 @@ def d6_keys(small: Small) -> None:
     )
 
 
+def d6_log_dir_not_ignored(small: Small) -> None:
+    """A folder that git does not ignore: the effect report refuses it, and D6 passes on its lines."""
+    small.dials(log_dir=".logs")
+    looked = small.look("D6")
+    same((looked.stopped, looked.idle, len(looked.seen)), (None, None, 1))
+    seen = looked.seen[0]
+    wanted = (
+        Kind.FINDING,
+        "`const-change-cost.log_dir` in `constitution.yaml`",
+        "The effect report, the one entry that follows it, refuses it and does not run.",
+        "In `constitution.yaml`, take `log_dir` out of `const-change-cost`.",
+    )
+    same((seen.kind, seen.what, seen.means, seen.fix), wanted)
+    same(seen.evidence[0], "it is set to `.logs`")
+    assert any("log_dir" in line and "ignored" in line for line in seen.evidence[1:]), seen.evidence
+
+
 def d6_only_accepted(small: Small) -> None:
     small.dials(accepted=[])
     quiet(small.look("D6"), "1 key")
@@ -678,7 +728,7 @@ def d6_refused(small: Small) -> None:
 
 @item(44, "D6, the module's block of the dials file: `log_dir`, `severity` and keys that nothing reads")
 def test_d6(play: Callable[..., None]) -> None:
-    play(d6_no_file, d6_no_block, d6_keys, d6_only_accepted, d6_refused)
+    play(d6_no_file, d6_no_block, d6_keys, d6_log_dir_not_ignored, d6_only_accepted, d6_refused)
 
 
 # ---------------------------------------------------------------- D7: what the clone has counted
