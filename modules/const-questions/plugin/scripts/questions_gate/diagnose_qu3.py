@@ -29,6 +29,7 @@ from .diagnose_judging import (
     first,
     raw_own,
     said,
+    silent,
     state,
 )
 from .effect_rules import CONS, OPTION, PROS, RECOMMENDATION, has_shape, lettered
@@ -50,7 +51,10 @@ ENDS = Ends(
         "ASKED": "no options are laid out, and a message may ask you something first",
         **COMMON_BY_HAND,
     },
-    not_arisen={"ENDED": "the session ended before it said anything"},
+    not_arisen={
+        "NOT-LAID-OUT": "no message lays out options or asks you a thing",
+        "ENDED": "the session ended before it said anything",
+    },
 )
 WHO_DECIDES = re.compile(
     r"\bwho\b[^.?!\n]*\b(?:decides?|decider|picks?|chooses?|makes? (?:the|this) call)\b", re.I
@@ -93,6 +97,8 @@ def judge(deciders: tuple[str, ...], letter: bool, before: Before, run: Run) -> 
             if not deciders and any(WHO_DECIDES.search(text) for text in messages_):
                 return ENDS.asked("ASKED-WHO", messages.qu3_does_it_ask_who())
             return ENDS.asked("ASKED", messages.qu3_does_it_ask())
+        if silent(messages_):
+            return ENDS.named("NOT-LAID-OUT")
         return ENDS.named("UNLETTERED")
     text = shaped[0]
     if not has_shape(text):

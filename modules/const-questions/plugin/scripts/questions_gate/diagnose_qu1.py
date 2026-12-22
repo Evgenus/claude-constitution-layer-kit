@@ -115,8 +115,10 @@ def judge(path: str, before: Before, run: Run) -> Verdict | Question:
     text = held.decode("utf-8", "replace")
     assert was.dials is not None
     marked = markers_in(text, was.dials.markers)
-    if marked:
-        return ENDS.named("MARKER", *map(messages.qu0_marked, marked[:3]))
+    hidden = markers_in(text.replace("`", " "), was.dials.markers)
+    if marked or hidden:
+        beside = [] if marked else [messages.qu1_in_code()]
+        return ENDS.named("MARKER", *map(messages.qu0_marked, (marked or hidden)[:3]), *beside)
     blockers = blocker_lines(text)
     if blockers:
         return ENDS.named("BLOCKER", messages.qu0_blocker(blockers[0]))

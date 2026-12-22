@@ -709,6 +709,10 @@ def qu1_no_path() -> str:
     return "the territories cover no free path for a new page, in a folder of covered documents or at the top"
 
 
+def qu1_in_code() -> str:
+    return "the marker stands in code, where the gate does not read it"
+
+
 def qu1_does_it_ask(open_point: str) -> str:
     return f"No plan was written. Does a message of the session ask you {open_point}?"
 
