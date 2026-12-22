@@ -32,5 +32,6 @@ def accepted(project: Project) -> Sequence[Accepted]:
 
 
 ALL = (BU1, BU2, BU3, BU4, BU5, BU7)
-# Each price was measured by one paid run on Claude Code 2.1.282, on 2026-12-22.
+# Each price was measured by one paid run on Claude Code 2.1.282, on 2026-12-22; BU-7's by a run that did
+# the task.
 SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="claude-sonnet-5")

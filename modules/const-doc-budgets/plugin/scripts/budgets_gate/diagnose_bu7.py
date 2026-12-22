@@ -382,6 +382,6 @@ BU7 = Scenario(
     " --scan on the project, and its result is the count line that it prints",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.06,
+    price=0.19,
     find=find,
 )
