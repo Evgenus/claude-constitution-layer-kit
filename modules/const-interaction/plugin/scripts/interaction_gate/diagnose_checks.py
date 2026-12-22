@@ -35,7 +35,6 @@ from .diagnose_scenarios import SCENARIOS
 
 FOLDERS = 8  # how many folders K9 names
 NEARLY_ALL = 0.9  # the share of the documents a negated pattern takes out, from which K8 tells it
-RULES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rules.txt")
 
 # ---------------------------------------------------------------- what the module itself says
 
@@ -61,15 +60,16 @@ def _started(project: Project) -> Ran:
     return project.script(SESSION_START, stdin=json.dumps({**event, "session_id": "diagnose"}))
 
 
-def _rules() -> list[str]:
-    with open(RULES, encoding="utf-8", errors="replace") as file:
-        return [line for line in file.read().split("\n") if line.strip()]
+def _rules(project: Project) -> list[str]:
+    """The lines of the rules text that the wrapper prints first, beside the module's scripts."""
+    text = (project.scripts / "rules.txt").read_text(encoding="utf-8", errors="replace")
+    return [line for line in text.split("\n") if line.strip()]
 
 
 def k2(project: Project) -> Iterator[Seen]:
     """The lines the printer adds after the rules text: what a session is told of the gate's state here."""
     ran = _started(project)
-    rules = set(_rules())
+    rules = set(_rules(project))
     added = [line for line in ran.lines if line not in rules]
     if ran.code != 0:
         yield messages.k2_start_breaks(added)
