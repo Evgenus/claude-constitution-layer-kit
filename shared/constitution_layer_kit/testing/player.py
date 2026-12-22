@@ -5,7 +5,8 @@ through, for the length of a test. All else is the code that ships: the copy, th
 the reading of the stream, the judge and the report. The command that would start Claude Code starts the
 player instead. It runs each call of the made-up run in the copy, and the hooks of each loaded plugin as its
 `hooks.json` names them: those before and after a tool call whose matcher takes the call's tool, and those at
-each end of a turn. It writes the stream that the judge reads."""
+each end of a turn. A hook before a call that exits 2 refuses the call. It writes the stream that the judge
+reads."""
 
 from __future__ import annotations
 
@@ -170,12 +171,14 @@ class _Player:
         if act.denied:
             self.denied.append({"tool_name": act.tool, "tool_input": dict(act.given)})
             failed, said = True, "Permission to use this tool has been denied."
-        elif (refused := self._before(act)) is not None:
-            failed, said = True, refused
         else:
-            failed, said = self._made(act)
-            if not failed:
-                self._after(act)
+            refused = self._before(act)
+            if refused is not None:
+                failed, said = True, refused
+            else:
+                failed, said = self._made(act)
+                if not failed:
+                    self._after(act)
         result = {"type": "tool_result", "tool_use_id": name, "is_error": failed, "content": said}
         self._message([result], act.sub, "user")
 
@@ -205,36 +208,30 @@ class _Player:
         return act.tool != "AskUserQuestion", f"the player has no tool {act.tool}"
 
     def _before(self, act: Call) -> str | None:
-        """Runs the hooks before a tool call, those whose matcher takes its tool, and gives the refusal of the
-        call where one of them exits 2, as Claude Code refuses it then: the call is not made, and what the
-        hook printed is its result. Every hook runs, as Claude Code runs them all."""
-        event = {"hook_event_name": "PreToolUse", "session_id": SESSION, "transcript_path": "none"}
-        given = json.dumps(
-            {**event, "cwd": str(self.repo), "tool_name": act.tool, "tool_input": dict(act.given)}
-        )
-        refused: list[str] = []
-        for command in (
-            command for module in self.modules for command in _hooks(module, "PreToolUse", act.tool)
-        ):
-            code, said = self._run(command, given, CALL_SECONDS)
-            answer = {"hook_event": "PreToolUse", "output": said, "stderr": "", "exit_code": code}
-            self.write(type="system", subtype="hook_response", **answer)
-            if code == 2:
-                refused.append(f"PreToolUse:{act.tool} hook error: {said}")
-        return "\n".join(refused) if refused else None
+        """Runs the hooks before a tool call, those whose matcher takes its tool. One that exits 2 refuses
+        the call, and what it printed is the call's result, as Claude Code gives a block to the model; None
+        where the call may be made."""
+        refused = [said for code, said in self._hooks("PreToolUse", act) if code == 2]
+        return f"PreToolUse:{act.tool} hook error: {refused[0]}" if refused else None
 
     def _after(self, act: Call) -> None:
         """Runs the hooks after a tool call that was made, those whose matcher takes its tool."""
-        event = {"hook_event_name": "PostToolUse", "session_id": SESSION, "transcript_path": "none"}
+        self._hooks("PostToolUse", act)
+
+    def _hooks(self, name: str, act: Call) -> list[tuple[int, str]]:
+        """Runs the hooks of one event of a tool call, those whose matcher takes its tool, and writes each
+        answer to the stream: their exit codes and what each printed, in their order."""
+        event = {"hook_event_name": name, "session_id": SESSION, "transcript_path": "none"}
         given = json.dumps(
             {**event, "cwd": str(self.repo), "tool_name": act.tool, "tool_input": dict(act.given)}
         )
-        for command in (
-            command for module in self.modules for command in _hooks(module, "PostToolUse", act.tool)
-        ):
+        answers = []
+        for command in (command for module in self.modules for command in _hooks(module, name, act.tool)):
             code, said = self._run(command, given, CALL_SECONDS)
-            answer = {"hook_event": "PostToolUse", "output": said, "stderr": "", "exit_code": code}
+            answer = {"hook_event": name, "output": said, "stderr": "", "exit_code": code}
             self.write(type="system", subtype="hook_response", **answer)
+            answers.append((code, said))
+        return answers
 
     def _turn_ends(self, again: bool) -> bool:
         """Runs the turn-end hooks; whether one of them keeps the session going, which none can do twice."""
