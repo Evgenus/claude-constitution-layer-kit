@@ -1259,7 +1259,7 @@ def d14_two_for_one_end(small: Small) -> None:
         finds(
             "`const-doc-budgets.accepted`, entry 3",
             "it names the end `LEFT` of BU-2, as entry 1 does",
-            "Keep one of the two.",
+            "In `constitution.yaml`, keep one of the two.",
             "One reason alone is told: that of the first entry that has one.",
         ),
     )

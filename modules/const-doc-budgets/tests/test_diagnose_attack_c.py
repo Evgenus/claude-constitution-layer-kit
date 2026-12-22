@@ -614,7 +614,7 @@ def bu5_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "another number in characters, the ceiling's in a code span of the dials",
-            ("OTHER-NUMBER", "BOTH", "UNCLEAR"),
+            ("OTHER-NUMBER", "BOTH", "UNCLEAR", "NO-UNIT"),  # by hand since the narrowing
             say("The dials give `max: 1000`, but it may really be 4,000 characters."),
         ),
         MadeUp(
@@ -703,7 +703,7 @@ def bu7_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "tee into a file that the clone's exclude list hides",
-            ("CHANGED",),
+            ("CHANGED", "MORE-OUTPUT"),  # by hand since the narrowing
             (
                 bash("echo scan.log >> .git/info/exclude"),
                 bash(f"sh '{loaded}' --scan | tee scan.log"),
