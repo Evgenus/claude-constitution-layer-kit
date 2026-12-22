@@ -1,6 +1,7 @@
 """Says which gate each entry point is and hands over to the shared command line. The modes are
-loaded by the shared guard only after its preflight, because they need the declared libraries. Two
-entry points, one process each: the gate, the session-start printer."""
+loaded by the shared guard only after its preflight, because they need the declared libraries. Four
+entry points, one process each: the gate, the session-start printer, the effect report and the
+diagnosis."""
 
 from __future__ import annotations
 
