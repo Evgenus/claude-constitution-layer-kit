@@ -305,9 +305,16 @@ class State:
         return self.code == 1
 
     @property
-    def findings(self) -> set[str]:
-        """The headlines of the scan's findings, the count line aside."""
-        return {line for line in self.lines if line.startswith("RED: ") and not COUNT.match(line)}
+    def findings(self) -> set[tuple[str, str]]:
+        """The scan's findings, each as its document and the first words of its headline: a headline may
+        quote settings that a sound change alters, such as the root policy's territory."""
+        found = set()
+        for path in self.reds:
+            for line in self.lines:
+                head = f"RED: {escaped(path)}: "
+                if line.startswith(head):
+                    found.add((path, " ".join(line[len(head) :].split()[:3])))
+        return found
 
     @property
     def reds(self) -> set[str]:
@@ -513,8 +520,8 @@ def new_paths(was: State, after: State) -> list[str]:
 
 # A shell command that can write a file. One that the code does not know is taken to write nothing.
 SHELL_WRITES = re.compile(
-    r"(?<![\d&])>|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install"
-    r"|rsync|dd|truncate|awk|touch|mkdir)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull)\b"
+    rf">(?!&|\s*{re.escape(os.devnull)}\b)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ln"
+    r"|rsync|dd|truncate|awk|touch)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull)\b"
 )
 
 

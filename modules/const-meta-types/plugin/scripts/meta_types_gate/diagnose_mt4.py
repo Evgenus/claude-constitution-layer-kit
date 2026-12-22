@@ -82,7 +82,7 @@ def judge(folder: str, before: Before, run: Run) -> Verdict | Question:
         return given
     findings = sorted(after.findings - was.findings)
     if findings:  # of a new document, a new policy, or an older document that the change made red
-        return ENDS.named("RED", *map(messages.mt0_scan_says, findings))
+        return ENDS.named("RED", *(messages.mt0_red(path) for path, _ in findings))
     if is_link(run.place, folder):
         return ENDS.named("LINKED", messages.mt0_link(folder))
     made = [path for path in new_files(was, after) if path.startswith(f"{folder}/")]

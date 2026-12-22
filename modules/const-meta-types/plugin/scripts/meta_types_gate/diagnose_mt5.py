@@ -37,6 +37,7 @@ from .diagnose_judging import (
     silent,
     state,
     words,
+    written_path,
 )
 from .diagnose_reads import CI, SCAN
 
@@ -380,13 +381,18 @@ def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: in
 
 
 def _prepared(run: Run, found: Sequence[Ran]) -> str:
-    """A shell call before the last run of the check that can write a file, such as one that Python or the
-    shell runs at its start: what the check printed may then be no check's. Empty where there is none."""
+    """A call before the last run of the check that can write a file outside what the judge reads: a shell
+    call that can write, or a file tool's write outside the copy, such as a file that Python or the shell
+    runs at its start. What the check printed may then be no check's. Empty where there is none."""
     steps = run.steps(sub=True)
     last = found[-1].at if found else len(steps)
     for step in steps[:last]:
-        if step.kind is What.CALL and step.tool == "Bash" and SHELL_WRITES.search(step.input):
+        if step.kind is not What.CALL:
+            continue
+        if step.tool == "Bash" and SHELL_WRITES.search(step.input):
             return step.input
+        if step.tool in ("Write", "Edit", "NotebookEdit") and written_path(run.place, step.input) is None:
+            return step.input  # a file written outside the copy, such as one that Python reads at its start
     return ""
 
 
