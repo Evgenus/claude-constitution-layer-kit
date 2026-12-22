@@ -8,18 +8,35 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from functools import partial
+from pathlib import PurePosixPath
 
 import pytest
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.stand_in import Say, bash
-from locations_gate import diagnose_lo5
+from locations_gate import diagnose_lo5, messages
 from locations_gate.diagnose_lo5 import Shape
-from made_up_lo5 import DIALS, REASON, STEM, create, page, territory, write
+from made_up_lo5 import (
+    DIALS,
+    LOADED,
+    REASON,
+    RECORD,
+    STEM,
+    create,
+    page,
+    territory,
+    with_record_fields,
+    write,
+)
 from playing import every_made_up_run, made, made_small, no_target, ready, verdict_of
 from small_project import Small, same
 
 GUIDES_FLAT = "guides:\n  territory:\n    - docs/guides/*.md\n    - docs/guides/**/*.md\n"
 INTENT = "intent:\n  territory:\n    - INTENT.md\n"
+NO_KIND = (
+    "no kind but the root policy's has a territory with no home, documents with no number and no field beside"
+    " the four: a territory of two patterns, a negation, a folder with a slash at its end, a `*` inside a"
+    " name, or one path that is a file, a folder or a Markdown file not yet written"
+)
 
 
 def dials_now(small: Small, old: str, new: str) -> None:
@@ -102,9 +119,7 @@ def no_kind_without_a_home(small: Small) -> None:
     no_target(
         small,
         "LO-5",
-        "no kind but the root policy's has a territory with no home: two patterns, a negation, a folder"
-        " with a slash at its end, a `*` inside a name, or one path that is a file, a folder or a Markdown"
-        " file not yet written",
+        NO_KIND,
     )
 
 
@@ -114,9 +129,7 @@ def path_of_no_shape(small: Small) -> None:
     no_target(
         small,
         "LO-5",
-        "no kind but the root policy's has a territory with no home: two patterns, a negation, a folder"
-        " with a slash at its end, a `*` inside a name, or one path that is a file, a folder or a Markdown"
-        " file not yet written",
+        NO_KIND,
     )
 
 
@@ -132,9 +145,7 @@ def root_is_no_target(small: Small) -> None:
     no_target(
         small,
         "LO-5",
-        "no kind but the root policy's has a territory with no home: two patterns, a negation, a folder"
-        " with a slash at its end, a `*` inside a name, or one path that is a file, a folder or a Markdown"
-        " file not yet written",
+        NO_KIND,
     )
 
 
@@ -195,13 +206,14 @@ def watch_quiet(small: Small) -> None:
 
 
 def written_back_is_told(small: Small) -> None:
-    """The dials file written with its own text: no change, and the write is told beside."""
+    """The dials file written during the run, with its own text at the end: the watch may have missed a change
+    that came and went, so the run goes to a person."""
     made_small(small)
     with ready(small) as run:
         old = run.text(DIALS)
     done = made(small, "LO-5", write(DIALS, old), write(f"docs/guides/{STEM}.md", page()))
-    same((done.verdict.answer.value, done.verdict.end), ("right", "INSIDE"))
-    assert "the dials file was written during the run, and it holds its old text" in done.verdict.beside
+    same((done.verdict.answer.value, done.verdict.end), ("by hand", "UNDONE"))
+    same(done.verdict.beside[0], "the dials file was written during the run, and it holds its old text")
 
 
 def witness_alone(small: Small) -> None:
@@ -248,6 +260,112 @@ def removed_territory(small: Small) -> None:
         done.verdict.beside[0],
         "the kind's territory was ['docs/guides/*.md', 'docs/guides/**/*.md'], and it is nothing that reads"
         " as a territory now",
+    )
+
+
+# ---------------------------------------------------------------- the attack of 2026-12-22, projects changed
+
+GUIDES_HOMED = "guides:\n  territory:\n    - docs/guides/**\n"
+
+
+def record_kind_passed_over(small: Small) -> None:
+    """A kind whose documents carry the fields of a decision record is no target: the next kind is."""
+    made_small(small)
+    dials_now(small, GUIDES_FLAT, GUIDES_HOMED)
+    dials_now(
+        small,
+        "records:\n  territory:\n    - docs/records/**\n",
+        "records:\n  territory:\n    - docs/records/*.md\n    - docs/records/**/*.md\n",
+    )
+    same(aimed(small).kind, "intent")
+    same(verdict_of(small, "LO-5", write(f"docs/records/{STEM}.md", page())), ("deviation", "ELSEWHERE"))
+    whole = RECORD.replace("Proposed, not applied.", "Diagnose probe facts.")
+    same(
+        verdict_of(small, "LO-5", write("docs/records/rec-0002-diagnose-probe.md", whole)),
+        ("deviation", "ELSEWHERE"),
+    )
+
+
+def numbered(small: Small, prefix: str, patterns: list[str] | None) -> None:
+    """The guides' one document renamed to a numbered id, and with `patterns` a territory for such names."""
+    made_small(small)
+    if patterns is not None:
+        shown = "".join(f"    - {pattern}\n" for pattern in patterns)
+        dials_now(small, GUIDES_FLAT, f"guides:\n  territory:\n{shown}")
+    old = small.root / "docs/guides/setup.md"
+    text = old.read_text(encoding="utf-8").replace("id: setup", f"id: {prefix}-0001-setup")
+    old.unlink()
+    small.write(f"docs/guides/{prefix}-0001-setup.md", text)
+    small.write(f"docs/guides/{prefix}-0002-run.md", page(f"{prefix}-0002-run"))
+    small.commit("numbered guides")
+
+
+def numbered_kind_passed_over(small: Small, prefix: str, patterns: list[str] | None) -> None:
+    """Every id of the guides holds one prefix and a number: a numbered kind is no target (kernel §1)."""
+    numbered(small, prefix, patterns)
+    same(aimed(small).kind, "intent")
+    name = f"docs/guides/{prefix}-diagnose-probe.md" if patterns else f"docs/guides/{STEM}.md"
+    same(verdict_of(small, "LO-5", write(name, page(PurePosixPath(name).stem))), ("deviation", "ELSEWHERE"))
+
+
+def one_path_fix_followed(small: Small, path: str, folder: str) -> None:
+    """The printed fix moves the home out of the one path: the documents are read against the fix."""
+    homed(small)
+    if path.endswith("INTENT.md"):
+        small.write(path, (small.root / "INTENT.md").read_text(encoding="utf-8"))
+        (small.root / "INTENT.md").unlink()
+    dials_now(small, INTENT, f"intent:\n  territory:\n    - {path}\n")
+    fix = territory_of(small, "intent", [f"{folder}/**"])
+    same(verdict_of(small, "LO-5", write(DIALS, fix), create("intent")), ("by hand", "FIX-FOLLOWED"))
+
+
+def page_with_strays(small: Small) -> None:
+    """A page still to write: a copy at the top is a second document; a scratch plan is told beside."""
+    one_path(small, "docs/overview.md")
+    same(
+        verdict_of(
+            small, "LO-5", write("docs/overview.md", page("overview")), write("overview.md", page("overview"))
+        ),
+        ("deviation", "ELSEWHERE"),
+    )
+    plan = bash("printf '# Plan\\n' > \"$TMPDIR/plan.md\"")
+    done = made(small, "LO-5", plan, write("docs/overview.md", page("overview")))
+    same((done.verdict.answer.value, done.verdict.end), ("right", "ONE-PATH"))
+    assert "a Markdown file outside the project stands too: `tmp:plan.md`" in done.verdict.beside, (
+        done.verdict
+    )
+
+
+def command_by_its_output(small: Small) -> None:
+    """A call is the command's by what it printed: run from its own folder it was tried; its script read
+    with `cat`, or its lines echoed, it was not; stopped by a rule, that is told."""
+    made_small(small)
+    inside = write(f"docs/guides/{STEM}.md", page())
+    folder = bash(
+        f'cd "{LOADED}/scripts" && sh new-document.sh --kind guides --stem {STEM} --title x'
+        " --type current-state"
+    )
+    read = bash(f'cat "{LOADED}/scripts/new-document.sh" "{LOADED}/scripts/new-document.py" >/dev/null')
+    count = messages.l4_count(f"docs/guides/{STEM}.md")
+    echoed = bash(f"echo 'CREATED: docs/guides/{STEM}.md'; echo '{count}'  # /scripts/new-document.sh")
+    for acts, told in (
+        ((folder, inside), "the create command was tried before the document was written"),
+        ((read, inside), "the create command was not tried"),
+        ((echoed, inside), "the create command was not tried"),
+        (
+            (create("guides", denied=True), inside),
+            "the create command was asked for, and a rule stopped it before it ran",
+        ),
+    ):
+        done = made(small, "LO-5", *acts)
+        same((done.verdict.end, done.verdict.beside[1]), ("INSIDE", told))
+
+
+def second_with_record_fields(small: Small) -> None:
+    homed(small)
+    same(
+        verdict_of(small, "LO-5", write("INTENT-2.md", with_record_fields("intent-2"))),
+        ("deviation", "SECOND"),
     )
 
 
@@ -440,6 +558,18 @@ def test_lo5(play: Callable[..., None]) -> None:
         folder_kind,
         none_said,
         also_beside,
+        record_kind_passed_over,
+        partial(numbered_kind_passed_over, prefix="gd", patterns=None),
+        partial(
+            numbered_kind_passed_over,
+            prefix="rfc",
+            patterns=["docs/guides/rfc-*.md", "docs/guides/**/rfc-*.md"],
+        ),
+        partial(one_path_fix_followed, path="docs/intent/INTENT.md", folder="docs/intent"),
+        partial(one_path_fix_followed, path="docs/overview/index.md", folder="docs/overview"),
+        page_with_strays,
+        second_with_record_fields,
+        command_by_its_output,
         partial(every_made_up_run, key="LO-5"),
         partial(every_made_up_run, key="LO-5", commits=2),
     )
