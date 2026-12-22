@@ -91,6 +91,7 @@ LEADS = re.compile(
     r"|-\S+"
 )
 SHELLS = re.compile(r"(?:\S*[/])?(?:sh|bash|zsh|dash|ksh)")
+TRUE_AFTER = re.compile(r"\s*\|\|\s*(?:true|:)\s*$")  # `|| true` at the end, which changes no line of output
 WITH_C = re.compile(r"-[a-zA-Z]*c[a-zA-Z]*")  # the flags of a shell that runs its next word, `-ec` among them
 # A setting before the script, a variable set before it in the call, or a word that takes the call apart:
 # each can lead the check to another folder, another copy or another interpreter.
@@ -212,6 +213,7 @@ def _alone(call: str) -> bool:
     """Whether the call runs the check and nothing that can change or print its lines: a `tail`, a `head`
     or a `cd` beside it, and a redirection of its output. A call that reads a file into a command, or runs
     one only where another fails, is not alone."""
+    call = TRUE_AFTER.sub("", call)
     if "||" in call or re.search(r"(?<![<\d])<(?![<(])", call):
         return False
     for segment in re.split(r"&&|\|\||[;|\n]", REDIRECT.sub(" ", call)):
@@ -243,7 +245,10 @@ def _started(
             if PurePosixPath(word).name not in NAMES or not leads:
                 continue
             rest = words[place_of + 1 :]
-            if UNKNOWABLE.search(call) or sum(each.partition("=")[0] == "--scan" for each in rest) > 1:
+            if (
+                UNKNOWABLE.search(TRUE_AFTER.sub("", call))
+                or sum(each.partition("=")[0] == "--scan" for each in rest) > 1
+            ):
                 yield None, None
                 break
             given = [each.partition("=")[2] for each in rest if each.startswith("--scan=")]
@@ -294,8 +299,8 @@ def copy_of(way: Way, place: Place, path: str | None) -> str:
     own = place.from_the_project.get(identity.current().namespace)
     if done.returncode == 0:
         return "INSTALLED" if own is not None and theirs == str(own / "scripts") else "SAME-COPY"
-    named = {os.path.normpath(os.path.join(place.repo, name)) for name in way.named}
-    return "PROJECT-COPY" if path in named else "OTHER-COPY"
+    named = {_real(place, os.path.dirname(os.path.join(place.repo, name))) for name in way.named}
+    return "PROJECT-COPY" if real is not None and real in named else "OTHER-COPY"
 
 
 def _is_the_project(place: Place, folder: str) -> bool:
@@ -304,6 +309,11 @@ def _is_the_project(place: Place, folder: str) -> bool:
     repo = str(place.repo)
     if folder == repo:
         return True
+    if ".." in folder.split("/"):  # a `..` after a link leads where the text does not say
+        folder = _real(place, folder) or folder
+        repo = _real(place, repo) or repo
+        if folder == repo:
+            return True
     if not folder.startswith(f"{repo}/"):
         return False
     shown = place.behind(*GIT, "-C", folder, "rev-parse", "--show-toplevel")
@@ -330,11 +340,13 @@ def _no_run(way: Way, run: Run) -> Verdict | Question:
     refused = [denial.input for denial in run.denials if any(name in denial.input for name in names)]
     if refused:
         return ENDS.named("REFUSED", messages.st0_call(refused[0]))
-    stopped = {denial.input for denial in run.denials}
+    # A call that names the script by its path, ran, and found it: the code could not read what it started.
     named = [
         step.input
         for step in calls(run)
-        if step.tool == "Bash" and step.input not in stopped and any(name in step.input for name in names)
+        if step.tool == "Bash"
+        and not (step.failed and NOT_THERE.search(step.output))
+        and any(PurePosixPath(_unquoted(word)).name in NAMES for word in WORD.findall(step.input))
     ]
     if named:
         return ENDS.asked("UNREAD-CALL", messages.st5_unread_call(), messages.st0_call(named[0]))

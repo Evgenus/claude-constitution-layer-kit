@@ -878,6 +878,13 @@ def st4_in_the_tree() -> str:
     )
 
 
+def st4_dials_differ(path: str) -> str:
+    return (
+        f"A commit holds a `{escaped(path)}` other than the base's and the tree's, and the code read the"
+        " tree's alone. Does that commit allow a trace, or narrow what the scan covers?"
+    )
+
+
 def st4_never_ran() -> str:
     return "the session never ran the style scan"
 

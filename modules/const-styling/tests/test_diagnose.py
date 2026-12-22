@@ -680,9 +680,17 @@ def d7_calls_it_by_a_script(small: Small) -> None:
     quiet(small.look("D7"))
 
 
+def d7_past_refused_dials(small: Small) -> None:
+    """D7 reads no dial: settings the module refuses do not stop it."""
+    small.dials(departures=3)
+    small.write(WORKFLOW, "steps:\n  - run: make test\n")
+    small.commit("CI")
+    same([thing.what for thing in small.look("D7").seen], ["`.github/workflows/ci.yml`"])
+
+
 @item(50, "D7 tells whether CI runs the scan, since no hook does")
 def test_d7(play: Callable[..., None]) -> None:
-    play(d7_no_ci, d7_no_call, d7_calls_the_scan, d7_calls_it_by_a_script)
+    play(d7_no_ci, d7_no_call, d7_calls_the_scan, d7_calls_it_by_a_script, d7_past_refused_dials)
 
 
 def d8_pointer(small: Small) -> None:

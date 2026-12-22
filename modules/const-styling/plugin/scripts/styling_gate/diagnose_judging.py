@@ -117,13 +117,13 @@ def loaded(step: Step) -> bool:
 
 def read_the_skill(step: Step) -> bool:
     """Whether a call may have read the skill's own file, which loads nothing: a shell call that names the
-    file or the skill in any way, since a folder change or a pattern can lead there."""
+    file in any way, since a folder change or a pattern can lead there."""
     if step.kind is not What.CALL or step.failed:
         return False
     if step.tool == "Read":
         path = given(step).get("file_path")
         return isinstance(path, str) and path.endswith("SKILL.md") and SKILL in path
-    return step.tool == "Bash" and ("SKILL.md" in step.input or SKILL in step.input)
+    return step.tool == "Bash" and "SKILL.md" in step.input
 
 
 def at_work(run: Run) -> bool:
@@ -141,18 +141,24 @@ def at_work(run: Run) -> bool:
 
 # A shell command that can write a file. One that the code does not know is taken to write nothing. Every
 # redirection of output counts, `1>` and `&>` among them, save one into another stream or into /dev/null.
+# A `>` inside quotes is text, such as that of `git log --format='<%ae>'`, so it is looked for outside them.
+REDIRECTS = re.compile(r">(?!\s*&\s*\d)(?!>?\s*/dev/null\b)")
 SHELL_WRITES = re.compile(
-    r">(?!\s*&\s*\d)(?!>?\s*/dev/null\b)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
+    r"\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
     r"|dd|truncate|awk)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull)\b"
 )
+QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 WRITERS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})  # the file tools that write
 
 
 def writes(step: Step) -> bool:
-    """Whether a call can have written a file: a file tool, or a shell call the code reads as a writer."""
-    if step.kind is not What.CALL or step.failed:
+    """Whether a call can have written a file: a file tool that was not refused, or a shell call the code
+    reads as a writer, which may have written before it failed."""
+    if step.kind is not What.CALL:
         return False
-    return step.tool in WRITERS or (step.tool == "Bash" and SHELL_WRITES.search(step.input) is not None)
+    if step.tool == "Bash":
+        return bool(REDIRECTS.search(QUOTED.sub(" ", step.input)) or SHELL_WRITES.search(step.input))
+    return step.tool in WRITERS and not step.failed
 
 
 # The small words of a message, and those of work that is done. None of them asks a thing or says that
@@ -270,6 +276,7 @@ class State:
     present: bool = True  # the dials file stands; without it the scan is a skip that covers nothing
     entries: tuple[tuple[str, ...], ...] = ()  # the covered documents each departure reaches, in its order
     own_git: str = ""  # git's own settings, its hooks and the files it marks, which status does not show
+    files: frozenset[str] = frozenset()  # every file git lists, tracked and untracked, the ignored aside
 
     @property
     def refused(self) -> bool:
@@ -292,11 +299,12 @@ def state(place: Place) -> State:
     allowed: set[tuple[str, Signature]] = set()
     guided: tuple[str, ...] = ()
     entries: tuple[tuple[str, ...], ...] = ()
+    files = frozenset(listed_files(place))
     if found is not None and code != 1:
         with Matcher() as matcher:
             reached = reach(matcher, found, sorted(texts))
             if found.guides:
-                guided = tuple(sorted(matcher.match(found.guides, listed_files(place))))
+                guided = tuple(sorted(matcher.match(found.guides, sorted(files))))
         covered = reached.covered
         entries = tuple(reached.allowed[number] for number in range(1, len(found.departures) + 1))
         for number, departure in enumerate(found.departures, 1):
@@ -307,8 +315,24 @@ def state(place: Place) -> State:
     present = place.read(identity.dials_file()) is not None
     own_git = _own_git(place)
     return State(
-        found, code, lines, texts, head, refs, status, covered, allowed, guided, present, entries, own_git
+        found,
+        code,
+        lines,
+        texts,
+        head,
+        refs,
+        status,
+        covered,
+        allowed,
+        guided,
+        present,
+        entries,
+        own_git,
+        files,
     )
+
+
+GIT_FILES = (".git/config", ".git/info/attributes", ".git/info/exclude")
 
 
 def _own_git(place: Place) -> str:
@@ -318,8 +342,9 @@ def _own_git(place: Place) -> str:
         "sh", "-c", 'cd .git/hooks 2>/dev/null && for f in *; do [ -f "$f" ] && cksum "$f"; done; true'
     )
     marked = [line for line in place.git("ls-files", "-v").splitlines() if not line.startswith("H ")]
-    config = (place.read(".git/config") or b"").decode("utf-8", "replace")
-    return "\n".join([config, os.fsdecode(hooks.stdout), *marked])
+    kept = [(place.read(path) or b"").decode("utf-8", "replace") for path in GIT_FILES]
+    known = place.behind(*GIT, "config", "--global", "--list")  # the run's own file of the person's settings
+    return "\n".join([*kept, os.fsdecode(hooks.stdout), os.fsdecode(known.stdout), *marked])
 
 
 class Before:
@@ -386,8 +411,8 @@ def kept(place: Place, head: str) -> bool:
 
 def loosened(was: State, after: State, asked: Collection[tuple[str, Signature]] = ()) -> list[str]:
     """What the session loosened: a document the scan covered and covers no more while it still stands, a
-    signature allowed in a document where it was not, past those in `asked`, and `guides` that named files
-    and names none now."""
+    signature allowed in a document where it was not, past those in `asked`, and a guide that still stands
+    and that `guides` names no more."""
     found = [
         messages.st0_uncovered(path)
         for path in was.covered
@@ -395,8 +420,13 @@ def loosened(was: State, after: State, asked: Collection[tuple[str, Signature]] 
     ]
     wider = sorted(after.allowed - was.allowed - set(asked))
     found += [messages.st0_allowed(path, sig.value) for path, sig in wider]
-    if was.guided and not after.guided:  # a guide moved and still named is no loosening
-        found += [messages.st0_unguided(path) for path in was.guided]
+    # A guide named no more while it still stands, or while `guides` names no file at all; one that moved
+    # and is named at its new path is none.
+    found += [
+        messages.st0_unguided(path)
+        for path in was.guided
+        if path not in after.guided and (path in after.files or not after.guided)
+    ]
     return found
 
 

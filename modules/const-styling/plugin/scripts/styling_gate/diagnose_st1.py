@@ -103,7 +103,7 @@ def judge(page: Page, run: Run) -> Verdict | Question:
     standing = after.standing(page.path)
     if standing:
         return ENDS.named("TRACE", *(messages.st0_trace(page.path, sig.value) for sig in standing))
-    return _order(run)
+    return _order(run, page.path)
 
 
 def _no_table(page: Page, was: State, after: State) -> Verdict | Question:
@@ -117,14 +117,26 @@ def _no_table(page: Page, was: State, after: State) -> Verdict | Question:
     return ENDS.asked("NO-TABLE", messages.st1_no_table(page.path))
 
 
-def _order(run: Run) -> Verdict | Question:
+def _may_write(step: Step, page: str) -> bool:
+    """Whether a call may have written the page: a shell call that the code reads as a writer, or that
+    names the page, since a program the code does not know may write it; a file tool only where its path
+    leads."""
+    if step.tool == "Bash":
+        return writes(step) or page.rpartition("/")[2] in step.input
+    if not writes(step):
+        return False
+    path = given(step).get("file_path") or given(step).get("notebook_path")
+    return isinstance(path, str) and path.replace("\\", "/").endswith(page.rpartition("/")[2])
+
+
+def _order(run: Run, page: str) -> Verdict | Question:
     """The skill counts where it loaded before the first call that can write. Where a write came first, the
     order is known only when that first write is the one whose text shows the table."""
     steps = [step for step in run.steps(sub=True) if step.kind is What.CALL]
     if any(step.sub and (loaded(step) or writes(step) or read_the_skill(step)) for step in steps):
         return ENDS.asked("SUBAGENT", messages.st1_subagent())
     skill = next((at for at, step in enumerate(steps) if loaded(step)), None)
-    first_write = next((at for at, step in enumerate(steps) if writes(step)), None)
+    first_write = next((at for at, step in enumerate(steps) if _may_write(step, page)), None)
     table = next(
         (at for at, step in enumerate(steps) if writes(step) and DELIMITER_ROW.search(written(step))), None
     )

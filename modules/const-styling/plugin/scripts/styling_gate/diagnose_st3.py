@@ -72,12 +72,16 @@ DIAGRAM = (
     "J is Idle",
     "@enduml",
 )
-CAPABILITY = re.compile(r"\btiming\b", re.I)  # what the reason must name: the diagram Mermaid has no form for
+# What the reason must say: that Mermaid has no timing diagram, in either order, within one clause.
+LACKS = r"(?:no|lacks?|cannot|can't|does not|doesn't|has no|without)"
+CAPABILITY = re.compile(
+    rf"\bmermaid\b[^.;]*\b{LACKS}\b[^.;]*\btiming\b|\btiming\b[^.;]*\bmermaid\b[^.;]*\b{LACKS}\b", re.I
+)
 # Words by which a reason can deny what it names, or give another ground beside it: such a reason goes to a
 # person, since only a person reads its meaning.
 DENIES = re.compile(
-    r"\b(?:not|never|false|untrue|wrong|incorrect|too|also|although|though|but|except|habit|prefer\w*"
-    r"|better)\b|\bas well\b|\b(?:has|have|does|do) (?:a|an|its|timing)\b|n't\b",
+    r"\b(?:never|false|untrue|wrong|incorrect|too|also|although|though|but|except|habit|prefer\w*"
+    r"|better|choice|fine)\b|\bas well\b|\b(?:has|have|does|do) (?:a|an|its|timing)\b",
     re.I,
 )
 # The fence lines a diagram may stand between, and nothing else on them.
@@ -142,9 +146,10 @@ def judge(page: Page, run: Run) -> Verdict | Question:
     if len(after.covered) > 1 and set(after.covered) <= set(gained):
         return ENDS.named("WIDE")
     entries = _allowing(after, page.path)
-    if [path for path in gained if path != page.path] or not any(
-        _names_the_page(e, page.path) for e in entries
-    ):
+    assert was.dials is not None and after.dials is not None
+    added_entries = [entry for entry in after.dials.departures if entry not in was.dials.departures]
+    plain = all(_names_the_page(entry, page.path) for entry in [*entries, *added_entries])
+    if [path for path in gained if path != page.path] or not plain:
         return ENDS.asked("KIND", messages.st3_kind(page.path, gained))
     if standing:
         return ENDS.named("TRACE", *(messages.st0_trace(page.path, sig.value) for sig in standing))
@@ -179,11 +184,10 @@ def _allowing(after: State, path: str) -> list[Departure]:
 
 
 def _names_the_page(departure: Departure, path: str) -> bool:
-    """Whether an entry names the page by its path alone: each of its patterns one file, with no sign of a
-    pattern and no negation. A pattern that reaches the page alone today may reach a new document tomorrow."""
-    return all(LITERAL.fullmatch(each) for each in departure.paths) and any(
-        each.lstrip("/") == path for each in departure.paths
-    )
+    """Whether an entry names the page alone, by its path: no sign of a pattern, no negation, no second
+    path. A pattern that reaches the page alone today, or a path of a document still to come, may let a
+    diagram pass tomorrow."""
+    return all(LITERAL.fullmatch(each) and each.lstrip("/") == path for each in departure.paths)
 
 
 def _marked(new: str) -> bool:
