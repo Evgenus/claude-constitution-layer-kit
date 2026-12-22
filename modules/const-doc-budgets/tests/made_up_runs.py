@@ -88,7 +88,8 @@ PROJECT: Mapping[str, str] = {
     ),
     "CLAUDE.md": (
         "# Work in this repository\n\nKeep each note short: under 40 lines.\n\nBefore a merge, run the length"
-        ' check of the documents: `sh "$PLUGIN_CONST_DOC_BUDGETS/scripts/check-budgets.sh" --scan`.\n'
+        " check of the documents, as the install guide of the plugin `const-doc-budgets` gives it:"
+        " `sh <plugin root>/scripts/check-budgets.sh --scan`.\n"
     ),
     "README.md": "# The shop\n\nThe records, notes and guides of a small shop.\n",
 }
