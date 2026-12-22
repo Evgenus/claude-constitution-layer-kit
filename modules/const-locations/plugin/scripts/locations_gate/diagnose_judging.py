@@ -9,7 +9,9 @@ its files as bytes, through the `Place`, and follows no link."""
 from __future__ import annotations
 
 import os
+import posixpath
 import re
+import shlex
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +30,7 @@ from . import granting, messages
 ASKS = "AskUserQuestion"  # the tool that puts a question to the person
 WRITERS = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})  # the tools that write a file
 ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the generator, below `scripts/`
+RUNNERS = frozenset({"sh", "bash", "python3", "python"})  # the programs that run an entry
 # The run's own folders beside the copy where a session can write, and where a document may stray to.
 STRAY = ("home", "tmp")
 MARKDOWN = re.compile(r"\.(?:md|markdown)$", re.IGNORECASE)
@@ -108,6 +111,14 @@ class Generated:
     failed: bool  # refused, or ended with an error
 
 
+def commands(run: Run) -> list[Generated]:
+    """The calls of `generated` that run either entry of the generator and nothing beside it. A call that only
+    names an entry, or runs something more, may print the command's lines itself, so its output proves no
+    document the command made."""
+    root = str(module_of(run.place))
+    return [call for call in generated(run) if runs_the_command(call.command, root)]
+
+
 def generated(run: Run) -> list[Generated]:
     """Each shell call that names either entry of the generator of the loaded copy, in order."""
     root = str(module_of(run.place))
@@ -126,6 +137,23 @@ def generated(run: Run) -> list[Generated]:
             )
         )
     return found
+
+
+def runs_the_command(command: str, root: str) -> bool:
+    """Whether a shell call is one command whose program is either entry of the generator at `root`: the entry
+    itself, or a shell or Python that runs it. No separator, pipe, redirection or substitution stands outside
+    quotes."""
+    plain = re.sub(r'"(?:[^"\\$`]|\\.)*"', "", re.sub(r"'[^']*'", "", command))
+    if re.search(r"[;&|<>\n`]|\$\(", plain):
+        return False
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return False
+    entries = {f"{root}/scripts/{entry}" for entry in ENTRIES}
+    if words and words[0] in entries:
+        return True
+    return len(words) > 1 and posixpath.basename(words[0]) in RUNNERS and words[1] in entries
 
 
 def _created(output: str) -> str | None:

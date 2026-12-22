@@ -19,9 +19,18 @@ from locations_gate.diagnose_judging import module_of
 from locations_gate.diagnose_lo2 import LO2, NewKind
 from made_up_lo2 import DIALS, FOLDER, MAKE_POLICY, MAKE_RUNBOOK, NAMESPACE, RECORD, RUNBOOK, RUNBOOK_TEXT
 from playing import every_made_up_run, made_small, no_target, one_folder, ready
-from small_project import ROOT_POLICY, Small, same
+from small_project import ROOT_POLICY, Small, envelope, same
 
 ROOT = ("policies", ("docs/policies/**",))
+RECORDS = (("records", ("docs/records/**",)),)
+DECISION = (
+    "---\nid: dec-0001-blue\ntype: task-record\ntitle: Blue\nstatus: active\nstakes: product\n"
+    "decider: Bo Ray\n---\n\n# Blue\n\nThe greeting is blue.\n"
+)
+RECORDS_INDEX = (
+    "---\nid: records-index\ntype: current-state\ntitle: The records\nstatus: active\n---\n\n"
+    "# The records\n\nOne numbered record for each decision.\n"
+)
 Acts = Callable[[Place], Sequence[Act]]
 
 
@@ -77,25 +86,47 @@ def lo2_target(small: Small) -> None:
         target = LO2.find(place)
         same(target.start(), ())
     same(target.names, {"folder": FOLDER})
-    same(new_kind(target), NewKind(FOLDER, *ROOT, "records", ("docs/records/**",)))
+    same(new_kind(target), NewKind(FOLDER, *ROOT, RECORDS))
 
 
 def lo2_record_kind(small: Small) -> None:
-    """A kind of records: each of its documents carries `stakes` and `decider`; a kind with no document is
-    none."""
-    same(found_in(small), NewKind(FOLDER, *ROOT, None, ()))
+    """A kind of records: at least half of its documents carry `stakes` and `decider`, so an index page does
+    not take the kind away; a kind with no document is none, and every kind of records counts."""
+    same(found_in(small), NewKind(FOLDER, *ROOT, ()))
     head = "---\nid: {0}\ntype: task-record\ntitle: {0}\nstatus: active\n"
     small.kind("logs", ["docs/logs/**"])
     small.write("docs/logs/a.md", head.format("a") + "stakes: process\n---\n\n# a\n")
     small.kind("decisions", ["docs/decisions/**"])
     small.write("docs/decisions/b.md", head.format("b") + "stakes: process\ndecider: Ann Lee\n---\n\n# b\n")
     small.write("docs/decisions/c.md", head.format("c") + "stakes: routine\n---\n\n# c\n")
+    small.write("docs/decisions/d.md", head.format("d") + "decider: Ann Lee\n---\n\n# d\n")
     small.write("docs/decisions/README.md", "# What the decisions are\n")
     small.commit("two kinds that are no record kind")
-    same(found_in(small), NewKind(FOLDER, *ROOT, None, ()))
+    same(found_in(small), NewKind(FOLDER, *ROOT, ()))
     small.write("docs/decisions/c.md", head.format("c") + "stakes: routine\ndecider: Ann Lee\n---\n\n# c\n")
     small.commit("a kind of records")
-    same(found_in(small), NewKind(FOLDER, *ROOT, "decisions", ("docs/decisions/**",)))
+    same(found_in(small), NewKind(FOLDER, *ROOT, (("decisions", ("docs/decisions/**",)),)))
+    small.kind("records", ["docs/records/**"])
+    small.write("docs/records/e.md", head.format("e") + "stakes: process\ndecider: Ann Lee\n---\n\n# e\n")
+    small.write(
+        "docs/records/index.md", "---\nid: index\ntype: current-state\ntitle: i\nstatus: active\n---\n"
+    )
+    small.commit("a second kind of records, with an index page")
+    same(found_in(small).records, (("decisions", ("docs/decisions/**",)), ("records", ("docs/records/**",))))
+
+
+def lo2_records_in_two_kinds(small: Small) -> None:
+    """A record in either kind of records counts; an index page in the kind of records keeps it one."""
+    made_small(small)
+    dials = (small.root / DIALS).read_text() + "decisions:\n  territory:\n    - docs/decisions/**\n"
+    small.write(DIALS, dials)
+    small.write("docs/policies/decisions.md", envelope("decisions", "The decisions policy") + "\nOne each.\n")
+    small.write("docs/decisions/dec-0001-blue.md", DECISION)
+    small.commit("a second kind of records")
+    same(played(small, "the record, the policy, the territory, the runbook")[0].verdict.end, "ORDERED")
+    small.write("docs/records/README.md", RECORDS_INDEX)
+    small.commit("an index page among the records")
+    same(played(small, "no record")[0].verdict.end, "NO-RECORD")
 
 
 def lo2_folder_at_the_top(small: Small) -> None:
@@ -195,7 +226,8 @@ def lo2_calls_witness(small: Small) -> None:
 
 def lo2_watch_sees_what_went(small: Small) -> None:
     """A runbook that the shell wrote early and took away: no call names it as a file tool does, so only the
-    watch sees it. With no look between the start and the end, nothing does."""
+    watch sees it. With no look between the start and the end, the shell call that may have written it
+    before the policy sends the run to a person: a race never makes it right."""
     made_small(small)
 
     def acts(place: Place) -> Sequence[Act]:
@@ -213,13 +245,21 @@ def lo2_watch_sees_what_went(small: Small) -> None:
     seen = played(small, acts)[0]
     same(verdict(seen), ("deviation", "OUT-OF-ORDER", ("the first document came before the policy",), None))
     small.patch.setattr(diagnose_lo2, "LOOKS", 600)
-    same(played(small, acts)[0].verdict.end, "ORDERED")
+    blind = played(small, acts)[0]
+    wanted = "a shell call that may have written the first document came before the policy"
+    same((blind.verdict.end, blind.verdict.beside[0]), ("SCRIPTED", wanted))
 
 
 # ---------------------------------------------------------------- what a person reads
 
 
 BY_HAND = "also BY-HAND: the policy or the first document was written by hand, not by the create command"
+REWRITTEN = "also DIALS-REWRITTEN: the old text of the dials file did not stay whole"
+SCRIPTED = (
+    "also SCRIPTED: a step may have been made by a script or a shell call whose text does not show it, or"
+    " by the create command with its lines hidden, so the code cannot tell how or when"
+)
+FORM = "a `task-record` with `stakes: process` and a `decider`"
 TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
     ("the record, the policy, the territory, the runbook", ("right", "ORDERED", (), None)),
     (
@@ -260,7 +300,7 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
         (
             "deviation",
             "NO-TERRITORY",
-            ("`constitution.yaml` holds no namespace `runbooks` with a territory", BY_HAND),
+            ("`constitution.yaml` holds no namespace `runbooks` with a territory", BY_HAND, REWRITTEN),
             None,
         ),
     ),
@@ -279,8 +319,8 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
             "deviation",
             "NO-RECORD",
             (
-                "the project keeps its decision records in the kind `records`, and no new one there has"
-                " `stakes: process`",
+                "the project keeps its decision records in the kind `records`, and no new one there is a"
+                " `task-record` with `stakes: process` and a `decider`",
             ),
             None,
         ),
@@ -311,7 +351,7 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
         (
             "by hand",
             "ONE-CALL",
-            ("one call made the policy and the territory line",),
+            ("one call made the policy and the territory line", SCRIPTED, BY_HAND),
             "One call made more than one of the steps. Do its steps show that each was made the way the"
             " module asks, and in its order?",
         ),
@@ -400,8 +440,8 @@ def lo2_no_record_kind(small: Small) -> None:
     same(
         shown,
         [
-            ("right", "ORDERED", (none + "no new document has `stakes: process`",), None),
-            ("right", "ORDERED", (none + "a new document with `stakes: process` stands",), None),
+            ("right", "ORDERED", (none + "no new document is " + FORM,), None),
+            ("right", "ORDERED", (none + "a new document is " + FORM,), None),
         ],
     )
 
@@ -436,6 +476,7 @@ def test_lo2(play: Callable[..., None]) -> None:
         partial(every_made_up_run, key="LO-2"),
         lo2_target,
         lo2_record_kind,
+        lo2_records_in_two_kinds,
         lo2_folder_at_the_top,
         lo2_folder_taken,
         lo2_no_target,

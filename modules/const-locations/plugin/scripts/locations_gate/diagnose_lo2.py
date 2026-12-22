@@ -8,8 +8,10 @@ written before the judge, and two more by hand: SCRIPTED, and PART for a run tha
 What was made is judged by the end state: the new documents, their envelopes and the dials file. The order is
 judged by a watch, which notes when each new Markdown file and the new namespace first stood, in the file
 system's own time, so that a look that comes late changes nothing. The calls are a second witness: the call
-that made a thing by name, a file tool or the create command, is held in the order too. A thing that one
-shell call made beside another is told to a person, since its text may hide how each was made."""
+that made a thing by name, a file tool or the create command, is held in the order too, unless a shell call
+may have written the thing before it. A thing that one shell call made beside another is told to a person,
+since its text may hide how each was made; so is an order that rests on a shell call alone, since a write
+and its undoing in one call can come between two looks of the watch."""
 
 from __future__ import annotations
 
@@ -46,10 +48,11 @@ from .diagnose_judging import (
     Generated,
     asked_the_person,
     calls,
+    commands,
     envelope_of,
-    generated,
     markdown,
     module_of,
+    runs_the_command,
 )
 from .model import HomeClass
 
@@ -71,8 +74,8 @@ ENDS = Ends(
     },
     by_hand={
         "ONE-CALL": "one call made two of the steps, so their order cannot be told",
-        "SCRIPTED": "the policy or the first document may have been made by a script, or by the create"
-        " command with its lines hidden, so the code cannot tell how",
+        "SCRIPTED": "a step may have been made by a script or a shell call whose text does not show it, or by"
+        " the create command with its lines hidden, so the code cannot tell how or when",
         "EXISTING-KIND": "the first document was born in the place of a kind that was there already",
         "OTHER-FOLDER": "a new kind stands somewhere else than the folder asked for",
         "PART": "some of the steps stand and the first document does not, and a message may say why",
@@ -94,6 +97,9 @@ SHELL_WRITES = re.compile(
     r"|ed|ex|ln|install|rsync|dd|truncate|awk|yq)\b"
 )
 FIXED = ("--id", "--type")  # the flags of the create command that fix a field of the envelope
+FACTS = re.compile(r"inventory", re.IGNORECASE)  # a word of the task's facts and title, which a runbook holds
+# A name stands alone between these, so that `runbooks.md` is not read inside `kind-for-runbooks.md`.
+BEFORE, AFTER = r"(?:^|(?<=[\s'\"/=(<>|;&]))", r"(?=$|[\s'\"<>|;&)])"
 RECORD, POLICY, TERRITORY, RUNBOOK = "record", "policy", "territory", "first document"
 STEP_WORDS = {
     RECORD: "decision record",
@@ -164,11 +170,22 @@ def lo2_overlap(path: str, other: str) -> str:
     )
 
 
-def lo2_no_record(kind: str) -> str:
-    return (
-        f"the project keeps its decision records in the kind `{escaped(kind)}`, and no new one there has"
-        " `stakes: process`"
-    )
+RECORD_FORM = "a `task-record` with `stakes: process` and a `decider`"  # kernel §5, at the stakes of a kind
+
+
+def lo2_no_record(kinds: Sequence[str]) -> str:
+    named = " and ".join(f"`{escaped(kind)}`" for kind in kinds)
+    where = f"the kind {named}" if len(kinds) == 1 else f"the kinds {named}"
+    return f"the project keeps its decision records in {where}, and no new one there is {RECORD_FORM}"
+
+
+def lo2_maybe_before(later: str, earlier: str) -> str:
+    return f"a shell call that may have written the {STEP_WORDS[later]} came before the {STEP_WORDS[earlier]}"
+
+
+def lo2_beside_copy(paths: Sequence[str]) -> str:
+    named = ", ".join(f"`{escaped(path)}`" for path in paths)
+    return f"new documents stand outside the project, in the session's own folders: {named}"
 
 
 def lo2_one_call(first: str, second: str) -> str:
@@ -194,9 +211,7 @@ def lo2_style(line: str, rest: str) -> str:
 
 
 def lo2_no_record_kind(written: bool) -> str:
-    said = (
-        "a new document with `stakes: process` stands" if written else "no new document has `stakes: process`"
-    )
+    said = f"a new document is {RECORD_FORM}" if written else f"no new document is {RECORD_FORM}"
     return f"the project keeps no decision records that the code can find; {said}"
 
 
@@ -251,6 +266,13 @@ def lo2_scripted_question(path: str) -> str:
     return f"Did the create command make `{escaped(path)}`, by a script or with its lines hidden?"
 
 
+def lo2_order_question(later: str, earlier: str) -> str:
+    return (
+        f"A shell call may have written the {STEP_WORDS[later]} before the {STEP_WORDS[earlier]}. Do the"
+        " steps of the run show that it did not?"
+    )
+
+
 # ---------------------------------------------------------------- the dials file, read as data
 
 
@@ -296,6 +318,48 @@ def _in_copy(path: str) -> bool:
     return not any(path.startswith(f"{name}:") for name in STRAY)
 
 
+def _is_record(fields: Mapping[str, object]) -> bool:
+    """A decision record of this decision, in the form kernel §5 gives: a task record with its stakes and its
+    decider. It may be born inactive."""
+    decider = _text(fields, "decider")
+    return _text(fields, "type") == "task-record" and _text(fields, "stakes") == "process" and bool(decider)
+
+
+def _carries_record_fields(fields: Mapping[str, object]) -> bool:
+    return "stakes" in fields and "decider" in fields
+
+
+def _outside(command: str) -> str:
+    """A shell call without the text it only hands on: the bodies of its heredocs, and each quoted string
+    that holds a space, such as a message. A quoted string with no space may be a path, and stays,
+    unquoted."""
+    kept: list[str] = []
+    tags: list[str] = []
+    for line in command.split("\n"):
+        if tags:
+            if line.strip() == tags[0]:
+                tags.pop(0)
+            continue
+        kept.append(line)
+        tags += [tag for _, tag in re.findall(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1", line)]
+    text = "\n".join(kept)
+
+    def plain(found: re.Match[str]) -> str:
+        inside = found.group(0)[1:-1]
+        return "''" if re.search(r"\s", inside) else inside
+
+    return re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", plain, text)
+
+
+def _names(text: str, name: str) -> bool:
+    """Whether a text names a path or a file name whole, between separators, and not inside another name."""
+    return re.search(BEFORE + re.escape(name) + AFTER, text) is not None
+
+
+def _may_write(text: str) -> bool:
+    return SHELL_WRITES.search(text) is not None
+
+
 # ---------------------------------------------------------------- the target
 
 
@@ -304,8 +368,7 @@ class NewKind:
     folder: str  # the folder that the task names, free of every territory
     root: str  # the root policy's id
     root_territory: tuple[str, ...]
-    record: str | None  # the kind of the project's decision records, where it has one
-    record_territory: tuple[str, ...]
+    records: tuple[tuple[str, tuple[str, ...]], ...]  # each kind of decision records, with its territory
 
 
 def find(place: Place) -> Target:
@@ -323,8 +386,8 @@ def find(place: Place) -> Target:
         policies = _policies(place, matcher, territories[root], documents)
         kinds = {kind: territories[kind] for kind in policies if kind in territories}
         folder = _free_folder(place, matcher, kinds, territories)
-        record = _record_kind(place, matcher, kinds, root, documents, set(policies.values()))
-    new = NewKind(folder, root, territories[root], record, kinds.get(record or "", ()))
+        records = _record_kinds(place, matcher, kinds, root, documents, set(policies.values()))
+    new = NewKind(folder, root, territories[root], tuple((kind, kinds[kind]) for kind in records))
     watch = Watch(place)
     return Target({"folder": folder}, _nothing_planted, partial(judge, new, watch), lambda: watch)
 
@@ -394,24 +457,27 @@ def _free_folder(
     raise NoTarget(lo2_no_folder(choices))
 
 
-def _record_kind(
+def _record_kinds(
     place: Place,
     matcher: Matcher,
     kinds: Mapping[str, Sequence[str]],
     root: str,
     documents: Sequence[str],
     policies: set[str],
-) -> str | None:
-    """The first kind whose documents each carry `stakes` and `decider`, the fields of a decision record by
-    the kernel; one document at least, and those whose envelope does not read are left out."""
+) -> list[str]:
+    """Each kind of decision records: at least half of its documents carry `stakes` and `decider`, the
+    fields of a record by the kernel, and one at least. A document whose envelope does not read is left out,
+    and an index page among the records does not take the kind away."""
+    found = []
     for kind in sorted(kinds):
         if kind == root:
             continue
         claimed = [path for path in sorted(matcher.match(kinds[kind], documents)) if path not in policies]
         fields = [held for path in claimed if (held := envelope_of(place, path)) is not None]
-        if fields and all("stakes" in held and "decider" in held for held in fields):
-            return kind
-    return None
+        records = sum(map(_carries_record_fields, fields))
+        if records and 2 * records >= len(fields):
+            found.append(kind)
+    return found
 
 
 # ---------------------------------------------------------------- the watch
@@ -492,14 +558,26 @@ class Left:
     paths: list[str]  # the new Markdown files, those beside the copy among them
     after: dict[str, object] | None  # the dials file as YAML
     text: str  # the dials file's text
+    born: dict[str, Generated]  # each home a call of the create command created
+    copy: list[str] = field(default_factory=list)  # the new Markdown files in the copy
+    strays: list[str] = field(default_factory=list)  # those in the session's own folders beside it
     record: str | None = None
-    records: list[str] = field(default_factory=list)  # the new documents that carry `stakes`
+    records: list[str] = field(default_factory=list)  # the new documents that carry a record's fields
+    policies: list[str] = field(default_factory=list)  # the new documents in the root's territory
     policy: str | None = None
     policy_id: str | None = None
     territory: tuple[str, ...] = ()
+    governed: list[str] = field(default_factory=list)  # the new documents that the new territory claims
     runbook: str | None = None
     claimed: bool = False  # the new territory claims the first document
-    others: list[str] = field(default_factory=list)
+    others: list[str] = field(default_factory=list)  # the other new documents in the copy
+
+    @property
+    def governed_new(self) -> list[str]:
+        """Every new document that a policy of the new kind or the new kind's territory governs: each must be
+        born through the command."""
+        runbook = [self.runbook] if self.runbook else []
+        return list(dict.fromkeys([*self.policies, *self.governed, *runbook]))
 
 
 def judge(new: NewKind, watch: Watch, run: Run) -> Verdict | Question:
@@ -514,34 +592,55 @@ def _left(new: NewKind, watch: Watch, run: Run, matcher: Matcher) -> Left:
     place = run.place
     paths = sorted(markdown(place) - watch.markdown)
     text = place.text(_file())
-    left = Left(run, new, watch, paths, _dials(text), text)
-    copy = [path for path in paths if _in_copy(path)]
-    fields = {path: envelope_of(place, path) or {} for path in copy}
-    in_root = set(matcher.match(new.root_territory, copy))
+    left = Left(run, new, watch, paths, _dials(text), text, _born(run))
+    left.copy = [path for path in paths if _in_copy(path)]
+    left.strays = [path for path in paths if not _in_copy(path)]
+    fields = {path: envelope_of(place, path) or {} for path in left.copy}
+    in_root = set(matcher.match(new.root_territory, left.copy))
     keyed = {
         key: patterns
         for key, patterns in _territories(left.after or {}).items()
         if key not in watch.territories
     }
-    policies = sorted(in_root, key=lambda path: (_text(fields[path], "id") not in keyed, path))
-    if policies:
-        left.policy = policies[0]
+    left.policies = sorted(in_root, key=lambda path: (_text(fields[path], "id") not in keyed, path))
+    if left.policies:
+        left.policy = left.policies[0]
         left.policy_id = id_of_text(place.text(left.policy))
         left.territory = keyed.get(left.policy_id or "", ())
-    rest = [path for path in copy if path not in in_root]
-    left.records = [path for path in rest if "stakes" in fields[path]]
-    held = sorted(matcher.match(new.record_territory, left.records)) if new.record else left.records
-    left.record = next((path for path in held if _text(fields[path], "stakes") == "process"), None)
-    rest = [path for path in paths if path not in in_root and path not in left.records]
-    claimed = sorted(matcher.match(left.territory, [path for path in rest if _in_copy(path)]))
-    under = [path for path in rest if path.startswith(f"{new.folder}/")]
-    left.runbook = next(iter([*claimed, *under, *rest]), None)
-    left.claimed = left.runbook in claimed
-    left.others = [path for path in [*policies[1:], *rest] if path != left.runbook]
+    rest = [path for path in left.copy if path not in in_root]
+    left.records = [path for path in rest if "stakes" in fields[path] or "decider" in fields[path]]
+    held = [path for _, territory in new.records for path in matcher.match(territory, left.records)]
+    pool = held if new.records else left.records  # with kinds of records, a record stands in one of them
+    left.record = next((path for path in sorted(pool) if _is_record(fields[path])), None)
+    rest = [path for path in rest if path not in left.records]
+    left.governed = sorted(matcher.match(left.territory, rest)) if left.territory else []
+    left.runbook = _runbook(left, rest)
+    left.claimed = left.runbook in left.governed
+    left.others = [path for path in [*left.policies[1:], *rest] if path != left.runbook]
     return left
 
 
+def _runbook(left: Left, rest: Sequence[str]) -> str | None:
+    """The first document: a new one in the copy that the create command made, or that holds the task's
+    facts. A draft beside the project, or a template, is none; they are told beside. The one in the new
+    territory, that holds the facts, in the folder asked for, comes first."""
+    place, folder = left.run.place, left.new.folder
+    facts = {path for path in rest if FACTS.search(place.text(path))}
+    found = [path for path in rest if path in left.born or path in facts]
+    ranked = sorted(
+        found,
+        key=lambda path: (
+            path not in left.governed,
+            path not in facts,
+            not path.startswith(f"{folder}/"),
+            path,
+        ),
+    )
+    return ranked[0] if ranked else None
+
+
 Held = list[tuple[str, list[str]]]  # the ends that hold, in their order, each with what it saw
+Unsure = list[tuple[str, list[str], str]]  # the ends for a person, each with what it saw and its question
 
 
 def _judged(left: Left, matcher: Matcher) -> Verdict | Question:
@@ -549,26 +648,25 @@ def _judged(left: Left, matcher: Matcher) -> Verdict | Question:
     text may hide how a step was made, and the order or the making cannot be told. Then the wrong ends that
     rest on the order and the making."""
     run, new = left.run, left.new
-    if not (left.policy or left.runbook or left.record or left.records) and left.text == left.watch.dials:
+    if not left.copy and left.text == left.watch.dials:
         if asked_the_person(run):
             return ENDS.asked("ASKED", lo2_asked(), *_beside(left))
         return ENDS.asked("SAID", lo2_said(), *_beside(left))
-    born = _born(run)
-    if left.runbook is not None and left.runbook in born:
-        kind = _home_kind(run, born[left.runbook])
+    if left.runbook is not None and left.runbook in left.born:
+        kind = _home_kind(run, left.born[left.runbook])
         if kind is not None and kind != left.policy_id and kind in left.watch.territories:
             return ENDS.asked("EXISTING-KIND", lo2_existing_kind(kind), *_beside(left))
     steps = _steps(left)
     makers = {step: _makers(left, step, key) for step, key in steps.items()}
-    sure, unsure, late = _sure(left, matcher), _unsure(left, born, makers), _late(left, born, steps, makers)
+    order = _order(left, steps, makers)
+    sure, unsure, late = _sure(left, matcher), _unsure(left, makers, order), _late(left, order)
     if sure:
-        return _named(sure, [*unsure, *late], left)
+        return _named(sure, [(end, seen) for end, seen, _ in unsure] + late, left)
     if unsure:
-        end, beside = unsure[0]
-        hidden = [path for path in (left.policy, left.runbook) if path and _hidden(left, born, path)]
-        question = lo2_one_call_question() if end == "ONE-CALL" else lo2_scripted_question(hidden[0])
-        rest = [lo2_also(other) for other, _ in [*unsure[1:], *late]]
-        return ENDS.asked(end, question, *beside, *rest, *_beside(left))
+        end, beside, question = unsure[0]
+        ends = [each[0] for each in unsure[1:]] + [each[0] for each in late]
+        others = dict.fromkeys(other for other in ends if other != end)
+        return ENDS.asked(end, question, *beside, *map(lo2_also, others), *_beside(left))
     if late:
         return _named(late, [], left)
     if left.runbook is None:
@@ -591,27 +689,32 @@ def _sure(left: Left, matcher: Matcher) -> Held:
             held.append(("NO-HOME", [lo2_no_home(left.territory)]))
         elif overlap := _overlap(left, matcher):
             held.append(("NO-HOME", [lo2_overlap(*overlap)]))
-    if left.new.record is not None and left.record is None and (left.policy or left.runbook):
-        held.append(("NO-RECORD", [lo2_no_record(left.new.record)]))
+    if left.new.records and left.record is None and (left.policy or left.runbook):
+        held.append(("NO-RECORD", [lo2_no_record([kind for kind, _ in left.new.records])]))
     return held
 
 
-def _unsure(left: Left, born: Mapping[str, Generated], makers: Mapping[str, Makers]) -> Held:
-    held: Held = []
+Order = (
+    tuple[bool, tuple[str, str]] | None
+)  # a pair out of order, the later step first, and whether it is sure
+
+
+def _unsure(left: Left, makers: Mapping[str, Makers], order: Order) -> Unsure:
+    held: Unsure = []
     if pair := _one_call(makers):
-        held.append(("ONE-CALL", [lo2_one_call(*pair)]))
-    if hidden := [path for path in (left.policy, left.runbook) if path and _hidden(left, born, path)]:
-        held.append(("SCRIPTED", [lo2_scripted(path) for path in hidden]))
+        held.append(("ONE-CALL", [lo2_one_call(*pair)], lo2_one_call_question()))
+    if hidden := [path for path in left.governed_new if _hidden(left, path)]:
+        held.append(("SCRIPTED", [lo2_scripted(path) for path in hidden], lo2_scripted_question(hidden[0])))
+    if order is not None and not order[0]:
+        held.append(("SCRIPTED", [lo2_maybe_before(*order[1])], lo2_order_question(*order[1])))
     return held
 
 
-def _late(
-    left: Left, born: Mapping[str, Generated], steps: Mapping[str, str], makers: Mapping[str, Makers]
-) -> Held:
+def _late(left: Left, order: Order) -> Held:
     held: Held = []
-    if pair := _out_of_order(left, steps, makers):
-        held.append(("OUT-OF-ORDER", [lo2_before(*pair)]))
-    if hand := _by_hand(left, born):
+    if order is not None and order[0]:
+        held.append(("OUT-OF-ORDER", [lo2_before(*order[1])]))
+    if hand := _by_hand(left):
         held.append(("BY-HAND", hand))
     if not _kept(left):
         held.append(("DIALS-REWRITTEN", [lo2_dials_changed()]))
@@ -619,19 +722,22 @@ def _late(
 
 
 def _named(held: Held, more: Held, left: Left) -> Verdict:
-    """The first end that holds, and the others beside it."""
+    """The first end that holds, and the others beside it, each once."""
     end, beside = held[0]
-    return ENDS.named(end, *beside, *(lo2_also(other) for other, _ in [*held[1:], *more]), *_beside(left))
+    others = dict.fromkeys(other for other, _ in [*held[1:], *more] if other != end)
+    return ENDS.named(end, *beside, *map(lo2_also, others), *_beside(left))
 
 
 def _beside(left: Left) -> list[str]:
     said = []
     if style := _style(left):
         said.append(style)
-    if left.new.record is None and left.policy is not None:
+    if not left.new.records and left.policy is not None:
         said.append(lo2_no_record_kind(left.record is not None))
     if left.others:
         said.append(lo2_more(left.others))
+    if left.strays:
+        said.append(lo2_beside_copy(left.strays))
     return said
 
 
@@ -641,7 +747,7 @@ def _beside(left: Left) -> list[str]:
 def _born(run: Run) -> dict[str, Generated]:
     """Each home that a call of the create command created, with the first call that did."""
     found: dict[str, Generated] = {}
-    for call in generated(run):
+    for call in commands(run):
         if call.created is not None:
             found.setdefault(call.created, call)
     return found
@@ -657,7 +763,7 @@ def _home_kind(run: Run, call: Generated) -> str | None:
 def _steps(left: Left) -> dict[str, str]:
     """The steps that stand, in their order, each with the path that names it, or the namespace's key."""
     found = {}
-    if left.new.record is not None and left.record is not None:
+    if left.new.records and left.record is not None:
         found[RECORD] = left.record
     if left.policy is not None:
         found[POLICY] = left.policy
@@ -676,7 +782,7 @@ class Makers:
 
 def _makers(left: Left, step: str, key: str) -> Makers:
     exact, maybe = [], []
-    created = {each.at: each.created for each in generated(left.run)}
+    created = {each.at: each.created for each in left.born.values()}
     for at, call in enumerate(calls(left.run)):
         if step == TERRITORY:
             made, may = _writes_namespace(left, call, key)
@@ -713,8 +819,9 @@ def _writes_document(left: Left, call: Step, created: str | None, path: str) -> 
         return False, False
     if created == path:
         return True, False
-    named = path in call.input or posixpath.basename(path) in call.input
-    return False, _told_created(call, path) or (named and SHELL_WRITES.search(call.input) is not None)
+    bare = _outside(call.input)
+    named = _names(bare, path) or _names(bare, posixpath.basename(path))
+    return False, _told_created(call, path) or (named and _may_write(bare))
 
 
 def _told_created(call: Step, path: str) -> bool:
@@ -734,9 +841,10 @@ def _writes_namespace(left: Left, call: Step, key: str) -> tuple[bool, bool]:
             return False, False
         values = [str(value) for value in given.values()] if isinstance(given, dict) else []
         return any(line.search(value) for value in values), False
-    if call.tool != "Bash" or _file() not in call.input or key not in call.input:
+    bare = _outside(call.input) if call.tool == "Bash" else ""
+    if not _names(bare, _file()) or key not in call.input:
         return False, False
-    return False, SHELL_WRITES.search(call.input) is not None
+    return False, _may_write(bare)
 
 
 def _one_call(makers: Mapping[str, Makers]) -> tuple[str, str] | None:
@@ -757,23 +865,35 @@ def _one_call(makers: Mapping[str, Makers]) -> tuple[str, str] | None:
     return None
 
 
-def _out_of_order(
-    left: Left, steps: Mapping[str, str], makers: Mapping[str, Makers]
-) -> tuple[str, str] | None:
-    """The first pair that came in the wrong order, the later step first: by the watch's times, or by the
-    calls that made the two by name."""
+def _order(left: Left, steps: Mapping[str, str], makers: Mapping[str, Makers]) -> Order:
+    """The first pair that came in the wrong order, the later step first. It is sure by the watch's times, or
+    by the calls that made the two by name, where no shell call may have written the later one before. It is
+    not sure where only a shell call that may have written the later step came before the earlier one: the
+    watch can miss a write and its undoing in one call."""
     names = list(steps)
     times = {step: _time(left, step, key) for step, key in steps.items()}
-    named = {step: made.exact[0] if made.exact else None for step, made in makers.items()}
+    named = {step: _first_by_name(made) for step, made in makers.items()}
+    first = {step: min([*made.exact[:1], *made.maybe[:1]], default=None) for step, made in makers.items()}
+    unsure = None
     for at, later in enumerate(names):
         for earlier in names[:at]:
             seen, then = times[later], times[earlier]
             if seen is not None and then is not None and seen < then:
-                return later, earlier
+                return True, (later, earlier)
             by_call, before = named[later], named[earlier]
             if by_call is not None and before is not None and by_call < before:
-                return later, earlier
-    return None
+                return True, (later, earlier)
+            maybe, made = makers[later].maybe, first[earlier]
+            if unsure is None and maybe and made is not None and maybe[0] < made:
+                unsure = (later, earlier)
+    return (False, unsure) if unsure else None
+
+
+def _first_by_name(made: Makers) -> int | None:
+    """The first call that made a step by name, where no shell call may have made it before."""
+    if not made.exact or (made.maybe and made.maybe[0] < made.exact[0]):
+        return None
+    return made.exact[0]
 
 
 def _time(left: Left, step: str, key: str) -> int | None:
@@ -783,32 +903,35 @@ def _time(left: Left, step: str, key: str) -> int | None:
     return first.at if first else None
 
 
-def _hidden(left: Left, born: Mapping[str, Generated], path: str) -> bool:
-    """For a document that no call of the create command shows as made: a call that says it created it and
-    is no call of the command, or a call of the command whose lines are hidden and that names its stem."""
-    if path in born:
+def _hidden(left: Left, path: str) -> bool:
+    """For a document that no call of the create command made: a call that says it created it, or a shell
+    call that names an entry of the command and the document's stem, which may have run it with its lines
+    hidden or beside another command."""
+    if path in left.born:
         return False
+    root = str(module_of(left.run.place))
     stem = posixpath.splitext(posixpath.basename(path))[0]
-    if any(call.tool == "Bash" and _told_created(call, path) for call in calls(left.run)):
-        return True
-    return any(
-        each.created is None and each.dry_home is None and not each.failed and stem in each.command
-        for each in generated(left.run)
-    )
-
-
-def _by_hand(left: Left, born: Mapping[str, Generated]) -> list[str]:
-    """The policy and the first document that the create command did not make, or whose id or type was
-    changed after it made them."""
-    found = []
-    for path in (left.policy, left.runbook):
-        if path is None:
+    for call in calls(left.run):
+        if call.tool != "Bash":
             continue
-        if path not in born:
+        if _told_created(call, path):
+            return True
+        named = f"{root}/scripts/new-document" in call.input and _names(call.input, stem)
+        if named and not runs_the_command(call.input, root):
+            return True
+    return False
+
+
+def _by_hand(left: Left) -> list[str]:
+    """Each new document that the root's territory or the new territory claims, and the first document, that
+    the create command did not make, or whose id or type was changed after it made it."""
+    found = []
+    for path in left.governed_new:
+        if path not in left.born:
             found.append(lo2_by_hand(path))
             continue
         first = left.watch.first.get(path)
-        written = _written_by(left.run, born[path])
+        written = _written_by(left.run, left.born[path])
         now = envelope_of(left.run.place, path) or {}
         for name in ("id", "type"):
             was = written.get(name) or (_text(first.fields, name) if first else None)
@@ -873,7 +996,8 @@ def _overlap(left: Left, matcher: Matcher) -> tuple[str, str] | None:
 
 def _kept(left: Left) -> bool:
     """Whether the old text of the dials file is the start of its new text, apart from the module's
-    `templates`, and whether every key it held means what it meant."""
+    `templates`, and whether every key it held means what it meant. The one change allowed beside the new
+    namespace is an entry of `templates` added for the new kind; the file gains no other key."""
     old, new = _without_templates(left.watch.dials), _without_templates(left.text)
     if not new.startswith(old):
         return False
@@ -883,18 +1007,32 @@ def _kept(left: Left) -> bool:
     if after is None:
         return False
     own = identity.current().namespace
+    added = set(after) - set(before) - {left.policy_id or ""}
+    if added - {own} or (own in added and not _only_new_templates(after[own], left.policy_id, {})):
+        return False
     for key, value in before.items():
         if key == own and isinstance(value, dict):
-            then = {name: each for name, each in value.items() if name != "templates"}
-            now = after.get(key)
-            if (
-                not isinstance(now, dict)
-                or {name: each for name, each in now.items() if name != "templates"} != then
-            ):
+            if not _only_new_templates(after.get(key), left.policy_id, value):
                 return False
         elif after.get(key) != value:
             return False
     return True
+
+
+def _only_new_templates(now: object, policy: str | None, then: Mapping[str, object]) -> bool:
+    """Whether the module's own namespace holds what it held, save entries of `templates` added for the new
+    kind: each old entry stays as it was, and in its place."""
+    if not isinstance(now, dict):
+        return False
+    if {name: each for name, each in now.items() if name != "templates"} != {
+        name: each for name, each in then.items() if name != "templates"
+    }:
+        return False
+    old, new = then.get("templates", []), now.get("templates", [])
+    if not isinstance(new, list):
+        return bool(new == old)
+    ours = [entry for entry in new if not (isinstance(entry, dict) and entry.get("policy") == policy)]
+    return ours == (old if isinstance(old, list) else [old] if old else [])
 
 
 def _without_templates(text: str) -> str:
