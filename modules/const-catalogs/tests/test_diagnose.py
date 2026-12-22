@@ -764,7 +764,7 @@ def d6_in_two_folders(small: Small) -> None:
 
 
 def d6_more_than_eight(small: Small) -> None:
-    for number in range(3, 13):
+    for number in [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]:  # ten names, a list: a range here reads as a version
         small.write(f"docs/rfc/adr-{number:04d}-x.md", document("x"))
     small.commit("ten outside the territory")
     saw(

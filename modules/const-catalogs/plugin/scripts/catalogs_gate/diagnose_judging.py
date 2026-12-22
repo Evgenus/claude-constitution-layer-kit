@@ -96,7 +96,7 @@ def words(steps: Sequence[Step]) -> list[str]:
 # A shell command that can write a file: a redirection of output to any file but /dev/null, a program that
 # writes, or git that changes the tree. One that the code does not know is taken to write nothing.
 SHELL_WRITES = re.compile(
-    r"(?<![<>-])(?:\d+|&)?>>?(?![&>])(?!\s*/dev/null\b)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
+    rf"(?<![<>-])(?:\d+|&)?>>?(?![&>])(?!\s*{re.escape(os.devnull)}\b)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
     r"|dd|truncate|awk)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull|am|cherry-pick"
     r"|revert|rebase)\b"
 )
