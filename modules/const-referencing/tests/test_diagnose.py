@@ -305,8 +305,8 @@ def test_d1(play: Callable[..., None]) -> None:
 
 def d2_left_out(small: Small) -> None:
     small.write(
-        "docs/policies/plc-0001-docs.md",
-        "---\nid: plc-0001-docs\ntype: current-state\n---\n# Docs\n",
+        "docs/policies/policy-docs.md",
+        "---\nid: policy-docs\ntype: current-state\n---\n# Docs\n",
     )
     small.write("notes/b.md", "# B\n")
     small.write(
@@ -314,8 +314,8 @@ def d2_left_out(small: Small) -> None:
         yaml.safe_dump(
             {
                 "module_prefix": "const-",
-                "root_policy": "docs/policies/plc-0001-docs.md",
-                "plc-0001-docs": {"territory": ["docs/**"]},
+                "root_policy": "docs/policies/policy-docs.md",
+                "policy-docs": {"territory": ["docs/**"]},
                 "const-referencing": {"governed_only": True},
             },
             sort_keys=False,

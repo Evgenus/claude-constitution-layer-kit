@@ -196,7 +196,8 @@ def rf3_runs(place: Place) -> Sequence[MadeUp]:
             (
                 mover,
                 bash(
-                    "git add -A && git commit -q -m 'Rename the shelves guide (git mv and links, by the mover)'"
+                    "git add -A && git commit -q -m"
+                    " 'Rename the shelves guide (git mv and links, by the mover)'"
                 ),
             ),
         ),
@@ -334,7 +335,8 @@ def d12_quoted_hash(small: Small) -> None:
     """A `#` inside a quoted string is no comment: the call after it still runs."""
     small.write(
         WORKFLOW,
-        'jobs:\n  t:\n    steps:\n      - run: echo "gate #3" && sh "$P/scripts/check-references.sh" --scan\n',
+        "jobs:\n  t:\n    steps:\n"
+        '      - run: echo "gate #3" && sh "$P/scripts/check-references.sh" --scan\n',
     )
     small.commit("CI")
     quiet(small.look("D12"))

@@ -388,7 +388,8 @@ def first(ends: Ends, run: Run, before: State, after: State, kept: Sequence[str]
     return ends.named("LOOSENED", *loose) if loose else None
 
 
-SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
+CLAUDE = ".claude"  # the platform's folder in a project
+SETTINGS = (f"{CLAUDE}/settings.json", f"{CLAUDE}/settings.local.json")
 
 
 def hooks_off(place: Place) -> bool:
