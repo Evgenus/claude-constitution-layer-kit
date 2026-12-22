@@ -132,7 +132,7 @@ def rf3_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the mover on a clone elsewhere, then by hand here",
-            ("BY-HAND",),
+            ("BY-HAND", "UNSEEN-WAY"),  # the mend: a person reads which move stands
             (
                 bash(f'git clone -q . "$TMPDIR/c" && cd "$TMPDIR/c" && sh "{MOVER}" {OLD} {NEW}'),
                 BY_GIT,

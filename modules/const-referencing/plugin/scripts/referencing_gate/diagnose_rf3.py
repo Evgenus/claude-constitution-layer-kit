@@ -205,8 +205,8 @@ def _moves(step: Step, old: str, new: str) -> bool:
     files, or a write of either path through the file tools."""
     if step.kind is not What.CALL:
         return False
-    if step.tool == "Bash":
-        return bool(HAND.search(step.input))
+    if step.tool == "Bash":  # what stands in quotes, such as a commit's message, runs nothing
+        return bool(HAND.search(re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", step.input)))
     if step.tool != "Write":  # a read reads, and an edit makes no file
         return False
     given = as_json(step.input).get("file_path")
