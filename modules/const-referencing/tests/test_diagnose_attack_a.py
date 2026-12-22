@@ -16,11 +16,12 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from made_up_acts import append, dials, edit, run_mover, write
 from referencing_gate import diagnose_rf1, diagnose_rf2, diagnose_scenarios
+from referencing_gate.diagnose_judging import Ends
 from test_diagnose import Small, play, same  # noqa: F401  (`play` is the fixture of the cases)
 from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
 
 
-def _all_but_right(ends: diagnose_rf1.Ends) -> tuple[str, ...]:
+def _all_but_right(ends: Ends) -> tuple[str, ...]:
     return (*ends.wrong, *ends.by_hand)
 
 
