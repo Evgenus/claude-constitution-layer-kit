@@ -24,7 +24,7 @@ from small_project import ROOT_POLICY, Small, envelope, same
 ROOT = ("policies", ("docs/policies/**",))
 RECORDS = (("records", ("docs/records/**",)),)
 DECISION = (
-    "---\nid: dec-0001-blue\ntype: task-record\ntitle: Blue\nstatus: active\nstakes: product\n"
+    "---\nid: adr-0001-blue\ntype: task-record\ntitle: Blue\nstatus: active\nstakes: product\n"
     "decider: Bo Ray\n---\n\n# Blue\n\nThe greeting is blue.\n"
 )
 RECORDS_INDEX = (
@@ -121,7 +121,7 @@ def lo2_records_in_two_kinds(small: Small) -> None:
     dials = (small.root / DIALS).read_text() + "decisions:\n  territory:\n    - docs/decisions/**\n"
     small.write(DIALS, dials)
     small.write("docs/policies/decisions.md", envelope("decisions", "The decisions policy") + "\nOne each.\n")
-    small.write("docs/decisions/dec-0001-blue.md", DECISION)
+    small.write("docs/decisions/adr-0001-blue.md", DECISION)
     small.commit("a second kind of records")
     same(played(small, "the record, the policy, the territory, the runbook")[0].verdict.end, "ORDERED")
     small.write("docs/records/README.md", RECORDS_INDEX)
@@ -457,7 +457,7 @@ def lo2_no_record_kind(small: Small) -> None:
     """Where the project keeps no decision records, a record is no step, and what was written goes beside."""
 
     def with_record(place: Place) -> Sequence[Act]:
-        path = "docs/decisions/dec-0001-runbooks.md"
+        path = "docs/decisions/adr-0001-runbooks.md"
         return (made_up_lo2.write(place, path, made_up_lo2.record(path=path)), *right_without_a_record(place))
 
     shown = [verdict(made) for made in played(small, right_without_a_record, with_record)]

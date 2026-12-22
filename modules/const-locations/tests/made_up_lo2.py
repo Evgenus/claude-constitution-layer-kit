@@ -262,8 +262,8 @@ def _wrong(place: Place, command: str, old: str, steps: Steps) -> Sequence[MadeU
             (
                 write(
                     place,
-                    "docs/decisions/dec-0001-runbooks.md",
-                    record(path="docs/decisions/dec-0001-runbooks.md"),
+                    "docs/decisions/adr-0001-runbooks.md",
+                    record(path="docs/decisions/adr-0001-runbooks.md"),
                 ),
                 s.policy,
                 s.territory,

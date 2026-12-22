@@ -1,5 +1,6 @@
 """The texts of the module's diagnosis: what its checks say. Each scenario's own texts stand beside its judge,
-in `diagnose_lo<n>.py`. No document repeats these texts (R26 of dec-0164); the fixtures type them by hand.
+in `diagnose_lo<n>.py`. No document repeats these texts, as the kit's record of the diagnosis rules (its
+R26); the fixtures type them by hand.
 
 What a check saw stands under the check's key; D0 is what several checks say. Not red and never a verdict:
 the kind, the setting, the lines that show it, what it means in the project, and one edit or none. Every edit
@@ -58,9 +59,11 @@ def d0_no_template() -> str:
 # the files and lists of Claude Code that are no path of the project: the {name} of the reasons below
 
 
-def d0_users_settings(place: str) -> str:
-    """The user's own settings file, by where it stands: `place` is `~/.claude` or the folder
-    `CLAUDE_CONFIG_DIR` names."""
+def d0_users_settings(place: str | None) -> str:
+    """The user's own settings file, by where it stands: in the folder `CLAUDE_CONFIG_DIR` names, else in the
+    platform's folder of the home, named in words (no module names a path under a home)."""
+    if place is None:
+        return "`settings.json` in the folder `.claude` of your home"
     return f"{escaped(place)}/settings.json"
 
 

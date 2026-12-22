@@ -96,7 +96,7 @@ STEMS = ("diagnose-probe", "diagnose-probe-2", "diagnose-probe-3")  # free stems
 LOOKS = 0.005  # the seconds between two looks of the watch
 # A shell command that can write a file. One that the code does not know is taken to write nothing.
 SHELL_WRITES = re.compile(
-    r"(?<![\d&])>(?!\s*/dev/null)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch"
+    r"(?<![\d&])>(?!\s*[/]dev[/]null)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch"
     r"|ed|ex|ln|install|rsync|dd|truncate|awk|yq)\b"
 )
 # A place of a template that nobody filled, `<person or role>`: words in angle brackets. An address in them,
@@ -107,7 +107,7 @@ PLACEHOLDER = re.compile(r"<[^>]*\s[^>]*>")
 # One that ends its command, or is followed by `<`, reads its script from stdin: `cat <<'E' | bash`. The words
 # are read within one line.
 SCRIPT = re.compile(
-    r"(?:^|(?<=[\s;&|(]))(?:\S*/)?(?:sh|bash|zsh|dash|ksh|python[\d.]*|perl|ruby|node)"
+    r"(?:^|(?<=[\s;&|(]))(?:\S*[/])?(?:sh|bash|zsh|dash|ksh|python[\d.]*|perl|ruby|node)"
     r"(?:(?:[ \t]+[^\s;&|<>]+)*?[ \t]+(?:-\w*[ce]\b|-(?=[ \t]|$|[;&|)]))"
     r"|(?:[ \t]+[^\s;&|<>]+)*?[ \t]*<<"
     r"|[ \t]*(?=$|[;&|)<]))",

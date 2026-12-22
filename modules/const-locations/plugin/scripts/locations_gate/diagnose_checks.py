@@ -30,6 +30,7 @@ from constitution_layer_kit.model import Broken, EnvelopeState, MetaType, Status
 from . import diagnose_accepted, filling, granting, homes, messages
 from . import diagnose_messages as said
 from .diagnose_platform import (
+    LOCAL,
     Settings,
     enabled,
     fits,
@@ -188,7 +189,7 @@ def _uncommitted(project: Project) -> set[str]:
         listed = project.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
     except CouldNotRun:
         return set()
-    taken_whole = {project.gate.dials_file, ".claude/settings.local.json"}
+    taken_whole = {project.gate.dials_file, LOCAL}
     return {entry[3:] for entry in listed.split("\0") if len(entry) > 3} - taken_whole
 
 

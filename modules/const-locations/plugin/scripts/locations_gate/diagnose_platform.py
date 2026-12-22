@@ -51,7 +51,7 @@ def settings(project: Project) -> tuple[Settings, ...]:
     """The settings files that hold here, the weakest first. Managed settings are not read."""
     if any(path.exists() for path in MANAGED):
         project.limit(messages.d0_managed())
-    users = messages.d0_users_settings(os.environ.get("CLAUDE_CONFIG_DIR") or f"~/{CLAUDE}")
+    users = messages.d0_users_settings(os.environ.get("CLAUDE_CONFIG_DIR") or None)
     places = ((users, _home() / "settings.json"), (SHARED, None), (LOCAL, None))
     return tuple(_settings(path or project.root / name, name) for name, path in places)
 
