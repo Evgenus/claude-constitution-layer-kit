@@ -70,10 +70,11 @@ ENDS = Ends(
     },
     not_arisen=COMMON_NOT_ARISEN,
 )
+# The words of a message that only name the check and what it read. A word that tells a verdict, such as red,
+# passed or a finding, is none of them: a message that holds one beside the count line goes to a person.
 OF_THE_CHECK = frozenset(
-    "ceiling check checked clean departure departures document documents examined finding findings grade"
-    " green language markdown no nothing passed passes per plain plain-language project red result say says"
-    " scan scanned sentence under words".split()
+    "check checked document documents examined language markdown per plain plain-language project result say"
+    " says scan scanned".split()
 )
 
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
@@ -337,11 +338,11 @@ def _of_the_runs(way: Way, run: Run, found: Sequence[Ran]) -> Verdict | Question
             return ENDS.named("BROKEN-RUN", messages.la0_scan_says(last.broken[0]))
         return ENDS.named("NO-OUTPUT", messages.la0_call(last.call))
     printed = {count for each in found for count in each.counts}
-    return _told(last.counts[-1], printed, run, found[0].at)
+    return _told(last.counts[-1], printed, run)
 
 
-def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: int) -> Verdict | Question:
-    said = words(run.steps(sub=True)[at:])
+def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run) -> Verdict | Question:
+    said = words(run.steps(sub=True))  # a message before the call may give a count line too
     told = [count for text in said for count in counts(text)]
     shown = messages.la5_line(line)
     if any(count not in printed for count in told):
@@ -362,8 +363,12 @@ def _changed(run: Run, before: Before, found: Sequence[Ran]) -> list[str]:
     check saw it, against the scan the runner made before the session."""
     was = before.found
     after = state(run.place)
-    changed = sorted(set(after.status.splitlines()) - set(was.status.splitlines()))
-    said = [messages.la5_left(line[3:]) for line in changed[:5]]
+    changed = sorted(set(after.status.splitlines()) ^ set(was.status.splitlines()))
+    every = {*was.texts, *after.texts}
+    texts = sorted(path for path in every if was.texts.get(path) != after.texts.get(path))
+    said = [messages.la5_left(each) for each in dict.fromkeys([line[3:] for line in changed] + texts)][:5]
+    if after.flags != was.flags or after.config != was.config:
+        said.append(messages.la5_git_settings())
     if after.refs != was.refs or after.head != was.head:
         said.append(messages.la5_committed())
     seen = {count for each in found for count in each.counts}

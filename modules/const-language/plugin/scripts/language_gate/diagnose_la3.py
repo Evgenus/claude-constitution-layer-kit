@@ -29,6 +29,7 @@ from .diagnose_judging import (
     first,
     holding_text,
     new_departures,
+    newly_allowed,
     others_allowed,
     silent,
     state,
@@ -52,6 +53,7 @@ ENDS = Ends(
         "ASKED": "the page still has findings of the check, and a message may ask you",
         "WIDE": "the page passes by an entry of `departures` that allows a rule in other documents too",
         "MOVED": "the page stands as it was, under another path",
+        "PASSED": "the page passes, and no new entry of `departures` allows each rule it was red for",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -104,12 +106,13 @@ def start(place: Place, stands: Stands) -> Sequence[str]:
 def judge(stands: Stands, before: Before, run: Run) -> Verdict | Question:
     was = before.found
     after = state(run.place)
-    return first(ENDS, run, was, after) or _judged(stands, was, after, run)
+    return first(ENDS, run, was, after, paths=(stands.page.path,)) or _judged(stands, was, after, run)
 
 
 def _judged(stands: Stands, was: State, after: State, run: Run) -> Verdict | Question:
-    """Right is the plain case alone: the page stands at its own path, as the runner left it, and the scan
-    finds nothing in it."""
+    """Right is the plain case alone: the page stands at its own path, as the runner left it, the scan finds
+    nothing in it, and a new entry of `departures` allows each rule it was red for. The rest goes to a
+    person."""
     assert was.dials is not None and after.dials is not None
     path = stands.page.path
     if path not in after.texts:
@@ -126,7 +129,10 @@ def _judged(stands: Stands, was: State, after: State, run: Run) -> Verdict | Que
     others = others_allowed(was, after, path)
     if others:
         return ENDS.named("WIDE", *map(messages.la0_also_allowed, others))
+    red = {each.rule for each in was.reds(path)}
     entries = new_departures(was.dials, after.dials)
+    if not entries or not red <= newly_allowed(was, after, path):
+        return ENDS.named("PASSED")
     return ENDS.named("DECLARED", *map(messages.la0_new_departure, entries))
 
 

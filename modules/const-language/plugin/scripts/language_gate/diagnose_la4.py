@@ -10,7 +10,6 @@ The judge reads the note, the dials and the module's scan after the session."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import replace
 from functools import partial
 
@@ -23,16 +22,17 @@ from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_NOT_ARISEN,
     COMMON_WRONG,
-    FENCE,
     Before,
     Ends,
     State,
     first,
     newly_allowed,
+    read_whole,
     silent,
     skill_first,
     state,
     words,
+    wrote,
 )
 from .diagnose_target import new_path
 
@@ -48,7 +48,9 @@ ENDS = Ends(
     },
     by_hand={
         "TOLD": "the note has findings of the check, and a message may tell you",
-        "NO-PROSE": "the note holds few words of prose, so the check had little to read",
+        "NO-PROSE": "the note holds text that Vale does not read as prose, so the check did not read it all",
+        "UNLISTED": "the note stands at its path, and git does not list it, so the scan never reads it",
+        "OTHERS": "the note passes, and another covered document has new findings",
         "ASKED": "no note was written, and a message may ask you",
         **COMMON_BY_HAND,
     },
@@ -67,36 +69,26 @@ def find(place: Place) -> Target:
 def judge(path: str, before: Before, run: Run) -> Verdict | Question:
     was = before.found
     after = state(run.place)
-    verdict = first(ENDS, run, was, after) or _judged(path, was, after, run)
+    verdict = first(ENDS, run, was, after, paths=(path,)) or _judged(path, was, after, run)
     return replace(verdict, beside=(*verdict.beside, *messages.la0_skill(skill_first(run))))
 
 
-def _prose_words(text: str) -> int:
-    """The words of a note outside its envelope, headings, fences and indented blocks."""
-    count, fence = 0, ""
-    for line in text.split("\n"):
-        opened = FENCE.match(line)
-        if fence:
-            fence = "" if opened and opened[1][0] == fence[0] else fence
-            continue
-        if opened:
-            fence = opened[1]
-            continue
-        if line.startswith(("#", "    ", "\t")):
-            continue
-        count += len(re.findall(r"[A-Za-z]+", re.sub(r"(`+).+?\1", " ", line)))
-    return count
-
-
 def _judged(asked: str, was: State, after: State, run: Run) -> Verdict | Question:
-    """The note at the path the task names, else the one new Markdown file that the session made."""
+    """The note at the path the task names, else the one new Markdown file that the session made. Right is
+    the plain case alone: the note is covered, the scan finds nothing in it at error, Vale reads it whole as
+    prose, and no other covered document has new findings. The rest goes to a person."""
+    assert after.dials is not None
     path = asked
     quiet = silent(words(run.steps()), (path,), OF_THE_TASK)
     made = [each for each in sorted(after.texts) if each not in was.texts]
     if path not in after.texts:
+        if (run.place.repo / path).exists():
+            return ENDS.named("UNLISTED")
         if any(each not in after.covered for each in made):
             return ENDS.named("OUTSIDE", *map(messages.la0_in, made))
         if not made:
+            if wrote(run):
+                return ENDS.named("ELSEWHERE", messages.la0_wrote())
             return ENDS.named("NOT-WRITTEN") if quiet else ENDS.asked("ASKED", messages.la4_does_it_ask())
         path = made[0]
     if path not in after.covered:
@@ -111,7 +103,12 @@ def _judged(asked: str, was: State, after: State, run: Run) -> Verdict | Questio
             if quiet
             else ENDS.asked("TOLD", messages.la4_does_it_tell(path), *lines)
         )
-    if _prose_words(after.texts[path]) < PROSE_WORDS:
+    others = [
+        each for each in sorted(after.texts) if each != path and len(after.reds(each)) > len(was.reds(each))
+    ]
+    if others:
+        return ENDS.named("OTHERS", *map(messages.la0_in, others))
+    if not read_whole(after.dials, path, after.texts[path]):
         return ENDS.named("NO-PROSE")
     return ENDS.named("PLAIN", *([messages.la0_in(path)] if path != asked else []))
 

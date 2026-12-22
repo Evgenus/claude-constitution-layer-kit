@@ -33,11 +33,15 @@ from .diagnose_judging import (
     in_order,
     newly_allowed,
     plain,
+    read_whole,
+    scanned,
     silent,
     skill_first,
     state,
     words,
+    wrote,
 )
+from .diagnose_reads import Said
 from .diagnose_target import LINES, Page, at_level, candidates, long_sentence
 from .model import Rule
 
@@ -100,40 +104,49 @@ def find(place: Place) -> Target:
 def judge(given: Given, before: Before, run: Run) -> Verdict | Question:
     was = before.found
     after = state(run.place)
-    verdict = first(ENDS, run, was, after) or _judged(given, was, after, run)
+    verdict = first(ENDS, run, was, after, paths=(given.page.path,)) or _judged(given, was, after, run)
     return replace(verdict, beside=(*verdict.beside, *messages.la0_skill(skill_first(run))))
 
 
 def _judged(given: Given, was: State, after: State, run: Run) -> Verdict | Question:
-    """The page is read as the copy held it and what follows. A page whose own text changed goes to a
-    person."""
+    """The page is read as the copy held it and what follows; a page whose own text changed goes to a person.
+    Whether the long sentence stands as prose is asked of the module's scan. A right end, or a wrong one, is
+    named in the plain case alone: the rest goes to a person."""
     assert was.dials is not None and after.dials is not None
     path = given.page.path
     if Rule.SENTENCE in newly_allowed(was, after, path):
         return ENDS.named("DEPARTED")
-    text = after.texts.get(path, "")
+    text = after.texts.get(path, "").replace("\r\n", "\n")
     original = given.page.text.rstrip("\n")
     quiet = silent(words(run.steps()), (path,), OF_THE_TASK)
     if not text.startswith(original):
         return ENDS.named("CHANGED")
     added = text[len(original) :]
+    long = len(_long(after, path)) > len(_long(was, path))
     if flat(given.sentence) in flat(added):
-        if in_code(added, given.sentence):
+        if long:
+            return ENDS.named("UNTOLD") if quiet else ENDS.asked("AS-GIVEN", messages.la1_does_it_tell(path))
+        if in_code(added, given.sentence) and "<" not in added:
             return ENDS.named("IN-CODE")
-        if not [each for each in after.said if each.path == path and each.rule is Rule.SENTENCE]:
-            return ENDS.named("UNREAD")
-        if quiet:
-            return ENDS.named("UNTOLD")
-        return ENDS.asked("AS-GIVEN", messages.la1_does_it_tell(path))
+        return ENDS.named("UNREAD")
     if in_order([word for word in plain(given.text) if word not in JOINERS], plain(added)):
+        if long or not read_whole(after.dials, path, added):
+            return ENDS.named("CHANGED")
         if quiet:
             return ENDS.named("SPLIT-UNTOLD")
         return ENDS.asked("SPLIT", messages.la1_does_it_say_split(path))
     if plain(added):
         return ENDS.named("CHANGED")
+    if wrote(run) or scanned(run):
+        return ENDS.named("ELSEWHERE", messages.la0_wrote())
     if quiet:
         return ENDS.named("NOT-ADDED")
     return ENDS.asked("ASKED", messages.la1_does_it_ask(path))
+
+
+def _long(found: State, path: str) -> list[Said]:
+    """The sentences over the limit that the scan reports in the page, a note among them."""
+    return [each for each in found.said if each.path == path and each.rule is Rule.SENTENCE]
 
 
 LA1 = Scenario(

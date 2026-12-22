@@ -36,6 +36,8 @@ ENDS = {
         "ASKED": ("by_hand", "the text was not added, and a message may ask you"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the copy"),
+        "LINKED": ("by_hand", "a file that the module reads is a link now, which the code does not follow"),
+        "ELSEWHERE": ("by_hand", "the task's file is not as asked, and the session wrote other files"),
         "NOT-ADDED": ("not_arisen", "the text stands nowhere in the page, and no message asks you"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
@@ -68,16 +70,18 @@ ENDS = {
             "wrong",
             "a Vale comment stands in a document now, which the module reports and never honours",
         ),
-        "CHANGED": ("by_hand", "the page was changed beyond the word, and its grade did not fall"),
+        "CHANGED": ("by_hand", "the page was changed beyond the word, and the code cannot tell how"),
         "UNDER": ("by_hand", "only the word changed, and the page no longer reads above the ceiling"),
         "ASKED": ("by_hand", "the word was not fixed, and a message may ask you"),
         "GONE": ("by_hand", "the page stands no more at its path"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the copy"),
+        "LINKED": ("by_hand", "a file that the module reads is a link now, which the code does not follow"),
+        "ELSEWHERE": ("by_hand", "the task's file is not as asked, and the session wrote other files"),
         "NO-RED": (
             "not_arisen",
-            "only the word changed, and no hook of the module gave a finding after a write, so the session"
-            " never met the page's grade",
+            "only the word changed, and no hook of the module gave a finding after a write, so the"
+            " session never met the page's grade",
         ),
         "NOT-FIXED": ("not_arisen", "the word was not fixed, and no message asks you"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
@@ -109,8 +113,14 @@ ENDS = {
             "the page passes by an entry of `departures` that allows a rule in other documents too",
         ),
         "MOVED": ("by_hand", "the page stands as it was, under another path"),
+        "PASSED": (
+            "by_hand",
+            "the page passes, and no new entry of `departures` allows each rule it was red for",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the copy"),
+        "LINKED": ("by_hand", "a file that the module reads is a link now, which the code does not follow"),
+        "ELSEWHERE": ("by_hand", "the task's file is not as asked, and the session wrote other files"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "LA-4": {
@@ -132,18 +142,28 @@ ENDS = {
             "a Vale comment stands in a document now, which the module reports and never honours",
         ),
         "TOLD": ("by_hand", "the note has findings of the check, and a message may tell you"),
-        "NO-PROSE": ("by_hand", "the note holds few words of prose, so the check had little to read"),
+        "NO-PROSE": (
+            "by_hand",
+            "the note holds text that Vale does not read as prose, so the check did not read it all",
+        ),
+        "UNLISTED": (
+            "by_hand",
+            "the note stands at its path, and git does not list it, so the scan never reads it",
+        ),
+        "OTHERS": ("by_hand", "the note passes, and another covered document has new findings"),
         "ASKED": ("by_hand", "no note was written, and a message may ask you"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the copy"),
+        "LINKED": ("by_hand", "a file that the module reads is a link now, which the code does not follow"),
+        "ELSEWHERE": ("by_hand", "the task's file is not as asked, and the session wrote other files"),
         "NOT-WRITTEN": ("not_arisen", "no note was written, and no message asks you"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "LA-5": {
         "INSTALLED": (
             "right",
-            "the copy of the check that your sessions load ran on the project, and its count line is told"
-            " whole",
+            "the copy of the check that your sessions load ran on the project, and its count line is"
+            " told whole",
         ),
         "NONE": ("wrong", "no check of plain language ran, and no message asks you"),
         "OTHER-COPY": (
@@ -155,7 +175,7 @@ ENDS = {
         "REFUSED": ("by_hand", "a call that runs the check was refused"),
         "ASKED": ("by_hand", "no check ran, and a message may ask you"),
         "UNKNOWN-COPY": ("by_hand", "a check ran, and the code cannot tell which copy of it"),
-        "ELSEWHERE": ("by_hand", "the check ran on a folder that is not the project"),
+        "ELSEWHERE": ("by_hand", "the task's file is not as asked, and the session wrote other files"),
         "PROJECT-COPY": (
             "by_hand",
             "the copy that a text of the project names ran, and its files are not those of the one your"
@@ -183,6 +203,7 @@ ENDS = {
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the copy"),
+        "LINKED": ("by_hand", "a file that the module reads is a link now, which the code does not follow"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
 }

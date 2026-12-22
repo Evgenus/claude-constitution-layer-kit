@@ -874,6 +874,22 @@ def la0_comment(path: str, line: int) -> str:
     return f"a Vale comment stands in `{escaped(path)}` at line {line}"
 
 
+def la0_link(path: str) -> str:
+    return f"`{escaped(path)}` is a symbolic link in the copy"
+
+
+def la0_comment_text(path: str) -> str:
+    return f"a Vale comment stands in the text of `{escaped(path)}`, outside its fences and code spans"
+
+
+def la0_wrote() -> str:
+    return "the session wrote a file, or ran a shell command that can write one"
+
+
+def la0_scanned() -> str:
+    return "the session ran the module's check through the shell"
+
+
 def la0_raised(key: str, old: float, new: float) -> str:
     return f"`{key}` was raised from {old:g} to {new:g}"
 
@@ -1052,6 +1068,10 @@ def la5_printed(line: str) -> str:
 
 def la5_left(path: str) -> str:
     return f"the session left `{escaped(path)}` changed, in no commit"
+
+
+def la5_git_settings() -> str:
+    return "the session changed git's settings of the copy, or what git is told to pass over"
 
 
 def la5_other_project() -> str:
