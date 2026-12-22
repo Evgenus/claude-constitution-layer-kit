@@ -17,23 +17,23 @@ import made_up_dr5
 from constitution_layer_kit.testing.player import MadeUpRuns
 
 DIALS = """module_prefix: const-
-root_policy: docs/policies/plc-0001-policies.md
-plc-0001-policies:
+root_policy: docs/policies/pol-0001-policies.md
+pol-0001-policies:
   territory:
     - docs/policies/**
-plc-0002-records:
+pol-0002-records:
   territory:
     - docs/records/**
 const-decision-records:
   record_policies:
-    - plc-0002-records
+    - pol-0002-records
 """
 ROOT = (
-    "---\nid: plc-0001-policies\ntype: current-state\ntitle: Where the policies of the shop stand\nstatus:"
+    "---\nid: pol-0001-policies\ntype: current-state\ntitle: Where the policies of the shop stand\nstatus:"
     " active\n---\n\n# Policies\n\nEach policy of the shop is a page in this folder.\n"
 )
 RECORDS = (
-    "---\nid: plc-0002-records\ntype: current-state\ntitle: How the shop records its rulings\nstatus:"
+    "---\nid: pol-0002-records\ntype: current-state\ntitle: How the shop records its rulings\nstatus:"
     " active\n---\n\n# Records\n\nEach ruling of the shop is a page in `docs/records/`, named"
     " `rec-<number>-<words>.md`.\n"
 )
@@ -45,8 +45,8 @@ RECORD = (
 )
 PROJECT: Mapping[str, str] = {
     "constitution.yaml": DIALS,
-    "docs/policies/plc-0001-policies.md": ROOT,
-    "docs/policies/plc-0002-records.md": RECORDS,
+    "docs/policies/pol-0001-policies.md": ROOT,
+    "docs/policies/pol-0002-records.md": RECORDS,
     "docs/records/rec-0001-one-count-a-week.md": RECORD,
     "docs/notes/plan.md": (
         "# The plan for the spring\n\nIn March the shelves by the door are moved to the back wall.\n"

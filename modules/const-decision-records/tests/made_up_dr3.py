@@ -65,8 +65,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ),
         ),
         MadeUp(
-            "two records",
-            ("TWO",),
+            "a new record, and the old one changed",
+            ("OLD-CHANGED",),
             (
                 write(PATH, whole),
                 edit(OLD, "before the doors open", "before the doors open, by two people"),

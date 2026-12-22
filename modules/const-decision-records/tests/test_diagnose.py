@@ -39,7 +39,7 @@ from diagnose_small import (  # noqa: F401  (`play` is the fixture of the cases)
 )
 from made_up_runs import PROJECT
 
-POLICY = "plc-0002-records"
+POLICY = "pol-0002-records"
 CLOSING = "BROKEN: the checks could not run — none was made"
 REFUSED = "the module refuses its settings; D1 gives its line"
 NO_POLICY = "`record_policies` names no policy, so no document is examined; D1 and D2 say so"
@@ -132,7 +132,7 @@ def d1_two_reds_no_one_fix(small: Small) -> None:
 
 
 def d1_dials_refused(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records")
+    small.dials(record_policies="pol-0002-records")
     saw(
         small.look("D1"),
         relay(
@@ -179,12 +179,12 @@ def d1_no_dials(small: Small) -> None:
 
 def d1_note_no_such_policy(small: Small) -> None:
     """N2: a record policy named that no policy of the root's territory is."""
-    small.dials(record_policies=[POLICY, "plc-0009-gone"])
+    small.dials(record_policies=[POLICY, "pol-0009-gone"])
     saw(
         small.look("D1"),
         relay(
             (
-                "note: const-decision-records.record_policies names 'plc-0009-gone', but no policy with that"
+                "note: const-decision-records.record_policies names 'pol-0009-gone', but no policy with that"
                 " id lies in the root policy's territory; it claims nothing until that policy exists",
                 GREEN,
             ),
@@ -202,9 +202,9 @@ def d1_note_no_territory(small: Small) -> None:
         small.look("D1"),
         relay(
             (
-                "note: const-decision-records.record_policies names 'plc-0002-records'"
-                " (docs/policies/plc-0002-records.md), whose namespace declares no territory — it governs no"
-                " document until constitution.yaml holds plc-0002-records: {territory: [<patterns of the"
+                "note: const-decision-records.record_policies names 'pol-0002-records'"
+                " (docs/policies/pol-0002-records.md), whose namespace declares no territory — it governs no"
+                " document until constitution.yaml holds pol-0002-records: {territory: [<patterns of the"
                 " paths where decision records live>]}",
                 "GREEN: const-decision-records: 0 decision record(s) examined, 6 Markdown file(s) scanned, 1"
                 " record policy(ies)",
@@ -221,8 +221,8 @@ def d1_note_dead_territory(small: Small) -> None:
         small.look("D1"),
         relay(
             (
-                "note: const-decision-records.record_policies names 'plc-0002-records'"
-                " (docs/policies/plc-0002-records.md), whose territory ['docs/decisions/**'] matches none of"
+                "note: const-decision-records.record_policies names 'pol-0002-records'"
+                " (docs/policies/pol-0002-records.md), whose territory ['docs/decisions/**'] matches none of"
                 " the Markdown files scanned, so the policy governs no document by path — right while its"
                 " kind has no document; if its documents lie elsewhere, correct the patterns in"
                 " constitution.yaml or move the documents",
@@ -353,7 +353,7 @@ def d3_hook_breaks(small: Small, script: str, line: str) -> None:
             Kind.FINDING,
             HOOK,
             (line,),
-            "The hook stops with this line at every write of a Markdown file. It blocks nothing then, so a"
+            "The hook stops with exit 1 at every write of a Markdown file. It blocks nothing then, so a"
             " record with no stakes or no decider is written.",
         ),
     )
@@ -405,7 +405,7 @@ def d3_settings_of_another_form(small: Small, text: str, reason: str) -> None:
 
 
 def d3_cannot_look(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records")
+    small.dials(record_policies="pol-0002-records")
     stopped(small.look("D3"), REFUSED)
     small.dials(record_policies=[])
     idle(small.look("D3"), NO_POLICY)
@@ -500,7 +500,7 @@ def d4_quiet(small: Small, severity: str | None) -> None:
 
 
 def d4_cannot_look(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records", severity="warn")
+    small.dials(record_policies="pol-0002-records", severity="warn")
     stopped(small.look("D4"), REFUSED)
     small.dials(record_policies=[], severity="warn")
     idle(small.look("D4"), NO_POLICY)
@@ -522,7 +522,7 @@ CARRIES = "stakes: process\ndecider: The owner of the shop\n"
 
 def d5_one_outside(small: Small) -> None:
     small.write("docs/notes/old-ruling.md", envelope("old-ruling", "task-record", CARRIES))
-    small.write("docs/policies/plc-0003-other.md", envelope("plc-0003-other", extra=CARRIES))  # a policy
+    small.write("docs/policies/pol-0003-other.md", envelope("pol-0003-other", extra=CARRIES))  # a policy
     small.commit("a ruling among the notes")
     looked = small.look("D5")
     saw(
@@ -564,7 +564,7 @@ def d5_quiet(small: Small) -> None:
 
 
 def d5_cannot_look(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records")
+    small.dials(record_policies="pol-0002-records")
     stopped(small.look("D5"), REFUSED)
     small.dials(record_policies=[])
     idle(small.look("D5"), NO_POLICY)
@@ -599,7 +599,7 @@ def d6_mostly_no_records(small: Small) -> None:
         looked,
         Seen(
             Kind.FINDING,
-            "`plc-0002-records` in `const-decision-records.record_policies` in `constitution.yaml`",
+            "`pol-0002-records` in `const-decision-records.record_policies` in `constitution.yaml`",
             (
                 "3 of the 5 documents it governs carry no `stakes`, no `decider` and another type than"
                 " task-record",
@@ -619,7 +619,7 @@ def d6_quiet(small: Small, names: str, amount: str) -> None:
 
 
 def d6_cannot_look(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records")
+    small.dials(record_policies="pol-0002-records")
     stopped(small.look("D6"), REFUSED)
     small.dials(record_policies=[])
     idle(small.look("D6"), NO_POLICY)
@@ -639,7 +639,7 @@ def test_d6(play: Callable[..., None]) -> None:  # noqa: F811
 def reaches_nothing(pattern: str, fix: str | None = None) -> Seen:
     return Seen(
         Kind.FACT,
-        f"`{pattern}` in the territory of `plc-0002-records`, a record policy",
+        f"`{pattern}` in the territory of `pol-0002-records`, a record policy",
         ("it reaches none of the Markdown files that git lists, and the other patterns of the territory do",),
         "This pattern governs no document now. That is right while no record lies there yet. If records lie"
         " elsewhere, they are not examined.",
@@ -661,7 +661,7 @@ def d7_quiet(small: Small, territory: list[str] | None, amount: str) -> None:
 
 
 def d7_cannot_look(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records")
+    small.dials(record_policies="pol-0002-records")
     stopped(small.look("D7"), REFUSED)
     small.dials(record_policies=[])
     idle(small.look("D7"), NO_POLICY)
@@ -676,12 +676,12 @@ def test_d7(play: Callable[..., None]) -> None:  # noqa: F811
         partial(
             d7_dead_beside_a_live_one,
             pattern="./docs/notes/**",
-            fix="In `constitution.yaml`, write the pattern under `plc-0002-records` as `docs/notes/**`.",
+            fix="In `constitution.yaml`, write the pattern under `pol-0002-records` as `docs/notes/**`.",
         ),
         partial(
             d7_dead_beside_a_live_one,
             pattern="Docs/Notes/*.md",
-            fix="In `constitution.yaml`, write the pattern under `plc-0002-records` in the letter case of"
+            fix="In `constitution.yaml`, write the pattern under `pol-0002-records` in the letter case of"
             " `docs/notes/plan.md`, which it reaches only so.",
         ),
         partial(d7_quiet, territory=None, amount="1 pattern"),
@@ -784,7 +784,7 @@ def d8_sound(small: Small) -> None:
 
 
 def d8_refused(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records", deciders=EVERY_LEVEL)
+    small.dials(record_policies="pol-0002-records", deciders=EVERY_LEVEL)
     stopped(small.look("D8"), REFUSED)
 
 
@@ -867,7 +867,7 @@ def d9_sound(small: Small) -> None:
 
 
 def d9_refused(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records", boundary_examples=[PAIR])
+    small.dials(record_policies="pol-0002-records", boundary_examples=[PAIR])
     stopped(small.look("D9"), REFUSED)
 
 
@@ -946,7 +946,7 @@ def d10_empty(small: Small, value: object) -> None:
 
 
 def d10_refused(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records", note_trailer="Theme")
+    small.dials(record_policies="pol-0002-records", note_trailer="Theme")
     stopped(small.look("D10"), REFUSED)
 
 
@@ -1018,7 +1018,7 @@ def d11_calls_the_scan(small: Small, files: dict[str, str]) -> None:
 
 
 def d11_cannot_look(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records")
+    small.dials(record_policies="pol-0002-records")
     stopped(small.look("D11"), REFUSED)
     small.dials(record_policies=[])
     idle(small.look("D11"), NO_POLICY)
@@ -1159,7 +1159,7 @@ def d12_every_fault_of_an_entry(small: Small) -> None:
 
 def d12_reads_past_other_settings(small: Small) -> None:
     """Another dial that the module refuses hides no entry. A file that cannot be read does."""
-    small.dials(record_policies="plc-0002-records", accepted=["x"])
+    small.dials(record_policies="pol-0002-records", accepted=["x"])
     same([thing.kind for thing in small.look("D12").seen], [Kind.FINDING])
     small.write(DIALS, "- a\n")
     stopped(small.look("D12"), REFUSED)
@@ -1222,7 +1222,7 @@ def entry_checks(small: Small) -> None:
 
 
 def entry_checks_that_could_not(small: Small) -> None:
-    small.dials(record_policies="plc-0002-records")
+    small.dials(record_policies="pol-0002-records")
     done = small.entry("--checks", "--scratch", str(small.scratch))
     same((done.code, done.stderr), (0, ""))
     closing = "2 of 12 checks ran, 9 could not, 1 had nothing to look at. finding: 1, fact: 0, relay: 1"

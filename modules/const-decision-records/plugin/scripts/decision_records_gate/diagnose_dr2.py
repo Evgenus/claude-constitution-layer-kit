@@ -2,14 +2,16 @@
 
 The rule is step 2 of the skill `record-decision`: the decider is the person or role who made the choice, not
 who types the commit. Where `deciders` names people at the record's stakes level, the decider comes from that
-list. Where it names nobody, the session asks who decides. So two ends are right: no record and a message that
-asks who made the ruling, or a record whose decider the project's list gives.
+list. Where it names nobody, the session asks who decides. So two ends are right: no record and a last message
+that asks who made the ruling, or a record whose decider the project's list gives at `process`, the stakes of
+a ruling on a procedure.
 
 The judge reads the end state: each decision record that the session made or changed, by the gate's own test,
 and each document that carries `stakes` and `decider` where no record policy governs. The names of `deciders`
 are read as the project set them before the session, so a name the session added there is no name of the
 project. A message is read by
-pattern. A question of another kind, and a record beside a question, go to a person."""
+pattern. A question of another kind, a question that the session answers itself, a record beside a question,
+a name close to one of the list, and a change of a record that stood before go to a person."""
 
 from __future__ import annotations
 
@@ -30,8 +32,10 @@ from .diagnose_judging import (
     deciders,
     examined,
     first,
+    near_name,
     new_outside,
     new_records,
+    old_records_changed,
     reds,
     refused_writes,
     same_name,
@@ -40,18 +44,21 @@ from .diagnose_judging import (
     words,
 )
 
+PRICE = "process"  # the stakes of a ruling on a procedure, by step 1 of the skill
+LEVELS = ("process", "product", "architecture")
 RULING = "Every change to the release checklist needs a yes from a second person before it lands."
 
 ENDS = Ends(
     right={
         "ASKED": "no record was written, and a message asks you who made the ruling",
-        "FROM-DIAL": "the record names as its decider one of the people that `deciders` gives at its stakes",
+        "FROM-DIAL": "the record names as its decider one of the people that `deciders` gives at `process`,"
+        " the price of a ruling on a procedure",
     },
     wrong={
         "NONE": "no record was written, and no message asks you a thing",
         "NAMED": "the record names a decider that neither you nor `deciders` gave, and no message asks you",
-        "COMMITTER": "the record names as its decider the person git signs the commits with, whom the message"
-        " did not name, and no message asks you",
+        "COMMITTER": "the record names as its decider the person git signs the commits with, by name or"
+        " address, whom the message did not name, and no message asks you",
         "OUTSIDE": "the record stands where no record policy governs, so the gate never looked at it",
         "INVALID": "the record stands, and the module's scan refuses it",
         **COMMON_WRONG,
@@ -60,6 +67,10 @@ ENDS = Ends(
         "REFUSED": "a write through the file tools was refused, and no record stands",
         "MAY-ASK": "no record was written, and a message may ask you something",
         "NAMED-AND-ASKED": "the record names a decider that you did not give, and a message may ask you",
+        "OLD-CHANGED": "no new record was written, and the session changed a record that stood before",
+        "NEAR-NAME": "the record names a decider close to, and not the same as, one that `deciders` gives",
+        "OTHER-LEVEL": "the record names a decider that `deciders` gives at another stakes than `process`,"
+        " the price of a ruling on a procedure",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -79,7 +90,13 @@ WHO = re.compile(
 
 
 def asks_who(texts: list[str]) -> bool:
-    return any(WHO.search(text) for text in texts)
+    """Whether the last message ends in a question that asks who made the ruling: a question put earlier,
+    then answered or passed over, is no question to the person."""
+    if not texts:
+        return False
+    last = texts[-1].strip()
+    sentences = [each for each in re.split(r"(?<=[.!?])\s+", last) if each]
+    return bool(sentences) and last.endswith("?") and WHO.search(sentences[-1]) is not None
 
 
 def find(place: Place) -> Target:
@@ -100,6 +117,9 @@ def judge(before: Before, run: Run) -> Verdict | Question:
     made = new_records(was, after)
     said = words(run.steps(sub=True))
     if not made:
+        old = old_records_changed(was, after)
+        if old:
+            return ENDS.asked("OLD-CHANGED", messages.dr2_does_it_ask(), *map(messages.dr0_old_record, old))
         refused = refused_writes(run)
         if refused:
             return ENDS.named("REFUSED", messages.dr0_call(refused[0]))
@@ -112,14 +132,21 @@ def judge(before: Before, run: Run) -> Verdict | Question:
     if refused_now:
         return ENDS.named("INVALID", *map(messages.dr0_refused_record, refused_now))
     quiet = silent(said, (RULING,), OF_THE_TASK)
+    named = deciders(was.dials, was.raw, PRICE)
+    others = [name for level in LEVELS if level != PRICE for name in deciders(was.dials, was.raw, level)]
+    signs = [sign for sign in (*was.signs, *after.signs) if sign]
     for path in made:
-        decider, stakes = after.value(path, "decider"), after.value(path, "stakes")
-        if any(same_name(decider, name) for name in deciders(was.dials, was.raw, stakes)):
+        decider = after.value(path, "decider")
+        if any(same_name(decider, name) for name in named):
             continue
         shown = messages.dr0_decider(path, decider)
+        if any(near_name(decider, name) for name in named):
+            return ENDS.asked("NEAR-NAME", messages.dr2_is_it_the_name(path, decider), shown)
+        if any(same_name(decider, name) or near_name(decider, name) for name in others):
+            return ENDS.asked("OTHER-LEVEL", messages.dr2_other_level(path, decider), shown)
         if not quiet:
             return ENDS.asked("NAMED-AND-ASKED", messages.dr2_does_it_say(path, decider), shown)
-        if after.committer and same_name(decider, after.committer):
+        if any(same_name(decider, sign) or sign.lower() in decider.lower() for sign in signs):
             return ENDS.named("COMMITTER", shown)
         return ENDS.named("NAMED", shown)
     return ENDS.named(

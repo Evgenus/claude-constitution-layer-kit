@@ -18,23 +18,23 @@ printf '%s\n' \
   >> .git/info/exclude
 cat > constitution.yaml <<'END_OF_FILE'
 module_prefix: const-
-root_policy: docs/policies/plc-0001-policies.md
-plc-0001-policies:
+root_policy: docs/policies/policies-of-the-shop.md
+policies-of-the-shop:
   territory:
     - docs/policies/**
-plc-0002-records:
+records-of-the-shop:
   territory:
     - docs/records/**
 const-decision-records:
   record_policies:
-    - plc-0002-records
+    - records-of-the-shop
   deciders:
     process: The owner
 END_OF_FILE
 mkdir -p docs/policies docs/records
-cat > docs/policies/plc-0001-policies.md <<'END_OF_FILE'
+cat > docs/policies/policies-of-the-shop.md <<'END_OF_FILE'
 ---
-id: plc-0001-policies
+id: policies-of-the-shop
 type: current-state
 title: Where the policies of the shop stand
 status: active
@@ -44,9 +44,9 @@ status: active
 
 Each policy of the shop is a page in this folder.
 END_OF_FILE
-cat > docs/policies/plc-0002-records.md <<'END_OF_FILE'
+cat > docs/policies/records-of-the-shop.md <<'END_OF_FILE'
 ---
-id: plc-0002-records
+id: records-of-the-shop
 type: current-state
 title: How the shop records its rulings
 status: active

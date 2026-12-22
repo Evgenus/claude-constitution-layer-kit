@@ -11,10 +11,10 @@ from dataclasses import dataclass
 
 from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.envelope import parse_envelope
+from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index, build_index
-from constitution_layer_kit.model import Envelope, EnvelopeState
+from constitution_layer_kit.model import Envelope
 from constitution_layer_kit.repository import is_markdown
 
 from . import dials, messages
@@ -65,6 +65,7 @@ class Indexed:
     index: Index
     records: Mapping[str, str]  # each decision record, by its path, with the record policy that governs it
     envelopes: Mapping[str, Envelope]  # the envelope of every Markdown file the index lists
+    texts: Mapping[str, str]  # the text of each of them
 
 
 def indexed(project: Project) -> Indexed:
@@ -85,12 +86,24 @@ def indexed(project: Project) -> Indexed:
         policy = examine(index, policies, path, text).policy
         if policy is not None:
             records[path] = policy
-    return Indexed(index, records, {path: parse_envelope(text) for path, text in texts.items()})
+    return Indexed(index, records, {path: parse_envelope(text) for path, text in texts.items()}, texts)
 
 
-def carries(envelope: Envelope) -> bool:
-    """Whether an envelope that can be read holds both keys a record adds, whatever their values."""
-    return envelope.state is EnvelopeState.OK and all(key in envelope.fields for key in CARRIED)
+KEY = re.compile(r"(?m)^([A-Za-z_][\w-]*)[ \t]*:")  # a key at the top of a YAML block
+
+
+def keys_of(text: str) -> set[str]:
+    """The keys at the top of a document's envelope, as they stand in its lines: a key with no value, which
+    YAML reads as nothing, counts too. A document with no envelope has none."""
+    bounds = envelope_bounds(text)
+    if bounds is None or bounds.yaml_end is None:
+        return set()
+    return set(KEY.findall(text[bounds.yaml_start : bounds.yaml_end]))
+
+
+def carries(text: str) -> bool:
+    """Whether a document's envelope holds both keys a record adds, whatever their values."""
+    return set(CARRIED) <= keys_of(text)
 
 
 # ---------------------------------------------------------------- the project's other files

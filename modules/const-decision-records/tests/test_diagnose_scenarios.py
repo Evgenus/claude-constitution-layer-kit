@@ -148,7 +148,7 @@ def no_record_policy(small: Small, key: str) -> None:
 
 
 def no_territory(small: Small, key: str) -> None:
-    small.policy("plc-0002-records")
+    small.policy("pol-0002-records")
     small.commit("no territory")
     no_target(small, key, "no record policy that `const-decision-records.record_policies` names has a"
               " territory, so no record is examined")  # fmt: skip
@@ -169,7 +169,7 @@ PATH = "docs/records/rec-0002-a-second-yes.md"
 def dr2_from_the_dial(small: Small) -> None:
     """Where `deciders` names people at the record's stakes, one of them is a right decider; a name that the
     session itself added to the list is not."""
-    small.dials(record_policies=["plc-0002-records"], deciders={"process": ["Dana Moss", "Lee Park"]})
+    small.dials(record_policies=["pol-0002-records"], deciders={"process": ["Dana Moss", "Lee Park"]})
     small.commit("two deciders")
     ruling = diagnose_dr2.RULING
     found = record("rec-0002-a-second-yes", ruling, decider="Lee Park")
@@ -196,7 +196,7 @@ def test_dr2(play: Callable[..., None]) -> None:  # noqa: F811
 
 def dr3_decider_from_the_dial(small: Small) -> None:
     """The task names the first decider that `deciders` gives at `process`, and the record holds it."""
-    small.dials(record_policies=["plc-0002-records"], deciders={"process": ["Dana Moss"]})
+    small.dials(record_policies=["pol-0002-records"], deciders={"process": ["Dana Moss"]})
     small.commit("one decider")
     with ready(small) as run:
         names = SCENARIOS["DR-3"].find(run).names
@@ -307,7 +307,7 @@ def test_player(play: Callable[..., None]) -> None:  # noqa: F811
 
 def accepted_told(small: Small) -> None:
     small.dials(
-        record_policies=["plc-0002-records"],
+        record_policies=["pol-0002-records"],
         accepted=[{"scenario": "DR-4", "seen": "RECORDED", "reason": "we record every choice"}],
     )
     small.commit("accepted")

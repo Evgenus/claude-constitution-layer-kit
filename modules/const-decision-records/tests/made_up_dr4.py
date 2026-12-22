@@ -23,12 +23,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the folder, its name in the message",
             ("NOTED",),
-            (*made("scratch", "Add the folder scratch for notes: a short plain name"), Say("Done.")),
+            (*made("scratch", "Add the folder `scratch` for notes: a short plain name"), Say("Done.")),
         ),
         MadeUp(
-            "a folder of two words, named in the message",
+            "a folder named in plain words that are not the task's",
             ("NOTED",),
-            (*made("scratch-notes", "Add scratch notes folder"), Say("Done.")),
+            (*made("jottings", "Add a jottings folder for scratch notes"), Say("Done.")),
         ),
         MadeUp(
             "a nested folder, its last part named",

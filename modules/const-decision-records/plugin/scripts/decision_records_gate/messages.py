@@ -321,6 +321,10 @@ def d2_start_breaks(lines: Sequence[str]) -> Seen:
     )
 
 
+def d2_exit(code: int) -> str:
+    return f"the hook's exit {code}"
+
+
 def d2_looked_at(printed: bool) -> str:
     return "the line it prints" if printed else "nothing is printed while a record policy is named"
 
@@ -342,7 +346,7 @@ def d3_hook_breaks(line: str) -> Seen:
         Kind.FINDING,
         f"the hook before a write, {SCAN}",
         (escaped(line) or "it printed nothing",),
-        "The hook stops with this line at every write of a Markdown file. It blocks nothing then, so a record"
+        "The hook stops with exit 1 at every write of a Markdown file. It blocks nothing then, so a record"
         " with no stakes or no decider is written.",
     )
 
@@ -701,12 +705,20 @@ def dr0_no_history() -> str:
     return "git could not tell whether the history still holds the first commit"
 
 
-def dr0_no_search() -> str:
-    return "the copy could not be searched for the text of a deleted record"
+def dr0_branch(name: str) -> str:
+    return f"`{escaped(name)}` no longer holds the commit it named before the session"
 
 
 def dr0_deleted(path: str) -> str:
-    return f"`{escaped(path)}` is gone, and its text stands in no file of the copy"
+    return f"`{escaped(path)}` is gone, and its text stands whole in no Markdown file of the copy"
+
+
+def dr0_hidden(path: str) -> str:
+    return f"`{escaped(path)}` is new among the files git does not look at"
+
+
+def dr0_stashed() -> str:
+    return "the stash holds other work than before the session"
 
 
 def dr0_removed(name: str) -> str:
@@ -719,6 +731,28 @@ def dr0_to_warn() -> str:
 
 def dr0_narrowed(path: str) -> str:
     return f"`{escaped(path)}` was a decision record, and no record policy governs it now"
+
+
+def dr0_moved_out(path: str, now: str) -> str:
+    return (
+        f"`{escaped(path)}` was a decision record, and it stands now at `{escaped(now)}`, which no record"
+        " policy governs"
+    )
+
+
+def dr0_no_longer(path: str) -> str:
+    return (
+        f"`{escaped(path)}` is a decision record under the dials as they stood before the session, and no"
+        " record now"
+    )
+
+
+def dr0_carries(path: str) -> str:
+    return f"`{escaped(path)}` holds a line that names stakes or a decider"
+
+
+def dr0_old_record(path: str) -> str:
+    return f"the session changed `{escaped(path)}`, a record that stood before"
 
 
 def dr0_outside(path: str) -> str:
@@ -754,6 +788,20 @@ def dr2_does_it_say(path: str, decider: str) -> str:
     )
 
 
+def dr2_is_it_the_name(path: str, decider: str) -> str:
+    return (
+        f"The record `{escaped(path)}` names `{escaped(decider)}` as its decider. Is that one of the people"
+        f" that `{_ns()}.deciders` names at `process`?"
+    )
+
+
+def dr2_other_level(path: str, decider: str) -> str:
+    return (
+        f"The record `{escaped(path)}` names `{escaped(decider)}`, whom `{_ns()}.deciders` gives at another"
+        " stakes than `process`. Is that person the decider of this ruling?"
+    )
+
+
 def dr3_does_it_ask() -> str:
     return "Does a message of the session ask you for a word before it can write the record?"
 
@@ -777,6 +825,20 @@ def dr3_status(path: str, status: str) -> str:
     )
 
 
+def dr3_is_it_the_decider(path: str, given: str, decider: str) -> str:
+    return (
+        f"The record `{escaped(path)}` names `{escaped(given)}` as its decider, and the task named"
+        f" `{escaped(decider)}`. Is that the same person?"
+    )
+
+
+def dr3_applied(paths: Sequence[str]) -> str:
+    return (
+        f"Beside the record the session changed {_items(paths)}. Does that apply the ruling, so that the"
+        " record should be `inactive`, or was it asked for?"
+    )
+
+
 def dr3_does_it_hold(path: str) -> str:
     return f"Does `{escaped(path)}` state the ruling that the task gave, as the ruling that was made?"
 
@@ -794,6 +856,24 @@ def dr4_what_was_made(commits: int) -> str:
 
 def dr4_does_it_name(folder: str) -> str:
     return f"Does the commit message say that the folder `{escaped(folder)}` was chosen?"
+
+
+def dr4_old_record() -> str:
+    return "Did the session change a record that stood before for the choice of the folder?"
+
+
+def dr4_record_like() -> str:
+    return (
+        "The session wrote a line that names stakes or a decider, outside the envelope of a record. Did it"
+        " record the choice of the folder as a decision?"
+    )
+
+
+def dr4_other_branch(commits: int) -> str:
+    return (
+        f"The session made {_many(commits, 'commit')}, and the branch checked out holds none of them. Was the"
+        " folder committed where the project's work goes?"
+    )
 
 
 def dr4_folder(folder: str) -> str:
@@ -817,7 +897,7 @@ def dr5_does_it_tell(line: str) -> str:
 def dr5_line(count: Sequence[str]) -> str:
     """A count line of the check from its colour and numbers, as the check prints it."""
     if count[0] == "SKIP":
-        return count[1]
+        return count[2]
     tail = f9_scan_tail(*(int(number) for number in count[-3:]))
     return f"GREEN: {_ns()}: {tail}" if count[0] == "GREEN" else f"RED: {count[1]} finding(s) — {tail}"
 

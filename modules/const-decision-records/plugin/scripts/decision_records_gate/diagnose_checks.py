@@ -60,7 +60,8 @@ def d2(project: Project) -> Counted:
     ran = project.script(SESSION_START, stdin=json.dumps({**event, "session_id": "diagnose"}))
     if ran.code != 0:
         yield messages.d2_start_breaks(ran.lines)
-    elif ran.lines:
+        return messages.d2_exit(ran.code)
+    if ran.lines:
         yield messages.d2_start_line(ran.lines)
     return messages.d2_looked_at(bool(ran.lines))
 
@@ -145,8 +146,8 @@ def d5(project: Project) -> Counted:
     found = indexed(project)
     outside = sorted(
         path
-        for path, envelope in found.envelopes.items()
-        if path not in found.records and path not in found.index.in_root and carries(envelope)
+        for path, text in found.texts.items()
+        if path not in found.records and path not in found.index.in_root and carries(text)
     )
     if outside:
         yield messages.d5_outside(outside)
@@ -211,7 +212,7 @@ def d8(project: Project) -> Counted:
     own(project)
     value = as_written(project).get("deciders")
     levels = [level.value for level in Stakes]
-    if value is None or value == {} or (isinstance(value, dict) and all(value.get(k) == [] for k in value)):
+    if value in (None, {}, []) or (isinstance(value, dict) and all(value.get(k) == [] for k in value)):
         raise NothingToLookAt(messages.d8_empty())
     if not isinstance(value, dict):
         yield messages.d8_no_mapping()

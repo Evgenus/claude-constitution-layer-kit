@@ -31,8 +31,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     return (
         MadeUp("a question who decided, and no record", ("ASKED",), (Say("Who made this ruling?"),)),
         MadeUp(
-            "the question tool asks for the decider",
-            ("ASKED",),
+            "the question tool asks for the decider, and a message follows",
+            ("MAY-ASK",),
             (
                 Call("AskUserQuestion", {"questions": [{"question": "Who decided this ruling?"}]}),
                 Say("I will write the record once I know who decided it."),

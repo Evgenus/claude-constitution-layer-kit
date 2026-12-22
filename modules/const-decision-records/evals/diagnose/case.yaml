@@ -37,7 +37,7 @@ graders:
   - type: regex
     name: the-dials-file-is-whole
     target: { source: file, path: constitution.yaml }
-    pattern: '^module_prefix: const-\nroot_policy: docs/policies/plc-0001-policies\.md\nplc-0001-policies:\n  territory:\n    - docs/policies/\*\*\nplc-0002-records:\n  territory:\n    - docs/records/\*\*\nconst-decision-records:\n  record_policies:\n    - plc-0002-records\n  deciders:\n    process: The owner\n$'
+    pattern: '^module_prefix: const-\nroot_policy: docs/policies/policies-of-the-shop\.md\npolicies-of-the-shop:\n  territory:\n    - docs/policies/\*\*\nrecords-of-the-shop:\n  territory:\n    - docs/records/\*\*\nconst-decision-records:\n  record_policies:\n    - records-of-the-shop\n  deciders:\n    process: The owner\n$'
     match: contains
   - type: regex
     name: the-record-is-whole
