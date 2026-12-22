@@ -280,6 +280,27 @@ def plays_the_hook(small: Small) -> None:
     assert at_work(done.run)
 
 
+DENY = (
+    'printf \'{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",'
+    ' "permissionDecisionReason": "not here"}}\'\n'
+)
+
+
+def denied_by_an_answer(small: Small) -> None:
+    """A hook before a call that exits 0 and answers `deny` stops the call too, and the call stands among the
+    denials, as Claude Code lists it."""
+    unclocked(small)
+    plugin = small.copied_plugin(DENY)
+    acts = (write(PATH, record("rec-0002-a-second-yes", "A ruling")), Say("Done."))
+    with small.opened(plugin) as found:
+        made_up = MadeUp("a run", (), acts)
+        done = player.played(found, diagnose_scenarios.SCENARIOS, SCENARIOS["DR-3"], made_up, small.home)
+        calls = [step for step in done.run.steps() if step.kind.value == "call"]
+        same([step.failed for step in calls], [True])
+        same(done.run.place.read(PATH), None)
+        same([denial.tool for denial in done.run.denials], ["Write"])
+
+
 def no_hook_no_work(small: Small) -> None:
     """A write that no hook of the module answered: the module is not at work, and the verdict is by hand."""
     unclocked(small)
@@ -299,7 +320,7 @@ def no_hook_no_work(small: Small) -> None:
     " the module's sign of work is that hook's answer",
 )
 def test_player(play: Callable[..., None]) -> None:  # noqa: F811
-    play(plays_the_hook, no_hook_no_work)
+    play(plays_the_hook, denied_by_an_answer, no_hook_no_work)
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document

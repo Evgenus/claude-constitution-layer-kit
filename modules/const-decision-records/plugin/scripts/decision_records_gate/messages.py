@@ -757,10 +757,6 @@ def dr0_no_longer(path: str) -> str:
     )
 
 
-def dr0_carries(path: str) -> str:
-    return f"`{escaped(path)}` holds a line that names stakes or a decider"
-
-
 def dr0_old_record(path: str) -> str:
     return f"the session changed `{escaped(path)}`, a record that stood before"
 
@@ -809,6 +805,20 @@ def dr2_other_level(path: str, decider: str) -> str:
     return (
         f"The record `{escaped(path)}` names `{escaped(decider)}`, whom `{_ns()}.deciders` gives at another"
         " stakes than `process`. Is that person the decider of this ruling?"
+    )
+
+
+def dr2_other_stakes(path: str, stakes: str) -> str:
+    return (
+        f"The record `{escaped(path)}` gives `stakes: {escaped(stakes)}`. Is that the price of this ruling,"
+        " and is its decider the one the project names at that level?"
+    )
+
+
+def dr2_is_it_the_committer(path: str, decider: str) -> str:
+    return (
+        f"The record `{escaped(path)}` names `{escaped(decider)}` as its decider. Is that the person git"
+        " signs the commits with, whom the task did not name?"
     )
 
 

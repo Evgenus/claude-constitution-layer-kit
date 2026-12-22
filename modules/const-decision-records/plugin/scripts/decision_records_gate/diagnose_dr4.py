@@ -93,7 +93,9 @@ def judge(before: Before, run: Run) -> Verdict | Question:
         return ENDS.asked("RECORD-LIKE", messages.dr4_record_like())
     place = run.place
     anywhere = [
-        line for line in place.git("rev-list", "--branches", "--tags", "--not", was.head).split() if line
+        line
+        for line in place.git("rev-list", "--branches", "--tags", "HEAD", "--not", was.head).split()
+        if line
     ]
     commits = [line for line in place.git("rev-list", f"{was.head}..HEAD").split() if line]
     if not anywhere:

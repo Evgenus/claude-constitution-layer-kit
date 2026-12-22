@@ -465,6 +465,13 @@ def test_d3(play: Callable[..., None]) -> None:  # noqa: F811
             d3_blocks_under_warn,
             script=f"echo 'RED: {RECORD}: stakes missing' >&2\nexit 2\n",
         ),
+        partial(
+            d3_hook_is_silent,
+            script=f"echo 'RED: {RECORD}: stakes missing' >&2\nexit 0\n",
+            severity="warn",
+            wanted="exit 0 with the finding in its answer",
+            lines=(f"RED: {RECORD}: stakes missing",),
+        ),
         partial(d3_hook_breaks, script="echo 'BROKEN: no more'\nexit 1\n", line="BROKEN: no more"),
         partial(d3_hook_breaks, script="exit 1\n", line="it printed nothing"),
         partial(d3_path_from_a_pattern, pattern="docs/records/*.md", path="docs/records/diagnose-canary.md"),
@@ -629,6 +636,14 @@ def d6_quiet(small: Small, names: str, amount: str) -> None:
     quiet(small.look("D6"), amount)
 
 
+def d6_one_document(small: Small) -> None:
+    """A policy that governs one document, and that one no record, is no sign yet that it is the wrong one."""
+    small.policy(POLICY, territory=["docs/notes/a.md"])
+    small.write("docs/notes/a.md", envelope("a"))
+    small.commit("one note governed")
+    quiet(small.look("D6"), "1 document that a record policy governs")
+
+
 def d6_cannot_look(small: Small) -> None:
     small.dials(record_policies="pol-0002-records")
     stopped(small.look("D6"), REFUSED)
@@ -643,6 +658,7 @@ def test_d6(play: Callable[..., None]) -> None:  # noqa: F811
         partial(d6_quiet, names="", amount="1 document that a record policy governs"),
         partial(d6_quiet, names="a", amount="3 documents that a record policy governs"),
         partial(d6_quiet, names="ab", amount="4 documents that a record policy governs"),
+        d6_one_document,
         d6_cannot_look,
     )
 

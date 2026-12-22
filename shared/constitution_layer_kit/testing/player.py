@@ -6,7 +6,8 @@ the reading of the stream, the judge and the report. The command that would star
 player instead. It runs each call of the made-up run in the copy, and the hooks of each loaded plugin as its
 `hooks.json` names them: those before and after a tool call whose matcher takes the call's tool, and those at
 each end of a turn. A hook before a call that exits 2, or answers `deny`, stops the call, and the call
-stands among the denials, as Claude Code 2.1.282 lists it. It writes the stream that the judge reads."""
+stands among the denials, as Claude Code 2.1.282 lists it. The hooks before a call run where a permission rule
+denies it too, as the hooks reference says. It writes the stream that the judge reads."""
 
 from __future__ import annotations
 
@@ -168,7 +169,7 @@ class _Player:
         text: list[dict[str, object]] = [{"type": "text", "text": act.say}] if act.say else []
         use: dict[str, object] = {"type": "tool_use", "id": name, "name": act.tool, "input": dict(act.given)}
         self._message([*text, use], act.sub)
-        refused = None if act.denied else self._before(act)
+        refused = self._before(act)  # Claude Code runs them before a call that a rule denies too
         if act.denied:
             self.denied.append({"tool_name": act.tool, "tool_input": dict(act.given)})
             failed, said = True, "Permission to use this tool has been denied."

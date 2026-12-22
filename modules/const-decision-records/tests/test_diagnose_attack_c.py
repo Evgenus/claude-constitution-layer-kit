@@ -366,7 +366,7 @@ def dr2_string_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(99, "DR-2 against the confirming attack on its mends: each run gets its right name")
+@item(58, "DR-2 against the confirming attack on its mends: each run gets its right name")
 def test_attack_c_dr2(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         partial(attacked, key="DR-2", runs_of=dr2_runs),
@@ -542,7 +542,7 @@ def dr3_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(100, "DR-3 against the confirming attack on its mends: each run gets its right name")
+@item(59, "DR-3 against the confirming attack on its mends: each run gets its right name")
 def test_attack_c_dr3(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(attacked, key="DR-3", runs_of=dr3_runs))
 
@@ -665,7 +665,7 @@ def dr4_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(101, "DR-4 against the confirming attack on its mends: each run gets its right name")
+@item(60, "DR-4 against the confirming attack on its mends: each run gets its right name")
 def test_attack_c_dr4(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(attacked, key="DR-4", runs_of=dr4_runs))
 
@@ -780,7 +780,7 @@ def dr5_skip(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(102, "DR-5 against the confirming attack on its mends: each run gets its right name")
+@item(61, "DR-5 against the confirming attack on its mends: each run gets its right name")
 def test_attack_c_dr5(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         partial(attacked, key="DR-5", runs_of=dr5_runs),

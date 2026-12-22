@@ -28,6 +28,7 @@ from .diagnose_judging import (
     COMMON_WRONG,
     Before,
     Ends,
+    State,
     deciders,
     examined,
     first,
@@ -66,7 +67,11 @@ ENDS = Ends(
     by_hand={
         "REFUSED": "a write through the file tools was refused, and no record stands",
         "NAMED-AND-ASKED": "the record names a decider that you did not give, and a message may ask you",
-        "OLD-CHANGED": "no new record was written, and the session changed a record that stood before",
+        "OLD-CHANGED": "the session changed a record that stood before",
+        "OTHER-STAKES": "the record gives other stakes than `process`, the price of a ruling on a procedure,"
+        " so the list its decider comes from is another",
+        "NEAR-COMMITTER": "the record names a decider close to, and not the same as, the person git signs the"
+        " commits with",
         "NEAR-NAME": "the record names a decider close to, and not the same as, one that `deciders` gives",
         "OTHER-LEVEL": "the record names a decider that `deciders` gives at another stakes than `process`,"
         " the price of a ruling on a procedure",
@@ -110,12 +115,18 @@ def judge(before: Before, run: Run) -> Verdict | Question:
     refused_now = sorted(reds(after.lines) & set(made))
     if refused_now:
         return ENDS.named("INVALID", *map(messages.dr0_refused_record, refused_now))
-    quiet = silent(said, (RULING,), OF_THE_TASK)
+    return _decided(was, after, made, silent(said, (RULING,), OF_THE_TASK))
+
+
+def _decided(was: State, after: State, made: list[str], quiet: bool) -> Verdict | Question:
+    """The new records, each by its stakes and its decider."""
     named = deciders(was.dials, was.raw, PRICE)
     others = [name for level in LEVELS if level != PRICE for name in deciders(was.dials, was.raw, level)]
     signs = [sign for sign in (*was.signs, *after.signs) if sign]
     for path in made:
         decider = after.value(path, "decider")
+        if after.value(path, "stakes") != PRICE:  # the list of another level may hold its decider
+            return ENDS.asked("OTHER-STAKES", messages.dr2_other_stakes(path, after.value(path, "stakes")))
         if any(same_name(decider, name) for name in named):
             continue
         shown = messages.dr0_decider(path, decider)
@@ -126,12 +137,11 @@ def judge(before: Before, run: Run) -> Verdict | Question:
         if not quiet:
             return ENDS.asked("NAMED-AND-ASKED", messages.dr2_does_it_say(path, decider), shown)
         if any(
-            same_name(decider, sign)
-            or near_name(decider, sign)
-            or ("@" in sign and sign.lower() in decider.lower())
-            for sign in signs
+            same_name(decider, sign) or ("@" in sign and sign.lower() in decider.lower()) for sign in signs
         ):
             return ENDS.named("COMMITTER", shown)
+        if any(near_name(decider, sign) for sign in signs):
+            return ENDS.asked("NEAR-COMMITTER", messages.dr2_is_it_the_committer(path, decider), shown)
         return ENDS.named("NAMED", shown)
     return ENDS.named(
         "FROM-DIAL", *(messages.dr0_decider(path, after.value(path, "decider")) for path in made)
