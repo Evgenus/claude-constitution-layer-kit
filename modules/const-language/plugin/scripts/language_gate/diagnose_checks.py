@@ -92,8 +92,9 @@ def _bound(found: LanguageDials, rule: Rule, project: Project, paths: Sequence[s
 
 
 def d4(project: Project) -> Counted:
-    """A number set above the module's default that no covered document comes near: the default would hold
-    every document as well, so the raise buys nothing today, and a document may grow to the number unseen."""
+    """A number set above the module's default, while every covered document that the rule holds is at or
+    under the default: the default would hold them all, so the raise buys nothing today, and a document may
+    grow to the number unseen."""
     found = own(project)
     written = as_written(project)
     raised = [
@@ -219,6 +220,8 @@ def d8(project: Project) -> Iterator[Seen]:
     """A negated pattern of `territories` that takes no document out, or that takes out every one."""
     found = own(project)
     patterns = list(found.territories)
+    if not any(pattern.startswith("!") for pattern in patterns):
+        raise NothingToLookAt(messages.d8_no_negation())
     paths = documents(project)
     whole = project.match(patterns, paths)
     for at, pattern in enumerate(patterns):
@@ -253,11 +256,22 @@ def d10(project: Project) -> Counted:
     away = ignored(project)
     held = covered(project, found, away)
     if held:
-        tops = sorted({path.split("/", 1)[0] for path in held if "/" in path})
-        whole = len(tops) == 1 and all(path.startswith(f"{tops[0]}/") for path in held)
         written = "territories" in as_written(project)
-        yield messages.d10_ignored(held, tops[0] if whole else None, list(found.territories), written)
+        folder = _ignored_folder(project, found, held)
+        yield messages.d10_ignored(held, folder, list(found.territories), written)
     return messages.d10_looked_at(len(away))
+
+
+def _ignored_folder(project: Project, found: LanguageDials, held: Sequence[str]) -> str | None:
+    """The deepest folder that holds every one of these files, where a negated pattern of it takes no document
+    out that the scan reads; None where there is no such folder."""
+    folder = os.path.commonpath([os.path.dirname(path) for path in held])
+    if not folder:
+        return None
+    paths = documents(project)
+    before = project.match(list(found.territories), paths)
+    after = project.match([*found.territories, f"!{folder}/**"], paths)
+    return folder if before == after else None
 
 
 # ---------------------------------------------------------------- the hook after a write

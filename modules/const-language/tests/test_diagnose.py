@@ -543,6 +543,13 @@ def d6_quiet(small: Small) -> None:
     quiet(small.look("D6"), "1 entry by pattern")
 
 
+def d6_none_fails(small: Small) -> None:
+    """A departure by pattern whose documents all pass: D5 tells it, and D6 has nothing to add."""
+    lifted = {"paths": ["docs/notes/**"], "allow": ["sentence"], "reason": "notes stand"}
+    small.dials(departures=[lifted])
+    quiet(small.look("D6"), "1 entry by pattern")
+
+
 def d6_none_by_pattern(small: Small) -> None:
     lifted = {"paths": [f"/{DOC}"], "allow": ["sentence"], "reason": "it stands"}
     small.dials(departures=[lifted])
@@ -551,7 +558,7 @@ def d6_none_by_pattern(small: Small) -> None:
 
 @item(43, "D6 tells a departure by pattern that lifts a rule in documents that do not need it")
 def test_d6(play: Callable[..., None]) -> None:
-    play(d6_wider, d6_quiet, d6_none_by_pattern)
+    play(d6_wider, d6_quiet, d6_none_fails, d6_none_by_pattern)
 
 
 # ---------------------------------------------------------------- D7 to D10: the territories
@@ -575,6 +582,13 @@ def d7_dead_pattern(small: Small, pattern: str, fix: str | None) -> None:
         ),
     )
     same(looked.amount, "2 patterns")
+
+
+def d7_untracked(small: Small) -> None:
+    """A pattern that reaches only a document git does not track yet reaches a document: the scan reads it."""
+    small.write("drafts/b.md", NOTE)
+    small.dials(territories=["docs/**", "drafts/**"])
+    quiet(small.look("D7"), "2 patterns")
 
 
 def d7_quiet(small: Small) -> None:
@@ -604,6 +618,7 @@ def test_d7(play: Callable[..., None]) -> None:
             " the"
             " pattern in the letter case of the files.",
         ),
+        d7_untracked,
         d7_quiet,
         d7_idle,
     )
@@ -617,7 +632,7 @@ def d8_takes_nothing(small: Small) -> None:
             Kind.FINDING,
             f"`!docs/old/**` in {TERRITORIES}",
             ("the territories cover the same documents with it and without it",),
-            "The pattern takes no document out, so the documents it was meant to leave out are read.",
+            "The pattern changes nothing: no document that the patterns before it cover is taken out by it.",
         ),
     )
 
@@ -641,7 +656,7 @@ def d8_quiet(small: Small) -> None:
     small.commit("an old page")
     quiet(small.look("D8"))
     small.dials()
-    quiet(small.look("D8"))
+    idle(small.look("D8"), "`territories` holds no negated pattern")
 
 
 @item(45, "D8 names a negated pattern of the territories that takes no document out, or every one")
@@ -711,6 +726,28 @@ def d10_ignored(small: Small, written: bool) -> None:
     same(looked.amount, "2 ignored Markdown files")
 
 
+def d10_deeper_folder(small: Small) -> None:
+    """Git ignores a folder inside one that holds tracked documents: the fix names the ignored folder, so
+    that it takes no tracked document out."""
+    small.write(".gitignore", "docs/drafts/\n")
+    small.write("docs/drafts/plan.md", NOTE)
+    small.commit("ignore drafts")
+    same(
+        small.look("D10").seen[0].fix,
+        "Where these files are not to be read: in `constitution.yaml`, under `const-language`, set"
+        ' `territories` to the two patterns `*.md` and `!docs/drafts/**`, one per line under "- ".',
+    )
+
+
+def d10_no_safe_negation(small: Small) -> None:
+    """An ignored file beside a tracked one in the same folder: no negated pattern of a folder spares the
+    tracked one, so no fix is given."""
+    small.write(".gitignore", "docs/notes/local.md\n")
+    small.write("docs/notes/local.md", NOTE)
+    small.commit("ignore one note")
+    same(small.look("D10").seen[0].fix, None)
+
+
 def d10_two_folders(small: Small) -> None:
     small.write(".gitignore", "local/\nbuild/\n")
     small.write("local/notes.md", NOTE)
@@ -731,7 +768,14 @@ def d10_quiet(small: Small) -> None:
     47, "D10 tells the ignored Markdown files the territories cover, which the hook reads and the scan never"
 )
 def test_d10(play: Callable[..., None]) -> None:
-    play(partial(d10_ignored, written=False), partial(d10_ignored, written=True), d10_two_folders, d10_quiet)
+    play(
+        partial(d10_ignored, written=False),
+        partial(d10_ignored, written=True),
+        d10_deeper_folder,
+        d10_no_safe_negation,
+        d10_two_folders,
+        d10_quiet,
+    )
 
 
 # ---------------------------------------------------------------- D11 and D12: the hook after a write
@@ -829,6 +873,11 @@ def test_d11(play: Callable[..., None]) -> None:
         ),
         partial(d11_hook_is_silent, script="exit 0\n", lines=()),
         partial(d11_hook_is_silent, script="echo 'GREEN: all fine'\n", lines=("GREEN: all fine",)),
+        partial(
+            d11_hook_is_silent,
+            script="echo 'RED: docs/notes/a.md:5: a sentence'\nexit 0\n",
+            lines=("RED: docs/notes/a.md:5: a sentence",),
+        ),
         d11_hook_breaks,
         d11_hooks_off,
         d11_switched_off,
@@ -843,9 +892,8 @@ def d12_warns(small: Small, green: bool) -> None:
     small.dials(severity="warn")
     small.commit("warn")
     means = (
-        "After a write that breaks a rule at error, the session is told, and the hook does not block. The"
-        " scan"
-        " stays red."
+        "After a write that breaks a rule at error, the session is told, and the hook does not block. A"
+        " document that breaks such a rule is still red in the scan."
     )
     saw(
         small.look("D12"),
@@ -1064,7 +1112,7 @@ def entry_checks(small: Small) -> None:
     same((done.code, done.stderr), (0, ""))
     lines = done.stdout.splitlines()
     same([line.split("  ")[0] for line in lines if line[:1] == "D" and line[1:2].isdigit()], list(CHECKS))
-    closing = "8 of 14 checks ran, 0 could not, 6 had nothing to look at. finding: 0, fact: 1, relay: 2"
+    closing = "7 of 14 checks ran, 0 could not, 7 had nothing to look at. finding: 0, fact: 1, relay: 2"
     same(lines[-1], closing)
 
 

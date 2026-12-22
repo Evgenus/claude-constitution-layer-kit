@@ -630,8 +630,12 @@ def d8_takes_nothing(pattern: str) -> Seen:
         Kind.FINDING,
         f"`{echoed(pattern)}` in {_dial('territories')}",
         ("the territories cover the same documents with it and without it",),
-        "The pattern takes no document out, so the documents it was meant to leave out are read.",
+        "The pattern changes nothing: no document that the patterns before it cover is taken out by it.",
     )
+
+
+def d8_no_negation() -> str:
+    return "`territories` holds no negated pattern"
 
 
 def d8_takes_all(pattern: str, documents: int) -> Seen:
@@ -723,9 +727,8 @@ def d11_hook_is_silent(path: str, rule: Rule, level: str, line: str, code: int, 
 
 def d12_warns(green: bool) -> Seen:
     means = (
-        "After a write that breaks a rule at error, the session is told, and the hook does not block. The"
-        " scan"
-        " stays red."
+        "After a write that breaks a rule at error, the session is told, and the hook does not block. A"
+        " document that breaks such a rule is still red in the scan."
     )
     if green:
         means += " The scan is green today, so `block` would stop nothing now."
