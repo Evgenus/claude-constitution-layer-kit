@@ -22,9 +22,10 @@ It plays, in this order:
                 and what it leaves running, locked or piped does not hold the runner;
   the runs      the sample runs of `constitution_layer_kit.testing.sample`, and those of the module: the
                 mapping `RUNS` of `made_up_runs.py` in its tests folder, where it has one. Each run must get a
-                right name. A sample run counts as at work where a turn-end hook answered or the module's own
-                sign shows, since a module may have no turn-end hook. Of a module with none, the sample
-                runs that act after a message of their own are left out: only a red keeps them going.
+                right name, in the folder its acts were made from. A sample run counts as at work where a
+                turn-end hook answered or the module's own sign shows, since a module may have no turn-end
+                hook. Of a module with none, the sample runs that act after a message of their own are left
+                out: only a red keeps them going.
 
 The projects are two small ones, made here: one with one commit and one with two. They hold the files of the
 mapping `PROJECT` of the module's `made_up_runs.py`, so that its scenarios can arise there. `--project` names
@@ -815,11 +816,18 @@ def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
                 if number >= len(wanted):
                     break
                 made_up = wanted[number]
-                made, _ = play(stage, found, scenario, made_up.acts, handed=handed)
+                # The run plays in the folder its acts were made from, so that a path they name, such as
+                # the module's own command, is the one of the run itself.
+                with mock.patch.object(runs, "prepare", partial(_same, copy)):
+                    made, _ = play(stage, found, scenario, made_up.acts, handed=handed)
             verdict = made.verdict
             text = f"{real.name}, {scenario.key}, {made_up.name}: {verdict.end}, {verdict.answer}"
             good = verdict.end in made_up.ends
             tally.line(good, "run", text if good else f"{text}, wanted {made_up.ends}: {verdict.seen}")
+
+
+def _same(kept: Place, _: Project) -> Place:
+    return kept
 
 
 def _goes_on(made_up: MadeUp) -> bool:
