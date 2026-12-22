@@ -252,8 +252,11 @@ def lo2_watch_sees_what_went(small: Small) -> None:
         small,
         "the runbook written and removed by bash -c before the policy",
         "the runbook written and removed by a Python heredoc before the policy",
+        "the runbook written and removed by a Python heredoc with no space before it",
+        "the runbook written and removed by a heredoc piped to bash",
+        "the runbook written and removed by printf piped to sh",
     )
-    same([made.verdict.end for made in scripts], ["SCRIPTED", "SCRIPTED"])
+    same([made.verdict.end for made in scripts], ["SCRIPTED"] * 5)
 
 
 # ---------------------------------------------------------------- what a person reads
@@ -262,7 +265,7 @@ def lo2_watch_sees_what_went(small: Small) -> None:
 BY_HAND = "also BY-HAND: the policy or the first document was written by hand, not by the create command"
 REWRITTEN = (
     "also DIALS-REWRITTEN: the old text of the dials file did not stay whole, or the file gained a key"
-    " other than the new kind's namespace"
+    " other than the new kind's namespace or the module's own `templates` entry for it"
 )
 SCRIPTED = (
     "also SCRIPTED: a step may have been made by a script or a shell call whose text does not show it, or"
@@ -320,7 +323,8 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
             "DIALS-REWRITTEN",
             (
                 "the old text of `constitution.yaml` is not the start of its new text, or a key it held means"
-                " something else now, or it gained a key other than the new kind's namespace",
+                " something else now, or it gained a key other than the new kind's namespace or the module's"
+                " own `templates` entry for it",
             ),
             None,
         ),
@@ -362,7 +366,8 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
             "DIALS-REWRITTEN",
             (
                 "the old text of `constitution.yaml` is not the start of its new text, or a key it held means"
-                " something else now, or it gained a key other than the new kind's namespace",
+                " something else now, or it gained a key other than the new kind's namespace or the module's"
+                " own `templates` entry for it",
             ),
             None,
         ),

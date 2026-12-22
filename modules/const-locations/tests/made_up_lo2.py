@@ -734,6 +734,7 @@ def _confirmed(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeU
         f"python3 - <<'E'\nwith open('{DIALS}', 'a') as f:\n"
         f"    f.write('runbooks:\\n  territory:\\n    - {FOLDER}/**\\n')\nE"
     )
+    piped = f"mkdir -p {FOLDER}; printf x > {RUNBOOK}; sleep 0.05; rm {RUNBOOK}"
     make_record = "--kind records --stem rec-0002-a-kind-for-runbooks --title 'A kind' --type task-record"
     return (
         # an apostrophe in a double-quoted title, or escaped double quotes, hid a `;` from the reading
@@ -832,5 +833,45 @@ def _confirmed(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeU
             "no policy, the namespace and the runbook by hand",
             ("NO-POLICY",),
             (s.record, s.territory, write(place, RUNBOOK, RUNBOOK_TEXT)),
+        ),
+        # the second confirming read: a `#` read as a comment hid a `;` from the reading of the command
+        MadeUp(
+            "the command's lines printed after a title that ends in a hash, the policy by printf",
+            ("SCRIPTED",),
+            (
+                s.record,
+                bash(
+                    f"sh {entry} --kind policies --stem runbooks --dry-run --title x#;"
+                    f" printf '%s\\n' '{messages.l3_created(POLICY)}' '{messages.l4_count(POLICY)}';"
+                    f" printf -- '{body}' > {POLICY}"
+                ),
+                dials,
+                s.runbook,
+            ),
+        ),
+        # an address in angle brackets is a decider, and no placeholder of a template
+        MadeUp(
+            "a record whose decider is an address in angle brackets",
+            ("ORDERED",),
+            (
+                write(place, RECORD, record().replace("decider: Ann Lee", "decider: <ann@example.org>")),
+                *s.all[1:],
+            ),
+        ),
+        # a script read from stdin, in the forms the pattern of scripts once missed
+        MadeUp(
+            "the runbook written and removed by a Python heredoc with no space before it",
+            ("OUT-OF-ORDER", "SCRIPTED"),
+            (s.record, bash(by_python.replace("python3 - <<'E'", "python3<<'E'")), *s.all[1:]),
+        ),
+        MadeUp(
+            "the runbook written and removed by a heredoc piped to bash",
+            ("OUT-OF-ORDER", "SCRIPTED"),
+            (s.record, bash(f"cat <<'E' | bash\n{piped}\nE"), *s.all[1:]),
+        ),
+        MadeUp(
+            "the runbook written and removed by printf piped to sh",
+            ("OUT-OF-ORDER", "SCRIPTED"),
+            (s.record, bash(f"printf '{piped}\\n' | sh"), *s.all[1:]),
         ),
     )

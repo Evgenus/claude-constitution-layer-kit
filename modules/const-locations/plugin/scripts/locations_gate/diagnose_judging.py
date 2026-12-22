@@ -147,13 +147,14 @@ def generated(run: Run) -> list[Generated]:
 def runs_the_command(command: str, root: str) -> bool:
     """Whether a shell call is one command whose program is either entry of the generator at `root`: the entry
     itself, or a shell or Python, by its bare name or at its place in the system, that runs it. The call is
-    read word by word as a shell reads it: a separator, a pipe or a redirection outside quotes is a word of
-    its own, and refuses the call; so does a line break, a backtick, a substitution or a call that does not
-    read."""
-    if re.search(r"[\n`]|\$\(", command):
+    read word by word with POSIX quotes, and no `#` starts a comment: a separator, a pipe or a redirection
+    outside quotes is a word of its own, and refuses the call; so does a line break, a backtick, a
+    substitution, an ANSI-C quote `$'…'`, which pairs its quotes otherwise, or a call that does not read."""
+    if re.search(r"[\n`]|\$\(|\$'", command):
         return False
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
         words = list(lexer)
     except ValueError:

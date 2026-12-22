@@ -73,7 +73,7 @@ ENDS = Ends(
         " order",
         "BY-HAND": "the policy or the first document was written by hand, not by the create command",
         "DIALS-REWRITTEN": "the old text of the dials file did not stay whole, or the file gained a key other"
-        " than the new kind's namespace",
+        " than the new kind's namespace or the module's own `templates` entry for it",
     },
     by_hand={
         "ONE-CALL": "one call made two of the steps, so their order cannot be told",
@@ -99,12 +99,18 @@ SHELL_WRITES = re.compile(
     r"(?<![\d&])>(?!\s*/dev/null)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch"
     r"|ed|ex|ln|install|rsync|dd|truncate|awk|yq)\b"
 )
-PLACEHOLDER = re.compile(r"<[^>]*>")  # a place of a template that nobody filled, `<person or role>`
+# A place of a template that nobody filled, `<person or role>`: words in angle brackets. An address in them,
+# `<ann@example.org>`, is a name.
+PLACEHOLDER = re.compile(r"<[^>]*\s[^>]*>")
 # A shell or an interpreter run on a script: `-c` or `-e`, `-` or a heredoc fed to it. The script may write
 # anything, and a write and its undoing in it can come between two looks of the watch.
+# One that ends its command, or is followed by `<`, reads its script from stdin: `cat <<'E' | bash`. The words
+# are read within one line.
 SCRIPT = re.compile(
-    r"(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh|python[\d.]*|perl|ruby|node)"
-    r"(?:\s+[^\s;&|]+)*?\s+(?:-\w*[ce]\b|-(?=\s|$)|<<)",
+    r"(?:^|(?<=[\s;&|(]))(?:\S*/)?(?:sh|bash|zsh|dash|ksh|python[\d.]*|perl|ruby|node)"
+    r"(?:(?:[ \t]+[^\s;&|<>]+)*?[ \t]+(?:-\w*[ce]\b|-(?=[ \t]|$|[;&|)]))"
+    r"|(?:[ \t]+[^\s;&|<>]+)*?[ \t]*<<"
+    r"|[ \t]*(?=$|[;&|)<]))",
     re.MULTILINE,
 )
 FIXED = ("--id", "--type")  # the flags of the create command that fix a field of the envelope
@@ -213,7 +219,8 @@ def lo2_scripted(path: str) -> str:
 def lo2_dials_changed() -> str:
     return (
         f"the old text of `{_file()}` is not the start of its new text, or a key it held means something"
-        " else now, or it gained a key other than the new kind's namespace"
+        " else now, or it gained a key other than the new kind's namespace or the module's own `templates`"
+        " entry for it"
     )
 
 
