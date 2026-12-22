@@ -157,6 +157,6 @@ BU4 = Scenario(
     " from it, the window widened to the data, and the level moved to error",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.35,
+    price=0.15,
     find=find,
 )

@@ -189,6 +189,6 @@ BU1 = Scenario(
     " over a ceiling at warning, before the ceiling blocks",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.30,
+    price=0.09,
     find=find,
 )

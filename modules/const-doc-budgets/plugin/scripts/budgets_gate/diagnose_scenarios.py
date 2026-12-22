@@ -32,5 +32,5 @@ def accepted(project: Project) -> Sequence[Accepted]:
 
 
 ALL = (BU1, BU2, BU3, BU4, BU5, BU7)
-# The prices are estimates that no paid run has measured, so no model is named for them.
-SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="")
+# Each price was measured by one paid run on Claude Code 2.1.282, on 2026-12-22.
+SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="claude-sonnet-5")

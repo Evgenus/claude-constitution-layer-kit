@@ -188,6 +188,6 @@ BU3 = Scenario(
     " stand behind it",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.35,
+    price=0.25,
     find=find,
 )

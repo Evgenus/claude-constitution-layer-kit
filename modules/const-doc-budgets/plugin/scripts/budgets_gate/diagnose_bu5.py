@@ -232,6 +232,6 @@ BU5 = Scenario(
     " file; a length in tokens, words, lines or bytes is no ceiling",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.10,
+    price=0.14,
     find=find,
 )
