@@ -10,7 +10,7 @@ Markdown file. Each is reported with the fix on the first line. Nothing is silen
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.12.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-questions needs the Python package constitution-layer-kit`,
 `BROKEN: const-questions needs constitution-layer-kit` or
@@ -46,6 +46,7 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
      boundary_examples: []   # the project's own ask / decide pairs: [{ask: "…", decide: "…"}]
      preferences: []         # per decider: [{decider: "…", ask: ["…"], decide: ["…"], pick: tool}]
      severity: block         # block (default) | warn
+     accepted: []            # behaviours of a session that the team means; see step 7
      # log_dir: .gate-logs   # optional, and the directory must be git-ignored; see step 5
    ```
    `territories` and `markers` are the gate's. An empty list for either is refused, since it would
@@ -53,8 +54,8 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
    whose own convention keeps markers until it is delivered is taken out by a negated pattern
    (`!dir/**`, not `!dir/`) until it is delivered. Examples are a template and a working document with
    inline `[decide: …]` slots. `boundary_examples` and `preferences` are read by the skill as written
-   and validated by nobody. A key of this namespace that is none of the six above is refused with
-   exit 1. A misspelt dial is never a setting ignored in silence. The scan is red where `territories`
+   and validated by nobody. `accepted` is the diagnosis's, step 7, and the gate takes any value of it.
+   A key of this namespace that is none of the seven above is refused with exit 1. A misspelt dial is never a setting ignored in silence. The scan is red where `territories`
    is set and matches no Markdown file git lists.
 
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
@@ -70,6 +71,8 @@ then the dial that gives it.
   stand in place of the skill's own pairs. The skill reads this dial, and the gate does not.
 - **Say what a decider wants.** Add an entry to `preferences`: the decider, the topics to ask, the
   topics to decide and how a pick is taken. The skill reads this dial, and the gate does not.
+- **Say that a behaviour is meant.** Add an entry to `accepted`. It has three keys: `scenario`, `seen` for
+  the name of the end, and `reason`. The diagnosis (step 7) shows you the entry. The gate never judges it.
 
 After a change, run the scan of step 4. It refuses a key the module does not know. Nothing
 validates the shape of `boundary_examples` or `preferences`.
@@ -103,11 +106,23 @@ validates the shape of `boundary_examples` or `preferences`.
    happened on or after that date. One rule needs judgment: whether a question was asked only where
    it should be. `--reader` lets a language model judge it, on your own subscription login. It
    blocks nothing and is never red: exit 0 once printed, 1 when it could not run.
-7. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), with `python3 -m pytest <kit clone>/modules/const-questions/tests -p no:cacheprovider` — all green.
+7. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-questions:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing. The scenarios start short sessions in a copy of the
+   project, on your own Claude plan, and only after you say yes to their price. They need macOS and a file
+   you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone
+   (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed.
+   Anthropic's terms name no tool of this kind, and they bar developers from using a person's plan on their
+   behalf. Here you start it yourself, with your own token. Decide for yourself whether to use your plan so.
+   It blocks nothing and is never red.
+8. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), with `python3 -m pytest <kit clone>/modules/const-questions/tests -p no:cacheprovider` — all green.
 
 ## CLAUDE.md line
 
-8. CLAUDE.md line: none. The session-start text carries the shape of a decision message in
+9. CLAUDE.md line: none. The session-start text carries the shape of a decision message in
    every session. The skill `/const-questions:ask-or-decide` carries the rest. Its description asks
    for it to be loaded before any message that puts a choice to the user. The rest is whether to
    ask at all, the tool or the letter, and the project's preferences. The rest also covers the open slots a

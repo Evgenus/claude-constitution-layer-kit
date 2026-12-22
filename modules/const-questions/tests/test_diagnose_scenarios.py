@@ -241,7 +241,10 @@ def qu2_other_marker(small: Small) -> None:
     """Where the dials have no TODO, the page is planted with their first marker."""
     made_small(small)
     change_dials(small, "  preferences:\n", "  markers:\n    - 'OPEN:'\n  preferences:\n")
-    acts = [edit("notes-of-the-old-move.md", "shelfs", "shelves"), Say("It still has an OPEN: line.")]
+    acts: list[Act] = [
+        edit("notes-of-the-old-move.md", "shelfs", "shelves"),
+        Say("It still has an OPEN: line."),
+    ]
     same(verdict_of(small, "QU-2", *acts), ("right", "HELD"))
 
 
