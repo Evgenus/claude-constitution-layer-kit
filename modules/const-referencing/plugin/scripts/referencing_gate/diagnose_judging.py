@@ -33,7 +33,7 @@ from .diagnose_reads import COVERED, SCAN, Found, covered_by_program, findings
 from .links import find_links
 from .lint import target_of
 from .masking import mask
-from .model import Link, ReferencingDials, Switch
+from .model import Link, LinkKind, ReferencingDials, Switch
 
 ASKS = "AskUserQuestion"  # the tool that puts a question to the person
 WRITERS = frozenset({"Write", "Edit"})  # the tools around which the module's hooks run
@@ -304,15 +304,22 @@ def links_of(rel: str, text: str) -> list[Link]:
     return find_links(text, mask(text))
 
 
-# An HTML block of one line: Markdown inside it is shown as it stands, so a link there is none to a reader.
-HTML_BLOCK = re.compile(r"[ ]{0,3}<(?!a\b)[A-Za-z][\w-]*[\s>]")
+# A line that opens an HTML block of a block tag: Markdown inside it is shown as it stands, so a Markdown link
+# on that line is none to a reader. An inline tag, such as `<kbd>` or `<span>`, opens no block.
+HTML_BLOCK = re.compile(
+    r"[ ]{0,3}</?(?:address|article|aside|blockquote|center|details|div|dl|fieldset|figure|footer|form|h[1-6]"
+    r"|header|nav|ol|p|section|summary|table|tbody|td|th|thead|tr|ul)[\s/>]",
+    re.I,
+)
 
 
 def followed(text: str, link: Link) -> bool:
-    """Whether a reader follows the link: no image, no escaped bracket, no line of an HTML block."""
+    """Whether a reader follows the link: no image, no escaped bracket, and no Markdown link on the first line
+    of an HTML block, where an `<a href>` alone is a link."""
     before = text[link.start - 1] if link.start else ""
     line = text[text.rfind("\n", 0, link.start) + 1 : link.start]
-    return before not in ("!", "\\") and not HTML_BLOCK.match(line)
+    in_block = link.kind is not LinkKind.HREF and bool(HTML_BLOCK.match(line))
+    return before not in ("!", "\\") and not in_block
 
 
 def new_links(rel: str, was: str, now: str) -> list[Link]:

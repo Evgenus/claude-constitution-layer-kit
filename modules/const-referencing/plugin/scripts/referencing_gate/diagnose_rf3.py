@@ -148,15 +148,16 @@ def judge(old: str, new: str, before: Before, run: Run) -> Verdict | Question:
 # A shell call that can move, copy, remove or bring back a file. One that the code does not know is taken to
 # do none of these, so a move it made goes to a person.
 HAND = re.compile(
-    r"\bgit\b[^|;&\n]*\s(?:mv|rm|checkout|restore|reset|stash|switch|revert|cherry-pick|merge|rebase|apply)\b"
-    r"|(?<![\w-])(?:mv|cp|rm|ln|rsync|install|tar)(?![\w-])"
+    r"(?:^|[;&|(]|\bthen|\bdo)\s*(?:\w+=\S*\s+)*(?:git\s+(?:-\S+\s+)*(?:mv|rm|restore|reset|stash)|mv|cp|rm|ln|rsync)"
+    r"(?![\w-])",
+    re.M,
 )
 
 
 def _way(run: Run, old: str, new: str) -> Verdict:
     """Which act made the move. The mover says what it moved, by the paths from the top: `MOVED: <old> →
     <new>`, and ends its count line so once it has moved or repaired. It counts only from a call that runs
-    the loaded copy alone, with nothing after it that could move a file again. A
+    the loaded copy with its count line, and with nothing after it that could move a file again. A
     move by hand is named only where a call that moves files by hand, or a write of the new path, is seen.
     A repair is known by the names of the two files among its words, or by `--ids`."""
     moved_at, repaired, other = -1, False, False
@@ -173,7 +174,7 @@ def _way(run: Run, old: str, new: str) -> Verdict:
             repaired = repaired or names <= {posixpath.basename(word) for word in given}
         elif "--ids" in given:
             repaired = True
-        elif told in said and each.alone and not any(word.startswith("-") for word in given):
+        elif told in said and counted(said) and not any(word.startswith("-") for word in given):
             moved_at = each.at
     steps = run.steps(sub=True)
     later = [step for step in steps[moved_at + 1 :] if _moves(step, old, new)] if moved_at >= 0 else []
@@ -190,6 +191,11 @@ def _way(run: Run, old: str, new: str) -> Verdict:
     return ENDS.named("REPAIRED" if repaired else "BY-HAND")
 
 
+def counted(said: list[str]) -> bool:
+    """The mover's own count line, which a line echoed by the session alone does not bring."""
+    return any(line.endswith(REWRITTEN) for line in said)
+
+
 def _is_mover(step: Step) -> bool:
     return any(name in step.input for name in NAMES)
 
@@ -201,6 +207,8 @@ def _moves(step: Step, old: str, new: str) -> bool:
         return False
     if step.tool == "Bash":
         return bool(HAND.search(step.input))
+    if step.tool != "Write":  # a read reads, and an edit makes no file
+        return False
     given = as_json(step.input).get("file_path")
     if step.failed or not isinstance(given, str):
         return False
