@@ -680,7 +680,7 @@ def d0_managed() -> str:
 
 
 def d1_check(lines: Sequence[str], means: str, fix: str | None) -> Seen:
-    """The module's own lines, word for word, as its check prints them in this clone."""
+    """The module's own lines, word for word, as its check prints them in this clone over git's files."""
     return Seen(Kind.RELAY, "setup-commit-log.sh --check", tuple(lines), means, fix)
 
 
@@ -701,8 +701,8 @@ def d1_logs_part() -> str:
 def d1_fix() -> str:
     return (
         'Run sh "<plugin root>/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
-        " clone's own git configuration, `.git/config`. Where the line still comes after that, take the key"
-        " out of the file it names."
+        " clone's own git configuration, the file `config` of its git common directory, which its line SET"
+        " names. Where the line still comes after that, take the key out of the file it names."
     )
 
 
@@ -792,10 +792,11 @@ def d5_no_node() -> Seen:
 
 
 def d5_no_npm(folder: str | None) -> Seen:
+    """`folder`: the data folder the clone records, where it stands."""
     where = (
         f"no pinned ccusage stands in {escaped(folder)}"
         if folder
-        else "no data folder with ccusage is recorded"
+        else "no recorded data folder with ccusage stands"
     )
     return Seen(
         Kind.FINDING,

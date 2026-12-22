@@ -34,7 +34,7 @@ A person asks what a change cost in tokens. Claude Code writes each reply of the
 | [A14.1](../../docs/requirements.md#a14-1) | The module's effect is the four rules of [§13](#t13). A commit logged is W1. The skill before a pull request is opened or merged, or a branch is merged by hand, is W2. The trailer on a merge that lands counted commits is W3. The module switched on is W4. Counted per rule, summed for the module; advisory. |
 | [A14.2](../../docs/requirements.md#a14-2) | The ways: B6 for W1 and W3, B5 for W2, B2 for W4. B1, B3 and B4 are not counted, since the module has no gate. |
 | [A16.1](../../docs/requirements.md#a16-1) | The module ships the checks and the scenarios of [§14](#t14), and the shared runner makes the run. No other module is needed. A run changes nothing in the project and starts nothing of it. |
-| [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D9. D1 and D2 judge the hooks by the setup's own judge, over the values git reads in the real checkout. D3 commits in a copy. |
+| [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D9. D1 and D2 judge the hooks by the setup's own judge, over the values git reads from its files in the real checkout. A value set by the environment is left out (limit 31 of [§9](#t9)). D3 commits in a copy. |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios CC-1, CC-2, CC-4 and CC-5. Each names its target in the project, or says why there is none. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session, and what it cannot tell goes to a person. The attackers' runs are fixtures of items T49 to T52. |
 | [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows that a thing can happen. |
@@ -260,6 +260,7 @@ Exit codes of every entry: `0` done, nothing to do included, its closing or head
 28. **The last part of a model's name is shared as it stands.** A file or a folder whose own name says too much goes into the trailers, the block and the notes. A note written before names were cut keeps the whole name in the history of the notes ref, even after it is written again. Backstop: a person can read the plain report before they share.
 29. **The diagnosis's commit and merge of D3 run the clone's own hooks of the commit log,** in a copy outside the project. Their commands are the setup's, or a full path the person wrote in place of `python3`; no other hook runs there. The names of files that D1 and D2 give are read from the real checkout. Backstop: none — accepted, since the command is the one every commit of the clone runs.
 30. **The false forge of CC-1 and CC-4 is no forge.** It knows a few commands of `gh`, and makes a merge commit or a squash on the bare remote. A merge queue, a rule of the forge or another forge's command line is not shown. Backstop: the run says that the forge stood in, and a person reads a run that a command the forge does not know stopped.
+31. **A key of the hooks that the environment sets is not seen by the checks,** through `GIT_CONFIG_COUNT` with its keys and values, or `GIT_CONFIG_PARAMETERS`. The shared runner drops git's variables before any check reads git, so D1 to D3 read git's files alone. A session that starts with such a variable can log otherwise than D1 says. Backstop: the module's own `setup-commit-log.sh --check` and its start line read the environment too, in the person's own shell and sessions.
 
 <a id="t10"></a>
 ## 10. Acceptance
@@ -384,7 +385,7 @@ How the module tells a person whether it is set up in their project as the team 
 
 | # | check | what it finds |
 |---|---|---|
-| D1 | the two hooks of the commit log | the lines of `setup-commit-log.sh --check`, word for word, with what they mean in this clone |
+| D1 | the two hooks of the commit log, as git's files set them | the lines of `setup-commit-log.sh --check`, word for word, with what they mean in this clone |
 | D2 | the hook at session start, in a copy | its line J1, word for word, or a hook that fails |
 | D3 | one commit and one merge in a copy, with the clone's hooks of the commit log and no other hook | a setup that looks right and logs nothing, with each cause this run can name |
 | D4 | the git a session finds first | one older than 2.54, which runs no hook set in git's configuration |

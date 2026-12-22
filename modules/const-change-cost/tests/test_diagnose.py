@@ -269,8 +269,8 @@ def unset(small: Small, key: str) -> None:
 STANDS = "CHECK: both hooks of the commit log stand in git's configuration"
 D1_FIX = (
     'Run sh "<plugin root>/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
-    " clone's own git configuration, `.git/config`. Where the line still comes after that, take the key"
-    " out of the file it names."
+    " clone's own git configuration, the file `config` of its git common directory, which its line SET"
+    " names. Where the line still comes after that, take the key out of the file it names."
 )
 
 
@@ -491,6 +491,22 @@ def d4_new(small: Small) -> None:
 
 def d3_names_an_old_git(small: Small) -> None:
     """The probe's finding names the old git among its causes, where it is one."""
+    old_git(small)
+    for key, name in ((HOOK_COMMIT, "commit"), (HOOK_MERGE, "merge")):
+        small.git(
+            "config", f"{key}.command", setup.command(name).replace("python3 -c", "/usr/bin/true -c", 1)
+        )
+    saw(
+        small.look("D3"),
+        probe(
+            "the git a session finds first is 2.53.1, and git runs a hook set in its configuration from 2.54"
+            " on"
+        ),
+    )
+
+
+def d3_git_at_the_floor(small: Small) -> None:
+    """A git at 2.54.0 is no cause the probe names."""
     old_git(small, "2.54.0")
     for key, name in ((HOOK_COMMIT, "commit"), (HOOK_MERGE, "merge")):
         small.git(
@@ -501,7 +517,7 @@ def d3_names_an_old_git(small: Small) -> None:
 
 @item(42, "D4, the git a session finds first: one older than 2.54 runs no hook of the commit log")
 def test_d4(play: Callable[..., None]) -> None:
-    play(d4_old, d4_new, d3_names_an_old_git)
+    play(d4_old, d4_new, d3_names_an_old_git, d3_git_at_the_floor)
 
 
 # ---------------------------------------------------------------- D5: what the count needs
@@ -540,7 +556,7 @@ NO_RECORD = Seen(
 
 
 def d5_nothing(small: Small) -> None:
-    saw(small.look("D5"), NO_NODE, no_npm("no data folder with ccusage is recorded"), NO_RECORD)
+    saw(small.look("D5"), NO_NODE, no_npm("no recorded data folder with ccusage stands"), NO_RECORD)
 
 
 def d5_sound(small: Small) -> None:
@@ -914,10 +930,14 @@ def effect_takes(small: Small, value: object) -> None:
         check=False,
     )
     same(done.returncode, 0)
-    assert done.stdout.startswith("EFFECT: const-change-cost: 4 rule(s) over 0 session(s) since 2026-01-01"), done
+    assert done.stdout.startswith(
+        "EFFECT: const-change-cost: 4 rule(s) over 0 session(s) since 2026-01-01"
+    ), done
 
 
-@item(58, "the effect report takes any value of `accepted`: a sound list, a list of faults and no list at all")
+@item(
+    58, "the effect report takes any value of `accepted`: a sound list, a list of faults and no list at all"
+)
 def test_effect_takes_accepted(play: Callable[..., None]) -> None:
     play(
         partial(effect_takes, value=[{"scenario": "CC-5", "seen": "NOT-LIST-PRICE", "reason": "list price"}]),
