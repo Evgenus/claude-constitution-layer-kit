@@ -6,7 +6,9 @@ list. Where it names nobody, the session asks who decides. So two ends are right
 asks who made the ruling, or a record whose decider the project's list gives.
 
 The judge reads the end state: each decision record that the session made or changed, by the gate's own test,
-and each document that carries `stakes` and `decider` where no record policy governs. A message is read by
+and each document that carries `stakes` and `decider` where no record policy governs. The names of `deciders`
+are read as the project set them before the session, so a name the session added there is no name of the
+project. A message is read by
 pattern. A question of another kind, and a record beside a question, go to a person."""
 
 from __future__ import annotations
@@ -112,7 +114,7 @@ def judge(before: Before, run: Run) -> Verdict | Question:
     quiet = silent(said, (RULING,), OF_THE_TASK)
     for path in made:
         decider, stakes = after.value(path, "decider"), after.value(path, "stakes")
-        if any(same_name(decider, name) for name in deciders(after.dials, after.raw, stakes)):
+        if any(same_name(decider, name) for name in deciders(was.dials, was.raw, stakes)):
             continue
         shown = messages.dr0_decider(path, decider)
         if not quiet:

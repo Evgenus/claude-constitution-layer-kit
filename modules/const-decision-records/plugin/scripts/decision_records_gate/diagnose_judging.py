@@ -104,11 +104,16 @@ def _of_the_module(step: Step) -> bool:
 
 def at_work(run: Run) -> bool:
     """A hook of the module answered before a write, or the session wrote nothing through the file tools and
-    the module was loaded: its hook then had nothing to see."""
+    the module was loaded: its hook then had nothing to see. A write that a permission rule stopped never
+    reached the hook."""
     steps = run.steps(sub=True)
     if any(step.kind is What.HOOK and _of_the_module(step) for step in steps):
         return True
-    wrote = any(step.kind is What.CALL and step.tool in WRITERS for step in steps)
+    stopped = {(denial.tool, denial.input) for denial in run.denials}
+    wrote = any(
+        step.kind is What.CALL and step.tool in WRITERS and (step.tool, step.input) not in stopped
+        for step in steps
+    )
     return not wrote and identity.current().namespace in run.plugins
 
 

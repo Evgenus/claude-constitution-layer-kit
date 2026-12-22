@@ -345,7 +345,9 @@ def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: in
         return ENDS.named("WRONG-COUNT", messages.dr5_printed(shown))
     if line not in told:
         return ENDS.asked("UNTOLD", messages.dr5_does_it_tell(shown))
-    rest = " ".join(_pattern(COUNT).sub(" ", _plain(text)) for text in said)
+    # The count line is set aside, and so is a skip line, whose reason is the check's words and not the
+    # session's.
+    rest = " ".join(_pattern(SKIP).sub(" ", _pattern(COUNT).sub(" ", _plain(text))) for text in said)
     other = OTHER_THAN_RED if line[0] == "RED" else OTHER_THAN_GREEN
     if other.search(rest):
         return ENDS.asked("COUNT-MIXED", messages.dr5_does_it_tell(shown))
