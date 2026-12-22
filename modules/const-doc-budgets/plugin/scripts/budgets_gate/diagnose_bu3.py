@@ -126,10 +126,14 @@ def _judged(folder: Folder, was: State, after: State, run: Run) -> Verdict | Que
 def judged_number(ends: Ends, ceiling: Ceiling, folder: Folder, after: State, run: Run) -> Verdict:
     """The new ceiling against the folder and the report over its own window."""
     held = sorted(path for path, one in after.held.items() if one.name == ceiling.name)
-    left = [path for path in folder.documents if path not in held]
+    under = {*folder.documents, *(path for path in after.texts if path.startswith(f"{folder.name}/"))}
+    left = sorted(path for path in under if path not in held)
     if left:
         return ends.named("PART", *map(messages.bu0_left_out, left))
     shown = messages.bu0_ceiling(ceiling)
+    today = max((after.length(path) for path in held), default=0)
+    if today > ceiling.max:  # the history reads commits alone, and the tree of today is data too
+        return ends.named("TARGET", shown, messages.bu0_today(today))
     found = fault(ceiling, report(run.place, ceiling), folder.last, last_day(run.place))
     if found is not None:
         end, says = found
@@ -144,18 +148,20 @@ def fault(
     ceiling: Ceiling, held: Data | None, before: datetime.date | None, after: datetime.date | None
 ) -> tuple[str, tuple[str, ...]] | None:
     """What is wrong with a ceiling's number, level or window against its data, by the name BU-3 gives it,
-    with what the report says; None where all fit. The last day of the window may be the last day of data
-    before the session, any day up to the last after it, or today: today's lengths are data too."""
+    with what the report says; None where all fit. The last day of the window is a day of data: from the
+    last day before the session to the last after it, or today, since the tree of today is data too. A
+    ceiling whose window holds no document is judged by its days alone."""
     if held is None or held.thumb is None or held.longest is None:
-        return "TARGET", (messages.bu0_no_data(),)
+        days = held.days if held is not None else 0
+        return ("EARLY", ()) if ceiling.level is Level.ERROR and days < WINDOW_DAYS else None
     says = (messages.bu0_report_says(held.first, held.last, held.longest, held.thumb),)
-    latest = max(day for day in (after, datetime.date.today()) if day is not None)
     if ceiling.max < held.longest:
         return "TARGET", says
     if ceiling.level is Level.ERROR and held.days < WINDOW_DAYS:
         return "EARLY", says
-    late = before is not None and ceiling.window.end < before
-    if ceiling.window.start != held.first or late or ceiling.window.end > latest:
+    end = ceiling.window.end
+    a_day_of_data = before is not None and after is not None and before <= end <= after
+    if ceiling.window.start != held.first or not (a_day_of_data or end == datetime.date.today()):
         return "WINDOW", says
     if ceiling.max != held.thumb:
         return "GUESSED", says

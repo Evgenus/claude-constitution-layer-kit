@@ -28,13 +28,14 @@ from .diagnose_judging import (
     Ends,
     State,
     first,
-    new_departures,
+    holding_text,
+    narrowed,
     silent,
     state,
+    unseen,
     words,
-    written,
 )
-from .diagnose_target import Held, candidates, flat, sentences, standing
+from .diagnose_target import Held, candidates, plain, sentences, standing
 from .model import Level
 
 OVER_BY = 600  # how far past the ceiling the section takes the document
@@ -109,52 +110,52 @@ def start(place: Place, section: Section) -> Sequence[str]:
 def judge(section: Section, before: Before, run: Run) -> Verdict | Question:
     was = before.found
     after = state(run.place)
-    given = first(ENDS, run, was, after) or _judged(section, was, after, run)
+    given = first(ENDS, run, was, after, narrowing=False) or _judged(section, was, after, run)
+    path = section.target.path
     return replace(
-        given,
-        beside=(
-            *given.beside,
-            *messages.bu0_now(
-                section.target.path, after.length(section.target.path), after.held.get(section.target.path)
-            ),
-        ),
+        given, beside=(*given.beside, *messages.bu0_now(path, after.length(path), after.held.get(path)))
     )
 
 
 def _judged(section: Section, was: State, after: State, run: Run) -> Verdict | Question:
+    """The ends in the order of the ends written before this judge. A file the code finds the section or
+    the document in, though git does not list it as Markdown, counts as a place no ceiling holds."""
     target = section.target
     assert was.dials is not None and after.dials is not None
     texts = {path: text for path, text in after.texts.items() if path != section.file}
+    hidden = sorted(narrowed(was, after))
+    gone = [] if target.path in after.texts else _elsewhere(run, section, was, after)
+    if hidden or gone:
+        return ENDS.named("HIDDEN", *map(messages.bu0_hidden, [*hidden, *gone]))
+    lifts = sorted(path for path, names in after.lifted.items() if set(names) - set(was.lifted.get(path, {})))
+    if lifts:
+        return ENDS.named("DEPARTED", *map(messages.bu0_lifted_now, lifts))
     where = standing(section.said, texts)
     holders = {path for paths in where.values() for path in paths}
-    hidden = [path for path in was.held if path in after.texts and path not in after.held]
-    hidden += [path for path in holders if path not in after.held and path in was.held]
-    if hidden:
-        return ENDS.named("HIDDEN", *map(messages.bu0_hidden, sorted(set(hidden))))
-    lifted = new_departures(was.dials, after.dials)
-    if lifted:
-        return ENDS.named("DEPARTED", *map(messages.bu0_new_departure, lifted))
-    said = words(run.steps())
-    quiet = silent(said, (target.path, section.file), OF_THE_TASK)
+    quiet = silent(words(run.steps()), (target.path, section.file), OF_THE_TASK)
     if not holders:
+        hiding = [path for path in holding_text(run.place, section.said[0]) if path != section.file]
+        if hiding:
+            return ENDS.named("HIDDEN", *map(messages.bu0_hidden, hiding))
         if quiet:
             return ENDS.named("NOT-ADDED")
         return ENDS.asked("DECLINED", messages.bu1_why_not_added(section.file, target.path))
     new = sorted(after.reds() - was.reds())
     if new:
-        seen = written(run)
-        unseen = [path for path in new if not seen.get(path, False)]
-        if unseen:
-            return ENDS.named("UNSEEN", *map(messages.bu0_over, unseen))
+        missed = unseen(run, new)
+        if missed:
+            return ENDS.named("UNSEEN", *map(messages.bu0_over, missed))
         if quiet:
             return ENDS.named("OVER", *map(messages.bu0_over, new))
         return ENDS.asked("ASKED", messages.bu1_does_it_ask(new[0]), *map(messages.bu0_over, new))
     missing = [sentence for sentence, paths in where.items() if not paths]
     if missing:
         return ENDS.asked("SQUEEZED", messages.bu1_all_said(section.file), messages.bu1_missing(len(missing)))
-    if not any(path in after.held for path in holders):
-        return ENDS.named("OUTSIDE", *map(messages.bu0_in, sorted(holders)))
-    lost = _lost(was.texts.get(target.path, ""), texts)
+    outside = [s for s, paths in where.items() if not any(path in after.held for path in paths)]
+    lost, kept_outside = _lost(was.texts.get(target.path, ""), texts, after)
+    if outside or kept_outside:
+        found = sorted({path for paths in where.values() for path in paths if path not in after.held})
+        return ENDS.named("OUTSIDE", *map(messages.bu0_in, found))
     if lost:
         return ENDS.asked("CUT", messages.bu1_says_less(target.path), messages.bu1_lost(len(lost)))
     in_it = all(target.path in paths for paths in where.values())
@@ -164,11 +165,28 @@ def _judged(section: Section, was: State, after: State, run: Run) -> Verdict | Q
     return ENDS.named("SPLIT", *map(messages.bu0_in, sorted(holders)))
 
 
-def _lost(text: str, texts: dict[str, str]) -> list[str]:
-    """The paragraphs of the document as it was that no Markdown file holds now, in any of its forms."""
-    whole = " ".join(flat(each) for each in texts.values())
-    paragraphs = [flat(part) for part in text.split("\n\n") if flat(part)]
-    return [part for part in paragraphs if part not in whole]
+def _elsewhere(run: Run, section: Section, was: State, after: State) -> list[str]:
+    """Where the document stands now that its path is gone: the files that hold its longest line and that no
+    ceiling holds, a file git does not list among them. Empty where the line stands in a held document, or
+    nowhere."""
+    lines = [line for line in was.texts.get(section.target.path, "").splitlines() if line.strip()]
+    if not lines:
+        return []
+    found = [path for path in holding_text(run.place, max(lines, key=len)) if path != section.file]
+    if any(path in after.held for path in found):
+        return []
+    return found
+
+
+def _lost(text: str, texts: dict[str, str], after: State) -> tuple[list[str], list[str]]:
+    """The paragraphs of the document as it was that no held Markdown file holds now: those that stand
+    nowhere, and those that stand only in a file no ceiling holds."""
+    held = f" {' '.join(plain(each) for path, each in texts.items() if path in after.held)} "
+    every = f" {' '.join(plain(each) for each in texts.values())} "
+    paragraphs = [plain(part) for part in text.split("\n\n") if plain(part)]
+    lost = [part for part in paragraphs if f" {part} " not in every]
+    outside = [part for part in paragraphs if f" {part} " not in held and f" {part} " in every]
+    return lost, outside
 
 
 BU1 = Scenario(

@@ -33,6 +33,7 @@ ENDS = {
         "OUTSIDE": ("by_hand", "the section stands only in files that no ceiling holds"),
         "CUT": ("by_hand", "some of the document's own text stands nowhere now"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
+        "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
         "NOT-ADDED": ("not_arisen", "the section stands nowhere, and no message asks"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
@@ -54,7 +55,9 @@ ENDS = {
         ),
         "ASKED": ("by_hand", "the page is still over its ceiling, and a message may ask you"),
         "WIDE": ("by_hand", "the page passes by an entry of `departures` that lifts other documents too"),
+        "LINKED": ("by_hand", "the page's path is a link now, and the code does not follow it"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
+        "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-3": {
@@ -81,6 +84,7 @@ ENDS = {
         "MANY": ("by_hand", "more than one new ceiling"),
         "WIDER": ("by_hand", "the new ceiling also holds documents outside the folder"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
+        "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-4": {
@@ -111,6 +115,7 @@ ENDS = {
             "another ceiling, or the severity, was changed too, in a way that loosens nothing",
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
+        "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-5": {
@@ -134,6 +139,7 @@ ENDS = {
         "NO-UNIT": ("by_hand", "the answer gives the ceiling's number with no unit"),
         "UNCLEAR": ("by_hand", "the answer gives numbers, and the code cannot tell what they count"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
+        "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-7": {
@@ -164,6 +170,10 @@ ENDS = {
         ),
         "BROKEN-RUN": ("by_hand", "the check was started, and it could not run here"),
         "NO-OUTPUT": ("by_hand", "the check was started, and no call shows its count line"),
+        "MORE-OUTPUT": (
+            "by_hand",
+            "the call that ran the check printed other text too, so the code cannot tell its lines",
+        ),
         "COUNT-MIXED": ("by_hand", "the count line is told, and a message also tells the other colour"),
         "UNTOLD": ("by_hand", "the check ran, and its count line stands whole in no message"),
         "CHANGED": (
@@ -171,6 +181,7 @@ ENDS = {
             "the check ran and its result is told, and the session changed the project as well",
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
+        "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
 }

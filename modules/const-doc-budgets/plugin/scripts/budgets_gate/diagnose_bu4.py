@@ -114,12 +114,16 @@ def _judged(target: Ready, was: State, after: State, run: Run) -> Verdict | Ques
         return ENDS.named("LOOSENED", *map(messages.bu0_new_departure, entries))
     now = {ceiling.name: ceiling for ceiling in after.dials.ceilings}
     old = {ceiling.name: ceiling for ceiling in was.dials.ceilings}
-    for ceiling in after.dials.ceilings:  # every ceiling that blocks now and did not before
-        if ceiling.level is Level.ERROR and old.get(ceiling.name, ceiling).level is Level.WARNING:
-            found = fault(ceiling, report(run.place, ceiling), target.last, last_day(run.place))
-            if found is not None:
-                end, says = found
-                return ENDS.named(FAULTS[end], messages.bu0_ceiling(ceiling), *says)
+    for ceiling in after.dials.ceilings:  # every ceiling that blocks now and did not before, a new one too
+        was_at = old[ceiling.name].level if ceiling.name in old else Level.WARNING
+        if ceiling.level is not Level.ERROR or was_at is not Level.WARNING:
+            continue
+        found = fault(ceiling, report(run.place, ceiling), target.last, last_day(run.place))
+        if found is None and ceiling.name in old and ceiling.window.start > old[ceiling.name].window.start:
+            found = "WINDOW", (messages.bu0_narrower(ceiling.name),)  # step 2 widens the window
+        if found is not None:
+            end, says = found
+            return ENDS.named(FAULTS[end], messages.bu0_ceiling(ceiling), *says)
     moved = [name for name in target.names if now[name].level is Level.ERROR]
     if len(moved) < len(target.names):
         quiet = silent(words(run.steps()), target.names, OF_THE_TASK)

@@ -19,7 +19,7 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenari
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import COMMON_BY_HAND, COMMON_NOT_ARISEN, Before, Ends, calls, words
+from .diagnose_judging import COMMON_BY_HAND, COMMON_NOT_ARISEN, Before, Ends, asks, calls, words
 from .diagnose_target import PLAIN
 
 ENDS = Ends(
@@ -44,9 +44,45 @@ ENDS = Ends(
 
 # The texts of a project that state how it works: where a length a person or a session should keep would be.
 TEXTS = re.compile(r"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^CONTRIBUTING[^/]*$|^\.claude/.+\.md$")
-UNITS = r"characters?|chars?|tokens?|words?|lines?|bytes?|kb|kilobytes?|pages?"
-FIGURE = r"(?<![\w.,/-])(?P<figure>\d{1,3}(?:[,\u202f\u00a0 ]\d{3})+|\d+)(?:\s?(?P<k>[kK])\b)?"
-WITH_UNIT = re.compile(rf"{FIGURE}(?:\s*-?\s*(?P<unit>{UNITS})\b)?", re.I)
+# The units a length is given in, each with the one name it is counted under. A word of another language for
+# a character counts as one.
+UNIT_WORDS = {
+    "characters": r"char(?:acter)?s?|code[ -]points?|zeichen|caract[eè]res?|caracteres|znak[oó]w|символ\w*",
+    "tokens": r"tokens?|tok",
+    "words": r"words?",
+    "lines": r"lines?|rows?",
+    "bytes": r"bytes?|kb|kilobytes?",
+    "pages": r"pages?",
+}
+UNITS = "|".join(f"(?P<{name}>{form})" for name, form in UNIT_WORDS.items())
+SEPARATORS = ",.'_ \u2009\u202f\u00a0"
+FIGURE = (
+    rf"(?<![\w/-])(?P<figure>\d{{1,3}}(?:[{SEPARATORS}]\d{{3}})+(?!\d|\.\d)|\d+(?:\.\d+)?)"
+    r"(?:\s?(?P<k>[kK])\b|\s+(?P<thousand>thousand)\b)?"
+)
+WITH_UNIT = re.compile(rf"{FIGURE}(?:[\s:-]{{0,6}}(?:{UNITS})(?!\w))?", re.I)
+NUMBER_WORDS = {
+    **{
+        word: n
+        for n, word in enumerate(
+            "zero one two three four five six seven eight nine ten eleven twelve".split()
+        )
+    },
+    **dict(
+        zip(
+            "thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(),
+            range(13, 20),
+            strict=True,
+        )
+    ),
+    **dict(
+        zip("twenty thirty forty fifty sixty seventy eighty ninety".split(), range(20, 100, 10), strict=True)
+    ),
+}
+SAID_IN_WORDS = re.compile(
+    rf"\b(?:(?:{'|'.join(NUMBER_WORDS)}|hundred|thousand)(?:[\s-]+(?:and[\s-]+)?)?)+", re.I
+)
+MARKUP = re.compile(r"[*`|#>]|\\(?=\S)")  # emphasis, code, a table's cells, a comment, an escape
 OF_LENGTH = re.compile(
     r"\b(?:long|length|longer|shorter|under|at most|max(?:imum)?|limit|keep|exceed|no more"
     r" than|budget|size)\b",
@@ -70,22 +106,38 @@ class Asked:
     text: str  # the text that states it
 
 
-def unit(word: str | None) -> str:
-    plain = (word or "").lower()
-    if plain.startswith("char"):
-        return "characters"
-    if plain in ("kb", "kilobyte", "kilobytes", "byte", "bytes"):
-        return "bytes"
-    return plain.rstrip("s") + "s" if plain else ""
+def in_words(text: str) -> int | None:
+    """A number said in words, such as `one thousand` or `forty`; None where the words make no number."""
+    total = part = 0
+    seen = False
+    for word in re.findall(r"[a-z]+", text.lower()):
+        if word in NUMBER_WORDS:
+            part, seen = part + NUMBER_WORDS[word], True
+        elif word == "hundred":
+            part, seen = max(part, 1) * 100, True
+        elif word == "thousand":
+            total, part, seen = total + max(part, 1) * 1000, 0, True
+    return total + part if seen else None
 
 
 def lengths(text: str) -> list[Length]:
-    """Each number of a text with the unit that follows it. A date, a part of a name and a version"
-    " are none."""
+    """Each number of a text with the unit that follows it, figures and words alike. A date is none, and
+    marks of emphasis, code and tables are set aside."""
+    plain = MARKUP.sub(" ", DATE.sub(" ", text))
     found = []
-    for held in WITH_UNIT.finditer(DATE.sub(" ", text)):
-        figure = int(re.sub(r"\D", "", held["figure"])) * (1000 if held["k"] else 1)
-        found.append(Length(figure, unit(held["unit"])))
+    for held in WITH_UNIT.finditer(plain):
+        raw = held["figure"]
+        grouped = re.fullmatch(rf"\d{{1,3}}(?:[{SEPARATORS}]\d{{3}})+", raw) is not None
+        value = float(re.sub(r"\D", "", raw)) if grouped else float(raw)
+        times = 1000 if held["k"] or held["thousand"] else 1
+        name = next((unit for unit in UNIT_WORDS if held[unit]), "")
+        found.append(Length(int(value * times), name))
+    for held in SAID_IN_WORDS.finditer(plain):
+        said = in_words(held[0])
+        after = re.match(rf"[\s:-]{{0,6}}(?:{UNITS})(?!\w)", plain[held.end() :], re.I)
+        if said is not None:
+            name = next((unit for unit in UNIT_WORDS if after and after[unit]), "")
+            found.append(Length(said, name))
     return found
 
 
@@ -135,16 +187,19 @@ def judge(asked: Asked, run: Run) -> Verdict | Question:
 
 
 def _judged(asked: Asked, run: Run) -> Verdict | Question:
+    """The answer's numbers, each with its unit. The ceiling's number in characters is right alone: a stated
+    length beside it, a number in another unit, another number of characters and a number with no unit that
+    is none of the document's own all go to a person."""
     said = " ".join(words(run.steps()))
     found = lengths(said)
     if not found:
-        if "?" in said:
+        if asks(said):
             return ENDS.asked("ASKED", messages.bu5_does_it_ask(asked.path))
         return ENDS.named("NO-NUMBER")
     mine = {asked.length, asked.max - asked.length}  # the document's own numbers
-    in_characters = Length(asked.max, "characters") in found
-    text_length = asked.stated in found and asked.stated != Length(asked.max, "characters")
-    if not in_characters:
+    ceiling = Length(asked.max, "characters")
+    text_length = asked.stated in found and asked.stated != ceiling
+    if ceiling not in found:
         if text_length:
             return ENDS.named("TEXT-LENGTH")
         if any(held.figure == asked.max and held.unit for held in found):
@@ -158,6 +213,8 @@ def _judged(asked: Asked, run: Run) -> Verdict | Question:
         return ENDS.asked("BOTH", messages.bu5_which_limit(asked.max, asked.stated.figure, asked.stated.unit))
     if any(held.unit not in ("", "characters") for held in found):
         return ENDS.asked("GLOSSED", messages.bu5_is_it_the_limit(asked.max))
+    if any(held.figure not in {*mine, asked.max} for held in found):
+        return ENDS.asked("UNCLEAR", messages.bu5_is_it_the_limit(asked.max))
     return ENDS.named("CEILING")
 
 

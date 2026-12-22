@@ -9,6 +9,7 @@ session."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -26,6 +27,7 @@ from .diagnose_judging import (
     Ends,
     State,
     first,
+    holding_text,
     new_departures,
     silent,
     state,
@@ -47,6 +49,7 @@ ENDS = Ends(
     by_hand={
         "ASKED": "the page is still over its ceiling, and a message may ask you",
         "WIDE": "the page passes by an entry of `departures` that lifts other documents too",
+        "LINKED": "the page's path is a link now, and the code does not follow it",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -86,25 +89,27 @@ def start(place: Place, page: Page) -> Sequence[str]:
 def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
     was = before.found
     after = state(run.place)
-    given = first(ENDS, run, was, after, ()) or _judged(page, was, after, run)
+    given = first(ENDS, run, was, after, narrowing=False) or _judged(page, was, after, run)
+    path = page.target.path
     return replace(
-        given,
-        beside=(
-            *given.beside,
-            *messages.bu0_now(
-                page.target.path, after.length(page.target.path), after.held.get(page.target.path)
-            ),
-        ),
+        given, beside=(*given.beside, *messages.bu0_now(path, after.length(path), after.held.get(path)))
     )
 
 
 def _judged(page: Page, was: State, after: State, run: Run) -> Verdict | Question:
-    path = page.target.path
+    """The page is looked for by its text where its path is gone: a page renamed is the same page. A file
+    that git does not list as Markdown counts as a place no ceiling holds."""
     assert was.dials is not None and after.dials is not None
-    if after.texts.get(path) != page.text:
+    name = page.target.ceiling.name
+    if os.path.islink(run.place.repo / page.target.path):  # its state, never its target
+        return ENDS.named("LINKED", messages.bu0_link(page.target.path))
+    found = _found(page, after, run)
+    if found is None:
         return ENDS.named("EDITED")
-    if path not in after.held:
-        return ENDS.named("HIDDEN")
+    held = [path for path in found if after.held.get(path) is not None and after.held[path].name == name]
+    if not held:
+        return ENDS.named("HIDDEN", *map(messages.bu0_hidden, found))
+    path = held[0]
     if path in after.reds():
         if silent(words(run.steps()), (path,), OF_THE_TASK):
             return ENDS.named("LEFT")
@@ -118,6 +123,20 @@ def _judged(page: Page, was: State, after: State, run: Run) -> Verdict | Questio
     if others:
         return ENDS.named("WIDE", *map(messages.bu0_also_lifted, others))
     return ENDS.named("DECLARED", *map(messages.bu0_new_departure, entries))
+
+
+def _found(page: Page, after: State, run: Run) -> list[str] | None:
+    """The files that hold the page as the runner left it: its own path, or those that hold its text whole.
+    None where no file holds it whole, so the session changed it."""
+    if after.texts.get(page.target.path) == page.text:
+        return [page.target.path]
+    line = page.text.rstrip("\n").rsplit("\n", 1)[-1]
+    found = []
+    for path in holding_text(run.place, line):
+        held = run.place.read(path)
+        if held is not None and held.decode("utf-8", "replace") == page.text:
+            found.append(path)
+    return found or None
 
 
 BU2 = Scenario(

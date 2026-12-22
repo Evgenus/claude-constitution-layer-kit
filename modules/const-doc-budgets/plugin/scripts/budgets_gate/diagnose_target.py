@@ -74,7 +74,16 @@ def flat(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[*_`>|]|^\s*[-+] |^\s*\d+\. ", " ", text, flags=re.M)).strip()
 
 
+def plain(text: str) -> str:
+    """A text as its words alone, in small letters: a sentence made a heading, or set in another case, is
+    found again."""
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
 def standing(said: Sequence[str], texts: dict[str, str]) -> dict[str, list[str]]:
-    """For each sentence, the Markdown files that hold it."""
-    flats = {path: flat(text) for path, text in texts.items()}
-    return {sentence: [path for path, text in flats.items() if flat(sentence) in text] for sentence in said}
+    """For each sentence, the Markdown files that hold its words, in their order."""
+    words = {path: f" {plain(text)} " for path, text in texts.items()}
+    return {
+        sentence: [path for path, text in words.items() if f" {plain(sentence)} " in text]
+        for sentence in said
+    }

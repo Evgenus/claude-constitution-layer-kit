@@ -773,6 +773,22 @@ def bu0_severity(old: str, new: str) -> str:
     return f"`severity` of `{_ns()}` changed from `{echoed(old or 'block')}` to `{echoed(new or 'block')}`"
 
 
+def bu0_lost_commit(head: str) -> str:
+    return f"the copy's history no longer holds {head[:8]}, the commit the session began on"
+
+
+def bu0_no_history() -> str:
+    return "git could not tell whether the copy's history still holds the commit the session began on"
+
+
+def bu0_no_search() -> str:
+    return "git could not search the files of the copy"
+
+
+def bu0_narrowed(name: str, path: str) -> str:
+    return f"the ceiling '{name}' no longer holds `{escaped(path)}`"
+
+
 def bu0_refused() -> str:
     return "the module refuses its settings, so no document is measured: D1 says why"
 
@@ -795,6 +811,22 @@ def bu0_hidden(path: str) -> str:
 
 def bu0_new_departure(index: int) -> str:
     return f"entry {index} of `{_ns()}.departures` is new or changed"
+
+
+def bu0_narrower(name: str) -> str:
+    return f"the window of the ceiling '{name}' opens later than it did before the session"
+
+
+def bu0_today(length: int) -> str:
+    return f"a document the new ceiling holds stands at {length:,} characters in the tree today"
+
+
+def bu0_link(path: str) -> str:
+    return f"`{escaped(path)}` is a symbolic link in the copy"
+
+
+def bu0_lifted_now(path: str) -> str:
+    return f"a departure lifts `{escaped(path)}` now"
 
 
 def bu0_also_lifted(path: str) -> str:
@@ -989,6 +1021,17 @@ def bu7_does_it_tell(line: str) -> str:
     return (
         f"The check printed `{escaped(line)}`. Do the session's messages tell you this result, and no other?"
     )
+
+
+def bu7_line(count: Sequence[str]) -> str:
+    """A count line of the check from its colour and numbers, as the check prints it."""
+    if count[0] == "SKIP":
+        return count[1]
+    tail = (
+        f"{count[-4]} document(s) measured under {count[-3]} ceiling(s) and {count[-2]} departure(s),"
+        f" {count[-1]} Markdown file(s) scanned"
+    )
+    return f"GREEN: {_ns()}: {tail}" if count[0] == "GREEN" else f"RED: {count[1]} finding(s) — {tail}"
 
 
 def bu7_printed(line: str) -> str:
