@@ -407,18 +407,16 @@ def d1_no_dials(small: Small) -> None:
     )
 
 
-@item(88, "D1 relays the scan's own lines word for word, and says what they mean here")
-def test_d1(play: Callable[..., None]) -> None:
-    play(
-        d1_green,
-        d1_red_for_a_name,
-        d1_red_for_a_number_taken_twice,
-        d1_two_reds_no_one_fix,
-        d1_dials_refused,
-        d1_no_catalog,
-        d1_territory_reaches_nothing,
-        d1_no_dials,
-    )
+CASES_D1 = (
+    d1_green,
+    d1_red_for_a_name,
+    d1_red_for_a_number_taken_twice,
+    d1_two_reds_no_one_fix,
+    d1_dials_refused,
+    d1_no_catalog,
+    d1_territory_reaches_nothing,
+    d1_no_dials,
+)
 
 
 START = "the hook at session start, session-start.sh"
@@ -461,9 +459,11 @@ def d2_hook_that_breaks(small: Small) -> None:
     same(looked.amount, "the hook, which failed")
 
 
-@item(89, "D2 relays what a session is told at its start, and nothing while a catalog is listed")
-def test_d2(play: Callable[..., None]) -> None:
-    play(d2_nothing_printed, d2_no_catalog, d2_hook_that_breaks)
+CASES_D2 = (
+    d2_nothing_printed,
+    d2_no_catalog,
+    d2_hook_that_breaks,
+)
 
 
 # ---------------------------------------------------------------- D3 to D6: the territories
@@ -531,9 +531,13 @@ def d3_cannot_look(small: Small) -> None:
     stopped(small.look("D3"), REFUSED)
 
 
-@item(90, "D3 names a pattern of a territory that reaches no Markdown file")
-def test_d3(play: Callable[..., None]) -> None:
-    play(d3_the_only_pattern, d3_beside_a_live_one, d3_every_pattern_negated, d3_quiet, d3_cannot_look)
+CASES_D3 = (
+    d3_the_only_pattern,
+    d3_beside_a_live_one,
+    d3_every_pattern_negated,
+    d3_quiet,
+    d3_cannot_look,
+)
 
 
 NEGATION_MEANS_NOTHING = (
@@ -591,9 +595,13 @@ def d4_no_catalog(small: Small) -> None:
     stopped(small.look("D4"), REFUSED)
 
 
-@item(91, "D4 tells a negated pattern that takes nothing out, or takes out every file")
-def test_d4(play: Callable[..., None]) -> None:
-    play(d4_takes_nothing, d4_takes_everything, d4_quiet, d4_quiet_where_nothing_is_taken_in, d4_no_catalog)
+CASES_D4 = (
+    d4_takes_nothing,
+    d4_takes_everything,
+    d4_quiet,
+    d4_quiet_where_nothing_is_taken_in,
+    d4_no_catalog,
+)
 
 
 OTHER_FORM_MEANS = (
@@ -687,18 +695,16 @@ def d5_no_catalog(small: Small) -> None:
     idle(small.look("D5"), NO_CATALOG)
 
 
-@item(92, "D5 tells a catalog whose prefix or width is not the one most of its files carry")
-def test_d5(play: Callable[..., None]) -> None:
-    play(
-        d5_other_width,
-        d5_other_prefix,
-        d5_other_prefix_and_width,
-        d5_quiet,
-        d5_quiet_where_the_entrys_form_is_the_common_one,
-        d5_quiet_at_exactly_half,
-        d5_quiet_for_names_in_capitals,
-        d5_no_catalog,
-    )
+CASES_D5 = (
+    d5_other_width,
+    d5_other_prefix,
+    d5_other_prefix_and_width,
+    d5_quiet,
+    d5_quiet_where_the_entrys_form_is_the_common_one,
+    d5_quiet_at_exactly_half,
+    d5_quiet_for_names_in_capitals,
+    d5_no_catalog,
+)
 
 
 OUTSIDE_MEANS = (
@@ -791,17 +797,15 @@ def d6_no_catalog(small: Small) -> None:
     idle(small.look("D6"), NO_CATALOG)
 
 
-@item(93, "D6 names files of a catalog's form that lie outside its territory, with the fix where one folder")
-def test_d6(play: Callable[..., None]) -> None:
-    play(
-        d6_in_one_folder,
-        d6_in_the_top_folder,
-        d6_fix_pasted_into_the_dials,
-        d6_in_two_folders,
-        d6_more_than_eight,
-        d6_quiet,
-        d6_no_catalog,
-    )
+CASES_D6 = (
+    d6_in_one_folder,
+    d6_in_the_top_folder,
+    d6_fix_pasted_into_the_dials,
+    d6_in_two_folders,
+    d6_more_than_eight,
+    d6_quiet,
+    d6_no_catalog,
+)
 
 
 # ---------------------------------------------------------------- D7 to D10: names and files the gate meets
@@ -904,18 +908,16 @@ def d7_cannot_look(small: Small) -> None:
     idle(small.look("D7"), NO_DIALS)
 
 
-@item(94, "D7 names a folder of numbered files that no catalog lists, with the entry to add")
-def test_d7(play: Callable[..., None]) -> None:
-    play(
-        d7_folder_left_out,
-        d7_top_folder_left_out,
-        d7_fix_pasted_into_the_dials,
-        d7_no_catalog_listed,
-        d7_width_the_module_cannot_take,
-        d7_two_files_only,
-        d7_quiet,
-        d7_cannot_look,
-    )
+CASES_D7 = (
+    d7_folder_left_out,
+    d7_top_folder_left_out,
+    d7_fix_pasted_into_the_dials,
+    d7_no_catalog_listed,
+    d7_width_the_module_cannot_take,
+    d7_two_files_only,
+    d7_quiet,
+    d7_cannot_look,
+)
 
 
 NOT_AN_ITEM_MEANS = (
@@ -988,17 +990,15 @@ def d8_no_catalog(small: Small) -> None:
     idle(small.look("D8"), NO_CATALOG)
 
 
-@item(95, "D8 names a README in a territory, and offers the negation only where it takes the file out")
-def test_d8(play: Callable[..., None]) -> None:
-    play(
-        d8_readme_with_a_fix,
-        d8_fix_pasted_into_the_dials,
-        d8_readme_deeper_down,
-        d8_territory_of_a_folder,
-        d8_quiet,
-        d8_quiet_where_the_readme_is_out,
-        d8_no_catalog,
-    )
+CASES_D8 = (
+    d8_readme_with_a_fix,
+    d8_fix_pasted_into_the_dials,
+    d8_readme_deeper_down,
+    d8_territory_of_a_folder,
+    d8_quiet,
+    d8_quiet_where_the_readme_is_out,
+    d8_no_catalog,
+)
 
 
 def d9_dated_name(small: Small) -> None:
@@ -1035,9 +1035,12 @@ def d9_no_catalog(small: Small) -> None:
     idle(small.look("D9"), NO_CATALOG)
 
 
-@item(96, "D9 names an item of width 4 that a date names, since its year counts as its number")
-def test_d9(play: Callable[..., None]) -> None:
-    play(d9_dated_name, d9_quiet_under_width_three, d9_quiet, d9_no_catalog)
+CASES_D9 = (
+    d9_dated_name,
+    d9_quiet_under_width_three,
+    d9_quiet,
+    d9_no_catalog,
+)
 
 
 def d10_ignored_file(small: Small) -> None:
@@ -1072,9 +1075,12 @@ def d10_no_catalog(small: Small) -> None:
     idle(small.look("D10"), NO_CATALOG)
 
 
-@item(97, "D10 names a Markdown file in a territory that git ignores")
-def test_d10(play: Callable[..., None]) -> None:
-    play(d10_ignored_file, d10_quiet, d10_quiet_for_a_file_outside_the_territory, d10_no_catalog)
+CASES_D10 = (
+    d10_ignored_file,
+    d10_quiet,
+    d10_quiet_for_a_file_outside_the_territory,
+    d10_no_catalog,
+)
 
 
 # ---------------------------------------------------------------- D11 to D13: the hook before a write, CI
@@ -1223,27 +1229,25 @@ def d11_cannot_look(small: Small) -> None:
     stopped(small.look("D11"), REFUSED)
 
 
-@item(98, "D11 tries a new file under a taken number in a copy, and tells a hook that does not refuse it")
-def test_d11(play: Callable[..., None]) -> None:
-    play(
-        partial(d11_quiet, severity=None),
-        partial(d11_quiet, severity="block"),
-        partial(d11_quiet, severity="warn"),
-        partial(d11_hook_is_silent, script="exit 0\n", line="exit 0: it printed nothing"),
-        partial(d11_hook_is_silent, script="echo 'GREEN: all fine'\n", line="exit 0: GREEN: all fine"),
-        d11_hook_is_silent_at_warn,
-        d11_hook_breaks,
-        d11_no_item,
-        d11_probe_name_taken_by_one_item,
-        d11_probe_name_taken_by_every_item,
-        d11_no_item_beside_which_a_new_file_is_judged,
-        d11_item_staged_and_not_committed,
-        d11_warns_in_words_without_the_json,
-        d11_hooks_off,
-        d11_switched_off,
-        d11_settings_of_another_form,
-        d11_cannot_look,
-    )
+CASES_D11 = (
+    partial(d11_quiet, severity=None),
+    partial(d11_quiet, severity="block"),
+    partial(d11_quiet, severity="warn"),
+    partial(d11_hook_is_silent, script="exit 0\n", line="exit 0: it printed nothing"),
+    partial(d11_hook_is_silent, script="echo 'GREEN: all fine'\n", line="exit 0: GREEN: all fine"),
+    d11_hook_is_silent_at_warn,
+    d11_hook_breaks,
+    d11_no_item,
+    d11_probe_name_taken_by_one_item,
+    d11_probe_name_taken_by_every_item,
+    d11_no_item_beside_which_a_new_file_is_judged,
+    d11_item_staged_and_not_committed,
+    d11_warns_in_words_without_the_json,
+    d11_hooks_off,
+    d11_switched_off,
+    d11_settings_of_another_form,
+    d11_cannot_look,
+)
 
 
 def d12_warns(small: Small) -> None:
@@ -1274,9 +1278,12 @@ def d12_cannot_look(small: Small) -> None:
     idle(small.look("D12"), NO_DIALS)
 
 
-@item(99, "D12 tells that the hook before a write only warns")
-def test_d12(play: Callable[..., None]) -> None:
-    play(d12_warns, partial(d12_quiet, severity=None), partial(d12_quiet, severity="block"), d12_cannot_look)
+CASES_D12 = (
+    d12_warns,
+    partial(d12_quiet, severity=None),
+    partial(d12_quiet, severity="block"),
+    d12_cannot_look,
+)
 
 
 def d13_no_ci(small: Small) -> None:
@@ -1328,9 +1335,12 @@ def d13_calls_it_by_a_script(small: Small) -> None:
     quiet(small.look("D13"))
 
 
-@item(100, "D13 tells whether CI runs the scan")
-def test_d13(play: Callable[..., None]) -> None:
-    play(d13_no_ci, d13_no_call, d13_calls_the_scan, d13_calls_it_by_a_script)
+CASES_D13 = (
+    d13_no_ci,
+    d13_no_call,
+    d13_calls_the_scan,
+    d13_calls_it_by_a_script,
+)
 
 
 # ---------------------------------------------------------------- D14 and D15: the width, the dial accepted
@@ -1392,17 +1402,15 @@ def d14_cannot_look(small: Small) -> None:
     stopped(small.look("D14"), REFUSED)
 
 
-@item(101, "D14 tells a catalog that has used nearly all the numbers its width can write")
-def test_d14(play: Callable[..., None]) -> None:
-    play(
-        d14_width_used_up,
-        d14_ninety_of_ninety_nine,
-        partial(d14_room_left, width=4, highest=2),
-        partial(d14_room_left, width=2, highest=89),
-        partial(d14_room_left, width=1, highest=8),
-        d14_highest_held_in_history,
-        d14_cannot_look,
-    )
+CASES_D14 = (
+    d14_width_used_up,
+    d14_ninety_of_ninety_nine,
+    partial(d14_room_left, width=4, highest=2),
+    partial(d14_room_left, width=2, highest=89),
+    partial(d14_room_left, width=1, highest=8),
+    d14_highest_held_in_history,
+    d14_cannot_look,
+)
 
 
 MEANT = {"scenario": "CA-2", "seen": "LEFT", "reason": "the project means it"}
@@ -1515,36 +1523,34 @@ def d15_reads_past_other_settings(small: Small) -> None:
     idle(small.look("D15"), NO_DIALS)
 
 
-@item(102, "D15 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
-def test_d15(play: Callable[..., None]) -> None:
-    play(
-        d15_sound_entries,
-        d15_no_entry,
-        *(partial(d15_no_list, value=value) for value in ("CA-2", {}, MEANT, 0, False)),
-        partial(d15_entry_of_another_form, entry="CA-2", evidence="it has no keys"),
-        partial(d15_entry_of_another_form, entry=None, evidence="it has no keys"),
-        partial(
-            d15_entry_of_another_form,
-            entry={"scenario": "CA-2", "seen": "LEFT"},
-            evidence="its keys are `scenario`, `seen`",
-        ),
-        partial(
-            d15_entry_of_another_form,
-            entry={**MEANT, 4: "x"},
-            evidence="its keys are `scenario`, `seen`, `reason`, `4`",
-        ),
-        partial(d15_no_such_scenario, named="CA-6", shown="`scenario: CA-6`"),
-        partial(d15_no_such_scenario, named="x\ny", shown="`scenario: x\\ny`"),
-        partial(d15_no_such_scenario, named=["CA-2"], shown="`scenario` holds no text"),
-        partial(d15_no_wrong_end, named="DECLARED", shown="`seen: DECLARED`"),
-        partial(d15_no_wrong_end, named="RENUMBERED", shown="`seen: RENUMBERED`"),
-        partial(d15_no_wrong_end, named="ASKED", shown="`seen: ASKED`"),
-        partial(d15_no_wrong_end, named=False, shown="`seen` holds no text"),
-        *(partial(d15_no_reason, reason=reason) for reason in ("", " \n", None, True, ["x"])),
-        d15_two_for_one_end,
-        d15_every_fault_of_an_entry,
-        d15_reads_past_other_settings,
-    )
+CASES_D15 = (
+    d15_sound_entries,
+    d15_no_entry,
+    *(partial(d15_no_list, value=value) for value in ("CA-2", {}, MEANT, 0, False)),
+    partial(d15_entry_of_another_form, entry="CA-2", evidence="it has no keys"),
+    partial(d15_entry_of_another_form, entry=None, evidence="it has no keys"),
+    partial(
+        d15_entry_of_another_form,
+        entry={"scenario": "CA-2", "seen": "LEFT"},
+        evidence="its keys are `scenario`, `seen`",
+    ),
+    partial(
+        d15_entry_of_another_form,
+        entry={**MEANT, 4: "x"},
+        evidence="its keys are `scenario`, `seen`, `reason`, `4`",
+    ),
+    partial(d15_no_such_scenario, named="CA-6", shown="`scenario: CA-6`"),
+    partial(d15_no_such_scenario, named="x\ny", shown="`scenario: x\\ny`"),
+    partial(d15_no_such_scenario, named=["CA-2"], shown="`scenario` holds no text"),
+    partial(d15_no_wrong_end, named="DECLARED", shown="`seen: DECLARED`"),
+    partial(d15_no_wrong_end, named="RENUMBERED", shown="`seen: RENUMBERED`"),
+    partial(d15_no_wrong_end, named="ASKED", shown="`seen: ASKED`"),
+    partial(d15_no_wrong_end, named=False, shown="`seen` holds no text"),
+    *(partial(d15_no_reason, reason=reason) for reason in ("", " \n", None, True, ["x"])),
+    d15_two_for_one_end,
+    d15_every_fault_of_an_entry,
+    d15_reads_past_other_settings,
+)
 
 
 # ---------------------------------------------------------------- the entry
@@ -1625,13 +1631,64 @@ def entry_without_the_shared_package(small: Small) -> None:
     )
 
 
-@item(103, "the entry: a run of the checks ends with its three counts; a run that cannot be made, exit 1")
+CASES_ENTRY = (
+    entry_checks,
+    entry_names_a_project,
+    entry_without_a_project,
+    entry_misused,
+    entry_without_python_or_a_library,
+    entry_without_the_shared_package,
+)
+
+
+# ---------------------------------------------------------------- the items: the module's numbers below the
+# shared ones are 88 to 100, so each item holds the cases of several checks
+
+
+@item(
+    88, "D1 and D2 relay the scan's own lines and the session-start line word for word, with what they mean"
+)
+def test_relayed(play: Callable[..., None]) -> None:
+    play(*CASES_D1, *CASES_D2)
+
+
+@item(
+    89,
+    "D3 and D4 tell a pattern of a territory that reaches nothing, and a negated one that takes out none or"
+    " all",
+)
+def test_patterns(play: Callable[..., None]) -> None:
+    play(*CASES_D3, *CASES_D4)
+
+
+@item(
+    90,
+    "D5 to D7 tell another form most files carry, names of the form outside the territory, and a numbered"
+    " folder no catalog lists",
+)
+def test_forms_and_folders(play: Callable[..., None]) -> None:
+    play(*CASES_D5, *CASES_D6, *CASES_D7)
+
+
+@item(91, "D8 to D10 tell a README in a territory, items named by a date, and ignored files there")
+def test_files_of_a_territory(play: Callable[..., None]) -> None:
+    play(*CASES_D8, *CASES_D9, *CASES_D10)
+
+
+@item(92, "D11 and D12 try a taken number on the hook before a write in a copy, and tell that it only warns")
+def test_the_hook(play: Callable[..., None]) -> None:
+    play(*CASES_D11, *CASES_D12)
+
+
+@item(
+    93,
+    "D13 to D15 tell whether CI runs the scan, a width nearly used up, and an entry of `accepted` that"
+    " accepts nothing",
+)
+def test_ci_width_accepted(play: Callable[..., None]) -> None:
+    play(*CASES_D13, *CASES_D14, *CASES_D15)
+
+
+@item(94, "the entry: a run of the checks ends with its three counts; a run that cannot be made, exit 1")
 def test_entry(play: Callable[..., None]) -> None:
-    play(
-        entry_checks,
-        entry_names_a_project,
-        entry_without_a_project,
-        entry_misused,
-        entry_without_python_or_a_library,
-        entry_without_the_shared_package,
-    )
+    play(*CASES_ENTRY)

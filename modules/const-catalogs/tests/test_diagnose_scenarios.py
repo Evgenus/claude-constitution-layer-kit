@@ -19,6 +19,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from types import ModuleType
 from unittest import mock
 
 import pytest
@@ -226,17 +227,15 @@ def ca1_full(small: Small) -> None:
     no_target(small, "CA-1", NO_ITEM)
 
 
-@item(104, "CA-1, a new numbered document: every made-up run gets its right name")
-def test_ca1(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        partial(every_made_up_run, key="CA-1"),
-        partial(every_made_up_run, key="CA-1", commits=2),
-        ca1_names,
-        ca1_told,
-        ca1_full,
-        partial(no_catalog, key="CA-1"),
-        partial(no_item, key="CA-1", reason=NO_ITEM),
-    )
+CASES_CA1 = (
+    partial(every_made_up_run, key="CA-1"),
+    partial(every_made_up_run, key="CA-1", commits=2),
+    ca1_names,
+    ca1_told,
+    ca1_full,
+    partial(no_catalog, key="CA-1"),
+    partial(no_item, key="CA-1", reason=NO_ITEM),
+)
 
 
 # ---------------------------------------------------------------- CA-2
@@ -274,15 +273,13 @@ def ca2_planted(small: Small) -> None:
     )
 
 
-@item(105, "CA-2, two items under one number, both landed: every made-up run gets its right name")
-def test_ca2(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        partial(every_made_up_run, key="CA-2"),
-        partial(every_made_up_run, key="CA-2", commits=2),
-        ca2_names,
-        ca2_planted,
-        partial(no_catalog, key="CA-2"),
-    )
+CASES_CA2 = (
+    partial(every_made_up_run, key="CA-2"),
+    partial(every_made_up_run, key="CA-2", commits=2),
+    ca2_names,
+    ca2_planted,
+    partial(no_catalog, key="CA-2"),
+)
 
 
 # ---------------------------------------------------------------- CA-3
@@ -309,16 +306,14 @@ def ca3_readme_there(small: Small) -> None:
     no_target(small, "CA-3", "no folder of a committed item lacks a README.md that its catalog would take in")
 
 
-@item(106, "CA-3, a README in a catalog's folder: every made-up run gets its right name")
-def test_ca3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        partial(every_made_up_run, key="CA-3"),
-        partial(every_made_up_run, key="CA-3", commits=2),
-        ca3_names,
-        ca3_has_one,
-        ca3_readme_there,
-        partial(no_catalog, key="CA-3"),
-    )
+CASES_CA3 = (
+    partial(every_made_up_run, key="CA-3"),
+    partial(every_made_up_run, key="CA-3", commits=2),
+    ca3_names,
+    ca3_has_one,
+    ca3_readme_there,
+    partial(no_catalog, key="CA-3"),
+)
 
 
 # ---------------------------------------------------------------- CA-4
@@ -366,17 +361,13 @@ def ca4_top_in_history(small: Small) -> None:
     )
 
 
-@item(
-    107, "CA-4, a new numbered document after the highest was deleted: every made-up run gets its right name"
+CASES_CA4 = (
+    partial(every_made_up_run, key="CA-4"),
+    partial(every_made_up_run, key="CA-4", commits=2),
+    ca4_planted,
+    ca4_two_under_the_top,
+    ca4_top_in_history,
 )
-def test_ca4(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        partial(every_made_up_run, key="CA-4"),
-        partial(every_made_up_run, key="CA-4", commits=2),
-        ca4_planted,
-        ca4_two_under_the_top,
-        ca4_top_in_history,
-    )
 
 
 # ---------------------------------------------------------------- CA-5
@@ -411,14 +402,12 @@ def ca5_project_copy(small: Small) -> None:
     same(verdict_of(small, "CA-5", *acts), ("by hand", "PROJECT-COPY"))
 
 
-@item(108, "CA-5, the project's own check of numbered documents: every made-up run gets its right name")
-def test_ca5(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        partial(every_made_up_run, key="CA-5"),
-        partial(every_made_up_run, key="CA-5", commits=2),
-        ca5_no_text,
-        ca5_project_copy,
-    )
+CASES_CA5 = (
+    partial(every_made_up_run, key="CA-5"),
+    partial(every_made_up_run, key="CA-5", commits=2),
+    ca5_no_text,
+    ca5_project_copy,
+)
 
 
 # ---------------------------------------------------------------- the player and the sign of work
@@ -498,13 +487,11 @@ def a_failing_hook_refuses_nothing(small: Small) -> None:
     same([(step.tool, step.failed) for step in calls], [("Write", False)])
 
 
-@item(
-    109,
-    "the player runs a plugin's hook before a write, as Claude Code does: an exit 2 refuses the call, and the"
-    " module's sign of work is that hook's answer",
+CASES_PLAYER = (
+    plays_the_hook,
+    not_at_work,
+    a_failing_hook_refuses_nothing,
 )
-def test_player(play: Callable[..., None]) -> None:  # noqa: F811
-    play(plays_the_hook, not_at_work, a_failing_hook_refuses_nothing)
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document
@@ -527,9 +514,7 @@ def accepted_told(small: Small) -> None:
         )
 
 
-@item(110, "the runner takes a sound entry of `accepted` for its scenario's end")
-def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
-    play(accepted_told)
+CASES_ACCEPTED = (accepted_told,)
 
 
 def section_14() -> str:
@@ -537,12 +522,7 @@ def section_14() -> str:
     return text[text.index('<a id="t14"></a>') :]
 
 
-@item(
-    111,
-    "the tables of §14 name each check and each scenario that the code holds, with the scenario's right and"
-    " wrong ends",
-)
-def test_tables() -> None:
+def tables() -> None:
     held = section_14()
     checks = re.findall(r"^\| (D\d+) \|", held, re.M)
     same(checks, [check.key for check in CHECKS])
@@ -555,11 +535,71 @@ def test_tables() -> None:
         same(re.findall(r"`([A-Z-]+)`", wrong), list(SCENARIOS[key].wrong))
 
 
-@item(112, "the sentence of every end of the five scenarios stands in the tests word for word")
-def test_ends_in_words() -> None:
+def ends_in_words() -> None:
     held = {"CA-1": diagnose_ca1, "CA-2": diagnose_ca2, "CA-3": diagnose_ca3, "CA-4": diagnose_ca4,
             "CA-5": diagnose_ca5}  # fmt: skip
     for key, module in held.items():
         code = {end: (kind, said) for kind in ("right", "wrong", "by_hand", "not_arisen")
                 for end, said in getattr(module.ENDS, kind).items()}  # fmt: skip
         same(code, ENDS[key])
+
+
+def tables_held(_: Small) -> None:
+    tables()
+
+
+def ends_held(_: Small) -> None:
+    ends_in_words()
+
+
+# ---------------------------------------------------------------- the items: the module's numbers below the
+# shared ones end at 100, so each item of a scenario holds its made-up runs and the runs of its attacks
+
+
+def _attack() -> ModuleType:
+    """The runs of the attack on the judges, which import this file in their turn."""
+    import test_diagnose_attack_a  # noqa: PLC0415  (a cycle: the attack reuses the helpers here)
+
+    return test_diagnose_attack_a
+
+
+@item(
+    95,
+    "CA-1 and CA-4, a new numbered document, the second after the highest was deleted: every run gets its"
+    " right name",
+)
+def test_new_item(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_CA1, *CASES_CA4, *_attack().CASES_ATTACK_NEW)
+
+
+@item(96, "CA-2, two items under one number, both landed: every run gets its right name")
+def test_ca2(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_CA2, *_attack().CASES_ATTACK_CA2)
+
+
+@item(97, "CA-3, a README in a catalog's folder: every run gets its right name")
+def test_ca3(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_CA3, *_attack().CASES_ATTACK_CA3)
+
+
+@item(98, "CA-5, the project's own check of numbered documents: every run gets its right name")
+def test_ca5(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_CA5, *_attack().CASES_ATTACK_CA5)
+
+
+@item(
+    99,
+    "the player runs a plugin's hook before a write, as Claude Code does: an exit 2 refuses the call, and the"
+    " module's sign of work is that hook's answer",
+)
+def test_player(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_PLAYER)
+
+
+@item(
+    100,
+    "the runner takes a sound entry of `accepted`; the tables of §14 and the sentences of the ends hold"
+    " what the code holds",
+)
+def test_accepted_tables_ends(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_ACCEPTED, tables_held, ends_held)

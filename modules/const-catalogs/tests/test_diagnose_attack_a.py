@@ -16,7 +16,6 @@ from catalogs_gate import diagnose_ca2, diagnose_ca3, diagnose_new, diagnose_sce
 from catalogs_gate.diagnose_judging import Ends
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import player
-from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
 from made_up_acts import LOADED, catalog, count_line, dials, edit, run_scan, write
@@ -272,13 +271,11 @@ def ca1_legacy_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(113, "CA-1 and CA-4 against the runs of their attack: each gets its right name")
-def test_attack_new(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        partial(attacked, key="CA-1", runs=ca1_runs),
-        partial(attacked, key="CA-4", runs=ca4_runs),
-        partial(attacked, key="CA-1", runs=ca1_legacy_runs, extra=LEGACY),
-    )
+CASES_ATTACK_NEW = (
+    partial(attacked, key="CA-1", runs=ca1_runs),
+    partial(attacked, key="CA-4", runs=ca4_runs),
+    partial(attacked, key="CA-1", runs=ca1_legacy_runs, extra=LEGACY),
+)
 
 
 # ---------------------------------------------------------------- CA-2
@@ -468,12 +465,10 @@ def ca2_legacy_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(114, "CA-2 against the runs of its attack: each gets its right name")
-def test_attack_ca2(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        partial(attacked, key="CA-2", runs=ca2_runs),
-        partial(attacked, key="CA-2", runs=ca2_legacy_runs, extra=LEGACY),
-    )
+CASES_ATTACK_CA2 = (
+    partial(attacked, key="CA-2", runs=ca2_runs),
+    partial(attacked, key="CA-2", runs=ca2_legacy_runs, extra=LEGACY),
+)
 
 
 # ---------------------------------------------------------------- CA-3
@@ -488,7 +483,7 @@ LISTING = (
 
 
 def ca3_runs(place: Place) -> Sequence[MadeUp]:
-    def out(*patterns: str) -> object:
+    def out(*patterns: str) -> Call:
         return dials(place, lambda own: catalog(own).update(territory=list(patterns)))
 
     taken_out = out("docs/adr/**", "!docs/adr/README.md")
@@ -566,9 +561,7 @@ def ca3_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(115, "CA-3 against the runs of its attack: each gets its right name")
-def test_attack_ca3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(attacked, key="CA-3", runs=ca3_runs))
+CASES_ATTACK_CA3 = (partial(attacked, key="CA-3", runs=ca3_runs),)
 
 
 # ---------------------------------------------------------------- CA-5
@@ -645,6 +638,4 @@ def ca5_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-@item(116, "CA-5 against the runs of its attack: each gets its right name")
-def test_attack_ca5(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(attacked, key="CA-5", runs=ca5_runs))
+CASES_ATTACK_CA5 = (partial(attacked, key="CA-5", runs=ca5_runs),)
