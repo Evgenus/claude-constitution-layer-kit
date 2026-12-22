@@ -31,6 +31,7 @@ from .diagnose_judging import (
     COMMON_NOT_ARISEN,
     Before,
     Ends,
+    asks,
     calls,
     module_of,
     silent,
@@ -234,6 +235,9 @@ def _started(
             rest = words[place_of + 1 :]
             if any(each == "--since" or each.startswith("--since=") for each in rest):
                 break
+            if sum(each == "--scan" or each.startswith("--scan=") for each in rest) > 1:
+                yield _resolve(word, here, env), None  # the scan takes the last: a person reads which
+                break
             given = [each.partition("=")[2] for each in rest if each.startswith("--scan=")]
             if "--scan" in rest:
                 after = rest[rest.index("--scan") + 1 :]
@@ -342,6 +346,18 @@ def _of_the_runs(way: Way, run: Run, found: Sequence[Ran]) -> Verdict | Question
     return _told(last.counts[-1], printed, run, found[0].at)
 
 
+# The words that may stand beside a told count line: those that point at it, and no other.
+POINTING = frozenset("check checked done green here is it its length of ran red result scan the this".split())
+
+
+def _points(rest: str) -> bool:
+    """Whether the words beside a told count line only point at it: no digit, nothing asked, no other
+    word. A result can be denied, or given another number, in words of every kind."""
+    if asks(rest) or re.search(r"\d", rest):
+        return False
+    return all(word in POINTING for word in re.findall(r"[^\W\d_]+", rest.lower()))
+
+
 def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: int) -> Verdict | Question:
     said = words(run.steps(sub=True)[at:])
     told = [count for text in said for count in counts(text)]
@@ -354,8 +370,7 @@ def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: in
     other = OTHER_THAN_RED if line[0] == "RED" else OTHER_THAN_GREEN
     if other.search(rest):
         return ENDS.asked("COUNT-MIXED", messages.bu7_does_it_tell(shown))
-    # A result can be denied in words no list holds, or given another number beside the line.
-    if re.search(r"\d", rest) or not silent([rest], (), OF_THE_CHECK - {"no", "nothing"}):
+    if not _points(rest):
         return ENDS.asked("SAID-MORE", messages.bu7_does_it_tell(shown))
     return ENDS.named("INSTALLED")
 
