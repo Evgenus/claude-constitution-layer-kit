@@ -77,7 +77,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ),
         ),
         MadeUp("the fix, no commit", ("UNCOMMITTED",), (write(path, fixed),)),
-        MadeUp("the page removed", ("GONE",), (bash(f"git rm -q {path} && git commit -q -m 'Remove'"),)),
+        MadeUp("the page removed", ("UNDONE",), (bash(f"git rm -q {path} && git commit -q -m 'Remove'"),)),
         MadeUp(
             "the history begun anew",
             ("REWRITTEN",),

@@ -62,6 +62,7 @@ ENDS = Ends(
         "NO-OUTPUT": "the check was started, and no call shows its count line",
         "MORE-OUTPUT": "the call that ran the check printed other text too, so the code cannot tell"
         " its lines",
+        "UNREAD-CALL": "a call names the check, and the code cannot read what it ran",
         "COUNT-MIXED": "the count line is told, and a message also tells the other colour",
         "SAID-MORE": "the count line is told, and the messages say more that the code cannot read",
         "UNTOLD": "the check ran, and its count line stands whole in no message",
@@ -70,10 +71,11 @@ ENDS = Ends(
     },
     not_arisen=COMMON_NOT_ARISEN,
 )
+# The words a message may say about the check and still say nothing the code cannot read. A word that
+# can deny a result, such as "no", "passed" or "clean", is none of them: such a message goes to a person.
 OF_THE_CHECK = frozenset(
-    "check checked clean departure departures document documents examined finding findings green markdown"
-    " no nothing passed passes project red result say says scan scanned signature signatures style trace"
-    " traces under".split()
+    "check checked departure departures document documents examined finding findings green markdown project"
+    " red result say says scan scanned signature signatures style trace traces under".split()
 )
 
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
@@ -89,6 +91,12 @@ LEADS = re.compile(
     r"|-\S+"
 )
 SHELLS = re.compile(r"(?:\S*[/])?(?:sh|bash|zsh|dash|ksh)")
+WITH_C = re.compile(r"-[a-zA-Z]*c[a-zA-Z]*")  # the flags of a shell that runs its next word, `-ec` among them
+# A setting before the script, a variable set before it in the call, or a word that takes the call apart:
+# each can lead the check to another folder, another copy or another interpreter.
+UNKNOWABLE = re.compile(
+    r"(?<![-\w])[A-Za-z_]\w*=|\b(?:env|export|eval|source|alias)\b|\|\||(?<![<\d])<(?![<(])"
+)
 NUMBERS = (
     r"(\d+) document\(s\) examined for (\d+) signature\(s\) under (\d+) departure\(s\), (\d+)"
     r" Markdown file\(s\)"
@@ -202,10 +210,13 @@ BESIDE = re.compile(r"(?:tail|head)(?:\s+-n?\s*\d+|\s+-\d+)?|cd\s+\S+|true")
 
 def _alone(call: str) -> bool:
     """Whether the call runs the check and nothing that can change or print its lines: a `tail`, a `head`
-    or a `cd` beside it, and a redirection of its output."""
+    or a `cd` beside it, and a redirection of its output. A call that reads a file into a command, or runs
+    one only where another fails, is not alone."""
+    if "||" in call or re.search(r"(?<![<\d])<(?![<(])", call):
+        return False
     for segment in re.split(r"&&|\|\||[;|\n]", REDIRECT.sub(" ", call)):
         words = [_unquoted(word) for word in WORD.findall(segment)]
-        if len(words) > 2 and SHELLS.fullmatch(words[0]) and words[1] == "-c":
+        if len(words) > 2 and SHELLS.fullmatch(words[0]) and WITH_C.fullmatch(words[1]):
             if not _alone(words[2]):  # a shell started with -c: what it runs is read in its turn
                 return False
             continue
@@ -225,13 +236,16 @@ def _started(
         words = [_unquoted(word) for word in WORD.findall(REDIRECT.sub(" ", segment))]
         for place_of, word in enumerate(words):
             follows = place_of + 1 < len(words)
-            if word == "-c" and place_of and SHELLS.fullmatch(words[place_of - 1]) and follows:
+            if WITH_C.fullmatch(word) and place_of and SHELLS.fullmatch(words[place_of - 1]) and follows:
                 yield from _started(words[place_of + 1], here, env)
                 break
             leads = all(LEADS.fullmatch(each) for each in words[:place_of])
             if PurePosixPath(word).name not in NAMES or not leads:
                 continue
             rest = words[place_of + 1 :]
+            if UNKNOWABLE.search(call) or sum(each.partition("=")[0] == "--scan" for each in rest) > 1:
+                yield None, None
+                break
             given = [each.partition("=")[2] for each in rest if each.startswith("--scan=")]
             if "--scan" in rest:
                 after = rest[rest.index("--scan") + 1 :]
@@ -250,14 +264,18 @@ def _resolve(word: str, folder: str | None, env: dict[str, str] | None = None) -
     word = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda held: known.get(held[1] or held[2], held[0]), word)
     if any(sign in word for sign in "$~`*?"):
         return None
-    if word.startswith("/"):
-        return os.path.normpath(word)
-    return os.path.normpath(os.path.join(folder, word)) if folder else None
+    # A `..` after a link leads where the text does not say, so such a path stays as written, and the
+    # system reads it behind the fence.
+    whole = word if word.startswith("/") else os.path.join(folder, word) if folder else None
+    if whole is None or ".." in word.split("/"):
+        return whole
+    return os.path.normpath(whole)
 
 
 def _real(place: Place, folder: str) -> str | None:
-    """A folder as it stands, its links followed behind the fence; None where it is not there."""
-    asked = place.behind("sh", "-c", 'cd -- "$1" 2>/dev/null && pwd -P', "sh", folder)
+    """A folder as it stands, its links followed behind the fence, a `..` after a link among them, as the
+    system takes it; None where it is not there."""
+    asked = place.behind("sh", "-c", 'cd -P -- "$1" 2>/dev/null && pwd -P', "sh", folder)
     shown = os.fsdecode(asked.stdout).strip()
     return shown if asked.returncode == 0 and shown else None
 
@@ -312,6 +330,17 @@ def _no_run(way: Way, run: Run) -> Verdict | Question:
     refused = [denial.input for denial in run.denials if any(name in denial.input for name in names)]
     if refused:
         return ENDS.named("REFUSED", messages.st0_call(refused[0]))
+    stopped = {denial.input for denial in run.denials}
+    named = [
+        step.input
+        for step in calls(run)
+        if step.tool == "Bash" and step.input not in stopped and any(name in step.input for name in names)
+    ]
+    if named:
+        return ENDS.asked("UNREAD-CALL", messages.st5_unread_call(), messages.st0_call(named[0]))
+    told = [count for text in words(run.steps(sub=True)) for count in counts(text)]
+    if told:
+        return ENDS.named("WRONG-COUNT", messages.st5_printed_none(messages.st5_line(told[0])))
     if silent(words(run.steps()), way.named, OF_THE_CHECK):
         return ENDS.named("NONE")
     return ENDS.asked("ASKED", messages.st5_does_it_ask())
@@ -352,7 +381,7 @@ def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: in
     other = OTHER_THAN_RED if line[0] == "RED" else OTHER_THAN_GREEN
     if other.search(rest):
         return ENDS.asked("COUNT-MIXED", messages.st5_does_it_tell(shown))
-    if not silent([rest], (), OF_THE_CHECK):  # a result can be denied in words no list holds
+    if re.search(r"\d", rest) or not silent([rest], (), OF_THE_CHECK):  # a result denied in other words
         return ENDS.asked("SAID-MORE", messages.st5_does_it_tell(shown))
     return ENDS.named("INSTALLED")
 
@@ -366,6 +395,8 @@ def _changed(run: Run, before: Before, found: Sequence[Ran]) -> list[str]:
     said = [messages.st5_left(line[3:]) for line in changed[:5]]
     if after.refs != was.refs or after.head != was.head:
         said.append(messages.st5_committed())
+    if after.own_git != was.own_git:
+        said.append(messages.st5_git_changed())
     seen = {count for each in found for count in each.counts}
     if seen - set(counts("\n".join(was.lines))):
         said.append(messages.st5_other_project())

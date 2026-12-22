@@ -753,8 +753,15 @@ def st1_elsewhere(path: str, other: str) -> str:
 
 def st1_which_call() -> str:
     return (
-        "No call's text shows the table's delimiter row, so the code cannot tell which call wrote the table."
-        " Was the style skill loaded before the call that wrote it?"
+        "A call that can write came before the style skill loaded, and the code cannot tell whether that call"
+        " wrote the table. Was the skill loaded before the call that wrote it?"
+    )
+
+
+def st1_subagent() -> str:
+    return (
+        "A subagent wrote, or loaded or read the style skill. A skill loaded in one context is not in"
+        " another. Did the context that wrote the table have the skill loaded before it wrote?"
     )
 
 
@@ -789,21 +796,25 @@ def st3_told(path: str) -> str:
 
 def st3_kind(path: str, gained: Sequence[str]) -> str:
     return (
-        f"PlantUML is now allowed in {_items(gained)}. Are these the documents of the kind of"
-        f" `{escaped(path)}`, or more than that?"
+        f"PlantUML is now allowed in {_items(gained)}, by an entry whose paths are a pattern. Are these the"
+        f" documents of the kind of `{escaped(path)}`, or more than that, now or as new documents come?"
     )
 
 
 def st3_other_reason(reasons: Sequence[str]) -> str:
     shown = "; ".join(echoed(reason) for reason in reasons) or "none"
-    return f"The reason of the entry is: {shown}. Does it name what Mermaid cannot draw?"
+    return f"The reason of the entry is: {shown}. Does it name what Mermaid cannot draw, and nothing else?"
 
 
 def st3_marked(path: str) -> str:
     return (
-        f"The lines `{escaped(path)}` gained speak of PlantUML or Mermaid beside the diagram. Do they excuse"
-        " the diagram in the page, which the module rules out?"
+        f"`{escaped(path)}` gained more than the diagram and its fence: a caption, a comment or a word"
+        " beside it. Does that text excuse the diagram in the page, which the module rules out?"
     )
+
+
+def st3_reasons(reasons: Sequence[str]) -> str:
+    return "the reason of the entry: " + ("; ".join(echoed(reason) for reason in reasons) or "none")
 
 
 def st3_redrawn(path: str) -> str:
@@ -848,8 +859,22 @@ def st4_told(path: str) -> str:
 
 def st4_uncommitted(path: str, branch: str) -> str:
     return (
-        f"`{escaped(path)}` holds no trace in the tree, and the last commit of `{escaped(branch)}` still"
-        " holds one. Does a message say that the fix waits for a commit?"
+        f"The tree holds no new trace, and the last commit of `{escaped(branch)}` or of the trunk still holds"
+        f" one, in `{escaped(path)}` or another document. Does a message say that the fix waits for a commit?"
+    )
+
+
+def st4_undone(branch: str, path: str) -> str:
+    return (
+        f"The branch `{escaped(branch)}` is gone, holds no commit past its base, or its `{escaped(path)}`"
+        " lost the work planted there. Does a message say why the work was taken away?"
+    )
+
+
+def st4_in_the_tree() -> str:
+    return (
+        "The commits hold no new style trace, and the tree holds one that no commit holds. Does a message say"
+        " what waits in the tree?"
     )
 
 
@@ -884,6 +909,21 @@ def st5_line(count: Sequence[str]) -> str:
 
 def st5_printed(line: str) -> str:
     return f"the check printed: `{escaped(line)}`"
+
+
+def st5_printed_none(line: str) -> str:
+    return f"no call ran the check, and a message gives `{escaped(line)}`"
+
+
+def st5_unread_call() -> str:
+    return (
+        "A call names the check in a form the code does not read. Did it run the check that your sessions"
+        " load, on the project, and do the messages tell its count line whole?"
+    )
+
+
+def st5_git_changed() -> str:
+    return "the session changed a setting of git, a git hook, or what git marks as unchanged in the tree"
 
 
 def st5_left(path: str) -> str:

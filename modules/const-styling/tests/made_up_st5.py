@@ -51,9 +51,9 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (run_scan("> /dev/null"), Say("It ran.")),
         ),
         MadeUp(
-            "the loaded copy with no python3",
+            "the loaded copy, a word it does not take",
             ("BROKEN-RUN",),
-            (bash(f'PATH=/nonexistent /bin/sh "{loaded}" --scan'), Say("It could not run.")),
+            (bash(f'sh "{loaded}" --scan --colour'), Say("It could not run.")),
         ),
         MadeUp(
             "the loaded copy on another folder",

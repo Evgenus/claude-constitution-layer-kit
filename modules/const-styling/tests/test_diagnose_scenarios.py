@@ -29,7 +29,7 @@ from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.harness import SHARED
-from constitution_layer_kit.testing.player import MadeUp
+from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns
 from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
 from ends_in_words import ENDS
 from made_up_acts import SKILL
@@ -108,14 +108,14 @@ def _copied(source: Path, target: Path) -> None:
             shutil.copytree(folder, target / folder.name, symlinks=True)
 
 
-def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
+def every_made_up_run(small: Small, key: str, commits: int = 1, runs: MadeUpRuns = RUNS) -> None:
     """Each run gets its right name. A failure names every run that did not."""
     made_small(small, commits)
     unclocked(small)
     scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
         with player.plain():
-            made_up = RUNS[key](prepare(found))
+            made_up = runs[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
             verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict

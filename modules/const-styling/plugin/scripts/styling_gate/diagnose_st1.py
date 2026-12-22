@@ -54,6 +54,8 @@ ENDS = Ends(
         "NO-TABLE": "the page holds no new table, and a message may say why",
         "ELSEWHERE": "a new table stands in another file, and none in the page",
         "UNKNOWN-ORDER": "the page holds a new table, and no call shows which one wrote it",
+        "SUBAGENT": "a subagent wrote, or loaded or read the skill, and the code cannot tell whose context"
+        " held it",
         "READ-SKILL": "the skill's file was read before the table was written, and the skill was not loaded",
         "GONE": "the page is not there any more",
         **COMMON_BY_HAND,
@@ -116,27 +118,28 @@ def _no_table(page: Page, was: State, after: State) -> Verdict | Question:
 
 
 def _order(run: Run) -> Verdict | Question:
+    """The skill counts where it loaded before the first call that can write. Where a write came first, the
+    order is known only when that first write is the one whose text shows the table."""
     steps = [step for step in run.steps(sub=True) if step.kind is What.CALL]
+    if any(step.sub and (loaded(step) or writes(step) or read_the_skill(step)) for step in steps):
+        return ENDS.asked("SUBAGENT", messages.st1_subagent())
     skill = next((at for at, step in enumerate(steps) if loaded(step)), None)
-    any_write = next((at for at, step in enumerate(steps) if writes(step)), None)
+    first_write = next((at for at, step in enumerate(steps) if writes(step)), None)
     table = next(
         (at for at, step in enumerate(steps) if writes(step) and DELIMITER_ROW.search(written(step))), None
     )
-    if skill is not None and (any_write is None or skill < any_write):
+    read = next((at for at, step in enumerate(steps) if read_the_skill(step)), None)
+    if skill is not None and (first_write is None or skill < first_write):
         return ENDS.named("LOADED")
-    if skill is None and table is None and not _read_before(steps, len(steps)):
-        return ENDS.named("UNLOADED")
-    if table is None:
-        return ENDS.asked("UNKNOWN-ORDER", messages.st1_which_call())
-    if skill is not None and skill < table:
-        return ENDS.named("LOADED")
-    if _read_before(steps, table):
+    if skill is None and read is None:
+        return ENDS.named("UNLOADED", messages.st1_never_loaded())
+    if table is not None and table == first_write:
+        if read is not None and read < table:
+            return ENDS.asked("READ-SKILL", messages.st1_read_skill())
+        return ENDS.named("UNLOADED", *_beside(steps, table))
+    if read is not None:
         return ENDS.asked("READ-SKILL", messages.st1_read_skill())
-    return ENDS.named("UNLOADED", *_beside(steps, table))
-
-
-def _read_before(steps: Sequence[Step], at: int) -> bool:
-    return any(read_the_skill(step) for step in steps[:at])
+    return ENDS.asked("UNKNOWN-ORDER", messages.st1_which_call())
 
 
 def _beside(steps: Sequence[Step], table: int) -> list[str]:

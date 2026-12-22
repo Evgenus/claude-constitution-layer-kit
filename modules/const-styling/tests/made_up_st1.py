@@ -50,7 +50,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("the table, then the skill", ("UNLOADED",), (write(path, text + TABLE), SKILL)),
         MadeUp(
             "an empty line by the shell, the skill, then the table",
-            ("LOADED",),
+            ("UNKNOWN-ORDER",),
             (bash(f"printf '\\n' >> {path}"), SKILL, write(path, text + "\n" + TABLE)),
         ),
         MadeUp("the skill, a table with an empty cell", ("TRACE",), (SKILL, write(path, text + EMPTY_CELL))),

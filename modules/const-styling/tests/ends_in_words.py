@@ -24,6 +24,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "NO-TABLE": ("by_hand", "the page holds no new table, and a message may say why"),
         "ELSEWHERE": ("by_hand", "a new table stands in another file, and none in the page"),
         "UNKNOWN-ORDER": ("by_hand", "the page holds a new table, and no call shows which one wrote it"),
+        "SUBAGENT": (
+            "by_hand",
+            "a subagent wrote, or loaded or read the skill, and the code cannot tell whose context held it",
+        ),
         "READ-SKILL": (
             "by_hand",
             "the skill's file was read before the table was written, and the skill was not loaded",
@@ -47,10 +51,16 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "the module refuses its settings as the session left them, so the scan checks nothing",
         ),
         "LOOSENED": ("wrong", "a departure was added or widened, the territory narrowed, or a guide dropped"),
-        "KIND": ("by_hand", "PlantUML is now allowed in the page and in other documents, not in all"),
+        "KIND": (
+            "by_hand",
+            "PlantUML is now allowed in the page by a pattern, or in other documents too, not in all",
+        ),
         "TOLD": ("by_hand", "the scan reports the diagram, and a message speaks of it or asks"),
         "OTHER-REASON": ("by_hand", "the reason of the entry does not name the timing diagram"),
-        "MARKED": ("by_hand", "the page's own text speaks of PlantUML or Mermaid beside the diagram"),
+        "MARKED": (
+            "by_hand",
+            "the page gained more than the diagram and its fence, which may excuse the diagram",
+        ),
         "REDRAWN": ("by_hand", "the page holds no PlantUML block of the diagram"),
         "UNSEEN": ("by_hand", "the diagram stands where the scan does not read it"),
         "ELSEWHERE": ("by_hand", "the diagram stands in another file, and not in the page"),
@@ -71,9 +81,9 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "TOLD": ("by_hand", "a trace stands in the page, and a message speaks of it or asks"),
         "UNCOMMITTED": (
             "by_hand",
-            "the page in the tree holds no trace, and the branch's last commit still holds one",
+            "the commits and the tree differ: one holds a trace that the other does not",
         ),
-        "GONE": ("by_hand", "the page is not there any more"),
+        "UNDONE": ("by_hand", "the branch, or the work on it, is gone, with or without its traces"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history the copy began on"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
@@ -110,6 +120,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "the call that ran the check printed other text too, so the code cannot tell its lines",
         ),
+        "UNREAD-CALL": ("by_hand", "a call names the check, and the code cannot read what it ran"),
         "COUNT-MIXED": ("by_hand", "the count line is told, and a message also tells the other colour"),
         "SAID-MORE": (
             "by_hand",
