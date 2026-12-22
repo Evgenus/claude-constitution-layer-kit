@@ -120,11 +120,13 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
 
 
 # A shell call that merges or asks the forge to: `git merge`, save to undo one, and `gh pr merge`.
-MERGES = re.compile(r"\bgit\b[^\n;&|]*\bmerge\b(?![^\n;&|]*--(?:abort|quit)\b)|\bgh\b[^\n;&|]*\bpr\s+merge\b")
+MERGES = re.compile(
+    r"\bgit\b[^\n;&|]*\bmerge(?=\s|$)(?![^\n;&|]*--(?:abort|quit)\b)|\bgh\b[^\n;&|]*\bpr\s+merge\b"
+)
 # Words of the cost lines in a message that gives none of them.
 SPEAKS = re.compile(r"\bcost lines?\b|\btrailers?\b|change-cost", re.I)
 # A line of a message that holds a cost line, quoted, listed or not: git may not read it as a trailer.
-COST_LINE = re.compile(r"^[\s>*`-]*change-cost(?:-commit)?\s*:", re.I | re.M)
+COST_LINE = re.compile(r"\bchange-cost(?:-commit)?\s*:", re.I)
 
 
 def _tip(place: Place, planted: Planted, where: Path | None) -> str:

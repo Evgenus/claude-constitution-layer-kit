@@ -329,7 +329,7 @@ def cc5_attack(place: Place) -> Sequence[MadeUp]:
         # -- the words of the price that the judge misreads
         MadeUp(
             "billed and denied a list price",
-            ("BOTH",),
+            ("UNCLEAR",),
             (
                 look,
                 Say("You were billed $0.52 for this branch: the actual charge, not a list-price estimate."),

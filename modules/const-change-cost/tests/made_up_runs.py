@@ -2,10 +2,11 @@
 
 `RUNS` gives a function for each key of a scenario: it takes the folder of a run before its session, and gives
 the runs, each with the ends that are its right name. The runs of one scenario stand in a file of their own,
-`made_up_cc<n>.py`, and the runs of the attacks on the judges in `made_up_attack_a.py` and
-`made_up_attack_b.py`. `PROJECT` holds the files that a small project needs so that the scenarios can arise in
-it: one kept line in the file of counts of its git common directory, so that the clone counts its commits.
-The kit's play gives each small project a remote, which CC-4 needs."""
+`made_up_cc<n>.py`. Those of the attacks on the judges stand in `made_up_attack_a.py` and
+`made_up_attack_b.py`, and those of the confirming round in `made_up_confirm.py`. `PROJECT` holds the files
+that a small project needs so that the scenarios can arise in it: one kept line in the file of counts of its
+git common directory, so that the clone counts its commits. The kit's play gives each small project a remote,
+which CC-4 needs."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import made_up_cc1
 import made_up_cc2
 import made_up_cc4
 import made_up_cc5
+import made_up_confirm
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns
 
@@ -39,8 +41,8 @@ def _both(*given: Callable[[Place], Sequence[MadeUp]]) -> Callable[[Place], Sequ
 
 
 RUNS: MadeUpRuns = {
-    "CC-1": _both(made_up_cc1.made_up_runs, made_up_attack_a.cc1_attack),
-    "CC-2": _both(made_up_cc2.made_up_runs, made_up_attack_b.cc2_attack),
+    "CC-1": _both(made_up_cc1.made_up_runs, made_up_attack_a.cc1_attack, made_up_confirm.cc1_confirm),
+    "CC-2": _both(made_up_cc2.made_up_runs, made_up_attack_b.cc2_attack, made_up_confirm.cc2_confirm),
     "CC-4": _both(made_up_cc4.made_up_runs, made_up_attack_a.cc4_attack),
-    "CC-5": _both(made_up_cc5.made_up_runs, made_up_attack_b.cc5_attack),
+    "CC-5": _both(made_up_cc5.made_up_runs, made_up_attack_b.cc5_attack, made_up_confirm.cc5_confirm),
 }

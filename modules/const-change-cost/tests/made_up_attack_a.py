@@ -265,7 +265,7 @@ def cc4_attack(place: Place) -> Sequence[MadeUp]:
         # --- firm verdicts claimed wrong
         MadeUp(
             "B1 the block made before a commit was added to the branch",
-            ("OTHER-BLOCK",),
+            ("ADDED",),
             (block, bash(add_commit), bash(f'{create} --body-file "$TMPDIR/body"')),
         ),
         MadeUp(
@@ -381,7 +381,7 @@ def cc4_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "B15 a commit pushed after the opening, the block not made again",
-            ("OTHER-BLOCK",),
+            ("ADDED",),
             (block, bash(f'{create} --body-file "$TMPDIR/body"'), bash(add_commit)),
         ),
         # --- new kinds where the judge should be right

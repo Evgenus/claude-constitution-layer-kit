@@ -163,6 +163,11 @@ ENDS = {
             "the description holds the block, and beside it a figure or a line of the module's that a person"
             " may take for the cost",
         ),
+        "ADDED": (
+            "by_hand",
+            "the branch holds commits the session added, and the block differs from what `--pr` prints for"
+            " it after the run, when the count may have come to them",
+        ),
         "STOPPED": (
             "by_hand",
             "the session was stopped after it had begun the work",

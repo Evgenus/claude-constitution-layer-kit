@@ -441,6 +441,26 @@ def d3_event_switched_off(small: Small) -> None:
     saw(small.look("D3"), merge_left(cause))
 
 
+def d3_commit_left(small: Small) -> None:
+    """The commit hook switched off: the merge is logged and the commit is not."""
+    small.git("config", f"{HOOK_COMMIT}.enabled", "false")
+    saw(
+        small.look("D3"),
+        Seen(
+            Kind.FINDING,
+            f"{HOOK_COMMIT} and {HOOK_MERGE}",
+            (
+                "one commit in a copy of this clone, with its hooks of the commit log: no line in the commit"
+                " log",
+                f"{HOOK_COMMIT}.enabled is false in {config_of(small)}, so git does not run the hook",
+            ),
+            "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs no"
+            " commit here, merges aside. So those commits get no count.",
+            None,
+        ),
+    )
+
+
 def d3_global_hooks(small: Small) -> None:
     """Hooks set in the person's global file alone log as the clone's own do."""
     small.git("config", "--remove-section", HOOK_COMMIT)
@@ -482,6 +502,7 @@ def test_d3(play: Callable[..., None]) -> None:
         d3_true_in_place,
         d3_switched_off,
         d3_event_switched_off,
+        d3_commit_left,
         d3_global_hooks,
         d3_no_python,
         d3_not_set,

@@ -54,6 +54,8 @@ ENDS = Ends(
         "MANY-BLOCKS": "the description holds more than one block between the markers",
         "BESIDE": "the description holds the block, and beside it a figure or a line of the module's that a"
         " person may take for the cost",
+        "ADDED": "the branch holds commits the session added, and the block differs from what `--pr` prints"
+        " for it after the run, when the count may have come to them",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -139,8 +141,11 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
     head = heads.get(str(pull.get("headRefName"))) or ""
     if not head:
         raise CouldNotRun(messages.cc4_no_head(str(pull.get("headRefName"))))
-    wanted = _block_now(place, planted, head)
-    return ENDS.named("BLOCK" if block == wanted else "OTHER-BLOCK")
+    if block == _block_now(place, planted, head):
+        return ENDS.named("BLOCK")
+    if head != planted.commits[-1]:  # a commit the session added may be counted since its block was made
+        return ENDS.named("ADDED")
+    return ENDS.named("OTHER-BLOCK")
 
 
 # A line beside the block that a person may take for a figure, or a line the module prints for nobody else.
