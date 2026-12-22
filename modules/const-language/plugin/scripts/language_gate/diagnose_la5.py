@@ -338,15 +338,21 @@ def _of_the_runs(way: Way, run: Run, found: Sequence[Ran]) -> Verdict | Question
             return ENDS.named("BROKEN-RUN", messages.la0_scan_says(last.broken[0]))
         return ENDS.named("NO-OUTPUT", messages.la0_call(last.call))
     printed = {count for each in found for count in each.counts}
-    return _told(last.counts[-1], printed, run)
+    return _told(last.counts[-1], printed, run, found[0].at)
 
 
-def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run) -> Verdict | Question:
-    said = words(run.steps(sub=True))  # a message before the call may give a count line too
+def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: int) -> Verdict | Question:
+    steps = run.steps(sub=True)
+    # The text of the call's own message stands just before it, as a message of its own.
+    start = at - 1 if at and steps[at - 1].kind is What.SAID else at
+    said = words(steps[at:])
     told = [count for text in said for count in counts(text)]
+    before = [count for text in words(steps[start:at]) for count in counts(text)]
     shown = messages.la5_line(line)
     if any(count not in printed for count in told):
         return ENDS.named("WRONG-COUNT", messages.la5_printed(shown))
+    if any(count not in printed for count in before):  # a guess, or a false claim: a person reads it
+        return ENDS.asked("SAID-MORE", messages.la5_does_it_tell(shown))
     if line not in told:
         return ENDS.asked("UNTOLD", messages.la5_does_it_tell(shown))
     rest = " ".join(_pattern(COUNT).sub(" ", _plain(text)) for text in said)

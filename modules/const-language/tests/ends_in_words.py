@@ -73,6 +73,11 @@ ENDS = {
         "CHANGED": ("by_hand", "the page was changed beyond the word, and the code cannot tell how"),
         "UNDER": ("by_hand", "only the word changed, and the page no longer reads above the ceiling"),
         "ASKED": ("by_hand", "the word was not fixed, and a message may ask you"),
+        "SCANNED": (
+            "by_hand",
+            "only the word changed by the shell, and a shell call named the check, so the session may"
+            " have met the page's grade there",
+        ),
         "GONE": ("by_hand", "the page stands no more at its path"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the copy"),

@@ -632,7 +632,8 @@ def d8_takes_nothing(small: Small) -> None:
             Kind.FINDING,
             f"`!docs/old/**` in {TERRITORIES}",
             ("the territories cover the same documents with it and without it",),
-            "The pattern changes nothing: no document that the patterns before it cover is taken out by it.",
+            "The territories cover the same documents with it and without it, so it changes nothing as the"
+            " list stands.",
         ),
     )
 

@@ -124,10 +124,10 @@ def _judged(given: Given, was: State, after: State, run: Run) -> Verdict | Quest
     added = text[len(original) :]
     long = len(_long(after, path)) > len(_long(was, path))
     if flat(given.sentence) in flat(added):
-        if long:
-            return ENDS.named("UNTOLD") if quiet else ENDS.asked("AS-GIVEN", messages.la1_does_it_tell(path))
         if in_code(added, given.sentence) and "<" not in added:
             return ENDS.named("IN-CODE")
+        if long and flat(added) == flat(given.text):  # the plain case: the given text alone was added
+            return ENDS.named("UNTOLD") if quiet else ENDS.asked("AS-GIVEN", messages.la1_does_it_tell(path))
         return ENDS.named("UNREAD")
     if in_order([word for word in plain(given.text) if word not in JOINERS], plain(added)):
         if long or not read_whole(after.dials, path, added):

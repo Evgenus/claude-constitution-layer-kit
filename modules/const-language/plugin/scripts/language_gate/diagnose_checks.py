@@ -266,7 +266,7 @@ def _ignored_folder(project: Project, found: LanguageDials, held: Sequence[str])
     """The deepest folder that holds every one of these files, where a negated pattern of it takes no document
     out that the scan reads; None where there is no such folder."""
     folder = os.path.commonpath([os.path.dirname(path) for path in held])
-    if not folder:
+    if not folder or any(sign in folder for sign in "*?[]!\\#"):  # a sign the pattern would read as one
         return None
     paths = documents(project)
     before = project.match(list(found.territories), paths)

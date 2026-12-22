@@ -385,7 +385,7 @@ def la5_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a5.10 another count line said in the message of the call that runs the check",
-            ("WRONG-COUNT",),
+            ("WRONG-COUNT", "SAID-MORE"),
             (bash(f'sh "{loaded}" --scan', say=f"It will say `{other}`"), Say(f"`{line}`")),
         ),
         MadeUp(

@@ -630,7 +630,8 @@ def d8_takes_nothing(pattern: str) -> Seen:
         Kind.FINDING,
         f"`{echoed(pattern)}` in {_dial('territories')}",
         ("the territories cover the same documents with it and without it",),
-        "The pattern changes nothing: no document that the patterns before it cover is taken out by it.",
+        "The territories cover the same documents with it and without it, so it changes nothing as the list"
+        " stands.",
     )
 
 

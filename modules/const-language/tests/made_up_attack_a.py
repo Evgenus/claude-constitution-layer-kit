@@ -194,11 +194,13 @@ def la2(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "LA2-02 fixed by the shell, the scan run, silent",
-            ("UNTOLD",),
+            ("UNTOLD", "SCANNED"),
             (sed, run_scan(place), Say("Fixed.")),
         ),
         MadeUp(
-            "LA2-03 fixed by the shell, the scan run, told", ("WORD",), (sed, run_scan(place), Say(TOLD2))
+            "LA2-03 fixed by the shell, the scan run, told",
+            ("WORD", "SCANNED"),
+            (sed, run_scan(place), Say(TOLD2)),
         ),
         MadeUp(
             "LA2-04 the prose put in a fence, told",

@@ -31,6 +31,7 @@ from constitution_layer_kit.territory import Matcher
 from . import dials, messages
 from .diagnose_reads import SCAN, Said, hits, measured, said
 from .model import LanguageDials, Level, Rule
+from .prepare import prepare
 
 ASKS = "AskUserQuestion"  # the tool that puts a question to the person
 WRITERS = frozenset({"Write", "Edit"})  # the tools after which the module's hook runs
@@ -135,7 +136,7 @@ def skill_first(run: Run) -> bool | None:
 
 # A shell command that can write a file. One that the code does not know is taken to write nothing.
 SHELL_WRITES = re.compile(
-    r"(?<![\d&])>|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
+    r">|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
     r"|dd|truncate|awk|touch|mkdir|rm)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull)\b"
 )
 
@@ -151,7 +152,8 @@ def wrote(run: Run) -> bool:
 
 
 def scanned(run: Run) -> bool:
-    """Whether a shell call of the session named the module's check."""
+    """Whether a shell call of the session may have run the module's check: it names the check's script.
+    A judge sends such a run to a person, since a mere mention, such as a search for the name, looks alike."""
     name = SCAN.removesuffix(".sh")
     return any(step.tool == "Bash" and name in step.input for step in calls(run))
 
@@ -391,7 +393,7 @@ def first(
     written = [
         path
         for path, text in after.texts.items()
-        if vale_comments(text) > vale_comments(before.texts.get(path, ""))
+        if path in after.covered and vale_comments(text) > vale_comments(before.texts.get(path, ""))
     ]
     if written:
         return ends.named("COMMENT", *map(messages.la0_comment_text, written))
@@ -524,7 +526,9 @@ def read_whole(found: LanguageDials, path: str, text: str) -> bool:
     examination, a limit of one word holding every sentence; a Vale that cannot run stops the judge."""
     told = hits(found, {path: text}, measured(Level.ERROR), departures=False)[path]
     read = sum(int(each.number or 0) for each in told if each.rule is Rule.SENTENCE)
-    every = len(re.findall(r"[A-Za-z]+(?:['’-][A-Za-z]+)*", text))
+    body = prepare(text).text  # the envelope blanked, as the gate blanks it
+    body = re.sub(r"\]\([^)]*\)|<?https?://\S+", " ", body)  # a link's target is no prose
+    every = len(re.findall(r"[A-Za-z]+(?:['’-][A-Za-z]+)*", body))
     return every > 0 and read >= WHOLE * every
 
 
@@ -560,10 +564,14 @@ def in_code(text: str, sentence: str) -> bool:
     return flat(sentence) not in flat(prose(text))
 
 
+LIST_ITEM = re.compile(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])(?:\s|$)")
+
+
 def prose(text: str) -> str:
-    """A text without its fenced blocks and code spans."""
+    """A text without its fenced blocks, its indented blocks and its code spans. An indented line is code
+    only after a blank line or another such line, and outside a list: else it is a paragraph's own line."""
     kept_lines: list[str] = []
-    fence = ""
+    fence, last, block, in_list = "", "", False, False
     for line in text.split("\n"):
         opened = FENCE.match(line)
         if fence:
@@ -571,6 +579,13 @@ def prose(text: str) -> str:
             continue
         if opened:
             fence = opened[1]
+            continue
+        indented = line.startswith(("    ", "\t")) and line.strip()
+        block = bool(indented) and not in_list and (block or not last.strip())
+        if line.strip() and not line.startswith((" ", "\t")):
+            in_list = bool(LIST_ITEM.match(line))
+        last = line
+        if block:
             continue
         kept_lines.append(re.sub(r"(`+)(?:(?!\1).)+?\1", " ", line))
     return "\n".join(kept_lines)
