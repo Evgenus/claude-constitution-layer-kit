@@ -15,7 +15,7 @@ The shared code is the Python package `constitution-layer-kit`, which brings PyY
 installs it once, for the `python3` its hooks and commands run, at the tag of the highest `REQUIRES`
 among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.12.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-referencing needs the Python package constitution-layer-kit`,
 `BROKEN: const-referencing needs constitution-layer-kit` or
@@ -62,6 +62,7 @@ A line that starts `BROKEN: const-referencing needs the Python package constitut
      mentions:                 # ids named outside Markdown; none by default; scan only
        - pattern: '\brfc-[0-9]{4}-[a-z0-9-]+'
          files: ["<patterns of the files that name documents>"]
+     accepted: []              # behaviours of a session that the team means; see step 9
    ```
    A key of this namespace that is none of those above is refused with exit 1. A misspelt dial
    is never a setting ignored in silence.
@@ -98,6 +99,8 @@ then the dial that gives it.
 - **Find ids that scripts and configuration name.** Add an entry to `mentions`. It works in the
   scan only.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).
+- **Say that a behaviour is meant.** Add an entry to `accepted`. It has three keys: `scenario`, `seen` for
+  the name of the end, and `reason`. The diagnosis (step 9) shows you the entry. The gate never judges it.
 
 After a change, run the scan of step 5. It refuses a key the module does not know.
 
@@ -166,11 +169,23 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    run by hand finds sessions only through the log of step 7, where `log_dir` is set. `--since` keeps what
    happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
    it could not run.
-9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command is `python3 -m pytest <kit clone>/modules/const-referencing/tests -p no:cacheprovider`, and all are green.
+9. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-referencing:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing. The scenarios start short sessions in a copy of the
+   project, on your own Claude plan, and only after you say yes to their price. They need macOS and a file
+   you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone
+   (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed.
+   Anthropic's terms name no tool of this kind, and they bar developers from using a person's plan on their
+   behalf. Here you start it yourself, with your own token. Decide for yourself whether to use your plan so.
+   It blocks nothing and is never red.
+10. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command is `python3 -m pytest <kit clone>/modules/const-referencing/tests -p no:cacheprovider`, and all are green.
 
 ## CLAUDE.md line
 
-10. CLAUDE.md line: none. The rule about chat arrives through the session-start hook. The skill
+11. CLAUDE.md line: none. The rule about chat arrives through the session-start hook. The skill
    is named by a pointer line of 209 characters printed at session start. The same line names it at the
    start of every subagent. The line after the count line of every red of the gate names it too.
 
