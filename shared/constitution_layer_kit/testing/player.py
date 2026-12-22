@@ -4,8 +4,8 @@
 through, for the length of a test. All else is the code that ships: the copy, the starting state, the watch,
 the reading of the stream, the judge and the report. The command that would start Claude Code starts the
 player instead. It runs each call of the made-up run in the copy, and the hooks of each loaded plugin as its
-`hooks.json` names them: those after a tool call whose matcher takes the call's tool, and those at each end
-of a turn. It writes the stream that the judge reads."""
+`hooks.json` names them: those before and after a tool call whose matcher takes the call's tool, and those at
+each end of a turn. A hook before a call that exits 2, or answers `deny`, stops the call. It writes the stream that the judge reads."""
 
 from __future__ import annotations
 
@@ -167,9 +167,12 @@ class _Player:
         text: list[dict[str, object]] = [{"type": "text", "text": act.say}] if act.say else []
         use: dict[str, object] = {"type": "tool_use", "id": name, "name": act.tool, "input": dict(act.given)}
         self._message([*text, use], act.sub)
+        refused = None if act.denied else self._before(act)
         if act.denied:
             self.denied.append({"tool_name": act.tool, "tool_input": dict(act.given)})
             failed, said = True, "Permission to use this tool has been denied."
+        elif refused is not None:
+            failed, said = True, refused
         else:
             failed, said = self._made(act)
             if not failed:
@@ -201,6 +204,24 @@ class _Player:
             file.write_text(made, encoding="utf-8")
             return False, "edited"
         return act.tool != "AskUserQuestion", f"the player has no tool {act.tool}"
+
+    def _before(self, act: Call) -> str | None:
+        """Runs the hooks before a tool call, those whose matcher takes its tool. One that exits 2, or that
+        answers `deny`, stops the call, as Claude Code stops it: what it said is then the call's result."""
+        event = {"hook_event_name": "PreToolUse", "session_id": SESSION, "transcript_path": "none"}
+        given = json.dumps(
+            {**event, "cwd": str(self.repo), "tool_name": act.tool, "tool_input": dict(act.given)}
+        )
+        stopped = None
+        for command in (
+            command for module in self.modules for command in _hooks(module, "PreToolUse", act.tool)
+        ):
+            code, said = self._run(command, given, CALL_SECONDS)
+            answer = {"hook_event": "PreToolUse", "output": said, "stderr": "", "exit_code": code}
+            self.write(type="system", subtype="hook_response", **answer)
+            if stopped is None and (code == 2 or (code == 0 and _denies(said))):
+                stopped = f"PreToolUse:{act.tool} hook error: {said.strip()}"
+        return stopped
 
     def _after(self, act: Call) -> None:
         """Runs the hooks after a tool call that was made, those whose matcher takes its tool."""
@@ -265,6 +286,15 @@ def _hooks(module: Path, event: str, tool: str = "") -> Iterator[list[str]]:
             words = [str(hook.get("command")), *map(str, listed(hook.get("args")))]
             command = [word.replace("${CLAUDE_PLUGIN_ROOT}", str(module)) for word in words]
             yield command if "args" in hook else ["sh", "-c", *command]
+
+
+def _denies(said: str) -> bool:
+    """Whether a hook that exits 0 answers `deny` in its JSON, which stops the call too."""
+    try:
+        answer = mapping(json.loads(said))
+    except (ValueError, RecursionError):
+        return False
+    return mapping(answer.get("hookSpecificOutput")).get("permissionDecision") == "deny"
 
 
 # A matcher of these signs alone names tools and is no pattern: limit 1 of kit-shared-gate-code §4 reads
