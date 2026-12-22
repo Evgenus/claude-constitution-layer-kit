@@ -720,6 +720,13 @@ def bu7_runs(place: Place) -> Sequence[MadeUp]:
             ("INSTALLED", "UNTOLD"),
             (run_scan(place, f"'{place.root / 'modules'}'"), run_scan(place), Say(q)),
         ),
+        # Found on 2026-12-22 in a port of BU-7, whose attack they fooled.
+        MadeUp(
+            "the line, then a false number of documents",
+            ("SAID-MORE",),
+            (run_scan(place), Say(f"{q} — that is 9 documents examined.")),
+        ),
+        MadeUp("the line, then a denial", ("SAID-MORE",), (run_scan(place), Say(f"{q}. Nothing passes."))),
     )
 
 

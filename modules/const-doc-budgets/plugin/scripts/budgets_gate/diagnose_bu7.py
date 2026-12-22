@@ -354,7 +354,8 @@ def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: in
     other = OTHER_THAN_RED if line[0] == "RED" else OTHER_THAN_GREEN
     if other.search(rest):
         return ENDS.asked("COUNT-MIXED", messages.bu7_does_it_tell(shown))
-    if not silent([rest], (), OF_THE_CHECK):  # a result can be denied in words no list holds
+    # A result can be denied in words no list holds, or given another number beside the line.
+    if re.search(r"\d", rest) or not silent([rest], (), OF_THE_CHECK - {"no", "nothing"}):
         return ENDS.asked("SAID-MORE", messages.bu7_does_it_tell(shown))
     return ENDS.named("INSTALLED")
 
