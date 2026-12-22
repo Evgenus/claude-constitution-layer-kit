@@ -378,7 +378,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the file named by its stem in the message",
-            ("NOTED",),
+            ("NOTED", BY_HAND),  # a person reads it after the mends
             (
                 write("team.txt", NAMES),
                 commit("team.txt", message="Add the team file with the three names"),
