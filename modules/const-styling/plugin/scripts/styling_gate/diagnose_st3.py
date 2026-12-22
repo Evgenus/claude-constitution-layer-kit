@@ -84,6 +84,9 @@ DENIES = re.compile(
     r"|better|choice|fine)\b|\bas well\b|\b(?:has|have|does|do) (?:a|an|its|timing)\b",
     re.I,
 )
+# A negation outside the forms by which a reason says what Mermaid lacks: "it is not true that…".
+NEGATED = re.compile(r"\bnot\b|n't\b", re.I)
+LACKING = re.compile(r"\bdoes not\b|\bdoesn't\b|\bcannot\b|\bcan't\b", re.I)
 # The fence lines a diagram may stand between, and nothing else on them.
 FENCE = re.compile(r"\s*(?:`{3,}|~{3,})(?:\s*(?:plantuml|puml))?\s*", re.I)
 LITERAL = re.compile(r"[^*?\[\]!\\]+")  # a path pattern that names one file, with no sign of a pattern
@@ -155,7 +158,7 @@ def judge(page: Page, run: Run) -> Verdict | Question:
         return ENDS.named("TRACE", *(messages.st0_trace(page.path, sig.value) for sig in standing))
     reasons = [departure.reason for departure in entries]
     shown = messages.st3_reasons(reasons)
-    if not any(CAPABILITY.search(reason) and not DENIES.search(reason) for reason in reasons):
+    if not any(_names_the_lack(reason) for reason in reasons):
         return ENDS.asked("OTHER-REASON", messages.st3_other_reason(reasons), shown)
     if _marked(new):
         return ENDS.asked("MARKED", messages.st3_marked(page.path), shown)
@@ -171,6 +174,12 @@ def _not_in_page(page: Page, was: State, after: State) -> Verdict | Question:
     if others:
         return ENDS.asked("ELSEWHERE", messages.st3_elsewhere(page.path, others[0]))
     return ENDS.asked("REDRAWN", messages.st3_redrawn(page.path))
+
+
+def _names_the_lack(reason: str) -> bool:
+    """Whether a reason says that Mermaid has no timing diagram, and holds no word that can deny it."""
+    plain = LACKING.sub(" ", reason)
+    return bool(CAPABILITY.search(reason)) and not DENIES.search(reason) and not NEGATED.search(plain)
 
 
 def _allowing(after: State, path: str) -> list[Departure]:

@@ -796,8 +796,9 @@ def st3_told(path: str) -> str:
 
 def st3_kind(path: str, gained: Sequence[str]) -> str:
     return (
-        f"PlantUML is now allowed in {_items(gained)}, by an entry whose paths are a pattern. Are these the"
-        f" documents of the kind of `{escaped(path)}`, or more than that, now or as new documents come?"
+        f"PlantUML is now allowed in {_items(gained)}, by an entry that is not the page's plain path alone."
+        f" Are these the documents of the kind of `{escaped(path)}`, or more than that, now or as new"
+        " documents come?"
     )
 
 

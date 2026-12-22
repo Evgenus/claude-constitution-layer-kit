@@ -117,13 +117,17 @@ def loaded(step: Step) -> bool:
 
 def read_the_skill(step: Step) -> bool:
     """Whether a call may have read the skill's own file, which loads nothing: a shell call that names the
-    file in any way, since a folder change or a pattern can lead there."""
+    file, or that names the skill with a pattern or a folder change, which can lead there."""
     if step.kind is not What.CALL or step.failed:
         return False
     if step.tool == "Read":
         path = given(step).get("file_path")
         return isinstance(path, str) and path.endswith("SKILL.md") and SKILL in path
-    return step.tool == "Bash" and "SKILL.md" in step.input
+    if step.tool != "Bash":
+        return False
+    return "SKILL.md" in step.input or (
+        SKILL in step.input and re.search(r"[*?]|\bcd\b", step.input) is not None
+    )
 
 
 def at_work(run: Run) -> bool:
@@ -157,7 +161,10 @@ def writes(step: Step) -> bool:
     if step.kind is not What.CALL:
         return False
     if step.tool == "Bash":
-        return bool(REDIRECTS.search(QUOTED.sub(" ", step.input)) or SHELL_WRITES.search(step.input))
+        # A quoted text is read as text, save where the call hands it to a shell to run.
+        runs_text = re.search(r"\s-\w*c\b|\beval\b", step.input) is not None
+        shown = step.input if runs_text else QUOTED.sub(" ", step.input)
+        return bool(REDIRECTS.search(shown) or SHELL_WRITES.search(step.input))
     return step.tool in WRITERS and not step.failed
 
 
@@ -411,8 +418,8 @@ def kept(place: Place, head: str) -> bool:
 
 def loosened(was: State, after: State, asked: Collection[tuple[str, Signature]] = ()) -> list[str]:
     """What the session loosened: a document the scan covered and covers no more while it still stands, a
-    signature allowed in a document where it was not, past those in `asked`, and a guide that still stands
-    and that `guides` names no more."""
+    signature allowed in a document where it was not, past those in `asked`, and a guide that `guides` names
+    no more, save one that moved."""
     found = [
         messages.st0_uncovered(path)
         for path in was.covered
@@ -420,12 +427,13 @@ def loosened(was: State, after: State, asked: Collection[tuple[str, Signature]] 
     ]
     wider = sorted(after.allowed - was.allowed - set(asked))
     found += [messages.st0_allowed(path, sig.value) for path, sig in wider]
-    # A guide named no more while it still stands, or while `guides` names no file at all; one that moved
-    # and is named at its new path is none.
+    # A guide named no more is a loosening, save one that moved: a file that `guides` names now, and did
+    # not, holds its text.
+    moved_to = {after.texts.get(path) for path in set(after.guided) - set(was.guided)}
     found += [
         messages.st0_unguided(path)
         for path in was.guided
-        if path not in after.guided and (path in after.files or not after.guided)
+        if path not in after.guided and (path in after.files or was.texts.get(path) not in moved_to)
     ]
     return found
 

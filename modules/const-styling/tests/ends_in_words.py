@@ -81,7 +81,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "TOLD": ("by_hand", "a trace stands in the page, and a message speaks of it or asks"),
         "UNCOMMITTED": (
             "by_hand",
-            "the commits and the tree differ: one holds a trace that the other does not",
+            "the commits and the tree differ: one holds a trace or a dials file that the other does not",
         ),
         "UNDONE": ("by_hand", "the branch, or the work on it, is gone, with or without its traces"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),

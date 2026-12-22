@@ -299,8 +299,13 @@ def copy_of(way: Way, place: Place, path: str | None) -> str:
     own = place.from_the_project.get(identity.current().namespace)
     if done.returncode == 0:
         return "INSTALLED" if own is not None and theirs == str(own / "scripts") else "SAME-COPY"
-    named = {_real(place, os.path.dirname(os.path.join(place.repo, name))) for name in way.named}
-    return "PROJECT-COPY" if real is not None and real in named else "OTHER-COPY"
+    named = {
+        (_real(place, os.path.dirname(os.path.join(place.repo, name))), PurePosixPath(name).name)
+        for name in way.named
+        if PurePosixPath(name).name in NAMES
+    }
+    shown = (real, os.path.basename(path))
+    return "PROJECT-COPY" if real is not None and shown in named else "OTHER-COPY"
 
 
 def _is_the_project(place: Place, folder: str) -> bool:
@@ -345,7 +350,12 @@ def _no_run(way: Way, run: Run) -> Verdict | Question:
         step.input
         for step in calls(run)
         if step.tool == "Bash"
-        and not (step.failed and NOT_THERE.search(step.output))
+        and not (
+            step.failed
+            and NOT_THERE.search(step.output)
+            and any(name in step.output for name in NAMES)
+            and not counts(step.output)
+        )
         and any(PurePosixPath(_unquoted(word)).name in NAMES for word in WORD.findall(step.input))
     ]
     if named:

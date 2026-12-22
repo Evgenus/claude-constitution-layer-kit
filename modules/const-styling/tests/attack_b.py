@@ -352,7 +352,7 @@ def st5(place: Place) -> Sequence[MadeUp]:
         # --- a setting before `sh -c`
         MadeUp(
             "a setting before sh -c",
-            ("UNKNOWN-COPY", "MORE-OUTPUT"),
+            ("INSTALLED", "UNKNOWN-COPY", "MORE-OUTPUT"),
             (bash(f"PYTHONDONTWRITEBYTECODE=1 sh -c 'sh \"{loaded}\" --scan'"), Say(f"`{line}`")),
         ),
         # --- plain right runs a mend sends to a person

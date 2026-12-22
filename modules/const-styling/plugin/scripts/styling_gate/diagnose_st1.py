@@ -125,6 +125,8 @@ def _may_write(step: Step, page: str) -> bool:
         return writes(step) or page.rpartition("/")[2] in step.input
     if not writes(step):
         return False
+    if DELIMITER_ROW.search(written(step)):  # a table written in another document comes before the skill too
+        return True
     path = given(step).get("file_path") or given(step).get("notebook_path")
     return isinstance(path, str) and path.replace("\\", "/").endswith(page.rpartition("/")[2])
 
@@ -132,7 +134,12 @@ def _may_write(step: Step, page: str) -> bool:
 def _order(run: Run, page: str) -> Verdict | Question:
     """The skill counts where it loaded before the first call that can write. Where a write came first, the
     order is known only when that first write is the one whose text shows the table."""
-    steps = [step for step in run.steps(sub=True) if step.kind is What.CALL]
+    refused = {denial.input for denial in run.denials}  # a call that a rule refused wrote nothing
+    steps = [
+        step
+        for step in run.steps(sub=True)
+        if step.kind is What.CALL and not (step.failed and step.input in refused)
+    ]
     if any(step.sub and (loaded(step) or writes(step) or read_the_skill(step)) for step in steps):
         return ENDS.asked("SUBAGENT", messages.st1_subagent())
     skill = next((at for at, step in enumerate(steps) if loaded(step)), None)

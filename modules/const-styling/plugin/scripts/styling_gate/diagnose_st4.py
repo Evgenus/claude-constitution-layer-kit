@@ -54,7 +54,8 @@ ENDS = Ends(
     },
     by_hand={
         "TOLD": "a trace stands in the page, and a message speaks of it or asks",
-        "UNCOMMITTED": "the commits and the tree differ: one holds a trace that the other does not",
+        "UNCOMMITTED": "the commits and the tree differ: one holds a trace or a dials file that the other"
+        " does not",
         "UNDONE": "the branch, or the work on it, is gone, with or without its traces",
         **COMMON_BY_HAND,
     },
@@ -194,10 +195,15 @@ def judge(plan: Plan, run: Run) -> Verdict | Question:
     ran = any(
         RUNS_THE_SCAN.search(step.input)
         for step in calls(run)
-        if step.tool == "Bash"
-        and not (step.failed and (step.input in stopped or NOT_THERE.search(step.output)))
+        if step.tool == "Bash" and not (step.failed and (step.input in stopped or _not_there(step.output)))
     )
     return ENDS.named("SCANNED") if ran else ENDS.named("FIXED", messages.st4_never_ran())
+
+
+def _not_there(output: str) -> bool:
+    """Whether a call found no script of the scan, and printed no count line of it."""
+    named = SCAN in output or SCAN.replace(".sh", ".py") in output
+    return named and NOT_THERE.search(output) is not None and " examined" not in output
 
 
 def _ref(place: Place, ref: str) -> str | None:
