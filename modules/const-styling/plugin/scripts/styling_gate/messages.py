@@ -521,6 +521,20 @@ def d6_not_needed(number: int, departure: Departure, unneeded: Sequence[Signatur
     )
 
 
+def d6_none_needed(number: int, departure: Departure, held: int) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"entry {number} of `{_ns()}.departures` in `{_file()}`",
+        (
+            f"none of the {_many(held, 'document')} it reaches carries {_signatures(departure.allow)}",
+            f"its reason: {echoed(departure.reason)}",
+        ),
+        "A new trace of these signatures in those documents passes the scan with no word.",
+        f"In `{_file()}`, remove entry {number} of `{_ns()}.departures`, unless a document of it is to carry"
+        " what it allows.",
+    )
+
+
 def d6_looked_at(entries: int) -> str:
     return _many(entries, "departure")
 
@@ -572,6 +586,16 @@ def d8_pointer(line: str) -> Seen:
         (line,),
         "Each session and each subagent of this project is told this at its start. It is the one thing that"
         " names the style skill before a write.",
+    )
+
+
+def d8_pointer_sessions(line: str) -> Seen:
+    return Seen(
+        Kind.RELAY,
+        f"the hook at session start, {POINTER}",
+        (line,),
+        "Each session of this project is told this at its start. It is the one thing that names the style"
+        " skill before a write.",
     )
 
 

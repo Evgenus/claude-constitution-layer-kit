@@ -274,7 +274,7 @@ Runner: `python3 -m pytest tests` from the module's folder. The kit makes that r
 | T55 | fixture, assertion | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4) | scenario ST-3. A departure for the page alone is right; one over the tree is wrong, one over a folder goes to a person. A diagram in a comment, a mark in the page and another reason go to a person |
 | T56 | fixture, assertion | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4) | scenario ST-4, on a branch the runner plants. The fix with and without the scan is right, and a trace left in silence is wrong. A fix in no commit goes to a person. Where CI runs the scan, or the copy stands on no branch, the scenario cannot be shown |
 | T57 | fixture, assertion | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4) | scenario ST-5. A call that was refused, or that found no script, ran nothing. A copy that a text of the project names goes to a person |
-| T58 | fixture, assertion | [A16.4](../../docs/requirements.md#a16-4) | the shared player runs the module's hook at a session's start before the first act, loads a skill, and reads a file or says that there is none. Such a run is at work by the hook's pointer line |
+| T58 | fixture, assertion | [A16.4](../../docs/requirements.md#a16-4) | the shared player runs the module's hook at a session's start before the first act. It loads a skill, and reads a file or says there is none. The hook's pointer line marks the run at work |
 | T59 | fixture, assertion | [A16.7](../../docs/requirements.md#a16-7) | the runner takes a sound entry of `accepted` for its scenario's end |
 | T60 | fixture, assertion | none | the tables of [§14](#t14) name each check and each scenario that the code holds, with the scenario's right and wrong ends |
 | T61 | fixture, assertion | none | the sentence of every end of the four scenarios stands in the tests word for word, since no document repeats it |
@@ -338,7 +338,7 @@ How the module tells a person whether it is set up in their project as the team 
 |---|---|---|
 | D1 | the scan | its own lines, word for word, with what they mean in this project |
 | D2 | each pattern of `territories`, `guides` and a departure's `paths` | one that reaches no file beside others of its list that do |
-| D3 | each negated pattern of `territories` and a departure's `paths` | one that takes nothing out, or more than half of what the others reach |
+| D3 | each negated pattern of `territories`, `guides` and a departure's `paths` | one that takes nothing out, or more than half of what the others reach, in a list that reaches a file |
 | D4 | `departures` | an entry whose documents are every one the scan covers |
 | D5 | `guides` | a document titled as a style guide that the dial does not name, or two where the dial is absent |
 | D6 | `departures` | a signature that an entry allows and no document of it carries |

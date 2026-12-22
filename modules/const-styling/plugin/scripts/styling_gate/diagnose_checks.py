@@ -34,7 +34,7 @@ EXAMINED_NONE = " 0 document(s) examined"  # in the scan's count line where no d
 SKIPPED = ": 0 documents examined — "  # in the shared skip, where the scan finds no dials file
 POINTED = "const-styling (advisory): "  # how the pointer line opens
 TITLED = re.compile(r"style guide\b", re.I)  # a title that the skill takes for the guide's
-FRONT_TITLE = re.compile(r"\A---\n(?:.*\n)*?title:[ \t]*(.*)\n(?:.*\n)*?---\n")
+FRONT_TITLE = re.compile(r"\A---\n(?:(?!---\n).*\n)*?title:[ \t]*(.*)\n(?:(?!---\n).*\n)*?---\n")
 FIRST_HEADING = re.compile(r"^ {0,3}#[ \t]+(.+?)[ \t]*#*[ \t]*$", re.M)
 
 # ---------------------------------------------------------------- what the module itself says
@@ -106,14 +106,18 @@ def _closer(project: Project, name: str, pattern: str, paths: list[str]) -> str 
 
 
 def d3(project: Project) -> Counted:
-    """A negated pattern of `territories` or of a departure's `paths` that takes nothing out of what the
-    others reach, or more than half of it."""
+    """A negated pattern of `territories`, `guides` or a departure's `paths` that takes nothing out of what
+    the others reach, or more than half of it. A list that reaches nothing at all is the scan's own Y13, Y14
+    or N2, which D1 passes on."""
     count = 0
     for name, patterns, paths in _lists(project):
+        dead = not project.match(list(patterns), paths)
         for at, pattern in enumerate(patterns):
             if not pattern.startswith("!"):
                 continue
             count += 1
+            if dead:
+                continue
             rest = [*patterns[:at], *patterns[at + 1 :]]
             without = project.match(rest, paths)
             taken = sorted(without - project.match(list(patterns), paths))
@@ -189,7 +193,9 @@ def d6(project: Project) -> Counted:
             if path not in carried:
                 carried[path] = traces(project.text(path) or "")
         unneeded = [sig for sig in departure.allow if not any(sig in carried[path] for path in held)]
-        if unneeded:
+        if len(unneeded) == len(departure.allow):
+            yield messages.d6_none_needed(number, departure, len(held))
+        elif unneeded:
             yield messages.d6_not_needed(number, departure, unneeded, len(held))
     return messages.d6_looked_at(len(found.departures))
 
@@ -199,7 +205,6 @@ def d6(project: Project) -> Counted:
 
 def d7(project: Project) -> Iterator[Seen]:
     """Read as text: a file that names the scan is taken to run it."""
-    own(project)
     ci = ci_files(project)
     if not ci:
         yield messages.d7_no_ci()
@@ -221,6 +226,8 @@ def d8(project: Project) -> Iterator[Seen]:
     context = _context(sub.lines[0]) if sub.code == 0 and len(sub.lines) == 1 else None
     if context != line:
         yield messages.d8_subagent_breaks(sub.code, sub.lines)
+        yield messages.d8_pointer_sessions(line)
+        return
     yield messages.d8_pointer(line)
 
 

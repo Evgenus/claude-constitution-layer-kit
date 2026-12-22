@@ -416,6 +416,26 @@ def d3_takes_most(small: Small) -> None:
     )
 
 
+def d3_dead_list(small: Small) -> None:
+    """A list that reaches nothing is the scan's own N2, which D1 passes on: D3 says nothing of it."""
+    entry = {"paths": ["/docs/gone/**", "!docs/gone/x.md"], "allow": ["plantuml"], "reason": "old"}
+    small.dials(departures=[entry])
+    quiet(small.look("D3"), "1 negated pattern")
+
+
+def d3_in_guides(small: Small) -> None:
+    small.dials(guides=["/docs/**", "!archive/**"])
+    saw(
+        small.look("D3"),
+        Seen(
+            Kind.FINDING,
+            "`!archive/**` in `const-styling.guides` in `constitution.yaml`",
+            ("it takes out no file that the patterns before it reach",),
+            "The negation does nothing. A negated pattern takes out only what an earlier pattern took in.",
+        ),
+    )
+
+
 def d3_sound(small: Small) -> None:
     small.write("archive/old.md", NOTE)
     small.write("docs/b.md", NOTE)
@@ -430,7 +450,8 @@ def d3_no_negation(small: Small) -> None:
 
 @item(46, "D3 names a negated pattern that takes nothing out, and one that takes out more than half")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_takes_nothing, d3_first_in_its_list, d3_takes_most, d3_sound, d3_no_negation)
+    play(d3_takes_nothing, d3_first_in_its_list, d3_takes_most, d3_dead_list, d3_in_guides, d3_sound,
+         d3_no_negation)  # fmt: skip
 
 
 # ---------------------------------------------------------------- D4 to D6: the departures and the guides
@@ -534,6 +555,13 @@ def d5_not_named(small: Small) -> None:
     )
 
 
+def d5_title_in_the_body(small: Small) -> None:
+    """A `title:` line after the envelope's closing line is text, not the title."""
+    small.write("docs/style.md", "---\nid: x\n---\n\ntitle: Style guide\n\n---\n")
+    small.commit("no guide")
+    quiet(small.look("D5"), "2 Markdown files")
+
+
 def d5_sound(small: Small) -> None:
     small.write("docs/style.md", GUIDE)
     small.write("docs/guide-to-styles.md", "# A guide to the styles of the shop\n")
@@ -547,12 +575,14 @@ def d5_sound(small: Small) -> None:
 
 @item(48, "D5 tells a document titled as a style guide that the dial `guides` does not name")
 def test_d5(play: Callable[..., None]) -> None:
-    play(d5_found_by_title, d5_two_by_title, d5_not_named, d5_sound)
+    play(d5_found_by_title, d5_two_by_title, d5_not_named, d5_title_in_the_body, d5_sound)
 
 
 def d6_not_needed(small: Small) -> None:
+    """A PlantUML block in a document the entry does not reach counts for nothing."""
     small.write("docs/b.md", "# B\n\n* x\n")
-    small.commit("b")
+    small.write("docs/c.md", "# C\n\n```plantuml\n@startuml\n@enduml\n```\n")
+    small.commit("b and c")
     entry = {"paths": ["/docs/b.md"], "allow": ["list-marker", "plantuml"], "reason": "an old page"}
     small.dials(departures=[entry])
     saw(
@@ -564,6 +594,24 @@ def d6_not_needed(small: Small) -> None:
             "A new trace of these signatures in those documents passes the scan with no word.",
             "In `constitution.yaml`, take `plantuml` out of `allow` of entry 1, unless a document of it is to"
             " carry them.",
+        ),
+    )
+
+
+def d6_none_needed(small: Small) -> None:
+    """Where no signature of an entry is needed, its fix removes the entry: an empty `allow` is refused."""
+    small.write("docs/b.md", "# B\n\nNo list.\n")
+    small.commit("b")
+    small.dials(departures=[{"paths": ["/docs/b.md"], "allow": ["plantuml"], "reason": "an old page"}])
+    saw(
+        small.look("D6"),
+        Seen(
+            Kind.FACT,
+            "entry 1 of `const-styling.departures` in `constitution.yaml`",
+            ("none of the 1 document it reaches carries `plantuml`", "its reason: an old page"),
+            "A new trace of these signatures in those documents passes the scan with no word.",
+            "In `constitution.yaml`, remove entry 1 of `const-styling.departures`, unless a document of it is"
+            " to carry what it allows.",
         ),
     )
 
@@ -585,7 +633,7 @@ def d6_none(small: Small) -> None:
 
 @item(49, "D6 tells a signature that a departure allows and no document of it carries")
 def test_d6(play: Callable[..., None]) -> None:
-    play(d6_not_needed, d6_sound, d6_none)
+    play(d6_not_needed, d6_none_needed, d6_sound, d6_none)
 
 
 # ---------------------------------------------------------------- D7 and D8: CI and the pointer
@@ -677,8 +725,8 @@ def d8_subagent_breaks(small: Small) -> None:
             Kind.RELAY,
             "the hook at session start, print-skill-pointer.sh",
             (POINTER,),
-            "Each session and each subagent of this project is told this at its start. It is the one thing"
-            " that names the style skill before a write.",
+            "Each session of this project is told this at its start. It is the one thing that names the style"
+            " skill before a write.",
         ),
     )
 

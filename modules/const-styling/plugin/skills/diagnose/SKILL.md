@@ -95,9 +95,9 @@ After the answer to a deviation:
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
    the path that the command prints. Make the edit there. The checks read `constitution.yaml` and the
-   documents as they stand. A new file counts once git lists it, and a CI file once git tracks it, so
-   stage a new CI file in the copy. Then run `--checks <that path>`, and say what changed in the
-   report. An entry of `accepted` needs this too, since a wrong one is itself a finding.
+   documents as they stand. A new file counts once git lists it. A new CI file, and a script it calls,
+   count once git tracks them, so stage them in the copy. Then run `--checks <that path>`, and say what
+   changed in the report. An entry of `accepted` needs this too, since a wrong one is itself a finding.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from
    the answer, unless the copy showed a fault in it.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of

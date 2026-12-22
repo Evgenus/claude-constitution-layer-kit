@@ -7,7 +7,8 @@ The module needs git, Python 3.12 or newer as `python3`, and the libraries in `r
 reported by the scan with the fix on its first line. Nothing is silently skipped.
 
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
-installs it once, for the `python3` that runs the scan and the effect report, at the tag of the highest `REQUIRES` among the entry files:
+installs it once, for the `python3` that runs the scan, the effect report and the diagnosis. It takes the
+tag of the highest `REQUIRES` among the entry files:
 ```bash
 python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.12.0#subdirectory=shared"
 ```
