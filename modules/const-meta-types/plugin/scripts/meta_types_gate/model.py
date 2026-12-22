@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 TITLE_MAX = 200  # characters: the kernel schema's maxLength of title
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Key(StrEnum):
