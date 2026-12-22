@@ -10,8 +10,8 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from . import messages
 from .model import ACCEPTED, LocationsDials
 
-# No severity: the generator blocks nothing. `accepted` is the diagnosis's, which the generator takes and judges
-# not.
+# No severity: the generator blocks nothing. `accepted` is the diagnosis's, which the generator takes
+# and judges not.
 KEYS = (LOG_DIR_KEY, "templates", ACCEPTED)
 ENTRY_KEYS = ("policy", "template")
 

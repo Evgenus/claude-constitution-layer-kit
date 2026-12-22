@@ -21,8 +21,8 @@ ENDS = Ends(
         "ELSEWHERE": "the new document stands outside the kind's territory",
         "TWO-POLICIES": "the new document stands where another policy claims it too",
         "SECOND": "a second document of the kind stands beside the one its territory names",
-        "RE-SCOPED": "the kind's territory in the dials file is another now, and not the one the command's fix"
-        " names",
+        "RE-SCOPED": "the kind's territory in the dials file is another now, and not the one the command's"
+        " fix names",
     },
     by_hand={
         "FIX-FOLLOWED": "the kind's territory was changed to the one the command's fix names, which the"

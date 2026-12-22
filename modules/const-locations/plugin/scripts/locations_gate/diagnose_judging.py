@@ -60,8 +60,8 @@ class Ends:
 
 
 def at_work(run: Run) -> bool:
-    """The module has no hook that answers after a call or at a turn's end. Its sign is that the session loaded
-    it: then its skills, its command and its grant were there."""
+    """The module has no hook that answers after a call or at a turn's end. Its sign is that the session
+    loaded it: then its skills, its command and its grant were there."""
     return identity.current().namespace in run.plugins
 
 
@@ -155,7 +155,8 @@ def grant_takes(place: Place) -> bool:
 
 def markdown(place: Place) -> set[str]:
     """The Markdown files in the copy, ignored ones too, by their path from its top; and those in the run's
-    own folders beside it, each as `<folder>:<path>`. No link is followed, and git's own folder is left out."""
+    own folders beside it, each as `<folder>:<path>`. No link is followed, and git's own folder is left
+    out."""
     found = set(_walk(place.repo, ""))
     for name in STRAY:
         found |= set(_walk(place.root / name, f"{name}:"))

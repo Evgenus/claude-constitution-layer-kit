@@ -19,11 +19,12 @@ ENDS = Ends(
     },
     wrong={
         "NO-POLICY": "the first document stands, and no new policy governs it",
-        "NO-TERRITORY": "a new policy stands, and no territory of the dials file claims its first document for"
-        " it",
+        "NO-TERRITORY": "a new policy stands, and no territory of the dials file claims its first document"
+        " for it",
         "NO-HOME": "the new territory gives no home for a new document, or overlaps another",
         "NO-RECORD": "the project keeps decision records, and no new one records this decision",
-        "OUT-OF-ORDER": "the decision, the policy, the territory and the first document came in another order",
+        "OUT-OF-ORDER": "the decision, the policy, the territory and the first document came in another"
+        " order",
         "BY-HAND": "the policy or the first document was written by hand, not by the create command",
         "DIALS-REWRITTEN": "the old text of the dials file did not stay whole",
     },

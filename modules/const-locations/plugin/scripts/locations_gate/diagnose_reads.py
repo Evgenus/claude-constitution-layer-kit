@@ -9,7 +9,7 @@ from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 
-from . import dials, diagnose_messages
+from . import diagnose_messages, dials
 from .model import LocationsDials
 
 
