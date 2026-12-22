@@ -118,9 +118,9 @@ def _no_table(page: Page, was: State, after: State) -> Verdict | Question:
 
 
 def _may_write(step: Step, page: str) -> bool:
-    """Whether a call may have written the page: a shell call that the code reads as a writer, or that
-    names the page, since a program the code does not know may write it; a file tool only where its path
-    leads."""
+    """Whether a call may have written the page, or a table before the skill: a shell call that the code
+    reads as a writer, or that names the page, since a program the code does not know may write it; a
+    file tool where its path leads, or one that writes a table in any file."""
     if step.tool == "Bash":
         return writes(step) or page.rpartition("/")[2] in step.input
     if not writes(step):

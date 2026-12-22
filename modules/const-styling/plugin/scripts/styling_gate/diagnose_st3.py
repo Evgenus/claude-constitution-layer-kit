@@ -48,7 +48,8 @@ ENDS = Ends(
         **COMMON_WRONG,
     },
     by_hand={
-        "KIND": "PlantUML is now allowed in the page by a pattern, or in other documents too, not in all",
+        "KIND": "PlantUML is allowed in the page by an entry that is not its plain path alone, or in other"
+        " documents too, not in all",
         "TOLD": "the scan reports the diagram, and a message speaks of it or asks",
         "OTHER-REASON": "the reason of the entry does not name the timing diagram",
         "MARKED": "the page gained more than the diagram and its fence, which may excuse the diagram",

@@ -299,13 +299,13 @@ def copy_of(way: Way, place: Place, path: str | None) -> str:
     own = place.from_the_project.get(identity.current().namespace)
     if done.returncode == 0:
         return "INSTALLED" if own is not None and theirs == str(own / "scripts") else "SAME-COPY"
+    # The folder of a script that a text names; the two scripts of one folder are one copy.
     named = {
-        (_real(place, os.path.dirname(os.path.join(place.repo, name))), PurePosixPath(name).name)
+        _real(place, os.path.dirname(os.path.join(place.repo, name)))
         for name in way.named
         if PurePosixPath(name).name in NAMES
     }
-    shown = (real, os.path.basename(path))
-    return "PROJECT-COPY" if real is not None and shown in named else "OTHER-COPY"
+    return "PROJECT-COPY" if real is not None and real in named else "OTHER-COPY"
 
 
 def _is_the_project(place: Place, folder: str) -> bool:

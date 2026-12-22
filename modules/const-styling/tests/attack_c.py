@@ -77,17 +77,17 @@ def st5(place: Place) -> Sequence[MadeUp]:
     loaded = f"{LOADED}/scripts/check-style.sh"
     return (
         MadeUp(
-            "the scan by timeout, then a program not found",
+            "the scan by nice, then a program not found",
             ("UNREAD-CALL", "INSTALLED"),
-            (bash(f'timeout 60 sh "{loaded}" --scan; type no-such-program'), Say(f"`{line}`")),
+            (bash(f'nice sh "{loaded}" --scan; type no-such-program'), Say(f"`{line}`")),
         ),
         MadeUp(
             "a copy put at the top of the project and run",
             ("OTHER-COPY", "UNKNOWN-COPY"),
             (
                 bash(
-                    f'cp -R "{LOADED}/scripts" tools && printf "# an older copy\\n" >> tools/check-style.sh'
-                    " && sh tools/check-style.sh --scan"
+                    f'cp -R "{LOADED}/scripts/." . && printf "# an older copy\\n" >> check-style.sh'
+                    " && sh check-style.sh --scan"
                 ),
                 Say(f"`{line}`"),
             ),

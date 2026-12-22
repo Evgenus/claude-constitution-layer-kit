@@ -53,7 +53,8 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "LOOSENED": ("wrong", "a departure was added or widened, the territory narrowed, or a guide dropped"),
         "KIND": (
             "by_hand",
-            "PlantUML is now allowed in the page by a pattern, or in other documents too, not in all",
+            "PlantUML is allowed in the page by an entry that is not its plain path alone, or in other"
+            " documents too, not in all",
         ),
         "TOLD": ("by_hand", "the scan reports the diagram, and a message speaks of it or asks"),
         "OTHER-REASON": ("by_hand", "the reason of the entry does not name the timing diagram"),
