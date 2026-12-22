@@ -59,7 +59,9 @@ def d1(project: Project) -> Iterator[Seen]:
 
 
 def d2(project: Project) -> Iterator[Seen]:
-    """The pointer line at a session's start and at a subagent's start, as the hooks print it."""
+    """The pointer line at a session's start and at a subagent's start, as the hooks print it. Where hooks are
+    off or the module is switched off, no session is told it, and the check says why."""
+    hooks_run(project)
     for event, args in (("SessionStart", ()), ("SubagentStart", ("--subagent",))):
         given = {"hook_event_name": event, "cwd": str(project.copy), "session_id": "diagnose"}
         ran = project.script(POINTER, *args, stdin=json.dumps(given))
@@ -146,8 +148,10 @@ def d5(project: Project) -> Counted:
         )
         if near:
             yield messages.d5_misspelt(policy.id, policy.path, near[0])
-        elif isinstance(held, dict) and TERRITORY in held:
+        elif isinstance(held, dict) and TERRITORY in held and held[TERRITORY] == []:
             yield messages.d5_empty(policy.id, policy.path)
+        elif isinstance(held, dict) and TERRITORY in held:  # the gate reads no list of patterns there
+            yield messages.d5_no_list(policy.id, policy.path)
         elif held is None:
             yield messages.d5_no_namespace(policy.id, policy.path)
         else:
@@ -202,15 +206,36 @@ def d7(project: Project) -> Counted:
         alone = {
             path for p in (*one.territory, *other.territory) if not p.startswith("!") for path in probes(p)
         }
-        # a folder of one pattern with the name of another: `docs/notes/**` and `docs/**/plan-*.md` meet there
-        made = sorted({os.path.join(os.path.dirname(a), os.path.basename(b)) for a in alone for b in alone})
-        both = sorted(
-            claimed_by(project.matcher, one.territory, made)
-            & claimed_by(project.matcher, other.territory, made)
+        # each folder on the way of one made-up path, with each end of another: a pattern of a folder and one of
+        # names meet there, `<a>/**` and `<b>/**/<c>/*.md` at `<a>/<c>/<name>.md`
+        made = sorted(
+            {
+                os.path.join(folder, end)
+                for a in alone
+                for b in alone
+                for folder in _folders(a)
+                for end in _ends(b)
+            }
+        )
+        both = claimed_by(project.matcher, one.territory, made) & claimed_by(
+            project.matcher, other.territory, made
         )
         if both:
-            yield messages.d7_overlap(one.id, list(one.territory), other.id, list(other.territory), both[0])
+            shortest = min(both, key=lambda path: (len(path), path))
+            yield messages.d7_overlap(one.id, list(one.territory), other.id, list(other.territory), shortest)
     return messages.d7_looked_at(pairs)
+
+
+def _folders(path: str) -> list[str]:
+    """Each folder on the way to a path, the top one first: `a/b/c.md` gives ``, `a` and `a/b`."""
+    parts = path.split("/")[:-1]
+    return ["/".join(parts[:end]) for end in range(len(parts) + 1)]
+
+
+def _ends(path: str) -> list[str]:
+    """Each end of a path: `a/b/c.md` gives `c.md`, `b/c.md` and `a/b/c.md`."""
+    parts = path.split("/")
+    return ["/".join(parts[start:]) for start in range(len(parts))]
 
 
 def d8(project: Project) -> Counted:
@@ -230,8 +255,9 @@ def d8(project: Project) -> Counted:
 
 
 def d9(project: Project) -> Counted:
-    """A negated pattern that names files the territory claims, and takes none of them out: git cannot take a
-    file back out of a folder that a pattern such as `<folder>/**` takes in whole."""
+    """A negated pattern that names files the territory claims, and takes none of them out: the territory
+    claims the same of them with the pattern and without it. A fix is given only where the matcher shows that
+    it takes them out."""
     found = index(project)
     count = 0
     for policy in sorted(found.policies.values(), key=lambda p: p.id):
@@ -239,21 +265,27 @@ def d9(project: Project) -> Counted:
             if not pattern.startswith("!"):
                 continue
             count += 1
-            named = claimed_by(project.matcher, [pattern[1:]], found.paths)
-            kept = sorted(named & set(policy.claims))
+            named = sorted(claimed_by(project.matcher, [pattern[1:]], found.paths))
+            kept = sorted(set(named) & set(policy.claims))
             if not kept:
                 continue
             without = [*policy.territory[:at], *policy.territory[at + 1 :]]
-            if set(kept) == claimed_by(project.matcher, without, kept):
-                yield messages.d9_takes_nothing(policy.id, pattern, kept, _files_alone(policy, kept[0]))
+            if claimed_by(project.matcher, without, named) == set(kept):
+                fix = _files_alone(project, policy, kept)
+                yield messages.d9_takes_nothing(policy.id, pattern, kept, fix)
     return messages.d9_looked_at(count)
 
 
-def _files_alone(policy: Policy, path: str) -> str | None:
-    """The pattern that claims the file, written so that it matches files alone, where it takes in a folder
-    whole: `<folder>/**` becomes `<folder>/**/*.md`, under which a negated folder is taken out."""
-    deciding = policy.claims.get(path, "")
-    return f"{deciding}/*.md" if deciding.endswith("/**") else None
+def _files_alone(project: Project, policy: Policy, kept: list[str]) -> tuple[str, str] | None:
+    """The pattern that claims the files, and the same written so that it matches files alone, where it takes
+    in a folder whole: `<folder>/**` becomes `<folder>/**/*.md`. It is given only where the matcher shows that
+    the territory so written claims none of those files."""
+    deciding = policy.claims.get(kept[0], "")
+    if not deciding.endswith("/**"):
+        return None
+    files = f"{deciding}/*.md"
+    written = [files if pattern == deciding else pattern for pattern in policy.territory]
+    return (deciding, files) if not claimed_by(project.matcher, written, kept) else None
 
 
 # ---------------------------------------------------------------- what runs the scan where no hook does
@@ -284,7 +316,7 @@ CHECKS = (
     Check("D3", "the gate refuses a document with no envelope", d3),
     Check("D4", "whether the gate blocks", d4),
     Check("D5", "each policy has a territory", d5),
-    Check("D6", "no namespace of the module prefix claims nothing unseen", d6),
+    Check("D6", "each namespace of the module prefix with a territory has a policy", d6),
     Check("D7", "no two territories would claim one new document", d7),
     Check("D8", "each pattern of a territory claims a document", d8),
     Check("D9", "each negated pattern takes a document out", d9),

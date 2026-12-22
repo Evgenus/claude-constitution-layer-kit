@@ -398,9 +398,8 @@ def d1_stops() -> str:
 
 def d1_red() -> str:
     return (
-        "A document in claimed territory has no valid envelope, or does not resolve to one policy. The scan"
-        " is red, so CI that runs it stops a change, and the next write of that document through the file"
-        " tools is refused."
+        "A document in claimed territory does not pass the gate, as the lines say. The scan is red, so CI"
+        " that runs it stops a change."
     )
 
 
@@ -511,6 +510,17 @@ def d5_empty(policy_id: str, path: str) -> Seen:
     )
 
 
+def d5_no_list(policy_id: str, path: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        _territory_of(policy_id),
+        (f"{_policy(policy_id, path)} has a `territory` that is no list of patterns",),
+        "No gate reads it as patterns, so the policy governs no document by its path. Its documents are"
+        " checked only where they declare it.",
+        f"In `{_file()}`, write `{echoed(policy_id)}.territory` as a list of patterns, one `- ` item each.",
+    )
+
+
 def d5_no_namespace(policy_id: str, path: str) -> Seen:
     return Seen(
         Kind.FACT,
@@ -557,8 +567,8 @@ def d7_overlap(one: str, first: Sequence[str], other: str, second: Sequence[str]
             f"'{echoed(one)}' holds {_items(first)}, and '{echoed(other)}' holds {_items(second)}",
             f"both claim `{escaped(path)}`, and no file lies in both yet",
         ),
-        "The first document written where both claim is refused: it resolves to two policies. Until then no"
-        " check says so.",
+        "A document written where both claim resolves to two policies, so the gate refuses it, unless it"
+        " declares one of them or the gate is set to warn. Until then no check says so.",
     )
 
 
@@ -580,10 +590,14 @@ def d8_looked_at(patterns: int) -> str:
     return _many(patterns, "pattern")
 
 
-def d9_takes_nothing(policy_id: str, pattern: str, kept: Sequence[str], files_alone: str | None) -> Seen:
+def d9_takes_nothing(
+    policy_id: str, pattern: str, kept: Sequence[str], files_alone: tuple[str, str] | None
+) -> Seen:
+    """`files_alone`: the pattern that takes the folder in, and the same matching files alone, which the
+    matcher showed to take the files out; None where no such fix was found."""
     fix = (
-        f"In {_territory_of(policy_id)}, write the pattern that takes the folder in as"
-        f" `{echoed(files_alone)}`, so that it matches files alone and `{echoed(pattern)}` takes them out."
+        f"In {_territory_of(policy_id)}, write `{echoed(files_alone[0])}` as `{echoed(files_alone[1])}`, so"
+        f" that it matches files alone and `{echoed(pattern)}` takes them out."
         if files_alone
         else None
     )
@@ -591,8 +605,8 @@ def d9_takes_nothing(policy_id: str, pattern: str, kept: Sequence[str], files_al
         Kind.FINDING,
         f"`{echoed(pattern)}` in {_territory_of(policy_id)}",
         (f"the policy still claims {_items(kept)}, which the pattern names",),
-        "The pattern takes out none of the files it names. Git cannot take a file back out of a folder that"
-        " another pattern takes in whole.",
+        "The pattern takes out none of the files it names. Another pattern takes them in again after it, or"
+        " takes in their folder whole, which a negated pattern does not undo.",
         fix,
     )
 
