@@ -13,6 +13,7 @@ from referencing_gate import start
 # imported inside a scope of the gate's identity. The fixture below opens the scope that the tests run in.
 with identity.declared(start.GATE):
     import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
+    import test_diagnose_attack_a  # noqa: F401  (the attack on the judges of RF-1 and RF-2)
     import test_diagnose_scenarios  # noqa: F401  (the scenarios, played through the shared player)
     import test_referencing
 

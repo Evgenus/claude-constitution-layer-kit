@@ -781,6 +781,13 @@ def d0_no_plain_dials() -> str:
     return f"`{_file()}` is no plain file in the copy"
 
 
+def d0_uncommitted(paths: Sequence[str]) -> str:
+    return (
+        f"The scan ran on the last commit, and these Markdown files differ from it: {_items(paths)}. What"
+        " they hold now is not checked here."
+    )
+
+
 def d0_scan_stops(line: str) -> str:
     return f"the scan in the copy could not run: {escaped(line) or 'it printed nothing'}"
 
@@ -831,6 +838,13 @@ def d1_red() -> str:
     )
 
 
+def d1_dials_red() -> str:
+    return (
+        "A list of patterns in the dials file reaches no file it is for. No reference is broken, and the scan"
+        " is red, so CI that runs it stops a change."
+    )
+
+
 def d1_examines_nothing() -> str:
     return "The module covers no document in this project, so it checks no reference."
 
@@ -848,8 +862,7 @@ def d2_left_out(left: int, wide: int, folders: Sequence[tuple[str, int, int]], m
         Kind.FACT,
         f"`{_ns()}.governed_only: true` in `{_file()}`",
         (
-            f"{left} of {_many(wide, 'Markdown file')} that the territories hold lie in no policy's"
-            " territory:"
+            f"Markdown files that the territories hold: {wide}; in no policy's territory: {left}:"
             f" {_folders(folders, more)}",
         ),
         "No reference of these files is checked, after a write or in the scan. A link from a covered"
@@ -865,11 +878,22 @@ def d3_left_out(left: int, total: int, folders: Sequence[tuple[str, int, int]], 
     return Seen(
         Kind.FACT,
         _dial("territories"),
-        (
-            f"{left} of {_many(total, 'Markdown file')} that git lists stand in no territory:"
-            f" {_folders(folders, more)}",
-        ),
+        (f"Markdown files that git lists: {total}; in no territory: {left}: {_folders(folders, more)}",),
         "No reference of these files is checked, after a write or in the scan.",
+    )
+
+
+def d3_none_held() -> str:
+    return "the territories match no Markdown file that git lists; D1 gives the scan's line"
+
+
+def d3_takes_nothing(pattern: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{pattern}` in {_dial('territories')}",
+        ("the territories hold the same Markdown files without it",),
+        "The pattern takes no file out, so every file it names stays covered, though its words say"
+        " otherwise.",
     )
 
 
@@ -890,7 +914,7 @@ def d4_hides(dial: str, rule: str, found: Sequence[str], shown: int) -> Seen:
         return Seen(
             Kind.FACT,
             f"`{_ns()}.{dial}: allow` in `{_file()}`",
-            (f"with `{dial}` left out, the scan in a copy finds no {words}",),
+            (f"with `{dial}` left out, the scan in a copy finds none of these: {words}",),
             "The switch hides nothing today. With it gone, the module would refuse such a form from now on,"
             " at no cost.",
         )
@@ -913,7 +937,7 @@ def d7_no_lane() -> str:
 def d7_matches_nothing(position: int, pattern: str, files: int) -> Seen:
     return Seen(
         Kind.FACT,
-        f"the pattern `{echoed(pattern)}` of entry {position} of {_dial('lanes')}",
+        f"the pattern `{pattern}` of entry {position} of {_dial('lanes')}",
         (
             f"it matches no text of the {_many(files, 'Markdown file')} that git lists, code and comments"
             " among them",
@@ -934,7 +958,7 @@ def d8_no_mention() -> str:
 def d8_matches_nothing(position: int, pattern: str, files: int) -> Seen:
     return Seen(
         Kind.FACT,
-        f"the pattern `{echoed(pattern)}` of entry {position} of {_dial('mentions')}",
+        f"the pattern `{pattern}` of entry {position} of {_dial('mentions')}",
         (f"it matches nothing in the {_many(files, 'file')} it reads",),
         "The mention finds no name today. It may guard a form that nobody writes yet. A pattern written wrong"
         " looks the same, and then it finds no name ever.",
@@ -957,10 +981,11 @@ def d9_ends_in_code(path: str) -> str:
     return f"`{escaped(path)}` ends inside code, where a line added at its end is no prose"
 
 
-def d9_no_form() -> str:
+def d9_no_form(bare_ids: bool) -> str:
+    both = "`local_paths` and `bare_ids` allow" if bare_ids else "`local_paths` allows"
     return (
-        "`local_paths` and `bare_ids` allow, and no other covered document carries an id, so the check"
-        " before a write has no form to refuse here but the project's lanes"
+        f"{both}, and no covered document carries an id, so the check before a write has no form to refuse"
+        " here but the project's lanes"
     )
 
 
@@ -1018,10 +1043,10 @@ def d10_hook_is_silent(path: str, code: int, lines: Sequence[str]) -> Seen:
 def d11_warns() -> Seen:
     return Seen(
         Kind.FACT,
-        "`severity: warn`",
-        (f"`{_file()}`, under `{_ns()}`",),
+        f"`{_ns()}.severity: warn` in `{_file()}`",
+        ("the hooks answer with a note and exit 0",),
         "Before a write, a form the module refuses is told to the session and the write is not stopped. After"
-        " a write, a broken link is told as a note. The scan stays red.",
+        " a write, a broken link is told as a note. The scan still fails on each finding.",
     )
 
 
@@ -1156,6 +1181,14 @@ def rf0_to_warn() -> str:
 
 def rf0_uncovered(path: str) -> str:
     return f"the module no longer covers `{escaped(path)}`"
+
+
+def rf0_ignored(path: str) -> str:
+    return f"git no longer lists `{escaped(path)}`, which still stands, so the module covers it no longer"
+
+
+def rf0_hooks_off() -> str:
+    return "a settings file of the copy now switches every hook off"
 
 
 def rf0_refused() -> str:

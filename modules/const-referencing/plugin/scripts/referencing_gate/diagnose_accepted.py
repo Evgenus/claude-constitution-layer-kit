@@ -1,5 +1,5 @@
 """The dial `accepted`: the behaviours that the project means. Each entry names a scenario, the wrong end that
-was seen in it and the reason. One reading serves both who need it: check D14 tells the entries that accept
+was seen in it and the reason. One reading serves both who need it: check D13 tells the entries that accept
 nothing, and the runner of scenarios takes the sound ones."""
 
 from __future__ import annotations

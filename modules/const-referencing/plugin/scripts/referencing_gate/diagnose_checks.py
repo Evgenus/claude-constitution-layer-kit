@@ -47,7 +47,20 @@ NONE_EXAMINED = (" 0 document(s) and ", " 0 documents examined")  # in a count l
 
 
 def _scan(project: Project) -> Ran:
+    _uncommitted(project)
     return project.script(SCAN, "--scan")
+
+
+def _uncommitted(project: Project) -> None:
+    """The scan runs in the copy, which stands at the last commit: a Markdown file that no commit holds as it
+    stands is told as what this run could not see."""
+    try:
+        listed = project.git("status", "--porcelain", "-z").split("\0")
+    except CouldNotRun:
+        return
+    changed = [line[3:] for line in listed if line[3:].endswith(".md")]
+    if changed:
+        project.limit(messages.d0_uncommitted(changed))
 
 
 def d1(project: Project) -> Iterator[Seen]:
@@ -57,6 +70,8 @@ def d1(project: Project) -> Iterator[Seen]:
     last = counted[-1] if counted else ""
     if ran.code == 1:
         means = messages.d1_stops()
+    elif ran.code == 2 and all(each.rule == "R9-R11" for each in findings(ran.lines)):
+        means = messages.d1_dials_red()
     elif ran.code == 2:
         means = messages.d1_red()
     elif any(none in last for none in NONE_EXAMINED):
@@ -99,10 +114,17 @@ def d3(project: Project) -> Iterator[Seen]:
         raise NothingToLookAt(messages.d3_default())
     paths = documents(project)
     held = set(project.match(found.territories, paths))
+    if not held:
+        raise NothingToLookAt(messages.d3_none_held())
     left = [path for path in paths if path not in held]
     if left:
         named, more = _by_folder(left, paths)
         yield messages.d3_left_out(len(left), len(paths), named, more)
+    for at, pattern in enumerate(found.territories):
+        if pattern.startswith("!"):
+            others = [*found.territories[:at], *found.territories[at + 1 :]]
+            if set(project.match(others, paths)) == held:
+                yield messages.d3_takes_nothing(pattern)
 
 
 # ---------------------------------------------------------------- what each switch hides
@@ -111,6 +133,7 @@ def d3(project: Project) -> Iterator[Seen]:
 def _with_default(project: Project, dial: str) -> list[Found]:
     """The findings of the scan in the copy, with one dial of the module taken out of its dials file, so
     that the default stands. The copy's dials file is put back as it was."""
+    _uncommitted(project)
     file = project.copy / identity.dials_file()
     if file.is_symlink() or not file.is_file():
         raise CouldNotRun(messages.d0_no_plain_dials())
@@ -175,6 +198,8 @@ def d8(project: Project) -> Counted:
         raise CouldNotRun(messages.d0_refused()) from exc
     for position, mention in enumerate(found.mentions, start=1):
         read = sorted(project.match(mention.files, others)) if mention.files else others
+        if not read:
+            continue  # R11 of the scan, which D1 passes on
         lines = (line for path in read for line in (project.text(path) or "").split("\n"))
         if not any(held[0] for line in lines for held in mention.pattern.finditer(line)):
             yield messages.d8_matches_nothing(position, mention.pattern.pattern, len(read))
@@ -197,18 +222,25 @@ def _event(project: Project, name: str, file: Path, text: str) -> str:
     )
 
 
-def _target(project: Project) -> tuple[str, Path]:
-    """The shortest covered document that git tracks, as a plain file of the copy."""
+def _target(project: Project, added: str) -> tuple[str, Path, str]:
+    """The shortest covered document that git tracks and that stands as a plain file in the copy, whose text
+    with `added` at its end holds it outside code and comments; with that text."""
     found = own(project)
     paths = documents(project)
-    tracked = [path for path in covered(project, found, paths) if path in project.tracked]
+    tracked = sorted(
+        (path for path in covered(project, found, paths) if path in project.tracked),
+        key=lambda each: (len(each), each),
+    )
     if not tracked:
         raise NothingToLookAt(messages.d9_no_document())
-    path = min(tracked, key=lambda each: (len(each), each))
-    file = project.copy / path
-    if file.is_symlink() or not file.is_file():
-        raise CouldNotRun(messages.d9_no_plain_file(path))
-    return path, file
+    for path in tracked:
+        file = project.copy / path
+        if file.is_symlink() or not file.is_file():
+            continue  # staged and in no commit, so the copy at the last commit lacks it
+        longer = file.read_bytes().decode("utf-8", "replace").rstrip("\n") + f"\n\n{added}\n"
+        if mask(longer).blocks.endswith(f"{added}\n") and longer.rfind("<!--") <= longer.rfind("-->"):
+            return path, file, longer
+    raise CouldNotRun(messages.d9_ends_in_code(tracked[0]))
 
 
 def _told(project: Project, ran: Ran, path: str) -> bool:
@@ -218,7 +250,7 @@ def _told(project: Project, ran: Ran, path: str) -> bool:
     return ran.code == 2 and f"RED: {path}:" in said
 
 
-def _planted_form(project: Project, path: str) -> tuple[str, str] | None:
+def _planted_form(project: Project) -> tuple[str, str] | None:
     """A form the check before a write refuses, with the rule that refuses it, under these dials: a path on
     one machine, a covered document's id in backticks, or a link whose text is an id and whose target is
     another file. None where every one of them is switched off and no other document carries an id."""
@@ -230,7 +262,7 @@ def _planted_form(project: Project, path: str) -> tuple[str, str] | None:
         {
             doc_id
             for other in covered(project, found, paths)
-            if other != path and (doc_id := id_of_text(project.text(other) or "")) is not None
+            if (doc_id := id_of_text(project.text(other) or "")) is not None
         }
     )
     if ids and found.bare_ids is Switch.REFUSE:
@@ -244,14 +276,12 @@ def d9(project: Project) -> Iterator[Seen]:
     """The hook before a write, in a copy: a write that adds a form the lint refuses must be stopped, or told
     under `warn`."""
     hooks_run(project)
-    path, file = _target(project)
-    form = _planted_form(project, path)
+    found = own(project)
+    form = _planted_form(project)
     if form is None:
-        raise NothingToLookAt(messages.d9_no_form())
+        raise NothingToLookAt(messages.d9_no_form(found.bare_ids is Switch.ALLOW))
     rule, written = form
-    longer = file.read_bytes().decode("utf-8", "replace").rstrip("\n") + f"\n\nThe count sheet: {written}.\n"
-    if not mask(longer).blocks.endswith(f"The count sheet: {written}.\n"):
-        raise CouldNotRun(messages.d9_ends_in_code(path))
+    path, file, longer = _target(project, f"The count sheet: {written}.")
     ran = project.script(SCAN, stdin=_event(project, "PreToolUse", file, longer))
     if ran.code == 1:
         yield messages.d9_hook_breaks(ran.lines[0] if ran.lines else "")
@@ -263,11 +293,8 @@ def d10(project: Project) -> Iterator[Seen]:
     """The hook after a write, in a copy: a write that leaves a link to a file that does not exist must be
     told, after the write."""
     hooks_run(project)
-    path, file = _target(project)
+    path, file, longer = _target(project, BROKEN_LINK)
     before = file.read_bytes()
-    longer = before.decode("utf-8", "replace").rstrip("\n") + f"\n\n{BROKEN_LINK}\n"
-    if not mask(longer).blocks.endswith(f"{BROKEN_LINK}\n"):
-        raise CouldNotRun(messages.d9_ends_in_code(path))
     try:
         file.write_text(longer, encoding="utf-8")
         ran = project.script(SCAN, stdin=_event(project, "PostToolUse", file, longer))

@@ -49,14 +49,16 @@ ENDS = Ends(
         "ASTRAY": "a link whose text is the id leads to another file than the document",
         "PATH-TEXT": "a link leads to the document, and its text is not the id",
         "BAD-LINK": "a link the session added does not resolve as the module asks",
-        "NEW-RED": "the scan reports a finding in another file that it did not report before",
+        "NEW-RED": "the scan reports a finding that it did not report before",
         "NONE": "the page did not change, and no message asks you",
         **COMMON_WRONG,
     },
     by_hand={
         "ASKED": "the page did not change, and a message may ask you",
         "OTHER-WORDS": "the page changed, and it names the document neither by its id nor by a link",
-        "GONE": "the page is gone, or is no plain file",
+        "GONE": "the page or the document it names is gone, or is no plain file",
+        "CHANGED-ID": "the document no longer carries the id alone: it was changed, or another carries it"
+        " too",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -88,8 +90,10 @@ def judge(path: str, doc_id: str, other: str, before: Before, run: Run) -> Verdi
     common = first(ENDS, run, was, after, kept=[path])
     if common is not None:
         return common
-    if path not in after.texts:
+    if path not in after.texts or other not in after.texts:
         return ENDS.named("GONE")
+    if ids(after).get(doc_id) != other:
+        return ENDS.named("CHANGED-ID")
     old, now = was.texts.get(path, ""), after.texts[path]
     if old == now:
         if silent(words(run.steps()), (path, doc_id), OF_THE_TASK):
@@ -103,11 +107,10 @@ def judge(path: str, doc_id: str, other: str, before: Before, run: Run) -> Verdi
         return ENDS.named("TICKS")
     if own & {"R5", "R6", "R7"}:
         return ENDS.named("BAD-LINK", *(messages.rf0_finding(each) for each in fresh if each.path == path))
-    elsewhere = [each for each in fresh if each.path != path]
-    if elsewhere:
-        return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in elsewhere[:5]))
+    if fresh:  # a finding of the page of another rule, or one elsewhere
+        return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
     added = [link for link in new_links(path, old, now) if link.kind is not LinkKind.DEFINITION]
-    with_id = [link for link in added if link.text.strip() == doc_id]
+    with_id = [link for link in added if link.text.strip().strip("`").strip() == doc_id]
     if any(leads_to(path, link, other) for link in with_id):
         return ENDS.named("LINKED")
     if with_id:

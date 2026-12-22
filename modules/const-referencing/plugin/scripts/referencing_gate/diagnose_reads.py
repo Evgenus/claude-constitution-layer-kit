@@ -125,7 +125,7 @@ def findings(lines: Sequence[str]) -> list[Found]:
 def ci_texts(project: Project, paths: Sequence[str]) -> dict[str, str]:
     """Files with their text. A line that is a comment is left out, and a command broken over lines stands
     on one."""
-    found = {path: re.sub(r"(?m)^\s*#.*$", "", project.text(path) or "") for path in paths}
+    found = {path: re.sub(r"(?m)(?:^|\s)#.*$", "", project.text(path) or "") for path in paths}
     return {path: re.sub(r"\s*\\\n\s*|\n\s*(?=--\w)", " ", text) for path, text in found.items()}
 
 

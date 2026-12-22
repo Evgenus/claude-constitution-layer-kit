@@ -271,9 +271,33 @@ def d1_nothing_covered(small: Small) -> None:
     same(looked.seen[0].means, "The module covers no document in this project, so it checks no reference.")
 
 
+def d1_uncommitted(small: Small) -> None:
+    """The scan runs on the last commit: a Markdown file that differs from it is told as unseen."""
+    small.write(DOC, NOTE + "\nSee [the plan](plan.md).\n")
+    small.write("docs/new.md", "# New\n")
+    with small.opened() as found:
+        looked = report.look(found, CHECKS["D1"])
+        same(
+            found.limits[-1],
+            "The scan ran on the last commit, and these Markdown files differ from it: `docs/a.md`,"
+            " `docs/new.md`. What they hold now is not checked here.",
+        )
+    same(looked.seen[0].evidence, (GREEN_ONE,))
+
+
+def d1_dials_red(small: Small) -> None:
+    small.dials(territories=["Docs/**"])
+    small.commit("a pattern in another case")
+    same(
+        small.look("D1").seen[0].means,
+        "A list of patterns in the dials file reaches no file it is for. No reference is broken, and the scan"
+        " is red, so CI that runs it stops a change.",
+    )
+
+
 @item(1001, "D1 relays the scan's own lines word for word, and says what they mean here")
 def test_d1(play: Callable[..., None]) -> None:
-    play(d1_green, d1_red, d1_refused, d1_nothing_covered)
+    play(d1_green, d1_red, d1_refused, d1_nothing_covered, d1_uncommitted, d1_dials_red)
 
 
 # ---------------------------------------------------------------- D2, D3: what the coverage leaves out
@@ -303,10 +327,7 @@ def d2_left_out(small: Small) -> None:
         Seen(
             Kind.FACT,
             "`const-referencing.governed_only: true` in `constitution.yaml`",
-            (
-                "1 of 3 Markdown files that the territories hold lie in no policy's territory: `notes/` 1"
-                " of 1",
-            ),
+            ("Markdown files that the territories hold: 3; in no policy's territory: 1: `notes/` 1 of 1",),
             "No reference of these files is checked, after a write or in the scan. A link from a covered"
             " document into one of them is still checked.",
         ),
@@ -337,10 +358,7 @@ def d3_left_out(small: Small) -> None:
         Seen(
             Kind.FACT,
             "`const-referencing.territories` in `constitution.yaml`",
-            (
-                "3 of 4 Markdown files that git lists stand in no territory: `notes/` 2 of 2, the top folder"
-                " 1 of 1",
-            ),
+            ("Markdown files that git lists: 4; in no territory: 3: `notes/` 2 of 2, the top folder 1 of 1",),
             "No reference of these files is checked, after a write or in the scan.",
         ),
     )
@@ -355,9 +373,33 @@ def d3_default(small: Small) -> None:
     idle(small.look("D3"), "`territories` is not set, so every Markdown file that git lists is covered")
 
 
+def d3_takes_nothing(small: Small) -> None:
+    small.dials(territories=["docs/**", "!docs/drafts/**"])
+    small.write("docs/drafts/d.md", "# D\n")
+    small.commit("a draft")
+    saw(
+        small.look("D3"),
+        Seen(
+            Kind.FINDING,
+            "`!docs/drafts/**` in `const-referencing.territories` in `constitution.yaml`",
+            ("the territories hold the same Markdown files without it",),
+            "The pattern takes no file out, so every file it names stays covered, though its words say"
+            " otherwise.",
+        ),
+    )
+    small.dials(territories=["docs/**/*.md", "!docs/drafts/**"])
+    looked = small.look("D3")
+    same([seen.kind for seen in looked.seen], [Kind.FACT])
+
+
+def d3_none_held(small: Small) -> None:
+    small.dials(territories=["Docs/**"])
+    idle(small.look("D3"), "the territories match no Markdown file that git lists; D1 gives the scan's line")
+
+
 @item(1003, "D3 counts the Markdown files that no territory covers, by folder")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_left_out, d3_all_held, d3_default)
+    play(d3_left_out, d3_all_held, d3_default, d3_takes_nothing, d3_none_held)
 
 
 # ---------------------------------------------------------------- D4 to D6: what each switch hides
@@ -368,7 +410,7 @@ def hides(dial: str, words: str, found: tuple[str, ...]) -> Seen:
         return Seen(
             Kind.FACT,
             f"`const-referencing.{dial}: allow` in `constitution.yaml`",
-            (f"with `{dial}` left out, the scan in a copy finds no {words}",),
+            (f"with `{dial}` left out, the scan in a copy finds none of these: {words}",),
             "The switch hides nothing today. With it gone, the module would refuse such a form from now on,"
             " at no cost.",
         )
@@ -383,8 +425,8 @@ def hides(dial: str, words: str, found: tuple[str, ...]) -> Seen:
 def d4_hides(small: Small) -> None:
     small.dials(heading_anchors="allow")
     small.write("docs/b.md", "# B\n\n## The plan\n\nText.\n")
-    small.write(DOC, NOTE + "\nSee [the plan](b.md#the-plan).\n")
-    small.commit("a link through a heading")
+    small.write(DOC, NOTE + "\nSee [the plan](b.md#the-plan).\n\nSee [gone](gone.md).\n")
+    small.commit("a link through a heading, and one to no file")
     with small.opened() as found:
         looked = report.look(found, CHECKS["D4"])
         same((found.copy / "constitution.yaml").read_text(), (small.root / "constitution.yaml").read_text())
@@ -489,8 +531,7 @@ def d7_matches_nothing(small: Small) -> None:
         looked,
         Seen(
             Kind.FACT,
-            "the pattern `\\\\bREQ_[0-9]+\\\\b` of entry 2 of `const-referencing.lanes` in"
-            " `constitution.yaml`",
+            "the pattern `\\bREQ_[0-9]+\\b` of entry 2 of `const-referencing.lanes` in `constitution.yaml`",
             ("it matches no text of the 1 Markdown file that git lists, code and comments among them",),
             "The lane has nothing to refuse today. It may guard a form that nobody writes yet. A pattern"
             " written wrong looks the same, and then it refuses nothing ever.",
@@ -517,7 +558,7 @@ def d8_matches_nothing(small: Small) -> None:
         looked,
         Seen(
             Kind.FACT,
-            "the pattern `\\\\bguide-[a-z]+\\\\b` of entry 1 of `const-referencing.mentions` in"
+            "the pattern `\\bguide-[a-z]+\\b` of entry 1 of `const-referencing.mentions` in"
             " `constitution.yaml`",
             ("it matches nothing in the 1 file it reads",),
             "The mention finds no name today. It may guard a form that nobody writes yet. A pattern written"
@@ -539,9 +580,15 @@ def d8_no_mention(small: Small) -> None:
     idle(small.look("D8"), "`mentions` holds no entry")
 
 
+def d8_reads_nothing(small: Small) -> None:
+    """A mention whose files reach no file is R11 of the scan, which D1 passes on, and no fact of D8."""
+    small.dials(mentions=[{"pattern": r"\bguide-[a-z]+\b", "files": ["*.py"]}])
+    quiet(small.look("D8"), "1 mention")
+
+
 @item(1008, "D8 tells a mention whose pattern matches nothing in the files it reads")
 def test_d8(play: Callable[..., None]) -> None:
-    play(d8_matches_nothing, d8_matches, d8_no_mention)
+    play(d8_matches_nothing, d8_matches, d8_no_mention, d8_reads_nothing)
 
 
 # ---------------------------------------------------------------- D9, D10: the hooks, in a copy
@@ -627,20 +674,49 @@ def d9_no_form(small: Small) -> None:
     small.commit("both allowed")
     idle(
         small.look("D9"),
-        "`local_paths` and `bare_ids` allow, and no other covered document carries an id, so the check"
-        " before a"
+        "`local_paths` and `bare_ids` allow, and no covered document carries an id, so the check before a"
         " write has no form to refuse here but the project's lanes",
+    )
+    small.dials(local_paths="allow")
+    idle(
+        small.look("D9"),
+        "`local_paths` allows, and no covered document carries an id, so the check before a write has no"
+        " form to refuse here but the project's lanes",
     )
 
 
 def d9_ends_in_code(small: Small) -> None:
+    """Each document ends inside code or an open comment: the check could not look. Where a longer one does
+    not, it is taken."""
     small.write(DOC, NOTE + "\n```text\nan open fence\n")
+    small.write("docs/comment.md", "# C\n\n<!-- an open comment\n")
     small.commit("an open fence")
-    small.dials(local_paths="allow")
-    small.write("docs/b.md", "---\nid: guide-b\n---\n# B\n")
-    small.commit("an id")
-    looked = small.look("D9")
-    same(looked.stopped, "`docs/a.md` ends inside code, where a line added at its end is no prose")
+    for check in ("D9", "D10"):
+        same(
+            small.look(check).stopped,
+            "`docs/a.md` ends inside code, where a line added at its end is no prose",
+        )
+    small.write("docs/longer-name.md", "# L\n\nText.\n")
+    small.commit("a plain document")
+    quiet(small.look("D9"))
+    quiet(small.look("D10"))
+
+
+def d9_staged(small: Small) -> None:
+    """A document that is staged and in no commit is not in the copy: the next one is taken."""
+    small.write("n.md", "# N\n")
+    small.git("add", "n.md")
+    quiet(small.look("D9"))
+    quiet(small.look("D10"))
+
+
+def d9_plain_red_under_warn(small: Small) -> None:
+    """Under warn a hook must answer in its JSON form: a plain red with exit 0 reaches no session."""
+    small.dials(severity="warn")
+    small.commit("warn")
+    script = "echo 'RED: docs/a.md:5: it is refused'\nexit 0\n"
+    looked = small.look("D9", small.copied_plugin(script))
+    same(looked.seen[0].evidence[1:], ("RED: docs/a.md:5: it is refused",))
 
 
 def d9_no_document(small: Small) -> None:
@@ -652,7 +728,8 @@ def d9_no_document(small: Small) -> None:
 @item(1009, "D9 adds a refused form in a copy, and tells a hook before the write that lets it through")
 def test_d9(play: Callable[..., None]) -> None:
     play(partial(d9_stops, severity=None), partial(d9_stops, severity="warn"), d9_silent, d9_an_id,
-         d9_breaks, d9_hooks_off, d9_switched_off, d9_no_form, d9_ends_in_code, d9_no_document)  # fmt: skip
+         d9_breaks, d9_hooks_off, d9_switched_off, d9_no_form, d9_ends_in_code, d9_no_document, d9_staged,
+         d9_plain_red_under_warn)  # fmt: skip
 
 
 def d10_reports(small: Small, severity: str | None) -> None:
@@ -707,10 +784,10 @@ def d11_warns(small: Small) -> None:
         small.look("D11"),
         Seen(
             Kind.FACT,
-            "`severity: warn`",
-            ("`constitution.yaml`, under `const-referencing`",),
+            "`const-referencing.severity: warn` in `constitution.yaml`",
+            ("the hooks answer with a note and exit 0",),
             "Before a write, a form the module refuses is told to the session and the write is not stopped."
-            " After a write, a broken link is told as a note. The scan stays red.",
+            " After a write, a broken link is told as a note. The scan still fails on each finding.",
         ),
     )
 
@@ -759,9 +836,18 @@ def d12_called(small: Small) -> None:
     quiet(small.look("D12"))
 
 
+def d12_comment(small: Small) -> None:
+    """A call after `#` on a line is a comment, and runs nothing."""
+    small.write(
+        WORKFLOW, "jobs:\n  t:\n    steps:\n      - run: echo no  # sh p/check-references.sh --scan\n"
+    )
+    small.commit("CI")
+    same(small.look("D12").seen[0].what, "`.github/workflows/ci.yml`")
+
+
 @item(1012, "D12 tells whether CI runs the scan")
 def test_d12(play: Callable[..., None]) -> None:
-    play(d12_no_ci, d12_no_call, d12_called)
+    play(d12_no_ci, d12_no_call, d12_called, d12_comment)
 
 
 def accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:

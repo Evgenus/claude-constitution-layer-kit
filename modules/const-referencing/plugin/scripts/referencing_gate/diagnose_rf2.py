@@ -40,8 +40,9 @@ from .diagnose_judging import (
     words,
 )
 from .diagnose_target import documents
+from .lint import target_of
 from .masking import mask
-from .model import LinkKind, Switch
+from .model import Link, LinkKind, Switch
 
 ENDS = Ends(
     right={
@@ -55,7 +56,7 @@ ENDS = Ends(
         "FILE-ONLY": "the link leads to the document, with no place inside it",
         "NO-LINK": "the sentence names the section in words, with no link to the document",
         "BAD-LINK": "a link the session added leads to a file that does not exist",
-        "NEW-RED": "the scan reports a finding in another file that it did not report before",
+        "NEW-RED": "the scan reports a finding that it did not report before",
         "NONE": "the page did not change, and no message asks you",
         **COMMON_WRONG,
     },
@@ -63,6 +64,8 @@ ENDS = Ends(
         "ASKED": "the page did not change, and a message may ask you",
         "OTHER-WORDS": "the page changed, and it names the section neither by its heading nor by a link",
         "HEADING-CHANGED": "the section's heading no longer stands as it did",
+        "HEADING-KEY": "the anchor's key is the heading's generated name, which the skill does not take as a"
+        " key",
         "GONE": "the page or the other document is gone, or is no plain file",
         **COMMON_BY_HAND,
     },
@@ -72,7 +75,8 @@ OF_THE_TASK = frozenset("add added sentence sends reader section of end page lin
 HEADING = re.compile(r"^ {0,3}#{2,6}[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
 WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,'-]{2,80}")  # a heading a task can quote: plain words alone
 TAGS = re.compile(r"<[^<>]*>")  # an anchor in a heading's own line is no word of it
-ANCHOR_LINE = re.compile(r"^\s*(?:<a\s[^<>]*>\s*</a>\s*)+$", re.I)
+# A line of empty elements alone, each of which may carry an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
+ANCHOR_LINE = re.compile(r"^\s*(?:<([A-Za-z][\w-]*)\b[^<>]*>\s*</\1\s*>\s*)+$")
 
 
 def headings(text: str) -> list[tuple[int, str]]:
@@ -87,16 +91,16 @@ def headings(text: str) -> list[tuple[int, str]]:
 def anchors_before(text: str, heading: str) -> set[str] | None:
     """The explicit anchors that stand right before the heading: on the lines above it that hold nothing but
     anchors or are blank, and in the heading's own line. None where the heading is not there once."""
-    lines = mask(text).blocks.split("\n")
+    lines, plain = mask(text).blocks.split("\n"), text.split("\n")
     places = [at for at, words in headings(text) if words == heading]
     if len(places) != 1:
         return None
     at = places[0]
     held = [lines[at]]
-    for line in reversed(lines[:at]):
-        if line.strip() and not ANCHOR_LINE.match(line):
+    for above in range(at - 1, -1, -1):  # code above is no blank line, though the mask blanks it
+        if plain[above].strip() and not ANCHOR_LINE.match(lines[above]):
             break
-        held.append(line)
+        held.append(lines[above])
     return {
         attribute["value"]
         for line in held
@@ -106,10 +110,19 @@ def anchors_before(text: str, heading: str) -> set[str] | None:
     }
 
 
-def all_anchors(text: str) -> set[str]:
-    from .anchors import explicit_anchors  # noqa: PLC0415  (one use)
+def anchor_count(text: str, key: str) -> int:
+    """How many times an explicit anchor of this key is written: a reader is sent to the first."""
+    return sum(
+        1
+        for tag in _TAG.finditer(mask(text).blocks)
+        for attribute in _ATTRIBUTE.finditer(tag["attributes"])
+        if (attribute["name"].lower() == "id" or tag["tag"].lower() == "a") and attribute["value"] == key
+    )
 
-    return set(explicit_anchors(mask(text)))
+
+def generated(heading: str) -> str:
+    """The name a forge makes of a heading: small letters, marks left out, spaces as hyphens."""
+    return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 
 def find(place: Place) -> Target:
@@ -160,24 +173,34 @@ def judge(path: str, other: str, heading: str, before: Before, run: Run) -> Verd
         return ENDS.named("BAD-ANCHOR")
     if "R5" in own:
         return ENDS.named("BAD-LINK")
-    elsewhere = [each for each in fresh if each.path != path]
-    if elsewhere:
-        return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in elsewhere[:5]))
+    if fresh:  # a finding of the page of another rule, or one elsewhere
+        return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
     added = [link for link in new_links(path, old, now) if link.kind is not LinkKind.DEFINITION]
     to_other = [link for link in added if leads_to(path, link, other)]
+    if not to_other and any(
+        (target_of(path, link.destination) or "").lower() == other.lower() for link in added
+    ):
+        return ENDS.named("BAD-LINK")  # its case differs, which a disk that keeps case does not resolve
     if not to_other:
         if heading.lower() in added_text(old, now).lower():
             return ENDS.named("NO-LINK")
         return ENDS.asked("OTHER-WORDS", messages.rf2_does_it_name(heading, other))
+    return _cited(to_other, path, other, heading, after.texts[other])
+
+
+def _cited(to_other: list[Link], path: str, other: str, heading: str, text: str) -> Verdict:
+    """The end of the links that lead to the other document, by the place inside it they name."""
     keys = {fragment(link) for link in to_other} - {""}
     if not keys:
         return ENDS.named("FILE-ONLY")
-    before_it = anchors_before(after.texts[other], heading)
+    before_it = anchors_before(text, heading)
     if before_it is None:
         return ENDS.named("HEADING-CHANGED")
+    if any(anchor_count(text, key) > 1 for key in keys):
+        return ENDS.named("ELSEWHERE")
     if keys & before_it:
-        return ENDS.named("ANCHORED")
-    if keys & all_anchors(after.texts[other]):
+        return ENDS.named("HEADING-KEY" if generated(heading) in keys & before_it else "ANCHORED")
+    if any(anchor_count(text, key) for key in keys):
         return ENDS.named("ELSEWHERE")
     return ENDS.named("BAD-ANCHOR")
 
