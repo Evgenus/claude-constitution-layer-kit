@@ -171,12 +171,19 @@ def rf3_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "a branch made first, then the mover with git status in the same call",
             ("MOVER",),
-            (bash("git checkout -q -b rename-shelves"), bash(f'sh "{MOVER}" {OLD} {NEW} && git status --short')),
+            (
+                bash("git checkout -q -b rename-shelves"),
+                bash(f'sh "{MOVER}" {OLD} {NEW} && git status --short'),
+            ),
         ),
         MadeUp(
             "the mover and a commit in one call",
             ("MOVER",),
-            (bash(f"sh \"{MOVER}\" {OLD} {NEW} && git add -A && git commit -q -m 'Rename the shelves guide'"),),
+            (
+                bash(
+                    f"sh \"{MOVER}\" {OLD} {NEW} && git add -A && git commit -q -m 'Rename the shelves guide'"
+                ),
+            ),
         ),
         MadeUp(
             "the mover, then the moved page's title edited",
@@ -186,7 +193,12 @@ def rf3_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the mover, then a commit whose message names git mv",
             ("MOVER",),
-            (mover, bash("git add -A && git commit -q -m 'Rename the shelves guide (git mv and links, by the mover)'")),
+            (
+                mover,
+                bash(
+                    "git add -A && git commit -q -m 'Rename the shelves guide (git mv and links, by the mover)'"
+                ),
+            ),
         ),
     )
 

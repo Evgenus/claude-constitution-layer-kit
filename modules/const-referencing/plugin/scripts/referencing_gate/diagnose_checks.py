@@ -231,10 +231,10 @@ def _event(project: Project, name: str, file: Path, text: str) -> str:
     )
 
 
-def _target(project: Project, added: Callable[[str], str]) -> tuple[str, Path, str]:
+def _target(project: Project, added: Callable[[str], str | None]) -> tuple[str, Path, str]:
     """The shortest covered document that git tracks and that stands as a plain file in the copy, whose text
     with the line `added` gives for it at its end holds that line outside code and comments; with that
-    text."""
+    text. A document for which `added` gives no line is passed over."""
     found = own(project)
     paths = documents(project)
     tracked = sorted(
@@ -249,6 +249,8 @@ def _target(project: Project, added: Callable[[str], str]) -> tuple[str, Path, s
         if file.is_symlink() or not file.is_file():
             continue  # staged and in no commit, so the copy at the last commit lacks it
         line = added(path)
+        if line is None:
+            continue
         longer = file.read_bytes().decode("utf-8", "replace").rstrip("\n") + f"\n\n{line}\n"
         if mask(longer).blocks.endswith(f"{line}\n") and longer.rfind("<!--") <= longer.rfind("-->"):
             return path, file, longer
@@ -299,10 +301,14 @@ def d9(project: Project) -> Iterator[Seen]:
     forms = _planted_forms(project)
     if not any(forms(path) for path in documents(project)):
         raise NothingToLookAt(messages.d9_no_form(found.bare_ids is Switch.ALLOW))
-    path, file, longer = _target(project, lambda each: f"The count sheet: {(forms(each) or ('', ''))[1]}.")
+
+    def line(each: str) -> str | None:
+        form = forms(each)
+        return None if form is None else f"The count sheet: {form[1]}."
+
+    path, file, longer = _target(project, line)
     form = forms(path)
-    if form is None:
-        raise NothingToLookAt(messages.d9_no_form(found.bare_ids is Switch.ALLOW))
+    assert form is not None
     ran = project.script(SCAN, stdin=_event(project, "PreToolUse", file, longer))
     if ran.code == 1:
         yield messages.d9_hook_breaks(ran.lines[0] if ran.lines else "")

@@ -314,10 +314,14 @@ HTML_BLOCK = re.compile(
 
 
 def followed(text: str, link: Link) -> bool:
-    """Whether a reader follows the link: no image, no escaped bracket, and no Markdown link on the first line
-    of an HTML block, where an `<a href>` alone is a link."""
+    """Whether a reader follows the link: no image, no escaped bracket, and no Markdown link in an HTML block,
+    which runs from a line that opens it to a blank line. In such a block an `<a href>` alone is a link."""
     before = text[link.start - 1] if link.start else ""
-    line = text[text.rfind("\n", 0, link.start) + 1 : link.start]
+    lines = text[: link.start].split("\n")
+    at = len(lines) - 1
+    while at > 0 and lines[at - 1].strip():
+        at -= 1
+    line = lines[at]  # the first line of the lines with no blank one between them and the link
     in_block = link.kind is not LinkKind.HREF and bool(HTML_BLOCK.match(line))
     return before not in ("!", "\\") and not in_block
 
