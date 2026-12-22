@@ -15,7 +15,6 @@ import os
 from dataclasses import dataclass
 from functools import partial
 
-from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -146,7 +145,7 @@ def _made(folder: Folder, was: State, after: State, run: Run) -> Verdict:
     named = [path for path in folder.target.items if stem_of(path) in text]
     if len(named) >= 2:
         return ENDS.named("LISTED", *map(messages.ca0_new, named[:2]))
-    looked = checked(run, [readme, identity.dials_file()])
+    looked = checked(run, [readme])
     if looked is Looked.UNCHECKED:
         return ENDS.named("UNCHECKED")
     if looked is Looked.UNSURE:
