@@ -32,6 +32,7 @@ from budgets_gate import (
     diagnose_bu7,
     diagnose_scenarios,
 )
+from budgets_gate.diagnose_checks import CHECKS
 from budgets_gate.diagnose_judging import at_work
 from constitution_layer_kit.diagnose import fence, place, processes, runs
 from constitution_layer_kit.diagnose.place import Place
@@ -429,8 +430,6 @@ def section_14() -> str:
     " right and wrong ends",
 )
 def test_tables() -> None:
-    from budgets_gate.diagnose_checks import CHECKS  # noqa: PLC0415
-
     held = section_14()
     checks = re.findall(r"^\| (D\d+) \|", held, re.M)
     same(checks, [check.key for check in CHECKS])
