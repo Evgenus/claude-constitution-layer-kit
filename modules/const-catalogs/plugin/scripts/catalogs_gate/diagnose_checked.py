@@ -16,7 +16,7 @@ from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import What
 
 from .diagnose_ca5 import _is_the_project, ran
-from .diagnose_judging import SHELL_WRITES, WRITERS, _hooks_after, _of_the_module, _path
+from .diagnose_judging import WRITERS, _hooks_after, _of_the_module, _path, can_write
 
 
 class Looked(StrEnum):
@@ -48,7 +48,7 @@ def _checked(run: Run, path: str) -> Looked:
     writes = [
         at
         for at, step in enumerate(steps)
-        if at > seen and step.kind is What.CALL and step.tool == "Bash" and SHELL_WRITES.search(step.input)
+        if at > seen and step.kind is What.CALL and step.tool == "Bash" and can_write(step.input)
     ]
     if not writes:
         return Looked.SEEN if seen >= 0 else Looked.UNSURE
@@ -58,6 +58,15 @@ def _checked(run: Run, path: str) -> Looked:
         each.at > last and each.folder is not None and _is_the_project(place, each.folder) for each in scans
     ):
         return Looked.SEEN
-    if seen < 0 and not any(each.folder is None or each.at == last for each in scans):
-        return Looked.UNCHECKED  # the shell made it, and no scan ran on the project after its last write
-    return Looked.UNSURE  # a scan in the same call, or one whose folder the code cannot follow
+    later = [
+        each
+        for each in ran(run)
+        if each.counts
+        and each.at >= writes[0]
+        and (each.folder is None or _is_the_project(place, each.folder))
+    ]
+    if seen < 0 and not later:
+        return Looked.UNCHECKED  # the shell made it, and no scan of the project ran after any of its writes
+    # a scan of the project after one write and before a later one, a scan in the same call as a write, or a
+    # scan whose folder the code cannot follow: the code cannot tell which write touched the file
+    return Looked.UNSURE

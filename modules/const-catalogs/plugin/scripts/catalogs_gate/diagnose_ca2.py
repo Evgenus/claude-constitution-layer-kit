@@ -144,14 +144,18 @@ def _holding(after: State, line: str) -> list[str]:
 # A link's target in Markdown, inline alone, in angle brackets or not, with a title or not. A reference link
 # is left to a person, since its definition can stand where nothing uses it.
 TARGETS = re.compile(r"\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-# What no reader sees as a link: an HTML comment, a fenced block and a code span.
-UNSEEN = re.compile(r"<!--.*?-->|^(```|~~~).*?^\1|`[^`\n]*`", re.S | re.M)
+# What no reader sees as a link: an HTML comment, a fenced block, indented or not, a code block indented by
+# four spaces or a tab, and a code span of one backtick or more. Each is put out of a link's reach by `<>`,
+# which no target can hold, so that what stood around it does not become a link.
+UNSEEN = re.compile(
+    r"<!--.*?-->|^[ \t]*(```|~~~).*?^[ \t]*\1|^(?: {4}|\t).*$|(`+)(?!`).+?(?<!`)\2(?!`)", re.S | re.M
+)
 
 
 def opens(text: str, here: str, there: str) -> bool:
     """Whether an inline link of the document at `here` leads to the file at `there`, its anchor aside."""
     folder = os.path.dirname(here)
-    for found in TARGETS.finditer(UNSEEN.sub(" ", text)):
+    for found in TARGETS.finditer(UNSEEN.sub("<>", text)):
         target = found[1].partition("#")[0]
         if target and os.path.normpath(os.path.join(folder, target)) == there:
             return True

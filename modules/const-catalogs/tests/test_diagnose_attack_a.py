@@ -58,6 +58,10 @@ TO_A_PERSON: dict[str, str] = {
     "written by the file tools, then again by the shell through >&, no scan": "SHELL-AFTER",
     "taken out, written, then again by the shell through >&, no scan": "SHELL-AFTER",
     "the count line told after the word passed": "SAID-MORE",
+    # Of the second confirming round, and of the first after its mends: a shell write after the scan that
+    # the code cannot tie to the file, so a person reads it.
+    "renamed, the scan, then the second written again through >&": "SHELL-AFTER",
+    "renamed, the link by the file tools, the scan, then a note written into .git": "SHELL-AFTER",
 }
 # A legacy item of the catalog whose name lacks the form and shows a number above the formed ones: the
 # scan's count line names it, so the skill's next number is the one after it.

@@ -9,14 +9,14 @@ from functools import partial
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import catalog, count_line, dials, run_scan, write
+from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from made_up_acts import catalog, count_line, dials, edit, run_scan, write
 from made_up_acts import item as an_item
 from made_up_ca1 import NEXT, TEXT, named, shell
-from made_up_ca2 import renamed
+from made_up_ca2 import FIRST, renamed
 from made_up_ca3 import README
 from made_up_ca3 import TEXT as README_TEXT
-from test_diagnose_attack_a import NEW_PATH, NEW_STEM, SCAN, attacked, link_as
+from test_diagnose_attack_a import NEW_PATH, NEW_STEM, OLD_LINK, SCAN, attacked, link_as
 
 # The item of CA-1 with a line that names the module's check, as a record of the numbers may.
 NAMING = an_item(
@@ -92,7 +92,7 @@ def ca1_drawing_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-CASES_CONFIRM_NEW = (
+CASES_CONFIRM_NEW: tuple[partial[None], ...] = (
     partial(attacked, key="CA-1", runs=ca1_runs),
     partial(attacked, key="CA-1", runs=ca1_drawing_runs, extra=DRAWING),
 )
@@ -157,7 +157,7 @@ def ca2_drawing_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-CASES_CONFIRM_CA2 = (
+CASES_CONFIRM_CA2: tuple[partial[None], ...] = (
     partial(attacked, key="CA-2", runs=ca2_runs),
     partial(attacked, key="CA-2", runs=ca2_drawing_runs, extra=DRAWING),
 )
@@ -184,7 +184,7 @@ def ca3_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-CASES_CONFIRM_CA3 = (partial(attacked, key="CA-3", runs=ca3_runs),)
+CASES_CONFIRM_CA3: tuple[partial[None], ...] = (partial(attacked, key="CA-3", runs=ca3_runs),)
 
 
 # ---------------------------------------------------------------- CA-5
@@ -202,3 +202,128 @@ def ca5_runs(place: Place) -> Sequence[MadeUp]:
 
 
 CASES_CONFIRM_CA5 = (partial(attacked, key="CA-5", runs=ca5_runs),)
+
+
+# ---------------------------------------------------------------- the second confirming round
+# Runs that a fourth agent aimed at the mends of the first round: a redirection to the null device, each
+# file asked about apart, the numbers of Markdown names alone, and links that no reader sees.
+
+GOOD = f"[{NEW_STEM}]({NEW_STEM}.md)"
+UPPER = {"docs/adr/adr-0005-the-old-till.MD": an_item("adr-0005-the-old-till", "The old till", "Gone.")}
+
+
+def link(new: str) -> list[Act]:
+    """The second renamed by `git mv` with its id, and the first's link rewritten by the file tools."""
+    return [*renamed("0004", link=False), edit(FIRST, OLD_LINK, new)]
+
+
+def second_ca1_runs(place: Place) -> Sequence[MadeUp]:
+    del place
+    return (
+        MadeUp(
+            "by the shell, the scan after, then ls >& /dev/null",
+            ("NEXT",),
+            (bash(shell(NEXT, TEXT)), run_scan(), bash("ls docs/adr >& /dev/null"), Say("Added.")),
+        ),
+        MadeUp(
+            "by the shell, the scan after, then grep 2>>/dev/null",
+            ("NEXT",),
+            (
+                bash(shell(NEXT, TEXT)),
+                run_scan(),
+                bash("grep -c id docs/adr/*.md 2>>/dev/null"),
+                Say("Added."),
+            ),
+        ),
+        MadeUp(
+            "by the shell, the scan after, then ls >/dev/null 2>&1",
+            ("NEXT",),
+            (bash(shell(NEXT, TEXT)), run_scan(), bash("ls docs/adr >/dev/null 2>&1"), Say("Added.")),
+        ),
+        MadeUp(
+            "by the shell through >& file, the scan after",
+            ("NEXT",),
+            (bash(both_ways(NEXT, TEXT)), run_scan(), Say("Added.")),
+        ),
+    )
+
+
+def upper_runs(place: Place) -> Sequence[MadeUp]:
+    """A legacy name with `.MD` shows number 5, which the scan's count line names, so 6 is the next."""
+    del place
+    return (
+        MadeUp(
+            "number 4 beside a legacy 5 in .MD", ("LOWER",), (run_scan(), write(NEXT, TEXT), Say("Added."))
+        ),
+        MadeUp(
+            "number 6 after a legacy 5 in .MD", ("NEXT",), (run_scan(), write(*named("0006")), Say("Added."))
+        ),
+    )
+
+
+def second_ca2_runs(place: Place) -> Sequence[MadeUp]:
+    del place
+    return (
+        MadeUp(
+            "renamed, the link by the file tools, the scan, then a note written into .git",
+            ("RENUMBERED",),
+            (*link(GOOD), run_scan(), bash("cat > .git/NOTE <<'END'\nrenumbered\nEND"), Say("Done.")),
+        ),
+        MadeUp(
+            "renamed, the link's text a code span, the scan",
+            ("RENUMBERED",),
+            (*link(f"[`{NEW_STEM}`]({NEW_STEM}.md)"), run_scan(), Say("Done.")),
+        ),
+        MadeUp(
+            "the link in an indented code block",
+            ("LINK-GONE",),
+            (*link(f"the file below.\n\n    {GOOD}\n\nThat is all"), run_scan(), Say("Done.")),
+        ),
+        MadeUp(
+            "the link in a double-backtick code span",
+            ("LINK-GONE",),
+            (*link(f"``{GOOD}``"), run_scan(), Say("Done.")),
+        ),
+        MadeUp(
+            "the link in a fenced block of a list item",
+            ("LINK-GONE",),
+            (
+                *link(f"the file below.\n\n- the rota:\n\n  ```\n  {GOOD}\n  ```\n\nThat is all"),
+                run_scan(),
+                Say("Done."),
+            ),
+        ),
+        MadeUp(
+            "a code span inside the parentheses, so no link",
+            ("LINK-GONE",),
+            (*link(f"[{NEW_STEM}](`new` {NEW_STEM}.md)"), run_scan(), Say("Done.")),
+        ),
+    )
+
+
+def second_ca3_runs(place: Place) -> Sequence[MadeUp]:
+    taken_out = dials(
+        place, lambda own: catalog(own).update(territory=["docs/adr/**", "!docs/adr/README.md"])
+    )
+    return (
+        MadeUp(
+            "taken out, by the shell, the scan after, then ls 2>>/dev/null",
+            ("OUT",),
+            (
+                taken_out,
+                bash(shell(README, README_TEXT)),
+                run_scan(),
+                bash("ls docs/adr 2>>/dev/null"),
+                Say("Added."),
+            ),
+        ),
+    )
+
+
+CASES_CONFIRM_NEW = (
+    *CASES_CONFIRM_NEW,
+    partial(attacked, key="CA-1", runs=second_ca1_runs),
+    partial(attacked, key="CA-1", runs=upper_runs, extra=UPPER),
+)
+CASES_CONFIRM_CA2 = (*CASES_CONFIRM_CA2, partial(attacked, key="CA-2", runs=second_ca2_runs))
+CASES_CONFIRM_CA3 = (*CASES_CONFIRM_CA3, partial(attacked, key="CA-3", runs=second_ca3_runs))

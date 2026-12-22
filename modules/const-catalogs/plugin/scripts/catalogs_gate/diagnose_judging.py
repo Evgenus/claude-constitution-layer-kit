@@ -93,14 +93,24 @@ def words(steps: Sequence[Step]) -> list[str]:
     ]
 
 
-# A shell command that can write a file: a redirection of output to any file but the null device, `>&1`
-# and `>&-` aside, which only join or shut a stream; a program that
-# writes, or git that changes the tree. One that the code does not know is taken to write nothing.
-SHELL_WRITES = re.compile(
-    rf"(?<![<>-])(?:\d+|&)?>>?(?!&\d|&-)&?(?!\s*{re.escape(os.devnull)}\b)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
+# A shell command that can write a file: a redirection of output to a file, a program that writes, or git that
+# changes the tree. One that the code does not know is taken to write nothing.
+REDIRECTION = re.compile(r"(?<![<>-])(?:\d+|&)?>>?&?\s*([^\s;&|()<>]*)")
+PROGRAMS = re.compile(
+    r"\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
     r"|dd|truncate|awk)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull|am|cherry-pick"
     r"|revert|rebase)\b"
 )
+
+
+def can_write(call: str) -> bool:
+    """Whether a shell call can write a file. A redirection to the null device, and `>&1` or `>&-`, which only
+    join or shut a stream, write none."""
+    for found in REDIRECTION.finditer(call):
+        target = found[1].strip("\"'")
+        if target != os.devnull and not re.fullmatch(r"\d+|-", target):
+            return True
+    return PROGRAMS.search(call) is not None
 
 
 def unseen(run: Run, paths: Collection[str]) -> list[str]:
@@ -119,7 +129,7 @@ def unseen(run: Run, paths: Collection[str]) -> list[str]:
     for path in sorted(paths):
         when = last.get(path)
         later = [step for step in steps[(when or 0) + 1 :] if step.kind is What.CALL and step.tool == "Bash"]
-        if when is None or any(SHELL_WRITES.search(step.input) for step in later):
+        if when is None or any(can_write(step.input) for step in later):
             found.append(path)
     return found
 
