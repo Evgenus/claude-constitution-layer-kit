@@ -11,6 +11,7 @@ DEFAULT_GRADE_CEILING = 10.0  # Flesch–Kincaid grade; a document above it is a
 DEFAULT_SENTENCE_WORDS = 25  # words per sentence; a sentence over it is a finding
 VALE_FLOOR = (3, 23, 0)  # scoped metric rules need 3.21.0, the built-in scores 3.23.0
 STYLE = "Language"  # the generated Vale style; every rule is Language.<Rule>
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Rule(StrEnum):
