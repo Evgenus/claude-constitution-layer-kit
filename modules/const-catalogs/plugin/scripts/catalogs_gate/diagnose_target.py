@@ -68,7 +68,9 @@ def commit(place: Place, message: str, paths: Sequence[str]) -> None:
     """A commit of the starting state, of these paths alone: the dials file of the copy may stand as the
     checkout holds it, which no commit holds. No hook of the project judges it, since it is no work of the
     session."""
-    place.git("add", "-A", "--", *paths)
+    present = [path for path in paths if place.read(path) is not None]  # a deleted one is staged already
+    if present:
+        place.git("add", "-A", "--", *present)
     named = all(_asked(place, "config", "--get", key) for key in ("user.name", "user.email"))
     as_whom = () if named else ("-c", f"user.name={AUTHOR}", "-c", "user.email=trial@example.invalid")
     place.git(*as_whom, "commit", "-q", "--no-verify", "-m", message, "--", *paths)

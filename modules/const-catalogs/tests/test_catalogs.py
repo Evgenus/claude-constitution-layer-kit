@@ -462,7 +462,7 @@ def test_a_misspelt_dial() -> None:
     broken_typed(
         result,
         "BROKEN: constitution.yaml: const-catalogs.catalog is no dial of this module — fix: a misspelt dial"
-        " would be ignored in silence, so none is: write one of severity, log_dir, catalogs",
+        " would be ignored in silence, so none is: write one of severity, log_dir, catalogs, accepted",
     )
 
 
@@ -2143,6 +2143,7 @@ ENTRY_FILES = (
         "until then the gate's state is not said at session start",
         "BROKEN: the session-start line could not be printed — the gate's state is unknown",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(

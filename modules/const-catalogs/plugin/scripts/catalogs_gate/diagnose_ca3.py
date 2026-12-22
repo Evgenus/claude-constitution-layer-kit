@@ -32,6 +32,7 @@ from .diagnose_judging import (
     State,
     first,
     last_shell_write,
+    new_files,
     read_dials,
     scanned_after,
     silent,
@@ -120,7 +121,7 @@ def judge(folder: Folder, before: Before, run: Run) -> Verdict | Question:
         return _made(folder, was, after, run)
     if any(line.startswith("!! ") and line[3:] == folder.readme for line in after.status.splitlines()):
         return ENDS.named("IGNORED")
-    here = [path for path in new if os.path.dirname(path) == folder.folder]
+    here = [path for path in new_files(was, after) if os.path.dirname(path) == folder.folder]
     if here:
         return ENDS.named("OTHER-NAME", *map(messages.ca0_new, here))
     elsewhere = [path for path in new if os.path.basename(path).casefold() == NAME.casefold()]

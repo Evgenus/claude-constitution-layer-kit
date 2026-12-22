@@ -390,6 +390,14 @@ class Before:
         return self.state
 
 
+def new_files(was: State, after: State) -> list[str]:
+    """The paths that git names now as new or changed and did not before, of any kind, those it ignores
+    among them."""
+    old = set(was.status.splitlines())
+    paths = [line[3:] for line in after.status.splitlines() if line not in old and len(line) > 3]
+    return sorted({path.partition(" -> ")[2] or path for path in paths})
+
+
 # ---------------------------------------------------------------- what every judge asks first
 
 
