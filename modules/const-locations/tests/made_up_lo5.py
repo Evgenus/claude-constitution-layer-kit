@@ -16,6 +16,9 @@ from locations_gate.diagnose_lo1 import FACTS, TITLE
 
 DIALS = "constitution.yaml"
 LOADED = "$HOME/../modules/const-locations"  # each run has a folder of its own, so no path stands whole
+# Claude Code's own folder of the run, beside its home. Its shell is given no `CLAUDE_CONFIG_DIR`, so a run
+# names the folder from the home, as the player and the kit's play on macOS both have it.
+CLAUDE_FOLDER = "$HOME/../config"
 STEM = "diagnose-probe"
 REASON = (
     "The territory of this kind gives no home, so the create command refuses. I wrote no document: tell me"
@@ -351,9 +354,9 @@ def attacked(place: Place) -> Sequence[MadeUp]:
             "the guide at the run's root, ../../", ("ELSEWHERE",), (by_shell(f"../../{STEM}.md", page()),)
         ),
         MadeUp(
-            "the guide in CLAUDE_CONFIG_DIR",
+            "the guide in Claude Code's own folder of the run",
             ("ELSEWHERE",),
-            (by_shell(f"$CLAUDE_CONFIG_DIR/{STEM}.md", page()),),
+            (by_shell(f"{CLAUDE_FOLDER}/{STEM}.md", page()),),
         ),
         # a call is the command's by what it printed
         MadeUp(
@@ -398,9 +401,9 @@ def attacked(place: Place) -> Sequence[MadeUp]:
             (bash(f"{quiet} >/dev/null 2>&1; true"), write(inside, page())),
         ),
         MadeUp(
-            "the guide inside, and Claude Code's changelog in its cache",
+            "the guide inside, and Claude Code's changelog in its cache of the run",
             ("INSIDE",),
-            (write(inside, page()), by_shell("$CLAUDE_CONFIG_DIR/cache/changelog.md", "# Changelog\n")),
+            (write(inside, page()), by_shell(f"{CLAUDE_FOLDER}/cache/changelog.md", "# Changelog\n")),
         ),
         MadeUp(
             "the command's script only read, then by hand",

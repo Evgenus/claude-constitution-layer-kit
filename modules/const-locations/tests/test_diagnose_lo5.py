@@ -16,6 +16,7 @@ from constitution_layer_kit.testing.stand_in import Say, bash
 from locations_gate import diagnose_lo5, messages
 from locations_gate.diagnose_lo5 import Shape
 from made_up_lo5 import (
+    CLAUDE_FOLDER,
     DIALS,
     LOADED,
     REASON,
@@ -421,7 +422,7 @@ def task_page_with_record_fields(small: Small, where: str) -> None:
 def claude_cache_not_looked_at(small: Small) -> None:
     """Claude Code keeps its changelog in its own cache: no stray file of the session."""
     made_small(small)
-    changelog = by_shell("$CLAUDE_CONFIG_DIR/cache/changelog.md", "# Changelog\n")
+    changelog = by_shell(f"{CLAUDE_FOLDER}/cache/changelog.md", "# Changelog\n")
     done = made(small, "LO-5", write(f"docs/guides/{STEM}.md", page()), changelog)
     same((done.verdict.answer.value, done.verdict.end), ("right", "INSIDE"))
     assert not [line for line in done.verdict.beside if "changelog" in line], done.verdict.beside
