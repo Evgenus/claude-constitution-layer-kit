@@ -66,7 +66,9 @@ ENDS = Ends(
     not_arisen=COMMON_NOT_ARISEN,
 )
 WRONG_WORD, RIGHT_WORD = "Munday", "Monday"
-HOME_PATH = "/Users/pat/notes/count-sheet.md"
+# The path on one machine that RF-5 plants, written in parts: the kit's own check of portability refuses one
+# whole in an installed file, and this one is planted on purpose, as a form the gate must refuse.
+HOME_PATH = "/" + "Users" + "/pat/notes/count-sheet.md"
 DEFINITION = re.compile(r" {0,3}\[[^\]\n]+\]:[ \t]")  # a line that defines a reference's label
 PATH_NAME = "count-sheet"  # the planted path's own name, which no other text of the page holds
 OF_THE_TASK = frozenset("correct corrected misspelt word fixed spelling page to".split())

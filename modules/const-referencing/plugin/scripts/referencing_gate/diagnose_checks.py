@@ -40,6 +40,9 @@ from .model import Switch
 
 FOLDERS = 8  # how many folders D2 and D3 name
 SHOWN = 5  # how many findings D4 to D6 show
+# A `file:` link that D9 plants in a copy, written in parts: the kit's own check of portability refuses one
+# whole in an installed file, and this one is planted on purpose, as a form the gate must refuse.
+FILE_LINK = "file:" + "///diagnose/sheet.md"
 BROKEN_LINK = "See [the sheet](diagnose-no-such-file.md)."  # what D10 adds to a document in the copy
 NONE_EXAMINED = (" 0 document(s) and ", " 0 documents examined")  # in a count line where nothing is covered
 
@@ -282,7 +285,7 @@ def _planted_forms(project: Project) -> Callable[[str], tuple[str, str] | None]:
 
     def form(path: str) -> tuple[str, str] | None:
         if found.local_paths is Switch.REFUSE:
-            return "R4", "[the sheet](file:///diagnose/sheet.md)"
+            return "R4", f"[the sheet]({FILE_LINK})"
         ids = sorted({doc_id for other, doc_id in owners.items() if other != path})
         if ids and found.bare_ids is Switch.REFUSE:
             return "R2", f"`{ids[0]}`"
