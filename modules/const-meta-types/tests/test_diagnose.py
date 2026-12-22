@@ -221,7 +221,8 @@ STOPS = (
     " this is mended."
 )
 RED = (
-    "A document in claimed territory does not pass the gate, as the lines say. The scan is red, so CI that runs"
+    "A document in claimed territory does not pass the gate, as the lines say. The scan is red, so"
+    " CI that runs"
     " it stops a change."
 )
 SKILL_LINE = (
@@ -500,7 +501,8 @@ def d3_switched_off(small: Small) -> None:
     small.write(".claude/settings.local.json", '{"enabledPlugins": {"const-meta-types@kit": false}}')
     stopped(
         small.look("D3"),
-        "`enabledPlugins` of .claude/settings.local.json switches this module off, so its hook does not run here",
+        "`enabledPlugins` of .claude/settings.local.json switches this module off, so its hook"
+        " does not run here",
     )
 
 
@@ -651,8 +653,8 @@ def d5_no_territory(small: Small) -> None:
 
 
 def d5_not_a_list(small: Small) -> None:
-    """A policy of a prefixed name, whose namespace the gate reads leniently: a territory written as one string
-    claims nothing, and no line says so."""
+    """A policy of a prefixed name, whose namespace the gate reads leniently: a territory written as one
+    string claims nothing, and no line says so."""
     small.write("docs/policies/const-notes.md", document("const-notes", "Notes of a module's name"))
     small.dials(**{"const_notes": {"territory": "docs/drafts/**"}})
     small.commit("a policy of a prefixed name")
@@ -662,12 +664,15 @@ def d5_not_a_list(small: Small) -> None:
             Kind.FINDING,
             "`const-notes.territory` in `constitution.yaml`",
             (
-                "the policy 'const-notes', `docs/policies/const-notes.md` has a `territory` that is no list of"
+                "the policy 'const-notes', `docs/policies/const-notes.md` has a `territory` that"
+                " is no list of"
                 " patterns",
             ),
             "No gate reads it as patterns, so the policy governs no document by its path. Its documents are"
-            " checked only where they declare it.",
-            "In `constitution.yaml`, write `const-notes.territory` as a list of patterns, one `- ` item each.",
+            " checked only where they declare"
+            " it.",
+            "In `constitution.yaml`, write `const-notes.territory` as a list of patterns, one `- `"
+            " item each.",
         ),
     )
 
@@ -832,7 +837,8 @@ def d9_takes_nothing(small: Small) -> None:
             "`!docs/notes/private/**` in `notes.territory` in `constitution.yaml`",
             ("the policy still claims `docs/notes/private/p.md`, which the pattern names",),
             TAKES_NOTHING,
-            "In `notes.territory` in `constitution.yaml`, write `docs/notes/**` as `docs/notes/**/*.md`, so that"
+            "In `notes.territory` in `constitution.yaml`, write `docs/notes/**` as"
+            " `docs/notes/**/*.md`, so that"
             " it matches files alone and `!docs/notes/private/**` takes them out.",
         ),
     )

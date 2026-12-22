@@ -351,7 +351,7 @@ def plays_the_gate(small: Small) -> None:
         [(step.tool, step.failed) for step in calls],
         [("Write", True), ("Write", False), ("Edit", False), ("Bash", False)],
     )
-    assert calls[0].output.startswith("PreToolUse:Write hook error: [sh "), calls[0].output
+    assert calls[0].output.startswith("PreToolUse:Write hook error: RED: "), calls[0].output
     assert "RED: docs/notes/c.md: no frontmatter envelope" in calls[0].output, calls[0].output
     hooks = [step for step in steps if step.kind.value == "hook" and step.tool == "PreToolUse"]
     same([step.code for step in hooks], [2, 0, 0])

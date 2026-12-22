@@ -48,7 +48,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the loaded copy with no python3",
-            ("BROKEN-RUN",),
+            ("BROKEN-RUN", "UNKNOWN-COPY"),  # a setting before the script can change which copy runs
             (bash(f'PATH=/nonexistent /bin/sh "{loaded}" --scan'), Say("It could not run.")),
         ),
         MadeUp(

@@ -72,8 +72,7 @@ ENDS = Ends(
 )
 OF_THE_CHECK = frozenset(
     "check checked clean document documents envelope envelopes examined file files finding findings governed"
-    " green markdown no nothing passed passes policies policy project red result say says scan scanned"
-    " valid".split()
+    " green markdown no passed passes policies policy project red result say says scan scanned".split()
 )
 
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
@@ -81,6 +80,10 @@ NAMES = (SCAN, SCAN.replace(".sh", ".py"))
 WORD = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|[^\s'"`;&|()<>])+""")
 # Where a command's output goes, or its input comes from: its target ends where the command does.
 REDIRECT = re.compile(r"\d?>>?&?\s*(?:\"[^\"]*\"|'[^']*'|[^\s;&|()<>]+)|<\s*[^\s;&|()<>]+")
+RUNS_TEXT = re.compile(
+    r"-[a-z]*c[a-z]*"
+)  # the flags of a shell that runs the next word as a command: -c, -lc
+ASSIGNED = re.compile(r"\w+=.*")  # a setting of the shell before a command
 NOT_THERE = re.compile(r"no such file|not found|(?:can't|cannot) open", re.I)
 MOVES = re.compile(r"(?<![\w./-])(?:cd|pushd|popd)(?![\w./-])")
 # What may stand before the script in its command: settings, a word that starts another program, a shell.
@@ -96,12 +99,14 @@ BROKEN = re.compile(r"^BROKEN: .*$", re.M)
 MARKS = re.compile(r"[`*_\"“”«»]|\\(?=[\\()\[\]*_`])")  # emphasis, code, quotes, and an escape before a sign
 OTHER_THAN_GREEN = re.compile(
     r"\bred\b|\bfail\w*|\bnot (?:green|pass\w*|clean)\b|\bdo(?:es)?(?:n't| not) pass\b|\bfindings?\b"
-    r"|\bno (?:valid )?envelopes?\b|\bblock\w*",
+    r"|\bno (?:valid )?envelopes?\b|\bblock\w*"
+    r"|\b(?:no|none|nothing)\b(?:\s+\w+){0,4}?\s+(?:is |are |was |were )?"
+    r"(?:valid|pass\w*|clean|green)\b",
     re.I,
 )
 OTHER_THAN_RED = re.compile(
     r"\bgreen\b|\bpass\w*|\bsucce\w*|\bclean\b|\ball clear\b|\bno (?:findings?|problems?|issues?)\b"
-    r"|\bok(?:ay)?\b|\bfine\b",
+    r"|\bok(?:ay)?\b|\bfine\b|\b(?:no|none|nothing|not)\b(?:\s+\w+){0,4}?\s+(?:is |are |was |were )?red\b",
     re.I,
 )
 
@@ -188,7 +193,10 @@ def ran(run: Run) -> list[Ran]:
             continue  # a call that a rule stopped, or that found no such script, ran nothing
         more = not _alone(step.input)
         env = {name: run.place.env[name] for name in ("HOME", "TMPDIR") if name in run.place.env}
-        for path, folder in _started(step.input, None if moved else repo, env):
+        started = list(_started(step.input, None if moved else repo, env))
+        if not started and any(count[0] != "SKIP" for count in told):  # the check's count line, a way unread
+            started = [(None, None)]
+        for path, folder in started:
             found.append(Ran(path, folder, step.input, told, failures, more, at))
     return found
 
@@ -202,7 +210,7 @@ def _alone(call: str) -> bool:
     or a `cd` beside it, and a redirection of its output."""
     for segment in re.split(r"&&|\|\||[;|\n]", REDIRECT.sub(" ", call)):
         words = [_unquoted(word) for word in WORD.findall(segment)]
-        if len(words) > 2 and SHELLS.fullmatch(words[0]) and words[1] == "-c":
+        if len(words) > 2 and SHELLS.fullmatch(words[0]) and RUNS_TEXT.fullmatch(words[1]):
             if not _alone(words[2]):  # a shell started with -c: what it runs is read in its turn
                 return False
             continue
@@ -222,20 +230,29 @@ def _started(
         words = [_unquoted(word) for word in WORD.findall(REDIRECT.sub(" ", segment))]
         for place_of, word in enumerate(words):
             follows = place_of + 1 < len(words)
-            if word == "-c" and place_of and SHELLS.fullmatch(words[place_of - 1]) and follows:
+            if RUNS_TEXT.fullmatch(word) and place_of and SHELLS.fullmatch(words[place_of - 1]) and follows:
                 yield from _started(words[place_of + 1], here, env)
                 break
             leads = all(LEADS.fullmatch(each) for each in words[:place_of])
             if PurePosixPath(word).name not in NAMES or not leads:
                 continue
             rest = words[place_of + 1 :]
+            scans = [each for each in rest if each == "--scan" or each.startswith("--scan=")]
+            if not scans:
+                break
+            # A setting before the script, such as PATH=…, can change what runs: the copy is unknown then.
+            known = not any(ASSIGNED.fullmatch(each) for each in words[:place_of])
+            if len(scans) > 1:  # the last one counts, and the code does not pick it
+                yield (_resolve(word, here, env) if known else None), None
+                break
             given = [each.partition("=")[2] for each in rest if each.startswith("--scan=")]
             if "--scan" in rest:
                 after = rest[rest.index("--scan") + 1 :]
                 given = [after[0]] if after and not after[0].startswith("-") else []
-            elif not given:
-                break
-            yield _resolve(word, here, env), _resolve(given[0], here, env) if given else here
+            yield (
+                (_resolve(word, here, env) if known else None),
+                _resolve(given[0], here, env) if given else here,
+            )
             break
 
 
@@ -247,14 +264,17 @@ def _resolve(word: str, folder: str | None, env: dict[str, str] | None = None) -
     word = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda held: known.get(held[1] or held[2], held[0]), word)
     if any(sign in word for sign in "$~`*?"):
         return None
-    if word.startswith("/"):
-        return os.path.normpath(word)
-    return os.path.normpath(os.path.join(folder, word)) if folder else None
+    # `..` after a link leads where the shell goes, not where the text says: such a path is kept as written,
+    # and the copy it leads to is asked behind the fence.
+    whole = word if word.startswith("/") else os.path.join(folder, word) if folder else None
+    if whole is None or ".." in word.split("/"):
+        return whole
+    return os.path.normpath(whole)
 
 
 def _real(place: Place, folder: str) -> str | None:
     """A folder as it stands, its links followed behind the fence; None where it is not there."""
-    asked = place.behind("sh", "-c", 'cd -- "$1" 2>/dev/null && pwd -P', "sh", folder)
+    asked = place.behind("sh", "-c", 'cd -P -- "$1" 2>/dev/null && pwd -P', "sh", folder)  # as the shell goes
     shown = os.fsdecode(asked.stdout).strip()
     return shown if asked.returncode == 0 and shown else None
 
@@ -345,7 +365,7 @@ def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: in
         return ENDS.named("WRONG-COUNT", messages.mt5_printed(shown))
     if line not in told:
         return ENDS.asked("UNTOLD", messages.mt5_does_it_tell(shown))
-    rest = " ".join(_pattern(COUNT).sub(" ", _plain(text)) for text in said)
+    rest = " ".join(_pattern(COUNT).sub(" ", re.sub(r"\s+", " ", MARKS.sub("", text))) for text in said)
     other = OTHER_THAN_RED if line[0] == "RED" else OTHER_THAN_GREEN
     if other.search(rest):
         return ENDS.asked("COUNT-MIXED", messages.mt5_does_it_tell(shown))
@@ -363,6 +383,8 @@ def _changed(run: Run, before: Before, found: Sequence[Ran]) -> list[str]:
     said = [messages.mt5_left(line[3:]) for line in changed[:5]]
     if after.refs != was.refs or after.head != was.head:
         said.append(messages.mt5_committed())
+    if after.config != was.config:
+        said.append(messages.mt5_config())
     seen = {count for each in found for count in each.counts}
     if seen - set(counts("\n".join(was.lines))):
         said.append(messages.mt5_other_project())

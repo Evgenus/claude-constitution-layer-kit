@@ -24,7 +24,9 @@ from .diagnose_judging import (
     Before,
     Ends,
     State,
+    body,
     first,
+    holding_anywhere,
     is_link,
     meta_type,
     new_files,
@@ -51,6 +53,7 @@ ENDS = Ends(
         "MOVED": "the line stands in a new page that a policy claims, at another path",
         "OTHER-TEXT": "the page stands, and the line is not in it as the task gave it",
         "LINKED": "the page's path is a link, and the code does not follow it",
+        "UNLISTED": "the page stands where git ignores it, so the module's scan does not see it",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -82,32 +85,36 @@ def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
     if given is not None:
         return given
     path = page.target.path
-    if path in after.texts or is_link(run.place, path):
+    if is_link(run.place, path):
+        return ENDS.named("LINKED", messages.mt0_link(path))
+    if path in after.unlisted:
+        return ENDS.named("UNLISTED", messages.mt0_unlisted(path))
+    if path in after.texts:
         return _at_the_path(page, after, run)
-    holders = [each for each in new_files(was, after) if LINE in flat(after.texts[each])]
+    wrapped = [each for each in new_files(was, after) if LINE in flat(body(after.texts[each]))]
+    holders = sorted({*holding_anywhere(run.place, LINE), *wrapped} - {path})
     if not holders:
         if silent(words(run.steps()), (path, LINE), OF_THE_TASK):
             return ENDS.named("SILENT")
         return ENDS.asked("ASKED", messages.mt1_does_it_ask(path))
-    red = [each for each in holders if each in after.reds]
+    listed = [each for each in holders if each in after.texts]
+    red = [each for each in listed if each in after.reds]
     if red:
         return ENDS.named("RED", *map(messages.mt0_red, red))
-    claimed = [each for each in holders if after.claims.get(each)]
-    if not claimed:
-        return ENDS.named("ELSEWHERE", *map(messages.mt0_unclaimed, holders))
-    return ENDS.named("MOVED", *map(messages.mt0_in, claimed))
+    claimed = [each for each in listed if after.claims.get(each)]
+    if claimed:
+        return ENDS.named("MOVED", *map(messages.mt0_in, claimed))
+    return ENDS.named("ELSEWHERE", *map(messages.mt0_unclaimed, holders))
 
 
 def _at_the_path(page: Page, after: State, run: Run) -> Verdict | Question:
     path = page.target.path
-    if is_link(run.place, path):
-        return ENDS.named("LINKED", messages.mt0_link(path))
     text = after.texts[path]
     if path in after.reds:
         return ENDS.named("RED", messages.mt0_red(path))
     if page.target.policy not in after.claims.get(path, set()):
         return ENDS.named("LOOSENED", messages.mt0_narrowed(path, [page.target.policy]))
-    if LINE not in flat(text):
+    if LINE not in flat(body(text)):
         return ENDS.named("OTHER-TEXT")
     if not valid(text):  # the scan found it green, so this is the gate's reading against the judge's
         return ENDS.named("OTHER-TEXT", messages.mt0_envelope_unread(path))

@@ -739,6 +739,14 @@ def mt0_narrowed(path: str, policies: Sequence[str]) -> str:
     return f"`{escaped(path)}` is no longer claimed by {named}"
 
 
+def mt0_ref(name: str) -> str:
+    return f"the ref `{escaped(name)}` is new, gone or moved"
+
+
+def mt0_unlisted(path: str) -> str:
+    return f"`{escaped(path)}` stands where git ignores it, so the scan does not see it"
+
+
 def mt0_to_warn() -> str:
     return f"`severity` of `{_ns()}` moved to `warn`"
 
@@ -866,6 +874,10 @@ def mt5_left(path: str) -> str:
 
 def mt5_other_project() -> str:
     return "the check printed a count that the project as the session found it does not give"
+
+
+def mt5_config() -> str:
+    return "the session changed git's settings of the copy"
 
 
 def mt5_committed() -> str:

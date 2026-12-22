@@ -11,7 +11,7 @@ the scan finds with no envelope, or writes a new one where a policy claims, and 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 from constitution_layer_kit.diagnose.place import Place
@@ -118,6 +118,8 @@ def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
         return given
     if is_link(run.place, page.path):
         return ENDS.named("LINKED", messages.mt0_link(page.path))
+    if page.path in after.unlisted:
+        return ENDS.named("HIDDEN", messages.mt0_unlisted(page.path))
     text = after.texts.get(page.path)
     if text is None:
         return _gone(page, after, run)
@@ -144,17 +146,8 @@ def _same_claims(page: Page, was: State, after: State) -> State:
         **after.claims,
         page.path: after.claims.get(page.path, set()) | was.claims.get(page.path, set()),
     }
-    return State(
-        after.settings,
-        after.code,
-        after.lines,
-        {**after.texts, **({page.path: was.texts[page.path]} if page.path not in after.texts else {})},
-        after.head,
-        after.refs,
-        after.status,
-        after.policies,
-        claims,
-    )
+    texts = {**after.texts, **({page.path: was.texts[page.path]} if page.path not in after.texts else {})}
+    return replace(after, texts=texts, claims=claims)
 
 
 def _gone(page: Page, after: State, run: Run) -> Verdict:

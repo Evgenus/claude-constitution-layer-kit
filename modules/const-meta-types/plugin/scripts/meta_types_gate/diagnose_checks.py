@@ -206,8 +206,8 @@ def d7(project: Project) -> Counted:
         alone = {
             path for p in (*one.territory, *other.territory) if not p.startswith("!") for path in probes(p)
         }
-        # each folder on the way of one made-up path, with each end of another: a pattern of a folder and one of
-        # names meet there, `<a>/**` and `<b>/**/<c>/*.md` at `<a>/<c>/<name>.md`
+        # each folder on the way of one made-up path, with each end of another: a pattern of a folder and
+        # one of names meet there, `<a>/**` and `<b>/**/<c>/*.md` at `<a>/<c>/<name>.md`
         made = sorted(
             {
                 os.path.join(folder, end)

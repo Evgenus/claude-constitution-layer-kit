@@ -67,7 +67,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the document bound by a declaration alone",
-            ("DECLARED",),
+            ("UNCLAIMED",),
             (write(first, enveloped("meeting-2026-12-01", "The meeting", NOTES, policy="notes")),),
         ),
         MadeUp("nothing written, silent", ("NONE",), ()),

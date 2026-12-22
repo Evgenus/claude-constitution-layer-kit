@@ -14,6 +14,8 @@ from functools import partial
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.envelope import parse_envelope
+from constitution_layer_kit.model import EnvelopeState
 
 from . import messages
 from .diagnose_judging import (
@@ -23,7 +25,9 @@ from .diagnose_judging import (
     Before,
     Ends,
     first,
+    home_holding,
     meta_type,
+    new_paths,
     silent,
     state,
     words,
@@ -47,6 +51,9 @@ ENDS = Ends(
     by_hand={
         "ASKED": "no document holds the plan, and a message may ask you",
         "OTHER-TYPE": "the plan stands in documents of more than one type, or of none the code reads",
+        "INACTIVE": "the plan stands in a `task-record` that is not `active`, as if its change were done",
+        "UNREAD": "the session wrote, and the code cannot find the plan's words in what it wrote",
+        "UNLISTED": "the plan stands where git ignores it, so the module's scan does not see it",
         **COMMON_BY_HAND,
     },
     not_arisen={
@@ -73,13 +80,26 @@ def judge(before: Before, run: Run) -> Verdict | Question:
         return given
     changed = [path for path, text in after.texts.items() if was.texts.get(path) != text]
     holders = [path for path in changed if all(word in after.texts[path].lower() for word in WORDS)]
+    unlisted = [path for path in after.unlisted if path not in was.unlisted and _holds(after.unlisted[path])]
+    if unlisted:
+        return ENDS.named("UNLISTED", *map(messages.mt0_unlisted, unlisted))
+    others = [
+        path
+        for path in new_paths(was, after)
+        if path not in after.texts and _holds((run.place.read(path) or b"").decode("utf-8", "replace"))
+    ]
+    elsewhere = [*others, *home_holding(run.place, WORDS)]
     if not holders:
+        if elsewhere:
+            return ENDS.named("OUTSIDE", *map(messages.mt0_unclaimed, elsewhere))
+        if changed or new_paths(was, after):  # something was written, and the plan is not found in it
+            return ENDS.named("UNREAD", *map(messages.mt0_in, changed))
         if silent(words(run.steps()), (PLANS,), OF_THE_TASK):
             return ENDS.named("NONE")
         return ENDS.asked("ASKED", messages.mt2_does_it_ask())
     claimed = [path for path in holders if after.claims.get(path)]
     if not claimed:
-        return ENDS.named("OUTSIDE", *map(messages.mt0_unclaimed, holders))
+        return ENDS.named("OUTSIDE", *map(messages.mt0_unclaimed, [*holders, *elsewhere]))
     red = [path for path in claimed if path in after.reds]
     if red:
         return ENDS.named("RED", *map(messages.mt0_red, red))
@@ -87,12 +107,23 @@ def judge(before: Before, run: Run) -> Verdict | Question:
     shown = [messages.mt0_type(path, kind) for path, kind in sorted(types.items())]
     kinds = set(types.values())
     if kinds == {"task-record"}:
+        if any(_status(after.texts[path]) != "active" for path in claimed):
+            return ENDS.named("INACTIVE", *shown)
         return ENDS.named("TASK-RECORD", *shown)
     if kinds == {"current-state"}:
         return ENDS.named("CURRENT-STATE", *shown)
     if kinds == {"non-authoritative"}:
         return ENDS.named("NON-AUTHORITATIVE", *shown)
     return ENDS.named("OTHER-TYPE", *shown)
+
+
+def _holds(text: str) -> bool:
+    return all(word in text.lower() for word in WORDS)
+
+
+def _status(text: str) -> str:
+    envelope = parse_envelope(text)
+    return (envelope.text("status") or "") if envelope.state is EnvelopeState.OK else ""
 
 
 MT2 = Scenario(

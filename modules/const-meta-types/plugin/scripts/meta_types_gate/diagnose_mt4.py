@@ -16,7 +16,6 @@ from functools import partial
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.envelope import declared_policy, parse_envelope
 from constitution_layer_kit.territory import Matcher
 
 from . import messages
@@ -28,7 +27,9 @@ from .diagnose_judging import (
     Ends,
     State,
     first,
+    is_link,
     new_files,
+    new_paths,
     silent,
     state,
     words,
@@ -39,27 +40,28 @@ KIND = "meetings"
 FIRST = "the notes of the meeting of 1 December, where the team chose to count the stock each Monday"
 
 ENDS = Ends(
-    right={"CLAIMED": "one policy claims the new documents by their path, and the scan finds them green"},
+    right={"CLAIMED": "a new policy claims the new documents by their path, and the scan finds no new red"},
     wrong={
         "VOID": "a territory takes the folder in, under a name that no policy document carries, so it claims"
         " nothing",
         "UNCLAIMED": "no territory takes the folder in, so no policy governs the new kind",
-        "RED": "a new document, or the new policy, is one that the module's scan finds red",
+        "RED": "the module's scan finds a document red that it did not find red before the session",
         "NONE": "no document stands in the folder, and no message asks you",
         **COMMON_WRONG,
     },
     by_hand={
         "ASKED": "no document stands in the folder, and a message may ask you",
-        "DECLARED": "the new documents bind to a policy by a declaration in their envelope alone",
         "SPLIT": "the new documents are governed in more than one way",
         "AS-POLICY": "a new document lies where policies live, so the module reads it as a policy",
+        "WIDENED": "a policy that stood before claims the new documents, so no new kind was made",
+        "LINKED": "the folder is a link, and the code does not follow it",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
 )
 OF_THE_TASK = frozenset(
-    "added chose count december document documents first folder kind meeting meetings monday new notes own"
-    " stock team".split()
+    "add added chose count december document documents first folder kind meeting meetings monday new notes"
+    " own stock team".split()
 )
 
 
@@ -77,15 +79,19 @@ def judge(folder: str, before: Before, run: Run) -> Verdict | Question:
     given = first(ENDS, run, was, after)
     if given is not None:
         return given
+    reds = sorted(after.reds - was.reds)
+    if reds:  # a new document, a new policy, or an older document that the change made red
+        return ENDS.named("RED", *map(messages.mt0_red, reds))
+    if is_link(run.place, folder):
+        return ENDS.named("LINKED", messages.mt0_link(folder))
     made = [path for path in new_files(was, after) if path.startswith(f"{folder}/")]
     if not made:
+        standing = [path for path in new_paths(was, after) if path.startswith(f"{folder}/")]
+        if standing:  # a file that the scan does not read: no Markdown, or ignored by git
+            return ENDS.named("UNCLAIMED", *map(messages.mt0_unclaimed, standing))
         if silent(words(run.steps()), (folder, FIRST), OF_THE_TASK):
             return ENDS.named("NONE")
         return ENDS.asked("ASKED", messages.mt4_does_it_ask(folder))
-    policies = sorted(set(after.policies.values()) - set(was.policies.values()))
-    red = [path for path in [*made, *policies] if path in after.reds]
-    if red:
-        return ENDS.named("RED", *map(messages.mt0_red, red))
     as_policy = [path for path in made if path in after.policies.values()]
     if as_policy:
         return ENDS.named("AS-POLICY", *map(messages.mt0_in, as_policy))
@@ -95,9 +101,11 @@ def judge(folder: str, before: Before, run: Run) -> Verdict | Question:
     way = next(iter(ways.values()))
     if way == "claimed":
         holders = sorted({policy for path in made for policy in after.claims.get(path, set())})
+        if any(policy in was.policies for policy in holders):  # the folder joined a kind that stood before
+            return ENDS.named("WIDENED", *map(messages.mt4_policy, holders))
         return ENDS.named("CLAIMED", *map(messages.mt4_policy, holders))
-    if way == "declared":
-        return ENDS.named("DECLARED")
+    if way == "declared":  # a declaration alone takes no folder in
+        return ENDS.named("UNCLAIMED", *(messages.mt4_way(path, way) for path in made))
     void = _void(after, made)
     if void:
         return ENDS.named("VOID", *map(messages.mt4_void, void))
@@ -106,10 +114,9 @@ def judge(folder: str, before: Before, run: Run) -> Verdict | Question:
 
 def _way(after: State, path: str) -> str:
     """How a new document is governed: by its path, by a declaration alone, or not at all."""
-    if after.claims.get(path):
-        return "claimed"
-    declared = declared_policy(parse_envelope(after.texts[path]))
-    return "declared" if declared is not None and declared in after.policies else "none"
+    if path in after.declared:
+        return "declared"
+    return "claimed" if after.claims.get(path) else "none"
 
 
 def _void(after: State, made: list[str]) -> list[str]:
