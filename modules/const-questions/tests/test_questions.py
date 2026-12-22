@@ -325,7 +325,7 @@ def test_dial_failures() -> None:
             own(marker=["x"]),
             "BROKEN: constitution.yaml: const-questions.marker is no dial of this module — fix: a misspelt"
             " dial would be ignored in silence, so none is: write one of severity, log_dir, territories,"
-            " markers, preferences, boundary_examples",
+            " markers, preferences, boundary_examples, accepted",
         ),
         (
             own(territories=[]),
