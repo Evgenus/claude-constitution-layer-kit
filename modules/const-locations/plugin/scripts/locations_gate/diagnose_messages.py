@@ -59,8 +59,8 @@ def d0_no_template() -> str:
 
 
 def d0_users_settings(place: str) -> str:
-    """The user's own settings file, by where it stands: `place` is `~` or the folder `CLAUDE_CONFIG_DIR`
-    names."""
+    """The user's own settings file, by where it stands: `place` is `~/.claude` or the folder
+    `CLAUDE_CONFIG_DIR` names."""
     return f"{escaped(place)}/settings.json"
 
 

@@ -208,7 +208,7 @@ def _means(project: Project, found: Index, run: DryRun, ran: Ran) -> str:
         return said.d1_can_create(kind in templates)
     lines = set(ran.lines)
     territory = found.policies[kind].territory
-    if lines & (_no_home(kind, territory) | {messages.l5_no_home(kind, territory).render()}):
+    if lines & _no_home(kind, territory):
         return said.d1_no_home()
     stale = _entries_of_no_policy(templates, found)
     if stale and messages.c5_template_of_no_policy(*stale[0]).render() in lines:
