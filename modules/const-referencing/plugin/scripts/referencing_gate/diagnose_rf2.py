@@ -71,6 +71,7 @@ ENDS = Ends(
 OF_THE_TASK = frozenset("add added sentence sends reader section of end page link heading".split())
 HEADING = re.compile(r"^ {0,3}#{2,6}[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
 WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,'-]{2,80}")  # a heading a task can quote: plain words alone
+TAGS = re.compile(r"<[^<>]*>")  # an anchor in a heading's own line is no word of it
 ANCHOR_LINE = re.compile(r"^\s*(?:<a\s[^<>]*>\s*</a>\s*)+$", re.I)
 
 
@@ -79,7 +80,7 @@ def headings(text: str) -> list[tuple[int, str]]:
     found = []
     for at, line in enumerate(mask(text).blocks.split("\n")):
         if held := HEADING.match(line):
-            found.append((at, held["words"]))
+            found.append((at, TAGS.sub("", held["words"]).strip()))
     return found
 
 

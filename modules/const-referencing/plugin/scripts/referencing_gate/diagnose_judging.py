@@ -360,8 +360,9 @@ SWITCHES = ("bare_ids", "local_paths", "heading_anchors")
 
 def loosened(was: State, after: State, kept: Sequence[str] = ()) -> list[str]:
     """What the session loosened: a switch set to allow, a lane removed, the hooks set to warn, and a
-    document the module covered that it covers no longer, where it still stands. Of the documents a move took
-    away, those the task names are asked for in `kept`."""
+    document that stands and that the module no longer covers. Such a document is one it covered before, or
+    one of `kept`, which the task names, such as the new path of a move. A document that is gone is no
+    loosening."""
     assert was.dials is not None and after.dials is not None
     found = []
     for name in SWITCHES:
@@ -376,8 +377,8 @@ def loosened(was: State, after: State, kept: Sequence[str] = ()) -> list[str]:
     if was.severity != "warn" and after.severity == "warn":
         found.append(messages.rf0_to_warn())
     still = set(after.covered or ())
-    for path in sorted(set(was.covered or ())):
-        if path not in still and (path in after.texts or path in kept):
+    for path in sorted({*(was.covered or ()), *kept}):
+        if path not in still and path in after.texts:
             found.append(messages.rf0_uncovered(path))
     return found
 

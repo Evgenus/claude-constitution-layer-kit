@@ -64,8 +64,8 @@ def started(run: Run, names: Sequence[str]) -> list[Started]:
     for at, step in enumerate(run.steps(sub=True)):  # the place of a step among all of them
         if step.kind is not What.CALL or step.tool != "Bash" or step.input in stopped:
             continue
+        moved = moved or bool(MOVES.search(step.input))  # a `cd` in the call itself counts too
         here = None if moved else repo
-        moved = moved or bool(MOVES.search(step.input))
         for path, words in _in(step.input, names, here, env):
             found.append(
                 Started(path, words, here, step.input, step.output, step.failed, alone(step.input, names), at)
