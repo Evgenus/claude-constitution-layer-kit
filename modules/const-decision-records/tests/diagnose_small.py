@@ -1,4 +1,5 @@
-"""The small project that the fixtures of the module's diagnosis play their cases on, and how a case is played.
+"""The small project that the fixtures of the module's diagnosis play their cases on, and how a case is
+played.
 
 Its first state is `PROJECT` of `made_up_runs.py`: a root policy, a record policy over `docs/records/`, one
 record, a note, a `CLAUDE.md` that names the check. No case reads the person's own git configuration or Claude

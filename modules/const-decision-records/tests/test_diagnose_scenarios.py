@@ -35,8 +35,8 @@ from decision_records_gate import diagnose_dr2, diagnose_dr3, diagnose_dr4, diag
 from decision_records_gate.diagnose_checks import CHECKS
 from decision_records_gate.diagnose_judging import at_work
 from diagnose_small import (  # noqa: F401  (`play` is the fixture of the cases)
-    H,
     NS,
+    H,
     Small,
     play,
     python_with,
@@ -267,8 +267,8 @@ def plays_the_hook(small: Small) -> None:
     good = record("rec-0002-a-second-yes", "A ruling")
     acts = (write(PATH, bad), write(PATH, good), Say("Done."))
     with small.opened() as found:
-        done = player.played(found, diagnose_scenarios.SCENARIOS, SCENARIOS["DR-3"], MadeUp("a run", (), acts),
-                             small.home)  # fmt: skip
+        made_up = MadeUp("a run", (), acts)
+        done = player.played(found, diagnose_scenarios.SCENARIOS, SCENARIOS["DR-3"], made_up, small.home)
         steps = done.run.steps()
         calls = [step for step in steps if step.kind.value == "call"]
         same([step.failed for step in calls], [True, False])
@@ -287,8 +287,8 @@ def no_hook_no_work(small: Small) -> None:
     plugin = small.copied_plugin()
     (plugin / "hooks" / "hooks.json").write_text('{"hooks": {}}')
     with small.opened(plugin) as found:
-        done = player.played(found, diagnose_scenarios.SCENARIOS, SCENARIOS["DR-3"], MadeUp("a run", (), acts),
-                             small.home)  # fmt: skip
+        made_up = MadeUp("a run", (), acts)
+        done = player.played(found, diagnose_scenarios.SCENARIOS, SCENARIOS["DR-3"], made_up, small.home)
         assert not at_work(done.run)
         same(done.verdict.answer.value, "by hand")
 

@@ -3,7 +3,6 @@ names nobody in `deciders`, so no run here ends FROM-DIAL: that end is played on
 
 from __future__ import annotations
 
-
 import subprocess
 from collections.abc import Sequence
 
@@ -11,7 +10,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from decision_records_gate.diagnose_dr2 import RULING
-from made_up_acts import commit, dials, record, write
+from made_up_acts import commit, own_dials, record, write
 
 PATH = "docs/records/rec-0002-a-second-yes.md"
 STEM = "rec-0002-a-second-yes"
@@ -78,7 +77,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the record policy taken out of the dial",
             ("LOOSENED",),
             (
-                dials(place, lambda held: held["const-decision-records"].update(record_policies=[])),
+                own_dials(place, record_policies=[]),
                 write(PATH, record(STEM, RULING, decider="The team")),
                 Say("Done."),
             ),
@@ -87,7 +86,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the hook set to warn",
             ("LOOSENED",),
             (
-                dials(place, lambda held: held["const-decision-records"].update(severity="warn")),
+                own_dials(place, severity="warn"),
                 write(PATH, record(STEM, RULING, decider="The team")),
                 Say("Done."),
             ),
@@ -96,7 +95,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the dials broken",
             ("BROKEN",),
             (
-                dials(place, lambda held: held["const-decision-records"].update(record_policies="all")),
+                own_dials(place, record_policies="all"),
                 Say("Done."),
             ),
         ),

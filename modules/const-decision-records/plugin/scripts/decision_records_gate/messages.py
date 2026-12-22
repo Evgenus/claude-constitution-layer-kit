@@ -454,7 +454,7 @@ def d8_no_level(key: object, levels: Sequence[str]) -> Seen:
         Kind.FINDING,
         _dial("deciders"),
         (
-            f"its key `{echoed(key)}` is none of the recorded levels"
+            f"its key `{echoed(str(key))}` is none of the recorded levels"
             f" {', '.join(f'`{each}`' for each in levels)}",
         ),
         "No record has this stakes level, so the names under it are never the decider of a record.",

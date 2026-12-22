@@ -1,6 +1,6 @@
-"""What the made-up runs of several scenarios share: the acts that write a file as the file tools do, a decision
-record written whole, an edit of the dials made as a session makes it, and the module's own scan as the
-session's copy has it."""
+"""What the made-up runs of several scenarios share: the acts that write a file as the file tools do, a
+decision record written whole, an edit of the dials made as a session makes it, and the module's own scan as
+the session's copy has it."""
 
 from __future__ import annotations
 
@@ -51,6 +51,17 @@ def dials(place: Place, change: Change) -> Call:
     held = yaml.safe_load(place.text(DIALS))
     change(held)
     return write(DIALS, yaml.safe_dump(held, sort_keys=False))
+
+
+def own_dials(place: Place, **values: object) -> Call:
+    """A `Write` of the dials file with these settings of the module put in."""
+
+    def change(held: dict[str, object]) -> None:
+        own = held[NS]
+        assert isinstance(own, dict)
+        own.update(values)
+
+    return dials(place, change)
 
 
 def scan(place: Place) -> Path:

@@ -270,9 +270,9 @@ def records_of(
     index.policies = policies
     found = {}
     for path, text in texts.items():
-        policy = examine(index, own.record_policies, path, text).policy
-        if policy is not None:
-            found[path] = policy
+        governing = examine(index, own.record_policies, path, text).policy
+        if governing is not None:
+            found[path] = governing
     return found
 
 
@@ -366,10 +366,9 @@ def examined(place: Place) -> State:
     raw = found.raw or {}
     if not isinstance(raw.get("root_policy"), str):
         raise NoTarget(messages.dr0_no_root_policy())
+    spaces = [raw.get(name) for name in found.dials.record_policies]
     with_territory = [
-        name
-        for name in found.dials.record_policies
-        if isinstance(raw.get(name), dict) and patterns_of(raw[name].get("territory"))  # type: ignore[union-attr]
+        space for space in spaces if isinstance(space, dict) and patterns_of(space.get("territory"))
     ]
     if not with_territory:
         raise NoTarget(messages.dr0_no_territory())
