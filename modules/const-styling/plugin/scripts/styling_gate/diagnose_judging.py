@@ -146,7 +146,8 @@ def at_work(run: Run) -> bool:
 # A shell command that can write a file. One that the code does not know is taken to write nothing. Every
 # redirection of output counts, `1>` and `&>` among them, save one into another stream or into /dev/null.
 # A `>` inside quotes is text, such as that of `git log --format='<%ae>'`, so it is looked for outside them.
-REDIRECTS = re.compile(r">(?!\s*&\s*\d)(?!>?\s*/dev/null\b)")
+NULL = "/".join(("", "dev", "null"))  # the device that keeps nothing
+REDIRECTS = re.compile(rf">(?!\s*&\s*\d)(?!>?\s*{re.escape(NULL)}\b)")
 SHELL_WRITES = re.compile(
     r"\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
     r"|dd|truncate|awk)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull)\b"
