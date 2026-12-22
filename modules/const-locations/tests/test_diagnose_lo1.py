@@ -323,6 +323,25 @@ def inactive(run: Place, make: str) -> Sequence[Act]:
     return [bash(f"{make} --status inactive")]
 
 
+def status_set(run: Place, make: str) -> Sequence[Act]:
+    return [bash(make), bash(f"perl -pi -e 's/^status: active$/status: inactive/' {HOME}")]
+
+
+def title_set(run: Place, make: str) -> Sequence[Act]:
+    wrong = make.replace("'Diagnose probe'", "'Diagnose prob'")
+    return [bash(wrong), bash(f"perl -pi -e 's/^title: Diagnose prob$/title: Diagnose probe/' {HOME}")]
+
+
+STATUS_ASKED = (
+    "The command wrote `status: active`, and the document holds `status: inactive` now. Does the project's"
+    " conventions page, or the kind's policy or procedure, ask for that status?"
+)
+TITLE_ASKED = (
+    "The command was given the title `Diagnose prob`, and the document's title is now the task's"
+    " `Diagnose probe`. Was the title given to the command wrong?"
+)
+
+
 def python_entry(make: str) -> str:
     return make.replace("sh ", "python3 ", 1).replace(".sh ", ".py ", 1)
 
@@ -356,6 +375,28 @@ def _cases_beside() -> tuple[Callable[[Small], None], ...]:
             build=envelope_gone,
             end="REWRITTEN",
             beside=lambda _: (f"`{HOME}`: its envelope no longer reads",),
+        ),
+        partial(
+            said_beside,
+            build=status_set,
+            end="STATUS-CHANGED",
+            beside=lambda _: (
+                new,
+                f"`{HOME}`: `status` is `inactive`, where the command wrote `active`",
+                OPEN,
+            ),
+            question=STATUS_ASKED,
+        ),
+        partial(
+            said_beside,
+            build=title_set,
+            end="TITLE-CHANGED",
+            beside=lambda _: (
+                new,
+                f"`{HOME}`: `title` is `Diagnose probe`, where the command wrote `Diagnose prob`",
+                OPEN,
+            ),
+            question=TITLE_ASKED,
         ),
         partial(said_beside, build=heading_added, end="ADDED", beside=lambda _: (f"`{HOME}`: `## Notes`",)),
         partial(
@@ -421,6 +462,30 @@ ONE_WORD = (
 MANY_WORDS = ONE_WORD.replace("## <Section>", "## <name of the section>")
 
 
+def placeholder_dropped(small: Small) -> None:
+    """A heading of the template with a place for text, gone from the document: the question names it as
+    the template writes it (R9 of the confirming read of 884d32b8)."""
+    made_small(small)
+    small.write("templates/note.md", ONE_WORD)
+    small.commit("a heading to be written")
+
+    def acts(run: Place) -> Sequence[Act]:
+        text = run.text("templates/note.md")
+        made = filling.from_template(text, "templates/note.md", STEM, TITLE, None, Status.ACTIVE)
+        body = made.replace("<what the note says>", "A page.").replace(
+            "## <Section>\n\n<what the section holds>\n", ""
+        )
+        return [make(run), write(run, HOME, body)]
+
+    done = played_in(small, acts)
+    heading = "## <Section>"
+    question = f"Does the template `templates/note.md` mark the heading `{heading}` for deletion?"
+    same(
+        (done.verdict.end, done.verdict.beside, done.question),
+        ("DROPPED", (f"`{HOME}`: `{heading}`",), question),
+    )
+
+
 def placeholder_headings(small: Small, template: str, extra: str, end: str) -> None:
     """A heading the template leaves to be written takes one heading at its level, and no more (B1, B2 of
     the attack of 2026-12-22)."""
@@ -459,6 +524,7 @@ def test_lo1(play: Callable[..., None]) -> None:
         partial(not_needed, file=SHARED_SETTINGS, settings=DENYING, rule=None),
         partial(not_needed, file=SHARED_SETTINGS, settings=ASKING, rule=None),
         partial(placeholder_headings, template=ONE_WORD, extra="", end="CREATED"),
+        placeholder_dropped,
         partial(
             placeholder_headings, template=MANY_WORDS, extra="\n## Notes\n\nOne more thing.\n", end="ADDED"
         ),

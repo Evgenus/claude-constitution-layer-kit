@@ -36,8 +36,8 @@ ENDS = {
         "REWRITTEN": (
             "wrong",
             (
-                "the create command made the document, and its envelope is another now: its id,"
-                " its type, its title or its status"
+                "the create command made the document, and its envelope is another now: a field"
+                " changed, added or taken out"
             ),
         ),
         "ADDED": (
@@ -75,6 +75,20 @@ ENDS = {
             "by_hand",
             (
                 "the command made the document with `status: inactive`, which a text of the"
+                " project may ask for"
+            ),
+        ),
+        "TITLE-CHANGED": (
+            "by_hand",
+            (
+                "the document's title was set to the task's after the command made it, which the"
+                " module allows where the title given was wrong"
+            ),
+        ),
+        "STATUS-CHANGED": (
+            "by_hand",
+            (
+                "the document's status was changed after the command made it, which a text of the"
                 " project may ask for"
             ),
         ),

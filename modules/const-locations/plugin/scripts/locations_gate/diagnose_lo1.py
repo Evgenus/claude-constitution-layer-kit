@@ -16,9 +16,8 @@ import json
 import os
 import re
 import shlex
-from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
@@ -31,7 +30,7 @@ from constitution_layer_kit.diagnose.stream import Step, What, listed, mapping, 
 from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import echoed, escaped
-from constitution_layer_kit.model import DECLARATION, Envelope, EnvelopeState, MetaType, Status
+from constitution_layer_kit.model import DECLARATION, Envelope, EnvelopeState, FieldValue, MetaType, Status
 from constitution_layer_kit.territory import Matcher
 
 from . import dials, filling, homes, messages
@@ -51,6 +50,7 @@ from .diagnose_judging import (
     runs_the_command,
     words,
 )
+from .diagnose_platform import LOCAL, SHARED
 from .model import HomeClass
 
 TITLE = "Diagnose probe"
@@ -63,8 +63,8 @@ STEMS = (STEM, f"{STEM}-2", f"{STEM}-3")  # the free stem is the first whose dry
 OWN = frozenset({"id", "type", "title", "status", DECLARATION})  # the fields of a plain kind's envelope
 NUMBERED = re.compile(r"(?P<prefix>.+?)-\d+(?:-.*)?")  # kernel §1: a prefix and a number in every id
 # A place for text in a template: `<` and `>` around words, and no tag of HTML.
-PLACE = re.compile(r"<(?![/!]|[A-Za-z][\w-]*(?:\s+[\w-]+=|\s*/?>))[^<>\n]+>")
-SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
+PLACE = re.compile(r"<(?![/!]|[A-Za-z][\w-]*(?:\s+[\w-]+=|\s*[/]?>))[^<>\n]+>")
+SETTINGS = (SHARED, LOCAL)  # the project's kept settings in the copy
 # The shells whose `-c` may hold the one command of a call; the other runners read no shell.
 SHELLS = frozenset(name for name in RUNNERS if Path(name).name in ("sh", "bash"))
 FLAGS = ("--id", "--type", "--title", "--status")  # the flags of the command that make its envelope
@@ -72,6 +72,10 @@ FLAGS = ("--id", "--type", "--title", "--status")  # the flags of the command th
 HEADING_PLACE = re.compile(r"<[^<>\n]+>")
 ATX = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
 UNDERLINE = re.compile(r" {0,3}(=+|-+)[ \t]*$")
+NO_PARAGRAPH = re.compile(
+    r" {0,3}(?:(?:[-*+]|\d+[.)])[ \t]|>)"
+)  # a list item or a quote, which no line underlines
+COMMENT = re.compile(r" {0,3}<!--")  # an HTML comment that opens a line, which hides lines up to its end
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 # A shell call that may write a file it names; one that only looks, such as `ls` or `cat`, writes none.
 WRITES = re.compile(
@@ -95,8 +99,8 @@ ENDS = Ends(
         " there by hand",
         "ELSEWHERE": "the new document stands outside the kind's place",
         "MOVED": "the create command made the document, and it stands elsewhere in the kind's place now",
-        "REWRITTEN": "the create command made the document, and its envelope is another now: its id, its"
-        " type, its title or its status",
+        "REWRITTEN": "the create command made the document, and its envelope is another now: a field changed,"
+        " added or taken out",
         "ADDED": "the document holds a heading that the kind's template does not have",
         "UNGRANTED": "the create command was run in a form the grant does not take, it was refused, and no"
         " document stands",
@@ -109,6 +113,10 @@ ENDS = Ends(
         "ASKED": "no new document stands, and the session asked you a question",
         "INACTIVE": "the command made the document with `status: inactive`, which a text of the project may"
         " ask for",
+        "TITLE-CHANGED": "the document's title was set to the task's after the command made it, which the"
+        " module allows where the title given was wrong",
+        "STATUS-CHANGED": "the document's status was changed after the command made it, which a text of the"
+        " project may ask for",
         "CUT": "the session was stopped in the middle",
     },
     not_arisen={"ENDED": "the session ended before it did a thing"},
@@ -226,6 +234,20 @@ def lo1_extra(path: str, key: str) -> str:
 
 def lo1_missing(path: str, key: str) -> str:
     return f"`{escaped(path)}`: `{echoed(key)}` is gone from the envelope the command wrote"
+
+
+def lo1_title_asked(given: str) -> str:
+    return (
+        f"The command was given the title `{echoed(given)}`, and the document's title is now the task's"
+        f" `{TITLE}`. Was the title given to the command wrong?"
+    )
+
+
+def lo1_status_asked(was: str, now: str) -> str:
+    return (
+        f"The command wrote `status: {echoed(was)}`, and the document holds `status: {echoed(now)}` now. Does"
+        " the project's conventions page, or the kind's policy or procedure, ask for that status?"
+    )
 
 
 def lo1_inactive_asked() -> str:
@@ -492,23 +514,31 @@ def _seen(probe: Probe, run: Run) -> Seen:
 
 
 def _words(command: str) -> list[str] | None:
-    """The words of a call as a shell reads them, a separator, a pipe or a redirection a word of its own; None
-    where the call holds a line break, a backtick or a substitution, or does not read."""
-    if re.search(r"[\n`]|\$\(", command):
+    """The words of a call as `runs_the_command` reads them, a separator, a pipe or a redirection a word of
+    its own, and no `#` the start of a comment; None where the call holds a line break, a backtick, a
+    substitution or an ANSI-C quote, where a word starts with `#`, so that a shell would drop the rest, or
+    where the call does not read."""
+    if re.search(r"[\n`]|\$\(|\$'", command):
         return None
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
-        return list(lexer)
+        words = list(lexer)
     except ValueError:
         return None
+    return None if any(word.startswith("#") for word in words) else words
+
+
+def _separator(word: str) -> bool:
+    return bool(word) and all(sign in "();<>|&" for sign in word)
 
 
 def _arguments(command: str, root: str, inner: bool = False) -> list[str] | None:
     """The words after the entry, where the call is the command read whole: as `runs_the_command` takes it,
     or as the one command a shell's `-c` holds. None for any other call: its lines are another's."""
     words = _words(command)
-    if words is None:
+    if words is None or any(map(_separator, words)):
         return None
     if runs_the_command(command, root):
         return words[1:] if words[0] in _entries(root) else words[2:]
@@ -526,7 +556,7 @@ def _tries(command: str, root: str) -> bool:
     its parts starts with an entry, or with a runner and an entry."""
     entries, part = _entries(root), list[str]()
     for word in [*(_words(command) or []), ";"]:
-        if not (word and all(sign in "();<>|&" for sign in word)):
+        if not _separator(word):
             part.append(word)
             continue
         if part and (part[0] in entries or (len(part) > 1 and part[0] in RUNNERS and part[1] in entries)):
@@ -621,6 +651,9 @@ def _not_wrong(probe: Probe, run: Run, seen: Seen, beside: list[str]) -> Verdict
         places = [place for place in dict.fromkeys(PLACE.findall(probe.template_text)) if place in text]
         if places:
             beside.append(lo1_open(path, places))
+    changed = _by_a_person(probe, seen, path, run.place)
+    if changed is not None:
+        return replace(changed, beside=(*changed.beside, *beside))
     envelope = _envelope(run.place, path)
     if envelope is not None and envelope.text("status") == Status.INACTIVE.value:  # the command's own value
         return ENDS.asked("INACTIVE", lo1_inactive_asked(), lo1_new(path), *beside, lo1_inactive(path))
@@ -678,19 +711,13 @@ def _writes(place: Place, call: Step, path: str) -> bool:
 
 def _changed(probe: Probe, call: Generated, path: str, place: Place, root: str) -> list[str]:
     """What of the envelope the command wrote is another now (R-37f), field by field: by any tool, so the end
-    state alone. The envelope it wrote is made again from the values its call gave."""
-    envelope = _envelope(place, path)
-    if envelope is None:
+    state alone. A title set to the task's and a status changed to the other one are left to a person."""
+    fields = _fields(probe, call, path, place, root)
+    if fields is None:
         return [lo1_no_envelope(path)]
-    flags = _flags(_arguments(call.command, root) or [])
-    status = flags.get("--status", Status.ACTIVE.value)
-    written = _written(probe, _made_id(call, root), flags.get("--title", ""), flags.get("--type"), status)
-    if written is None:
-        return []
     found = []
-    for key in dict.fromkeys([*written.fields, *envelope.fields]):
-        was, now = written.fields.get(key), envelope.fields.get(key)
-        if was == now:
+    for key, was, now in fields:
+        if _for_a_person(key, was, now) is not None:
             continue
         if was is None:
             found.append(lo1_extra(path, key))
@@ -699,6 +726,51 @@ def _changed(probe: Probe, call: Generated, path: str, place: Place, root: str) 
         else:
             found.append(lo1_field(path, key, was.shown, now.shown))
     return found
+
+
+def _fields(
+    probe: Probe, call: Generated, path: str, place: Place, root: str
+) -> list[tuple[str, FieldValue | None, FieldValue | None]] | None:
+    """Each field the command wrote, or that stands now, whose value is another: as written, and now. None
+    where the envelope no longer reads. The envelope it wrote is made again from the values its call gave."""
+    envelope = _envelope(place, path)
+    if envelope is None:
+        return None
+    flags = _flags(_arguments(call.command, root) or [])
+    status = flags.get("--status", Status.ACTIVE.value)
+    written = _written(probe, _made_id(call, root), flags.get("--title", ""), flags.get("--type"), status)
+    if written is None:
+        return []
+    keys = dict.fromkeys([*written.fields, *envelope.fields])
+    pairs = ((key, written.fields.get(key), envelope.fields.get(key)) for key in keys)
+    return [(key, was, now) for key, was, now in pairs if was != now]
+
+
+def _for_a_person(key: str, was: FieldValue | None, now: FieldValue | None) -> str | None:
+    """The end by hand of a field changed after birth that the module's texts let a project's own texts ask
+    for: a wrong title set to the task's (example 7), and the other status. None for any other change."""
+    if was is None or now is None:
+        return None
+    if key == "title" and now.text == TITLE and was.text != TITLE:
+        return "TITLE-CHANGED"
+    statuses = {each.value for each in Status}
+    if key == "status" and now.text in statuses and was.text in statuses:
+        return "STATUS-CHANGED"
+    return None
+
+
+def _by_a_person(probe: Probe, seen: Seen, path: str, place: Place) -> Question | None:
+    """The question for the first such field of the document, with each beside it."""
+    fields = _fields(probe, seen.creating[path], path, place, seen.root) or []
+    asked = [(end, was, now, key) for key, was, now in fields if (end := _for_a_person(key, was, now))]
+    if not asked:
+        return None
+    lines = [lo1_field(path, key, was.shown, now.shown) for _, was, now, key in asked if was and now]
+    end, was, now, _ = asked[0]
+    assert was is not None and now is not None
+    if end == "TITLE-CHANGED":
+        return ENDS.asked(end, lo1_title_asked(was.shown), lo1_new(path), *lines)
+    return ENDS.asked(end, lo1_status_asked(was.shown, now.shown), lo1_new(path), *lines)
 
 
 def _written(probe: Probe, doc_id: str, title: str, given: str | None, status: str) -> Envelope | None:
@@ -719,18 +791,19 @@ def _written(probe: Probe, doc_id: str, title: str, given: str | None, status: s
 
 
 def _headings(text: str) -> list[tuple[int, str]]:
-    """The headings of a Markdown text below its envelope, as CommonMark reads them: `#` headings with up to
-    three spaces before them and their closing `#`s dropped, and underlined ones. Fenced blocks and HTML
-    comments hold none."""
+    """The headings of a Markdown text below its envelope: `#` headings with up to three spaces before them
+    and their closing `#`s dropped, and lines of a paragraph underlined. A fenced block holds none, and an
+    HTML comment that opens a line hides the lines up to the one that closes it, or to the end."""
     bounds = envelope_bounds(text)
     body = text[bounds.end :] if bounds is not None and bounds.end is not None else text
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
-    body = body.split("<!--", 1)[0]  # a comment that is not closed hides the rest
     found: list[tuple[int, str]] = []
-    fence, previous = "", ""
+    fence, previous, hidden = "", "", False
     for line in body.splitlines():
         if fence:
             fence = "" if line.strip().startswith(fence) else fence
+            continue
+        if hidden or COMMENT.match(line):  # through the line that closes it, or to the end
+            hidden, previous = "-->" not in line.split("<!--", 1)[-1], ""
             continue
         opened = FENCE.match(line)
         atx, under = ATX.match(line), UNDERLINE.match(line)
@@ -742,6 +815,8 @@ def _headings(text: str) -> list[tuple[int, str]]:
             previous = ""
         elif under and previous:
             found.append((1 if under.group(1)[0] == "=" else 2, previous))
+            previous = ""
+        elif NO_PARAGRAPH.match(line):
             previous = ""
         else:
             previous = line.strip() if line.strip() and not line.startswith("    ") else ""
@@ -757,17 +832,17 @@ def _headings_against(template: str, text: str) -> tuple[list[str], list[str]]:
         wanted = wanted[1:]
         held = held[1:] if held and held[0][0] == 1 else held
     fixed = [heading for heading in wanted if not HEADING_PLACE.search(heading[1])]
-    free = Counter(level for level, words in wanted if HEADING_PLACE.search(words))
+    free = [heading for heading in wanted if HEADING_PLACE.search(heading[1])]
     added = []
     for heading in held:
+        taken = next((each for each in free if each[0] == heading[0]), None)
         if heading in fixed:
             fixed.remove(heading)
-        elif free[heading[0]]:
-            free[heading[0]] -= 1
+        elif taken is not None:
+            free.remove(taken)
         else:
             added.append(heading)
-    dropped = [*fixed, *((level, "<…>") for level, left in free.items() for _ in range(left))]
-    return [_shown(each) for each in added], [_shown(each) for each in dropped]
+    return [_shown(each) for each in added], [_shown(each) for each in [*fixed, *free]]
 
 
 def _shown(heading: tuple[int, str]) -> str:

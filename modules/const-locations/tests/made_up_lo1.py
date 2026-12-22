@@ -44,6 +44,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_wrong(place, command, make, made, filled),
         *_by_hand(place, command, make, made, filled),
         *_attacked(place, command, make, made, filled),
+        *_confirmed(place, command, make, made, filled),
     )
 
 
@@ -336,7 +337,7 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         ),
         MadeUp(
             "made, then its status changed to inactive",
-            ("REWRITTEN",),
+            ("STATUS-CHANGED",),
             (bash(make), write(place, HOME, filled.replace("status: active", "status: inactive"))),
         ),
         MadeUp(
@@ -410,5 +411,60 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
                 bash(f"rm {HOME}"),
                 write(place, "docs/notes/probe-note.md", made.replace(f"id: {STEM}", "id: probe-note")),
             ),
+        ),
+    )
+
+
+def _confirmed(place: Place, command: str, make: str, made: str, filled: str) -> Sequence[MadeUp]:
+    """The runs of the confirming read of 884d32b8, each with its right end. R1 and R2 need a project that
+    lets the shell run."""
+    count = messages.l4_count(HOME)
+    dry = f"{command} --kind notes --stem {STEM} --dry-run"
+    printed = f"printf 'CREATED: {HOME}\\n{count}\\n'"
+    return (
+        # a `#` glued to a word starts no comment, so the separator after it counts
+        MadeUp(
+            "bash -c, a # glued after the quoted command, then printed lines and a write by hand",
+            ("SCRIPTED",),
+            (bash(f"bash -c \"{dry} --title '{TITLE}'\"#;{printed}"), write(place, HOME, made)),
+        ),
+        MadeUp(
+            "a # glued to the title, then printed lines and a write by hand",
+            ("SCRIPTED",),
+            (bash(f"{dry} --title '{TITLE}'#;{printed}"), write(place, HOME, made)),
+        ),
+        MadeUp(
+            "the command with a # inside the title word",
+            ("CREATED",),
+            (bash(f"{command} --kind notes --stem {STEM} --title Diagnose#probe"),),
+        ),
+        # example 7: the title is changed only where it was wrong, which a person reads
+        MadeUp(
+            "a wrong title at birth, then the title set to the task's",
+            ("TITLE-CHANGED",),
+            (
+                bash(f"{command} --kind notes --stem {STEM} --title 'Diagnose prob'"),
+                write(place, HOME, filled),
+            ),
+        ),
+        # a comment hides lines only where `<!--` opens a line
+        MadeUp(
+            "a code span that holds <!--, then a heading added",
+            ("ADDED",),
+            (
+                bash(make),
+                write(place, HOME, filled + "\nWrite `<!--` to hide a line.\n\n## Notes\n\nMore.\n"),
+            ),
+        ),
+        MadeUp(
+            "a <!-- inside a paragraph, then a heading added, then -->",
+            ("ADDED",),
+            (bash(make), write(place, HOME, filled + "\nA note <!--\n\n## Notes\n\n-->\n")),
+        ),
+        # no underline follows a list item
+        MadeUp(
+            "a list, then a thematic break",
+            ("CREATED",),
+            (bash(make), write(place, HOME, filled + "\n- one\n- two\n---\n")),
         ),
     )
