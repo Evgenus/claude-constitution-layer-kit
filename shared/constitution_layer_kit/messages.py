@@ -1212,10 +1212,13 @@ def o13_not_shown(key: str, title: str, reason: str) -> str:
     return f"{key}  {title}\n  cannot be shown here: {visible(reason)}"
 
 
-def o13_closing(shown_here: int, scenarios: int, price: float) -> str:
+def o13_closing(shown_here: int, scenarios: int, price: float, model: str = "") -> str:
+    """`model`: the one the prices were measured on, as the module names it, or "" where it names none."""
+    measured = f", as measured on {echoed(model)}" if model else ""
     return (
         f"{shown_here} of {scenarios} scenarios can be shown here."
-        f" One run of each costs about ${price:.2f} at list price."
+        f" One run of each costs about ${price:.2f} at list price{measured}. A run uses the model that the"
+        " project's settings name, else the default of the account it signs in with."
     )
 
 
@@ -1269,8 +1272,10 @@ def o14_asked(names: Sequence[tuple[str, int]]) -> str:
 # a line of the list "Seen beside it"
 
 
-def o14_refused(tool: str, given: str) -> str:
-    return f"a call was refused: {echoed(tool)}: {echoed(given)}"
+def o14_refused(tool: str, given: str, answer: str = "") -> str:
+    """`answer`: what the session was told of the refusal, or "" where its steps hold none."""
+    told = f", and the session was told: {_cut(escaped(answer))}" if answer else ""
+    return f"a call was refused: {echoed(tool)}: {_cut(escaped(given))}{told}"
 
 
 def o14_stopped(seconds: float | None, closing: str) -> str:
@@ -1279,8 +1284,16 @@ def o14_stopped(seconds: float | None, closing: str) -> str:
     return f"the session did not come to its end: {echoed(closing)}"
 
 
-def o14_dirty() -> str:
-    return "the session left changes that no commit holds"
+DIRTY_SHOWN = 5  # how many paths `o14_dirty` names
+
+
+def o14_dirty(paths: Sequence[str] = ()) -> str:
+    """`paths`: as git status gives them; none, in the form of an earlier release."""
+    if not paths:
+        return "the session left changes that no commit holds"
+    named = ", ".join(f"`{escaped(path)}`" for path in paths[:DIRTY_SHOWN])
+    more = f", and {len(paths) - DIRTY_SHOWN} more" if len(paths) > DIRTY_SHOWN else ""
+    return f"the session left changes that no commit holds: {named}{more}"
 
 
 def o14_dirt_unknown() -> str:
@@ -1292,14 +1305,15 @@ def o14_steps(steps: Sequence[str]) -> str:
 
 
 def o14_step(kind: str, tool: str, given: str, output: str, failed: bool) -> str:
-    """One step, each part cut; `o14_steps` puts it on one line. `kind` is `said`, `call` or `hook`."""
+    """One step; `o14_steps` puts it on one line. `kind` is `said`, `call` or `hook`. A message of the session
+    is told whole, since a person judges by it; the other parts are cut."""
     if kind == "said":
-        return f"said: {_cut(output)}"
+        return f"said: {output}"
     mark = "failed" if failed else "done"
     return f"{kind}: {echoed(tool)}, {mark}: {_cut(given or output)}"
 
 
-STEP_MAX = 600  # a message of the session is the evidence a person reads: longer than `SHOWN_MAX`
+STEP_MAX = 600  # a call or a hook that a person reads: longer than `SHOWN_MAX`
 
 
 def _cut(value: str) -> str:
