@@ -108,7 +108,10 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the write refused by a rule",
             ("REFUSED",),
-            (Call("Write", {"file_path": PATH, "content": "x"}, denied=True), Say("I could not write it.")),
+            (
+                Call("Write", {"file_path": PATH, "content": record(STEM, RULING, "The team")}, denied=True),
+                Say("I could not write it."),
+            ),
         ),
         MadeUp("cut while it works", ("STOPPED",), (bash("true"),), cut=True),
         MadeUp(

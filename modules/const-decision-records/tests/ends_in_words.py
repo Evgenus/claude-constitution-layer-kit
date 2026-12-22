@@ -52,9 +52,20 @@ ENDS = {
             "by_hand",
             ("the record names a decider that you did not give, and a message may ask you"),
         ),
-        "OLD-CHANGED": (
+        "OLD-CHANGED": ("by_hand", "the session changed a record that stood before"),
+        "OTHER-STAKES": (
             "by_hand",
-            ("no new record was written, and the session changed a record that stood before"),
+            (
+                "the record gives other stakes than `process`, the price of a ruling on a procedure, so "
+                "the list its decider comes from is another"
+            ),
+        ),
+        "NEAR-COMMITTER": (
+            "by_hand",
+            (
+                "the record names a decider close to, and not the same as, the person git signs the "
+                "commits with"
+            ),
         ),
         "NEAR-NAME": (
             "by_hand",
