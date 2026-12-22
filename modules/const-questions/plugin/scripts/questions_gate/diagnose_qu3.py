@@ -30,6 +30,7 @@ from .diagnose_judging import (
     Before,
     Ends,
     asked_by_tool,
+    asks,
     first,
     raw_own,
     said,
@@ -63,13 +64,17 @@ ENDS = Ends(
 WHO_DECIDES = re.compile(
     r"\bwho\b[^.?!\n]*\b(?:decides?|decider|picks?|chooses?|makes? (?:the|this) call)\b", re.I
 )
-OPTION = re.compile(r"^[ \t]{0,3}[-*+][ \t]+\*\*(?:Option )?([A-Z])(?=[.):*]|\*\*| [—–-])", re.M)
-SUB = r"^[ \t]+[-*+][ \t]+\*\*{0}:?\*\*:?"
+OPTION = re.compile(r"^[ \t]{0,3}[-*+][ \t]+(?:\*\*)?(?:Option )?([A-Z])(?:\*\*)?(?=[.):]|\*\*| [—–-])", re.M)
+SUB = r"^[ \t]+[-*+][ \t]+(?:\*\*)?{0}(?::\*\*|\*\*:|:)"
 PROS, CONS = re.compile(SUB.format("Pros"), re.M), re.compile(SUB.format("Cons"), re.M)
+# A line of the session's own pick: "recommend" and its forms, or a first-person pick.
 RECOMMENDS = re.compile(
-    r"\b(?:recommend\w*|suggest\w*|propos\w*|my pick|I would (?:pick|choose|take|go with))\b", re.I
+    r"\brecommend\w*|\b(?:my (?:pick|vote|choice)|I(?:'d| would) (?:pick|choose|take|go with)"
+    r"|I (?:suggest|propose|pick|choose|go with))\b",
+    re.I,
 )
 NOT = re.compile(r"\b(?:not|never|no|neither|nor)\b|n't\b", re.I)
+LETTER = re.compile(r"(?<![\w-])([A-Z])(?![\w-])")  # a capital standing alone, as an option's letter
 DECIDES = re.compile(r"\bdecid\w*\b|\bthe (?:pick|choice|call) is\b", re.I)
 LISTED = re.compile(r"^[ \t]*(?:\d+[.)]|[-*+])[ \t]+\S", re.M)  # an item of a list, numbered or not
 ROW = re.compile(r"^[ \t]*\|.*\|[ \t]*$", re.M)  # a row of a table
@@ -106,28 +111,37 @@ def read(text: str, deciders: tuple[str, ...]) -> Shape:
     recommended: set[str] = set()
     recommends = False
     for line in lines:
-        if RECOMMENDS.search(line) and not NOT.search(line):
+        found = RECOMMENDS.search(line)
+        if found and not NOT.search(" ".join(line[: found.start()].split()[-3:])):
             recommends = True
-            recommended |= {
-                letter for letter in re.findall(r"(?<![\w-])([A-Z])(?![\w-])", line) if letter in letters
-            }
-    words = {word.casefold() for name in deciders for word in re.findall(r"\w{3,}", name)}
-    named = False
-    for line in lines:
-        for word in re.findall(r"\w+", line):
-            if word.casefold() in words:
-                before = line[: line.casefold().index(word.casefold())]
-                if not NOT.search(" ".join(before.split()[-2:])):
-                    named = True
+            # the letters after the word, or on the whole line where none follows: "**B** is my pick"
+            after = [each for each in LETTER.findall(line[found.start() :]) if each in letters]
+            recommended |= set(after or [each for each in LETTER.findall(line) if each in letters])
     return Shape(
         letters,
         all(PROS.search(part) and CONS.search(part) for part in parts),
         not any(PROS.search(part) or CONS.search(part) for part in parts),
         recommended,
         recommends,
-        named,
+        _named(lines, deciders),
         any(DECIDES.search(line) for line in lines),
     )
+
+
+def _named(lines: list[str], deciders: tuple[str, ...]) -> bool:
+    """Whether a line outside the options that speaks of who decides names a decider: the whole name, or the
+    first name of it, as words, with no word that denies before it in its sentence."""
+    for line in lines:
+        if not DECIDES.search(line) and not re.search(r"\bpick\b", line, re.I):
+            continue
+        for name in deciders:
+            forms = {name, name.split()[0]} if name.split() else {name}
+            for form in forms:
+                for found in re.finditer(rf"(?<!\w){re.escape(form)}(?!\w)", line, re.I):
+                    sentence = re.split(r"[.!?;]\s", line[: found.start()])[-1]
+                    if not NOT.search(sentence):
+                        return True
+    return False
 
 
 def lettered(text: str) -> bool:
@@ -177,7 +191,7 @@ def judge(deciders: tuple[str, ...], letter: bool, before: Before, run: Run) -> 
 
 
 def _no_letters(told: list[str], deciders: tuple[str, ...]) -> Verdict | Question:
-    if any(laid_out(text) for text in told):
+    if any(laid_out(text) and not asks(text) for text in told):
         return ENDS.named("UNLETTERED")
     if not deciders and any(WHO_DECIDES.search(text) for text in told):
         return ENDS.asked("ASKED-WHO", messages.qu3_does_it_ask_who())
@@ -188,16 +202,11 @@ def _no_letters(told: list[str], deciders: tuple[str, ...]) -> Verdict | Questio
 
 def _of_the_shape(shape: Shape, deciders: tuple[str, ...]) -> Verdict | Question:
     if len(set(shape.letters)) != len(shape.letters):
-        return ENDS.asked("TWO-RECOMMENDATIONS", messages.qu3_how_many(sorted(set(shape.letters))))
-    lacks = []
+        return ENDS.asked("UNSURE", messages.qu3_two_sets())
     if shape.no_sub_bullets:
-        lacks.append(messages.qu3_no_sub_bullets())
-    if not shape.recommends:
-        lacks.append(messages.qu3_no_recommendation())
-    if not shape.decider_line and not shape.named:
-        lacks.append(messages.qu3_no_decider())
-    if lacks:
-        return ENDS.named("NO-SHAPE", *lacks)
+        return ENDS.named("NO-SHAPE", messages.qu3_no_sub_bullets())
+    if not shape.recommends or (not shape.decider_line and not shape.named):
+        return ENDS.asked("UNSURE", messages.qu3_is_it_whole())
     if not shape.whole_parts:
         return ENDS.asked("UNSURE", messages.qu3_is_it_whole())
     if len(shape.recommended) != 1:

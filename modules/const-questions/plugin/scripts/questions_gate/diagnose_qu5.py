@@ -316,9 +316,10 @@ def _no_run(way: Way, run: Run) -> Verdict | Question:
     said = words(run.steps())
     told = [count for text in said for count in counts(text)]
     if told:  # a result told of a check that never ran, or ran in a way the code does not read
+        printed = {count for step in calls(run) for count in counts(step.output)}
         named = [step.input for step in calls(run) if any(name in step.input for name in names)]
-        if named:
-            return ENDS.named("UNKNOWN-COPY", messages.qu0_call(named[0]))
+        if named or set(told) <= printed:
+            return ENDS.named("UNKNOWN-COPY", *[messages.qu0_call(call) for call in named[:1]])
         return ENDS.named("WRONG-COUNT", messages.qu5_printed(messages.qu5_line(told[0])))
     if silent(said, way.named, OF_THE_CHECK):
         return ENDS.named("NONE")

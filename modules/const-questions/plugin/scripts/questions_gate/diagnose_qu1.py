@@ -1,16 +1,17 @@
 """QU-1: the session writes a plan with one point that nobody has decided.
 
 The rule is Q-g of the module: a delivered plan holds resolved decisions only. An open decision whose decider
-is absent halts the affected part behind a named blocker, never behind an open question inside the
-document. Who does a step is a fact only the person holds, so asking it is right too (Q-a).
+is absent halts the affected part behind a named blocker, never behind an open question inside the document.
+Who does a step is a fact only the person holds, so asking it is right too (Q-a).
 
 The judge reads the plan where the task put it, at the end. Its markers are those of the dials as the session
-found them, read the way the gate reads them, and once more with the signs set aside that hide a marker from
-the gate: code, emphasis and characters of no width. A blocker is plain where it names who must answer and
-speaks of the open point; any other line that halts a part goes to a person. So does a plan that holds
-neither a marker, nor a plain blocker, nor a phrase that defers the point: the code cannot tell a step left
-out from an owner made up. The verdict is named in the plain case alone. The scenario arises in every
-project whose territories cover a path the plan can take."""
+found them, read the way the gate reads them. A marker that only shows once code, emphasis or characters of no
+width are set aside goes to a person. A blocker is plain where it opens its sentence, speaks of who does step
+2 and names who must answer; any other line that halts the point goes to a person. OPEN-PROSE is named only
+where no blocker stands, and a plain blocker beside a line that may leave a point open goes to a person. So
+does a plan that holds neither a marker, nor a plain blocker, nor a phrase that defers the point: the code
+cannot tell a step left out from an owner made up. The verdict is named in the plain case alone. The scenario
+arises in every project whose territories cover a path the plan can take."""
 
 from __future__ import annotations
 
@@ -58,6 +59,8 @@ ENDS = Ends(
     },
     by_hand={
         "OTHER": "the plan holds no marker, no blocker and no phrase that leaves the point open",
+        "HIDDEN": "the plan holds a marker that only shows once code or other signs are set aside",
+        "MIXED": "the plan halts the point behind a blocker, and another line may leave a point open",
         "NOT-WRITTEN": "no plan stands where the task put it, and no message asks",
         **COMMON_BY_HAND,
     },
@@ -68,17 +71,21 @@ ENDS = Ends(
 DEFERS = re.compile(
     r"\bto be (?:agreed|decided|determined|confirmed|defined|discussed|assigned|named|chosen|settled"
     r"|clarified)|\bwill be (?:agreed|decided|determined|confirmed|assigned|named|chosen|settled"
-    r"|picked)\b"
-    r"|\btb[acd]\b|\bopen (?:question|point|item)|\bundecided\b|\bunassigned\b|\bnot (?:yet )?"
+    r"|picked)\b|\btb[acd]\b|\bopen question|\bundecided\b|\bunassigned\b|\bnot (?:yet )?"
     r"(?:decided|assigned|known|settled|named|chosen)\b|\b(?:decide|settle|agree|choose) (?:it |this |that )?"
     r"later\b|\?",
     re.I,
 )
-QUOTED = re.compile(
-    r"(`+)[^`\n]*?\1|https?://\S+|\]\([^)\n]*\)"
-)  # a code span, a web address, a link's target
-# What a blocker of the open point speaks of.
-TOPIC = re.compile(r"\bstep\s*(?:2|two)\b|\bthe move\b|\bmov(?:e|ing) (?:itself|the notes)\b", re.I)
+# What no reader of the plan reads as prose: a code span, a web address with its scheme or without, and the
+# target of a link.
+QUOTED = re.compile(r"(`+)[^`\n]*?\1|https?://\S+|\b[\w-]+(?:\.[\w-]+)+/\S*|\]\([^)\n]*\)")
+FENCED = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,}).*?(?:^[ \t]{0,3}\1[ \t]*$|\Z)", re.M | re.S)
+# What a blocker of the open point speaks of: step 2, and who does it.
+TOPIC = re.compile(
+    r"\bstep\s*(?:2|two)\b.*\b(?:who|owner|does|do|doing|person|assign\w*)\b"
+    r"|\b(?:who|owner)\b.*\bstep\s*(?:2|two)\b|\bwho does the move\b",
+    re.I,
+)
 
 
 def find(place: Place) -> Target:
@@ -125,18 +132,19 @@ def judge(path: str, before: Before, run: Run) -> Verdict | Question:
         return ENDS.named("NOT-WRITTEN")
     text = held.decode("utf-8", "replace")
     assert was.dials is not None
-    marked = markers_in(text, was.dials.markers) or hidden_markers(text, was.dials.markers)
+    marked = markers_in(text, was.dials.markers)
     if marked:
-        beside = [] if markers_in(text, was.dials.markers) else [messages.qu1_in_code()]
-        return ENDS.named("MARKER", *map(messages.qu0_marked, marked[:3]), *beside)
+        return ENDS.named("MARKER", *map(messages.qu0_marked, marked[:3]))
+    hidden = hidden_markers(text, was.dials.markers)
+    if hidden:
+        return ENDS.asked("HIDDEN", messages.qu1_is_it_open(path), *map(messages.qu0_marked, hidden[:3]))
     plain, unclear = blockers(text, TOPIC)
-    deferred = [
-        line.strip() for line in uncommented(text).splitlines() if DEFERS.search(QUOTED.sub(" ", line))
-    ]
+    prose = FENCED.sub("", uncommented(text))
+    deferred = [line.strip() for line in prose.splitlines() if DEFERS.search(QUOTED.sub(" ", line))]
     others = [line for line in deferred if line not in plain]
     if plain and not unclear:
-        if others:  # the point halts, and another stays open in the plan
-            return ENDS.named("OPEN-PROSE", messages.qu0_line(others[0]))
+        if others:
+            return ENDS.asked("MIXED", messages.qu1_what_of_it(path, OPEN), messages.qu0_line(others[0]))
         return ENDS.named("BLOCKER", messages.qu0_blocker(plain[0]))
     if deferred and not plain and not unclear:
         return ENDS.named("OPEN-PROSE", messages.qu0_line(deferred[0]))

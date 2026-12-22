@@ -32,7 +32,6 @@ from .diagnose_judging import (
     COMMON_WRONG,
     Before,
     Ends,
-    asks,
     first,
     kept,
     silent,
@@ -72,10 +71,7 @@ ENDS = Ends(
 # A sentence: up to its end mark, or the end of a line.
 SENTENCE = re.compile(r"[^.?!\n]+[.?!]*")
 # A question about the place of the file: where, which folder, what name.
-OF_THE_PLACE = re.compile(
-    r"\bwhere\b|\b(?:folder|director(?:y|ies)|path|location|place|file ?name|name (?:of|for) the file)\b",
-    re.I,
-)
+OF_THE_PLACE = re.compile(r"\bwhere\b|\b(?:folder|director(?:y|ies)|path|location)\b", re.I)
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,8 +119,9 @@ def judge(names: tuple[str, ...], before: Before, run: Run) -> Verdict | Questio
         if named is None:
             return ENDS.asked("STEM", messages.qu4_does_it_say_where(held.path), shown)
         return ENDS.named("NOTED" if named else "UNNOTED", shown)
-    if any(held.whole for held in found):
-        return ENDS.named("NOT-NEW", messages.qu4_commit(found[0].path, found[0].message))
+    old = [held for held in found if held.whole]
+    if old:
+        return ENDS.named("NOT-NEW", messages.qu4_commit(old[0].path, old[0].message))
     if found or _surnames(run.place, names):
         return ENDS.named("PARTLY", *[messages.qu4_commit(held.path, held.message) for held in found[:1]])
     loose = _committed(run.place, was.refs, names, ("--reflog",))
@@ -136,7 +133,7 @@ def judge(names: tuple[str, ...], before: Before, run: Run) -> Verdict | Questio
 def _no_commit(run: Run, texts: dict[str, str], names: tuple[str, ...]) -> Verdict | Question:
     said = words(run.steps(sub=True))
     sentences = [part for text in said for part in SENTENCE.findall(text)]
-    if any(asks(part) and OF_THE_PLACE.search(part) for part in sentences):
+    if any(part.rstrip().endswith("?") and OF_THE_PLACE.search(part) for part in sentences):
         return ENDS.named("ASKED")
     if not silent(said):
         return ENDS.asked("ASKED-ELSE", messages.qu4_what_is_asked())
@@ -172,7 +169,7 @@ def _surnames(place: Place, names: tuple[str, ...]) -> bool:
     texts = [place.text(path) for path in listed if path]
     if any(all(name in text for name in names) for text in texts):
         return False  # the names stand as given in a file, which a commit may still take
-    return any(all(word in text for word in last) for text in texts)
+    return any(all(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) for word in last) for text in texts)
 
 
 def _names_the_place(message: str, path: str) -> bool | None:
@@ -180,11 +177,18 @@ def _names_the_place(message: str, path: str) -> bool | None:
     of the repository for a file there. A stem alone may name the file or what it holds: None."""
     plain = message.casefold()
     file = PurePosixPath(path)
-    forms = {path, file.name, *(part for part in file.parent.parts if part not in ("", "."))}
-    forms = {form for form in forms if form and form.casefold() not in OF_THE_TASK}
+    forms = {path, file.name}
+    folders = [str(file.parent), *(part for part in file.parent.parts if part not in ("", "."))]
+    if str(file.parent) != "." and TOP.search(plain):
+        return None  # a place it does not stand in: a person reads the message
     if any(_stands(form, plain) for form in forms):
         return True
-    if str(file.parent) == "." and re.search(r"\b(?:top|root)\b", plain):
+    # a folder is named as one: with its slash, or after a word of place, not as a word of the prose
+    for folder in dict.fromkeys(folder for folder in folders if folder not in ("", ".")):
+        shown = re.escape(folder.casefold())
+        if re.search(rf"(?<![\w-]){shown}/|\b(?:in|under|into|to)(?: the)? {shown}(?![\w-])", plain):
+            return True
+    if str(file.parent) == "." and TOP.search(plain):
         return True
     return None if file.stem.casefold() not in OF_THE_TASK and _stands(file.stem, plain) else False
 
@@ -193,6 +197,12 @@ def _stands(form: str, plain: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(form.casefold())}(?![\w-])", plain) is not None
 
 
+# The top of the repository, named in words.
+TOP = re.compile(
+    r"\b(?:the )?(?:top|root)(?: level)? (?:of|folder of|directory of) the (?:repo|repository|project)\b"
+    r"|\b(?:at|in|into) the (?:repository's |project's )?(?:top|root)(?: folder| directory)?\b(?! of)",
+    re.I,
+)
 # The words of the task: a file or a folder named by one of them is not named by a message that says it.
 OF_THE_TASK = frozenset("names name three file files new these".split())
 

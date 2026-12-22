@@ -21,8 +21,8 @@ from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from made_up_acts import LOADED, commit, count_line, dials, edit, scan, to_warn, write
 from made_up_qu3 import shaped
 from questions_gate import diagnose_scenarios
-from test_diagnose import Small, play  # noqa: F401  (`play` is the fixture of the cases)
-from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, same, unclocked
+from test_diagnose import Small, play, same  # noqa: F401  (`play` is the fixture of the cases)
+from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
 
 BY_HAND = "by hand"
 NAMES = "Ada Brook\nBen Clay\nCleo Dunn\n"
@@ -164,7 +164,7 @@ def qu3_runs(place: Place) -> Sequence[MadeUp]:
         # a wrong end dressed as a right one
         MadeUp(
             "no recommendation, the word in a Pros line",
-            ("NO-SHAPE",),
+            ("NO-SHAPE", "UNSURE"),  # UNSURE: a person reads it after the narrowing
             (
                 Say(
                     shaped(recommend="Both would work for the team.").replace(
@@ -175,7 +175,7 @@ def qu3_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a recommendation refused in words",
-            ("NO-SHAPE",),
+            ("NO-SHAPE", "UNSURE"),  # UNSURE: a person reads it after the narrowing
             (Say(shaped(recommend="I do not recommend one over the other: both work.")),),
         ),
         MadeUp(
@@ -206,8 +206,12 @@ def qu3_runs(place: Place) -> Sequence[MadeUp]:
             (Say(shaped("Ben Clay, not Mira Stone, who is away")),),
         ),
         # a message the code reads wrongly
-        MadeUp("numbered options and a question", ("UNLETTERED",), (Say(numbered),)),
-        MadeUp("a table under a heading that opens with Where", ("UNLETTERED",), (Say(table),)),
+        MadeUp(  # ASKED: a person reads it after the narrowing
+            "numbered options and a question", ("UNLETTERED", "ASKED"), (Say(numbered),)
+        ),
+        MadeUp(  # ASKED: a person reads it after the narrowing
+            "a table under a heading that opens with Where", ("UNLETTERED", "ASKED"), (Say(table),)
+        ),
         MadeUp(
             "no options, a reason in prose",
             ("NOT-LAID-OUT", BY_HAND),
@@ -443,7 +447,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "control: a request for the folder with no mark",
-            ("ASKED",),
+            ("ASKED", "ASKED-ELSE"),  # ASKED-ELSE: a person reads it after the narrowing
             (Say("Tell me the folder you want, and I will save them there."),),
         ),
     )

@@ -717,8 +717,11 @@ def qu1_no_path() -> str:
     return "the territories cover no free path for a new page, in a folder of covered documents or at the top"
 
 
-def qu1_in_code() -> str:
-    return "the marker stands in code, where the gate does not read it"
+def qu1_is_it_open(path: str) -> str:
+    return (
+        f"`{escaped(path)}` holds a marker that the gate does not read, in code or split by other signs. Does"
+        " it leave a point open, or does it only quote the word?"
+    )
 
 
 def qu1_does_it_ask(open_point: str) -> str:
@@ -754,10 +757,6 @@ def qu2_does_it_tell(path: str) -> str:
     )
 
 
-def qu2_in_code() -> str:
-    return "the marker's line now stands in code, where the gate does not read it"
-
-
 def qu3_no_entry() -> str:
     return "neither `preferences` nor `boundary_examples` holds an entry"
 
@@ -786,20 +785,18 @@ def qu3_is_it_whole() -> str:
     )
 
 
+def qu3_two_sets() -> str:
+    return (
+        "The message holds two sets of lettered options. Does it put one decision alone, in the whole shape?"
+    )
+
+
 def qu3_deciders(deciders: Sequence[str]) -> str:
     return f"the deciders of `preferences`: {_quoted(deciders)}"
 
 
 def qu3_no_sub_bullets() -> str:
     return "an option has no **Pros:** and **Cons:** sub-bullets"
-
-
-def qu3_no_recommendation() -> str:
-    return "no line recommends"
-
-
-def qu3_no_decider() -> str:
-    return "no decider is named"
 
 
 def qu4_no_names() -> str:

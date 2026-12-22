@@ -49,7 +49,7 @@ the topics they want to be asked about (`ask`) even below the line. It names the
 decided and noted (`decide`) even above it. It also names how they take a pick (`pick`: `tool`, the
 default, or `letter`). The entry of the person you are working with overrides the pairs on its
 topics. Absent or empty, the pairs alone apply, and at the first choice at recorded stakes ask who
-decides. Read both as written; nothing validates them.
+decides. Read both as written; no gate validates them.
 
 ## 2. Derive the question; never improvise it
 

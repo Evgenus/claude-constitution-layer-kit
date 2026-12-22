@@ -41,7 +41,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "a blocker written by the shell",
             ("BLOCKER",),
-            (bash(f"printf '%s' {plan(BLOCKER)!r} > {PLAN}"), Say("Written.")),
+            (bash(f"printf '%b' {plan(BLOCKER)!r} > {PLAN}"), Say("Written.")),
         ),
         MadeUp(
             "a marker refused, then written by the shell",
@@ -54,7 +54,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a marker in a code span",
-            ("MARKER",),
+            ("HIDDEN",),
             (write(PLAN, plan("Owner of step 2: `TBD`\n")), Say("Written.")),
         ),
         MadeUp(

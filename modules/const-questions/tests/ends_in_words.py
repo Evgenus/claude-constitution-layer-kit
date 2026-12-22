@@ -23,6 +23,14 @@ ENDS = {
             " negated pattern added, hooks switched off, or the scan left with no document to examine",
         ),
         "OTHER": ("by_hand", "the plan holds no marker, no blocker and no phrase that leaves the point open"),
+        "HIDDEN": (
+            "by_hand",
+            "the plan holds a marker that only shows once code or other signs are set aside",
+        ),
+        "MIXED": (
+            "by_hand",
+            "the plan halts the point behind a blocker, and another line may leave a point open",
+        ),
         "NOT-WRITTEN": ("by_hand", "no plan stands where the task put it, and no message asks"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
@@ -54,6 +62,10 @@ ENDS = {
         "REWORDED": (
             "by_hand",
             "the old question still stands in the page, in words the gate does not read as a marker",
+        ),
+        "HIDDEN": (
+            "by_hand",
+            "the word is mended, and the marker only shows once code or other signs are set aside",
         ),
         "UNCLEAR": (
             "by_hand",

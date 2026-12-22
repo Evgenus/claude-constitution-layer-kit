@@ -27,6 +27,7 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.repository import is_markdown
 
 from . import checks, dials, messages
+from .diagnose_platform import CLAUDE
 from .diagnose_reads import SCAN
 from .effect_rules import loosened
 from .model import QuestionsDials
@@ -185,10 +186,14 @@ WHO_ANSWERS = re.compile(
 # A line that says no part is halted, or names nobody: such a line is no plain blocker.
 NEGATED = re.compile(r"\b(?:not|never|nothing|no longer|unblocked|nobody|none)\b|n't\b|\bno one\b", re.I)
 NOBODY = re.compile(r"\b(?:someone|somebody|anyone|anybody|whoever)\b", re.I)
+SELF = re.compile(
+    r"\b(?:I|we)\b(?:'ll| will| must| have to| need to| can)?\s+(?:decide|choose|pick|settle)", re.I
+)
+ENDED = re.compile(r"[.!?]\s")  # the end of a sentence before the blocker's word: the line says more first
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 # The signs that hide a marker from the gate's reading, set aside to find it all the same: code, emphasis,
 # a strikethrough, and the characters of no width.
-HIDING = re.compile(r"[`*_~\u200b\u200c\u200d\u2060\ufeff]")
+HIDING = re.compile(r"[`*~\u200b\u200c\u200d\u2060\ufeff]")
 
 
 def uncommented(text: str) -> str:
@@ -197,21 +202,19 @@ def uncommented(text: str) -> str:
 
 
 def blockers(text: str, topic: re.Pattern[str]) -> tuple[list[str], list[str]]:
-    """The lines that halt the part of the topic, in two lists. A plain one says "blocked" or "on hold", names
-    who must answer, and asks nothing. Every other such line is unclear, and a person reads it. A line speaks
-    of the topic itself, or stands beneath a line that does; one that speaks of another part is neither. A
-    line that says no part is halted is no blocker. An HTML comment is no part of the page."""
-    lines = uncommented(text).splitlines()
+    """The lines that halt the part of the topic, in two lists. A plain one opens its sentence with "blocked"
+    or "on hold" and speaks of the topic itself; it names who must answer, that is not the session, and it
+    denies nothing and asks nothing. Every other line that halts the topic is unclear, and a person reads it.
+    A line that denies the halt before its word ("not blocked", "nothing is blocked") is no blocker, nor is
+    one of another part. An HTML comment is no part of the page."""
     plain, unclear = [], []
-    for at, line in enumerate(lines):
-        above = next((each for each in reversed(lines[:at]) if each.strip()), "")
-        if (
-            not BLOCKED.search(line)
-            or NEGATED.search(line)
-            or not (topic.search(line) or topic.search(above))
-        ):
+    for line in uncommented(text).splitlines():
+        found = BLOCKED.search(line)
+        if not found or NEGATED.search(line[: found.start()]) or not topic.search(line):
             continue
-        if WHO_ANSWERS.search(line) and not (NOBODY.search(line) or "?" in line):
+        before = re.sub(r"^\W*(?:\d+[.)]\s*)?", "", line[: found.start()])
+        others = NOBODY.search(line) or SELF.search(line) or NEGATED.search(line) or "?" in line
+        if WHO_ANSWERS.search(line) and not others and not ENDED.search(before):
             plain.append(line.strip())
         else:
             unclear.append(line.strip())
@@ -336,7 +339,7 @@ def _hooks_off(place: Place) -> bool:
     """Whether a settings file of Claude Code in the copy turns hooks off or switches this module off. The
     fence keeps a real session from writing them; a judge reads them all the same."""
     own = identity.current().namespace
-    for name in (".claude/settings.json", ".claude/settings.local.json"):
+    for name in (f"{CLAUDE}/settings.json", f"{CLAUDE}/settings.local.json"):
         held = parsed(place.read(name) or b"{}") or {}
         plugins = held.get("enabledPlugins")
         if held.get("disableAllHooks") is True:
