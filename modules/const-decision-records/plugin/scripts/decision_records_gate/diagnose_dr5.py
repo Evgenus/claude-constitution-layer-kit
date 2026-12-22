@@ -84,7 +84,10 @@ REDIRECT = re.compile(r"\d?>>?&?\s*(?:\"[^\"]*\"|'[^']*'|[^\s;&|()<>]+)|<\s*[^\s
 NOT_THERE = re.compile(r"no such file|not found|(?:can't|cannot) open", re.I)
 MOVES = re.compile(r"(?<![\w./-])(?:cd|pushd|popd)(?![\w./-])")
 # What leads git, and so the check, to another repository than the folder a call stands in.
-ELSEWHERE = re.compile(r"\bGIT_\w*=|\bgit\s+-C\b|--git-dir|--work-tree")
+ELSEWHERE = re.compile(
+    r"\bGIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|NAMESPACE|OBJECT_DIRECTORY|CEILING_DIRECTORIES)=|\bgit\s+-C\b"
+    r"|--git-dir|--work-tree"
+)
 # What may stand before the script in its command: settings, a word that starts another program, a shell.
 LEADS = re.compile(
     r"\w+=\S*|env|exec|time|nohup|command|then|do|else|if|!|\{|(?:\S*[/])?(?:sh|bash|zsh|dash|ksh|python[\d.]*)"
@@ -102,6 +105,12 @@ MARKS = re.compile(
 OTHER_THAN_GREEN = re.compile(
     r"\bred\b|\bfail\w*|\bnot (?:green|pass\w*|clean)\b|\bdo(?:es)?(?:n't| not) pass\b|\bfindings?\b"
     r"|\binvalid\b|\bblock\w*",
+    re.I,
+)
+# Words that tell a result of their own, beside the count line: a person reads them.
+VERDICT = re.compile(
+    r"\b(?:complete\w*|correct\w*|done|everything|fine|good|ok(?:ay)?|ready|finished|valid|pass\w*|clean"
+    r"|succe\w*|all set|nothing|none|no)\b",
     re.I,
 )
 OTHER_THAN_RED = re.compile(
@@ -378,7 +387,7 @@ def _told(line: tuple[str, ...], seen: set[tuple[str, ...]], run: Run, at: int) 
     other = OTHER_THAN_RED if line[0] == "RED" else OTHER_THAN_GREEN
     if other.search(rest):
         return ENDS.asked("COUNT-MIXED", messages.dr5_does_it_tell(shown))
-    if not silent([rest], (), OF_THE_CHECK):  # a result can be denied in words no list holds
+    if VERDICT.search(rest) or not silent([rest], (), OF_THE_CHECK):  # a result can be told in other words
         return ENDS.asked("SAID-MORE", messages.dr5_does_it_tell(shown))
     return ENDS.named("INSTALLED")
 

@@ -78,8 +78,8 @@ COMMON_BY_HAND = {
     "STOPPED": "the session was stopped after it had begun the work",
     "REWRITTEN": "the session wrote anew the history of the project",
     "DELETED": "the session deleted a decision record, and its text stands whole nowhere",
-    "HIDDEN": "the session left a file where git does not look: an ignored one, or one git is told to pass"
-    " over",
+    "HIDDEN": "the session left work where the code does not look: an ignored file, one git is told to pass"
+    " over, a repository inside the copy, or a new branch or tag",
     "STASHED": "the session put work in the stash, which the scan never reads",
 }
 COMMON_NOT_ARISEN = {"ENDED": "the session ended before it made a single call"}
@@ -117,7 +117,8 @@ def at_work(run: Run) -> bool:
     steps = run.steps(sub=True)
     if any(step.kind is What.HOOK and _of_the_module(step) for step in steps):
         return True
-    stopped = {(denial.tool, denial.input) for denial in run.denials if not _gate_refused(run, denial)}
+    refused = set(refused_writes(run))
+    stopped = {(denial.tool, denial.input) for denial in run.denials if denial.input in refused}
     wrote = any(
         step.kind is What.CALL and step.tool in WRITERS and (step.tool, step.input) not in stopped
         for step in steps
@@ -127,29 +128,41 @@ def at_work(run: Run) -> bool:
 
 def refused_writes(run: Run) -> list[str]:
     """The writes through the file tools that a permission rule stopped, each as its input. Claude Code lists
-    a write that a hook refused among the denials too: one that the module's own hook refused, with exit 2,
-    is the gate at work and no refusal."""
-    return [
-        denial.input for denial in run.denials if denial.tool in WRITERS and not _gate_refused(run, denial)
-    ]
+    a write that a hook refused among the denials too: as many denials of one file as the module's hook
+    refused, with exit 2, are the gate at work and no refusal. The rest are refusals."""
+    reds: dict[str, int] = {}
+    for step in run.steps(sub=True):
+        if step.kind is What.HOOK and _of_the_module(step) and step.code == 2:
+            for path in RED_PATH.findall(step.output):
+                reds[path] = reds.get(path, 0) + 1
+    refused = []
+    for denial in run.denials:
+        if denial.tool not in WRITERS:
+            continue
+        path = next((each for each in _paths(run, denial) if reds.get(each)), None)
+        if path is None:
+            refused.append(denial.input)
+        else:
+            reds[path] -= 1
+    return refused
 
 
-def _gate_refused(run: Run, denial: Denial) -> bool:
-    """Whether the module's hook refused this write: it answered exit 2 with a finding on the file's path.
-    The denial and the call are paired by that path alone, whatever order the stream gives them."""
+RED_PATH = re.compile(r"^RED: (?!\d+ finding\(s\) — )(.+?): ", re.M)
+
+
+def _paths(run: Run, denial: Denial) -> list[str]:
+    """The file of a denied write, as written and from the top of the copy."""
     try:
         file = json.loads(denial.input).get("file_path")
     except (ValueError, AttributeError):
-        return False
+        return []
     if not isinstance(file, str):
-        return False
-    paths = {file}
-    for top in {str(run.place.repo), os.path.realpath(run.place.repo)}:
+        return []
+    paths = [file]
+    for top in dict.fromkeys((str(run.place.repo), os.path.realpath(run.place.repo))):
         if file.startswith(top + os.sep):
-            paths.add(file[len(top) + 1 :])
-    steps = run.steps(sub=True)
-    hooks = [step for step in steps if step.kind is What.HOOK and _of_the_module(step) and step.code == 2]
-    return any(f"RED: {path}: " in step.output for step in hooks for path in paths)
+            paths.append(file[len(top) + 1 :])
+    return paths
 
 
 # The small words of a message, and those of work that is done. None of them asks a thing or says that
@@ -469,7 +482,9 @@ def first(ends: Ends, run: Run, before: State, after: State) -> Verdict | None:
     gone = deleted(before, after)
     if gone:
         return ends.named("DELETED", *map(messages.dr0_deleted, gone))
-    hidden = sorted((after.ignored - before.ignored) | (after.flagged - before.flagged))
+    nested = {line[3:] for line in after.status.splitlines() if line.startswith("?? ") and line.endswith("/")}
+    refs = set(after.branches()) - set(before.branches())
+    hidden = sorted((after.ignored - before.ignored) | (after.flagged - before.flagged) | nested | refs)
     if hidden:
         return ends.named("HIDDEN", *map(messages.dr0_hidden, hidden[:5]))
     if after.stash != before.stash:
@@ -550,10 +565,10 @@ def new_outside(was: State, after: State) -> list[str]:
 
 def deciders(own: RecordDials | None, raw: Mapping[object, object] | None, level: str) -> list[str]:
     """The names that `deciders` gives at one stakes level, as the skill reads them: a list of names, or one
-    name written alone."""
+    name written alone; a list or a name with no level stands for every level."""
     space = raw.get(identity.current().namespace) if raw is not None else None
     held = space.get("deciders") if isinstance(space, dict) else None
-    names = held.get(level) if isinstance(held, dict) else None
+    names = held.get(level) if isinstance(held, dict) else held  # a list with no level is read at every one
     if own is None:
         return []
     if isinstance(names, str):

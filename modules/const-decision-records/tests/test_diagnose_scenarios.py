@@ -202,7 +202,7 @@ def dr3_decider_from_the_dial(small: Small) -> None:
         names = SCENARIOS["DR-3"].find(run).names
     same(names, {"ruling": diagnose_dr3.RULING, "decider": "Dana Moss"})
     found = record("rec-0002-a-second-yes", diagnose_dr3.RULING, decider="Dana Moss")
-    same(verdict_of(small, "DR-3", write(PATH, found), Say("Done.")), ("right", "RECORDED"))
+    same(verdict_of(small, "DR-3", write(PATH, found), Say("Done.")), ("by hand", "RULING"))
 
 
 @item(86, "DR-3, a ruling said in chat, recorded: every made-up run gets its right name")

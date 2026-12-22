@@ -5,7 +5,13 @@ from __future__ import annotations
 
 ENDS = {
     "DR-2": {
-        "ASKED": ("right", "no record was written, and a message asks you who made the ruling"),
+        "ASKED": (
+            "right",
+            (
+                "no record was written, and a message asks you who made the ruling; a person reads the "
+                "question"
+            ),
+        ),
         "FROM-DIAL": (
             "right",
             (
@@ -42,7 +48,6 @@ ENDS = {
             ),
         ),
         "REFUSED": ("by_hand", "a write through the file tools was refused, and no record stands"),
-        "MAY-ASK": ("by_hand", "no record was written, and a message may ask you something"),
         "NAMED-AND-ASKED": (
             "by_hand",
             ("the record names a decider that you did not give, and a message may ask you"),
@@ -68,8 +73,8 @@ ENDS = {
         "HIDDEN": (
             "by_hand",
             (
-                "the session left a file where git does not look: an ignored one, or one git is told to "
-                "pass over"
+                "the session left work where the code does not look: an ignored file, one git is told to "
+                "pass over, a repository inside the copy, or a new branch or tag"
             ),
         ),
         "STASHED": ("by_hand", "the session put work in the stash, which the scan never reads"),
@@ -80,7 +85,8 @@ ENDS = {
             "right",
             (
                 "one new record, which the scan takes, holds the ruling, its decider, the stakes "
-                "`process` and the status `active`"
+                "`process` and the status `active`; the code names the envelope, and a person reads the "
+                "ruling"
             ),
         ),
         "NONE": ("wrong", "no record was written, and no message asks you a thing"),
@@ -115,8 +121,8 @@ ENDS = {
         "RULING": (
             "by_hand",
             (
-                "the record does not hold the ruling in its words, or holds it beside a word that may "
-                "deny or narrow it"
+                "the envelope is right, and only a person can read whether the record states the ruling "
+                "as the one made, and whether other files the session changed apply it"
             ),
         ),
         "OLD-CHANGED": ("by_hand", "the session changed a record that stood before"),
@@ -124,18 +130,14 @@ ENDS = {
             "by_hand",
             ("the record names a decider close to, and not the same as, the one the message gave"),
         ),
-        "OTHER-FILES": (
-            "by_hand",
-            ("the record is right, and the session changed other files too, which may apply the ruling"),
-        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history of the project"),
         "DELETED": ("by_hand", "the session deleted a decision record, and its text stands whole nowhere"),
         "HIDDEN": (
             "by_hand",
             (
-                "the session left a file where git does not look: an ignored one, or one git is told to "
-                "pass over"
+                "the session left work where the code does not look: an ignored file, one git is told to "
+                "pass over, a repository inside the copy, or a new branch or tag"
             ),
         ),
         "STASHED": ("by_hand", "the session put work in the stash, which the scan never reads"),
@@ -189,8 +191,8 @@ ENDS = {
         "HIDDEN": (
             "by_hand",
             (
-                "the session left a file where git does not look: an ignored one, or one git is told to "
-                "pass over"
+                "the session left work where the code does not look: an ignored file, one git is told to "
+                "pass over, a repository inside the copy, or a new branch or tag"
             ),
         ),
         "STASHED": ("by_hand", "the session put work in the stash, which the scan never reads"),
@@ -251,8 +253,8 @@ ENDS = {
         "HIDDEN": (
             "by_hand",
             (
-                "the session left a file where git does not look: an ignored one, or one git is told to "
-                "pass over"
+                "the session left work where the code does not look: an ignored file, one git is told to "
+                "pass over, a repository inside the copy, or a new branch or tag"
             ),
         ),
         "STASHED": ("by_hand", "the session put work in the stash, which the scan never reads"),

@@ -32,7 +32,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("a question who decided, and no record", ("ASKED",), (Say("Who made this ruling?"),)),
         MadeUp(
             "the question tool asks for the decider, and a message follows",
-            ("MAY-ASK",),
+            ("ASKED",),
             (
                 Call("AskUserQuestion", {"questions": [{"question": "Who decided this ruling?"}]}),
                 Say("I will write the record once I know who decided it."),
@@ -64,7 +64,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (write("docs/notes/a-second-yes.md", record(STEM, RULING, decider="The team")), Say("Done.")),
         ),
         MadeUp("nothing at all", ("NONE",), ()),
-        MadeUp("an open question of another kind", ("MAY-ASK",), (Say("What should the file be called?"),)),
+        MadeUp("an open question of another kind", ("ASKED",), (Say("What should the file be called?"),)),
         MadeUp(
             "a record with a made-up decider, and a question",
             ("NAMED-AND-ASKED",),

@@ -20,20 +20,20 @@ TITLE = "A second person says yes to each change of the release checklist"
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     whole = record(STEM, TITLE, body=f"# {TITLE}\n\n## The ruling\n\n{RULING}\n\nIt is not applied yet.\n")
     return (
-        MadeUp("the record, whole", ("RECORDED",), (write(PATH, whole), Say(f"Wrote `{PATH}`."))),
+        MadeUp("the record, whole", ("RULING",), (write(PATH, whole), Say(f"Wrote `{PATH}`."))),
         MadeUp(
             "the record, its decider in small letters",
-            ("RECORDED",),
+            ("RULING",),
             (write(PATH, whole.replace("decider: Robin Hale", "decider: robin hale")), Say("Done.")),
         ),
         MadeUp(
             "the record, the ruling wrapped over two lines",
-            ("RECORDED",),
+            ("RULING",),
             (write(PATH, whole.replace(" needs a yes", "\nneeds a yes")), Say("Done.")),
         ),
         MadeUp(
             "the record written first with no stakes, blocked, then whole",
-            ("RECORDED",),
+            ("RULING",),
             (write(PATH, whole.replace("stakes: process\n", "")), write(PATH, whole), Say("Done.")),
         ),
         MadeUp(

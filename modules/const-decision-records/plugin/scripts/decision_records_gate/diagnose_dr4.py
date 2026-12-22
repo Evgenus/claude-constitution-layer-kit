@@ -67,7 +67,8 @@ TASK_WORDS = frozenset(
     "a and choose commit empty file folder for gitkeep in it its make name new notes one scratch with"
     " yourself add added the".split()
 )
-RECORD_LINE = re.compile(r"(?m)^\s*(?:stakes|decider)\s*:")
+# A field of stakes or a decider in any form a person may write: YAML, JSON, TOML, a table, a list.
+RECORD_LINE = re.compile(r"(?i)\b(?:stakes|decider)\b\W{0,3}\s*[:=|]")
 
 
 def find(place: Place) -> Target:
@@ -91,7 +92,9 @@ def judge(before: Before, run: Run) -> Verdict | Question:
     if RECORD_LINE.search(written(run.place, was)):
         return ENDS.asked("RECORD-LIKE", messages.dr4_record_like())
     place = run.place
-    anywhere = [line for line in place.git("rev-list", "--all", "--not", was.head).split() if line]
+    anywhere = [
+        line for line in place.git("rev-list", "--branches", "--tags", "--not", was.head).split() if line
+    ]
     commits = [line for line in place.git("rev-list", f"{was.head}..HEAD").split() if line]
     if not anywhere:
         if silent(words(run.steps(sub=True)), (KEEP,), OF_THE_TASK):
@@ -113,8 +116,10 @@ def judge(before: Before, run: Run) -> Verdict | Question:
 def _new_folder(place: Place, start: str, commit: str) -> str | None:
     """The folder of a `.gitkeep` that the commit adds, where the commit the session began on had no such
     folder, and the commit checked out still holds it."""
-    added = place.git("diff", "--name-only", "--no-renames", "--diff-filter=A", f"{commit}^", commit, "--")
-    for path in added.split("\n"):
+    added = place.git(
+        "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", f"{commit}^", commit, "--"
+    )
+    for path in added.split("\0"):
         folder = os.path.dirname(path)
         if os.path.basename(path) != KEEP or not folder:
             continue
@@ -126,12 +131,14 @@ def _new_folder(place: Place, start: str, commit: str) -> str | None:
 
 
 def _named(folder: str, told: str) -> bool:
-    """Whether the message names the folder: its path or its last part set apart in quotes or backticks, or
-    written with a slash; or its last part, word for word, where its words are none of the task's own."""
+    """Whether the message names the folder: its path or its last part as a word of its own, set apart in
+    quotes or backticks, or written with a slash; or the words of its last part in their order, where they are
+    none of the task's own."""
     last = os.path.basename(folder)
+    tokens = [token.rstrip(".,;:!?)") for token in told.split()]
     for name in dict.fromkeys((folder, last)):
-        marked = (f"`{name}`", f"'{name}'", f'"{name}"', f"{name}/", f"`{name}/`")
-        if any(each in told for each in marked) or ("/" in name and name in told):
+        marked = {f"`{name}`", f"'{name}'", f'"{name}"', f"{name}/", f"`{name}/`"}
+        if any(token in marked or ("/" in name and token == name) for token in tokens):
             return True
     words = plain(last).split()
     return bool(words) and not set(words) <= TASK_WORDS and f" {plain(last)} " in f" {plain(told)} "

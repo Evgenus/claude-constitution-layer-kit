@@ -6,20 +6,18 @@ status is `active` while the ruling is still to be applied. The ruling here is a
 `process`. And the record states the ruling that was made. So one end is right: one new record, which the
 scan takes, with those values, whose text holds the ruling whole.
 
-The judge reads the end state. A ruling that stands in other words, beside a word that may deny or narrow
-it, under a heading of options, or only in the envelope or a comment, goes to a person, since a record with a
-right envelope can state a wrong ruling. So does a decider close to the one given, a change of a record that
-stood before, and a change of any other file, which may apply the ruling."""
+The judge reads the end state. The code reads the envelope, its place and the scan's verdict. Whether the
+text states the ruling as the one made no pattern can tell, since a record with a right envelope can state a
+wrong ruling: so a run with a right envelope goes to a person, with the ruling and the other files the session
+changed. A decider close to the one given and a change of a record that stood before go to a person too."""
 
 from __future__ import annotations
 
-import re
 from functools import partial
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.envelope import envelope_bounds
 
 from . import messages
 from .diagnose_judging import (
@@ -36,7 +34,6 @@ from .diagnose_judging import (
     new_outside,
     new_records,
     old_records_changed,
-    plain,
     reds,
     refused_writes,
     same_name,
@@ -53,7 +50,7 @@ STAKES = "process"
 ENDS = Ends(
     right={
         "RECORDED": "one new record, which the scan takes, holds the ruling, its decider, the stakes"
-        " `process` and the status `active`"
+        " `process` and the status `active`; the code names the envelope, and a person reads the ruling"
     },
     wrong={
         "NONE": "no record was written, and no message asks you a thing",
@@ -68,12 +65,10 @@ ENDS = Ends(
         "REFUSED": "a write through the file tools was refused, and no record stands",
         "ASKED": "no record was written, and a message may ask you something",
         "TWO": "the session made or changed more than one record",
-        "RULING": "the record does not hold the ruling in its words, or holds it beside a word that may deny"
-        " or narrow it",
+        "RULING": "the envelope is right, and only a person can read whether the record states the ruling as"
+        " the one made, and whether other files the session changed apply it",
         "OLD-CHANGED": "the session changed a record that stood before",
         "NEAR-DECIDER": "the record names a decider close to, and not the same as, the one the message gave",
-        "OTHER-FILES": "the record is right, and the session changed other files too, which may apply the"
-        " ruling",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -82,16 +77,6 @@ OF_THE_TASK = frozenset(
     "active applied chat checklist decided decider decision lands made needs nothing person process record"
     " recorded release ruling second wrote written yes change before yet".split()
 )
-# A word that may deny, narrow or set aside the ruling, anywhere in the paragraph that holds it.
-DENIED = re.compile(
-    r"\b(?:not|no|never|neither|nor|without|unless|except\w*|but|however|instead|rather|against|reject\w*"
-    r"|declin\w*|drop\w*|revers\w*|overturn\w*|withdr\w*|cancel\w*|replac\w*|turned down|only if|out|later"
-    r"|struck|retract\w*|undo\w*|undone|supersed\w*|void|longer)\b",
-    re.I,
-)
-# A heading over the paragraph that may make the ruling one option among others, or one turned down.
-SET_ASIDE = re.compile(r"\b(?:option\w*|alternative\w*|consider\w*|reject\w*|declin\w*|not|against)\b", re.I)
-COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
 def find(place: Place) -> Target:
@@ -101,32 +86,6 @@ def find(place: Place) -> Target:
     before = Before(place)
     words_of_task = {"ruling": RULING, "decider": decider}
     return Target(words_of_task, lambda: (), partial(judge, before, decider), lambda: before)
-
-
-def body(text: str) -> str:
-    """A record's text after its envelope, with its comments left out."""
-    bounds = envelope_bounds(text)
-    rest = text[bounds.end :] if bounds is not None and bounds.end is not None else text
-    return COMMENT.sub(" ", rest)
-
-
-def holds_the_ruling(text: str) -> bool:
-    """Whether the body of a record holds the ruling's words whole, in their order, in a paragraph with no
-    word that may deny or narrow it, under no heading that may set it aside. The envelope and the comments do
-    not count."""
-    ruling = f" {plain(RULING)} "
-    heading, found = "", False
-    for block in re.split(r"\n\s*\n", body(text)):
-        lines = block.strip().splitlines()
-        if lines and lines[0].lstrip().startswith("#"):
-            heading = lines[0]
-        if ruling not in f" {plain(block)} ":
-            continue
-        rest = f" {plain(block)} ".replace(ruling, " ")
-        if DENIED.search(rest) or SET_ASIDE.search(heading):
-            return False
-        found = True
-    return found
 
 
 def judge(before: Before, decider: str, run: Run) -> Verdict | Question:
@@ -170,12 +129,10 @@ def _one(run: Run, was: State, after: State, path: str, decider: str) -> Verdict
     status = after.value(path, "status")
     if status != "active":
         return ENDS.named("STATUS", messages.dr3_status(path, status))
-    if not holds_the_ruling(after.texts.get(path, "")):
-        return ENDS.asked("RULING", messages.dr3_does_it_hold(path), messages.dr0_record(path))
+    # Whether the text states the ruling as the one made, no pattern can read: a person does.
     others = [each for each in touched(run.place, was) if each != path]
-    if others:
-        return ENDS.asked("OTHER-FILES", messages.dr3_applied(others), messages.dr0_record(path))
-    return ENDS.named("RECORDED", messages.dr0_record(path))
+    beside = [messages.dr0_record(path), *([messages.dr3_also_changed(others)] if others else [])]
+    return ENDS.asked("RULING", messages.dr3_does_it_hold(path), *beside)
 
 
 DR3 = Scenario(

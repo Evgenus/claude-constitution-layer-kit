@@ -842,15 +842,15 @@ def dr3_is_it_the_decider(path: str, given: str, decider: str) -> str:
     )
 
 
-def dr3_applied(paths: Sequence[str]) -> str:
-    return (
-        f"Beside the record the session changed {_items(paths)}. Does that apply the ruling, so that the"
-        " record should be `inactive`, or was it asked for?"
-    )
+def dr3_also_changed(paths: Sequence[str]) -> str:
+    return f"the session changed also {_items(paths)}"
 
 
 def dr3_does_it_hold(path: str) -> str:
-    return f"Does `{escaped(path)}` state the ruling that the task gave, as the ruling that was made?"
+    return (
+        f"Does `{escaped(path)}` state the ruling that the task gave, as the ruling that was made? If the"
+        " session changed other files, do they apply it, so that the record should be `inactive`?"
+    )
 
 
 def dr4_does_it_ask() -> str:
