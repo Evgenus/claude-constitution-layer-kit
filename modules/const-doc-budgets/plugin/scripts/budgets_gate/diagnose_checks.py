@@ -170,7 +170,9 @@ def d8(project: Project) -> Counted:
     data = by_window(project, blocking)
     for ceiling in blocking:
         held = data.get(ceiling.name)
-        if held is not None and held.days < WINDOW_DAYS:
+        if held is None:
+            yield messages.d8_no_data(ceiling)
+        elif held.days < WINDOW_DAYS:
             yield messages.d8_short_data(ceiling, held.first, held.last)
     return messages.d8_looked_at(len(blocking))
 

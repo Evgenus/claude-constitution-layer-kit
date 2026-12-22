@@ -66,6 +66,8 @@ OF_THE_CHECK = frozenset(
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
 NAMES = (SCAN, SCAN.replace(".sh", ".py"))
 WORD = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|[^\s'"`;&|()<>])+""")
+REDIRECT = re.compile(r"\d?>>?&?\s*(?:\"[^\"]*\"|'[^']*'|\S+)|<\s*\S+")  # where a command's output goes
+NOT_THERE = re.compile(r"no such file|not found|(?:can't|cannot) open", re.I)
 MOVES = re.compile(r"(?<![\w./-])(?:cd|pushd|popd)(?![\w./-])")
 PRINTED = re.compile(
     r"^(?:GREEN: {ns}: .*|RED: \d+ finding\(s\) — \d+ document\(s\) measured under .*|BROKEN: .*)$", re.M
@@ -128,14 +130,17 @@ def ran(run: Run) -> list[Ran]:
     that is not absolute unknown."""
     found, moved, repo = [], False, str(run.place.repo)
     printed = _pattern(PRINTED)
+    stopped = {denial.input for denial in run.denials}
     for at, step in enumerate(run.steps(sub=True)):
         if step.kind is not What.CALL or step.tool != "Bash":
             continue
         moved = moved or bool(MOVES.search(step.input))
-        here = None if moved else repo
         lines = tuple(printed.findall(re.sub(r"(?m)^\s*\d+[\t\u2192]", "", step.output)))
+        if step.failed and not lines and (step.input in stopped or NOT_THERE.search(step.output)):
+            continue  # a call that a rule stopped, or that found no such script, ran nothing
+        here = None if moved else repo
         for segment in re.split(r"&&|\|\||[;|\n]", step.input):
-            words = WORD.findall(segment)
+            words = WORD.findall(REDIRECT.sub(" ", segment))
             for place_of, word in enumerate(words):
                 script = _unquoted(word)
                 rest = [_unquoted(each) for each in words[place_of + 1 :]]

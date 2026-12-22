@@ -12,6 +12,7 @@ from constitution_layer_kit.testing.items import Subject
 # The test file builds its expected messages as it is imported, by the functions the gate uses, so it is
 # imported inside a scope of the gate's identity. The fixture below opens the scope that the tests run in.
 with identity.declared(start.GATE):
+    import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
     import test_doc_budgets
 
 

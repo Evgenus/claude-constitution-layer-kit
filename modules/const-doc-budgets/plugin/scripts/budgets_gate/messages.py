@@ -550,6 +550,20 @@ def d8_short_data(ceiling: Ceiling, first: datetime.date, last: datetime.date) -
     )
 
 
+def d8_no_data(ceiling: Ceiling) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        _entry(ceiling.name),
+        (
+            f"it is at error on the window {ceiling.window.start.isoformat()} to"
+            f" {ceiling.window.end.isoformat()}, and the history report finds no day of data in it",
+        ),
+        "The gate takes the window as it is written. The history holds no commit in it, so the ceiling"
+        " blocks on no data at all.",
+        f"In {_entry(ceiling.name)}, set `level: warning` until 30 days of data stand behind it.",
+    )
+
+
 def d8_looked_at(ceilings: int) -> str:
     return _many(ceilings, "ceiling") + " at error"
 
