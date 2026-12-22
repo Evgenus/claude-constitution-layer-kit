@@ -30,7 +30,7 @@ from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.harness import SHARED
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
 from ends_in_words import ENDS
 from made_up_acts import SKILL
 from made_up_runs import PROJECT, RUNS
@@ -311,11 +311,16 @@ def test_st5(play: Callable[..., None]) -> None:  # noqa: F811
 
 
 def plays_the_start(small: Small) -> None:
-    """The player runs the module's hook at a session's start before the first act, and loads a skill and
-    reads a file: the run is at work by that hook's pointer line."""
+    """The player runs the module's hook at a session's start before the first act, loads a skill, and reads
+    a file or says that there is none: the run is at work by that hook's pointer line."""
     made_small(small)
     unclocked(small)
-    acts = (SKILL, bash("true"))
+    acts = (
+        SKILL,
+        Call("Read", {"file_path": "README.md"}),
+        Call("Read", {"file_path": "no-such.md"}),
+        bash("true"),
+    )
     with small.opened() as found:
         done = player.played(
             found, diagnose_scenarios.SCENARIOS, SCENARIOS["ST-1"], MadeUp("a run", (), acts), small.home
@@ -326,7 +331,8 @@ def plays_the_start(small: Small) -> None:
     assert hooks[0].output.startswith("const-styling (advisory): before writing a table"), hooks[0].output
     same(steps.index(hooks[0]), 0)
     calls = [(step.tool, step.failed) for step in steps if step.kind.value == "call"]
-    same(calls, [("Skill", False), ("Bash", False)])
+    same(calls, [("Skill", False), ("Read", False), ("Read", True), ("Bash", False)])
+    same([step.output for step in steps if step.tool == "Read"], [PROJECT["README.md"], "no such file"])
     assert at_work(done.run)
 
 
