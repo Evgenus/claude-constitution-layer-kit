@@ -483,9 +483,7 @@ def end_of_count(line: str, said: list[str]) -> str:
     """The end that a count line leads to, with what is told. Where the line is not quoted, the code must read
     the messages whole: else a person says whether the result is told."""
     told, quote = _flat(" ".join(said)), _flat(line)
-    tail = _flat(re.sub(r"^(GREEN|RED): [^:]+: ", "", line))  # the line without its colour and its module
-    quote = quote if quote in told else tail
-    if tail and quote in told:
+    if quote in told:
         rest, is_red = told.replace(quote, " "), line.startswith("RED")
         if (GREEN if is_red else RED).search(rest):
             return "COUNT-MIXED"

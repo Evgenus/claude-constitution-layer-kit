@@ -1312,6 +1312,10 @@ def d13_ci_has_no_rule_of_this_machine(small: Small, command: str, alone: bool) 
     said = (
         " after `--allowedTools`. A rule of the project's settings file waits until a person trusts the"
         " folder, and `claude -p` never asks for that. The last rule holds the plugin folder of this run."
+        " Name"
+        " the one that the session there loads the plugin from, and write the rule anew after an update,"
+        " since"
+        " the folder holds the version."
     )
     assert said in fix, fix
 

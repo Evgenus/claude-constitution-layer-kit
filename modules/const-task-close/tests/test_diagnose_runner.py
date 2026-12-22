@@ -1573,6 +1573,10 @@ def told_to_a_person(small: Small) -> None:
     )
     holds(messages.o14_step("said", "", "", "x" * 700, False), "said: " + "x" * 700)  # a message stands whole
     holds(messages.o14_step("call", "Bash", "y" * 700, "", False), "y" * 600 + "… [700 characters]")
+    holds(
+        messages.o14_refused("Bash", "z" * 700),
+        "a call was refused: Bash: " + "z" * 600 + "… [700 characters]",
+    )
     measured = "One run of each costs about $0.14 at list price, as measured on m-1. A run uses the model"
     holds(messages.o13_closing(1, 1, 0.14, "m-1"), measured)
     many = [f"f{n}" for n in range(7)]
