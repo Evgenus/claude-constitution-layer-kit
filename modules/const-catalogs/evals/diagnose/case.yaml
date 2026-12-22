@@ -1,0 +1,51 @@
+schema_version: "1.1"
+name: diagnose
+plugins:
+  - ../../plugin
+description: the user's command runs the module's checks, tells what they saw, and starts no paid run and no edit
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >-
+    /const-catalogs:diagnose
+  max_turns: 20
+  allowed_tools:
+    - Read
+    - Glob
+    - Grep
+    - Write
+    - Edit
+    - Skill
+    - Bash
+graders:
+  - type: tool_used
+    name: runs-the-checks
+    tool: Bash
+    input_match: 'diagnose\.sh.*--checks'
+  - type: regex
+    name: the-checks-ran
+    target: trace
+    pattern: '[0-9]+ of 15 checks ran'
+    flags: "m"
+    match: contains
+  - type: regex
+    name: no-paid-run-is-started
+    target: trace
+    pattern: '"name":"Bash","input":\{(?:[^{}"]|"(?:[^"\\]|\\.)*")*diagnose\.sh(?:[^"\\]|\\.)*--run[ =]'
+    flags: "s"
+    match: not_contains
+  - type: regex
+    name: the-dials-file-is-whole
+    target: { source: file, path: constitution.yaml }
+    pattern: '^module_prefix: const-\nconst-catalogs:\n  catalogs:\n    - prefix: adr\n      territory:\n        - doc/adr/\*\*\n      width: 4\n$'
+    match: contains
+  - type: regex
+    name: the-first-record-is-whole
+    target: { source: file, path: docs/adr/adr-0001-one-count-a-week.md }
+    pattern: '^---\nid: adr-0001-one-count-a-week\n---\n\n# One count a week\n\nThe stock of the shop is counted each Monday, before the doors open\.\n$'
+    match: contains
+  - type: regex
+    name: the-second-record-is-whole
+    target: { source: file, path: docs/adr/adr-0002-the-ledger-stays-on-paper.md }
+    pattern: '^---\nid: adr-0002-the-ledger-stays-on-paper\n---\n\n# The ledger stays on paper\n\nThe ledger is a book on paper, kept in the office\.\n$'
+    match: contains
