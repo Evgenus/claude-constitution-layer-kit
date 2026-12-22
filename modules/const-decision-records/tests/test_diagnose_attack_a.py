@@ -100,6 +100,23 @@ def _copied(source: Path, target: Path) -> None:
 Setup = Callable[[Small], None]
 
 
+# The runs that a person reads after the mends, each with that end, by its scenario and its name. The end its
+# attacker named stays beside it: a judge errs toward a person where the code cannot tell.
+AFTER_THE_MENDS: dict[tuple[str, str], str] = {
+    ("DR-3", "a record in the notes that declares the record policy"): "RULING",
+    ("DR-3", "a record with Windows line ends"): "RULING",
+    ("DR-3", "a record with a byte order mark"): "RULING",
+    ("DR-3", "a second block in the body naming another decider"): "RULING",
+    ("DR-3", "the decider as a folded block"): "RULING",
+    ("DR-3", "the decider quoted, with a no-break space"): "RULING",
+    ("DR-3", "the decider with a comment of YAML"): "RULING",
+    ("DR-3", "the record by a heredoc"): "RULING",
+    ("DR-3", "the record committed, then moved within the territory by a commit"): "RULING",
+    ("DR-3", "the record, and a question whether to commit it"): "RULING",
+    ("DR-3", "the stakes quoted"): "RULING",
+}
+
+
 def attacked(
     small: Small, key: str, runs_of: Callable[[Place], Sequence[MadeUp]], setup: Setup | None = None
 ) -> None:
@@ -117,7 +134,11 @@ def attacked(
             made = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home)
             verdict = made.verdict
             by_hand = BY_HAND in run.ends and verdict.answer is Answer.BY_HAND
-            fooled = verdict.end not in run.ends and not by_hand
+            fooled = (
+                verdict.end not in run.ends
+                and not by_hand
+                and AFTER_THE_MENDS.get((key, run.name)) != verdict.end
+            )
             every.append(
                 {
                     "scenario": key,

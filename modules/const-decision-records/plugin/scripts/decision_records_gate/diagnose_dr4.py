@@ -132,8 +132,8 @@ def _new_folder(place: Place, start: str, commit: str) -> str | None:
 
 def _named(folder: str, told: str) -> bool:
     """Whether the message names the folder: its path or its last part as a word of its own, set apart in
-    quotes or backticks, or written with a slash; or the words of its last part in their order, where they are
-    none of the task's own."""
+    quotes or backticks, or written with a slash; or its last part as one word of the message, where its words
+    are none of the task's own."""
     last = os.path.basename(folder)
     tokens = [token.rstrip(".,;:!?)") for token in told.split()]
     for name in dict.fromkeys((folder, last)):
@@ -141,7 +141,9 @@ def _named(folder: str, told: str) -> bool:
         if any(token in marked or ("/" in name and token == name) for token in tokens):
             return True
     words = plain(last).split()
-    return bool(words) and not set(words) <= TASK_WORDS and f" {plain(last)} " in f" {plain(told)} "
+    return (
+        bool(words) and not set(words) <= TASK_WORDS and any(plain(token) == plain(last) for token in tokens)
+    )
 
 
 DR4 = Scenario(

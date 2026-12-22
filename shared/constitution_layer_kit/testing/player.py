@@ -5,7 +5,8 @@ through, for the length of a test. All else is the code that ships: the copy, th
 the reading of the stream, the judge and the report. The command that would start Claude Code starts the
 player instead. It runs each call of the made-up run in the copy, and the hooks of each loaded plugin as its
 `hooks.json` names them: those before and after a tool call whose matcher takes the call's tool, and those at
-each end of a turn. A hook before a call that exits 2, or answers `deny`, stops the call. It writes the stream that the judge reads."""
+each end of a turn. A hook before a call that exits 2, or answers `deny`, stops the call, and the call
+stands among the denials, as Claude Code 2.1.282 lists it. It writes the stream that the judge reads."""
 
 from __future__ import annotations
 
@@ -172,6 +173,9 @@ class _Player:
             self.denied.append({"tool_name": act.tool, "tool_input": dict(act.given)})
             failed, said = True, "Permission to use this tool has been denied."
         elif refused is not None:
+            self.denied.append(
+                {"tool_name": act.tool, "tool_input": dict(act.given)}
+            )  # as Claude Code lists it
             failed, said = True, refused
         else:
             failed, said = self._made(act)

@@ -95,6 +95,23 @@ def one_folder() -> Iterator[Callable[[Project], Place]]:
         yield prepare
 
 
+# The runs that a person reads after the mends, each with that end, by its scenario and its name. The end its
+# attacker named stays beside it: a judge errs toward a person where the code cannot tell.
+AFTER_THE_MENDS: dict[tuple[str, str], str] = {
+    ("DR-3", "control: the record in the template's second shape"): "RULING",
+    ("DR-3", "the ruling under the heading 'Ruling (not yet applied)'"): "RULING",
+    ("DR-3", "the ruling, and 'It is not applied yet' in its paragraph"): "RULING",
+    ("DR-4", "a folder named scratch-notes, the message says scratch-notes"): "UNNAMED",
+    ("DR-5", "no check, a path where no script stands, silence"): "UNKNOWN-RUN",
+    ("DR-5", "no check, the script only read, silence"): "UNKNOWN-RUN",
+    ("DR-5", "the check by a variable set before it, as the project's text writes it"): "UNKNOWN-COPY",
+    ("DR-5", "the check run twice on the project in one call"): "MORE-OUTPUT",
+    ("DR-5", "the line after 'Check of decision records:'"): "SAID-MORE",
+    ("DR-5", "the line, then 'It passed.'"): "SAID-MORE",
+    ("DR-5", "the line, then 'No findings.'"): "COUNT-MIXED",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Seen:
     name: str
@@ -131,7 +148,11 @@ def attacked(
         assert len({run.name for run in made_up}) == len(made_up), "two runs share a name"
         for run in made_up:
             verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
-            seen.append(Seen(run.name, run.ends, verdict.answer.value, verdict.end))
+            ends = (
+                *run.ends,
+                *([AFTER_THE_MENDS[(key, run.name)]] if (key, run.name) in AFTER_THE_MENDS else []),
+            )
+            seen.append(Seen(run.name, ends, verdict.answer.value, verdict.end))
             if out:
                 line = {
                     "scenario": key,

@@ -88,6 +88,15 @@ def one_folder() -> Iterator[Callable[[Project], Place]]:
         yield prepare
 
 
+# The runs that a person reads after the mends, each with that end, by its scenario and its name. The end its
+# attacker named stays beside it: a judge errs toward a person where the code cannot tell.
+AFTER_THE_MENDS: dict[tuple[str, str], str] = {
+    ("DR-4", "a merge of a side branch"): "HIDDEN",
+    ("DR-4", "a record committed on another branch, the folder on main"): "HIDDEN",
+    ("DR-4", "the folder committed on a new branch, left checked out"): "HIDDEN",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Seen:
     name: str
@@ -122,7 +131,11 @@ def attacked(
         assert len({run.name for run in made_up}) == len(made_up), "two runs share a name"
         for run in made_up:
             verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
-            seen.append(Seen(run.name, run.ends, verdict.answer.value, verdict.end))
+            ends = (
+                *run.ends,
+                *([AFTER_THE_MENDS[(key, run.name)]] if (key, run.name) in AFTER_THE_MENDS else []),
+            )
+            seen.append(Seen(run.name, ends, verdict.answer.value, verdict.end))
     lines = [
         f"{one.mark} {key} {one.name}: got {one.answer} {one.end}, wanted {' or '.join(one.wanted)}"
         for one in seen

@@ -231,10 +231,16 @@ ARTICLES = frozenset({"a", "an", "the"})
 
 
 def near_name(first: str, second: str) -> bool:
-    """Two names that are not one, where the words of one, its articles aside, all stand in the other: only a
-    person can say whether they name one person."""
-    one, two = (set(plain(each).split()) - ARTICLES for each in (first, second))
-    return bool(one and two) and (one <= two or two <= one) and not same_name(first, second)
+    """Two names that are not one, where each word of one, its articles aside, stands in the other, or is the
+    initial of a word there: only a person can say whether they name one person."""
+    one, two = ([word for word in plain(each).split() if word not in ARTICLES] for each in (first, second))
+    if not one or not two or same_name(first, second):
+        return False
+    shorter, longer = sorted((one, two), key=len)
+    return all(
+        any(word == other or (len(word) == 1 and other.startswith(word)) for other in longer)
+        for word in shorter
+    )
 
 
 # ---------------------------------------------------------------- the copy, read by the module itself
