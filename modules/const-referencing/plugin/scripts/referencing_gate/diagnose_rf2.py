@@ -113,12 +113,14 @@ def anchors_before(text: str, heading: str) -> set[str] | None:
 
 
 def anchor_count(text: str, key: str) -> int:
-    """How many times an explicit anchor of this key is written: a reader is sent to the first."""
+    """How many elements carry an explicit anchor of this key, outside code: a reader is sent to the first."""
     return sum(
         1
-        for tag in _TAG.finditer(mask(text).blocks)
-        for attribute in _ATTRIBUTE.finditer(tag["attributes"])
-        if (attribute["name"].lower() == "id" or tag["tag"].lower() == "a") and attribute["value"] == key
+        for tag in _TAG.finditer(mask(text).text)
+        if any(
+            (attribute["name"].lower() == "id" or tag["tag"].lower() == "a") and attribute["value"] == key
+            for attribute in _ATTRIBUTE.finditer(tag["attributes"])
+        )
     )
 
 

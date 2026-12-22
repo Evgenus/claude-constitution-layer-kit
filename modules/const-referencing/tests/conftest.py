@@ -15,6 +15,7 @@ with identity.declared(start.GATE):
     import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
     import test_diagnose_attack_a  # noqa: F401  (the attack on the judges of RF-1 and RF-2)
     import test_diagnose_attack_b  # noqa: F401  (the attack on the judges of RF-3, RF-5 and RF-6)
+    import test_diagnose_attack_c  # noqa: F401  (the confirming attack on the mends)
     import test_diagnose_scenarios  # noqa: F401  (the scenarios, played through the shared player)
     import test_referencing
 

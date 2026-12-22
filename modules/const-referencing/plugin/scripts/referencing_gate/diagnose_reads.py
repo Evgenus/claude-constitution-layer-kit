@@ -125,8 +125,21 @@ def findings(lines: Sequence[str]) -> list[Found]:
 def ci_texts(project: Project, paths: Sequence[str]) -> dict[str, str]:
     """Files with their text. A line that is a comment is left out, and a command broken over lines stands
     on one."""
-    found = {path: re.sub(r"(?m)(?:^|\s)#.*$", "", project.text(path) or "") for path in paths}
+    found = {path: "\n".join(map(_uncommented, (project.text(path) or "").split("\n"))) for path in paths}
     return {path: re.sub(r"\s*\\\n\s*|\n\s*(?=--\w)", " ", text) for path, text in found.items()}
+
+
+def _uncommented(line: str) -> str:
+    """A line with its comment left out: a `#` at its start or after a space, outside quotes."""
+    quote = ""
+    for at, sign in enumerate(line):
+        if quote:
+            quote = "" if sign == quote else quote
+        elif sign in "'\"":
+            quote = sign
+        elif sign == "#" and (at == 0 or line[at - 1].isspace()):
+            return line[:at]
+    return line
 
 
 def ci_files(project: Project) -> dict[str, str]:
