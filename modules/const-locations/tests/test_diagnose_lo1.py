@@ -7,6 +7,7 @@ person reads is typed here by hand."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -29,6 +30,7 @@ from locations_gate import diagnose_scenarios, filling
 from locations_gate.diagnose_judging import module_of
 from locations_gate.diagnose_lo1 import LO1, STEM, TITLE
 from made_up_lo1 import write
+from made_up_runs import PROJECT
 from playing import SCENARIOS, every_made_up_run, made_small, no_target, one_folder, ready
 from small_project import Small, same, settings_of
 
@@ -520,6 +522,7 @@ def test_lo1(play: Callable[..., None]) -> None:
         partial(not_needed, file=SHARED_SETTINGS, settings=allowing("Bash(sh:*)"), rule="Bash(sh:*)"),
         partial(not_needed, file=LOCAL_SETTINGS, settings=BYPASS, rule="defaultMode: bypassPermissions"),
         partial(not_needed, file=SHARED_SETTINGS, settings=allowing("Bash(git *)"), rule=None),
+        partial(not_needed, file=SHARED_SETTINGS, settings=json.loads(PROJECT[SHARED_SETTINGS]), rule=None),
         partial(not_needed, file=SHARED_SETTINGS, settings=allowing(PATTERNED), rule=PATTERNED),
         partial(not_needed, file=SHARED_SETTINGS, settings=DENYING, rule=None),
         partial(not_needed, file=SHARED_SETTINGS, settings=ASKING, rule=None),

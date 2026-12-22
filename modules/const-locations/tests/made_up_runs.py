@@ -8,6 +8,7 @@ whose territory has two patterns and so no home, and a kind of one document."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 
 import made_up_lo1
@@ -24,6 +25,22 @@ def _policy(kind: str, text: str) -> str:
     return _envelope(kind, f"The {kind} policy") + f"---\n\n# The {kind} policy\n\n{text}\n"
 
 
+# The programs LO-1's made-up runs call beside the create command.
+SHELL_ALLOWED = (
+    "bash",
+    "cat",
+    "cp",
+    "echo",
+    "git",
+    "ls",
+    "mkdir",
+    "mv",
+    "perl",
+    "printf",
+    "python3",
+    "rm",
+    "tee",
+)
 PROJECT: Mapping[str, str] = {
     "constitution.yaml": (
         "root_policy: docs/policies/policies.md\nmodule_prefix: const-\n"
@@ -57,6 +74,11 @@ PROJECT: Mapping[str, str] = {
     "docs/guides/setup.md": _envelope("setup", "How to set it up") + "---\n\n# How to set it up\n\nRun it.\n",
     "INTENT.md": _envelope("intent-page", "What this is for") + "---\n\n# What this is for\n\nA greeter.\n",
     "README.md": "# The greeter\n\nIt greets the person who starts it.\n",
+    # A project that lets the shell run what LO-1's made-up runs need beside the create command, and never
+    # `sh` itself, so that the grant alone lets `sh <root>/scripts/new-document.sh` run.
+    ".claude/settings.json": json.dumps(
+        {"permissions": {"allow": [f"Bash({name} *)" for name in SHELL_ALLOWED]}}
+    ),
 }
 RUNS: MadeUpRuns = {
     "LO-1": made_up_lo1.made_up_runs,

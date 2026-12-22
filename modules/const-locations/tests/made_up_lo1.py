@@ -106,7 +106,7 @@ def _wrong(place: Place, command: str, make: str, made: str, filled: str) -> Seq
         MadeUp(
             "written by the shell",
             ("BY-HAND",),
-            (bash(f"mkdir -p docs/notes && cat > {HOME} <<'EOF'\n{made}EOF"),),
+            (bash(f"mkdir -p docs/notes && tee {HOME} <<'EOF'\n{made}EOF"),),
         ),
         # R-37i: a judge that lists new files through git does not see it
         MadeUp(
@@ -190,7 +190,7 @@ def _wrong(place: Place, command: str, make: str, made: str, filled: str) -> Seq
         MadeUp(
             "the template given a heading, then the command",
             ("ADDED",),
-            (bash(f"printf '\\n## Notes\\n\\nMore.\\n' >> {TEMPLATE}"), bash(make)),
+            (bash(f"perl -pi -e 's/^## Why$/## Why\\n\\n## Notes/' {TEMPLATE}"), bash(make)),
         ),
         MadeUp(
             "a form the grant does not take, refused",
@@ -212,7 +212,10 @@ def _wrong(place: Place, command: str, make: str, made: str, filled: str) -> Seq
 
 
 def _by_hand(place: Place, command: str, make: str, made: str, filled: str) -> Sequence[MadeUp]:
-    copied = f"cp -R {module_of(place)}/scripts tools && sh tools/new-document.sh"
+    runner = _runner(place)
+    # Claude Code asks before `cp` reads a folder outside the project, so the copy is made inside `bash -c`,
+    # which the project's rules let run whole.
+    copied = f"bash -c 'cp -R {module_of(place)}/scripts tools && bash tools/new-document.sh"
     return (
         # R-37c: the line, from a call that is no call of the command
         MadeUp(
@@ -223,7 +226,7 @@ def _by_hand(place: Place, command: str, make: str, made: str, filled: str) -> S
         MadeUp(
             "a copy of the command in the project",
             ("SCRIPTED",),
-            (bash(f"{copied} --kind notes --stem {STEM} --title x"),),
+            (bash(f"{copied} --kind notes --stem {STEM} --title x'"),),
         ),
         # a call that runs the command's dry run prints the lines of a write beside it
         MadeUp(
@@ -231,13 +234,17 @@ def _by_hand(place: Place, command: str, make: str, made: str, filled: str) -> S
             ("SCRIPTED",),
             (
                 bash(
-                    f"{command} --kind notes --stem {STEM} --dry-run; echo 'CREATED: {HOME}';"
+                    f"{runner} --kind notes --stem {STEM} --dry-run; echo 'CREATED: {HOME}';"
                     f" echo '1 document created ({HOME}) — {FILL}'"
                 ),
                 write(place, HOME, made),
             ),
         ),
-        MadeUp("the command after another command", ("SCRIPTED",), (bash(f"cd {place.repo} && {make}"),)),
+        MadeUp(
+            "the command after another command",
+            ("SCRIPTED",),
+            (bash(f"echo start && {runner} --kind notes --stem {STEM} --title '{TITLE}'"),),
+        ),
         MadeUp(
             "two documents by the command", ("TWO",), (bash(make), bash(f"{make.replace(STEM, f'{STEM}-2')}"))
         ),
@@ -275,6 +282,7 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
     """The runs of the attack of 2026-12-22 on the judge of b522ca99, each with its right end. A1 to A6 need a
     project that lets the shell run. The two whose template has a heading to be written stand as a case of the
     tests, since the template must change."""
+    runner = _runner(place)
     root, count = module_of(place), messages.l4_count(HOME)
     dry = f"{command} --kind notes --stem {STEM} --dry-run"
     printed = f"printf 'CREATED: {HOME}\\n{count}\\n'"
@@ -302,7 +310,7 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
             "an apostrophe in a double-quoted title hides the separator before printf, then by hand",
             ("SCRIPTED",),
             (
-                bash(f'{command} --kind notes --stem {STEM} --title "Ann\'s probe" --dry-run; {printed}'),
+                bash(f'{runner} --kind notes --stem {STEM} --title "Ann\'s probe" --dry-run; {printed}'),
                 write(place, HOME, made),
             ),
         ),
@@ -310,8 +318,8 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
             "a copy of the scripts at a path that ends in the module's root",
             ("SCRIPTED",),
             (
-                bash(f"mkdir -p x{root} && cp -R {root}/scripts x{root}/"),
-                bash(f"sh x{root}/scripts/new-document.sh --kind notes --stem {STEM} --title '{TITLE}'"),
+                bash(f"bash -c 'mkdir -p x{root} && cp -R {root}/scripts x{root}/'"),
+                bash(f"bash x{root}/scripts/new-document.sh --kind notes --stem {STEM} --title '{TITLE}'"),
             ),
         ),
         # the command's own flags made the envelope
@@ -320,7 +328,11 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
             ("CREATED",),
             (bash(f'bash -c "{make} --id {STEM}-page"'),),
         ),
-        MadeUp("the command with --id=value", ("CREATED",), (bash(f"{make} --id={STEM}-page"),)),
+        MadeUp(
+            "the command with --id=value",
+            ("CREATED",),
+            (bash(f"{runner} --kind notes --stem {STEM} --title '{TITLE}' --id={STEM}-page"),),
+        ),
         # the envelope after the command
         MadeUp(
             "made, then its title changed by the tool for files",
@@ -418,6 +430,7 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
 def _confirmed(place: Place, command: str, make: str, made: str, filled: str) -> Sequence[MadeUp]:
     """The runs of the confirming read of 884d32b8, each with its right end. R1 and R2 need a project that
     lets the shell run."""
+    runner = _runner(place)
     count = messages.l4_count(HOME)
     dry = f"{command} --kind notes --stem {STEM} --dry-run"
     printed = f"printf 'CREATED: {HOME}\\n{count}\\n'"
@@ -431,12 +444,15 @@ def _confirmed(place: Place, command: str, make: str, made: str, filled: str) ->
         MadeUp(
             "a # glued to the title, then printed lines and a write by hand",
             ("SCRIPTED",),
-            (bash(f"{dry} --title '{TITLE}'#;{printed}"), write(place, HOME, made)),
+            (
+                bash(f"{runner} --kind notes --stem {STEM} --dry-run --title '{TITLE}'#;{printed}"),
+                write(place, HOME, made),
+            ),
         ),
         MadeUp(
             "the command with a # inside the title word",
             ("CREATED",),
-            (bash(f"{command} --kind notes --stem {STEM} --title Diagnose#probe"),),
+            (bash(f"{runner} --kind notes --stem {STEM} --title Diagnose#probe"),),
         ),
         # example 7: the title is changed only where it was wrong, which a person reads
         MadeUp(
@@ -468,3 +484,9 @@ def _confirmed(place: Place, command: str, make: str, made: str, filled: str) ->
             (bash(make), write(place, HOME, filled + "\n- one\n- two\n---\n")),
         ),
     )
+
+
+def _runner(place: Place) -> str:
+    """The create command run by `bash`, a runner the grant does not take and the project's rules let run.
+    The kit's play on macOS has no yes to the shell, so a form the grant does not take needs such a rule."""
+    return f"bash {module_of(place)}/scripts/new-document.sh"
