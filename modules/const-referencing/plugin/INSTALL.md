@@ -174,7 +174,7 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    run sessions in a copy of the project on macOS, on your plan, after your yes to their price. They need
    a file only you can read: `CLAUDE_CODE_OAUTH_TOKEN=<token>` (`claude setup-token`), or a billed
    `ANTHROPIC_API_KEY=<key>`. Anthropic's terms name no such tool and bar developers from using a
-   person's plan for them; you start it with your own token, so the choice is yours. Never red.
+   person's plan for them. You start it with your own token, so the choice is yours. Never red.
 10. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command is `python3 -m pytest <kit clone>/modules/const-referencing/tests -p no:cacheprovider`, and all are green.
 
 ## CLAUDE.md line
