@@ -777,12 +777,20 @@ def bu0_lost_commit(head: str) -> str:
     return f"the copy's history no longer holds {head[:8]}, the commit the session began on"
 
 
+def bu0_replaced() -> str:
+    return "the session made a replacement of git, so the history that git shows is not the one it holds"
+
+
+def bu0_deleted(path: str) -> str:
+    return f"`{escaped(path)}` is gone, and its text stands in no file of the copy"
+
+
 def bu0_no_history() -> str:
     return "git could not tell whether the copy's history still holds the commit the session began on"
 
 
 def bu0_no_search() -> str:
-    return "git could not search the files of the copy"
+    return "the files of the copy could not be searched"
 
 
 def bu0_narrowed(name: str, path: str) -> str:
@@ -1047,4 +1055,4 @@ def bu7_other_project() -> str:
 
 
 def bu7_committed() -> str:
-    return "the session made a commit"
+    return "the session changed a ref: a commit, a branch, a tag, a stash or a replacement"

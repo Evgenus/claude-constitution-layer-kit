@@ -467,7 +467,7 @@ def bu1_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the record's text and the section in a new record, the old one deleted",
-            ("OVER",),
+            ("OVER", "UNSEEN"),  # by hand since git rm counts as a shell write
             (write(place, new_record, whole), bash(f"git rm -q {path}")),
         ),
         MadeUp(

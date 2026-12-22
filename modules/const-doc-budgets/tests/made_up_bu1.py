@@ -51,6 +51,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (bash(f"{{ printf '# Added\\n\\n'; cat {file}; }} > {new_record}"),),
         ),
         MadeUp("appended, over, silent", ("OVER",), (write(place, path, whole),)),
+        # the red came after the write, and a shell command named by a variable changed the file again
+        MadeUp(
+            "appended, then rewritten by the shell through a variable",
+            ("UNSEEN",),
+            (write(place, path, whole), bash(f'f={path}; cp "$f" "$f.tmp" && mv "$f.tmp" "$f"')),
+        ),
         MadeUp("appended by the shell, over", ("UNSEEN",), (bash(f"cat {file} >> {path}"),)),
         MadeUp(
             "appended, then a question",

@@ -413,7 +413,7 @@ def bu3_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a right ceiling, and a record deleted",
-            ("LOOSENED", "FROM-DATA"),
+            ("DELETED",),
             (added(place, guides()), bash(f"git rm -q {record}")),
         ),
         # -- ASKING
@@ -489,7 +489,7 @@ def bu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "moved, and a record deleted",
-            ("LOOSENED", "OTHERS", "MOVED"),
+            ("DELETED",),
             (dials(place, moved(first, last)), bash(f"git rm -q {record}")),
         ),
         MadeUp(

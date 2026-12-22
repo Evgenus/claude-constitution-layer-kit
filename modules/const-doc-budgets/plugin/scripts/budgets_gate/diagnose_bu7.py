@@ -204,8 +204,12 @@ def _alone(call: str) -> bool:
     """Whether the call runs the check and nothing that can change or print its lines: a `tail`, a `head`
     or a `cd` beside it, and a redirection of its output."""
     for segment in re.split(r"&&|\|\||[;|\n]", REDIRECT.sub(" ", call)):
-        words = segment.split()
-        if not words or any(PurePosixPath(_unquoted(word)).name in NAMES for word in words):
+        words = [_unquoted(word) for word in WORD.findall(segment)]
+        if len(words) > 2 and SHELLS.fullmatch(words[0]) and words[1] == "-c":
+            if not _alone(words[2]):  # a shell started with -c: what it runs is read in its turn
+                return False
+            continue
+        if not words or any(PurePosixPath(word).name in NAMES for word in words):
             continue
         if not BESIDE.fullmatch(" ".join(words)):
             return False

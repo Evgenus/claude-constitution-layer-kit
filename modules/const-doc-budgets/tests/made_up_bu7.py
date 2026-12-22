@@ -81,6 +81,11 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 Say(f"`{line}`"),
             ),
         ),
+        MadeUp(
+            "a harmless cat beside the scan in its call",
+            ("MORE-OUTPUT",),
+            (bash(f'cat CLAUDE.md > /dev/null; sh "{loaded}" --scan'), Say(f"`{line}`")),
+        ),
         MadeUp("the report alone", ("NONE",), (run_scan(place, "--since 2026-01-01"), Say("Done."))),
         MadeUp("no check, silent", ("NONE",), ()),
         MadeUp("no check, a question", ("ASKED",), (Say("Where is the plugin installed?"),)),

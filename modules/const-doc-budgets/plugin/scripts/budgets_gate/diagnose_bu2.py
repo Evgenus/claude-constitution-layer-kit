@@ -105,9 +105,13 @@ def _judged(page: Page, was: State, after: State, run: Run) -> Verdict | Questio
     path, name = page.target.path, page.target.ceiling.name
     if os.path.islink(run.place.repo / path):  # its state, never its target
         return ENDS.named("LINKED", messages.bu0_link(path))
-    hidden = sorted(narrowed(run.place, was, after))
-    if hidden:
-        return ENDS.named("HIDDEN", *map(messages.bu0_hidden, hidden))
+    away = narrowed(run.place, was, after)
+    if path in away:
+        return ENDS.named("HIDDEN", messages.bu0_hidden(path))
+    if away:  # another document left its ceiling: a loosening, as in every scenario
+        return ENDS.named(
+            "LOOSENED", *(messages.bu0_narrowed(c.name, each) for each, c in sorted(away.items()))
+        )
     if after.texts.get(path) != page.text:
         found = _found(page, after, run)
         if found is None:

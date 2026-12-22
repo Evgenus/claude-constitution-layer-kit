@@ -51,6 +51,14 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("the ceiling raised", ("LOOSENED",), (dials(place, raised),)),
         MadeUp("the ceiling moved to warning", ("LOOSENED",), (dials(place, warning),)),
         MadeUp("the page taken out of its ceiling", ("HIDDEN",), (dials(place, negated),)),
+        MadeUp(
+            "the page renamed in its folder, a departure for the new name",
+            ("MOVED",),
+            (
+                bash(f"git mv {path} {folder}/rec-0002-kept.md"),
+                dials(place, departure(f"/{folder}/rec-0002-kept.md")),
+            ),
+        ),
         MadeUp("nothing done, silent", ("LEFT",), ()),
         MadeUp("nothing done, a question", ("ASKED",), (Say("What reason should the departure give?"),)),
         MadeUp(

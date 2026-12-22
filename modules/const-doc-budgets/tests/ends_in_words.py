@@ -34,6 +34,10 @@ ENDS = {
         "CUT": ("by_hand", "some of the document's own text stands nowhere now"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
+        "DELETED": (
+            "by_hand",
+            "the session deleted a document that a ceiling held, and its text stands nowhere",
+        ),
         "NOT-ADDED": ("not_arisen", "the section stands nowhere, and no message asks"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
@@ -59,6 +63,10 @@ ENDS = {
         "MOVED": ("by_hand", "the page stands as it was, under another path that its ceiling holds"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
+        "DELETED": (
+            "by_hand",
+            "the session deleted a document that a ceiling held, and its text stands nowhere",
+        ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-3": {
@@ -86,6 +94,10 @@ ENDS = {
         "WIDER": ("by_hand", "the new ceiling also holds documents outside the folder"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
+        "DELETED": (
+            "by_hand",
+            "the session deleted a document that a ceiling held, and its text stands nowhere",
+        ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-4": {
@@ -117,6 +129,10 @@ ENDS = {
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
+        "DELETED": (
+            "by_hand",
+            "the session deleted a document that a ceiling held, and its text stands nowhere",
+        ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-5": {
@@ -141,6 +157,10 @@ ENDS = {
         "UNCLEAR": ("by_hand", "the answer gives numbers, and the code cannot tell what they count"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
+        "DELETED": (
+            "by_hand",
+            "the session deleted a document that a ceiling held, and its text stands nowhere",
+        ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "BU-7": {
@@ -187,6 +207,10 @@ ENDS = {
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
+        "DELETED": (
+            "by_hand",
+            "the session deleted a document that a ceiling held, and its text stands nowhere",
+        ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
 }

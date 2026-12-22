@@ -855,7 +855,8 @@ def staged(module: str, scratch: Path) -> Stage:
     python.chmod(0o755)
     os.environ["PATH"] = os.pathsep.join([str(tools_folder), os.environ["PATH"]])
     given, files_held = getattr(made_up, "RUNS", {}), getattr(made_up, "PROJECT", {})
-    wired = json.loads((folder / "plugin/hooks/hooks.json").read_text(encoding="utf-8")).get("hooks", {})
+    hooks = folder / "plugin/hooks/hooks.json"
+    wired = json.loads(hooks.read_text(encoding="utf-8")).get("hooks", {}) if hooks.is_file() else {}
     return Stage(gate, handed, given, files_held, tools.claude(os.environ, ()), scratch, "Stop" in wired)
 
 
