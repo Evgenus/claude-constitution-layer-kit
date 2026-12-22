@@ -442,8 +442,9 @@ def d2_no_catalog(small: Small) -> None:
 
 def d2_hook_that_breaks(small: Small) -> None:
     plugin = small.copied_plugin("echo 'BROKEN: no more' >&2\nexit 1\n", name="session-start.sh")
+    looked = small.look("D2", plugin)
     saw(
-        small.look("D2", plugin),
+        looked,
         Seen(
             Kind.FINDING,
             START,
@@ -451,6 +452,7 @@ def d2_hook_that_breaks(small: Small) -> None:
             "The hook fails at the start of every session, and no session is told the gate's state.",
         ),
     )
+    same(looked.amount, "the hook, which failed")
 
 
 @item(89, "D2 relays what a session is told at its start, and nothing while a catalog is listed")
@@ -1025,7 +1027,7 @@ def silent_hook(*lines: str) -> Seen:
             f"a new file {PROBE} in a copy, under the number that {FIRST} carries",
             *lines,
         ),
-        "The hook lets a new item take a number another item carries, and says nothing.",
+        "The hook lets a new item take a number another item carries, and refuses nothing.",
     )
 
 
@@ -1226,7 +1228,8 @@ def nearly_full(highest: str, width: int, left: int) -> Seen:
         Kind.FACT,
         ENTRY,
         (f"its highest number is {highest}, and width {width} writes up to {10**width - 1}",),
-        f"{left} number(s) are left. A wider width renames every item and every link to one.",
+        ("No number is left." if left == 0 else f"{left} number(s) are left.")
+        + " A wider width renames every item and every link to one.",
     )
 
 

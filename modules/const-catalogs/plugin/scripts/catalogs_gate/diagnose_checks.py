@@ -70,7 +70,7 @@ def d2(project: Project) -> Counted:
         yield messages.d2_start_breaks(ran.lines)
     elif ran.lines:
         yield messages.d2_start_line(ran.lines)
-    return messages.d2_looked_at(bool(ran.lines))
+    return messages.d2_looked_at(bool(ran.lines), ran.code != 0)
 
 
 # ---------------------------------------------------------------- what the territories take in

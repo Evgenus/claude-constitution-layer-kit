@@ -402,7 +402,9 @@ def d2_start_breaks(lines: Sequence[str]) -> Seen:
     )
 
 
-def d2_looked_at(printed: bool) -> str:
+def d2_looked_at(printed: bool, failed: bool = False) -> str:
+    if failed:
+        return "the hook, which failed"
     return "the line it prints" if printed else "nothing is printed while a catalog is listed"
 
 
@@ -575,7 +577,7 @@ def d11_hook_is_silent(path: str, holder: str, code: int, lines: Sequence[str]) 
             f"a new file {path} in a copy, under the number that {holder} carries",
             f"exit {code}: {lines[0] if lines else 'it printed nothing'}",
         ),
-        "The hook lets a new item take a number another item carries, and says nothing.",
+        "The hook lets a new item take a number another item carries, and refuses nothing.",
     )
 
 
@@ -615,9 +617,13 @@ def d14_nearly_full(catalog: Catalog, highest: int, most: int) -> Seen:
         Kind.FACT,
         _entry_of(catalog),
         (f"its highest number is {catalog.written(highest)}, and width {catalog.width} writes up to {most}",),
-        f"{most - highest} number(s) are left. A wider width renames every item and every link to one.",
+        f"{_left(most - highest)} A wider width renames every item and every link to one.",
         None,
     )
+
+
+def _left(count: int) -> str:
+    return "No number is left." if count == 0 else f"{count} number(s) are left."
 
 
 def d14_looked_at(count: int) -> str:
