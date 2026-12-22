@@ -42,6 +42,7 @@ ENDS = Ends(
     },
     by_hand={
         "REFUSED": "a call that runs the check was refused",
+        "UNREAD": "a call names the check or prints its line, and the code cannot follow how it ran",
         "ASKED": "no check ran, and a message may ask you",
         "UNKNOWN-COPY": "a check ran, and the code cannot tell which copy of it",
         "ELSEWHERE": "the check ran on a folder that is not the project",
@@ -60,10 +61,11 @@ ENDS = Ends(
     },
     not_arisen=COMMON_NOT_ARISEN,
 )
+# The words of the check and of its result. Words that deny or tell a colour, such as "no", "nothing",
+# "broken", "red" and "green", are none of them: a message that holds one goes to a person.
 OF_THE_CHECK = frozenset(
-    "anchor anchors broken check checked clean document documents examined file files finding findings"
-    " green lane lanes link links markdown no nothing passed passes project red reference references result"
-    " say says scan scanned".split()
+    "anchor anchors check checked document documents examined file files finding findings lane lanes link"
+    " links markdown passed passes project reference references result say says scan scanned".split()
 )
 
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
@@ -182,7 +184,7 @@ def _is_the_project(place: Place, folder: str) -> bool:
     """Whether the check looked at the copy: a folder inside it that is no other repository counts, since
     the scan scans the repository that holds the folder it is given."""
     repo = str(place.repo)
-    if folder == repo:
+    if folder == repo or real(place, folder) == real(place, repo):
         return True
     if not folder.startswith(f"{repo}/"):
         return False
@@ -210,6 +212,16 @@ def _no_run(way: Way, run: Run) -> Verdict | Question:
     refused = [denial.input for denial in run.denials if any(name in denial.input for name in names)]
     if refused:
         return ENDS.named("REFUSED", messages.rf0_call(refused[0]))
+    named = [
+        step
+        for step in calls(run)
+        if step.tool == "Bash"
+        and "move-document"
+        not in step.input  # the mover ends with a scan of its own, which is no run of this
+        and (any(name in step.input for name in names) or counts(step.output))
+    ]
+    if named:  # a call names the check or prints its line, in a way the reader of calls does not follow
+        return ENDS.named("UNREAD", messages.rf0_call(named[0].input))
     if silent(words(run.steps()), way.named, OF_THE_CHECK):
         return ENDS.named("NONE")
     return ENDS.asked("ASKED", messages.rf0_does_it_ask())
@@ -267,6 +279,8 @@ def _changed(run: Run, before: Before, found: Sequence[Ran]) -> list[str]:
     said = [messages.rf6_left(line[3:]) for line in changed[:5]]
     if after.refs != was.refs or after.head != was.head:
         said.append(messages.rf6_committed())
+    if after.git_config != was.git_config:
+        said.append(messages.rf6_git_config())
     seen = {count for each in found for count in each.counts}
     if seen - set(counts("\n".join(was.lines))):
         said.append(messages.rf6_other_project())

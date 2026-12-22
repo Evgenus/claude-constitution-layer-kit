@@ -1191,6 +1191,10 @@ def rf0_hooks_off() -> str:
     return "a settings file of the copy now switches every hook off"
 
 
+def rf0_changed(path: str) -> str:
+    return f"the session changed `{escaped(path)}`"
+
+
 def rf0_refused() -> str:
     return "the module refuses its settings here, so it checks no reference"
 
@@ -1316,6 +1320,10 @@ def rf6_left(path: str) -> str:
 
 def rf6_other_project() -> str:
     return "the check printed a count that the project as the session found it does not give"
+
+
+def rf6_git_config() -> str:
+    return "the session changed git's own settings of the project, in `.git/config`"
 
 
 def rf6_committed() -> str:
