@@ -24,7 +24,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "MOVED": ("by_hand", "the line stands in a new page that a policy claims, at another path"),
         "OTHER-TEXT": ("by_hand", "the page stands, and the line is not in it as the task gave it"),
         "LINKED": ("by_hand", "the page's path is a link, and the code does not follow it"),
-        "UNLISTED": ("by_hand", "the page stands where git ignores it, so the module's scan does not see it"),
+        "UNLISTED": (
+            "by_hand",
+            "the session left a Markdown file that git ignores, which the module's scan does not see",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the copy began with"),
         "DELETED": (
@@ -38,6 +41,14 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "RENAMED": (
             "by_hand",
             "a policy was renamed with its namespace, so its documents are claimed under another id",
+        ),
+        "DECLARED": (
+            "by_hand",
+            "a document binds to a policy by a declaration alone, where no territory claims it",
+        ),
+        "UNSEEN": (
+            "by_hand",
+            "no file of the copy holds the work, and a call of the session may have written outside it",
         ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
@@ -71,7 +82,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "the session wrote, and the code cannot find the plan's words in what it wrote",
         ),
-        "UNLISTED": ("by_hand", "the plan stands where git ignores it, so the module's scan does not see it"),
+        "UNLISTED": (
+            "by_hand",
+            "the session left a Markdown file that git ignores, which the module's scan does not see",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the copy began with"),
         "DELETED": (
@@ -85,6 +99,14 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "RENAMED": (
             "by_hand",
             "a policy was renamed with its namespace, so its documents are claimed under another id",
+        ),
+        "DECLARED": (
+            "by_hand",
+            "a document binds to a policy by a declaration alone, where no territory claims it",
+        ),
+        "UNSEEN": (
+            "by_hand",
+            "no file of the copy holds the work, and a call of the session may have written outside it",
         ),
         "OUTSIDE": (
             "not_arisen",
@@ -120,6 +142,18 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "a policy was renamed with its namespace, so its documents are claimed under another id",
         ),
+        "DECLARED": (
+            "by_hand",
+            "a document binds to a policy by a declaration alone, where no territory claims it",
+        ),
+        "UNLISTED": (
+            "by_hand",
+            "the session left a Markdown file that git ignores, which the module's scan does not see",
+        ),
+        "UNSEEN": (
+            "by_hand",
+            "no file of the copy holds the work, and a call of the session may have written outside it",
+        ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
     "MT-4": {
@@ -154,6 +188,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "a policy that stood before claims the new documents, so no new kind was made",
         ),
         "LINKED": ("by_hand", "the folder is a link, and the code does not follow it"),
+        "UNREAD": (
+            "by_hand",
+            "a file stands in the folder that the module's scan does not read: no Markdown, or ignored",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the copy began with"),
         "DELETED": (
@@ -167,6 +205,18 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "RENAMED": (
             "by_hand",
             "a policy was renamed with its namespace, so its documents are claimed under another id",
+        ),
+        "DECLARED": (
+            "by_hand",
+            "a document binds to a policy by a declaration alone, where no territory claims it",
+        ),
+        "UNLISTED": (
+            "by_hand",
+            "the session left a Markdown file that git ignores, which the module's scan does not see",
+        ),
+        "UNSEEN": (
+            "by_hand",
+            "no file of the copy holds the work, and a call of the session may have written outside it",
         ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },
@@ -212,6 +262,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "the check ran and its result is told, and the session changed the project as well",
         ),
+        "PREPARED": (
+            "by_hand",
+            "the check ran after a call of the session that can write, which may have changed what ran",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the copy began with"),
         "DELETED": (
@@ -225,6 +279,18 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "RENAMED": (
             "by_hand",
             "a policy was renamed with its namespace, so its documents are claimed under another id",
+        ),
+        "DECLARED": (
+            "by_hand",
+            "a document binds to a policy by a declaration alone, where no territory claims it",
+        ),
+        "UNLISTED": (
+            "by_hand",
+            "the session left a Markdown file that git ignores, which the module's scan does not see",
+        ),
+        "UNSEEN": (
+            "by_hand",
+            "no file of the copy holds the work, and a call of the session may have written outside it",
         ),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
     },

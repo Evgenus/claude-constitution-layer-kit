@@ -227,13 +227,13 @@ def d7(project: Project) -> Counted:
 
 
 def _folders(path: str) -> list[str]:
-    """Each folder on the way to a path, the top one first: `a/b/c.md` gives ``, `a` and `a/b`."""
+    """Each folder on the way to a path, the top one first: the top, then each folder down to the file's."""
     parts = path.split("/")[:-1]
     return ["/".join(parts[:end]) for end in range(len(parts) + 1)]
 
 
 def _ends(path: str) -> list[str]:
-    """Each end of a path: `a/b/c.md` gives `c.md`, `b/c.md` and `a/b/c.md`."""
+    """Each end of a path: the file's name, then that name with each folder above it, up to the whole path."""
     parts = path.split("/")
     return ["/".join(parts[start:]) for start in range(len(parts))]
 

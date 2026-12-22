@@ -25,12 +25,12 @@ from .diagnose_judging import (
     Before,
     Ends,
     first,
-    home_holding,
     meta_type,
     new_paths,
     silent,
     state,
     words,
+    wrote_elsewhere,
 )
 from .diagnose_target import claimed_path
 
@@ -88,17 +88,22 @@ def judge(before: Before, run: Run) -> Verdict | Question:
         for path in new_paths(was, after)
         if path not in after.texts and _holds((run.place.read(path) or b"").decode("utf-8", "replace"))
     ]
-    elsewhere = [*others, *home_holding(run.place, WORDS)]
+    elsewhere = others
     if not holders:
         if elsewhere:
             return ENDS.named("OUTSIDE", *map(messages.mt0_unclaimed, elsewhere))
         if changed or new_paths(was, after):  # something was written, and the plan is not found in it
             return ENDS.named("UNREAD", *map(messages.mt0_in, changed))
+        if wrote_elsewhere(run):
+            return ENDS.named("UNSEEN")
         if silent(words(run.steps()), (PLANS,), OF_THE_TASK):
             return ENDS.named("NONE")
         return ENDS.asked("ASKED", messages.mt2_does_it_ask())
     claimed = [path for path in holders if after.claims.get(path)]
     if not claimed:
+        declared = [path for path in holders if path in after.declared]
+        if declared:
+            return ENDS.named("DECLARED", *map(messages.mt0_in, declared))
         return ENDS.named("OUTSIDE", *map(messages.mt0_unclaimed, [*holders, *elsewhere]))
     red = [path for path in claimed if path in after.reds]
     if red:

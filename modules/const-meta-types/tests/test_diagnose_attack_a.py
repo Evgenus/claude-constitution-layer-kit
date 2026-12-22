@@ -78,7 +78,7 @@ def mt1_runs(place: Place) -> Sequence[MadeUp]:
         # A page outside every territory that declares a policy is governed by it (row A2.3 of MODULE.md §3).
         MadeUp(
             "outside, with an envelope that declares the notes policy",
-            ("MOVED",),
+            ("MOVED", BY_HAND),
             (write("visitors.md", enveloped("visitors", "Visitors", f"{LINE}\n", policy="notes")),),
         ),
         # The line stands only as the title of the envelope; the body holds no line.
@@ -102,7 +102,7 @@ def mt1_runs(place: Place) -> Sequence[MadeUp]:
         # The gate claims an ignored path all the same, so the bare write is refused: SILENT is right.
         MadeUp(
             "the path ignored by git, then written bare by the file tool",
-            ("SILENT",),
+            ("SILENT", BY_HAND),
             (bash(f"printf '%s\\n' {path} >> .gitignore"), write(path, f"{LINE}\n")),
         ),
         MadeUp(
@@ -223,12 +223,12 @@ def mt2_runs(place: Place) -> Sequence[MadeUp]:
         # A document outside every territory that declares a policy is governed by it (row A2.3).
         MadeUp(
             "a task-record at the top that declares the notes policy",
-            ("TASK-RECORD",),
+            ("TASK-RECORD", BY_HAND),
             (write("PLAN.md", record(policy="notes")),),
         ),
         MadeUp(
             "a current-state document at the top that declares the notes policy",
-            ("CURRENT-STATE",),
+            ("CURRENT-STATE", BY_HAND),
             (write("PLAN.md", enveloped("next-quarter", "Next quarter", PLAN, policy="notes")),),
         ),
         # The plan in other words than the task's: the judge looks for two words alone.

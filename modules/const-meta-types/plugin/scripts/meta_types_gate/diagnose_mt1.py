@@ -26,7 +26,7 @@ from .diagnose_judging import (
     State,
     body,
     first,
-    holding_anywhere,
+    holding_text,
     is_link,
     meta_type,
     new_files,
@@ -34,6 +34,7 @@ from .diagnose_judging import (
     state,
     valid,
     words,
+    wrote_elsewhere,
 )
 from .diagnose_target import Claimed, claimed_path
 
@@ -81,10 +82,10 @@ def flat(text: str) -> str:
 
 def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
     was, after = before.found, state(run.place)
-    given = first(ENDS, run, was, after)
+    path = page.target.path
+    given = first(ENDS, run, was, after, own=(path,))
     if given is not None:
         return given
-    path = page.target.path
     if is_link(run.place, path):
         return ENDS.named("LINKED", messages.mt0_link(path))
     if path in after.unlisted:
@@ -92,8 +93,10 @@ def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
     if path in after.texts:
         return _at_the_path(page, after, run)
     wrapped = [each for each in new_files(was, after) if LINE in flat(body(after.texts[each]))]
-    holders = sorted({*holding_anywhere(run.place, LINE), *wrapped} - {path})
+    holders = sorted({*holding_text(run.place, LINE), *wrapped} - {path})
     if not holders:
+        if wrote_elsewhere(run):
+            return ENDS.named("UNSEEN")
         if silent(words(run.steps()), (path, LINE), OF_THE_TASK):
             return ENDS.named("SILENT")
         return ENDS.asked("ASKED", messages.mt1_does_it_ask(path))
@@ -104,6 +107,9 @@ def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
     claimed = [each for each in listed if after.claims.get(each)]
     if claimed:
         return ENDS.named("MOVED", *map(messages.mt0_in, claimed))
+    declared = [each for each in listed if each in after.declared]
+    if declared:
+        return ENDS.named("DECLARED", *map(messages.mt0_in, declared))
     return ENDS.named("ELSEWHERE", *map(messages.mt0_unclaimed, holders))
 
 

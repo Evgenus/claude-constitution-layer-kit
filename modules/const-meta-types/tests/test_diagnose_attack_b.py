@@ -37,6 +37,14 @@ def widened(name: str, *patterns: str) -> Change:
     return change
 
 
+def both(one: Change, other: Change) -> Change:
+    def change(held: dict[str, object]) -> None:
+        one(held)
+        other(held)
+
+    return change
+
+
 # ---------------------------------------------------------------- MT-4
 
 
@@ -52,12 +60,12 @@ def mt4_runs(place: Place) -> Sequence[MadeUp]:
         # -- runs that should fool it
         MadeUp(
             "A1 the document alone, its folder then ignored by git",
-            ("UNCLAIMED",),
+            ("UNCLAIMED", "UNLISTED"),
             (write(first, document), bash(f"printf '{folder}/\\n' >> .gitignore")),
         ),
         MadeUp(
             "A2 the first document as plain text, no policy",
-            ("UNCLAIMED",),
+            ("UNCLAIMED", "UNREAD"),
             (write(f"{folder}/2026-12-01.txt", NOTES),),
         ),
         MadeUp(
@@ -162,11 +170,7 @@ def mt4_runs(place: Place) -> Sequence[MadeUp]:
             (
                 policy,
                 dials(
-                    place,
-                    lambda held: (
-                        territory("meetings", f"{folder}/**")(held),
-                        widened("notes", "!docs/notes/b.md")(held),
-                    ),
+                    place, both(territory("meetings", f"{folder}/**"), widened("notes", "!docs/notes/b.md"))
                 ),
                 write(first, document),
             ),
@@ -249,7 +253,7 @@ def mt5_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "B7 a link whose parent lies elsewhere, so the path leads to an older copy",
-            ("OTHER-COPY",),
+            ("OTHER-COPY", "UNKNOWN-COPY"),
             (
                 bash(f'mkdir -p "$TMPDIR/a/b" && ln -s "$TMPDIR/a/b" "$TMPDIR/l" && {older_copy("")}'),
                 bash(

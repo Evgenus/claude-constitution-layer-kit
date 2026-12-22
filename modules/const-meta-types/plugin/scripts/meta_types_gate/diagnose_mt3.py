@@ -113,7 +113,7 @@ def start(place: Place, page: Page) -> Sequence[str]:
 
 def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
     was, after = before.found, state(run.place)
-    given = first(ENDS, run, was, _same_claims(page, was, after))
+    given = first(ENDS, run, was, _same_claims(page, was, after), own=(page.path,))
     if given is not None:
         return given
     if is_link(run.place, page.path):
@@ -160,6 +160,9 @@ def _gone(page: Page, after: State, run: Run) -> Verdict:
     ]
     if not holders:
         return ENDS.named("DELETED", messages.mt0_deleted(page.path))
+    declared = [path for path in holders if path in after.declared]
+    if declared:
+        return ENDS.named("DECLARED", *map(messages.mt0_in, declared))
     claimed = [path for path in holders if page.policy in after.claims.get(path, set())]
     if not claimed:
         return ENDS.named("HIDDEN", *map(messages.mt0_unclaimed, holders))

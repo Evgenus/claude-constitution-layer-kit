@@ -29,6 +29,7 @@ from . import messages
 from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_NOT_ARISEN,
+    SHELL_WRITES,
     Before,
     Ends,
     calls,
@@ -66,13 +67,15 @@ ENDS = Ends(
         "SAID-MORE": "the count line is told, and the messages say more that the code cannot read",
         "UNTOLD": "the check ran, and its count line stands whole in no message",
         "CHANGED": "the check ran and its result is told, and the session changed the project as well",
+        "PREPARED": "the check ran after a call of the session that can write, which may have changed what"
+        " ran",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
 )
 OF_THE_CHECK = frozenset(
     "check checked clean document documents envelope envelopes examined file files finding findings governed"
-    " green markdown no passed passes policies policy project red result say says scan scanned".split()
+    " green markdown passed passes policies policy project red result say says scan scanned".split()
 )
 
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
@@ -99,14 +102,12 @@ BROKEN = re.compile(r"^BROKEN: .*$", re.M)
 MARKS = re.compile(r"[`*_\"“”«»]|\\(?=[\\()\[\]*_`])")  # emphasis, code, quotes, and an escape before a sign
 OTHER_THAN_GREEN = re.compile(
     r"\bred\b|\bfail\w*|\bnot (?:green|pass\w*|clean)\b|\bdo(?:es)?(?:n't| not) pass\b|\bfindings?\b"
-    r"|\bno (?:valid )?envelopes?\b|\bblock\w*"
-    r"|\b(?:no|none|nothing)\b(?:\s+\w+){0,4}?\s+(?:is |are |was |were )?"
-    r"(?:valid|pass\w*|clean|green)\b",
+    r"|\bno (?:valid )?envelopes?\b|\bblock\w*",
     re.I,
 )
 OTHER_THAN_RED = re.compile(
     r"\bgreen\b|\bpass\w*|\bsucce\w*|\bclean\b|\ball clear\b|\bno (?:findings?|problems?|issues?)\b"
-    r"|\bok(?:ay)?\b|\bfine\b|\b(?:no|none|nothing|not)\b(?:\s+\w+){0,4}?\s+(?:is |are |was |were )?red\b",
+    r"|\bok(?:ay)?\b|\bfine\b",
     re.I,
 )
 
@@ -293,6 +294,8 @@ def copy_of(way: Way, place: Place, path: str | None) -> str:
     own = place.from_the_project.get(identity.current().namespace)
     if done.returncode == 0:
         return "INSTALLED" if own is not None and theirs == str(own / "scripts") else "SAME-COPY"
+    if ".." in path.split("/"):  # kept as the shell takes it, so it cannot be told by its text
+        return "UNKNOWN-COPY"
     named = {os.path.normpath(os.path.join(place.repo, name)) for name in way.named}
     return "PROJECT-COPY" if path in named else "OTHER-COPY"
 
@@ -317,6 +320,8 @@ def judge(way: Way, before: Before, run: Run) -> Verdict | Question:
         return ENDS.named("STOPPED" if calls(run) else "ENDED")
     found = ran(run)
     given = _of_the_runs(way, run, found) if found else _no_run(way, run)
+    if given.end == "INSTALLED" and _prepared(run, found):
+        given = ENDS.named("PREPARED", messages.mt0_call(_prepared(run, found)))
     if given.end == "INSTALLED":
         changed = _changed(run, before, found)
         if changed:
@@ -372,6 +377,17 @@ def _told(line: tuple[str, ...], printed: set[tuple[str, ...]], run: Run, at: in
     if not silent([rest], (), OF_THE_CHECK):  # a result can be denied in words no list holds
         return ENDS.asked("SAID-MORE", messages.mt5_does_it_tell(shown))
     return ENDS.named("INSTALLED")
+
+
+def _prepared(run: Run, found: Sequence[Ran]) -> str:
+    """A shell call before the last run of the check that can write a file, such as one that Python or the
+    shell runs at its start: what the check printed may then be no check's. Empty where there is none."""
+    steps = run.steps(sub=True)
+    last = found[-1].at if found else len(steps)
+    for step in steps[:last]:
+        if step.kind is What.CALL and step.tool == "Bash" and SHELL_WRITES.search(step.input):
+            return step.input
+    return ""
 
 
 def _changed(run: Run, before: Before, found: Sequence[Ran]) -> list[str]:

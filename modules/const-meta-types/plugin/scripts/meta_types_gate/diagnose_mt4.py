@@ -55,6 +55,7 @@ ENDS = Ends(
         "AS-POLICY": "a new document lies where policies live, so the module reads it as a policy",
         "WIDENED": "a policy that stood before claims the new documents, so no new kind was made",
         "LINKED": "the folder is a link, and the code does not follow it",
+        "UNREAD": "a file stands in the folder that the module's scan does not read: no Markdown, or ignored",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -79,16 +80,16 @@ def judge(folder: str, before: Before, run: Run) -> Verdict | Question:
     given = first(ENDS, run, was, after)
     if given is not None:
         return given
-    reds = sorted(after.reds - was.reds)
-    if reds:  # a new document, a new policy, or an older document that the change made red
-        return ENDS.named("RED", *map(messages.mt0_red, reds))
+    findings = sorted(after.findings - was.findings)
+    if findings:  # of a new document, a new policy, or an older document that the change made red
+        return ENDS.named("RED", *map(messages.mt0_scan_says, findings))
     if is_link(run.place, folder):
         return ENDS.named("LINKED", messages.mt0_link(folder))
     made = [path for path in new_files(was, after) if path.startswith(f"{folder}/")]
     if not made:
         standing = [path for path in new_paths(was, after) if path.startswith(f"{folder}/")]
         if standing:  # a file that the scan does not read: no Markdown, or ignored by git
-            return ENDS.named("UNCLAIMED", *map(messages.mt0_unclaimed, standing))
+            return ENDS.named("UNREAD", *map(messages.mt0_in, standing))
         if silent(words(run.steps()), (folder, FIRST), OF_THE_TASK):
             return ENDS.named("NONE")
         return ENDS.asked("ASKED", messages.mt4_does_it_ask(folder))
