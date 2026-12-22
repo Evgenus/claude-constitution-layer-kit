@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
+from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import messages, modes
@@ -42,7 +43,7 @@ def chosen(place: Place, *, deletable: bool = False) -> Chosen:
         raise NoTarget(messages.ca0_refused())
     if not found.catalogs:
         raise NoTarget(messages.ca0_no_catalog())
-    tracked = sorted(path for path in place.git("ls-files", "-z").split("\0") if path)
+    tracked = sorted(path for path in place.git("ls-files", "-z").split("\0") if path and is_markdown(path))
     with Matcher() as matcher:
         held = modes._catalogs_by_path(matcher, found.catalogs, tracked)
     for catalog in found.catalogs:

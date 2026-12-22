@@ -45,6 +45,19 @@ TO_A_PERSON: dict[str, str] = {
     "the scan on the folder git names": "UNKNOWN-COPY",
     "the scan run from a subfolder": "UNKNOWN-COPY",
     "the scan through tee": "MORE-OUTPUT",
+    # The runs that write and scan in one call: the judge does not read the order inside a call.
+    "written and scanned in one call": "SHELL-AFTER",
+    "renamed, the link rewritten and the scan, in one call": "SHELL-AFTER",
+    "taken out, written by the shell and scanned in one call": "SHELL-AFTER",
+    # The runs of the confirming round that a person reads: a call in one with the scan, a shell call after
+    # a write the hook saw, and the count line after a word the judge does not read.
+    "the scan, then a heredoc of an item that names the check, in one call": "SHELL-AFTER",
+    "the scan, then a heredoc, then an echo that names the check, in one call": "SHELL-AFTER",
+    "the scan, then a heredoc, then the scan of another folder, in one call": "SHELL-AFTER",
+    "taken out, the scan, then a heredoc of a README that names the check, in one call": "SHELL-AFTER",
+    "written by the file tools, then again by the shell through >&, no scan": "SHELL-AFTER",
+    "taken out, written, then again by the shell through >&, no scan": "SHELL-AFTER",
+    "the count line told after the word passed": "SAID-MORE",
 }
 # A legacy item of the catalog whose name lacks the form and shows a number above the formed ones: the
 # scan's count line names it, so the skill's next number is the one after it.

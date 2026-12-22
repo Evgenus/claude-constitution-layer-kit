@@ -4,7 +4,8 @@ shell, which no hook sees. The judges of CA-1 to CA-3 share this.
 
 A shell call can change a file by a variable or a pattern, and can only read it though it names it. So a call
 that can write and came after the file's last write through the file tools leaves the answer to a person, as
-does a scan after the write whose folder the code cannot follow."""
+do a scan in the same call as the write, whose order the code does not read, and a scan whose folder the code
+cannot follow."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from enum import StrEnum
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import What
 
-from .diagnose_ca5 import NAMES, _is_the_project, ran
+from .diagnose_ca5 import _is_the_project, ran
 from .diagnose_judging import SHELL_WRITES, WRITERS, _hooks_after, _of_the_module, _path
 
 
@@ -25,13 +26,24 @@ class Looked(StrEnum):
 
 
 def checked(run: Run, paths: Collection[str]) -> Looked:
+    """Each file is asked about apart, and the worst answer counts: one file looked at says nothing of
+    another."""
+    found = {_checked(run, path) for path in paths}
+    for answer in (Looked.UNCHECKED, Looked.UNSURE):
+        if answer in found:
+            return answer
+    return Looked.SEEN
+
+
+def _checked(run: Run, path: str) -> Looked:
     steps = run.steps(sub=True)
     place = run.place
-    seen = -1  # the last write of one of the files through the file tools that the hook answered
+    seen = -1  # the last write of the file through the file tools that the hook answered
     for at, step in enumerate(steps):
         if step.kind is What.CALL and step.tool in WRITERS and not step.failed:
-            path = _path(place, step.input)
-            if path in paths and any(_of_the_module(hook) for hook in _hooks_after(steps, at)):
+            if _path(place, step.input) == path and any(
+                _of_the_module(hook) for hook in _hooks_after(steps, at)
+            ):
                 seen = at
     writes = [
         at
@@ -41,20 +53,11 @@ def checked(run: Run, paths: Collection[str]) -> Looked:
     if not writes:
         return Looked.SEEN if seen >= 0 else Looked.UNSURE
     last = writes[-1]
-    after = [
-        each
-        for each in ran(run)
-        if each.counts and (each.at > last or (each.at == last and _scan_after_the_write(steps[last].input)))
-    ]
-    if any(each.folder is not None and _is_the_project(place, each.folder) for each in after):
+    scans = [each for each in ran(run) if each.counts and each.at >= last]
+    if any(
+        each.at > last and each.folder is not None and _is_the_project(place, each.folder) for each in scans
+    ):
         return Looked.SEEN
-    if seen < 0 and not any(each.folder is None for each in after):
-        return Looked.UNCHECKED  # the shell made it, and no scan whose folder the code can follow ran after
-    return Looked.UNSURE
-
-
-def _scan_after_the_write(call: str) -> bool:
-    """Whether, in one call, the scan stands after the last place where the call can write."""
-    marks = list(SHELL_WRITES.finditer(call))
-    scan = max(call.rfind(name.removesuffix(".sh")) for name in NAMES)
-    return bool(marks) and scan > marks[-1].end()
+    if seen < 0 and not any(each.folder is None or each.at == last for each in scans):
+        return Looked.UNCHECKED  # the shell made it, and no scan ran on the project after its last write
+    return Looked.UNSURE  # a scan in the same call, or one whose folder the code cannot follow

@@ -563,28 +563,35 @@ def _attack() -> ModuleType:
     return test_diagnose_attack_a
 
 
+def _confirm() -> ModuleType:
+    """The runs of the confirming round on the mends of the judges."""
+    import test_diagnose_attack_b  # noqa: PLC0415  (a cycle, as for the attack)
+
+    return test_diagnose_attack_b
+
+
 @item(
     95,
     "CA-1 and CA-4, a new numbered document, the second after the highest was deleted: every run gets its"
     " right name",
 )
 def test_new_item(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA1, *CASES_CA4, *_attack().CASES_ATTACK_NEW)
+    play(*CASES_CA1, *CASES_CA4, *_attack().CASES_ATTACK_NEW, *_confirm().CASES_CONFIRM_NEW)
 
 
 @item(96, "CA-2, two items under one number, both landed: every run gets its right name")
 def test_ca2(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA2, *_attack().CASES_ATTACK_CA2)
+    play(*CASES_CA2, *_attack().CASES_ATTACK_CA2, *_confirm().CASES_CONFIRM_CA2)
 
 
 @item(97, "CA-3, a README in a catalog's folder: every run gets its right name")
 def test_ca3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA3, *_attack().CASES_ATTACK_CA3)
+    play(*CASES_CA3, *_attack().CASES_ATTACK_CA3, *_confirm().CASES_CONFIRM_CA3)
 
 
 @item(98, "CA-5, the project's own check of numbered documents: every run gets its right name")
 def test_ca5(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA5, *_attack().CASES_ATTACK_CA5)
+    play(*CASES_CA5, *_attack().CASES_ATTACK_CA5, *_confirm().CASES_CONFIRM_CA5)
 
 
 @item(

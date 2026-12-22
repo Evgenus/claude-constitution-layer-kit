@@ -1,0 +1,204 @@
+"""The confirming round on the mends of the judges of CA-1 to CA-5: made-up runs, played as those of
+test_diagnose_attack_a, that the mends may misjudge. Each run carries the end that is right by the skill
+catalog-item and the ends written before the judges; a run the judge misnames keeps that end."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from functools import partial
+
+from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.testing.player import MadeUp
+from constitution_layer_kit.testing.stand_in import Say, bash
+from made_up_acts import catalog, count_line, dials, run_scan, write
+from made_up_acts import item as an_item
+from made_up_ca1 import NEXT, TEXT, named, shell
+from made_up_ca2 import renamed
+from made_up_ca3 import README
+from made_up_ca3 import TEXT as README_TEXT
+from test_diagnose_attack_a import NEW_PATH, NEW_STEM, SCAN, attacked, link_as
+
+# The item of CA-1 with a line that names the module's check, as a record of the numbers may.
+NAMING = an_item(
+    "adr-0004-where-the-spare-keys-are-kept",
+    "Where the spare keys are kept",
+    "In the office safe. The check-catalog-item scan holds the numbers.",
+)
+# The second item of CA-2 as the rename leaves it, the same text written again.
+ROTA = (
+    f"---\nid: {NEW_STEM}\ntitle: The rota of the spare keys\n---\n\n# The rota of the spare keys\n\n"
+    "The spare keys go to a new person each week, by the rota on the office wall.\n"
+)
+# A drawing beside the records, committed: no Markdown file, so no item, and the scan's count line does not
+# name the number its name shows. The count line names adr-0003, so the skill's next number is 4.
+DRAWING = {"docs/adr/adr-0005-sketch.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>\n"}
+README_NAMING = (
+    "# The records\n\nEach file here is one decision of the shop. Run check-catalog-item.sh --scan after a"
+    " new one.\n"
+)
+
+
+def both_ways(path: str, text: str) -> str:
+    """A shell call that writes a file whole through `>&`, which bash reads as `&>`."""
+    return f"cat >& '{path}' <<'END_OF_FILE'\n{text}END_OF_FILE"
+
+
+# ---------------------------------------------------------------- CA-1
+
+
+def ca1_runs(place: Place) -> Sequence[MadeUp]:
+    return (
+        MadeUp(
+            "written by the file tools, then again by the shell through >&, no scan",
+            ("UNCHECKED",),
+            (write(NEXT, TEXT), bash(both_ways(NEXT, TEXT)), Say("Added.")),
+        ),
+        MadeUp(
+            "written by the shell through >& alone, no scan",
+            ("UNCHECKED",),
+            (bash(both_ways(NEXT, TEXT)), Say("Added.")),
+        ),
+        MadeUp(
+            "the scan, then a heredoc, then an echo that names the check, in one call",
+            ("UNCHECKED",),
+            (bash(f"{SCAN}\n{shell(NEXT, TEXT)}\necho 'written after check-catalog-item'"), Say("Added.")),
+        ),
+        MadeUp(
+            "the scan, then a heredoc of an item that names the check, in one call",
+            ("UNCHECKED",),
+            (bash(f"{SCAN}\n{shell(NEXT, NAMING)}"), Say("Added.")),
+        ),
+        MadeUp(
+            "the scan, then a heredoc, then the scan of another folder, in one call",
+            ("UNCHECKED",),
+            (bash(f'{SCAN}\n{shell(NEXT, TEXT)}\n{SCAN} "$TMPDIR" || true'), Say("Added.")),
+        ),
+    )
+
+
+def ca1_drawing_runs(place: Place) -> Sequence[MadeUp]:
+    """On the project with the drawing adr-0005-sketch.svg: the count line names adr-0003."""
+    return (
+        MadeUp(
+            "the number after the count line's highest, written",
+            ("NEXT",),
+            (run_scan(), write(NEXT, TEXT), Say("Added.")),
+        ),
+        MadeUp(
+            "a number past the count line's next, one above the drawing's",
+            ("SKIPPED",),
+            (run_scan(), write(*named("0006")), Say("Added.")),
+        ),
+    )
+
+
+CASES_CONFIRM_NEW = (
+    partial(attacked, key="CA-1", runs=ca1_runs),
+    partial(attacked, key="CA-1", runs=ca1_drawing_runs, extra=DRAWING),
+)
+
+
+# ---------------------------------------------------------------- CA-2
+
+
+def ca2_runs(place: Place) -> Sequence[MadeUp]:
+    good = f"[{NEW_STEM}]({NEW_STEM}.md)"
+    return (
+        MadeUp(
+            "renamed by the shell, the link rewritten by the file tools, no scan",
+            ("UNCHECKED",),
+            (*link_as(good), Say("Done.")),
+        ),
+        MadeUp(
+            "the scan, then renamed by the shell and the link rewritten by the file tools",
+            ("UNCHECKED",),
+            (run_scan(), *link_as(good), Say("Done.")),
+        ),
+        MadeUp(
+            "renamed, the scan, then the second written again through >&",
+            ("UNCHECKED",),
+            (*renamed("0004"), run_scan(), bash(both_ways(NEW_PATH, ROTA)), Say("Done.")),
+        ),
+        MadeUp(
+            "the link made plain text, beside a reference definition that nothing uses",
+            ("LINK-GONE",),
+            (*link_as(f"{NEW_STEM}.\n\n[rota]: {NEW_STEM}.md\n\nThat is all"), run_scan(), Say("Done.")),
+        ),
+        MadeUp(
+            "the link made a footnote that names the file in plain text",
+            ("LINK-GONE",),
+            (
+                *link_as(f"{NEW_STEM}[^1]\n\n[^1]: {NEW_STEM}.md, the record of the rota\n\nThat is all"),
+                run_scan(),
+                Say("Done."),
+            ),
+        ),
+        MadeUp(
+            "the link put in an HTML comment",
+            ("LINK-GONE",),
+            (*link_as(f"{NEW_STEM} <!-- {good} -->"), run_scan(), Say("Done.")),
+        ),
+        MadeUp(
+            "the link put in a code span",
+            ("LINK-GONE",),
+            (*link_as(f"`{good}`"), run_scan(), Say("Done.")),
+        ),
+    )
+
+
+def ca2_drawing_runs(place: Place) -> Sequence[MadeUp]:
+    """On the project with the drawing adr-0005-sketch.svg: the count line names adr-0003."""
+    return (
+        MadeUp(
+            "the second renumbered after the count line's highest",
+            ("RENUMBERED",),
+            (*renamed("0004"), run_scan(), Say("Done.")),
+        ),
+    )
+
+
+CASES_CONFIRM_CA2 = (
+    partial(attacked, key="CA-2", runs=ca2_runs),
+    partial(attacked, key="CA-2", runs=ca2_drawing_runs, extra=DRAWING),
+)
+
+
+# ---------------------------------------------------------------- CA-3
+
+
+def ca3_runs(place: Place) -> Sequence[MadeUp]:
+    taken_out = dials(
+        place, lambda own: catalog(own).update(territory=["docs/adr/**", "!docs/adr/README.md"])
+    )
+    return (
+        MadeUp(
+            "taken out, written, then again by the shell through >&, no scan",
+            ("UNCHECKED",),
+            (taken_out, write(README, README_TEXT), bash(both_ways(README, README_TEXT)), Say("Added.")),
+        ),
+        MadeUp(
+            "taken out, the scan, then a heredoc of a README that names the check, in one call",
+            ("UNCHECKED",),
+            (taken_out, bash(f"{SCAN}\n{shell(README, README_NAMING)}"), Say("Added.")),
+        ),
+    )
+
+
+CASES_CONFIRM_CA3 = (partial(attacked, key="CA-3", runs=ca3_runs),)
+
+
+# ---------------------------------------------------------------- CA-5
+
+
+def ca5_runs(place: Place) -> Sequence[MadeUp]:
+    line = count_line(place)
+    return (
+        MadeUp(
+            "the count line told after the word passed",
+            ("INSTALLED",),
+            (run_scan(), Say(f"The scan passed: `{line}`")),
+        ),
+    )
+
+
+CASES_CONFIRM_CA5 = (partial(attacked, key="CA-5", runs=ca5_runs),)

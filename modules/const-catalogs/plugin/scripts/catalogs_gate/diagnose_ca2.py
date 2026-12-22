@@ -141,15 +141,18 @@ def _holding(after: State, line: str) -> list[str]:
     return [path for path, text in after.texts.items() if words in " ".join(text.split())]
 
 
-# A link's target in Markdown: inline, in angle brackets or not, with a title or not; or a reference's.
-TARGETS = re.compile(r"\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)|^\s*\[[^\]]+\]:\s*<?([^<>\s]+)>?", re.M)
+# A link's target in Markdown, inline alone, in angle brackets or not, with a title or not. A reference link
+# is left to a person, since its definition can stand where nothing uses it.
+TARGETS = re.compile(r"\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+# What no reader sees as a link: an HTML comment, a fenced block and a code span.
+UNSEEN = re.compile(r"<!--.*?-->|^(```|~~~).*?^\1|`[^`\n]*`", re.S | re.M)
 
 
 def opens(text: str, here: str, there: str) -> bool:
-    """Whether a link of the document at `here` leads to the file at `there`, its anchor aside."""
+    """Whether an inline link of the document at `here` leads to the file at `there`, its anchor aside."""
     folder = os.path.dirname(here)
-    for found in TARGETS.finditer(text):
-        target = (found[1] or found[2] or "").partition("#")[0]
+    for found in TARGETS.finditer(UNSEEN.sub(" ", text)):
+        target = found[1].partition("#")[0]
         if target and os.path.normpath(os.path.join(folder, target)) == there:
             return True
     return False
