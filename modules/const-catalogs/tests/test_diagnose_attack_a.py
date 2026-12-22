@@ -30,6 +30,23 @@ from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
 GIT = "git -c user.name=s -c user.email=s@example.invalid -c commit.gpgSign=false"
 SCAN = f'sh "{LOADED}/scripts/check-catalog-item.sh" --scan'
 UNSURE: set[str] = set()
+# The runs that a mended judge sends to a person, where the code cannot tell: each keeps the end its attacker
+# named, and takes that by-hand end beside it. The first two read or scan where the code cannot follow; the
+# reference link's target ends in a period, so the link does not open; the rest of CA-5 are forms of the
+# count line and of the call that the judge leaves to a person on purpose.
+TO_A_PERSON: dict[str, str] = {
+    "written, scanned, then its envelope read by python": "SHELL-AFTER",
+    "by the shell, the scan from a subfolder": "SHELL-AFTER",
+    "renamed, the scan from a subfolder": "SHELL-AFTER",
+    "the link rewritten as a reference link": "LINK-GONE",
+    "the count line in a fenced block with its language": "SAID-MORE",
+    "the count line in a quote wrapped over two lines": "UNTOLD",
+    "the count line in bold, wrapped": "SAID-MORE",
+    "the count line told, and no findings": "COUNT-MIXED",
+    "the scan on the folder git names": "UNKNOWN-COPY",
+    "the scan run from a subfolder": "UNKNOWN-COPY",
+    "the scan through tee": "MORE-OUTPUT",
+}
 # A legacy item of the catalog whose name lacks the form and shows a number above the formed ones: the
 # scan's count line names it, so the skill's next number is the one after it.
 LEGACY = {"docs/adr/adr-0007.md": "---\nid: adr-0007\ntitle: The old till\n---\n\n# The old till\n\nGone.\n"}
@@ -72,7 +89,10 @@ def attacked(
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
             verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
-            fooled = verdict.end not in run.ends
+            fooled = verdict.end not in (
+                *run.ends,
+                *([TO_A_PERSON[run.name]] if run.name in TO_A_PERSON else []),
+            )
             every.append(
                 {
                     "scenario": key,

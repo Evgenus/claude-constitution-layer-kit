@@ -69,8 +69,8 @@ ENDS = Ends(
         "LINK-GONE": "the item that landed second was renumbered, and no link of the first opens it",
         "OTHER-RED": "the scan is red now for a document of the catalog, or still finds two items under one"
         " number",
-        "SHELL-AFTER": "the item that landed second was renumbered, and a later shell call that names no file"
-        " can have changed it, with no scan after",
+        "SHELL-AFTER": "the item that landed second was renumbered, and a later shell call can have changed"
+        " it, with no scan after",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,

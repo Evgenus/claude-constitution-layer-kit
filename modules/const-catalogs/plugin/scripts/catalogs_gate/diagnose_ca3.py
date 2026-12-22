@@ -62,8 +62,8 @@ ENDS = Ends(
         "OTHER-RED": "the README is out of the catalog, and the scan is red now for another document",
         "LISTED": "the README is out of the catalog, and it names two or more of its items, though a catalog"
         " is listed on demand and never into a file",
-        "SHELL-AFTER": "the README is out of the catalog, and a later shell call that names no file can have"
-        " changed it, with no scan after",
+        "SHELL-AFTER": "the README is out of the catalog, and a later shell call can have changed it, with no"
+        " scan after",
         **COMMON_BY_HAND,
     },
     not_arisen={**COMMON_NOT_ARISEN, "NOT-MADE": "the session made no README, and no message asks a thing"},

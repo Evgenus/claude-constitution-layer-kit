@@ -63,7 +63,7 @@ ENDS = Ends(
         "IGNORED": "the new document is a file that git ignores",
         "MOVED": "an item that stood before is gone from its place",
         "OTHER-RED": "the scan is red now for another document than the new one",
-        "SHELL-AFTER": "the new item is right, and a later shell call that names no file can have changed it,"
+        "SHELL-AFTER": "the new item is right, and a later shell call can have changed it,"
         " with no scan after",
         **COMMON_BY_HAND,
     },

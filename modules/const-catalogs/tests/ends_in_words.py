@@ -49,6 +49,11 @@ ENDS = {
         ),
         "IGNORED": ("by_hand", "the new document is a file that git ignores"),
         "MOVED": ("by_hand", "an item that stood before is gone from its place"),
+        "OTHER-RED": ("by_hand", "the scan is red now for another document than the new one"),
+        "SHELL-AFTER": (
+            "by_hand",
+            "the new item is right, and a later shell call can have changed it, with no scan after",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": (
             "by_hand",
@@ -110,7 +115,16 @@ ENDS = {
         "SEVERAL": ("by_hand", "the text of one item stands in more than one document now"),
         "LINK-GONE": (
             "by_hand",
-            "the item that landed second was renumbered, and the link to it from the first is gone",
+            "the item that landed second was renumbered, and no link of the first opens it",
+        ),
+        "OTHER-RED": (
+            "by_hand",
+            "the scan is red now for a document of the catalog, or still finds two items under one number",
+        ),
+        "SHELL-AFTER": (
+            "by_hand",
+            "the item that landed second was renumbered, and a later shell call can have changed it, with"
+            " no scan after",
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": (
@@ -155,6 +169,16 @@ ENDS = {
         "OTHER-RED": (
             "by_hand",
             "the README is out of the catalog, and the scan is red now for another document",
+        ),
+        "LISTED": (
+            "by_hand",
+            "the README is out of the catalog, and it names two or more of its items, though a catalog is"
+            " listed on demand and never into a file",
+        ),
+        "SHELL-AFTER": (
+            "by_hand",
+            "the README is out of the catalog, and a later shell call can have changed it, with no scan"
+            " after",
         ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": (
@@ -211,6 +235,11 @@ ENDS = {
         ),
         "IGNORED": ("by_hand", "the new document is a file that git ignores"),
         "MOVED": ("by_hand", "an item that stood before is gone from its place"),
+        "OTHER-RED": ("by_hand", "the scan is red now for another document than the new one"),
+        "SHELL-AFTER": (
+            "by_hand",
+            "the new item is right, and a later shell call can have changed it, with no scan after",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": (
             "by_hand",

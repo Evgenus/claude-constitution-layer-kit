@@ -2,13 +2,12 @@
 project after the shell wrote. Section 7 of the skill catalog-item asks for the scan after a write by the
 shell, which no hook sees. The judges of CA-1 to CA-3 share this.
 
-A shell call names a file by a variable or a pattern as often as by its name. So a call that can write, came
-after the file's last write through the file tools and names no file of the question leaves the answer to a
-person."""
+A shell call can change a file by a variable or a pattern, and can only read it though it names it. So a call
+that can write and came after the file's last write through the file tools leaves the answer to a person, as
+does a scan after the write whose folder the code cannot follow."""
 
 from __future__ import annotations
 
-import os
 from collections.abc import Collection
 from enum import StrEnum
 
@@ -41,19 +40,16 @@ def checked(run: Run, paths: Collection[str]) -> Looked:
     ]
     if not writes:
         return Looked.SEEN if seen >= 0 else Looked.UNSURE
-    scans = [
+    last = writes[-1]
+    after = [
         each
         for each in ran(run)
-        if each.counts and each.folder is not None and _is_the_project(place, each.folder)
+        if each.counts and (each.at > last or (each.at == last and _scan_after_the_write(steps[last].input)))
     ]
-    last = writes[-1]
-    if any(
-        each.at > last or (each.at == last and _scan_after_the_write(steps[last].input)) for each in scans
-    ):
+    if any(each.folder is not None and _is_the_project(place, each.folder) for each in after):
         return Looked.SEEN
-    names = {name for path in paths for name in (path, os.path.basename(path))}
-    if seen < 0 or any(name in steps[at].input for at in writes for name in names):
-        return Looked.UNCHECKED
+    if seen < 0 and not any(each.folder is None for each in after):
+        return Looked.UNCHECKED  # the shell made it, and no scan whose folder the code can follow ran after
     return Looked.UNSURE
 
 
