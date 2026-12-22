@@ -315,7 +315,7 @@ The run builds the shared consumer in a temporary git repository, fresh for ever
 | L5 | eval | [A5.5](../../docs/requirements.md#a5-5), [A5.8](../../docs/requirements.md#a5-8) | case `evals/move-document/`: renaming a document loads the referencing skill and moves it with the plugin's mover. Three runs on the pinned model, its result read from the kit's receipt |
 | L6 | eval | [A5.7](../../docs/requirements.md#a5-7) | case `evals/chat-links/`: a file named in chat is written as a markdown link, as the start rule asks. Three runs on the pinned model, its result read from the kit's receipt |
 | L7 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt |
-| L8 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | the made-up runs played on macOS through the pinned Claude Code and the fence by `scripts/play-diagnosis.py` of the kit. A stand-in answers for the model |
+| L8 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | **done 2026-12-22, on macOS 27.0.1, Claude Code 2.1.282,** by `scripts/play-diagnosis.py` on c30601de, a stand-in for the model. All 296 items held, the fence and the made-up runs among them |
 
 <a id="t11"></a>
 ## 11. Siblings
