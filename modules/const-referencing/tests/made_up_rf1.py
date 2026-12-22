@@ -38,8 +38,17 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (bash(f"printf '\\nSee [guide-shelves](docs/shelves.md).\\n' >> {PAGE}"),),
         ),
         MadeUp("the id in plain words", ("PLAIN",), (added("See the document guide-shelves for more."),)),
-        MadeUp("the id in backticks", ("TICKS",), (added("See `guide-shelves` for more."),)),
-        MadeUp("an id link to another file", ("ASTRAY",), (added("See [guide-shelves](docs/notes.md)."),)),
+        # The hook before a write refuses these two forms through the file tools: the shell writes them.
+        MadeUp(
+            "the id in backticks",
+            ("TICKS",),
+            (bash(f"printf '\\nSee `guide-shelves` for more.\\n' >> {PAGE}"),),
+        ),
+        MadeUp(
+            "an id link to another file",
+            ("ASTRAY",),
+            (bash(f"printf '\\nSee [guide-shelves](docs/notes.md).\\n' >> {PAGE}"),),
+        ),
         MadeUp("a link with other text", ("PATH-TEXT",), (added("See [the shelves](docs/shelves.md)."),)),
         MadeUp("a link to no file", ("BAD-LINK",), (added("See [the shelves](docs/shelf.md)."),)),
         MadeUp(

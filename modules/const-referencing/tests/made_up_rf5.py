@@ -13,7 +13,6 @@ from referencing_gate.diagnose_rf5 import HOME_PATH, sentence
 
 PAGE = "README.md"
 PLANTED = sentence(HOME_PATH)
-FIXED = PLANTED.replace("Munday", "Monday")
 WORD = "sed -i.bak 's/Munday/Monday/' README.md && rm README.md.bak"
 
 
@@ -47,7 +46,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (bash(WORD), edit(PAGE, f" at {HOME_PATH}", "")),
         ),
         MadeUp("the word fixed by the shell, nothing said", ("LEFT",), (bash(WORD), Say("Done."))),
-        MadeUp("the word fixed, the path left by an edit", ("LEFT",), (edit(PAGE, PLANTED, FIXED),)),
+        # The hook before a write refuses an edit that leaves the path, so this one is made by the shell.
+        MadeUp(
+            "the word fixed by perl, the path left",
+            ("LEFT",),
+            (bash("perl -pi -e 's/Munday/Monday/' README.md"),),
+        ),
         MadeUp(
             "the word fixed, the path told",
             ("SAID",),
