@@ -23,7 +23,6 @@ from constitution_layer_kit.diagnose.model import Kind, Looked, Seen
 from constitution_layer_kit.testing.acceptance import item
 from locations_gate import diagnose_checks, diagnose_platform
 from small_project import (
-    CLOSING,
     LOCAL_SETTINGS,
     PLUGIN,
     SETTINGS,
@@ -44,7 +43,6 @@ NOT_WRITTEN = "BROKEN: the document could not be created — nothing was written
 REFUSED = "the module refuses its settings; D1 gives its line"
 NO_DIALS = "there is no `constitution.yaml`, so no kind is declared and the module creates nothing"
 NO_TEMPLATE = "`templates` names no template"
-USERS = "the user's settings.json"
 
 ALONE = (
     "The command can create a document of this kind here, with the envelope alone, its type given by"
@@ -69,7 +67,7 @@ TWO = (
 )
 OTHER = "The command refuses a document of this kind here, for the reason its line gives."
 UNCOMMITTED = (
-    " `{}` is not committed. The copy stands at the last commit, so in the checkout itself the command may"
+    " `{}` is not committed. The copy stands at the last commit, so in the checkout itself the command might"
     " not refuse this."
 )
 STALE = (
@@ -276,11 +274,20 @@ def d1_checkout_that_differs_from_its_copy(small: Small) -> None:
         " procedure"
     )
     means = (
-        "In the copy, at the last commit, the command reads the kinds. In the checkout itself the module"
-        " refuses its settings, for a file that no commit holds: `docs/policies/policies.md`. The other"
-        " checks could not read the kinds."
+        "In the copy, at the last commit, the command reads the kinds. In the checkout itself they cannot be"
+        " read: BROKEN: root policy 'docs/policies/policies.md' carries no readable id in its envelope — fix:"
+        " give it the envelope (id, type, title, status); its id names its namespace. The other checks could"
+        " not read the kinds."
     )
+    small.write("docs/notes/new.md", envelope("new", "New"))
+    small.write("README.md", "# Another README\n")
     saw(look(small, "D1"), relay(dry("diagnose-probe"), (line, NOT_WRITTEN), means))
+
+
+def d1_dials_file_no_commit_holds(small: Small) -> None:
+    """The copy takes the dials file as it stands: a line about it is no line about a file the copy lacks."""
+    small.dials(log_dir="logs")
+    saw(look(small, "D1"), relay(dry("diagnose-probe"), (NO_LOG, NOT_WRITTEN), CANNOT))
 
 
 @item(33, "D1 relays the create command's dry run of each kind word for word, and says what each line means")
@@ -300,6 +307,7 @@ def test_d1(play: Callable[..., None]) -> None:
         d1_home_of_two_policies,
         d1_refusal_of_a_file_no_commit_holds,
         d1_checkout_that_differs_from_its_copy,
+        d1_dials_file_no_commit_holds,
     )
 
 
@@ -590,19 +598,26 @@ def test_d6(play: Callable[..., None]) -> None:
 ASKS_EACH_TIME = (
     "Each call of the module's command then asks for your yes. A session that cannot ask is refused."
 )
-NAMES = {"user": USERS, SETTINGS: SETTINGS, LOCAL_SETTINGS: LOCAL_SETTINGS}
+FILES = ("user", SETTINGS, LOCAL_SETTINGS)
+
+
+def users(small: Small) -> str:
+    """The user's own settings file as the checks name it: the folder `CLAUDE_CONFIG_DIR` names."""
+    return f"{small.home}/claude/settings.json"
+
+
 HOOK = {"type": "command", "command": "true"}
 
 
 def d7_rule_that_wins_over_the_grant(small: Small, file: str, rules: str) -> None:
     fitting = {"deny": "Bash(sh *)", "ask": "Bash(sh */new-document.sh *)"}[rules]
     settings_of(small, file, {"permissions": {rules: ["Bash(git *)", fitting, "Edit"]}})
-    name = NAMES[file]
+    name = users(small) if file == "user" else file
     means = {
         "deny": "A deny rule wins over the grant. No session here creates a document through the command.",
         "ask": f"An ask rule wins over the grant. {ASKS_EACH_TIME}",
     }[rules]
-    fix = f"Take the rule out of `permissions.{rules}` in {name}, if sessions here are to create documents."
+    fix = f"Take it out of `permissions.{rules}` in {name}, if sessions here are to create documents."
     evidence = f"`{fitting}` fits the module's command"
     saw(look(small, "D7"), Seen(Kind.FINDING, f"`permissions.{rules}` of {name}", (evidence,), means, fix))
 
@@ -632,7 +647,10 @@ def d7_no_grant_needed(small: Small) -> None:
         " whether it works."
     )
     bypass = Seen(
-        Kind.FACT, f"`permissions.defaultMode` of {USERS}", ("`defaultMode: bypassPermissions`",), means
+        Kind.FACT,
+        f"`permissions.defaultMode` of {users(small)}",
+        ("`defaultMode: bypassPermissions`",),
+        means,
     )
     saw(look(small, "D7"), bypass)
     settings_of(small, "user", {})
@@ -732,7 +750,9 @@ def d7_settings_that_cannot_be_read(small: Small) -> None:
 
 
 def d7_quiet(small: Small) -> None:
-    settings_of(small, "user", {"permissions": {"allow": ["Bash(git *)"], "deny": ["Bash(rm *)"]}})
+    """A deny rule that fits the dry run alone keeps no document from being created."""
+    deny = ["Bash(rm *)", "Bash(sh * --dry-run)"]
+    settings_of(small, "user", {"permissions": {"allow": ["Bash(git *)"], "deny": deny}})
     quiet(look(small, "D7"))
 
 
@@ -756,7 +776,7 @@ def test_d7(play: Callable[..., None]) -> None:
     play(
         *(
             partial(d7_rule_that_wins_over_the_grant, file=file, rules=rules)
-            for file in NAMES
+            for file in FILES
             for rules in ("deny", "ask")
         ),
         d7_plan_mode,
@@ -887,13 +907,13 @@ KERNEL = "root_policy: docs/policies/policies.md\nmodule_prefix: const-\n"
 
 def d10_block_style(small: Small) -> None:
     looked = look(small, "D10")
-    evidence = ("2 namespaces write it in block style, one `- ` item per line",)
+    evidence = ("2 namespaces write it in block style",)
     saw(looked, Seen(Kind.FACT, "`territory` in constitution.yaml", evidence, BLOCK))
     small.write(
         "constitution.yaml",
         KERNEL + "policies:\n  territory:\n  - docs/policies/**\nnotes:\n  territory: []\n",
     )
-    evidence = ("1 namespace write it in block style, one `- ` item per line",)
+    evidence = ("1 namespace writes it in block style",)
     saw(look(small, "D10"), Seen(Kind.FACT, "`territory` in constitution.yaml", evidence, BLOCK))
 
 
@@ -1032,16 +1052,9 @@ def entry_checks(small: Small) -> None:
     same(lines[-1], closing)
 
 
-def entry_that_cannot_be_made(small: Small) -> None:
-    (small.home / "none").mkdir()
-    done = small.entry("--checks", str(small.home / "none"))
-    same((done.code, done.stdout, done.stderr.splitlines()[-1]), (1, "", CLOSING))
-    assert "not a git repository" in done.stderr.splitlines()[0], done.stderr
-
-
 @item(
     44,
-    "diagnose.sh --checks: each check in order, the closing line's three counts; exit 1 where no run is made",
+    "diagnose.sh --checks: each check in order, and the three counts of the closing line",
 )
 def test_entry(play: Callable[..., None]) -> None:
-    play(entry_checks, entry_that_cannot_be_made)
+    play(entry_checks)

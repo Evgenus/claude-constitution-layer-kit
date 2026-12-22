@@ -34,6 +34,12 @@ def own(project: Project) -> LocationsDials:
         raise CouldNotRun(diagnose_messages.d0_refused()) from exc
 
 
+def refusal(failed: CouldNotRun) -> str:
+    """The module's own line behind a check that could not read its settings; nothing where it has none."""
+    cause = failed.__cause__
+    return cause.broken.render() if isinstance(cause, ConfigurationFailure) else ""
+
+
 def index(project: Project) -> Index:
     """The policies of the checkout and the documents each one claims, as the create command reads them: the
     root policy, the policies in its territory, and each one's territory. What the command refuses before it

@@ -20,7 +20,6 @@ from . import diagnose_messages as messages
 
 Read = Mapping[str, object]  # a JSON object as read, on its way to the typed values below
 CLAUDE = ".claude"  # the platform's folder, in a project and in the user's home
-USERS = messages.d0_users_settings()
 SHARED = f"{CLAUDE}/settings.json"
 LOCAL = f"{CLAUDE}/settings.local.json"
 MANAGED = (Path("/Library/Application Support/ClaudeCode"), Path("/etc/claude-code"))
@@ -52,19 +51,21 @@ def settings(project: Project) -> tuple[Settings, ...]:
     """The settings files that hold here, the weakest first. Managed settings are not read."""
     if any(path.exists() for path in MANAGED):
         project.limit(messages.d0_managed())
-    places = ((USERS, _home() / "settings.json"), (SHARED, None), (LOCAL, None))
+    users = messages.d0_users_settings(os.environ.get("CLAUDE_CONFIG_DIR") or f"~/{CLAUDE}")
+    places = ((users, _home() / "settings.json"), (SHARED, None), (LOCAL, None))
     return tuple(_settings(path or project.root / name, name) for name, path in places)
 
 
-def takes(name: str, mode: str) -> bool:
-    """Whether Claude Code takes this mode from this file: the two widest count in the user's own alone."""
-    return name == USERS or mode not in ("auto", "bypassPermissions")
+def takes(users: bool, mode: str) -> bool:
+    """Whether Claude Code takes this mode from a file: the two widest count in the user's own alone."""
+    return users or mode not in ("auto", "bypassPermissions")
 
 
 def mode_of(held: Sequence[Settings]) -> tuple[str, str] | None:
-    """The `defaultMode` that holds, with the file it stands in: the strongest file that sets one it takes."""
-    found = [(one.permissions.mode, one.name) for one in held if one.permissions.mode]
-    taken = [(mode, name) for mode, name in found if mode is not None and takes(name, mode)]
+    """The `defaultMode` that holds, with the file it stands in: the strongest file that sets one it takes.
+    The user's own file comes first."""
+    found = [(one.permissions.mode, one.name, at == 0) for at, one in enumerate(held) if one.permissions.mode]
+    taken = [(mode, name) for mode, name, users in found if mode is not None and takes(users, mode)]
     return taken[-1] if taken else None
 
 

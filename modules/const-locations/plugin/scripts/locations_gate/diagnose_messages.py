@@ -31,6 +31,11 @@ def _items(items: Sequence[str], limit: int = SHOWN_ITEMS, show: Callable[[str],
     return ", ".join(f"`{show(item)}`" for item in items[:limit]) + more
 
 
+def _is(items: Sequence[str], one: str, many: str) -> str:
+    """The verb after a list: `one` after a single item, `many` after more."""
+    return one if len(items) == 1 else many
+
+
 def _many(number: int, word: str) -> str:
     return f"{number} {word}" + ("" if number == 1 else "s")
 
@@ -53,8 +58,10 @@ def d0_no_template() -> str:
 # the files and lists of Claude Code that are no path of the project: the {name} of the reasons below
 
 
-def d0_users_settings() -> str:
-    return "the user's settings.json"
+def d0_users_settings(place: str) -> str:
+    """The user's own settings file, by where it stands: `place` is `~` or the folder `CLAUDE_CONFIG_DIR`
+    names."""
+    return f"{escaped(place)}/settings.json"
 
 
 def d0_its(part: str) -> str:
@@ -111,13 +118,13 @@ def d1_cannot_create() -> str:
     )
 
 
-def d1_checkout_differs(paths: Sequence[str]) -> str:
-    """Said where the copy, at the last commit, reads the kinds and the checkout does not."""
-    files = f": {_items(paths)}" if paths else ""
+def d1_checkout_differs(line: str) -> str:
+    """Said where the copy, at the last commit, reads the kinds and the checkout does not; `line` is the
+    checkout's own refusal."""
+    refusal = f": {line}" if line else ""
     return (
-        "In the copy, at the last commit, the command reads the kinds. In the checkout itself the module"
-        f" refuses its settings, for a file that no commit holds{files}. The other checks could not read the"
-        " kinds."
+        "In the copy, at the last commit, the command reads the kinds. In the checkout itself they cannot be"
+        f" read{refusal}. The other checks could not read the kinds."
     )
 
 
@@ -153,8 +160,8 @@ def d1_refused() -> str:
 def d1_uncommitted(paths: Sequence[str]) -> str:
     """Said beside a refusal that names a file the checkout holds and no commit does."""
     return (
-        f" {_items(paths)} is not committed. The copy stands at the last commit, so in the checkout itself"
-        " the command may not refuse this."
+        f" {_items(paths)} {_is(paths, 'is', 'are')} not committed. The copy stands at the last commit, so in"
+        " the checkout itself the command might not refuse this."
     )
 
 
@@ -257,9 +264,10 @@ def d7_denied(rules: Sequence[str], name: str) -> Seen:
     return Seen(
         Kind.FINDING,
         f"`permissions.deny` of {name}",
-        (f"{_items(rules, show=echoed)} fits the module's command",),
+        (f"{_items(rules, show=echoed)} {_is(rules, 'fits', 'fit')} the module's command",),
         "A deny rule wins over the grant. No session here creates a document through the command.",
-        f"Take the rule out of `permissions.deny` in {name}, if sessions here are to create documents.",
+        f"Take {_is(rules, 'it', 'them')} out of `permissions.deny` in {name}, if sessions here are to create"
+        " documents.",
     )
 
 
@@ -267,9 +275,10 @@ def d7_asked(rules: Sequence[str], name: str) -> Seen:
     return Seen(
         Kind.FINDING,
         f"`permissions.ask` of {name}",
-        (f"{_items(rules, show=echoed)} fits the module's command",),
+        (f"{_items(rules, show=echoed)} {_is(rules, 'fits', 'fit')} the module's command",),
         f"An ask rule wins over the grant. {_no_grant()}",
-        f"Take the rule out of `permissions.ask` in {name}, if sessions here are to create documents.",
+        f"Take {_is(rules, 'it', 'them')} out of `permissions.ask` in {name}, if sessions here are to create"
+        " documents.",
     )
 
 
@@ -389,7 +398,7 @@ def d10_block_style(namespaces: int) -> Seen:
     return Seen(
         Kind.FACT,
         f"`territory` in {_file()}",
-        (f"{_many(namespaces, 'namespace')} write it in block style, one `- ` item per line",),
+        (f"{_many(namespaces, 'namespace')} {'writes' if namespaces == 1 else 'write'} it in block style",),
         'The skill `new-kind` shows a new kind\'s line in flow style, `territory: ["<dir>/**"]`. A session'
         " that follows it writes the new line in another style than the rest of the file.",
     )

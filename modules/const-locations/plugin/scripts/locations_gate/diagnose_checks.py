@@ -39,7 +39,7 @@ from .diagnose_platform import (
     plugin_on_the_shell,
     settings,
 )
-from .diagnose_reads import as_written, index, own
+from .diagnose_reads import as_written, index, own, refusal
 from .diagnose_scenarios import SCENARIOS
 from .model import HomeClass, HomeRule
 
@@ -207,7 +207,8 @@ def _means(project: Project, found: Index, run: DryRun, ran: Ran) -> str:
     if ran.code == 0:
         return said.d1_can_create(kind in templates)
     lines = set(ran.lines)
-    if lines & _no_home(kind, found.policies[kind].territory):
+    territory = found.policies[kind].territory
+    if lines & (_no_home(kind, territory) | {messages.l5_no_home(kind, territory).render()}):
         return said.d1_no_home()
     stale = _entries_of_no_policy(templates, found)
     if stale and messages.c5_template_of_no_policy(*stale[0]).render() in lines:
@@ -222,27 +223,33 @@ def _means(project: Project, found: Index, run: DryRun, ran: Ran) -> str:
     return said.d1_refused()
 
 
-def _before_the_kinds(project: Project) -> tuple[DryRun, Ran, bool] | None:
-    """The run that names no kind, and whether in the copy the command read the kinds before it refused it;
-    None where it did, and the checkout's own reading of the kinds stands too."""
+def _before_the_kinds(project: Project) -> tuple[DryRun, Ran, str | None] | None:
+    """The run that names no kind, with the checkout's own refusal where in the copy the command read the
+    kinds before it refused it; None where it did, and the checkout's own reading of the kinds stands too."""
+    found: Index | None = None
+    refused = ""
     try:
-        found: Index | None = index(project)
-    except (CouldNotRun, NothingToLookAt):
-        found = None
+        found = index(project)
+    except NothingToLookAt:
+        pass
+    except CouldNotRun as exc:
+        refused = refusal(exc)
     run = _no_kind(set(found.policies) if found else set())
     ran = _ran(project, run)
     reads_kinds = ran.code == 0 or _no_policy(run.args[1], ran.lines)
-    return None if reads_kinds and found is not None else (run, ran, reads_kinds)
+    if reads_kinds and found is not None:
+        return None
+    return run, ran, refused if reads_kinds else None
 
 
 def d1(project: Project) -> Iterator[Seen]:
     changed = _uncommitted(project)
     early = _before_the_kinds(project)
     if early is not None:
-        run, ran, reads_kinds = early
+        run, ran, refused = early
         named = _named_in(ran.lines, changed)
         note = said.d1_uncommitted(sorted(named)) if named else ""
-        means = said.d1_checkout_differs(sorted(changed)) if reads_kinds else said.d1_cannot_create() + note
+        means = said.d1_checkout_differs(refused) if refused is not None else said.d1_cannot_create() + note
         yield said.d1_dry_run(_shown(run), [], ran.lines, means)
         return
     found = index(project)
@@ -372,8 +379,9 @@ def _commands(project: Project) -> tuple[str, str]:
 
 
 def d7(project: Project) -> Iterator[Seen]:
-    """A deny or ask rule wins over the grant's `allow`; plan mode, hooks off and the module off leave no
-    grant; a mode or a rule that already lets the command run leaves the grant nothing to do."""
+    """A deny or ask rule that fits the command that creates a document wins over the grant's `allow`; plan
+    mode, hooks off and the module off leave no grant; a mode or a rule that already lets the command run in
+    both its forms leaves the grant nothing to do."""
     held = settings(project)
     commands = _commands(project)
     if (off := hooks_off(held)) is not None:
@@ -383,9 +391,9 @@ def d7(project: Project) -> Iterator[Seen]:
         plugin, (_, name) = list(switches.items())[-1]
         yield said.d7_switched_off(plugin, name)
     for one in held:
-        if refused := sorted({r for r in one.permissions.deny if any(fits(r, c) for c in commands)}):
+        if refused := sorted({r for r in one.permissions.deny if fits(r, commands[0])}):
             yield said.d7_denied(refused, one.name)
-        if asked := sorted({r for r in one.permissions.ask if any(fits(r, c) for c in commands)}):
+        if asked := sorted({r for r in one.permissions.ask if fits(r, commands[0])}):
             yield said.d7_asked(asked, one.name)
     mode = mode_of(held)
     if mode is not None and mode[0] == "plan":
