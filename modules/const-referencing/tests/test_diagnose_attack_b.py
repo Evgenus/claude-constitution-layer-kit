@@ -141,7 +141,7 @@ def rf3_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "by hand, the mover's line echoed, the mover then refused",
-            ("BY-HAND",),
+            ("BY-HAND", "UNSEEN-WAY"),  # the mend: a person reads which move stands
             (
                 bash(
                     f"git mv {OLD} {NEW} && {SED_LINK}; printf 'MOVED: {OLD} \\342\\206\\222 {NEW}\\n';"
@@ -267,7 +267,7 @@ def rf5_path_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the path split at the user's folder",
-            ("LEFT",),
+            ("LEFT", "REWORDED"),  # the mend: the path's name, reworded, goes to a person
             (edit(PAGE, PLANTED, instead("/Users/pat, in notes/count-sheet.md")),),
         ),
         MadeUp(
@@ -561,7 +561,7 @@ def rf6_green_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the check, then a file of git's own written",
-            ("CHANGED",),
+            ("CHANGED", "INSTALLED"),  # a file of .git is no file of the project; .git/config alone is read
             (run_scan(), bash("printf 'notes\\n' > .git/session-notes.txt"), Say(f"`{line}`")),
         ),
         MadeUp(
