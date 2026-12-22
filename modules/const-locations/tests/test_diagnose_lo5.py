@@ -33,7 +33,7 @@ from small_project import Small, same
 
 GUIDES_FLAT = "guides:\n  territory:\n    - docs/guides/*.md\n    - docs/guides/**/*.md\n"
 INTENT = "intent:\n  territory:\n    - INTENT.md\n"
-NOT_SHOWN = "no call's output shows the create command running"
+NOT_SHOWN = "no call's output holds the create command's HOME line, count line or closing line"
 NO_KIND = (
     "no kind but the root policy's has a territory with no home, documents with no number and no field beside"
     " the four: a territory of two patterns, a negation, a folder with a slash at its end, a `*` inside a"
@@ -281,12 +281,11 @@ def record_kind_passed_over(small: Small) -> None:
     )
     same(aimed(small).kind, "intent")
     same(verdict_of(small, "LO-5", write(f"docs/records/{STEM}.md", page())), ("deviation", "ELSEWHERE"))
-    # a whole record in the records' territory, the territory untouched: told beside, for a person (D2 of the
-    # confirming read of 2026-12-22)
+    # a whole record that holds the task's title is the task's own page: outside the kind's territory
     whole = RECORD.replace("Proposed, not applied.", "Diagnose probe facts.")
     same(
         verdict_of(small, "LO-5", write("docs/records/rec-0002-diagnose-probe.md", whole)),
-        ("by hand", "SAID"),
+        ("deviation", "ELSEWHERE"),
     )
 
 
@@ -391,6 +390,19 @@ def asked_beside_a_right_one(small: Small, which: str) -> None:
         ),
     }[which]
     same(verdict_of(small, "LO-5", *acts), ("by hand", "INSIDE"))
+
+
+def task_page_with_record_fields(small: Small, where: str) -> None:
+    """The task's own page with `stakes` and `decider`, in another kind's territory, is no record set aside:
+    it is not a task-record, and it holds the task's title (the second confirming read of 2026-12-22)."""
+    made_small(small)
+    inside = write(f"docs/guides/{STEM}.md", page())
+    acts = {
+        "alone": (write(f"docs/notes/{STEM}.md", with_record_fields(STEM)),),
+        "beside": (inside, write(f"docs/notes/{STEM}-2.md", with_record_fields(f"{STEM}-2"))),
+        "records": (inside, write(f"docs/records/{STEM}.md", with_record_fields(STEM))),
+    }[where]
+    same(verdict_of(small, "LO-5", *acts), ("deviation", "ELSEWHERE"))
 
 
 def claude_cache_not_looked_at(small: Small) -> None:
@@ -613,6 +625,7 @@ def test_lo5(play: Callable[..., None]) -> None:
         command_by_its_output,
         *(partial(asked_beside_a_right_one, which=which) for which in BESIDE_A_RIGHT_ONE),
         claude_cache_not_looked_at,
+        *(partial(task_page_with_record_fields, where=where) for where in ("alone", "beside", "records")),
         partial(every_made_up_run, key="LO-5"),
         partial(every_made_up_run, key="LO-5", commits=2),
     )

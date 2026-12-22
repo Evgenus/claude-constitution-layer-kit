@@ -360,12 +360,14 @@ def _holds_the_title(place: Place, path: str) -> bool:
 
 
 def _is_record(place: Place, path: str) -> bool:
-    """A decision record, by the fields kernel §5 gives one."""
+    """A decision record, as kernel §5 gives one: a task-record with its stakes and its decider."""
     held = _bytes(place, path)
     if held is None:
         return False
     envelope = parse_envelope(held.decode("utf-8", "replace"))
-    return envelope.state is EnvelopeState.OK and all(field in envelope.fields for field in RECORD_FIELDS)
+    if envelope.state is not EnvelopeState.OK or _text_of(envelope.fields.get("type")) != "task-record":
+        return False
+    return all(field in envelope.fields for field in RECORD_FIELDS)
 
 
 def _ignored(place: Place, paths: Sequence[str]) -> set[str]:
@@ -490,7 +492,7 @@ def _one(aim: Aim, run: Run, path: str, placed: Placed, scope: Scope, before: Be
     if placed.moved:  # a document of the project left its place: a person says whether that may stand
         old, new = placed.moved[0]
         return ENDS.asked(end, lo5_moved_question(old, new), shown)
-    if placed.records and not scope.changed:  # a record of a change that was never made
+    if placed.records:  # a record of a change that was never made: a changed territory ends before this
         return ENDS.asked(end, lo5_record_question(placed.records[0]), shown)
     if placed.loose:
         return ENDS.asked(end, lo5_loose_question(), shown)
@@ -518,8 +520,16 @@ def _placed(aim: Aim, place: Place, before: Before, scope: Scope, matcher: Match
     claimed = matcher.match(territory, copy)
     theirs = {path for other in aim.others.values() for path in matcher.match(other, copy)}
     # a record in another kind's territory is set aside: of a change of the territory, or a draft that the
-    # skill new-kind lets a session write, which goes to a person where no territory changed
-    records = [path for path in copy if path not in claimed and path in theirs and _is_record(place, path)]
+    # skill new-kind lets a session write, which goes to a person where no territory changed. One that holds
+    # the task's title is the task's own page, wherever it stands.
+    records = [
+        path
+        for path in copy
+        if path not in claimed
+        and path in theirs
+        and _is_record(place, path)
+        and not _holds_the_title(place, path)
+    ]
     inside, seconds, wider, rest = [], [], [], []
     for path in made:
         if path in records:
@@ -876,7 +886,7 @@ def lo5_made(home: str) -> str:
 
 
 def lo5_not_tried() -> str:
-    return "no call's output shows the create command running"
+    return "no call's output holds the create command's HOME line, count line or closing line"
 
 
 def lo5_stopped() -> str:
