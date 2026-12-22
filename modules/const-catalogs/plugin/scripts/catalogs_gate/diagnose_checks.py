@@ -9,7 +9,7 @@ import json
 import os
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
@@ -32,7 +32,7 @@ from .diagnose_reads import (
     scan_calls,
 )
 from .diagnose_scenarios import SCENARIOS
-from .model import SLUG, Catalog
+from .model import SLUG
 
 FOLDERS = 8  # how many folders or files a check names
 NUMBERED = re.compile(rf"(?P<prefix>[a-z][a-z0-9]*)-(?P<digits>[0-9]+)-{SLUG}")  # a name of a catalog's form
@@ -142,7 +142,9 @@ def d6(project: Project) -> Iterator[Seen]:
     held = judged_by(project.matcher, found, paths)
     for catalog in found:
         outside = sorted(
-            path for path in paths if held.get(path) != catalog and catalog.number_of(stem_of(path)) is not None
+            path
+            for path in paths
+            if held.get(path) != catalog and catalog.number_of(stem_of(path)) is not None
         )
         if outside:
             folders = sorted({os.path.dirname(path) for path in outside})
@@ -160,9 +162,7 @@ def d7(project: Project) -> Counted:
         match = NUMBERED.fullmatch(stem_of(path))
         if match is not None and path not in held and match["prefix"] not in prefixes:
             by_folder[os.path.dirname(path), match["prefix"]].append((path, len(match["digits"])))
-    looked = 0
     for (folder, prefix), named in sorted(by_folder.items()):
-        looked += 1
         if len(named) >= AT_LEAST:
             width = Counter(width for _, width in named).most_common(1)[0][0]
             yield messages.d7_unlisted(folder, prefix, width, len(named), project.dials is not None)
@@ -221,7 +221,11 @@ def d11(project: Project) -> Iterator[Seen]:
     held = judged_by(project.matcher, found, documents(project))
     tracked = set(project.tracked)
     items = sorted(
-        (path for path, catalog in held.items() if path in tracked and catalog.number_of(stem_of(path))),
+        (
+            path
+            for path, catalog in held.items()
+            if path in tracked and catalog.number_of(stem_of(path)) is not None
+        ),
         key=lambda each: (len(each), each),
     )
     if not items:
@@ -237,7 +241,10 @@ def d11(project: Project) -> Iterator[Seen]:
     event = {
         "hook_event_name": "PreToolUse",
         "tool_name": "Write",
-        "tool_input": {"file_path": str(project.copy / path), "content": f"---\nid: {stem}\n---\n\n# A probe\n"},
+        "tool_input": {
+            "file_path": str(project.copy / path),
+            "content": f"---\nid: {stem}\n---\n\n# A probe\n",
+        },
         "cwd": str(project.copy),
         "session_id": "diagnose",
         "transcript_path": "",
@@ -294,10 +301,6 @@ def d15(project: Project) -> Counted:
     found = diagnose_accepted.read(value, SCENARIOS.scenarios)
     yield from (thing for thing in found if isinstance(thing, Seen))
     return messages.d15_looked_at(len(value)) if isinstance(value, list) else ""
-
-
-def numbered(catalog: Catalog, paths: Sequence[str]) -> list[str]:
-    return [path for path in paths if catalog.number_of(stem_of(path)) is not None]
 
 
 CHECKS = (

@@ -70,8 +70,8 @@ if failure is not None:
     sys.stderr.write(failure + "\n" + NO_SHARED_CODE.partition("\n")[2])
     sys.exit(1)
 
-from constitution_layer_kit.diagnose import entry  # noqa: E402
 from catalogs_gate import start  # noqa: E402
+from constitution_layer_kit.diagnose import entry  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(entry.run(sys.argv[1:], start.DIAGNOSE, start.load_checks, start.load_scenarios))

@@ -77,7 +77,8 @@ def judged_by(matcher: Matcher, found: Sequence[Catalog], paths: Sequence[str]) 
 # highest in history where history went further, and the mark of a width used up.
 PART = re.compile(
     r"(?P<prefix>[a-z0-9]+) (?:up to (?P=prefix)-(?P<tree>[0-9]+)|none yet)"
-    r"(?:, (?P=prefix)-(?P<history>[0-9]+) in history)?(?P<full> \(full: the width can write no higher number\))?"
+    r"(?:, (?P=prefix)-(?P<history>[0-9]+) in history)?"
+    r"(?P<full> \(full: the width can write no higher number\))?"
 )
 
 

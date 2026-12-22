@@ -10,6 +10,12 @@ from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.scenario import Accepted, Scenarios
 
 from . import diagnose_accepted
+from .diagnose_ca1 import CA1
+from .diagnose_ca2 import CA2
+from .diagnose_ca3 import CA3
+from .diagnose_ca4 import CA4
+from .diagnose_ca5 import CA5
+from .diagnose_judging import at_work
 from .diagnose_reads import as_written
 
 
@@ -24,5 +30,6 @@ def accepted(project: Project) -> Sequence[Accepted]:
     return [entry for entry in found if isinstance(entry, Accepted)]
 
 
-ALL = ()
-SCENARIOS = Scenarios(ALL, accepted=accepted, priced_on="")
+ALL = (CA1, CA2, CA3, CA4, CA5)
+# The prices are estimates that no paid run has measured, so no model is named for them.
+SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="")
