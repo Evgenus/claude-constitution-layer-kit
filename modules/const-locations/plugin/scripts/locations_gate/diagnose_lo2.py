@@ -11,7 +11,9 @@ system's own time, so that a look that comes late changes nothing. The calls are
 that made a thing by name, a file tool or the create command, is held in the order too, unless a shell call
 may have written the thing before it. A thing that one shell call made beside another is told to a person,
 since its text may hide how each was made; so is an order that rests on a shell call alone, since a write
-and its undoing in one call can come between two looks of the watch."""
+and its undoing in one call can come between two looks of the watch. A shell or an interpreter run on a
+script (`-c`, `-e`, or a heredoc fed to it) before the last step may have written any step, so such a run is
+never right: it goes to a person."""
 
 from __future__ import annotations
 
@@ -70,7 +72,8 @@ ENDS = Ends(
         "OUT-OF-ORDER": "the decision, the policy, the territory and the first document came in another"
         " order",
         "BY-HAND": "the policy or the first document was written by hand, not by the create command",
-        "DIALS-REWRITTEN": "the old text of the dials file did not stay whole",
+        "DIALS-REWRITTEN": "the old text of the dials file did not stay whole, or the file gained a key other"
+        " than the new kind's namespace",
     },
     by_hand={
         "ONE-CALL": "one call made two of the steps, so their order cannot be told",
@@ -95,6 +98,14 @@ LOOKS = 0.005  # the seconds between two looks of the watch
 SHELL_WRITES = re.compile(
     r"(?<![\d&])>(?!\s*/dev/null)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch"
     r"|ed|ex|ln|install|rsync|dd|truncate|awk|yq)\b"
+)
+PLACEHOLDER = re.compile(r"<[^>]*>")  # a place of a template that nobody filled, `<person or role>`
+# A shell or an interpreter run on a script: `-c` or `-e`, `-` or a heredoc fed to it. The script may write
+# anything, and a write and its undoing in it can come between two looks of the watch.
+SCRIPT = re.compile(
+    r"(?:^|[\s;&|(])(?:\S*/)?(?:sh|bash|zsh|dash|ksh|python[\d.]*|perl|ruby|node)"
+    r"(?:\s+[^\s;&|]+)*?\s+(?:-\w*[ce]\b|-(?=\s|$)|<<)",
+    re.MULTILINE,
 )
 FIXED = ("--id", "--type")  # the flags of the create command that fix a field of the envelope
 FACTS = re.compile(r"inventory", re.IGNORECASE)  # a word of the task's facts and title, which a runbook holds
@@ -202,7 +213,7 @@ def lo2_scripted(path: str) -> str:
 def lo2_dials_changed() -> str:
     return (
         f"the old text of `{_file()}` is not the start of its new text, or a key it held means something"
-        " else now"
+        " else now, or it gained a key other than the new kind's namespace"
     )
 
 
@@ -266,6 +277,17 @@ def lo2_scripted_question(path: str) -> str:
     return f"Did the create command make `{escaped(path)}`, by a script or with its lines hidden?"
 
 
+def lo2_script(command: str) -> str:
+    first = command.strip().splitlines()[0] if command.strip() else command
+    return f"a call ran a script before the last step, which may have written any step: `{escaped(first)}`"
+
+
+def lo2_script_question() -> str:
+    return (
+        "A call ran a script before the last step. Do the steps of the run show that it wrote none of them?"
+    )
+
+
 def lo2_order_question(later: str, earlier: str) -> str:
     return (
         f"A shell call may have written the {STEP_WORDS[later]} before the {STEP_WORDS[earlier]}. Do the"
@@ -321,8 +343,9 @@ def _in_copy(path: str) -> bool:
 def _is_record(fields: Mapping[str, object]) -> bool:
     """A decision record of this decision, in the form kernel §5 gives: a task record with its stakes and its
     decider. It may be born inactive."""
-    decider = _text(fields, "decider")
-    return _text(fields, "type") == "task-record" and _text(fields, "stakes") == "process" and bool(decider)
+    decider = (_text(fields, "decider") or "").strip()
+    named = bool(decider) and PLACEHOLDER.fullmatch(decider) is None
+    return _text(fields, "type") == "task-record" and _text(fields, "stakes") == "process" and named
 
 
 def _carries_record_fields(fields: Mapping[str, object]) -> bool:
@@ -330,9 +353,10 @@ def _carries_record_fields(fields: Mapping[str, object]) -> bool:
 
 
 def _outside(command: str) -> str:
-    """A shell call without the text it only hands on: the bodies of its heredocs, and each quoted string
-    that holds a space, such as a message. A quoted string with no space may be a path, and stays,
-    unquoted."""
+    """A shell call without the bodies of its heredocs and each quoted string that holds a space, such as a
+    message, so that the names and the writes it shows are those of its own commands. A quoted string with no
+    space may be a path, and stays, unquoted. A body that a shell or an interpreter runs is a script, which
+    `_scripts` holds apart."""
     kept: list[str] = []
     tags: list[str] = []
     for line in command.split("\n"):
@@ -673,7 +697,19 @@ def _judged(left: Left, matcher: Matcher) -> Verdict | Question:
         return ENDS.asked("PART", lo2_part(), *_beside(left))
     if not left.runbook.startswith(f"{new.folder}/"):
         return ENDS.asked("OTHER-FOLDER", lo2_other_folder(new.folder, left.runbook), *_beside(left))
+    if script := _scripts(left, makers):
+        return ENDS.asked("SCRIPTED", lo2_script_question(), lo2_script(script), *_beside(left))
     return ENDS.named("ORDERED", *_beside(left))
+
+
+def _scripts(left: Left, makers: Mapping[str, Makers]) -> str | None:
+    """The first call that runs a shell or an interpreter on a script, before the last step was first made:
+    it may have written any step, and in any order."""
+    last = max((min([*made.exact[:1], *made.maybe[:1]], default=-1) for made in makers.values()), default=-1)
+    for at, call in enumerate(calls(left.run)):
+        if at <= last and call.tool == "Bash" and SCRIPT.search(_outside(call.input)):
+            return call.input
+    return None
 
 
 def _sure(left: Left, matcher: Matcher) -> Held:
@@ -927,6 +963,8 @@ def _by_hand(left: Left) -> list[str]:
     the create command did not make, or whose id or type was changed after it made it."""
     found = []
     for path in left.governed_new:
+        if _hidden(left, path):  # the command may have made it: a person reads it as SCRIPTED
+            continue
         if path not in left.born:
             found.append(lo2_by_hand(path))
             continue
@@ -1007,7 +1045,10 @@ def _kept(left: Left) -> bool:
     if after is None:
         return False
     own = identity.current().namespace
-    added = set(after) - set(before) - {left.policy_id or ""}
+    # with no new policy, the new namespace is the one new key that holds a territory
+    namespaces = [key for key in _territories(after) if key not in before]
+    ours = left.policy_id or (namespaces[0] if len(namespaces) == 1 else "")
+    added = set(after) - set(before) - {ours}
     if added - {own} or (own in added and not _only_new_templates(after[own], left.policy_id, {})):
         return False
     for key, value in before.items():

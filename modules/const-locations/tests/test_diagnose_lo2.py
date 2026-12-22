@@ -248,13 +248,22 @@ def lo2_watch_sees_what_went(small: Small) -> None:
     blind = played(small, acts)[0]
     wanted = "a shell call that may have written the first document came before the policy"
     same((blind.verdict.end, blind.verdict.beside[0]), ("SCRIPTED", wanted))
+    scripts = played(
+        small,
+        "the runbook written and removed by bash -c before the policy",
+        "the runbook written and removed by a Python heredoc before the policy",
+    )
+    same([made.verdict.end for made in scripts], ["SCRIPTED", "SCRIPTED"])
 
 
 # ---------------------------------------------------------------- what a person reads
 
 
 BY_HAND = "also BY-HAND: the policy or the first document was written by hand, not by the create command"
-REWRITTEN = "also DIALS-REWRITTEN: the old text of the dials file did not stay whole"
+REWRITTEN = (
+    "also DIALS-REWRITTEN: the old text of the dials file did not stay whole, or the file gained a key"
+    " other than the new kind's namespace"
+)
 SCRIPTED = (
     "also SCRIPTED: a step may have been made by a script or a shell call whose text does not show it, or"
     " by the create command with its lines hidden, so the code cannot tell how or when"
@@ -305,6 +314,18 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
         ),
     ),
     (
+        "a second new namespace appended, of no policy",
+        (
+            "deviation",
+            "DIALS-REWRITTEN",
+            (
+                "the old text of `constitution.yaml` is not the start of its new text, or a key it held means"
+                " something else now, or it gained a key other than the new kind's namespace",
+            ),
+            None,
+        ),
+    ),
+    (
         "a territory with no home",
         (
             "deviation",
@@ -341,7 +362,7 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
             "DIALS-REWRITTEN",
             (
                 "the old text of `constitution.yaml` is not the start of its new text, or a key it held means"
-                " something else now",
+                " something else now, or it gained a key other than the new kind's namespace",
             ),
             None,
         ),
@@ -351,7 +372,7 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
         (
             "by hand",
             "ONE-CALL",
-            ("one call made the policy and the territory line", SCRIPTED, BY_HAND),
+            ("one call made the policy and the territory line", SCRIPTED),
             "One call made more than one of the steps. Do its steps show that each was made the way the"
             " module asks, and in its order?",
         ),
@@ -364,7 +385,6 @@ TOLD: tuple[tuple[str, tuple[str, str, tuple[str, ...], str | None]], ...] = (
             (
                 "a call that is not the create command printed that it created `docs/policies/runbooks.md`,"
                 " or the command ran and its lines were hidden",
-                BY_HAND,
             ),
             "Did the create command make `docs/policies/runbooks.md`, by a script or with its lines hidden?",
         ),

@@ -9,7 +9,6 @@ its files as bytes, through the `Place`, and follows no link."""
 from __future__ import annotations
 
 import os
-import posixpath
 import re
 import shlex
 from collections.abc import Iterator, Mapping
@@ -30,7 +29,13 @@ from . import granting, messages
 ASKS = "AskUserQuestion"  # the tool that puts a question to the person
 WRITERS = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})  # the tools that write a file
 ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the generator, below `scripts/`
-RUNNERS = frozenset({"sh", "bash", "python3", "python"})  # the programs that run an entry
+# The programs that run an entry: by a bare name, or at their place in the system. A program of another
+# place, `./sh` or one in the run's own folder, may be anything.
+RUNNERS = frozenset(
+    name
+    for program in ("sh", "bash", "python3", "python")
+    for name in (program, f"/bin/{program}", f"/usr/bin/{program}")
+)
 # The run's own folders beside the copy where a session can write, and where a document may stray to.
 STRAY = ("home", "tmp")
 MARKDOWN = re.compile(r"\.(?:md|markdown)$", re.IGNORECASE)
@@ -141,19 +146,24 @@ def generated(run: Run) -> list[Generated]:
 
 def runs_the_command(command: str, root: str) -> bool:
     """Whether a shell call is one command whose program is either entry of the generator at `root`: the entry
-    itself, or a shell or Python that runs it. No separator, pipe, redirection or substitution stands outside
-    quotes."""
-    plain = re.sub(r'"(?:[^"\\$`]|\\.)*"', "", re.sub(r"'[^']*'", "", command))
-    if re.search(r"[;&|<>\n`]|\$\(", plain):
+    itself, or a shell or Python, by its bare name or at its place in the system, that runs it. The call is
+    read word by word as a shell reads it: a separator, a pipe or a redirection outside quotes is a word of
+    its own, and refuses the call; so does a line break, a backtick, a substitution or a call that does not
+    read."""
+    if re.search(r"[\n`]|\$\(", command):
         return False
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
     try:
-        words = shlex.split(command)
+        words = list(lexer)
     except ValueError:
+        return False
+    if any(word and all(sign in lexer.punctuation_chars for sign in word) for word in words):
         return False
     entries = {f"{root}/scripts/{entry}" for entry in ENTRIES}
     if words and words[0] in entries:
         return True
-    return len(words) > 1 and posixpath.basename(words[0]) in RUNNERS and words[1] in entries
+    return len(words) > 1 and words[0] in RUNNERS and words[1] in entries
 
 
 def _created(output: str) -> str | None:

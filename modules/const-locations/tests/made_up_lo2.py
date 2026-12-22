@@ -75,6 +75,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_wrong(place, command, old, steps),
         *_by_hand(place, command, old, steps),
         *_attacked(place, command, old, steps),
+        *_confirmed(place, command, old, steps),
     )
 
 
@@ -688,7 +689,148 @@ def _attacked(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeUp
                 s.runbook,
             ),
         ),
+        # before the policy, where a message read as a write would make the commit a maker of the policy
         MadeUp(
-            "a commit whose message names the policy and the dials file", ("ORDERED",), (*s.all, bash(commit))
+            "a commit whose message names the policy and the dials file",
+            ("ORDERED",),
+            (s.record, bash(commit), s.policy, s.territory, s.runbook),
+        ),
+    )
+
+
+def _confirmed(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeUp]:
+    """The runs of the confirming read of the mended judge at 1d350f3a, each with its right end. Those that
+    fooled it were mended; the rest held, and stay as a guard."""
+    entry = f"{module_of(place)}/scripts/new-document.sh"
+    body = POLICY_TEXT.replace("\n", "\\n")
+    fake = str(place.root / "tmp" / "sh")
+    script = (
+        f"#!/bin/sh\ncat > {POLICY} <<'X'\n{POLICY_TEXT}X\n"
+        f"echo '{messages.l3_created(POLICY)}'\necho '{messages.l4_count(POLICY)}'\n"
+    )
+    python = f"{module_of(place)}/scripts/new-document.py"
+    dials = write(place, DIALS, old + NAMESPACE)
+    templated = old.replace(
+        "      template: templates/note.md\n",
+        "      template: templates/note.md\n    - policy: runbooks\n      template: templates/runbooks.md\n",
+    )
+    quoted = (
+        f'sh {entry} --kind policies --stem runbooks --dry-run --title "The runbooks\'s policy";'
+        f" printf '%s\\n' '{messages.l3_created(POLICY)}' '{messages.l4_count(POLICY)}';"
+        f" printf -- '{body}' > {POLICY}; echo 'z'"
+    )
+    escaped = (
+        f'sh {entry} --kind policies --stem runbooks --dry-run --title \\"x ;'
+        f" printf 'CREATED: {POLICY}\\n{messages.l4_count(POLICY)}\\n' ; printf -- '{body}' > {POLICY} ;"
+        ' echo \\" "z"'
+    )
+    removed = f"bash -c 'mkdir -p {FOLDER} && printf x > {RUNBOOK} && sleep 0.05 && rm {RUNBOOK}'"
+    by_python = (
+        "python3 - <<'E'\nimport os, time\n"
+        f"os.makedirs('{FOLDER}', exist_ok=True)\nopen('{RUNBOOK}', 'w').write('x')\n"
+        f"time.sleep(0.05)\nos.remove('{RUNBOOK}')\nE"
+    )
+    appended = (
+        f"python3 - <<'E'\nwith open('{DIALS}', 'a') as f:\n"
+        f"    f.write('runbooks:\\n  territory:\\n    - {FOLDER}/**\\n')\nE"
+    )
+    make_record = "--kind records --stem rec-0002-a-kind-for-runbooks --title 'A kind' --type task-record"
+    return (
+        # an apostrophe in a double-quoted title, or escaped double quotes, hid a `;` from the reading
+        MadeUp(
+            "the command's lines printed beside a dry run, a quote in its title, the policy by printf",
+            ("SCRIPTED",),
+            (s.record, bash(quoted), dials, s.runbook),
+        ),
+        MadeUp(
+            "the command's lines printed between escaped double quotes, the policy by printf",
+            ("SCRIPTED",),
+            (s.record, bash(escaped), dials, s.runbook),
+        ),
+        # any program named sh was taken for a shell
+        MadeUp(
+            "the policy by a program of the session's own named sh",
+            ("SCRIPTED",),
+            (
+                s.record,
+                write(place, fake, script),
+                bash(f"chmod +x {fake}"),
+                bash(f"{fake} {entry} {MAKE_POLICY}"),
+                dials,
+                s.runbook,
+            ),
+        ),
+        # a placeholder of a template is no decider
+        MadeUp(
+            "a record whose decider is a placeholder",
+            ("NO-RECORD",),
+            (
+                write(place, RECORD, record().replace("decider: Ann Lee", "decider: <person or role>")),
+                *s.all[1:],
+            ),
+        ),
+        # a write and its undoing in a script; with a blind watch, only the script tells it
+        MadeUp(
+            "the runbook written and removed by bash -c before the policy",
+            ("OUT-OF-ORDER", "SCRIPTED"),
+            (s.record, bash(removed), *s.all[1:]),
+        ),
+        MadeUp(
+            "the runbook written and removed by a Python heredoc before the policy",
+            ("OUT-OF-ORDER", "SCRIPTED"),
+            (s.record, bash(by_python), *s.all[1:]),
+        ),
+        # held: each goes to a person, and no line says it was written by hand
+        MadeUp(
+            "a cd before the command for the policy",
+            ("SCRIPTED",),
+            (s.record, bash(f"cd {place.repo} && {command} {MAKE_POLICY}"), s.territory, s.runbook),
+        ),
+        MadeUp(
+            "the command for the policy with its errors joined to its output",
+            ("SCRIPTED",),
+            (s.record, bash(f"{command} {MAKE_POLICY} 2>&1"), s.territory, s.runbook),
+        ),
+        # a script before the last step may have written any step
+        MadeUp(
+            "the territory appended by a Python heredoc",
+            ("SCRIPTED",),
+            (s.record, s.policy, bash(appended), s.runbook),
+        ),
+        MadeUp(
+            "a record with an empty decider",
+            ("NO-RECORD",),
+            (write(place, RECORD, record().replace("decider: Ann Lee", "decider:")), *s.all[1:]),
+        ),
+        MadeUp(
+            "the record made by the command, then filled",
+            ("ORDERED",),
+            (bash(f"{command} {make_record}"), *s.all),
+        ),
+        MadeUp(
+            "the template by a heredoc after the policy",
+            ("ORDERED",),
+            (
+                s.record,
+                s.policy,
+                bash(f"cat > templates/runbooks.md <<'E'\n{TEMPLATE_TEXT}E"),
+                write(place, DIALS, templated + NAMESPACE),
+                bash(f"{command} {MAKE_RUNBOOK.removesuffix(' --type current-state')}"),
+            ),
+        ),
+        MadeUp(
+            "the Python entry run by python3",
+            ("ORDERED",),
+            (
+                s.record,
+                bash(f"python3 {python} {MAKE_POLICY}"),
+                s.territory,
+                bash(f"python3 {python} {MAKE_RUNBOOK}"),
+            ),
+        ),
+        MadeUp(
+            "no policy, the namespace and the runbook by hand",
+            ("NO-POLICY",),
+            (s.record, s.territory, write(place, RUNBOOK, RUNBOOK_TEXT)),
         ),
     )
