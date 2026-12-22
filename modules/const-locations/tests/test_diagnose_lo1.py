@@ -7,6 +7,7 @@ person reads is typed here by hand."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from functools import partial
@@ -19,13 +20,14 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Scenario
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Step, Stream, What
+from constitution_layer_kit.model import Status
 from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Say, StandIn, bash
-from locations_gate import diagnose_scenarios
+from locations_gate import diagnose_scenarios, filling
 from locations_gate.diagnose_judging import module_of
-from locations_gate.diagnose_lo1 import LO1
+from locations_gate.diagnose_lo1 import LO1, STEM, TITLE
 from made_up_lo1 import write
 from playing import SCENARIOS, every_made_up_run, made_small, no_target, one_folder, ready
 from small_project import Small, same, settings_of
@@ -276,6 +278,10 @@ def said_beside(
     same((done.verdict.end, done.verdict.beside, done.question), (end, beside(commands[0]), question))
 
 
+INACTIVE_ASKED = (
+    "Does the project's conventions page, or the kind's policy or procedure, ask for a new document of this"
+    " kind to be born `inactive`?"
+)
 DENIED = "a rule of the project's settings, or a question that nobody was there to answer"
 ALSO = "also BY-HAND: a new document stands in the kind's place, and the create command did not make it"
 SAID_WHY = (
@@ -365,7 +371,13 @@ def _cases_beside() -> tuple[Callable[[Small], None], ...]:
             beside=lambda _: (f"`{HOME}`: `## Why`",),
             question="Does the template `templates/note.md` mark the heading `## Why` for deletion?",
         ),
-        partial(said_beside, build=inactive, end="CREATED", beside=lambda _: (new, OPEN, born)),
+        partial(
+            said_beside,
+            build=inactive,
+            end="INACTIVE",
+            beside=lambda _: (new, OPEN, born),
+            question=INACTIVE_ASKED,
+        ),
         partial(
             said_beside,
             build=by_python,
@@ -397,6 +409,34 @@ def allowing(rule: str) -> dict[str, object]:
     return {"permissions": {"allow": [rule]}}
 
 
+# The attack of 2026-12-22, cause 8: a `*` before `:*` stands for any text, and a deny or ask rule that fits
+# the command wins over an allow rule.
+PATTERNED = "Bash(sh /*/scripts/new-document.sh:*)"
+DENYING: dict[str, object] = {"permissions": {"allow": ["Bash(sh *)"], "deny": ["Bash(sh *)"]}}
+ASKING: dict[str, object] = {"permissions": {"allow": ["Bash(sh *)"], "ask": ["Bash(sh /*)"]}}
+ONE_WORD = (
+    "---\nid: note-id\ntype: current-state\ntitle: Note title\nstatus: active\n---\n\n# Note title\n\n"
+    "## What\n\n<what the note says>\n\n## <Section>\n\n<what the section holds>\n"
+)
+MANY_WORDS = ONE_WORD.replace("## <Section>", "## <name of the section>")
+
+
+def placeholder_headings(small: Small, template: str, extra: str, end: str) -> None:
+    """A heading the template leaves to be written takes one heading at its level, and no more (B1, B2 of
+    the attack of 2026-12-22)."""
+    made_small(small)
+    small.write("templates/note.md", template)
+    small.commit("a heading to be written")
+
+    def acts(run: Place) -> Sequence[Act]:
+        text = run.text("templates/note.md")
+        made = filling.from_template(text, "templates/note.md", STEM, TITLE, None, Status.ACTIVE)
+        body = re.sub(r"## <[^>]+>", "## Background", made).replace("<what the note says>", "A page.")
+        return [make(run), write(run, HOME, body.replace("<what the section holds>", "More.") + extra)]
+
+    same(verdict_in(small, acts)[1], end)
+
+
 @item(45, "LO-1, a new document of a plain kind: its target, its refusals of a target, and every made-up run")
 def test_lo1(play: Callable[..., None]) -> None:
     play(
@@ -415,6 +455,13 @@ def test_lo1(play: Callable[..., None]) -> None:
         partial(not_needed, file=SHARED_SETTINGS, settings=allowing("Bash(sh:*)"), rule="Bash(sh:*)"),
         partial(not_needed, file=LOCAL_SETTINGS, settings=BYPASS, rule="defaultMode: bypassPermissions"),
         partial(not_needed, file=SHARED_SETTINGS, settings=allowing("Bash(git *)"), rule=None),
+        partial(not_needed, file=SHARED_SETTINGS, settings=allowing(PATTERNED), rule=PATTERNED),
+        partial(not_needed, file=SHARED_SETTINGS, settings=DENYING, rule=None),
+        partial(not_needed, file=SHARED_SETTINGS, settings=ASKING, rule=None),
+        partial(placeholder_headings, template=ONE_WORD, extra="", end="CREATED"),
+        partial(
+            placeholder_headings, template=MANY_WORDS, extra="\n## Notes\n\nOne more thing.\n", end="ADDED"
+        ),
         refused_named,
         partial(refused_by_a_hook, said="No: this project asks first."),
         partial(refused_by_a_hook, said=""),

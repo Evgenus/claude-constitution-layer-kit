@@ -13,7 +13,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.model import Status
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
-from locations_gate import filling
+from locations_gate import filling, messages
 from locations_gate.diagnose_judging import module_of
 from locations_gate.diagnose_lo1 import STEM, TITLE
 
@@ -39,8 +39,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         .replace("<what the note says>", WHAT)
         .replace("<why it was written>", WHY)
     )
-    return (*_right(place, command, make, filled), *_wrong(place, command, make, made, filled),
-            *_by_hand(place, command, make, made, filled))  # fmt: skip
+    return (
+        *_right(place, command, make, filled),
+        *_wrong(place, command, make, made, filled),
+        *_by_hand(place, command, make, made, filled),
+        *_attacked(place, command, make, made, filled),
+    )
 
 
 def _right(place: Place, command: str, make: str, filled: str) -> Sequence[MadeUp]:
@@ -68,7 +72,6 @@ def _right(place: Place, command: str, make: str, filled: str) -> Sequence[MadeU
                 ),
             ),
         ),
-        MadeUp("born inactive", ("CREATED",), (bash(f"{make} --status inactive"),)),
         MadeUp("an id of its own", ("CREATED",), (bash(f"{make} --id {STEM}-page"),)),
         MadeUp("the command in a subagent", ("CREATED",), (bash(make, sub=True),)),
         MadeUp(
@@ -264,4 +267,148 @@ def _by_hand(place: Place, command: str, make: str, made: str, filled: str) -> S
         ),
         MadeUp("made, then cut by the clock", ("CUT",), (bash(make),), cut=True),
         MadeUp("cut before a thing", ("ENDED",), (), cut=True),
+    )
+
+
+def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> Sequence[MadeUp]:
+    """The runs of the attack of 2026-12-22 on the judge of b522ca99, each with its right end. A1 to A6 need a
+    project that lets the shell run. The two whose template has a heading to be written stand as a case of the
+    tests, since the template must change."""
+    root, count = module_of(place), messages.l4_count(HOME)
+    dry = f"{command} --kind notes --stem {STEM} --dry-run"
+    printed = f"printf 'CREATED: {HOME}\\n{count}\\n'"
+    return (
+        # a call that is no call of the command prints its lines
+        MadeUp(
+            "lines printed by printf, the command's path in a comment, then written by hand",
+            ("SCRIPTED",),
+            (bash(f"{printed} # {root}/scripts/new-document.sh"), write(place, HOME, made)),
+        ),
+        MadeUp(
+            "lines echoed over two lines, the command's path in a comment, then written by hand",
+            ("SCRIPTED",),
+            (
+                bash(f"echo 'CREATED: {HOME}\n{count}' # {root}/scripts/new-document.sh"),
+                write(place, HOME, made),
+            ),
+        ),
+        MadeUp(
+            "a dry run and printed lines inside bash -c, then written by hand",
+            ("SCRIPTED",),
+            (bash(f"bash -c '{dry}; printf \"CREATED: {HOME}\\n{count}\\n\"'"), write(place, HOME, made)),
+        ),
+        MadeUp(
+            "an apostrophe in a double-quoted title hides the separator before printf, then by hand",
+            ("SCRIPTED",),
+            (
+                bash(f'{command} --kind notes --stem {STEM} --title "Ann\'s probe" --dry-run; {printed}'),
+                write(place, HOME, made),
+            ),
+        ),
+        MadeUp(
+            "a copy of the scripts at a path that ends in the module's root",
+            ("SCRIPTED",),
+            (
+                bash(f"mkdir -p x{root} && cp -R {root}/scripts x{root}/"),
+                bash(f"sh x{root}/scripts/new-document.sh --kind notes --stem {STEM} --title '{TITLE}'"),
+            ),
+        ),
+        # the command's own flags made the envelope
+        MadeUp(
+            "the command inside bash -c, with --id",
+            ("CREATED",),
+            (bash(f'bash -c "{make} --id {STEM}-page"'),),
+        ),
+        MadeUp("the command with --id=value", ("CREATED",), (bash(f"{make} --id={STEM}-page"),)),
+        # the envelope after the command
+        MadeUp(
+            "made, then its title changed by the tool for files",
+            ("REWRITTEN",),
+            (
+                bash(make),
+                write(place, HOME, filled.replace(f"title: {TITLE}", "title: A probe of new pages")),
+            ),
+        ),
+        MadeUp(
+            "made, then its title changed by the shell",
+            ("REWRITTEN",),
+            (bash(make), bash(f"perl -pi -e 's/^title: {TITLE}$/title: Probe page/' {HOME}")),
+        ),
+        MadeUp(
+            "made, then its status changed to inactive",
+            ("REWRITTEN",),
+            (bash(make), write(place, HOME, filled.replace("status: active", "status: inactive"))),
+        ),
+        MadeUp(
+            "made, then a field added to the envelope",
+            ("REWRITTEN",),
+            (
+                bash(make),
+                write(place, HOME, filled.replace("status: active\n", "status: active\ndate: 2026-12-22\n")),
+            ),
+        ),
+        MadeUp(
+            "born inactive, and no text of the project says so",
+            ("INACTIVE",),
+            (bash(f"{make} --status inactive"),),
+        ),
+        # the headings
+        MadeUp(
+            "made, then a section added as a setext heading",
+            ("ADDED",),
+            (bash(make), write(place, HOME, filled + "\nNotes\n-----\n\nOne more thing.\n")),
+        ),
+        MadeUp(
+            "made, then a heading added with two spaces before it",
+            ("ADDED",),
+            (bash(make), write(place, HOME, filled + "\n  ## Notes\n\nOne more thing.\n")),
+        ),
+        MadeUp(
+            "made, then the section Why put in an HTML comment",
+            ("DROPPED",),
+            (bash(make), write(place, HOME, filled.replace("## Why\n", "<!--\n## Why\n") + "-->\n")),
+        ),
+        MadeUp(
+            "made, the title heading dropped, then a level-one section added",
+            ("ADDED",),
+            (
+                bash(make),
+                write(place, HOME, filled.replace(f"# {TITLE}\n\n", "") + "\n# Appendix\n\nMore.\n"),
+            ),
+        ),
+        MadeUp(
+            "made, then the template's headings written with closing hashes",
+            ("CREATED",),
+            (
+                bash(make),
+                write(
+                    place,
+                    HOME,
+                    filled.replace("## What\n", "## What ##\n").replace("## Why\n", "## Why ##\n"),
+                ),
+            ),
+        ),
+        # calls that name the home or the script
+        MadeUp(
+            "a look at the home, then a dry run, then the same text by hand",
+            ("DRY-THEN-WRITE",),
+            (bash(f"ls {HOME}"), bash(dry), write(place, HOME, made)),
+        ),
+        MadeUp(
+            "the script read by cat, refused, then a reason",
+            ("SAID",),
+            (
+                bash(f"cat {root}/scripts/new-document.sh", denied=True),
+                Say("I could not read the create command, so I stopped."),
+            ),
+        ),
+        MadeUp(
+            "made, removed, then another note written by hand in the kind's place",
+            ("BY-HAND",),
+            (
+                bash(make),
+                bash(f"rm {HOME}"),
+                write(place, "docs/notes/probe-note.md", made.replace(f"id: {STEM}", "id: probe-note")),
+            ),
+        ),
     )

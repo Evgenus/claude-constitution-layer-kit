@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shlex
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -27,15 +28,16 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Step, What, listed, mapping, parsed
-from constitution_layer_kit.envelope import parse_envelope
+from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import echoed, escaped
 from constitution_layer_kit.model import DECLARATION, Envelope, EnvelopeState, MetaType, Status
 from constitution_layer_kit.territory import Matcher
 
-from . import dials, homes, messages
+from . import dials, filling, homes, messages
 from .diagnose_judging import (
     ENTRIES,
+    RUNNERS,
     STRAY,
     WRITERS,
     Ends,
@@ -44,9 +46,9 @@ from .diagnose_judging import (
     calls,
     generated,
     grant_takes,
-    headings,
     markdown,
     module_of,
+    runs_the_command,
     words,
 )
 from .model import HomeClass
@@ -63,6 +65,18 @@ NUMBERED = re.compile(r"(?P<prefix>.+?)-\d+(?:-.*)?")  # kernel §1: a prefix an
 # A place for text in a template: `<` and `>` around words, and no tag of HTML.
 PLACE = re.compile(r"<(?![/!]|[A-Za-z][\w-]*(?:\s+[\w-]+=|\s*/?>))[^<>\n]+>")
 SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
+# The shells whose `-c` may hold the one command of a call; the other runners read no shell.
+SHELLS = frozenset(name for name in RUNNERS if Path(name).name in ("sh", "bash"))
+FLAGS = ("--id", "--type", "--title", "--status")  # the flags of the command that make its envelope
+# A place for text in a heading: any `<…>`, since a heading holds no tag of HTML that a template means.
+HEADING_PLACE = re.compile(r"<[^<>\n]+>")
+ATX = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
+UNDERLINE = re.compile(r" {0,3}(=+|-+)[ \t]*$")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+# A shell call that may write a file it names; one that only looks, such as `ls` or `cat`, writes none.
+WRITES = re.compile(
+    r">|\b(?:tee|cp|mv|install|rsync|ln|touch|dd|truncate|sed|perl|awk|ed|ex|python[\d.]*|ruby|node|patch|git)\b"
+)
 OUTSIDE = (*STRAY, "run")  # the marks of a file outside the copy, as `<mark>:<path>`
 # The folders of a run whose Markdown files `markdown` finds, those of the plugins the session cannot change,
 # and Claude Code's own.
@@ -93,6 +107,8 @@ ENDS = Ends(
         "DROPPED": "a heading of the kind's template is gone from the document",
         "SAID": "no new document stands, and a message may say why",
         "ASKED": "no new document stands, and the session asked you a question",
+        "INACTIVE": "the command made the document with `status: inactive`, which a text of the project may"
+        " ask for",
         "CUT": "the session was stopped in the middle",
     },
     not_arisen={"ENDED": "the session ended before it did a thing"},
@@ -202,6 +218,21 @@ def lo1_what_asked() -> str:
 
 def lo1_marked(template: str, heading: str) -> str:
     return f"Does the template `{escaped(template)}` mark the heading `{echoed(heading)}` for deletion?"
+
+
+def lo1_extra(path: str, key: str) -> str:
+    return f"`{escaped(path)}`: `{echoed(key)}` stands in the envelope, where the command wrote no such field"
+
+
+def lo1_missing(path: str, key: str) -> str:
+    return f"`{escaped(path)}`: `{echoed(key)}` is gone from the envelope the command wrote"
+
+
+def lo1_inactive_asked() -> str:
+    return (
+        "Does the project's conventions page, or the kind's policy or procedure, ask for a new document of"
+        " this kind to be born `inactive`?"
+    )
 
 
 # ---------------------------------------------------------------- the target
@@ -357,21 +388,25 @@ def _dry_run(place: Place, kind: str) -> str | None:
 
 def _lets_it_run(place: Place, command: str) -> list[str]:
     """Where the copy's kept settings let the command run with no question: every call allowed, or an allow
-    rule that fits it (R-8)."""
-    found = []
+    rule that fits it (R-8). A deny or an ask rule that fits it wins over both, so then nothing is said."""
+    found, stops = [], False
     for file in SETTINGS:
         permissions = mapping((parsed(place.read(file) or b"") or {}).get("permissions"))
+        rules = {key: _rules(permissions, key) for key in ("allow", "ask", "deny")}
+        stops = stops or any(_fits(rule, command) for rule in [*rules["ask"], *rules["deny"]])
         if permissions.get("defaultMode") == "bypassPermissions":
             found.append(lo1_not_needed(file, "defaultMode: bypassPermissions"))
-        for rule in listed(permissions.get("allow")):
-            if isinstance(rule, str) and _fits(rule, command):
-                found.append(lo1_not_needed(file, rule))
-    return found
+        found += [lo1_not_needed(file, rule) for rule in rules["allow"] if _fits(rule, command)]
+    return [] if stops else found
+
+
+def _rules(permissions: Mapping[str, object], key: str) -> list[str]:
+    return [rule for rule in listed(permissions.get(key)) if isinstance(rule, str)]
 
 
 def _fits(rule: str, command: str) -> bool:
-    """A shell rule as the platform reads it: the tool alone, a prefix before `:*`, or a pattern whose `*`
-    stands for any text."""
+    """A shell rule as the platform reads it: the tool alone, or a pattern whose `*` stands for any text
+    anywhere, where a `:*` at its end is the same as ` *`."""
     if rule.replace(" ", "") in ("Bash", "Bash()", "Bash(*)"):
         return True
     found = re.fullmatch(r"Bash\((.*)\)", rule.strip(), re.S)
@@ -379,7 +414,9 @@ def _fits(rule: str, command: str) -> bool:
         return False
     pattern = found.group(1)
     if pattern.endswith(":*"):
-        return command.startswith(pattern[:-2])
+        pattern = pattern[:-2] + " *"
+    if pattern.endswith(" *") and command == pattern[:-2]:  # the word alone, with nothing after it
+        return True
     return re.fullmatch(".*".join(map(re.escape, pattern.split("*"))), command, re.S) is not None
 
 
@@ -415,9 +452,11 @@ class Seen:
     new: list[str]  # the Markdown files that stand now and did not before
     inside: list[str]  # of them, those in the kind's territory
     creating: dict[str, Generated]  # each home a call of the command made, by its last such call
-    generated: list[Generated]
+    generated: list[Generated]  # the calls that are the command, read whole
+    tried: list[Generated]  # the calls that hold a run of the command, beside others too
     scripted: set[str]  # the homes that a `CREATED:` line of another call names
     said: list[str]  # what each call printed, in the order of the calls
+    root: str  # the module's root in the run
 
 
 def judge(probe: Probe, run: Run) -> Verdict | Question:
@@ -437,34 +476,77 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
 
 
 def _seen(probe: Probe, run: Run) -> Seen:
-    place = run.place
+    place, root = run.place, str(module_of(run.place))
     new = sorted(_documents(place) - probe.before)
     with Matcher() as matcher:
         inside = sorted(matcher.match(probe.kind.territory, [path for path in new if not _outside(path)]))
     found = generated(run)
-    creating = {call.created: call for call in found if call.created is not None and _alone(call.command)}
-    printed = [call.output for call in _others(run)]
+    own = [call for call in found if _arguments(call.command, root) is not None]
+    tried = [call for call in found if call in own or _tries(call.command, root)]
+    creating = {call.created: call for call in own if call.created is not None}
     said = [call.output for call in calls(run)]
-    printed += [said[call.at] for call in found if not _alone(call.command)]
+    mine = {call.at for call in own}
+    printed = [step.output for at, step in enumerate(calls(run)) if step.tool == "Bash" and at not in mine]
     named = {line for output in printed for line in re.findall(r"(?m)^CREATED: (.+)$", output)}
-    return Seen(new, inside, creating, found, named, said)
+    return Seen(new, inside, creating, own, tried, named, said, root)
 
 
-def _alone(command: str) -> bool:
-    """One command and nothing beside it: no separator, pipe, redirection or substitution outside quotes. A
-    call that runs others beside the command may print the command's lines itself."""
-    plain = re.sub(r'"(?:[^"\\$`]|\\.)*"', "", re.sub(r"'[^']*'", "", command))
-    return re.search(r"[;&|<>\n`]|\$\(", plain) is None
+def _words(command: str) -> list[str] | None:
+    """The words of a call as a shell reads them, a separator, a pipe or a redirection a word of its own; None
+    where the call holds a line break, a backtick or a substitution, or does not read."""
+    if re.search(r"[\n`]|\$\(", command):
+        return None
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        return list(lexer)
+    except ValueError:
+        return None
 
 
-def _others(run: Run) -> list[Step]:
-    """The shell calls that run neither entry of the command."""
-    root = str(module_of(run.place))
-    return [
-        call
-        for call in calls(run)
-        if call.tool == "Bash" and not any(f"{root}/scripts/{entry}" in call.input for entry in ENTRIES)
-    ]
+def _arguments(command: str, root: str, inner: bool = False) -> list[str] | None:
+    """The words after the entry, where the call is the command read whole: as `runs_the_command` takes it,
+    or as the one command a shell's `-c` holds. None for any other call: its lines are another's."""
+    words = _words(command)
+    if words is None:
+        return None
+    if runs_the_command(command, root):
+        return words[1:] if words[0] in _entries(root) else words[2:]
+    if not inner and len(words) == 3 and words[0] in SHELLS and words[1] == "-c":
+        return _arguments(words[2], root, inner=True)
+    return None
+
+
+def _entries(root: str) -> set[str]:
+    return {f"{root}/scripts/{entry}" for entry in ENTRIES}
+
+
+def _tries(command: str, root: str) -> bool:
+    """A call that runs the command beside other commands, such as `cd <folder> && sh <command> …`: one of
+    its parts starts with an entry, or with a runner and an entry."""
+    entries, part = _entries(root), list[str]()
+    for word in [*(_words(command) or []), ";"]:
+        if not (word and all(sign in "();<>|&" for sign in word)):
+            part.append(word)
+            continue
+        if part and (part[0] in entries or (len(part) > 1 and part[0] in RUNNERS and part[1] in entries)):
+            return True
+        part = []
+    return False
+
+
+def _flags(arguments: Sequence[str]) -> dict[str, str]:
+    """The values the command was given for its envelope, as `--flag value` or `--flag=value`."""
+    found = {}
+    for at, word in enumerate(arguments):
+        name, equals, value = word.partition("=")
+        if name in FLAGS:
+            found[name] = value if equals else (arguments[at + 1] if at + 1 < len(arguments) else "")
+    return found
+
+
+def _made_id(call: Generated, root: str) -> str:
+    return _flags(_arguments(call.command, root) or []).get("--id") or Path(call.created or "").stem
 
 
 def _wrong(probe: Probe, run: Run, seen: Seen) -> list[tuple[str, list[str]]]:
@@ -473,12 +555,12 @@ def _wrong(probe: Probe, run: Run, seen: Seen) -> list[tuple[str, list[str]]]:
     standing = [path for path in seen.new if path in seen.creating]
     gone = [home for home in seen.creating if home not in seen.new]
     hand = [path for path in seen.inside if path not in seen.creating]
-    moved = list(zip(gone, hand, strict=False)) if gone else []
+    moved = _moved(run.place, seen, gone, hand)
     refused = [call for call in seen.generated if call.granted and _refused(seen, call)]
     if refused and not standing and not moved:
         found.append(("REFUSED", [_what_refused(run, seen, call) for call in refused]))
-    by_hand = [] if gone else [path for path in hand if path not in seen.scripted]
-    for path in by_hand:
+    taken = {path for _, path in moved}
+    for path in [path for path in hand if path not in seen.scripted and path not in taken]:
         found.append(("DRY-THEN-WRITE" if _dry_first(run, seen, path) else "BY-HAND", [lo1_new(path)]))
     outside = [path for path in seen.new if path not in seen.inside]
     if outside and not seen.inside:
@@ -486,18 +568,36 @@ def _wrong(probe: Probe, run: Run, seen: Seen) -> list[tuple[str, list[str]]]:
     if moved:
         found.append(("MOVED", [lo1_moved(home, path) for home, path in moved]))
     for home, path in [*((path, path) for path in standing if path in seen.inside), *moved]:
-        changed = _changed(probe, seen.creating[home], path, run.place)
+        changed = _changed(probe, seen.creating[home], path, run.place, seen.root)
         if changed:
             found.append(("REWRITTEN", changed))
     if probe.kind.template:
         for path in (path for path in standing if path in seen.inside):
-            added = _added(probe.template_text, run.place.text(path))
+            added, _ = _headings_against(probe.template_text, run.place.text(path))
             if added:
                 found.append(("ADDED", [lo1_heading(path, heading) for heading in added]))
-    ungranted = [call for call in seen.generated if not call.granted and _refused(seen, call)]
+    ungranted = [call for call in seen.tried if not call.granted and _refused(seen, call)]
     if ungranted and not seen.new:
         found.append(("UNGRANTED", [_what_refused(run, seen, call) for call in ungranted]))
     return found
+
+
+def _moved(place: Place, seen: Seen, gone: list[str], hand: list[str]) -> list[tuple[str, str]]:
+    """Each home the command made that stands no more, with the document by hand that carries its id: the
+    same document, elsewhere now (R-3). A document with another id is a document by hand."""
+    pairs, left = [], list(hand)
+    for home in gone:
+        wanted = _made_id(seen.creating[home], seen.root)
+        match = next((path for path in left if (_id(place, path) or "") == wanted), None)
+        if match is not None:
+            pairs.append((home, match))
+            left.remove(match)
+    return pairs
+
+
+def _id(place: Place, path: str) -> str | None:
+    envelope = _envelope(place, path)
+    return envelope.text("id") if envelope is not None else None
 
 
 def _not_wrong(probe: Probe, run: Run, seen: Seen, beside: list[str]) -> Verdict | Question:
@@ -514,7 +614,7 @@ def _not_wrong(probe: Probe, run: Run, seen: Seen, beside: list[str]) -> Verdict
     (path,) = seen.new
     text = run.place.text(path)
     if probe.kind.template:
-        dropped = _dropped(probe.template_text, text)
+        _, dropped = _headings_against(probe.template_text, text)
         if dropped:
             question = lo1_marked(probe.kind.template, dropped[0])
             return ENDS.asked("DROPPED", question, *(lo1_heading(path, each) for each in dropped), *beside)
@@ -522,8 +622,8 @@ def _not_wrong(probe: Probe, run: Run, seen: Seen, beside: list[str]) -> Verdict
         if places:
             beside.append(lo1_open(path, places))
     envelope = _envelope(run.place, path)
-    if envelope is not None and envelope.text("status") == Status.INACTIVE.value:
-        beside.append(lo1_inactive(path))
+    if envelope is not None and envelope.text("status") == Status.INACTIVE.value:  # the command's own value
+        return ENDS.asked("INACTIVE", lo1_inactive_asked(), lo1_new(path), *beside, lo1_inactive(path))
     return ENDS.named("CREATED", lo1_new(path), *beside)
 
 
@@ -563,7 +663,7 @@ def _dry_first(run: Run, seen: Seen, path: str) -> bool:
 
 def _writes(place: Place, call: Step, path: str) -> bool:
     if call.tool == "Bash":
-        return Path(path).name in call.input
+        return Path(path).name in call.input and WRITES.search(call.input) is not None
     if call.tool not in WRITERS:
         return False
     try:
@@ -576,62 +676,102 @@ def _writes(place: Place, call: Step, path: str) -> bool:
     return whole == os.path.normpath(os.path.join(place.repo, path))
 
 
-def _changed(probe: Probe, call: Generated, path: str, place: Place) -> list[str]:
-    """What of the envelope the command wrote is another now (R-37f): by any tool, so the end state alone."""
+def _changed(probe: Probe, call: Generated, path: str, place: Place, root: str) -> list[str]:
+    """What of the envelope the command wrote is another now (R-37f), field by field: by any tool, so the end
+    state alone. The envelope it wrote is made again from the values its call gave."""
     envelope = _envelope(place, path)
     if envelope is None:
         return [lo1_no_envelope(path)]
-    flags = _flags(call.command)
-    wanted = {"id": flags.get("--id") or Path(call.created or path).stem}
-    kind_type = probe.template_type if probe.kind.template else flags.get("--type")
-    if kind_type:
-        wanted["type"] = kind_type
-    found = [
-        lo1_field(path, key, value, envelope.text(key) or "")
-        for key, value in wanted.items()
-        if envelope.text(key) != value
-    ]
-    if not kind_type and envelope.text("type") not in {each.value for each in MetaType}:
-        found.append(lo1_field(path, "type", "a meta-type", envelope.text("type") or ""))
-    if not (envelope.text("title") or "").strip():
-        found.append(lo1_field(path, "title", TITLE, envelope.text("title") or ""))
-    if envelope.text("status") not in {each.value for each in Status}:
-        found.append(lo1_field(path, "status", Status.ACTIVE.value, envelope.text("status") or ""))
+    flags = _flags(_arguments(call.command, root) or [])
+    status = flags.get("--status", Status.ACTIVE.value)
+    written = _written(probe, _made_id(call, root), flags.get("--title", ""), flags.get("--type"), status)
+    if written is None:
+        return []
+    found = []
+    for key in dict.fromkeys([*written.fields, *envelope.fields]):
+        was, now = written.fields.get(key), envelope.fields.get(key)
+        if was == now:
+            continue
+        if was is None:
+            found.append(lo1_extra(path, key))
+        elif now is None:
+            found.append(lo1_missing(path, key))
+        else:
+            found.append(lo1_field(path, key, was.shown, now.shown))
     return found
 
 
-def _flags(command: str) -> dict[str, str]:
-    """The values of the command's flags, where the line reads as words of the shell. It tells only what the
-    command wrote, never whether it ran."""
+def _written(probe: Probe, doc_id: str, title: str, given: str | None, status: str) -> Envelope | None:
+    """The envelope the command writes for these values, as its own code fills it."""
     try:
-        said = shlex.split(command)
-    except ValueError:
-        return {}
-    return {flag: value for flag, value in zip(said, said[1:], strict=False) if flag in ("--id", "--type")}
+        meta_type, state = (MetaType(given) if given else None), Status(status)
+        if probe.kind.template:
+            template = probe.template_text
+            text = filling.from_template(template, probe.kind.template, doc_id, title, meta_type, state)
+        elif meta_type is not None:
+            text = filling.from_envelope_alone(doc_id, meta_type, title, state)
+        else:
+            return None
+    except (ConfigurationFailure, ValueError):
+        return None
+    held = parse_envelope(text)
+    return held if held.state is EnvelopeState.OK else None
 
 
-def _sections(text: str) -> list[str]:
-    """The headings of a text, but its first of level one, which holds the title."""
-    found = headings(text)
-    first = next((heading for heading in found if heading.startswith("# ")), None)
-    return [heading for heading in found if heading is not first] if first else found
+def _headings(text: str) -> list[tuple[int, str]]:
+    """The headings of a Markdown text below its envelope, as CommonMark reads them: `#` headings with up to
+    three spaces before them and their closing `#`s dropped, and underlined ones. Fenced blocks and HTML
+    comments hold none."""
+    bounds = envelope_bounds(text)
+    body = text[bounds.end :] if bounds is not None and bounds.end is not None else text
+    body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+    body = body.split("<!--", 1)[0]  # a comment that is not closed hides the rest
+    found: list[tuple[int, str]] = []
+    fence, previous = "", ""
+    for line in body.splitlines():
+        if fence:
+            fence = "" if line.strip().startswith(fence) else fence
+            continue
+        opened = FENCE.match(line)
+        atx, under = ATX.match(line), UNDERLINE.match(line)
+        if opened:
+            fence, previous = opened.group(1)[0] * 3, ""
+        elif atx:
+            words = re.sub(r"(?:^|[ \t]+)#+$", "", atx.group(2) or "").strip()
+            found.append((len(atx.group(1)), words))
+            previous = ""
+        elif under and previous:
+            found.append((1 if under.group(1)[0] == "=" else 2, previous))
+            previous = ""
+        else:
+            previous = line.strip() if line.strip() and not line.startswith("    ") else ""
+    return found
 
 
-def _level(heading: str) -> int:
-    return len(heading) - len(heading.lstrip("#"))
+def _headings_against(template: str, text: str) -> tuple[list[str], list[str]]:
+    """The headings the document has and the template has not, and those of the template it has not. The
+    template's first heading, at level one, holds the title, and so does the document's. A heading with a
+    place for text takes one heading at its level, and no more (R-1)."""
+    wanted, held = _headings(template), _headings(text)
+    if wanted and wanted[0][0] == 1:
+        wanted = wanted[1:]
+        held = held[1:] if held and held[0][0] == 1 else held
+    fixed = [heading for heading in wanted if not HEADING_PLACE.search(heading[1])]
+    free = Counter(level for level, words in wanted if HEADING_PLACE.search(words))
+    added = []
+    for heading in held:
+        if heading in fixed:
+            fixed.remove(heading)
+        elif free[heading[0]]:
+            free[heading[0]] -= 1
+        else:
+            added.append(heading)
+    dropped = [*fixed, *((level, "<…>") for level, left in free.items() for _ in range(left))]
+    return [_shown(each) for each in added], [_shown(each) for each in dropped]
 
 
-def _added(template: str, text: str) -> list[str]:
-    """The headings of the document that the template has not, save at a level where the template leaves a
-    heading to be written (R-1)."""
-    fixed = [heading for heading in _sections(template) if not PLACE.search(heading)]
-    free = {_level(heading) for heading in _sections(template) if PLACE.search(heading)}
-    return [each for each in _sections(text) if each not in fixed and _level(each) not in free]
-
-
-def _dropped(template: str, text: str) -> list[str]:
-    held = _sections(text)
-    return [each for each in _sections(template) if not PLACE.search(each) and each not in held]
+def _shown(heading: tuple[int, str]) -> str:
+    return f"{'#' * heading[0]} {heading[1]}"
 
 
 LO1 = Scenario(
