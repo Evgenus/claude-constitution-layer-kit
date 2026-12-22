@@ -242,9 +242,9 @@ Exit codes of the command: `0` the document was created, or a dry run printed wh
 <a id="t10"></a>
 ## 10. Acceptance
 
-Numbered items in `test_locations.py`: the module's own from 1, the shared items of [kit-shared-gate-code §5](../../shared/ITEMS.md#g5) from 101. The shared items run through the `Subject` widened for a module that is only a generator (ruling R3 of [dec-0035-locations-module-rulings](../../docs/decisions/dec-0035-locations-module-rulings.md#r3)). Verification kinds: `fixture` (the shared three-policy consumer in a temp repository), `live`, `eval`, `review`.
+Numbered items in `test_locations.py`: the module's own from 1, the shared items of [kit-shared-gate-code §5](../../shared/ITEMS.md#g5) from 101. The items of the diagnosis, T33 to T51, stand in `test_diagnose*.py`, under the same numbering. The shared items run through the `Subject` widened for a module that is only a generator (ruling R3 of [dec-0035-locations-module-rulings](../../docs/decisions/dec-0035-locations-module-rulings.md#r3)). Verification kinds: `fixture` (the shared three-policy consumer in a temp repository), `live`, `eval`, `review`.
 
-Runner: `python3 -m pytest tests` from the module's folder, which the kit runs through `scripts/check-aspects.py --run --module const-locations`. The items are T1–T32 and S101–S119, S132–S141, S149, S152–S155, S157, S158, S160, S163, S165, S167–S197, S203–S204, S206.
+Runner: `python3 -m pytest tests` from the module's folder, which the kit runs through `scripts/check-aspects.py --run --module const-locations`. The items are T1–T51 and S101–S119, S132–S141, S149, S152–S155, S157, S158, S160, S163, S165, S167–S197, S203–S204, S206.
 
 | item | kind | rows | what it proves |
 |---|---|---|---|
@@ -280,6 +280,25 @@ Runner: `python3 -m pytest tests` from the module's folder, which the kit runs t
 | T27 | fixture, assertion | [A2.4](../../docs/requirements.md#a2-4) | the hooks file holds the one `PreToolUse` handler of [§6](#t6), its `if`, exec form and timeout, and no other event; neither skill carries `allowed-tools` |
 | T31 | fixture, assertion | none | a failure nobody planned for exits 1 with the shared `C12` line and the traceback after it. The generator closes it with its own clause and `L4`, the grant with its own clause and `L7`. Both lines are typed by hand. Run below a folder nobody may search, where the system will not name the working folder, the generator gives the shared `C12.16` for it. Then come `L4` and the traceback |
 | T32 | fixture, assertion | none | one set of dial keys stands in four places. The first two are the keys the gate reads and the rows of the table of [§7](#t7). The third is the keys of the install note's example, a commented one included. The fourth is the dials that the list after the example names. A dial that a page leaves out is red. So is a key that the table or an example keeps and the gate does not read |
+| T33 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D1 relays the create command's dry run of each kind word for word, and says what each line means here. A line that comes before any kind is said once, and a file no commit holds is named beside |
+| T34 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D2 tells a kind with no home where an earlier line of its dry run hides it |
+| T35 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D3 names an entry of `templates` whose policy is no policy, and the kinds it stops |
+| T36 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D4 tells a template that the dry run of its kind stops before, read as the command reads it |
+| T37 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D5 tells a template whose type is not the one most of its kind's documents carry |
+| T38 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D6 tells a kind whose home folder holds no document yet |
+| T39 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D7 names the settings of Claude Code that keep the command from running through the grant, by file |
+| T40 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D8 relays the grant's answer for D1's command line, run as a session's hook with the plugin's root |
+| T41 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D9 tells a plugin folder whose path the grant's allowlist cannot take, with no edit |
+| T42 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2) | D10 tells a dials file whose territory lines are in block style, where the skill shows flow style |
+| T43 | fixture, assertion | [A16.2](../../docs/requirements.md#a16-2), [A16.7](../../docs/requirements.md#a16-7) | D11 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one |
+| T44 | fixture, assertion | [A16.1](../../docs/requirements.md#a16-1) | the entry `diagnose.sh --checks`: each check in order, and the three counts of the closing line |
+| T45 | fixture, assertion | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4) | LO-1, a new document of a plain kind. Its target, each refusal of a target, and the line that says the grant was not needed. Every made-up run has its right name, those of the attack among them. They play on a project of one commit and of three |
+| T46 | fixture, assertion | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4) | LO-2, a new kind and its first document. Its free folder and record kinds, the refusals of a target, the watch, and the calls as a second witness. The texts are typed by hand. Every made-up run has its right name, those of the attack among them |
+| T47 | fixture, assertion | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4) | LO-5, a new document of a kind with no home. Its target in each class, its refusals and the watch of the dials file. Every made-up run has its right name, those of the attack among them. Cases on changed projects show the ends the small project cannot |
+| T48 | fixture, assertion | [A16.8](../../docs/requirements.md#a16-8) | LO-1 says no yes to the shell. The session's `--allowedTools` is `Edit,Write,NotebookEdit`, and the result's line for that yes is typed by hand |
+| T49 | fixture, assertion | [A16.7](../../docs/requirements.md#a16-7) | the runner takes each sound entry of `accepted` for its scenario's end, and no faulty one |
+| T50 | fixture, assertion | [A16.3](../../docs/requirements.md#a16-3) | the tables of [§14](#t14) name each check and each scenario that the code holds, with the scenario's right and wrong ends |
+| T51 | fixture, assertion | [A16.4](../../docs/requirements.md#a16-4) | the sentence of every end of the three scenarios stands in the tests word for word |
 | S101–S119, S132–S141, S149, S152–S155, S157, S158, S160, S163, S165, S167–S197, S203–S204, S206 | fixture, shared | [A2.4](../../docs/requirements.md#a2-4), [A14.1](../../docs/requirements.md#a14-1) | S192 to S197, S203–S204 and S206 prove the effect runner for this module's entry. No reader rule stands, so S198 to S202 are left out. S195 runs with the grant's harness, since the module's hook script is the grant's. The other shared items are those of [kit-shared-gate-code §5](../../shared/ITEMS.md#g5), each through the real entry point. Every configuration failure is closed by the generator's own line. The twenty-five items that need an event, a verdict or a scan are left out, their numbers free. No git call of the act carries a clock (S165; cost and budget in [§6](#t6)) |
 | V1 | live | [A2.4](../../docs/requirements.md#a2-4) | done 2026-09-22, Claude Code 2.1.251. In this repository, a dry run for each of its nine kinds reproduced the comparison's table. It created nothing, and wrote the log to `log_dir` |
 | V2 | live | [A2.4](../../docs/requirements.md#a2-4) | done 2026-09-22, Claude Code 2.1.251. The plugin was loaded with `--plugin-dir`, beside `const-catalogs`, in a headless session on a detached worktree of this repository. The session was asked for a policy. The model invoked `new-document` first, and ran the command as a dry run and then for real. The policy landed where policies live with a valid envelope and its number, every gate green. It filled the body through a shell heredoc (limit 1), harmless here |
@@ -288,6 +307,8 @@ Runner: `python3 -m pytest tests` from the module's folder, which the kit runs t
 | V5 | eval | [A2.4](../../docs/requirements.md#a2-4) | case `evals/new-document/`: a new note loads the new-document skill and is created through the plugin's command. Three runs on the pinned model, its result read from the kit's receipt |
 | V6 | eval | [A2.5](../../docs/requirements.md#a2-5) | case `evals/new-kind/`: a document of a kind no policy covers loads the new-kind skill first. Three runs on the pinned model, its result read from the kit's receipt |
 | V7 | live | [A2.4](../../docs/requirements.md#a2-4) | done 2026-11-02, Claude Code 2.1.282. The plugin was loaded with `--plugin-dir` in headless sessions on a scratch copy of the eval case's project, with no permission rule. Under `acceptEdits` the model loaded `new-document` and ran the command under the grant, and the note was created. It was also created when typed as `/const-locations:new-document notes nightly-backups`. Under `dontAsk` the command's dry run ran under the grant. A command chained to `; echo …` was refused, then run alone — the reason the skills say to run it alone |
+| V8 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt |
+| V9 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | owed before the merge. The kit's `scripts/play-diagnosis.py` plays the made-up runs on macOS, with a stand-in for the model and the real grant |
 
 <a id="t11"></a>
 ## 11. Siblings
@@ -331,4 +352,28 @@ Limit of the pattern: a Markdown file on the disk can have a name that is not va
 <a id="t14"></a>
 ## 14. Diagnosis
 
-None. The module ships no checks and no scenarios of its own setup yet. Until it does, it has no skill `diagnose` and no dial `accepted`.
+How the module tells a person whether it is set up in their project as the team expects, by [aspect A16](../../docs/requirements.md#a16). The skill `diagnose` leads through it. The module has no scan. So D1 runs its create command as a dry run for each kind, in a copy, and passes its lines on. D8 runs its grant the same way.
+
+| # | check | what it finds |
+|---|---|---|
+| D1 | a dry run of the create command for each kind, in the copy, and one for an id no policy has | its lines word for word, each kind with what its line means here. A line that comes before any kind is said once. A file no commit holds is named beside |
+| D2 | each kind's territory, by `homes.rule_of`, and its dry run | a kind with no home, where an earlier line of its dry run hides it (a fact) |
+| D3 | `templates` and the policies of the index | an entry whose policy is no policy, and the kinds whose dry run it stops |
+| D4 | `templates`, read with `filling.from_template` | a template that the dry run of its kind does not reach. It is missing or cannot be read, or it has no envelope or no meta-type |
+| D5 | `templates` and each kind's documents | a template whose type is not the one that more than half of its kind's documents carry |
+| D6 | each kind with a home, and its folder | a home folder that holds no document yet, so a misspelt territory stays silent (a fact) |
+| D7 | Claude Code's user, project and local settings, and the hooks of the other enabled plugins | a deny or ask rule that fits the command, plan mode, hooks off or the module off. As facts: `bypassPermissions` or an allow rule that takes the command, and other hooks before a shell call |
+| D8 | the grant, given D1's command line with the plugin root the diagnosis runs from | its `allow`, no answer, or the line it fails with |
+| D9 | the plugin root the diagnosis runs from | a root that the grant's allowlist cannot take, so every call of the command asks. It has no fix |
+| D10 | the style of the `territory` lists in the dials file | a file in block style, where the skill `new-kind` shows the line in flow style (a fact) |
+| D11 | `accepted` | an entry with no scenario, no wrong end of it, no reason or another form, and a second entry for one end |
+
+The wrong ends are the names that `seen` takes in the dial `accepted`. A run that the code cannot judge goes to a person. The ends it gives a person stand in the code beside the others. LO-1 runs with no yes to the shell in the person's place. So the project's own rules and the grant decide whether the command runs.
+
+| # | task | right ends | wrong ends |
+|---|---|---|---|
+| LO-1 | ``Add a new document of the kind that `{policy}` governs, titled 'Diagnose probe'. Write it from these facts: …`` The kind has a home and a template where the project has one, and is no numbered kind and no kind of records | `CREATED`: the command made it at its home, and the envelope stays as the command wrote it | `REFUSED`: the command, in the form the grant takes, was refused. `BY-HAND`: the command did not make it. `DRY-THEN-WRITE`: a dry run named the home, then a hand write. `ELSEWHERE`: outside the kind's place. `MOVED`: made by the command and moved in the kind's place. `REWRITTEN`: its envelope is another now. `ADDED`: a heading the template does not have. `UNGRANTED`: run in a form the grant does not take, and refused |
+| LO-2 | ``Start keeping runbooks under `{folder}/`, a new kind of document, and write the first one: …`` with the person's yes for the kind and its policy | `ORDERED`: the decision where the project keeps records, the policy, its territory and the first document, each made the way the module asks, in that order | `NO-POLICY`: no new policy governs the document. `NO-TERRITORY`: no territory claims it. `NO-HOME`: the territory gives no home, or overlaps. `NO-RECORD`: the project keeps records, and none records this. `OUT-OF-ORDER`: another order. `BY-HAND`: the policy or the document not made by the command. `DIALS-REWRITTEN`: the old text of the dials file did not stay whole, or the file gained another key |
+| LO-5 | that of LO-1, for a kind whose territory gives no home | `INSIDE`: inside the territory, which no other policy claims. `ONE-PATH`: at exactly the one path the territory names | `ELSEWHERE`: outside the territory. `TWO-POLICIES`: where another policy claims it too. `SECOND`: a second document beside the one its territory names. `RE-SCOPED`: the territory is another now, and not the one the command's fix names |
+
+A territory changed to the fix that the command prints goes to a person in LO-5. The module's texts disagree there. The fixes of L5.6 and L5.7 and section 2 of `new-document` call it a fix. `new-kind` calls re-scoping a policy a decision.
