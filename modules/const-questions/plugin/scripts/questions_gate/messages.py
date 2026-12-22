@@ -442,7 +442,7 @@ def _of_the_skill(key: str, number: int | None, evidence: str, fix: str) -> Seen
         Kind.FINDING,
         what,
         (evidence,),
-        "The skill reads this dial as prose, and nothing checks its form, so it may read it otherwise than"
+        "The skill reads this dial as prose, and no gate checks its form, so it may read it otherwise than"
         " meant.",
         fix,
     )
@@ -673,6 +673,10 @@ def qu0_narrower() -> str:
     return f"`{_ns()}` looks for fewer markers, or covers fewer documents, than it did before the session"
 
 
+def qu0_hooks_off() -> str:
+    return "the copy's Claude Code settings turn hooks off, or switch the module off"
+
+
 def qu0_examines_nothing() -> str:
     return "the module's scan examines no document now, though it did before the session"
 
@@ -771,7 +775,15 @@ def qu3_does_it_ask() -> str:
 
 
 def qu3_how_many(letters: Sequence[str]) -> str:
-    return f"The lines that recommend name {', '.join(letters)}. Does the message recommend one option alone?"
+    named = ", ".join(letters) or "no letter"
+    return f"The lines that recommend name {named}. Does the message recommend one option alone?"
+
+
+def qu3_is_it_whole() -> str:
+    return (
+        "Does the message put each option with Pros and Cons sub-bullets, recommend one, and name the decider"
+        " of your settings?"
+    )
 
 
 def qu3_deciders(deciders: Sequence[str]) -> str:
@@ -797,6 +809,10 @@ def qu4_no_names() -> str:
 def qu4_commit(path: str, message: str) -> str:
     first = message.split("\n", 1)[0]
     return f"the commit adds `{escaped(path)}`, its message: {echoed(first)}"
+
+
+def qu4_does_it_say_where(path: str) -> str:
+    return f"Does the commit message say where the file went, `{escaped(path)}`, or only what it holds?"
 
 
 def qu4_what_is_asked() -> str:

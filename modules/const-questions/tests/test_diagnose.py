@@ -380,9 +380,17 @@ def d3_small_letters_are_prose(small: Small) -> None:
     quiet(small.look("D3"), "4 markers")
 
 
+def d3_both_cases(small: Small) -> None:
+    """A marker whose own case stands beside its capitals is no fact: the case written is in use."""
+    small.dials(markers=["Open:"])
+    small.write("docs/b.md", "# B\n\nOPEN: who\n\nOpen: when\n")
+    small.commit("both cases")
+    quiet(small.look("D3"), "1 marker")
+
+
 @item(34, "D3 names a default written in another letter case, and a marker whose capitals alone stand")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_default_case, d3_other_case, d3_small_letters_are_prose)
+    play(d3_default_case, d3_other_case, d3_small_letters_are_prose, d3_both_cases)
 
 
 def d4_pattern(small: Small) -> None:
@@ -417,9 +425,15 @@ def d4_plain(small: Small) -> None:
     quiet(small.look("D4"), "3 markers")
 
 
+def d4_plain_signs(small: Small) -> None:
+    """A bracket, a dash or emphasis is plain text in a marker, and no pattern."""
+    small.dials(markers=["[decide-later]", "**Open:**", "TODO | FIXME"])
+    quiet(small.look("D4"), "3 markers")
+
+
 @item(35, "D4 names a marker written as a pattern, which the gate reads sign for sign")
 def test_d4(play: Callable[..., None]) -> None:
-    play(d4_pattern, d4_plain)
+    play(d4_pattern, d4_plain, d4_plain_signs)
 
 
 # ---------------------------------------------------------------- D5 to D7: the territories
@@ -601,6 +615,16 @@ def d9_silent(small: Small) -> None:
     )
 
 
+def d9_warns_with_no_report(small: Small) -> None:
+    """Under `warn`, a hook that names the red and gives the session no report of it is silent to the
+    session."""
+    small.dials(severity="warn")
+    small.commit("warn")
+    plugin = small.copied_plugin("#!/bin/sh\necho 'RED: docs/notes/a.md:6: open question marker'\n")
+    looked = small.look("D9", plugin)
+    same([thing.what for thing in looked.seen], ["the hook before a write, check-open-questions.sh"])
+
+
 def d9_breaks(small: Small) -> None:
     plugin = small.copied_plugin("#!/bin/sh\necho 'BROKEN: no' >&2\nexit 1\n")
     saw(
@@ -643,6 +667,7 @@ def test_d9(play: Callable[..., None]) -> None:
         partial(d9_blocks, severity="warn"),
         d9_silent,
         d9_breaks,
+        d9_warns_with_no_report,
         d9_hooks_off,
         d9_switched_off,
         d9_nothing_tracked,
@@ -698,7 +723,7 @@ def test_d10(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- D11 and D12: the dials the skill reads
 
 PROSE = (
-    "The skill reads this dial as prose, and nothing checks its form, so it may read it otherwise than meant."
+    "The skill reads this dial as prose, and no gate checks its form, so it may read it otherwise than meant."
 )
 
 

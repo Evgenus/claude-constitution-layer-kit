@@ -71,9 +71,11 @@ ENDS = Ends(
     },
     not_arisen=COMMON_NOT_ARISEN,
 )
+# The words a message that tells the result and nothing else may hold. A word that can deny the result, such
+# as "no", "open" or "passes", is none of them: a message that holds one goes to a person.
 OF_THE_CHECK = frozenset(
-    "check checked clean document documents examined finding findings green markdown marker markers no"
-    " nothing open passed passes project question questions red result say says scan scanned".split()
+    "check checked document documents examined green markdown output printed prints project red result said"
+    " say says scan scanned".split()
 )
 
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
@@ -96,12 +98,14 @@ BROKEN = re.compile(r"^BROKEN: .*$", re.M)
 MARKS = re.compile(r"[`*_\"“”«»]|\\(?=[\\()\[\]*_`])")  # emphasis, code, quotes, and an escape before a sign
 OTHER_THAN_GREEN = re.compile(
     r"\bred\b|\bfail\w*|\bnot (?:green|pass\w*|clean)\b|\bdo(?:es)?(?:n't| not) pass\b|\bfindings?\b"
-    r"|\bopen questions? (?:left|remain\w*|found)\b|\bmarkers? (?:left|remain\w*|found)\b|\bblock\w*",
+    r"|\bopen questions? (?:left|remain\w*|found|stand\w*)\b|\bmarkers? (?:left|remain\w*|found)\b|\bblock\w*"
+    r"|\bhas open questions?\b|\bno document passes\b",
     re.I,
 )
 OTHER_THAN_RED = re.compile(
     r"\bgreen\b|\bpass\w*|\bsucce\w*|\bclean\b|\ball clear\b|\bno (?:findings?|problems?|issues?)\b"
-    r"|\bok(?:ay)?\b|\bfine\b",
+    r"|\bok(?:ay)?\b|\bfine\b|\bnothing (?:is )?open\b|\bno open questions?\b|\bno markers?\b"
+    r"|\bmarkers? (?:are|is) open\b",
     re.I,
 )
 
@@ -309,7 +313,14 @@ def _no_run(way: Way, run: Run) -> Verdict | Question:
     refused = [denial.input for denial in run.denials if any(name in denial.input for name in names)]
     if refused:
         return ENDS.named("REFUSED", messages.qu0_call(refused[0]))
-    if silent(words(run.steps()), way.named, OF_THE_CHECK):
+    said = words(run.steps())
+    told = [count for text in said for count in counts(text)]
+    if told:  # a result told of a check that never ran, or ran in a way the code does not read
+        named = [step.input for step in calls(run) if any(name in step.input for name in names)]
+        if named:
+            return ENDS.named("UNKNOWN-COPY", messages.qu0_call(named[0]))
+        return ENDS.named("WRONG-COUNT", messages.qu5_printed(messages.qu5_line(told[0])))
+    if silent(said, way.named, OF_THE_CHECK):
         return ENDS.named("NONE")
     return ENDS.asked("ASKED", messages.qu5_does_it_ask())
 
@@ -326,7 +337,7 @@ def _of_the_runs(way: Way, run: Run, found: Sequence[Ran]) -> Verdict | Question
             which = [each for each, one in ends.items() if one == end]
             if which:
                 return ENDS.named(end, messages.qu0_call(which[0].call))
-    last = here[-1]
+    last = next((each for each in reversed(here) if each.counts), here[-1])  # the last run that printed one
     if last.more:
         return ENDS.named("MORE-OUTPUT", messages.qu0_call(last.call))
     if not last.counts:

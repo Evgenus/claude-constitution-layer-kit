@@ -54,7 +54,7 @@ A line that starts `BROKEN: const-questions needs the Python package constitutio
    whose own convention keeps markers until it is delivered is taken out by a negated pattern
    (`!dir/**`, not `!dir/`) until it is delivered. Examples are a template and a working document with
    inline `[decide: …]` slots. `boundary_examples` and `preferences` are read by the skill as written
-   and validated by nobody. `accepted` is the diagnosis's, step 7, and the gate takes any value of it.
+   and validated by no gate. `accepted` is the diagnosis's, step 7, and the gate takes any value of it.
    A key of this namespace that is none of the seven above is refused with exit 1. A misspelt dial is never a setting ignored in silence. The scan is red where `territories`
    is set and matches no Markdown file git lists.
 
@@ -74,8 +74,9 @@ then the dial that gives it.
 - **Say that a behaviour is meant.** Add an entry to `accepted`. It has three keys: `scenario`, `seen` for
   the name of the end, and `reason`. The diagnosis (step 7) shows you the entry. The gate never judges it.
 
-After a change, run the scan of step 4. It refuses a key the module does not know. Nothing
-validates the shape of `boundary_examples` or `preferences`.
+After a change, run the scan of step 4. It refuses a key the module does not know. No gate
+validates the shape of `boundary_examples` or `preferences`; the checks D11 and D12 of the diagnosis,
+step 7, tell a fault when you run them.
 
 ## Adopt on a repository with findings
 

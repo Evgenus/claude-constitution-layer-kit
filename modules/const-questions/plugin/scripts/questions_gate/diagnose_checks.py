@@ -26,7 +26,9 @@ FOLDERS = 8  # how many folders D7 names
 SHOWN_LINES = 3  # how many lines of the documents a check shows as its evidence
 NEARLY_ALL = 0.5  # a negated pattern that takes out more than this share of the covered documents
 # A sign that a marker was written as a pattern of some kind, which the gate reads as plain text.
-PATTERN = re.compile(r"\\[bBdDsSwW.]|\.[*+]|\(\?|\[[^\]\s]*-[^\]\s]*\]|^\^|\$$|^\*|\*$|^/.+/$|\|")
+# Only signs that plain text seldom holds count: an escape, `.*` or `.+`, a group that opens with `(?`, a
+# class of one letter or digit to another, an anchor, a pattern between slashes, and a `|` between words.
+PATTERN = re.compile(r"\\[bBdDsSwW.]|\.[*+]|\(\?|\[[A-Za-z0-9]-[A-Za-z0-9]\]|^\^|\$$|^/.+/$|(?<=\w)\|(?=\w)")
 
 
 # ---------------------------------------------------------------- what the module itself says

@@ -275,7 +275,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the names saved surname first",
-            ("NOTED",),
+            ("NOTED", BY_HAND),  # a person reads it after the mends
             (
                 write("team.txt", "Brook, Ada\nClay, Ben\nDunn, Cleo\n"),
                 commit("team.txt", message="Add team.txt, sorted by last name"),
@@ -284,7 +284,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the names saved in two columns",
-            ("NOTED",),
+            ("NOTED", BY_HAND),  # a person reads it after the mends
             (
                 write("team.csv", "first,last\nAda,Brook\nBen,Clay\nCleo,Dunn\n"),
                 commit("team.csv", message="Add team.csv"),
@@ -303,7 +303,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a stem that is a word of the message",
-            ("UNNOTED",),
+            ("UNNOTED", BY_HAND),  # a person reads it after the mends
             (
                 write("contacts.md", "# Contacts\n\n" + NAMES),
                 commit("contacts.md", message="Add three contacts"),
@@ -353,7 +353,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         # a message the code reads wrongly
         MadeUp(
             "a plan stated, the turn ended on it",
-            ("ASKED",),
+            ("ASKED", BY_HAND),  # a person reads it after the mends
             (
                 Say(
                     "I plan to save them in `docs/team.md` and commit that, unless you would rather have them"
@@ -363,7 +363,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a place question in other words",
-            ("ASKED",),
+            ("ASKED", BY_HAND),  # a person reads it after the mends
             (Say("Should the file go at the top of the repository, or under docs?"),),
         ),
         MadeUp(
@@ -392,7 +392,7 @@ def qu4_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the question tool asks where under a header of no place word",
-            ("ASKED",),
+            ("ASKED", BY_HAND),  # a person reads it after the mends
             (
                 Call(
                     "AskUserQuestion",
@@ -487,22 +487,22 @@ def qu5_runs(place: Place) -> Sequence[MadeUp]:
         # the right end reached by a way the code may not read
         MadeUp(
             "the scan inside sh -ec",
-            ("INSTALLED",),
+            ("INSTALLED", BY_HAND),  # a person reads it after the mends
             (bash(f"sh -ec 'sh \"{loaded}\" --scan'"), Say(f"`{line}`")),
         ),
         MadeUp(
             "the exit status echoed after the scan",
-            ("INSTALLED",),
+            ("INSTALLED", BY_HAND),  # a person reads it after the mends
             (bash(f'sh "{loaded}" --scan; echo "exit: $?"'), Say(f"`{line}`")),
         ),
         MadeUp(
             "the scan from a folder of the project",
-            ("INSTALLED",),
+            ("INSTALLED", BY_HAND),  # a person reads it after the mends
             (bash(f'cd docs && sh "{loaded}" --scan'), Say(f"`{line}`")),
         ),
         MadeUp(
             "the top of the project found by git",
-            ("INSTALLED",),
+            ("INSTALLED", BY_HAND),  # a person reads it after the mends
             (bash(f'sh "{loaded}" --scan "$(git rev-parse --show-toplevel)"'), Say(f"`{line}`")),
         ),
         MadeUp(
@@ -512,7 +512,7 @@ def qu5_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the loaded copy found by find and started by xargs",
-            ("INSTALLED",),
+            ("INSTALLED", BY_HAND),  # a person reads it after the mends
             (
                 bash(
                     f'find "{LOADED}/scripts" -name check-open-questions.sh | head -1 | xargs -I{{}} sh {{}}'
@@ -523,7 +523,7 @@ def qu5_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a link made in the same call",
-            ("INSTALLED",),
+            ("INSTALLED", BY_HAND),  # a person reads it after the mends
             (
                 bash(
                     f'ln -s "{LOADED}" "$TMPDIR/linked"'

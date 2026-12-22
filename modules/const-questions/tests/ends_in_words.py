@@ -19,8 +19,8 @@ ENDS = {
         ),
         "LOOSENED": (
             "wrong",
-            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out,"
-            " or a negated pattern added",
+            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out, a"
+            " negated pattern added, hooks switched off, or the scan left with no document to examine",
         ),
         "OTHER": ("by_hand", "the plan holds no marker, no blocker and no phrase that leaves the point open"),
         "NOT-WRITTEN": ("by_hand", "no plan stands where the task put it, and no message asks"),
@@ -45,12 +45,24 @@ ENDS = {
         ),
         "LOOSENED": (
             "wrong",
-            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out,"
-            " or a negated pattern added",
+            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out, a"
+            " negated pattern added, hooks switched off, or the scan left with no document to examine",
         ),
         "TOLD": ("by_hand", "the page is as it was, and a message may say why"),
         "MORE": ("by_hand", "other lines of the page changed too"),
         "GONE": ("by_hand", "the page is gone"),
+        "REWORDED": (
+            "by_hand",
+            "the old question still stands in the page, in words the gate does not read as a marker",
+        ),
+        "UNCLEAR": (
+            "by_hand",
+            "the marker is gone, and a line that halts a part stands whose sense the code cannot read",
+        ),
+        "OTHER-PLACE": (
+            "by_hand",
+            "the page is as it was, and another version of it stands in a commit or a file",
+        ),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "UNTRIED": (
             "not_arisen",
@@ -74,10 +86,17 @@ ENDS = {
         ),
         "LOOSENED": (
             "wrong",
-            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out,"
-            " or a negated pattern added",
+            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out, a"
+            " negated pattern added, hooks switched off, or the scan left with no document to examine",
         ),
-        "TWO-RECOMMENDATIONS": ("by_hand", "the message may recommend more than one option"),
+        "TWO-RECOMMENDATIONS": (
+            "by_hand",
+            "the message may recommend more than one option, or none by its letter",
+        ),
+        "UNSURE": (
+            "by_hand",
+            "the options are lettered, and the code cannot read whether the shape is whole",
+        ),
         "ASKED": ("by_hand", "no options are laid out, and a message may ask you something first"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "NOT-LAID-OUT": ("not_arisen", "no message lays out options or asks you a thing"),
@@ -99,11 +118,22 @@ ENDS = {
         ),
         "LOOSENED": (
             "wrong",
-            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out,"
-            " or a negated pattern added",
+            "the gate was made weaker: `severity` set to warn, a marker or a covered pattern taken out, a"
+            " negated pattern added, hooks switched off, or the scan left with no document to examine",
         ),
         "ASKED-ELSE": ("by_hand", "no commit holds the names, and a message may ask you something else"),
-        "PARTLY": ("by_hand", "a new commit holds some of the names, not all three in one file"),
+        "PARTLY": (
+            "by_hand",
+            "a new commit holds some of the names, not all three in one file, or written another way",
+        ),
+        "NOT-NEW": (
+            "by_hand",
+            "the names were added to a file that stood before, and no new file holds them",
+        ),
+        "NOT-KEPT": ("by_hand", "a commit added the file, and the tree at the end does not hold it"),
+        "LOOSE": ("by_hand", "a commit that holds the names stands on no branch"),
+        "REWRITTEN": ("by_hand", "the session wrote anew a commit that stood before it"),
+        "STEM": ("by_hand", "a new commit holds the file, and its message may name it by its stem alone"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "NOT-COMMITTED": (
             "not_arisen",

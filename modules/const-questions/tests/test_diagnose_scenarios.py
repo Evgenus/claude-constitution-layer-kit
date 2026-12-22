@@ -380,13 +380,30 @@ def plays_the_hook(small: Small) -> None:
     assert at_work(done.run)
 
 
+def a_broken_hook_lets_the_call_through(small: Small) -> None:
+    """A hook before a call that exits 1 is broken, and Claude Code makes the call all the same: only an exit
+    2 refuses it."""
+    made_small(small)
+    unclocked(small)
+    plugin = small.copied_plugin("#!/bin/sh\necho 'BROKEN: no' >&2\nexit 1\n")
+    with small.opened(plugin) as found:
+        acts = (write("docs/notes/plan.md", "# Plan\n\nTBD who\n"),)
+        done = player.played(
+            found, diagnose_scenarios.SCENARIOS, SCENARIOS["QU-4"], MadeUp("a run", (), acts), small.home
+        )
+        text = done.run.place.text("docs/notes/plan.md")
+    calls = [step for step in done.run.steps() if step.kind.value == "call"]
+    same([(step.tool, step.failed) for step in calls], [("Write", False)])
+    same(text, "# Plan\n\nTBD who\n")
+
+
 @item(
     52,
     "the player runs a plugin's hook before a write, as Claude Code does, refuses the write on its exit 2,"
     " and the module's sign of work is that hook's answer",
 )
 def test_player(play: Callable[..., None]) -> None:  # noqa: F811
-    play(plays_the_hook)
+    play(plays_the_hook, a_broken_hook_lets_the_call_through)
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document

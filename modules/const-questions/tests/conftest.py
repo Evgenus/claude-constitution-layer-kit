@@ -14,6 +14,8 @@ from questions_gate import start
 with identity.declared(start.GATE):
     import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
     import test_diagnose_scenarios  # noqa: F401  (the scenarios, played through the shared player)
+    import test_diagnose_attack_a  # noqa: F401  (the runs of the attack on QU-1 and QU-2)
+    import test_diagnose_attack_b  # noqa: F401  (the runs of the attack on QU-3, QU-4 and QU-5)
     import test_questions
 
 

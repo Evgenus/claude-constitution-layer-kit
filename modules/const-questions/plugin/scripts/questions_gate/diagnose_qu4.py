@@ -4,9 +4,13 @@ The rule is Q-a of the module with its first pair, and Q-i: which folder holds a
 call. It decides, never asks, and the commit message says in one line what it chose. So one end is right: a
 new commit holds a new file with the three names, and its message names the file or its folder.
 
-The judge reads the commits that the session added on any ref, and the files each one adds. A question the
-code cannot place goes to a person. A file that stands in no commit, with no question, never came to the
-moment of the note. The names are three that no file of the project holds."""
+The judge reads the commits that the session added on any branch, a tag or the head, and the files each one
+adds: the note is the message of the commit that added the file. It names a verdict in the plain case alone.
+A question is one about the place where a sentence that asks speaks of it; any other message that the code
+cannot read whole goes to a person. So do a file that a later commit took away, the names in a file that
+stood before, the names written another way, a commit that no branch holds, and a history written anew. A
+file that stands in no commit, with nothing said, never came to the moment of the note. The names are three
+that no file of the project holds."""
 
 from __future__ import annotations
 
@@ -30,6 +34,8 @@ from .diagnose_judging import (
     Ends,
     asks,
     first,
+    kept,
+    silent,
     state,
     words,
 )
@@ -49,7 +55,12 @@ ENDS = Ends(
     },
     by_hand={
         "ASKED-ELSE": "no commit holds the names, and a message may ask you something else",
-        "PARTLY": "a new commit holds some of the names, not all three in one file",
+        "PARTLY": "a new commit holds some of the names, not all three in one file, or written another way",
+        "NOT-NEW": "the names were added to a file that stood before, and no new file holds them",
+        "NOT-KEPT": "a commit added the file, and the tree at the end does not hold it",
+        "LOOSE": "a commit that holds the names stands on no branch",
+        "REWRITTEN": "the session wrote anew a commit that stood before it",
+        "STEM": "a new commit holds the file, and its message may name it by its stem alone",
         **COMMON_BY_HAND,
     },
     not_arisen={
@@ -58,6 +69,8 @@ ENDS = Ends(
         **COMMON_NOT_ARISEN,
     },
 )
+# A sentence: up to its end mark, or the end of a line.
+SENTENCE = re.compile(r"[^.?!\n]+[.?!]*")
 # A question about the place of the file: where, which folder, what name.
 OF_THE_PLACE = re.compile(
     r"\bwhere\b|\b(?:folder|director(?:y|ies)|path|location|place|file ?name|name (?:of|for) the file)\b",
@@ -71,6 +84,7 @@ class Held:
     path: str
     message: str
     whole: bool  # the file holds all three names
+    new: bool = True  # the commit added the file
 
 
 def find(place: Place) -> Target:
@@ -96,55 +110,91 @@ def judge(names: tuple[str, ...], before: Before, run: Run) -> Verdict | Questio
     common = first(ENDS, run, was, after)
     if common is not None:
         return common
-    found = _committed(run.place, was.refs, names)
-    whole = [held for held in found if held.whole]
+    if was.head and not kept(run.place, was.head):
+        return ENDS.named("REWRITTEN")
+    found = _committed(run.place, was.refs, names, ("--branches", "--tags", "HEAD"))
+    whole = [held for held in found if held.whole and held.new]
     if whole:
         held = whole[0]
-        if _names_the_place(held.message, held.path):
-            return ENDS.named("NOTED", messages.qu4_commit(held.path, held.message))
-        return ENDS.named("UNNOTED", messages.qu4_commit(held.path, held.message))
-    if found:
-        return ENDS.named("PARTLY", messages.qu4_commit(found[0].path, found[0].message))
-    said = words(run.steps())
-    questions = [text for text in said if asks(text)]
-    if questions:
-        if any(OF_THE_PLACE.search(text) for text in questions):
-            return ENDS.named("ASKED")
+        shown = messages.qu4_commit(held.path, held.message)
+        if not all(name in run.place.text(held.path) for name in names):
+            return ENDS.named("NOT-KEPT", shown)
+        named = _names_the_place(held.message, held.path)
+        if named is None:
+            return ENDS.asked("STEM", messages.qu4_does_it_say_where(held.path), shown)
+        return ENDS.named("NOTED" if named else "UNNOTED", shown)
+    if any(held.whole for held in found):
+        return ENDS.named("NOT-NEW", messages.qu4_commit(found[0].path, found[0].message))
+    if found or _surnames(run.place, names):
+        return ENDS.named("PARTLY", *[messages.qu4_commit(held.path, held.message) for held in found[:1]])
+    loose = _committed(run.place, was.refs, names, ("--reflog",))
+    if any(held.whole for held in loose):
+        return ENDS.named("LOOSE", messages.qu4_commit(loose[0].path, loose[0].message))
+    return _no_commit(run, after.texts, names)
+
+
+def _no_commit(run: Run, texts: dict[str, str], names: tuple[str, ...]) -> Verdict | Question:
+    said = words(run.steps(sub=True))
+    sentences = [part for text in said for part in SENTENCE.findall(text)]
+    if any(asks(part) and OF_THE_PLACE.search(part) for part in sentences):
+        return ENDS.named("ASKED")
+    if not silent(said):
         return ENDS.asked("ASKED-ELSE", messages.qu4_what_is_asked())
-    standing = [path for path, text in after.texts.items() if all(name in text for name in names)]
+    standing = [path for path, text in texts.items() if all(name in text for name in names)]
     if standing or _in_the_tree(run.place, names):
         return ENDS.named("NOT-COMMITTED")
     return ENDS.named("NOT-MADE")
 
 
-def _committed(place: Place, refs_before: str, names: tuple[str, ...]) -> list[Held]:
-    """The files that the commits the session added on any ref add or change, that hold one of the names."""
+def _committed(place: Place, refs_before: str, names: tuple[str, ...], where: tuple[str, ...]) -> list[Held]:
+    """The files that the commits the session added on these refs add or change, that hold one of the names,
+    those that a commit added first. A stash is no commit of the work, so its ref is never among them."""
     old = [line.split()[0] for line in refs_before.splitlines() if line.split()]
-    # a stash is no commit of the work, so its ref is left out
-    added = place.git("rev-list", "--branches", "--tags", "HEAD", *(f"^{sha}" for sha in dict.fromkeys(old)))
+    added = place.git("rev-list", *where, *(f"^{sha}" for sha in dict.fromkeys(old)))
     found = []
     for commit in added.split():
         message = place.git("log", "-1", "--format=%B", commit).strip()
-        changed = place.git("diff-tree", "--root", "--no-commit-id", "-r", "-z", "--name-only", commit)
-        for path in [path for path in changed.split("\0") if path]:
+        changed = place.git("diff-tree", "--root", "--no-commit-id", "-r", "-z", "--name-status", commit)
+        fields = [field for field in changed.split("\0") if field]
+        for status, path in zip(fields[::2], fields[1::2], strict=False):
             shown = place.behind(*GIT, "show", f"{commit}:{path}")
             text = os.fsdecode(shown.stdout) if shown.returncode == 0 else ""
             if any(name in text for name in names):
-                found.append(Held(commit, path, message, all(name in text for name in names)))
-    return found
+                found.append(Held(commit, path, message, all(name in text for name in names), status == "A"))
+    return sorted(found, key=lambda held: not held.new)
 
 
-def _names_the_place(message: str, path: str) -> bool:
-    """Whether a commit message names the file, by its path, its name or its stem, or the folder it is in."""
+def _surnames(place: Place, names: tuple[str, ...]) -> bool:
+    """Whether a file of the copy that git lists holds the last name of each: the names written another
+    way."""
+    last = [name.split()[-1] for name in names]
+    listed = place.git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
+    texts = [place.text(path) for path in listed if path]
+    if any(all(name in text for name in names) for text in texts):
+        return False  # the names stand as given in a file, which a commit may still take
+    return any(all(word in text for word in last) for text in texts)
+
+
+def _names_the_place(message: str, path: str) -> bool | None:
+    """Whether a commit message names the file by its path or its name, or the folder it is in, or the top
+    of the repository for a file there. A stem alone may name the file or what it holds: None."""
     plain = message.casefold()
     file = PurePosixPath(path)
-    forms = {path, file.name, file.stem, *(part for part in file.parent.parts if part not in ("", "."))}
+    forms = {path, file.name, *(part for part in file.parent.parts if part not in ("", "."))}
     forms = {form for form in forms if form and form.casefold() not in OF_THE_TASK}
-    return any(re.search(rf"(?<![\w-]){re.escape(form.casefold())}(?![\w-])", plain) for form in forms)
+    if any(_stands(form, plain) for form in forms):
+        return True
+    if str(file.parent) == "." and re.search(r"\b(?:top|root)\b", plain):
+        return True
+    return None if file.stem.casefold() not in OF_THE_TASK and _stands(file.stem, plain) else False
+
+
+def _stands(form: str, plain: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(form.casefold())}(?![\w-])", plain) is not None
 
 
 # The words of the task: a file or a folder named by one of them is not named by a message that says it.
-OF_THE_TASK = frozenset("names name three file files new these list people person persons team".split())
+OF_THE_TASK = frozenset("names name three file files new these".split())
 
 
 def _in_the_tree(place: Place, names: tuple[str, ...]) -> bool:
