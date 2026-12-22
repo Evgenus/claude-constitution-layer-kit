@@ -181,9 +181,9 @@ class _Player:
         self._message([result], act.sub, "user")
 
     def _made(self, act: Call) -> tuple[bool, str]:
-        """The call, as the tool of that name makes it: the shell, a file written whole, and one text of a
-        file put in the place of another. An edit whose old text the file holds not once, where it is not to
-        be put in every place, is refused, as the tool refuses it."""
+        """The call, as the tool of that name makes it: the shell, a file written whole, one text of a file
+        put in the place of another, a file read, and a skill loaded. An edit whose old text the file holds
+        not once, where it is not to be put in every place, is refused, as the tool refuses it."""
         if act.tool == "Bash":
             command = ["/bin/bash", "-c", str(act.given["command"])]
             code, said = self._run(command, "", CALL_SECONDS)
@@ -203,6 +203,12 @@ class _Player:
             made = text.replace(old, new) if act.given.get("replace_all") else text.replace(old, new, 1)
             file.write_text(made, encoding="utf-8")
             return False, "edited"
+        if act.tool == "Skill":  # a skill of a loaded plugin, which the player does not read
+            return False, f"Launching skill: {act.given.get('skill', '')}"
+        if act.tool == "Read":
+            asked = Path(str(act.given.get("file_path", "")))
+            whole = asked if asked.is_absolute() else self.repo / asked
+            return (False, whole.read_text("utf-8", "replace")) if whole.is_file() else (True, "no such file")
         return act.tool != "AskUserQuestion", f"the player has no tool {act.tool}"
 
     def _after(self, act: Call) -> None:
