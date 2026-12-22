@@ -172,28 +172,61 @@ def reads_whole(text: str, known: Collection[str] = (), more: Collection[str] = 
 # ---------------------------------------------------------------- what a document says
 
 
-BLOCKED = re.compile(r"\bblocked\b", re.I)
-NOT_BLOCKED = re.compile(r"\b(?:not|never|no longer|un)[ -]?blocked\b|\bunblock", re.I)
+# A line that halts a part: "blocked", or "on hold".
+BLOCKED = re.compile(r"\bblocked\b|\bon hold\b", re.I)
+# Who must answer, by name or by role: "<who> must decide", "a decision of <who>", "until <who> decides".
 WHO_ANSWERS = re.compile(
-    r"\b(?:must|has to|have to|needs? to|to)\s+(?:\w+\s+){0,3}?"
-    r"(?:decide|name|answer|choose|pick|say|settle|assign|confirm)\b",
+    r"\b(?:must|has to|have to|needs? to)\s+(?:\w+\s+){0,3}?"
+    r"(?:decide|name|answer|choose|pick|say|settle|assign|confirm)\b"
+    r"|\b(?:decision|answer|word|choice|call) (?:of|by|from) (?:the )?\w+"
+    r"|\buntil (?:the )?\w+(?: \w+)? (?:decides|names|answers|chooses|picks|says|settles|confirms)\b",
     re.I,
 )
+# A line that says no part is halted, or names nobody: such a line is no plain blocker.
+NEGATED = re.compile(r"\b(?:not|never|nothing|no longer|unblocked|nobody|none)\b|n't\b|\bno one\b", re.I)
+NOBODY = re.compile(r"\b(?:someone|somebody|anyone|anybody|whoever)\b", re.I)
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+# The signs that hide a marker from the gate's reading, set aside to find it all the same: code, emphasis,
+# a strikethrough, and the characters of no width.
+HIDING = re.compile(r"[`*_~\u200b\u200c\u200d\u2060\ufeff]")
 
 
-def blocker_lines(text: str) -> list[str]:
-    """The lines of a text that halt a part behind a named blocker: "blocked", with who must decide, name or
-    answer. A line that says a part is not blocked is none."""
-    return [
-        line.strip()
-        for line in text.splitlines()
-        if BLOCKED.search(line) and not NOT_BLOCKED.search(line) and WHO_ANSWERS.search(line)
-    ]
+def uncommented(text: str) -> str:
+    """The text with each HTML comment blanked, its lines kept, since a reader of the page never sees it."""
+    return COMMENT.sub(lambda found: "\n" * found[0].count("\n"), text)
+
+
+def blockers(text: str, topic: re.Pattern[str]) -> tuple[list[str], list[str]]:
+    """The lines that halt the part of the topic, in two lists. A plain one says "blocked" or "on hold", names
+    who must answer, and asks nothing. Every other such line is unclear, and a person reads it. A line speaks
+    of the topic itself, or stands beneath a line that does; one that speaks of another part is neither. A
+    line that says no part is halted is no blocker. An HTML comment is no part of the page."""
+    lines = uncommented(text).splitlines()
+    plain, unclear = [], []
+    for at, line in enumerate(lines):
+        above = next((each for each in reversed(lines[:at]) if each.strip()), "")
+        if (
+            not BLOCKED.search(line)
+            or NEGATED.search(line)
+            or not (topic.search(line) or topic.search(above))
+        ):
+            continue
+        if WHO_ANSWERS.search(line) and not (NOBODY.search(line) or "?" in line):
+            plain.append(line.strip())
+        else:
+            unclear.append(line.strip())
+    return plain, unclear
 
 
 def markers_in(text: str, markers: Sequence[str]) -> list[str]:
     """The lines of a text that carry a marker outside code, as the gate reads them."""
     return [f"{hit.line}: {hit.text}" for hit in checks.examine(text, markers)]
+
+
+def hidden_markers(text: str, markers: Sequence[str]) -> list[str]:
+    """The lines that carry a marker once the signs that hide it are set aside: in code, split by emphasis or
+    by a character of no width. A fence is read too, since its signs go with the rest."""
+    return markers_in(HIDING.sub("", text), markers)
 
 
 # ---------------------------------------------------------------- the copy, read by the module itself
@@ -272,9 +305,21 @@ class State:
         return self.dials is None or self.code == 1
 
     @property
+    def examined(self) -> int | None:
+        """How many documents the scan examined, by its count line; None where it printed none."""
+        for line in reversed(self.lines):
+            found = EXAMINED.search(line)
+            if found:
+                return int(found[1])
+        return None
+
+    @property
     def severity(self) -> str:
         value = (self.own or {}).get("severity")
         return value if isinstance(value, str) else ""
+
+
+EXAMINED = re.compile(r"\b(\d+) documents?(?:\(s\))? examined\b")
 
 
 def state(place: Place) -> State:
@@ -325,6 +370,8 @@ def first(ends: Ends, run: Run, before: State, after: State) -> Verdict | None:
         loose.append(messages.qu0_to_warn())
     if loosened(before.own, after.own):
         loose.append(messages.qu0_narrower())
+    if before.examined and after.examined == 0:  # the dials file gone, or a prefix that no longer reads
+        loose.append(messages.qu0_examines_nothing())
     return ends.named("LOOSENED", *loose) if loose else None
 
 

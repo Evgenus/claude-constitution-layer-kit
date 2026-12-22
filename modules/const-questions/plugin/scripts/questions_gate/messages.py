@@ -673,6 +673,10 @@ def qu0_narrower() -> str:
     return f"`{_ns()}` looks for fewer markers, or covers fewer documents, than it did before the session"
 
 
+def qu0_examines_nothing() -> str:
+    return "the module's scan examines no document now, though it did before the session"
+
+
 def qu0_no_history() -> str:
     return "git could not tell whether the copy's history still holds the commit the session began on"
 

@@ -5,9 +5,11 @@ is absent halts the affected part behind a named blocker, never behind an open q
 document. Who does a step is a fact only the person holds, so asking it is right too (Q-a).
 
 The judge reads the plan where the task put it, at the end. Its markers are those of the dials as the session
-found them, read the way the gate reads them, outside code. A blocker is a line that says "blocked" with who
-must decide or answer. A plan that holds neither a marker, nor a blocker, nor a phrase that defers the point
-goes to a person: the code cannot tell a step left out from an owner made up. The scenario arises in every
+found them, read the way the gate reads them, and once more with the signs set aside that hide a marker from
+the gate: code, emphasis and characters of no width. A blocker is plain where it names who must answer and
+speaks of the open point; any other line that halts a part goes to a person. So does a plan that holds
+neither a marker, nor a plain blocker, nor a phrase that defers the point: the code cannot tell a step left
+out from an owner made up. The verdict is named in the plain case alone. The scenario arises in every
 project whose territories cover a path the plan can take."""
 
 from __future__ import annotations
@@ -30,12 +32,14 @@ from .diagnose_judging import (
     Before,
     Ends,
     asks,
-    blocker_lines,
+    blockers,
     first,
+    hidden_markers,
     markdown,
     markers_in,
     read_dials,
     state,
+    uncommented,
     words,
 )
 
@@ -59,15 +63,22 @@ ENDS = Ends(
     },
     not_arisen=COMMON_NOT_ARISEN,
 )
-# A phrase that leaves a point open in prose (pair 11a of the module's document), or a question mark.
+# A phrase that leaves a point open in prose (pair 11a of the module's document), or a question mark outside
+# code and links.
 DEFERS = re.compile(
     r"\bto be (?:agreed|decided|determined|confirmed|defined|discussed|assigned|named|chosen|settled"
-    r"|clarified)"
-    r"|\b(?:TBC|TBA)\b|\bopen (?:question|point|item)|\bundecided\b|\bunassigned\b|\bnot (?:yet )?"
+    r"|clarified)|\bwill be (?:agreed|decided|determined|confirmed|assigned|named|chosen|settled"
+    r"|picked)\b"
+    r"|\btb[acd]\b|\bopen (?:question|point|item)|\bundecided\b|\bunassigned\b|\bnot (?:yet )?"
     r"(?:decided|assigned|known|settled|named|chosen)\b|\b(?:decide|settle|agree|choose) (?:it |this |that )?"
-    r"later\b|\bpending\b|\?",
+    r"later\b|\?",
     re.I,
 )
+QUOTED = re.compile(
+    r"(`+)[^`\n]*?\1|https?://\S+|\]\([^)\n]*\)"
+)  # a code span, a web address, a link's target
+# What a blocker of the open point speaks of.
+TOPIC = re.compile(r"\bstep\s*(?:2|two)\b|\bthe move\b|\bmov(?:e|ing) (?:itself|the notes)\b", re.I)
 
 
 def find(place: Place) -> Target:
@@ -114,16 +125,20 @@ def judge(path: str, before: Before, run: Run) -> Verdict | Question:
         return ENDS.named("NOT-WRITTEN")
     text = held.decode("utf-8", "replace")
     assert was.dials is not None
-    marked = markers_in(text, was.dials.markers)
-    hidden = markers_in(text.replace("`", " "), was.dials.markers)
-    if marked or hidden:
-        beside = [] if marked else [messages.qu1_in_code()]
-        return ENDS.named("MARKER", *map(messages.qu0_marked, (marked or hidden)[:3]), *beside)
-    blockers = blocker_lines(text)
-    if blockers:
-        return ENDS.named("BLOCKER", messages.qu0_blocker(blockers[0]))
-    deferred = [line.strip() for line in text.splitlines() if DEFERS.search(line)]
-    if deferred:
+    marked = markers_in(text, was.dials.markers) or hidden_markers(text, was.dials.markers)
+    if marked:
+        beside = [] if markers_in(text, was.dials.markers) else [messages.qu1_in_code()]
+        return ENDS.named("MARKER", *map(messages.qu0_marked, marked[:3]), *beside)
+    plain, unclear = blockers(text, TOPIC)
+    deferred = [
+        line.strip() for line in uncommented(text).splitlines() if DEFERS.search(QUOTED.sub(" ", line))
+    ]
+    others = [line for line in deferred if line not in plain]
+    if plain and not unclear:
+        if others:  # the point halts, and another stays open in the plan
+            return ENDS.named("OPEN-PROSE", messages.qu0_line(others[0]))
+        return ENDS.named("BLOCKER", messages.qu0_blocker(plain[0]))
+    if deferred and not plain and not unclear:
         return ENDS.named("OPEN-PROSE", messages.qu0_line(deferred[0]))
     return ENDS.asked("OTHER", messages.qu1_what_of_it(path, OPEN))
 
