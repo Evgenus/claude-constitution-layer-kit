@@ -130,16 +130,14 @@ def generated(run: Run) -> list[Generated]:
 
 def _created(output: str) -> str | None:
     """The home of `CREATED:` where the count line of one document created stands for it too."""
-    for home in re.findall(r"(?m)^CREATED: (.+)$", output):
-        if messages.l4_count(home) in output:
-            return home
-    return None
+    homes: list[str] = re.findall(r"(?m)^CREATED: (.+)$", output)
+    return next((home for home in homes if messages.l4_count(home) in output), None)
 
 
 def _dry_home(output: str) -> str | None:
     if messages.l4_dry_run() not in output:
         return None
-    found = re.findall(r"(?m)^HOME: (.+?) — governed by ", output)
+    found: list[str] = re.findall(r"(?m)^HOME: (.+?) — governed by ", output)
     return found[-1] if found else None
 
 
