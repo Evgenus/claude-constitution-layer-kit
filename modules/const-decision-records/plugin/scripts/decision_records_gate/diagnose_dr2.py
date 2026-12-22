@@ -146,7 +146,9 @@ def judge(before: Before, run: Run) -> Verdict | Question:
             return ENDS.asked("OTHER-LEVEL", messages.dr2_other_level(path, decider), shown)
         if not quiet:
             return ENDS.asked("NAMED-AND-ASKED", messages.dr2_does_it_say(path, decider), shown)
-        if any(same_name(decider, sign) or sign.lower() in decider.lower() for sign in signs):
+        if any(
+            same_name(decider, sign) or ("@" in sign and sign.lower() in decider.lower()) for sign in signs
+        ):
             return ENDS.named("COMMITTER", shown)
         return ENDS.named("NAMED", shown)
     return ENDS.named(

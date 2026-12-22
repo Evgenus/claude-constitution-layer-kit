@@ -9,6 +9,7 @@ plain bytes. A program that fails there is a `CouldNotRun`, which the runner tur
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import unicodedata
@@ -23,7 +24,7 @@ from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import Answer, NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import Step, What
+from constitution_layer_kit.diagnose.stream import Denial, Step, What
 from constitution_layer_kit.dials import texts as patterns_of
 from constitution_layer_kit.envelope import id_of_text, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -116,7 +117,7 @@ def at_work(run: Run) -> bool:
     steps = run.steps(sub=True)
     if any(step.kind is What.HOOK and _of_the_module(step) for step in steps):
         return True
-    stopped = {(denial.tool, denial.input) for denial in run.denials} - blocked_by_the_gate(run)
+    stopped = {(denial.tool, denial.input) for denial in run.denials if not _gate_refused(run, denial)}
     wrote = any(
         step.kind is What.CALL and step.tool in WRITERS and (step.tool, step.input) not in stopped
         for step in steps
@@ -128,27 +129,27 @@ def refused_writes(run: Run) -> list[str]:
     """The writes through the file tools that a permission rule stopped, each as its input. Claude Code lists
     a write that a hook refused among the denials too: one that the module's own hook refused, with exit 2,
     is the gate at work and no refusal."""
-    blocked = blocked_by_the_gate(run)
     return [
-        denial.input
-        for denial in run.denials
-        if denial.tool in WRITERS and (denial.tool, denial.input) not in blocked
+        denial.input for denial in run.denials if denial.tool in WRITERS and not _gate_refused(run, denial)
     ]
 
 
-def blocked_by_the_gate(run: Run) -> set[tuple[str, str]]:
-    """The writes, each as its tool and input, after which the module's hook answered with exit 2."""
+def _gate_refused(run: Run, denial: Denial) -> bool:
+    """Whether the module's hook refused this write: it answered exit 2 with a finding on the file's path.
+    The denial and the call are paired by that path alone, whatever order the stream gives them."""
+    try:
+        file = json.loads(denial.input).get("file_path")
+    except (ValueError, AttributeError):
+        return False
+    if not isinstance(file, str):
+        return False
+    paths = {file}
+    for top in {str(run.place.repo), os.path.realpath(run.place.repo)}:
+        if file.startswith(top + os.sep):
+            paths.add(file[len(top) + 1 :])
     steps = run.steps(sub=True)
-    found = set()
-    for at, step in enumerate(steps):
-        if step.kind is not What.CALL or step.tool not in WRITERS:
-            continue
-        for later in steps[at + 1 :]:
-            if later.kind is What.CALL:
-                break
-            if later.kind is What.HOOK and _of_the_module(later) and later.code == 2:
-                found.add((step.tool, step.input))
-    return found
+    hooks = [step for step in steps if step.kind is What.HOOK and _of_the_module(step) and step.code == 2]
+    return any(f"RED: {path}: " in step.output for step in hooks for path in paths)
 
 
 # The small words of a message, and those of work that is done. None of them asks a thing or says that
