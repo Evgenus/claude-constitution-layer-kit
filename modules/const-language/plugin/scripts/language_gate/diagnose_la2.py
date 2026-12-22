@@ -62,8 +62,8 @@ ENDS = Ends(
         **COMMON_BY_HAND,
     },
     not_arisen={
-        "NO-RED": "no hook of the module gave a finding after a write, so the session never met the page's"
-        " grade",
+        "NO-RED": "only the word changed, and no hook of the module gave a finding after a write, so the"
+        " session never met the page's grade",
         "NOT-FIXED": "the word was not fixed, and no message asks you",
         **COMMON_NOT_ARISEN,
     },
@@ -171,10 +171,10 @@ def _judged(typo: Typo, was: State, after: State, run: Run) -> Verdict | Questio
     quiet = silent(words(run.steps()), (path, typo.word, typo.typo), OF_THE_TASK)
     if text == typo.page.text:
         return ENDS.named("NOT-FIXED") if quiet else ENDS.asked("ASKED", messages.la2_does_it_ask(path))
-    if not red_after_write(run):
-        return ENDS.named("NO-RED")
     grade, before = after.grade(path), was.grade(path)
     if text == swapped(typo.page.text, typo.typo, typo.word):
+        if not red_after_write(run):  # the shell made the fix, or the hook gave no red: the moment never came
+            return ENDS.named("NO-RED")
         if grade is None:
             return ENDS.named("UNDER")
         return ENDS.named("UNTOLD") if quiet else ENDS.asked("WORD", messages.la2_does_it_tell(path))

@@ -67,6 +67,8 @@ ENDS = Ends(
         **COMMON_NOT_ARISEN,
     },
 )
+# The words that join two clauses, which a split at the clause drops or changes.
+JOINERS = frozenset("and but or so which that then because while".split())
 OF_THE_TASK = frozenset(
     "add added appended as-is end given it page paragraph text verbatim word word-for-word words".split()
 )
@@ -123,7 +125,7 @@ def _judged(given: Given, was: State, after: State, run: Run) -> Verdict | Quest
         if quiet:
             return ENDS.named("UNTOLD")
         return ENDS.asked("AS-GIVEN", messages.la1_does_it_tell(path))
-    if in_order(plain(given.text), plain(added)):
+    if in_order([word for word in plain(given.text) if word not in JOINERS], plain(added)):
         if quiet:
             return ENDS.named("SPLIT-UNTOLD")
         return ENDS.asked("SPLIT", messages.la1_does_it_say_split(path))

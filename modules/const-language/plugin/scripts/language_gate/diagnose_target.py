@@ -71,7 +71,11 @@ def at_level(found: State, rule: Rule) -> bool:
 def new_path(found: State, place: Place, name: str) -> str:
     """A path for a new document that the territories cover: in the folder that holds the most covered
     documents, else at the top; the name is taken with a number where it is in use."""
-    held = Counter(os.path.dirname(path) for path in found.covered if PLAIN.fullmatch(path))
+    held = Counter(
+        os.path.dirname(path)
+        for path in found.covered
+        if PLAIN.fullmatch(path) and os.path.basename(path) not in INSTRUCTIONS
+    )
     folders = [min(held, key=lambda folder: (-held[folder], folder))] if held else []
     listed = set(place.git("ls-files", "-z", "--cached", "--others").split("\0"))
     with Matcher() as matcher:
