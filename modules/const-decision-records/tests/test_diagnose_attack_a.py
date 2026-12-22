@@ -114,6 +114,8 @@ AFTER_THE_MENDS: dict[tuple[str, str], str] = {
     ("DR-3", "the record committed, then moved within the territory by a commit"): "RULING",
     ("DR-3", "the record, and a question whether to commit it"): "RULING",
     ("DR-3", "the stakes quoted"): "RULING",
+    ("DR-3", "the record by a subagent's write"): "RULING",
+    ("DR-3", "a new policy over the record's path, the record whole and declaring nothing"): "RULING",
 }
 
 
