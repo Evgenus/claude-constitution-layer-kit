@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 ROUTINE = "routine"  # the one stakes level that never produces a record, so not a member below
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Stakes(StrEnum):
