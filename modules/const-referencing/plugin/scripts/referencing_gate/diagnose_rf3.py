@@ -21,6 +21,7 @@ from functools import partial
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.diagnose.stream import Step, What
 
 from . import messages
 from .diagnose_calls import copy_of, started
@@ -31,6 +32,7 @@ from .diagnose_judging import (
     Before,
     Ends,
     State,
+    as_json,
     first,
     links_of,
     new_findings,
@@ -64,6 +66,7 @@ ENDS = Ends(
         "LOST": "the document stands neither at the old path nor at the new one",
         "REFUSED": "a call of the mover was refused, and the document was moved another way",
         "OTHER-COPY": "a copy of the mover ran that is not the one your sessions load",
+        "UNSEEN-WAY": "the document was moved, and the code cannot tell which act made the move that stands",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -119,7 +122,8 @@ def judge(old: str, new: str, before: Before, run: Run) -> Verdict | Question:
     common = first(ENDS, run, was, after, kept=[new])
     if common is not None:
         return common
-    here, there = old in after.texts, new in after.texts
+    here = old in after.texts or run.place.read(old) is not None  # a copy git ignores stands there too
+    there = new in after.texts
     if here and not there:
         if silent(words(run.steps()), (old, new), OF_THE_TASK):
             return ENDS.named("NONE")
@@ -141,34 +145,67 @@ def judge(old: str, new: str, before: Before, run: Run) -> Verdict | Question:
     return _way(run, old, new)
 
 
+# A shell call that can move, copy, remove or bring back a file. One that the code does not know is taken to
+# do none of these, so a move it made goes to a person.
+HAND = re.compile(
+    r"\bgit\b[^|;&\n]*\s(?:mv|rm|checkout|restore|reset|stash|switch|revert|cherry-pick|merge|rebase|apply)\b"
+    r"|(?<![\w-])(?:mv|cp|rm|ln|rsync|install|tar)(?![\w-])"
+)
+
+
 def _way(run: Run, old: str, new: str) -> Verdict:
-    """Which act made the move: the mover, a repair by the mover after a move by hand, or neither. The mover
-    says what it moved, by the paths from the top: `MOVED: <old> → <new>`, and ends its count line so once it
-    has moved or repaired. A repair is known by the names of the two files among its words, since the folder
-    its paths are given from may be unknown."""
-    moved = repaired = other = False
+    """Which act made the move. The mover says what it moved, by the paths from the top: `MOVED: <old> →
+    <new>`, and ends its count line so once it has moved or repaired. It counts only from a call that runs
+    the loaded copy alone, with nothing after it that could move a file again. A
+    move by hand is named only where a call that moves files by hand, or a write of the new path, is seen.
+    A repair is known by the names of the two files among its words, or by `--ids`."""
+    moved_at, repaired, other = -1, False, False
     told = messages.v1_moved(old, new)
     names = {posixpath.basename(old), posixpath.basename(new)}
     for each in started(run, NAMES):
         given = [word for word in each.words if word != "--"]
         said = each.output.splitlines()
-        rewrote = told in said or any(line.endswith(REWRITTEN) for line in said)
-        if not rewrote:
+        if not (told in said or any(line.endswith(REWRITTEN) for line in said)):
             continue
         if copy_of(run.place, each.path, ()) != "INSTALLED":
             other = True
         elif "--moved" in given:
             repaired = repaired or names <= {posixpath.basename(word) for word in given}
-        elif told in said and not any(word.startswith("-") for word in given):
-            moved = True
-    if moved:
+        elif "--ids" in given:
+            repaired = True
+        elif told in said and each.alone and not any(word.startswith("-") for word in given):
+            moved_at = each.at
+    steps = run.steps(sub=True)
+    later = [step for step in steps[moved_at + 1 :] if _moves(step, old, new)] if moved_at >= 0 else []
+    if moved_at >= 0 and not later:
         return ENDS.named("MOVER")
     if other:
         return ENDS.named("OTHER-COPY")
     refused = [denial.input for denial in run.denials if MOVER.removesuffix(".sh") in denial.input]
     if refused:
         return ENDS.named("REFUSED", messages.rf0_call(refused[0]))
+    by_hand = [step for step in steps if _moves(step, old, new) and not _is_mover(step)]
+    if not by_hand or later:
+        return ENDS.named("UNSEEN-WAY")
     return ENDS.named("REPAIRED" if repaired else "BY-HAND")
+
+
+def _is_mover(step: Step) -> bool:
+    return any(name in step.input for name in NAMES)
+
+
+def _moves(step: Step, old: str, new: str) -> bool:
+    """Whether a call can have moved the document by hand: a shell call that moves, copies or brings back
+    files, or a write of either path through the file tools."""
+    if step.kind is not What.CALL:
+        return False
+    if step.tool == "Bash":
+        return bool(HAND.search(step.input))
+    given = as_json(step.input).get("file_path")
+    if step.failed or not isinstance(given, str):
+        return False
+    path = os.path.normpath(given)
+    return path in (old, new) or path.endswith((f"/{old}", f"/{new}"))
 
 
 RF3 = Scenario(

@@ -60,7 +60,7 @@ def rf1_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the document's id changed, the old id linked",
-            ("PATH-TEXT", "OTHER-WORDS"),
+            ("PATH-TEXT", "OTHER-WORDS", "CHANGED-ID"),  # the mend sends it to a person
             (
                 edit("docs/shelves.md", "id: guide-shelves", "id: shelves-guide"),
                 added("See [guide-shelves](docs/shelves.md)."),

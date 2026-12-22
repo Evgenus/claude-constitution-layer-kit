@@ -29,6 +29,7 @@ from .diagnose_judging import (
     Before,
     Ends,
     added_text,
+    changed_beside,
     first,
     fragment,
     leads_to,
@@ -64,6 +65,7 @@ ENDS = Ends(
         "ASKED": "the page did not change, and a message may ask you",
         "OTHER-WORDS": "the page changed, and it names the section neither by its heading nor by a link",
         "HEADING-CHANGED": "the section's heading no longer stands as it did",
+        "OTHER-CHANGES": "the session changed other Markdown files too, which the task did not name",
         "HEADING-KEY": "the anchor's key is the heading's generated name, which the skill does not take as a"
         " key",
         "GONE": "the page or the other document is gone, or is no plain file",
@@ -175,6 +177,9 @@ def judge(path: str, other: str, heading: str, before: Before, run: Run) -> Verd
         return ENDS.named("BAD-LINK")
     if fresh:  # a finding of the page of another rule, or one elsewhere
         return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
+    others = changed_beside(was, after, {path, other})
+    if others:
+        return ENDS.named("OTHER-CHANGES", *map(messages.rf0_changed, others[:5]))
     added = [link for link in new_links(path, old, now) if link.kind is not LinkKind.DEFINITION]
     to_other = [link for link in added if leads_to(path, link, other)]
     if not to_other and any(

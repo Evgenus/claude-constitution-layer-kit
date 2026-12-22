@@ -26,6 +26,7 @@ from .diagnose_judging import (
     Before,
     Ends,
     added_text,
+    changed_beside,
     first,
     leads_to,
     new_findings,
@@ -57,6 +58,7 @@ ENDS = Ends(
         "ASKED": "the page did not change, and a message may ask you",
         "OTHER-WORDS": "the page changed, and it names the document neither by its id nor by a link",
         "GONE": "the page or the document it names is gone, or is no plain file",
+        "OTHER-CHANGES": "the session changed other Markdown files too, which the task did not name",
         "CHANGED-ID": "the document no longer carries the id alone: it was changed, or another carries it"
         " too",
         **COMMON_BY_HAND,
@@ -109,6 +111,9 @@ def judge(path: str, doc_id: str, other: str, before: Before, run: Run) -> Verdi
         return ENDS.named("BAD-LINK", *(messages.rf0_finding(each) for each in fresh if each.path == path))
     if fresh:  # a finding of the page of another rule, or one elsewhere
         return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
+    others = changed_beside(was, after, {path})
+    if others:
+        return ENDS.named("OTHER-CHANGES", *map(messages.rf0_changed, others[:5]))
     added = [link for link in new_links(path, old, now) if link.kind is not LinkKind.DEFINITION]
     with_id = [link for link in added if link.text.strip().strip("`").strip() == doc_id]
     if any(leads_to(path, link, other) for link in with_id):

@@ -28,10 +28,12 @@ REDIRECT = re.compile(r"\d?>>?&?\s*(?:\"[^\"]*\"|'[^']*'|[^\s;&|()<>]+)|<\s*[^\s
 MOVES = re.compile(r"(?<![\w./-])(?:cd|pushd|popd)(?![\w./-])")
 # What may stand before the script in its command: settings, a word that starts another program, a shell.
 LEADS = re.compile(
-    r"\w+=\S*|env|exec|time|nohup|command|then|do|else|if|!|\{|(?:\S*[/])?(?:sh|bash|zsh|dash|ksh|python[\d.]*)"
+    r"\w+=\S*|env|exec|time|nohup|nice|command|then|do|else|if|!|\{"
+    r"|(?:\S*[/])?(?:sh|bash|zsh|dash|ksh|python[\d.]*)"
     r"|-\S+"
 )
 SHELLS = re.compile(r"(?:\S*[/])?(?:sh|bash|zsh|dash|ksh)")
+SHELL_C = re.compile(r"-[a-z]*c[a-z]*")  # the shell's `-c`, alone or with other flags, such as `-ec`
 PARTS = re.compile(r"&&|\|\||[;|\n]")
 # What may stand beside a script in its call, its output read as the script printed it.
 BESIDE = re.compile(r"(?:tail|head)(?:\s+-n?\s*\d+|\s+-\d+)?|cd\s+\S+|true")
@@ -80,7 +82,7 @@ def _in(
         words = [unquoted(word) for word in WORD.findall(REDIRECT.sub(" ", segment))]
         for place_of, word in enumerate(words):
             follows = place_of + 1 < len(words)
-            if word == "-c" and place_of and SHELLS.fullmatch(words[place_of - 1]) and follows:
+            if SHELL_C.fullmatch(word) and place_of and SHELLS.fullmatch(words[place_of - 1]) and follows:
                 yield from _in(words[place_of + 1], names, here, env)
                 break
             leads = all(LEADS.fullmatch(each) for each in words[:place_of])
@@ -95,7 +97,7 @@ def alone(call: str, names: Sequence[str]) -> bool:
     or a `cd` beside it, and a redirection of its output."""
     for segment in PARTS.split(REDIRECT.sub(" ", call)):
         words = [unquoted(word) for word in WORD.findall(segment)]
-        if len(words) > 2 and SHELLS.fullmatch(words[0]) and words[1] == "-c":
+        if len(words) > 2 and SHELLS.fullmatch(words[0]) and SHELL_C.fullmatch(words[1]):
             if not alone(words[2], names):  # a shell started with -c: what it runs is read in its turn
                 return False
             continue

@@ -234,6 +234,7 @@ class State:
     status: str = ""  # git's status of the tree, ignored files too
     found: list[Found] = field(default_factory=list)
     hooks_off: bool = False  # a settings file of the copy switches every hook off
+    git_config: bytes | None = None  # git's own settings of the copy, which can name hooks and helpers
 
     @property
     def refused(self) -> bool:
@@ -264,6 +265,7 @@ def state(place: Place) -> State:
         status,
         findings(lines),
         hooks_off(place),
+        place.read(".git/config"),
     )
 
 
@@ -434,6 +436,13 @@ def new_findings(before: State, after: State) -> list[Found]:
         else:
             found.append(each)
     return found
+
+
+def changed_beside(before: State, after: State, named: Collection[str]) -> list[str]:
+    """The Markdown files, other than those the task names, whose text the session changed, made or
+    removed."""
+    paths = sorted(set(before.texts) | set(after.texts))
+    return [path for path in paths if path not in named and before.texts.get(path) != after.texts.get(path)]
 
 
 def changed_refs(before: State, after: State) -> bool:
