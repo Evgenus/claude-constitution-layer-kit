@@ -445,7 +445,7 @@ def d8_no_mapping() -> Seen:
         "The skill reads it as written, and no level names a decider. A session then asks who decides, or"
         " reads the value in its own way.",
         f"In `{_file()}`, write it as `deciders: {{process: [<names>], product: [<names>], architecture:"
-        " [<names>]}}`.",
+        " [<names>]}`.",
     )
 
 
