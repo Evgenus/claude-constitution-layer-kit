@@ -10,7 +10,7 @@ skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.12.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-decision-records needs the Python package constitution-layer-kit`,
 `BROKEN: const-decision-records needs constitution-layer-kit` or
@@ -41,13 +41,14 @@ A line that starts `BROKEN: const-decision-records needs the Python package cons
    const-decision-records:
      record_policies: [<id of your decision-record policy>]
      severity: block      # block (default) | warn — warn reports the finding and lets the write through
+     accepted: []         # behaviours of a session that the team means; see step 8
      # log_dir: .gate-logs   # optional, and the directory must be git-ignored; see step 6
    ```
    With no `constitution.yaml`, or no `root_policy` in it, nothing is claimed and nothing is
    checked. The policy itself is a document with that id, inside the root policy's territory. Until it
    exists, the gate prints a note and claims nothing.
 3. Optional calibration read by the skills, not by the gate — the agent reads these keys as
-   written, and nothing validates their shape:
+   written, and no gate validates their shape. The diagnosis of step 8 does:
    ```yaml
    const-decision-records:
      boundary_examples:             # the project's own routine / recorded pairs
@@ -75,6 +76,8 @@ then the dial that gives it.
   not the gate. Where a level is empty, the skill asks who decides.
 - **Name the trailer of routine notes.** Set `note_trailer` to the trailer key. The promotion
   skill reads it, not the gate.
+- **Say that a behaviour is meant.** Add an entry to `accepted`. It has three keys: `scenario`, `seen` for
+  the name of the end, and `reason`. The diagnosis (step 8) shows you the entry. The gate never judges it.
 
 After a change, run the scan of step 5. Once the dials file names `root_policy`, it refuses a key
 the module does not know.
@@ -128,11 +131,23 @@ the module does not know.
    recorded stakes became a record. `--reader` lets a language model judge it, on your own
    subscription login. It blocks nothing and is never red: exit 0 once printed, 1 when it could not
    run.
-8. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-decision-records/tests -p no:cacheprovider` — all green.
+8. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-decision-records:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing. The scenarios start short sessions in a copy of the
+   project, on your own Claude plan, and only after you say yes to their price. They need macOS and a file
+   you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone
+   (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed.
+   Anthropic's terms name no tool of this kind, and they bar developers from using a person's plan on their
+   behalf. Here you start it yourself, with your own token. Decide for yourself whether to use your plan so.
+   It blocks nothing and is never red.
+9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-decision-records/tests -p no:cacheprovider` — all green.
 
 ## CLAUDE.md line
 
-9. CLAUDE.md line: none. The skills `/const-decision-records:record-decision` and
+10. CLAUDE.md line: none. The skills `/const-decision-records:record-decision` and
    `/const-decision-records:promote-recurring-notes` load on their own when a ruling is
    being made or commit notes are being reviewed.
 
