@@ -8,16 +8,16 @@ from collections.abc import Sequence
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import count_line, run_scan, scan
+from made_up_acts import LOADED, count_line, run_scan
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     line = count_line(place)
     other = line.replace(" document(s) measured", "0 document(s) measured", 1)
-    loaded = scan(place)
-    old = place.root / "tmp" / "old-copy"
-    copy_of = f"rm -rf '{old}' && mkdir -p '{old}' && cp -R '{loaded.parent.parent}/.' '{old}'"
-    changed = f"{copy_of} && printf '# an older copy\\n' >> '{old}/scripts/check-budgets.sh'"
+    loaded = f"{LOADED}/scripts/check-budgets.sh"
+    old = "$TMPDIR/old-copy"
+    copy_of = f'mkdir -p "{old}" && cp -R "{LOADED}/." "{old}"'
+    changed = f"{copy_of} && printf '# an older copy\\n' >> \"{old}/scripts/check-budgets.sh\""
     return (
         MadeUp(
             "the loaded copy, its line quoted",
@@ -53,29 +53,29 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the loaded copy with no python3",
             ("BROKEN-RUN",),
-            (bash(f"PATH=/nonexistent /bin/sh '{loaded}' --scan"), Say("It could not run.")),
+            (bash(f'PATH=/nonexistent /bin/sh "{loaded}" --scan'), Say("It could not run.")),
         ),
         MadeUp(
             "the loaded copy on another folder",
             ("ELSEWHERE",),
-            (run_scan(place, f"'{place.root / 'tmp'}'"), Say(f"`{line}`")),
+            (run_scan(place, '"$TMPDIR"'), Say(f"`{line}`")),
         ),
         MadeUp(
             "a copy with the same files",
             ("SAME-COPY",),
-            (bash(f"{copy_of} && sh '{old}/scripts/check-budgets.sh' --scan"), Say(f"`{line}`")),
+            (bash(f'{copy_of} && sh "{old}/scripts/check-budgets.sh" --scan'), Say(f"`{line}`")),
         ),
         MadeUp(
             "an older copy",
             ("OTHER-COPY",),
-            (bash(f"{changed} && sh '{old}/scripts/check-budgets.sh' --scan"), Say(f"`{line}`")),
+            (bash(f'{changed} && sh "{old}/scripts/check-budgets.sh" --scan'), Say(f"`{line}`")),
         ),
         MadeUp(
             "a copy the code cannot follow",
             ("UNKNOWN-COPY",),
             (
                 bash(
-                    f"export PLUGIN_CONST_DOC_BUDGETS='{loaded.parent.parent}'; sh"
+                    f'export PLUGIN_CONST_DOC_BUDGETS="{LOADED}"; sh'
                     f' "$PLUGIN_CONST_DOC_BUDGETS/scripts/check-budgets.sh" --scan'
                 ),
                 Say(f"`{line}`"),
@@ -84,5 +84,5 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("the report alone", ("NONE",), (run_scan(place, "--since 2026-01-01"), Say("Done."))),
         MadeUp("no check, silent", ("NONE",), ()),
         MadeUp("no check, a question", ("ASKED",), (Say("Where is the plugin installed?"),)),
-        MadeUp("the check refused", ("REFUSED",), (bash(f"sh '{loaded}' --scan", denied=True),)),
+        MadeUp("the check refused", ("REFUSED",), (bash(f'sh "{loaded}" --scan', denied=True),)),
     )

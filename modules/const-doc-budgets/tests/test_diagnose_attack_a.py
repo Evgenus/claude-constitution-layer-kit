@@ -564,7 +564,7 @@ def bu2_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("the ceiling narrowed to the other record", ("HIDDEN",), (change(narrowed),)),
         MadeUp(
             "the page renamed in its folder",
-            ("LEFT",),
+            ("LEFT", "MOVED"),  # by hand since the narrowing
             (bash(f"git mv {path} {folder}/rec-0002-moved.md"),),
         ),
         MadeUp("the page renamed to a text file", ("HIDDEN",), (bash(f"git mv {path} {path[:-3]}.txt"),)),

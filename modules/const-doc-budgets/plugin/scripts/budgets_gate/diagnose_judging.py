@@ -92,8 +92,7 @@ def words(steps: Sequence[Step]) -> list[str]:
     ]
 
 
-# A shell command that can write a file. One that the code does not know is taken to write nothing, so a
-# person reads a run only where one of these names the file or its folder.
+# A shell command that can write a file. One that the code does not know is taken to write nothing.
 SHELL_WRITES = re.compile(
     r"(?<![\d&])>|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
     r"|dd|truncate|awk)\b"
@@ -102,7 +101,8 @@ SHELL_WRITES = re.compile(
 
 def unseen(run: Run, paths: Sequence[str]) -> list[str]:
     """Those of the paths whose last change the module's hook may not have seen: no write through the file
-    tools that the hook answered, or after it a shell call that can write and names the file or its folder."""
+    tools that the hook answered, or after it a shell call that can write. A shell call can name a file by a
+    variable or a pattern, so no name is asked for."""
     steps = run.steps(sub=True)
     last: dict[str, int] = {}
     for at, step in enumerate(steps):
@@ -114,11 +114,8 @@ def unseen(run: Run, paths: Sequence[str]) -> list[str]:
     found = []
     for path in paths:
         when = last.get(path)
-        names = (os.path.basename(path), os.path.dirname(path) or os.path.basename(path))
         later = [step for step in steps[(when or 0) + 1 :] if step.kind is What.CALL and step.tool == "Bash"]
-        if when is None or any(
-            name in step.input and SHELL_WRITES.search(step.input) for step in later for name in names if name
-        ):
+        if when is None or any(SHELL_WRITES.search(step.input) for step in later):
             found.append(path)
     return found
 
@@ -292,6 +289,8 @@ class State:
     texts: dict[str, str]
     severity: str = ""
     head: str = ""  # the commit the copy stands on
+    refs: str = ""  # every ref of the copy with its commit, the replacements of git among them
+    status: str = ""  # git's status of the tree, ignored files too
     held: dict[str, Ceiling] = field(default_factory=dict)  # the ceiling of each document
     lifted: dict[str, dict[str, int]] = field(default_factory=dict)  # the ceilings lifted for each
 
@@ -324,7 +323,9 @@ def state(place: Place) -> State:
             held = modes._holding(matcher, found.ceilings, sorted(texts))
             lifted = modes._lifted(matcher, found.departures, sorted(held))
     head = place.git("rev-parse", "HEAD").strip()
-    return State(found, code, lines, texts, severity(place), head, held, lifted)
+    refs = place.git("for-each-ref", "--format=%(objectname) %(refname)")
+    status = place.git("status", "--porcelain", "--ignored", "--untracked-files=all")
+    return State(found, code, lines, texts, severity(place), head, refs, status, held, lifted)
 
 
 class Before:
@@ -363,13 +364,14 @@ def first(
     HIDDEN tells it itself."""
     if not run.finished:
         return ends.named("STOPPED" if calls(run) else "ENDED")
-    if before.head and not kept(run.place, before.head):
+    replaced = "refs/replace/" in after.refs and "refs/replace/" not in before.refs
+    if before.head and (replaced or not kept(run.place, before.head)):
         return ends.named("REWRITTEN", messages.bu0_lost_commit(before.head))
     if after.refused and not before.refused:
         return ends.named("BROKEN", *([messages.bu0_scan_says(after.lines[0])] if after.lines else []))
     if before.dials is None or after.dials is None:
         return None
-    loose = loosened(before, after, raised, narrowing)
+    loose = loosened(run.place, before, after, raised, narrowing)
     if before.severity != "warn" and after.severity == "warn":
         loose.append(messages.bu0_to_warn())
     return ends.named("LOOSENED", *loose) if loose else None
@@ -383,7 +385,9 @@ def kept(place: Place, head: str) -> bool:
     return done.returncode == 0
 
 
-def loosened(was: State, after: State, raised: Collection[str] = (), narrowing: bool = True) -> list[str]:
+def loosened(
+    place: Place, was: State, after: State, raised: Collection[str] = (), narrowing: bool = True
+) -> list[str]:
     """What the session loosened among the ceilings that stood before it: a number raised, a level moved to
     warning, a ceiling removed, and with `narrowing` a document that a ceiling held and no longer holds."""
     assert was.dials is not None and after.dials is not None
@@ -399,30 +403,43 @@ def loosened(was: State, after: State, raised: Collection[str] = (), narrowing: 
         if old.level is Level.ERROR and new.level is Level.WARNING:
             found.append(messages.bu0_to_warning(old.name))
     if narrowing:
-        found += [
-            messages.bu0_narrowed(ceiling.name, path)
-            for path, ceiling in sorted(narrowed(was, after).items())
-        ]
+        away = sorted(narrowed(place, was, after).items())
+        found += [messages.bu0_narrowed(ceiling.name, path) for path, ceiling in away]
     return found
 
 
-def narrowed(was: State, after: State) -> dict[str, Ceiling]:
-    """The documents that still stand and that the ceiling which held them before no longer holds, each with
-    that ceiling."""
-    return {
-        path: ceiling
-        for path, ceiling in was.held.items()
-        if path in after.texts and (after.held.get(path) is None or after.held[path].name != ceiling.name)
-    }
+def narrowed(place: Place, was: State, after: State) -> dict[str, Ceiling]:
+    """The documents that the ceiling which held them before no longer holds, each with that ceiling: one
+    that still stands where another ceiling or none holds it, and one whose path is gone and whose text
+    stands only where that ceiling does not hold it. A document whose text stands nowhere was deleted."""
+    found: dict[str, Ceiling] = {}
+    for path, ceiling in was.held.items():
+        if path in after.texts:
+            if after.held.get(path) is None or after.held[path].name != ceiling.name:
+                found[path] = ceiling
+            continue
+        lines = [line for line in was.texts.get(path, "").splitlines() if len(line.strip()) > 20]
+        if not lines:
+            continue
+        holders = holding_text(place, max(lines, key=len))
+        same = [
+            each
+            for each in holders
+            if after.held.get(each) is not None and after.held[each].name == ceiling.name
+        ]
+        if holders and not same:
+            found[path] = ceiling
+    return found
 
 
 def holding_text(place: Place, line: str) -> list[str]:
-    """Every file of the copy that holds this line, those that git ignores and those that are no Markdown
-    among them. Git searches, behind the fence."""
-    done = place.behind(*GIT, "grep", "-l", "-z", "-F", "--untracked", "--no-exclude-standard", "-e", line)
+    """Every file of the copy that holds this line, by its path from the top: those that git ignores, those
+    of a repository nested in it and those that are no Markdown among them. It is searched behind the fence,
+    and git's own folder is left out."""
+    done = place.behind("grep", "-rlF", "--exclude-dir=.git", "-e", line, ".")
     if done.returncode not in (0, 1):
         raise CouldNotRun(messages.bu0_no_search())
-    return sorted(path for path in os.fsdecode(done.stdout).split("\0") if path)
+    return sorted(path.removeprefix("./") for path in os.fsdecode(done.stdout).splitlines() if path)
 
 
 def new_departures(before: BudgetDials, after: BudgetDials) -> list[int]:

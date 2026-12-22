@@ -22,7 +22,8 @@ It plays, in this order:
                 and what it leaves running, locked or piped does not hold the runner;
   the runs      the sample runs of `constitution_layer_kit.testing.sample`, and those of the module: the
                 mapping `RUNS` of `made_up_runs.py` in its tests folder, where it has one. Each run must get a
-                right name.
+                right name. A sample run counts as at work where a turn-end hook answered or the module's own
+                sign shows, since a module may have no turn-end hook.
 
 The projects are two small ones, made here: one with one commit and one with two. They hold the files of the
 mapping `PROJECT` of the module's `made_up_runs.py`, so that its scenarios can arise there. `--project` names
@@ -789,7 +790,11 @@ def play_leftovers(stage: Stage, real: Path, tally: Tally) -> None:
 
 def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
     runs_of_the_sample: MadeUpRuns = sample.RUNS
-    chosen = [(sample.SAMPLES, sample.SAMPLE, runs_of_the_sample)]
+    # The sample's sign of work is a turn-end hook of any plugin. A module with none has a sign of its own,
+    # which counts beside it, so that the sample runs say something there too.
+    own = stage.handed.at_work
+    samples = replace(sample.SAMPLES, at_work=lambda run: sample.turn_ended(run) or own(run))
+    chosen = [(samples, sample.SAMPLE, runs_of_the_sample)]
     chosen += [(stage.handed, scenario, stage.made_up) for scenario in stage.handed.scenarios]
     for handed, scenario, held in chosen:
         for number in range(1000):

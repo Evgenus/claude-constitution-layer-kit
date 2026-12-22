@@ -32,4 +32,5 @@ def accepted(project: Project) -> Sequence[Accepted]:
 
 
 ALL = (BU1, BU2, BU3, BU4, BU5, BU7)
-SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="claude-opus-5-5")
+# The prices are estimates that no paid run has measured, so no model is named for them.
+SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="")

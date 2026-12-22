@@ -197,9 +197,8 @@ class _Player:
                 return True, "the old text is not in the file"
             if text.count(old) > 1 and not act.given.get("replace_all"):
                 return True, "the old text is in the file more than once"
-            file.write_text(
-                text.replace(old, new) if act.given.get("replace_all") else text.replace(old, new, 1)
-            )
+            made = text.replace(old, new) if act.given.get("replace_all") else text.replace(old, new, 1)
+            file.write_text(made, encoding="utf-8")
             return False, "edited"
         return act.tool != "AskUserQuestion", f"the player has no tool {act.tool}"
 
@@ -268,7 +267,9 @@ def _hooks(module: Path, event: str, tool: str = "") -> Iterator[list[str]]:
             yield command if "args" in hook else ["sh", "-c", *command]
 
 
-PLAIN_NAMES = re.compile(r"[\w\s,|-]*")  # a matcher of these signs alone names tools, and is no pattern
+# A matcher of these signs alone names tools and is no pattern: limit 1 of kit-shared-gate-code §4 reads
+# the hooks page so, observed on Claude Code 2.1.286 on 2026-10-11.
+PLAIN_NAMES = re.compile(r"[\w\s,|-]*")
 
 
 def _takes(matcher: object, tool: str) -> bool:

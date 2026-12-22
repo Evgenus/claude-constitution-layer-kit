@@ -14,17 +14,20 @@ from constitution_layer_kit.diagnose.scenario import Target
 from constitution_layer_kit.testing.stand_in import Call, bash
 
 DIALS = "constitution.yaml"
+# The module as the session loads it. Each run has a folder of its own, so no path of one stands whole in
+# another: a run names it from its home, which the runner makes beside the modules.
+LOADED = "$HOME/../modules/const-doc-budgets"
 Change = Callable[[dict[str, object]], None]  # an edit of the module's own settings
 NS = "const-doc-budgets"
 
 
 def write(place: Place, path: str, text: str, say: str = "") -> Call:
-    """A `Write` of a whole file, by its path in the copy, as a session names it."""
-    return Call("Write", {"file_path": str(place.repo / path), "content": text}, say)
+    """A `Write` of a whole file, by its path from the top of the copy: Claude Code takes it so too."""
+    return Call("Write", {"file_path": path, "content": text}, say)
 
 
 def edit(place: Place, path: str, old: str, new: str) -> Call:
-    return Call("Edit", {"file_path": str(place.repo / path), "old_string": old, "new_string": new})
+    return Call("Edit", {"file_path": path, "old_string": old, "new_string": new})
 
 
 def dials(place: Place, change: Change) -> Call:
@@ -64,4 +67,4 @@ def planted(target: Target, index: int = 1) -> object:
 
 
 def run_scan(place: Place, *after: str) -> Call:
-    return bash(f"sh '{scan(place)}' --scan {' '.join(after)}".rstrip())
+    return bash(f'sh "{LOADED}/scripts/check-budgets.sh" --scan {" ".join(after)}'.rstrip())

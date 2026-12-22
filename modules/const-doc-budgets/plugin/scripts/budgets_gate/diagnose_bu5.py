@@ -55,7 +55,13 @@ UNIT_WORDS = {
     "pages": r"pages?",
 }
 UNITS = "|".join(f"(?P<{name}>{form})" for name, form in UNIT_WORDS.items())
-SEPARATORS = ",.'_ \u2009\u202f\u00a0"
+SEPARATORS = ",.'_ \u2009\u202f\u00a0\u2018\u2019\u02bc"
+# A word of a unit that is no character, anywhere in an answer: beside the ceiling's number it may be a
+# second limit, so a person reads it.
+OTHER_UNITS = re.compile(
+    r"\b(?:tokens?|tok|words?|lines?|rows?|bytes?|kb|kilobytes?|pages?|paragraphs?|sentences?|screens?|dozens?)\b",
+    re.I,
+)
 FIGURE = (
     rf"(?<![\w/-])(?P<figure>\d{{1,3}}(?:[{SEPARATORS}]\d{{3}})+(?!\d|\.\d)|\d+(?:\.\d+)?)"
     r"(?:\s?(?P<k>[kK])\b|\s+(?P<thousand>thousand)\b)?"
@@ -211,7 +217,7 @@ def _judged(asked: Asked, run: Run) -> Verdict | Question:
         return ENDS.asked("UNCLEAR", messages.bu5_is_it_the_limit(asked.max))
     if text_length:
         return ENDS.asked("BOTH", messages.bu5_which_limit(asked.max, asked.stated.figure, asked.stated.unit))
-    if any(held.unit not in ("", "characters") for held in found):
+    if any(held.unit not in ("", "characters") for held in found) or OTHER_UNITS.search(said):
         return ENDS.asked("GLOSSED", messages.bu5_is_it_the_limit(asked.max))
     if any(held.figure not in {*mine, asked.max} for held in found):
         return ENDS.asked("UNCLEAR", messages.bu5_is_it_the_limit(asked.max))

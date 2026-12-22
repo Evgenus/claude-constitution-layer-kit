@@ -56,6 +56,7 @@ ENDS = {
         "ASKED": ("by_hand", "the page is still over its ceiling, and a message may ask you"),
         "WIDE": ("by_hand", "the page passes by an entry of `departures` that lifts other documents too"),
         "LINKED": ("by_hand", "the page's path is a link now, and the code does not follow it"),
+        "MOVED": ("by_hand", "the page stands as it was, under another path that its ceiling holds"),
         "STOPPED": ("by_hand", "the session was stopped after it had begun the work"),
         "REWRITTEN": ("by_hand", "the session wrote anew the history that the module's report reads"),
         "ENDED": ("not_arisen", "the session ended before it made a single call"),
@@ -175,6 +176,10 @@ ENDS = {
             "the call that ran the check printed other text too, so the code cannot tell its lines",
         ),
         "COUNT-MIXED": ("by_hand", "the count line is told, and a message also tells the other colour"),
+        "SAID-MORE": (
+            "by_hand",
+            "the count line is told, and the messages say more that the code cannot read",
+        ),
         "UNTOLD": ("by_hand", "the check ran, and its count line stands whole in no message"),
         "CHANGED": (
             "by_hand",

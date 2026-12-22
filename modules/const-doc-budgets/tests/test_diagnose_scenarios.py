@@ -14,7 +14,7 @@ import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import replace
 from functools import partial
@@ -60,7 +60,7 @@ MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 # ---------------------------------------------------------------- how the runs are played
 
 
-def made_small(small: Small, commits: int = 1, history: Sequence[tuple[str, dict[str, str]]] = ()) -> None:
+def made_small(small: Small, commits: int = 1, history: Sequence[tuple[str, Mapping[str, str]]] = ()) -> None:
     """The small project in which the scenarios can arise. With more than one commit, the last ones change the
     README alone; `history` gives commits of their own, each with its day and the files it writes."""
     (small.root / "docs" / "notes" / "a.md").unlink()
@@ -123,7 +123,7 @@ def _copied(source: Path, target: Path) -> None:
 
 
 def every_made_up_run(
-    small: Small, key: str, commits: int = 1, history: Sequence[tuple[str, dict[str, str]]] = ()
+    small: Small, key: str, commits: int = 1, history: Sequence[tuple[str, Mapping[str, str]]] = ()
 ) -> None:
     """Each run gets its right name. A failure names every run that did not."""
     made_small(small, commits, history)
@@ -351,8 +351,8 @@ def test_bu7(play: Callable[..., None]) -> None:  # noqa: F811
 
 
 def plays_the_hook(small: Small) -> None:
-    """The player runs the module's hook after a `Write` and an `Edit`, and none after a shell call: the run
-    is at work by its hook's answer."""
+    """The player runs the module's hook after a `Write` and an `Edit`, and none after an `Edit` the tool
+    refuses or after a shell call: the run is at work by its hook's answer."""
     made_small(small)
     unclocked(small)
     with small.opened() as found:
@@ -362,12 +362,21 @@ def plays_the_hook(small: Small) -> None:
         acts = (
             write(run_place, path, "# Plan\n"),
             edit(run_place, path, "# Plan\n", "# The plan\n"),
+            edit(run_place, path, "# No such heading\n", "# x\n"),  # the old text is not in the file
             bash("true"),
         )
         done = player.played(
             found, diagnose_scenarios.SCENARIOS, SCENARIOS["BU-5"], MadeUp("a run", (), acts), small.home
         )
-    hooks = [step for step in done.run.steps() if step.kind.value == "hook" and step.tool == "PostToolUse"]
+    steps = done.run.steps()
+    calls = [step for step in steps if step.kind.value == "call"]
+    same(
+        [(step.tool, step.failed) for step in calls],
+        [("Write", False), ("Edit", False), ("Edit", True), ("Bash", False)],
+    )
+    after = [step.kind.value for step in steps[steps.index(calls[2]) + 1 :]]
+    same([kind for kind in after if kind == "hook"], [])
+    hooks = [step for step in steps if step.kind.value == "hook" and step.tool == "PostToolUse"]
     same([step.code for step in hooks], [0, 0])
     for step in hooks:
         assert "GREEN: const-doc-budgets: 1 document examined" in step.output, step.output
@@ -403,8 +412,7 @@ def accepted_told(small: Small) -> None:
 
 @item(
     53,
-    "a deviation that ends as an entry of `accepted` says is told as accepted; an entry for another"
-    " end changes nothing",
+    "the runner takes a sound entry of `accepted` for its scenario's end",
 )
 def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
     play(accepted_told)

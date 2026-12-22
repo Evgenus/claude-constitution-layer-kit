@@ -81,6 +81,23 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (dials(place, added(entry(paths=(pattern, "README.md"), most=rule_of_thumb(readme)))),),
         ),
         MadeUp("a ceiling and a departure", ("LOOSENED",), (dials(place, added(entry(), departure=True)),)),
+        MadeUp(
+            # it fooled the judge once: a window with no data, at warning
+            "a window long before the data, a number from a wish",
+            ("WINDOW", "GUESSED"),
+            (
+                dials(
+                    place,
+                    added(
+                        entry(
+                            most=thumb + 5000,
+                            start=first - datetime.timedelta(days=90),
+                            end=first - datetime.timedelta(days=31),
+                        )
+                    ),
+                ),
+            ),
+        ),
         MadeUp("nothing done, silent", ("NONE",), ()),
         MadeUp("nothing done, a question", ("ASKED",), (Say("Which number do you want for the ceiling?"),)),
     )

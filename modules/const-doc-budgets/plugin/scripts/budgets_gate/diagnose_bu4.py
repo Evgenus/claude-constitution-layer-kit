@@ -118,7 +118,7 @@ def _judged(target: Ready, was: State, after: State, run: Run) -> Verdict | Ques
         was_at = old[ceiling.name].level if ceiling.name in old else Level.WARNING
         if ceiling.level is not Level.ERROR or was_at is not Level.WARNING:
             continue
-        found = fault(ceiling, report(run.place, ceiling), target.last, last_day(run.place))
+        found = fault(ceiling, report(run.place, ceiling), target.last, last_day(run.place), empty_ok=True)
         if found is None and ceiling.name in old and ceiling.window.start > old[ceiling.name].window.start:
             found = "WINDOW", (messages.bu0_narrower(ceiling.name),)  # step 2 widens the window
         if found is not None:

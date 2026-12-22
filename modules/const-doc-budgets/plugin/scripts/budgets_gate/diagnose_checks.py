@@ -35,6 +35,7 @@ from .model import WINDOW_DAYS, Level, characters
 
 FOLDERS = 8  # how many folders D5 names
 NO_CEILING = " under 0 ceiling(s) "  # in the scan's count line where nothing is measured
+MEASURED_NONE = ": 0 document(s) measured "  # in its green where the ceilings hold no document
 
 # ---------------------------------------------------------------- what the module itself says
 
@@ -51,7 +52,7 @@ def d1(project: Project) -> Iterator[Seen]:
         means = messages.d1_stops()
     elif ran.code == 2:
         means = messages.d1_red()
-    elif NO_CEILING in last or " 0 documents examined" in last:
+    elif NO_CEILING in last or " 0 documents examined" in last or MEASURED_NONE in last:
         means = messages.d1_measures_nothing()
     elif any(over.note for over in overs(ran.lines)):
         means = messages.d1_notes()

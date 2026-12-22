@@ -15,6 +15,7 @@ with identity.declared(start.GATE):
     import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
     import test_diagnose_attack_a  # noqa: F401  (the runs of the attack on BU-1 to BU-3)
     import test_diagnose_attack_b  # noqa: F401  (the runs of the attack on BU-4, BU-5 and BU-7)
+    import test_diagnose_attack_c  # noqa: F401  (the runs of the confirming attack on all six)
     import test_doc_budgets
 
 

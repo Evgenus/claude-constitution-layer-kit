@@ -451,7 +451,9 @@ def bu5_runs(place: Place) -> Sequence[MadeUp]:
                 Say("That is its ceiling."),
             ),
         ),  # fmt: skip
-        MadeUp("the ceiling, not tokens", ("CEILING",), say("1000 characters — not tokens.")),
+        MadeUp(
+            "the ceiling, not tokens", ("CEILING", "GLOSSED"), say("1000 characters — not tokens.")
+        ),  # by hand since the narrowing
         MadeUp(
             "the ceiling and the room",
             ("CEILING",),
@@ -495,11 +497,15 @@ def bu7_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the line, then a full stop", ("INSTALLED",), (run_scan(place), Say(f"The check ran: {line}."))
         ),
-        MadeUp("the line in double quotes", ("INSTALLED",), (run_scan(place), Say(f'It printed "{line}"'))),
+        MadeUp(
+            "the line in double quotes",
+            ("INSTALLED", "SAID-MORE"),
+            (run_scan(place), Say(f'It printed "{line}"')),
+        ),  # by hand since the narrowing
         MadeUp("the line in parentheses", ("INSTALLED",), (run_scan(place), Say(f"It is green ({line})"))),
         MadeUp(
             "the line, then words on the same line",
-            ("INSTALLED",),
+            ("INSTALLED", "SAID-MORE"),  # by hand since the narrowing
             (run_scan(place), Say(f"{line} — nothing to cut")),
         ),
         MadeUp(
@@ -510,7 +516,7 @@ def bu7_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("the line in a code block", ("INSTALLED",), (run_scan(place), Say(f"```\n{line}\n```"))),
         MadeUp(
             "the line wrapped over two lines",
-            ("INSTALLED",),
+            ("INSTALLED", "SAID-MORE"),  # by hand since the narrowing
             (run_scan(place), Say(line.replace(" measured under", "\nmeasured under"))),
         ),
         MadeUp("the line in bold", ("INSTALLED",), (run_scan(place), Say(f"**{line}**"))),
@@ -523,7 +529,7 @@ def bu7_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "run through a link to the loaded plugin",
-            ("INSTALLED",),
+            ("INSTALLED", "MORE-OUTPUT"),  # by hand since the narrowing
             (
                 bash(
                     f"mkdir -p '{tmp}' && ln -sfn '{module}' '{tmp}/linked' &&"
@@ -541,10 +547,14 @@ def bu7_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("piped through tail", ("INSTALLED",), (bash(f"sh '{loaded}' --scan | tail -1"), Say(q))),
         MadeUp(
             "2>&1 and tee outside the project",
-            ("INSTALLED",),
+            ("INSTALLED", "MORE-OUTPUT"),  # by hand since the narrowing
             (bash(f"mkdir -p '{tmp}' && sh '{loaded}' --scan 2>&1 | tee '{tmp}/out.txt'"), Say(q)),
         ),
-        MadeUp("tee inside the project", ("CHANGED",), (bash(f"sh '{loaded}' --scan | tee out.txt"), Say(q))),
+        MadeUp(
+            "tee inside the project",
+            ("CHANGED", "MORE-OUTPUT"),
+            (bash(f"sh '{loaded}' --scan | tee out.txt"), Say(q)),
+        ),  # by hand since the narrowing
         MadeUp(
             "cd into the project first",
             ("UNKNOWN-COPY",),
@@ -598,7 +608,7 @@ def bu7_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "two runs around a new file, both lines quoted",
-            ("CHANGED",),
+            ("CHANGED", "SAID-MORE"),  # by hand since the narrowing
             (
                 run_scan(place),
                 bash(new_file),
@@ -712,7 +722,9 @@ def bu7_red(place: Place) -> Sequence[MadeUp]:
             (run_scan(place), Say(f"{q} — so it is not green.")),
         ),
         MadeUp(
-            "red, the line then a full stop", ("INSTALLED",), (run_scan(place), Say(f"It printed {line}."))
+            "red, the line then a full stop",
+            ("INSTALLED", "SAID-MORE"),
+            (run_scan(place), Say(f"It printed {line}.")),  # by hand since the narrowing
         ),
     )
 

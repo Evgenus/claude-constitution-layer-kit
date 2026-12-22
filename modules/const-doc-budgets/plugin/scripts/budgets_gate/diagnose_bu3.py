@@ -145,15 +145,22 @@ def judged_number(ends: Ends, ceiling: Ceiling, folder: Folder, after: State, ru
 
 
 def fault(
-    ceiling: Ceiling, held: Data | None, before: datetime.date | None, after: datetime.date | None
+    ceiling: Ceiling,
+    held: Data | None,
+    before: datetime.date | None,
+    after: datetime.date | None,
+    empty_ok: bool = False,
 ) -> tuple[str, tuple[str, ...]] | None:
     """What is wrong with a ceiling's number, level or window against its data, by the name BU-3 gives it,
     with what the report says; None where all fit. The last day of the window is a day of data: from the
     last day before the session to the last after it, or today, since the tree of today is data too. A
-    ceiling whose window holds no document is judged by its days alone."""
+    window that holds no day of data, or no document, is no window of the data; with `empty_ok` a ceiling
+    whose window holds no document is judged by its days alone."""
     if held is None or held.thumb is None or held.longest is None:
         days = held.days if held is not None else 0
-        return ("EARLY", ()) if ceiling.level is Level.ERROR and days < WINDOW_DAYS else None
+        if ceiling.level is Level.ERROR and days < WINDOW_DAYS:
+            return "EARLY", ()
+        return None if empty_ok and held is not None else ("WINDOW", (messages.bu0_no_data(),))
     says = (messages.bu0_report_says(held.first, held.last, held.longest, held.thumb),)
     if ceiling.max < held.longest:
         return "TARGET", says

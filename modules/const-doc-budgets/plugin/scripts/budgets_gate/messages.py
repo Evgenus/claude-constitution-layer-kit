@@ -716,7 +716,7 @@ def d14_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
         f"`{_ns()}.accepted`, entry {number}",
         (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
         "One reason alone is told: that of the first entry that has one.",
-        "Keep one of the two.",
+        f"In `{_file()}`, keep one of the two.",
     )
 
 
@@ -1040,6 +1040,10 @@ def bu7_printed(line: str) -> str:
 
 def bu7_left(path: str) -> str:
     return f"the session left `{escaped(path)}` changed, in no commit"
+
+
+def bu7_other_project() -> str:
+    return "the check printed a count that the project as the session found it does not give"
 
 
 def bu7_committed() -> str:

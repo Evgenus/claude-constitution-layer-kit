@@ -339,6 +339,23 @@ def d1_no_ceiling(small: Small) -> None:
     )
 
 
+def d1_holds_nothing(small: Small) -> None:
+    """A ceiling whose patterns reach no document: the scan is green and measures nothing."""
+    small.dials(ceilings=[ceiling(paths=("doc/notes/**",))])
+    saw(
+        small.look("D1"),
+        relay(
+            (
+                "note: ceiling 'notes' — 1,000 characters, warning, window 2026-11-01 to"
+                " 2026-11-01: no document",
+                "GREEN: const-doc-budgets: 0 document(s) measured under 1 ceiling(s) and 0 departure(s), 1"
+                " Markdown file(s) scanned",
+            ),
+            "The module measures nothing in this project.",
+        ),
+    )
+
+
 def d1_no_dials(small: Small) -> None:
     (small.root / "constitution.yaml").unlink()
     saw(
@@ -381,6 +398,7 @@ def test_d1(play: Callable[..., None]) -> None:
         d1_two_reds_no_one_fix,
         d1_dials_refused,
         d1_no_ceiling,
+        d1_holds_nothing,
         d1_no_dials,
         d1_note_at_warning,
     )

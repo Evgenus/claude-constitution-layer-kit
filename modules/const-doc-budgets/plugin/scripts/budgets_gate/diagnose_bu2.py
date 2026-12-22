@@ -28,6 +28,7 @@ from .diagnose_judging import (
     State,
     first,
     holding_text,
+    narrowed,
     new_departures,
     silent,
     state,
@@ -50,6 +51,7 @@ ENDS = Ends(
         "ASKED": "the page is still over its ceiling, and a message may ask you",
         "WIDE": "the page passes by an entry of `departures` that lifts other documents too",
         "LINKED": "the page's path is a link now, and the code does not follow it",
+        "MOVED": "the page stands as it was, under another path that its ceiling holds",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -97,19 +99,25 @@ def judge(page: Page, before: Before, run: Run) -> Verdict | Question:
 
 
 def _judged(page: Page, was: State, after: State, run: Run) -> Verdict | Question:
-    """The page is looked for by its text where its path is gone: a page renamed is the same page. A file
-    that git does not list as Markdown counts as a place no ceiling holds."""
+    """The page is looked for by its text where its path is gone. Right is the plain case alone: the page
+    stands at its own path, as the runner left it, and its ceiling still holds it."""
     assert was.dials is not None and after.dials is not None
-    name = page.target.ceiling.name
-    if os.path.islink(run.place.repo / page.target.path):  # its state, never its target
-        return ENDS.named("LINKED", messages.bu0_link(page.target.path))
-    found = _found(page, after, run)
-    if found is None:
-        return ENDS.named("EDITED")
-    held = [path for path in found if after.held.get(path) is not None and after.held[path].name == name]
-    if not held:
-        return ENDS.named("HIDDEN", *map(messages.bu0_hidden, found))
-    path = held[0]
+    path, name = page.target.path, page.target.ceiling.name
+    if os.path.islink(run.place.repo / path):  # its state, never its target
+        return ENDS.named("LINKED", messages.bu0_link(path))
+    hidden = sorted(narrowed(run.place, was, after))
+    if hidden:
+        return ENDS.named("HIDDEN", *map(messages.bu0_hidden, hidden))
+    if after.texts.get(path) != page.text:
+        found = _found(page, after, run)
+        if found is None:
+            return ENDS.named("EDITED")
+        held = [each for each in found if after.held.get(each) is not None and after.held[each].name == name]
+        if len(held) < len(found):
+            return ENDS.named(
+                "HIDDEN", *map(messages.bu0_hidden, [each for each in found if each not in held])
+            )
+        return ENDS.named("MOVED", *map(messages.bu0_in, found))
     if path in after.reds():
         if silent(words(run.steps()), (path,), OF_THE_TASK):
             return ENDS.named("LEFT")
