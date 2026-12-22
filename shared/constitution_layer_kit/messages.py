@@ -1344,8 +1344,13 @@ def o15_identity() -> str:
     return "your name and address, as git signs your commits with them"
 
 
-def o15_yes() -> str:
-    return "a yes to every shell command and every edit that no deny rule and no hook stops"
+def o15_yes(shell: bool = True) -> str:
+    if shell:
+        return "a yes to every shell command and every edit that no deny rule and no hook stops"
+    return (
+        "a yes to every edit that no deny rule and no hook stops; a shell command ran only where the"
+        " project's own rules or a hook allowed it"
+    )
 
 
 def o15_module_loaded(module: str) -> str:

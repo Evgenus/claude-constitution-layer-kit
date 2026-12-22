@@ -66,6 +66,7 @@ def run(
     way: Way,
     dollars: float,
     seconds: float = SECONDS,
+    allowed: str = ALLOWED,
 ) -> Run:
     """One message to Claude Code, `claude` with what the fence opens for it. The stream and what it said of
     itself stand beside the run's folder, where the session cannot write."""
@@ -77,9 +78,9 @@ def run(
         command += ["--plugin-dir", str(module)]
     command += ["--setting-sources", "project,local", "--strict-mcp-config", "--settings", OWN_SANDBOX_OFF]
     command += ["--output-format", "stream-json", "--verbose", "--include-hook-events"]
-    command += ["--max-budget-usd", str(dollars), "--allowedTools", ALLOWED]
+    command += ["--max-budget-usd", str(dollars), "--allowedTools", allowed]
     command += ["--disallowedTools", NOT_OFFERED]
-    place.stood_in.append(messages.o15_yes())
+    place.stood_in.append(messages.o15_yes("Bash" in allowed.split(",")))
     env = {**place.env, **way.variables}
     events, errors = place.root.with_name("events"), place.root.with_name("errors")
     place.sound()

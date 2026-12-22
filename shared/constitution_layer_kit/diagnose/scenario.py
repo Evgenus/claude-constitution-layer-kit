@@ -13,7 +13,7 @@ from enum import StrEnum
 
 from .place import Place
 from .project import Project
-from .session import Run
+from .session import ALLOWED, Run
 
 
 class Answer(StrEnum):
@@ -67,6 +67,9 @@ class Scenario:
     price: float  # what one run costs in dollars at list price, as measured
     find: Callable[[Place], Target]
     cap: float = 1.0  # the dollars at list price at which a run is stopped
+    # The tools that the run says yes to in the person's place. A scenario that tests the project's own rules
+    # on the shell leaves `Bash` out, and a shell call then runs only where those rules or a hook allow it.
+    allowed: str = ALLOWED
 
 
 @dataclass(frozen=True, slots=True)

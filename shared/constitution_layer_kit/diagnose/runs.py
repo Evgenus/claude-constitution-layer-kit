@@ -99,7 +99,9 @@ def run(
         except (NoTarget, CouldNotRun) as exc:
             raise ConfigurationFailure(messages.o10_cannot_be_shown(scenario.key, str(exc))) from exc
         with target.watch():
-            made = session.run(place, task, claude, credential, way, scenario.cap, seconds)
+            made = session.run(
+                place, task, claude, credential, way, scenario.cap, seconds, scenario.allowed
+            )
         verdict, question = _judged(handed, target.judge, made)
         return Made(made, task, verdict, question, _left_dirty(place))
     finally:

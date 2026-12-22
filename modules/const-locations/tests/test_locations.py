@@ -337,7 +337,7 @@ GOLDEN: dict[str, str] = {
     " so no home follows — fix: under notes-policy: in constitution.yaml write territory: ['<dir>/**'],"
     " <dir> being the directory its documents live in",
     "C5.a": "BROKEN: constitution.yaml: const-locations.bogus is no dial of this module — fix: a misspelt"
-    " dial would be ignored in silence, so none is: write one of log_dir, templates",
+    " dial would be ignored in silence, so none is: write one of log_dir, templates, accepted",
     "C5.b": "BROKEN: constitution.yaml: const-locations.severity has no meaning: this module blocks"
     " nothing, and a line that sets nothing misleads the next reader — fix: remove the line",
     "C5.c": "BROKEN: constitution.yaml: const-locations.templates must be a list of {policy: <id>, template:"
@@ -1449,6 +1449,7 @@ ENTRY_FILES = (
         "",
         "BROKEN: the command was not granted — the platform asks for it as for any other command",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(
