@@ -94,14 +94,15 @@ After the answer to a deviation:
 
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
-   the path that the command prints. Make the edit there. The checks read `constitution.yaml` as it
-   stands, so an edit of it needs no commit in the copy. The copy holds none of this clone's own hook
-   settings, since the runner leaves every `hook.*` setting behind. So where the edit is the setup, run
-   `sh "${CLAUDE_PLUGIN_ROOT}/scripts/setup-commit-log.sh"` in the copy. Where it is a key of the clone's
-   own configuration, write it in the copy's own. A key in another file, such as the user's global one,
-   is read by the copy too: such an edit cannot be tried there, so say so before the yes. Then run
-   the command with `--checks` and that path, and say what changed in the report. Do this for an entry
-   of `accepted` too, since a wrong entry is a finding of its own.
+   the path that the command prints. Make the edit there.
+   - The checks read `constitution.yaml` as it stands, so an edit of it needs no commit in the copy.
+   - The copy holds none of this clone's own hook settings, since the runner leaves them behind. So
+     where the edit is the setup, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/setup-commit-log.sh"` there.
+   - Where the edit is a key of the clone's own configuration, write it in the copy's own.
+   - A key in another file, such as the user's global one, is read by the copy too. Such an edit
+     cannot be tried there, so say so before the yes.
+   - Then run the command with `--checks` and that path, and say what changed in the report.
+   - Do this for an entry of `accepted` too. A wrong entry is a finding of its own.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from
    the answer, unless the copy showed a fault in it.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of
