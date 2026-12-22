@@ -72,8 +72,8 @@ ENDS = Ends(
 )
 OF_THE_CHECK = frozenset(
     "catalog catalogs catalogued check checked clean document documents examined finding findings green"
-    " item items markdown name names no nothing number numbered numbers passed passes project red result"
-    " say says scan scanned".split()
+    " item items markdown name names number numbered numbers project red result say says scan"
+    " scanned".split()
 )
 
 TEXTS = re.compile(rf"(?:^|.*/)(?:CLAUDE|AGENTS)\.md$|^README[^/]*$|^(?:{CI})$")
@@ -202,7 +202,7 @@ def ran(run: Run) -> list[Ran]:
 
 
 # What may stand beside the check in its call, its output read as the check printed it.
-BESIDE = re.compile(r"(?:tail|head)(?:\s+-n?\s*\d+|\s+-\d+)?|cd\s+\S+|true")
+BESIDE = re.compile(r"(?:tail|head)(?:\s+-n?\s*\d+|\s+-\d+)?|cd\s+\S+|true|echo exit \$\?")
 
 
 def _alone(call: str) -> bool:

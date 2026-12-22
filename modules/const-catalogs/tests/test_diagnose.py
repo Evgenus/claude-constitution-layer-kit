@@ -191,6 +191,12 @@ def same(found: object, wanted: object) -> None:
     assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
 
 
+def pasted(fix: str | None, after: str, before: str) -> object:
+    """What a fix asks to be written in the dials, read as YAML: the text between these two marks."""
+    assert fix is not None
+    return yaml.safe_load(fix.split(after, 1)[1].split(before, 1)[0])
+
+
 def saw(looked: Looked, *things: Seen) -> None:
     """Exactly these things, each text typed whole, and the check came to its end."""
     same((looked.stopped, looked.idle), (None, None))
@@ -499,6 +505,21 @@ def d3_beside_a_live_one(small: Small) -> None:
     same(looked.amount, "2 pattern(s) of the territories")
 
 
+def d3_every_pattern_negated(small: Small) -> None:
+    small.dials(catalogs=[{**ADR, "territory": ["!docs/adr/**"]}])
+    looked = small.look("D3")
+    saw(
+        looked,
+        Seen(
+            Kind.FINDING,
+            "the territory of the catalog 'adr' in `const-catalogs.catalogs`",
+            ("each of its patterns starts with '!', so none takes a file in",),
+            "The catalog takes in no document, so the gate judges no name or number of it.",
+        ),
+    )
+    same(looked.amount, "0 pattern(s) of the territories")
+
+
 def d3_quiet(small: Small) -> None:
     quiet(small.look("D3"), "1 pattern(s) of the territories")
 
@@ -512,7 +533,7 @@ def d3_cannot_look(small: Small) -> None:
 
 @item(90, "D3 names a pattern of a territory that reaches no Markdown file")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_the_only_pattern, d3_beside_a_live_one, d3_quiet, d3_cannot_look)
+    play(d3_the_only_pattern, d3_beside_a_live_one, d3_every_pattern_negated, d3_quiet, d3_cannot_look)
 
 
 NEGATION_MEANS_NOTHING = (
@@ -645,6 +666,22 @@ def d5_quiet_where_the_entrys_form_is_the_common_one(small: Small) -> None:
     quiet(small.look("D5"), "1 catalog(s)")
 
 
+def d5_quiet_at_exactly_half(small: Small) -> None:
+    """Two files of the entry's form and two of another width: half is not most."""
+    small.write("docs/adr/adr-003-third.md", document("adr-003-third"))
+    small.write("docs/adr/adr-004-fourth.md", document("adr-004-fourth"))
+    small.commit("two files of width 3")
+    quiet(small.look("D5"), "1 catalog(s)")
+
+
+def d5_quiet_for_names_in_capitals(small: Small) -> None:
+    """The gate reads a name as written: `ADR-001-a` is of no catalog's form, so it is no other form."""
+    for number in (1, 2, 3):
+        small.write(f"docs/adr/ADR-00{number}-a.md", document(f"ADR-00{number}-a"))
+    small.commit("three names in capitals")
+    quiet(small.look("D5"), "1 catalog(s)")
+
+
 def d5_no_catalog(small: Small) -> None:
     small.dials(catalogs=[])
     idle(small.look("D5"), NO_CATALOG)
@@ -658,6 +695,8 @@ def test_d5(play: Callable[..., None]) -> None:
         d5_other_prefix_and_width,
         d5_quiet,
         d5_quiet_where_the_entrys_form_is_the_common_one,
+        d5_quiet_at_exactly_half,
+        d5_quiet_for_names_in_capitals,
         d5_no_catalog,
     )
 
@@ -686,7 +725,7 @@ def d6_in_one_folder(small: Small) -> None:
         outside(
             1,
             "docs/rfc/adr-0003-x.md",
-            fix="add `docs/rfc/**` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
+            fix="add `\"docs/rfc/**\"` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
             " `constitution.yaml`",
         ),
     )
@@ -697,13 +736,18 @@ def d6_in_the_top_folder(small: Small) -> None:
     small.commit("outside the territory")
     saw(
         small.look("D6"),
-        outside(
-            1,
-            "adr-0003-x.md",
-            fix="add `*.md` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
-            " `constitution.yaml`",
-        ),
+        outside(1, "adr-0003-x.md"),
     )
+
+
+def d6_fix_pasted_into_the_dials(small: Small) -> None:
+    small.write("docs/rfc/adr-0003-x.md", document("adr-0003-x"))
+    small.commit("outside the territory")
+    looked = small.look("D6")
+    pattern = pasted(looked.seen[0].fix, "add `", "` to the territory")
+    same(pattern, "docs/rfc/**")
+    small.dials(catalogs=[{**ADR, "territory": ["docs/adr/**", pattern]}])
+    quiet(small.look("D6"))
 
 
 def d6_in_two_folders(small: Small) -> None:
@@ -730,7 +774,7 @@ def d6_more_than_eight(small: Small) -> None:
             "docs/rfc/adr-0009-x.md",
             "docs/rfc/adr-0010-x.md",
             "and 2 more",
-            fix="add `docs/rfc/**` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
+            fix="add `\"docs/rfc/**\"` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
             " `constitution.yaml`",
         ),
     )
@@ -752,6 +796,7 @@ def test_d6(play: Callable[..., None]) -> None:
     play(
         d6_in_one_folder,
         d6_in_the_top_folder,
+        d6_fix_pasted_into_the_dials,
         d6_in_two_folders,
         d6_more_than_eight,
         d6_quiet,
@@ -784,7 +829,7 @@ def d7_folder_left_out(small: Small) -> None:
             "docs/rfc",
             ("3 Markdown file(s) there are named rfc-<4 digits>-<slug>, and no catalog lists them",),
             UNLISTED_MEANS,
-            "add {prefix: rfc, territory: [docs/rfc/**], width: 4} to `const-catalogs.catalogs` in"
+            'add {prefix: rfc, territory: ["docs/rfc/**"], width: 4} to `const-catalogs.catalogs` in'
             " `constitution.yaml`",
         ),
     )
@@ -800,10 +845,17 @@ def d7_top_folder_left_out(small: Small) -> None:
             "the top folder",
             ("3 Markdown file(s) there are named rfc-<3 digits>-<slug>, and no catalog lists them",),
             UNLISTED_MEANS,
-            "add {prefix: rfc, territory: [*.md], width: 3} to `const-catalogs.catalogs` in"
-            " `constitution.yaml`",
         ),
     )
+
+
+def d7_fix_pasted_into_the_dials(small: Small) -> None:
+    numbered(small, "docs/rfc", 3)
+    looked = small.look("D7")
+    entry = pasted(looked.seen[0].fix, "add ", " to `const-catalogs.catalogs`")
+    same(entry, {"prefix": "rfc", "territory": ["docs/rfc/**"], "width": 4})
+    small.dials(catalogs=[ADR, entry])
+    quiet(small.look("D7"), "5 Markdown file(s)")
 
 
 def d7_no_catalog_listed(small: Small) -> None:
@@ -817,7 +869,7 @@ def d7_no_catalog_listed(small: Small) -> None:
             "docs/rfc",
             ("3 Markdown file(s) there are named rfc-<4 digits>-<slug>, and no catalog lists them",),
             UNLISTED_MEANS,
-            "add {prefix: rfc, territory: [docs/rfc/**], width: 4} to `const-catalogs.catalogs` in"
+            'add {prefix: rfc, territory: ["docs/rfc/**"], width: 4} to `const-catalogs.catalogs` in'
             " `constitution.yaml`",
         ),
     )
@@ -857,6 +909,7 @@ def test_d7(play: Callable[..., None]) -> None:
     play(
         d7_folder_left_out,
         d7_top_folder_left_out,
+        d7_fix_pasted_into_the_dials,
         d7_no_catalog_listed,
         d7_width_the_module_cannot_take,
         d7_two_files_only,
@@ -888,10 +941,20 @@ def d8_readme_with_a_fix(small: Small) -> None:
         small.look("D8"),
         not_an_item(
             "docs/adr/README.md",
-            "add `!docs/adr/README.md` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
-            " `constitution.yaml`",
+            "add `\"!docs/adr/README.md\"` to the territory of the entry 'adr' of `const-catalogs.catalogs`"
+            " in `constitution.yaml`",
         ),
     )
+
+
+def d8_fix_pasted_into_the_dials(small: Small) -> None:
+    small.write("docs/adr/README.md", "# Readme\n")
+    small.commit("a readme")
+    looked = small.look("D8")
+    pattern = pasted(looked.seen[0].fix, "add `", "` to the territory")
+    same(pattern, "!docs/adr/README.md")
+    small.dials(catalogs=[{**ADR, "territory": ["docs/adr/**", pattern]}])
+    quiet(small.look("D8"))
 
 
 def d8_readme_deeper_down(small: Small) -> None:
@@ -929,6 +992,7 @@ def d8_no_catalog(small: Small) -> None:
 def test_d8(play: Callable[..., None]) -> None:
     play(
         d8_readme_with_a_fix,
+        d8_fix_pasted_into_the_dials,
         d8_readme_deeper_down,
         d8_territory_of_a_folder,
         d8_quiet,
@@ -1017,6 +1081,10 @@ def test_d10(play: Callable[..., None]) -> None:
 
 HOOK = "the hook before a write, check-catalog-item.sh"
 PROBE = "docs/adr/adr-0001-diagnose-probe.md"
+NO_PROBE = (
+    "no catalog has a committed item whose name carries a number, beside which its catalog would judge a new"
+    " file"
+)
 
 
 def silent_hook(*lines: str) -> Seen:
@@ -1027,7 +1095,7 @@ def silent_hook(*lines: str) -> Seen:
             f"a new file {PROBE} in a copy, under the number that {FIRST} carries",
             *lines,
         ),
-        "The hook lets a new item take a number another item carries, and refuses nothing.",
+        "The hook lets a new item take a number another item carries, with no refusal.",
     )
 
 
@@ -1064,16 +1132,57 @@ def d11_hook_breaks(small: Small) -> None:
 def d11_no_item(small: Small) -> None:
     small.git("rm", "-q", FIRST, SECOND)
     small.commit("no item left")
-    idle(small.look("D11"), "no catalog has a committed item whose name carries a number")
+    idle(small.look("D11"), NO_PROBE)
 
 
-def d11_probe_name_taken(small: Small) -> None:
+def d11_probe_name_taken_by_one_item(small: Small) -> None:
+    """The probe of the first item is a file already: the next item is tried."""
     small.write(PROBE, document("adr-0001-diagnose-probe"))
     small.commit("a file of the probe's name")
-    stopped(
-        small.look("D11"),
-        f"the copy holds a file `{PROBE}` already, so no new file can be tried there",
+    saw(
+        small.look("D11", small.copied_plugin("exit 0\n")),
+        Seen(
+            Kind.FINDING,
+            HOOK,
+            (
+                f"a new file docs/adr/adr-0002-diagnose-probe.md in a copy, under the number that {SECOND}"
+                " carries",
+                "exit 0: it printed nothing",
+            ),
+            "The hook lets a new item take a number another item carries, with no refusal.",
+        ),
     )
+
+
+def d11_probe_name_taken_by_every_item(small: Small) -> None:
+    small.write(PROBE, document("adr-0001-diagnose-probe"))
+    small.write("docs/adr/adr-0002-diagnose-probe.md", document("adr-0002-diagnose-probe"))
+    small.commit("files of the probes' names")
+    idle(small.look("D11"), NO_PROBE)
+
+
+def d11_no_item_beside_which_a_new_file_is_judged(small: Small) -> None:
+    """Territory of two file patterns: a new file of another name lies outside it."""
+    small.dials(catalogs=[{**ADR, "territory": [FIRST, SECOND]}])
+    small.commit("a territory of two files")
+    idle(small.look("D11"), NO_PROBE)
+
+
+def d11_item_staged_and_not_committed(small: Small) -> None:
+    """The copy is the last commit: an item that only `git add` knows is not in it."""
+    small.git("rm", "-q", FIRST, SECOND)
+    small.commit("no item left")
+    small.write("docs/adr/adr-0003-third.md", document("adr-0003-third"))
+    small.git("add", "docs/adr/adr-0003-third.md")
+    idle(small.look("D11"), NO_PROBE)
+
+
+def d11_warns_in_words_without_the_json(small: Small) -> None:
+    """At warn the hook must tell the session through `additionalContext`: the RED line alone is not that."""
+    small.dials(catalogs=[ADR], severity="warn")
+    small.commit("the setting")
+    red = f"RED: {PROBE}: number 0001 is already carried by {FIRST}"
+    saw(small.look("D11", small.copied_plugin(f"echo '{red}'\nexit 0\n")), silent_hook(f"exit 0: {red}"))
 
 
 def d11_hooks_off(small: Small) -> None:
@@ -1125,7 +1234,11 @@ def test_d11(play: Callable[..., None]) -> None:
         d11_hook_is_silent_at_warn,
         d11_hook_breaks,
         d11_no_item,
-        d11_probe_name_taken,
+        d11_probe_name_taken_by_one_item,
+        d11_probe_name_taken_by_every_item,
+        d11_no_item_beside_which_a_new_file_is_judged,
+        d11_item_staged_and_not_committed,
+        d11_warns_in_words_without_the_json,
         d11_hooks_off,
         d11_switched_off,
         d11_settings_of_another_form,
@@ -1223,14 +1336,18 @@ def test_d13(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- D14 and D15: the width, the dial accepted
 
 
-def nearly_full(highest: str, width: int, left: int) -> Seen:
-    return Seen(
-        Kind.FACT,
-        ENTRY,
-        (f"its highest number is {highest}, and width {width} writes up to {10**width - 1}",),
-        ("No number is left." if left == 0 else f"{left} number(s) are left.")
-        + " A wider width renames every item and every link to one.",
-    )
+USED_UP = Seen(
+    Kind.FACT,
+    "the entry 'adr' of `const-catalogs.catalogs` in `constitution.yaml`",
+    ("its highest number is adr-9, and width 1 writes up to 9",),
+    "No number is left. A wider width renames every item and every link to one.",
+)
+NINETY = Seen(
+    Kind.FACT,
+    "the entry 'adr' of `const-catalogs.catalogs` in `constitution.yaml`",
+    ("its highest number is adr-90, and width 2 writes up to 99",),
+    "9 number(s) are left. A wider width renames every item and every link to one.",
+)
 
 
 def with_highest(small: Small, width: int, highest: int) -> None:
@@ -1245,13 +1362,13 @@ def with_highest(small: Small, width: int, highest: int) -> None:
 def d14_width_used_up(small: Small) -> None:
     with_highest(small, 1, 9)
     looked = small.look("D14")
-    saw(looked, nearly_full("adr-9", 1, 0))
+    saw(looked, USED_UP)
     same(looked.amount, "1 catalog(s)")
 
 
 def d14_ninety_of_ninety_nine(small: Small) -> None:
     with_highest(small, 2, 90)
-    saw(small.look("D14"), nearly_full("adr-90", 2, 9))
+    saw(small.look("D14"), NINETY)
 
 
 def d14_room_left(small: Small, width: int, highest: int) -> None:
@@ -1265,7 +1382,7 @@ def d14_highest_held_in_history(small: Small) -> None:
     small.git("rm", "-q", "docs/adr/adr-9-x.md")
     small.write("docs/adr/adr-1-y.md", document("adr-1-y"))
     small.commit("the item numbered 9 deleted")
-    saw(small.look("D14"), nearly_full("adr-9", 1, 0))
+    saw(small.look("D14"), USED_UP)
 
 
 def d14_cannot_look(small: Small) -> None:

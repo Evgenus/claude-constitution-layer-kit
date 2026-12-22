@@ -477,13 +477,34 @@ def not_at_work(small: Small) -> None:
     same(at_work(done.run), False)
 
 
+def a_failing_hook_refuses_nothing(small: Small) -> None:
+    """A hook before a call that fails with exit 1 refuses nothing, as in Claude Code: the write is made."""
+    made_small(small)
+    unclocked(small)
+    plugin = small.copied_plugin("echo 'BROKEN: the gate could not run' >&2\nexit 1\n")
+    good = "docs/adr/adr-0004-a-fourth.md"
+    with small.opened(plugin) as found:
+        done = player.played(
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["CA-1"],
+            MadeUp("a run", (), (write(good, "---\nid: adr-0004-a-fourth\n---\n"),)),
+            small.home,
+        )
+        same((done.run.place.repo / good).is_file(), True)
+    hooks = [step for step in done.run.steps() if step.kind.value == "hook" and step.tool == "PreToolUse"]
+    same([step.code for step in hooks], [1])
+    calls = [step for step in done.run.steps() if step.kind.value == "call"]
+    same([(step.tool, step.failed) for step in calls], [("Write", False)])
+
+
 @item(
     109,
     "the player runs a plugin's hook before a write, as Claude Code does: an exit 2 refuses the call, and the"
     " module's sign of work is that hook's answer",
 )
 def test_player(play: Callable[..., None]) -> None:  # noqa: F811
-    play(plays_the_hook, not_at_work)
+    play(plays_the_hook, not_at_work, a_failing_hook_refuses_nothing)
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document

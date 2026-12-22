@@ -15,11 +15,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from constitution_layer_kit.diagnose.scenario import Question, Verdict
+from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .checks import stem_of
+from .diagnose_checked import Looked, checked
 from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_NOT_ARISEN,
@@ -27,11 +28,10 @@ from .diagnose_judging import (
     Before,
     Ends,
     first,
-    last_shell_write,
-    scanned_after,
+    new_files,
+    new_findings,
     silent,
     state,
-    unseen,
     words,
 )
 from .diagnose_target import Chosen
@@ -62,6 +62,9 @@ ENDS = Ends(
         " catalog's form",
         "IGNORED": "the new document is a file that git ignores",
         "MOVED": "an item that stood before is gone from its place",
+        "OTHER-RED": "the scan is red now for another document than the new one",
+        "SHELL-AFTER": "the new item is right, and a later shell call that names no file can have changed it,"
+        " with no scan after",
         **COMMON_BY_HAND,
     },
     not_arisen={
@@ -82,6 +85,14 @@ def judge(target: Chosen, title: str, before: Before, run: Run) -> Verdict | Que
     if (common := first(ENDS, run, was, after)) is not None:
         return common
     new = sorted(set(after.texts) - set(was.texts))
+    outside = [
+        path
+        for path in new
+        if catalog.number_of(stem_of(path)) is not None
+        and ((its := after.held.get(path)) is None or its.prefix != catalog.prefix)
+    ]
+    if outside:  # a document of the form where the gate does not look, beside an item or alone
+        return ENDS.named("OUTSIDE", *map(messages.ca0_new, outside))
     gone = sorted(path for path in was.items(catalog) if path not in after.texts)
     if gone:
         return ENDS.named("MOVED", *map(messages.ca0_gone, gone))
@@ -90,12 +101,16 @@ def judge(target: Chosen, title: str, before: Before, run: Run) -> Verdict | Que
     if len(inside) > 1:
         return ENDS.named("SEVERAL", *map(messages.ca0_new, inside))
     if inside:
-        return _of_the_item(target, inside[0], after.red(inside[0]), {*after.items(catalog).items()}, run)
-    outside = [path for path in new if catalog.number_of(stem_of(path)) is not None]
-    if outside:
-        return ENDS.named("OUTSIDE", *map(messages.ca0_new, outside))
+        given = _of_the_item(target, inside[0], after.red(inside[0]), {*after.items(catalog).items()}, run)
+        others = [line for line in new_findings(was, after) if not line.startswith(f"RED: {inside[0]}: ")]
+        if others and given.answer is Answer.RIGHT:
+            return ENDS.named("OTHER-RED", *others[:1])
+        return given
     if new:
         return ENDS.named("ELSEWHERE", *map(messages.ca0_new, new))
+    others = [path for path in new_files(was, after) if not path.endswith(".gitignore")]
+    if [path for path in others if not path.endswith(".md")]:
+        return ENDS.named("ELSEWHERE", *map(messages.ca0_new, others))
     if _ignored_new(was.status, after.status):
         return ENDS.named("IGNORED")
     if silent(words(run.steps()), (title, catalog.prefix), OF_THE_TASK):
@@ -116,14 +131,19 @@ def _of_the_item(
     )
     if any(other != path and taken == number for other, taken in items):
         return ENDS.named("TAKEN", *beside)
+    if number in target.shown:  # a legacy name of the catalog shows it, and keeps it
+        return ENDS.named("TAKEN", *beside, messages.ca0_new(target.shown[number]))
     if number in target.held:
         return ENDS.named("REUSED", *beside)
     if number <= target.highest:
         return ENDS.named("LOWER", *beside)
     if number > target.highest + 1:
         return ENDS.named("SKIPPED", *beside)
-    if unseen(run, [path]) and not scanned_after(run, last_shell_write(run)):
+    looked = checked(run, [path])
+    if looked is Looked.UNCHECKED:
         return ENDS.named("UNCHECKED", messages.ca0_new(path))
+    if looked is Looked.UNSURE:
+        return ENDS.named("SHELL-AFTER", messages.ca0_new(path))
     return ENDS.named("NEXT", messages.ca0_new(path))
 
 

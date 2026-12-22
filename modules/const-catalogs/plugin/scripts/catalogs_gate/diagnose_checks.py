@@ -9,7 +9,7 @@ import json
 import os
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
@@ -32,7 +32,7 @@ from .diagnose_reads import (
     scan_calls,
 )
 from .diagnose_scenarios import SCENARIOS
-from .model import SLUG
+from .model import SLUG, Catalog
 
 FOLDERS = 8  # how many folders or files a check names
 NUMBERED = re.compile(rf"(?P<prefix>[a-z][a-z0-9]*)-(?P<digits>[0-9]+)-{SLUG}")  # a name of a catalog's form
@@ -82,6 +82,9 @@ def d3(project: Project) -> Counted:
     paths = documents(project)
     count = 0
     for catalog in found:
+        if all(pattern.startswith("!") for pattern in catalog.territory):
+            yield messages.d3_only_negated(catalog.prefix)
+            continue
         for pattern in catalog.territory:
             if pattern.startswith("!"):
                 continue
@@ -100,7 +103,7 @@ def d4(project: Project) -> Iterator[Seen]:
         wanted = [pattern for pattern in catalog.territory if not pattern.startswith("!")]
         reached = project.match(wanted, paths)
         if not reached:
-            continue  # D3 says it
+            continue  # D3 says it: a pattern that reaches nothing, or none that takes files in
         for pattern in catalog.territory:
             if not pattern.startswith("!"):
                 continue
@@ -123,7 +126,7 @@ def d5(project: Project) -> Counted:
         forms = Counter(
             (match["prefix"], len(match["digits"]))
             for stem in stems
-            if (match := NUMBERED.fullmatch(stem.lower())) is not None
+            if (match := NUMBERED.fullmatch(stem)) is not None
         )
         ours = sum(catalog.number_of(stem) is not None for stem in stems)
         if not forms:
@@ -165,7 +168,7 @@ def d7(project: Project) -> Counted:
     for (folder, prefix), named in sorted(by_folder.items()):
         if len(named) >= AT_LEAST:
             width = Counter(width for _, width in named).most_common(1)[0][0]
-            yield messages.d7_unlisted(folder, prefix, width, len(named), project.dials is not None)
+            yield messages.d7_unlisted(folder, prefix, width, len(named))
     return messages.d7_looked_at(len(paths))
 
 
@@ -219,25 +222,13 @@ def d11(project: Project) -> Iterator[Seen]:
     hooks_run(project)
     found = catalogs(project)
     held = judged_by(project.matcher, found, documents(project))
-    tracked = set(project.tracked)
-    items = sorted(
-        (
-            path
-            for path, catalog in held.items()
-            if path in tracked and catalog.number_of(stem_of(path)) is not None
-        ),
-        key=lambda each: (len(each), each),
-    )
-    if not items:
+    probe = _probe(project, found, held)
+    if probe is None:
         raise NothingToLookAt(messages.d11_no_item())
-    holder = items[0]
+    holder, path, stem = probe
     catalog = held[holder]
     number = catalog.number_of(stem_of(holder))
     assert number is not None
-    stem = f"{catalog.written(number)}-diagnose-probe"
-    path = os.path.join(os.path.dirname(holder), f"{stem}.md")
-    if (project.copy / path).exists():
-        raise CouldNotRun(messages.d11_taken_name(path))
     event = {
         "hook_event_name": "PreToolUse",
         "tool_name": "Write",
@@ -260,6 +251,26 @@ def d11(project: Project) -> Iterator[Seen]:
         yield messages.d11_hook_breaks(ran.lines[0] if ran.lines else "")
     elif not told:
         yield messages.d11_hook_is_silent(path, holder, ran.code, ran.lines[:1])
+
+
+def _probe(
+    project: Project, found: Sequence[Catalog], held: dict[str, Catalog]
+) -> tuple[str, str, str] | None:
+    """The first item that the copy holds, the copy being the last commit, beside which a new file under its
+    number is one its catalog judges: the item, the new file's path and its name without `.md`."""
+    for holder in sorted(held, key=lambda each: (len(each), each)):
+        catalog = held[holder]
+        number = catalog.number_of(stem_of(holder))
+        if number is None or not (project.copy / holder).is_file():
+            continue
+        stem = f"{catalog.written(number)}-diagnose-probe"
+        path = os.path.join(os.path.dirname(holder), f"{stem}.md")
+        if (
+            not (project.copy / path).exists()
+            and judged_by(project.matcher, found, [path]).get(path) == catalog
+        ):
+            return holder, path, stem
+    return None
 
 
 def d12(project: Project) -> Iterator[Seen]:

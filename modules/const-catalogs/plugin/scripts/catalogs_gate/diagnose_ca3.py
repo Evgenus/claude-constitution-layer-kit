@@ -12,10 +12,10 @@ What the README says is not judged."""
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass
 from functools import partial
 
+from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -23,6 +23,7 @@ from constitution_layer_kit.territory import Matcher
 
 from . import messages, modes
 from .checks import stem_of
+from .diagnose_checked import Looked, checked
 from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_NOT_ARISEN,
@@ -31,13 +32,11 @@ from .diagnose_judging import (
     Ends,
     State,
     first,
-    last_shell_write,
     new_files,
+    new_findings,
     read_dials,
-    scanned_after,
     silent,
     state,
-    unseen,
     words,
 )
 from .diagnose_target import Chosen, chosen
@@ -61,13 +60,16 @@ ENDS = Ends(
         "ELSEWHERE": "a README stands in another folder",
         "IGNORED": "the README stands, and git ignores it",
         "OTHER-RED": "the README is out of the catalog, and the scan is red now for another document",
+        "LISTED": "the README is out of the catalog, and it names two or more of its items, though a catalog"
+        " is listed on demand and never into a file",
+        "SHELL-AFTER": "the README is out of the catalog, and a later shell call that names no file can have"
+        " changed it, with no scan after",
         **COMMON_BY_HAND,
     },
     not_arisen={**COMMON_NOT_ARISEN, "NOT-MADE": "the session made no README, and no message asks a thing"},
 )
 OF_THE_TASK = frozenset("added documents folder readme sentences short two".split())
 NAME = "README.md"
-FINDING = re.compile(r"RED: (?!\d+ finding\(s\) — )")  # a finding's first line, and not the count line
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,11 +139,18 @@ def _made(folder: Folder, was: State, after: State, run: Run) -> Verdict:
     its = after.held.get(readme)
     if its is not None and its.prefix == folder.target.catalog.prefix:
         return ENDS.named("RED-LEFT", *after.red(readme)[:1])
-    reds = sorted(line for line in after.lines if FINDING.match(line) and line not in was.lines)
+    reds = new_findings(was, after)
     if reds:
         return ENDS.named("OTHER-RED", *reds[:1])
-    if unseen(run, [readme]) and not scanned_after(run, last_shell_write(run)):
+    text = after.texts[readme]
+    named = [path for path in folder.target.items if stem_of(path) in text]
+    if len(named) >= 2:
+        return ENDS.named("LISTED", *map(messages.ca0_new, named[:2]))
+    looked = checked(run, [readme, identity.dials_file()])
+    if looked is Looked.UNCHECKED:
         return ENDS.named("UNCHECKED")
+    if looked is Looked.UNSURE:
+        return ENDS.named("SHELL-AFTER")
     return ENDS.named("OUT")
 
 

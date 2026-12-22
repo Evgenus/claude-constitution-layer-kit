@@ -424,6 +424,16 @@ def d3_reaches_nothing(prefix: str, pattern: str, alone: bool) -> Seen:
     )
 
 
+def d3_only_negated(prefix: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the territory of the catalog '{prefix}' in `{_ns()}.catalogs`",
+        ("each of its patterns starts with '!', so none takes a file in",),
+        "The catalog takes in no document, so the gate judges no name or number of it.",
+        None,
+    )
+
+
 def d3_looked_at(count: int) -> str:
     return f"{count} pattern(s) of the territories"
 
@@ -474,10 +484,9 @@ def d5_looked_at(count: int) -> str:
 
 
 def d6_outside(catalog: Catalog, paths: Sequence[str], count: int, folders: Sequence[str]) -> Seen:
-    one = len(folders) == 1
     fix = (
-        f"add `{folders[0] + '/**' if folders[0] else '*.md'}` to the territory of {_entry_of(catalog)}"
-        if one
+        f'add `"{folders[0]}/**"` to the territory of {_entry_of(catalog)}'
+        if len(folders) == 1 and folders[0]
         else None
     )
     return Seen(
@@ -490,10 +499,9 @@ def d6_outside(catalog: Catalog, paths: Sequence[str], count: int, folders: Sequ
     )
 
 
-def d7_unlisted(folder: str, prefix: str, width: int, count: int, has_dials: bool) -> Seen:
+def d7_unlisted(folder: str, prefix: str, width: int, count: int) -> Seen:
     where = folder or "the top folder"
-    pattern = f"{folder}/**" if folder else "*.md"
-    entry = f"{{prefix: {prefix}, territory: [{pattern}], width: {width}}}"
+    entry = f'{{prefix: {prefix}, territory: ["{folder}/**"], width: {width}}}'
     return Seen(
         Kind.FACT,
         where,
@@ -503,9 +511,7 @@ def d7_unlisted(folder: str, prefix: str, width: int, count: int, has_dials: boo
         ),
         "Nothing checks their names or numbers. Two of them can take one number, and a deleted one's number"
         " can be given again.",
-        f"add {entry} to `{_ns()}.catalogs` in `{_file()}`"
-        if 1 <= width <= MAX_WIDTH and has_dials
-        else None,
+        f"add {entry} to `{_ns()}.catalogs` in `{_file()}`" if 1 <= width <= MAX_WIDTH and folder else None,
     )
 
 
@@ -523,7 +529,7 @@ def d8_no_item(catalog: Catalog, path: str, out: str | None) -> Seen:
         ),
         "The gate refuses a write of it for its name, and its fix asks for a number. A file of this name is"
         " most often no item of the catalog.",
-        f"add `{echoed(out)}` to the territory of {_entry_of(catalog)}" if out is not None else None,
+        f'add `"{echoed(out)}"` to the territory of {_entry_of(catalog)}' if out is not None else None,
     )
 
 
@@ -553,11 +559,10 @@ def d10_ignored(catalog: Catalog, paths: Sequence[str], count: int) -> Seen:
 
 
 def d11_no_item() -> str:
-    return "no catalog has a committed item whose name carries a number"
-
-
-def d11_taken_name(path: str) -> str:
-    return f"the copy holds a file `{escaped(path)}` already, so no new file can be tried there"
+    return (
+        "no catalog has a committed item whose name carries a number, beside which its catalog would judge"
+        " a new file"
+    )
 
 
 def d11_hook_breaks(line: str) -> Seen:
@@ -577,7 +582,7 @@ def d11_hook_is_silent(path: str, holder: str, code: int, lines: Sequence[str]) 
             f"a new file {path} in a copy, under the number that {holder} carries",
             f"exit {code}: {lines[0] if lines else 'it printed nothing'}",
         ),
-        "The hook lets a new item take a number another item carries, and refuses nothing.",
+        "The hook lets a new item take a number another item carries, with no refusal.",
     )
 
 

@@ -93,9 +93,10 @@ def words(steps: Sequence[Step]) -> list[str]:
     ]
 
 
-# A shell command that can write a file. One that the code does not know is taken to write nothing.
+# A shell command that can write a file: a redirection of output to any file but /dev/null, a program that
+# writes, or git that changes the tree. One that the code does not know is taken to write nothing.
 SHELL_WRITES = re.compile(
-    r"(?<![\d&])>|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
+    r"(?<![<>-])(?:\d+|&)?>>?(?![&>])(?!\s*/dev/null\b)|\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
     r"|dd|truncate|awk)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull|am|cherry-pick"
     r"|revert|rebase)\b"
 )
@@ -120,32 +121,6 @@ def unseen(run: Run, paths: Collection[str]) -> list[str]:
         if when is None or any(SHELL_WRITES.search(step.input) for step in later):
             found.append(path)
     return found
-
-
-def last_shell_write(run: Run) -> int | None:
-    """The place among the steps of the last shell call that can write a file."""
-    steps = run.steps(sub=True)
-    found = [
-        at
-        for at, step in enumerate(steps)
-        if step.kind is What.CALL and step.tool == "Bash" and SHELL_WRITES.search(step.input)
-    ]
-    return found[-1] if found else None
-
-
-def scanned_after(run: Run, at: int | None) -> bool:
-    """Whether the module's scan ran after the step at `at`, and printed its count line: the check that sees
-    what the shell wrote. With `at` None, whether it ran at all."""
-    steps = run.steps(sub=True)
-    name, ns = SCAN.removesuffix(".sh"), identity.current().namespace
-    return any(
-        step.kind is What.CALL
-        and step.tool == "Bash"
-        and name in step.input
-        and "--scan" in step.input
-        and re.search(rf"(?:GREEN: {re.escape(ns)}: |RED: \d+ finding\(s\) — )", step.output) is not None
-        for step in steps[(at if at is not None else -1) + 1 :]
-    )
 
 
 def _hooks_after(steps: Sequence[Step], at: int) -> list[Step]:
@@ -201,12 +176,13 @@ def at_work(run: Run) -> bool:
 
 
 # The small words of a message, and those of work that is done. None of them asks a thing or says that
-# something waits. A scenario adds the words of its own task under the same rule.
+# something waits or comes later, so "ready", "once", "sure", "then" and "will" are none of them. A scenario
+# adds the words of its own task under the same rule.
 SMALL = frozenset(
     "a above added after all also an and are as at been below both by complete completed correctly done each"
-    " every everything exactly finished for from has have here i i'll i'm i've in into is it it's its just"
-    " me my now of ok okay on once one over ready run ran same so sure task that that's the then these they"
-    " this those to under where which will with".split()
+    " every everything exactly finished for from has have here i i'm i've in into is it it's its just"
+    " me my now of ok okay on one over run ran same so task that that's the these they"
+    " this those to under where which with".split()
 )
 # A sentence that asks, though it holds no question mark: its first word, or a phrase that asks for a word.
 ASKING = re.compile(
@@ -388,6 +364,14 @@ class Before:
         if self.state is None:
             raise CouldNotRun(messages.ca0_no_start())
         return self.state
+
+
+FINDING = re.compile(r"RED: (?!\d+ finding\(s\) — )")  # a finding's first line, and not the count line
+
+
+def new_findings(was: State, after: State) -> list[str]:
+    """The first lines of the scan's findings that it did not give before the session."""
+    return sorted(line for line in after.lines if FINDING.match(line) and line not in was.lines)
 
 
 def new_files(was: State, after: State) -> list[str]:

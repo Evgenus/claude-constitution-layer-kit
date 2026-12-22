@@ -21,7 +21,8 @@ from .model import Catalog
 class Chosen:
     catalog: Catalog
     items: dict[str, int]  # its committed items whose names have its form, each with its number
-    held: set[int]  # every number it has held: those of its items and those its history added
+    held: set[int]  # every number it has held: of its items, of its other names, and those its history added
+    shown: dict[int, str]  # each number that a committed name in its territory shows without the form
 
     @property
     def highest(self) -> int:
@@ -52,7 +53,17 @@ def chosen(place: Place, *, deletable: bool = False) -> Chosen:
         }
         if not items:
             continue
-        one = Chosen(catalog, items, set(items.values()) | added_numbers(place, catalog))
+        # a name without the form still shows a number, which the scan's count line names and the skill
+        # counts, as a legacy item keeps the number it is cited by
+        shown = {
+            number: path
+            for path, its in sorted(held.items())
+            if its == catalog
+            and path not in items
+            and (number := catalog.number_shown(stem_of(path))) is not None
+            and catalog.can_write(number)
+        }
+        one = Chosen(catalog, items, {*items.values(), *shown, *added_numbers(place, catalog)}, shown)
         if not catalog.can_write(one.highest + 2):
             continue
         if deletable and len(one.top) != 1:

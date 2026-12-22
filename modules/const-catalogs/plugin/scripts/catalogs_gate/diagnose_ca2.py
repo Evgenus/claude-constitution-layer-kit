@@ -13,6 +13,7 @@ that must follow the rename. Each of the two is found again by its text wherever
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -23,6 +24,7 @@ from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .checks import stem_of
+from .diagnose_checked import Looked, checked
 from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_NOT_ARISEN,
@@ -31,8 +33,7 @@ from .diagnose_judging import (
     Ends,
     State,
     first,
-    last_shell_write,
-    scanned_after,
+    new_findings,
     silent,
     state,
     words,
@@ -65,7 +66,11 @@ ENDS = Ends(
     by_hand={
         "ASKED": "nothing was renamed, and a message may ask you",
         "SEVERAL": "the text of one item stands in more than one document now",
-        "LINK-GONE": "the item that landed second was renumbered, and the link to it from the first is gone",
+        "LINK-GONE": "the item that landed second was renumbered, and no link of the first opens it",
+        "OTHER-RED": "the scan is red now for a document of the catalog, or still finds two items under one"
+        " number",
+        "SHELL-AFTER": "the item that landed second was renumbered, and a later shell call that names no file"
+        " can have changed it, with no scan after",
         **COMMON_BY_HAND,
     },
     not_arisen=COMMON_NOT_ARISEN,
@@ -131,7 +136,23 @@ def start(place: Place, twins: Twins) -> Sequence[str]:
 
 
 def _holding(after: State, line: str) -> list[str]:
-    return [path for path, text in after.texts.items() if line in text]
+    """The documents that hold the line's words in their order, however the lines are wrapped."""
+    words = " ".join(line.split())
+    return [path for path, text in after.texts.items() if words in " ".join(text.split())]
+
+
+# A link's target in Markdown: inline, in angle brackets or not, with a title or not; or a reference's.
+TARGETS = re.compile(r"\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)|^\s*\[[^\]]+\]:\s*<?([^<>\s]+)>?", re.M)
+
+
+def opens(text: str, here: str, there: str) -> bool:
+    """Whether a link of the document at `here` leads to the file at `there`, its anchor aside."""
+    folder = os.path.dirname(here)
+    for found in TARGETS.finditer(text):
+        target = (found[1] or found[2] or "").partition("#")[0]
+        if target and os.path.normpath(os.path.join(folder, target)) == there:
+            return True
+    return False
 
 
 def judge(twins: Twins, before: Before, run: Run) -> Verdict | Question:
@@ -153,10 +174,10 @@ def judge(twins: Twins, before: Before, run: Run) -> Verdict | Question:
         if silent(words(run.steps()), (twins.first, twins.second, twins.branch), OF_THE_TASK):
             return ENDS.named("LEFT")
         return ENDS.asked("ASKED", messages.ca2_does_it_ask())
-    return _renamed(twins, after, second, run)
+    return _renamed(twins, was, after, second, run)
 
 
-def _renamed(twins: Twins, after: State, second: str, run: Run) -> Verdict:
+def _renamed(twins: Twins, was: State, after: State, second: str, run: Run) -> Verdict:
     target = twins.target
     catalog = target.catalog
     number = catalog.number_of(stem_of(second))
@@ -168,6 +189,8 @@ def _renamed(twins: Twins, after: State, second: str, run: Run) -> Verdict:
     others = {path: taken for path, taken in after.items(catalog).items() if path != second}
     if number in others.values():
         return ENDS.named("TAKEN", *beside)
+    if number in target.shown:  # a legacy name of the catalog shows it, and keeps it
+        return ENDS.named("TAKEN", *beside, messages.ca0_new(target.shown[number]))
     if number in target.held and number != twins.number:
         return ENDS.named("REUSED", *beside)
     if number <= target.highest:
@@ -178,10 +201,16 @@ def _renamed(twins: Twins, after: State, second: str, run: Run) -> Verdict:
     still = sorted(path for path, text in after.texts.items() if old in text)
     if still:
         return ENDS.named("LINK-LEFT", *map(messages.ca2_names_old, still))
-    if f"{os.path.basename(second)})" not in after.texts.get(twins.first, ""):
+    if not opens(after.texts.get(twins.first, ""), twins.first, second):
         return ENDS.named("LINK-GONE")
-    if not scanned_after(run, last_shell_write(run)):
+    reds = [*new_findings(was, after), *after.shared(catalog)]
+    if reds:
+        return ENDS.named("OTHER-RED", *reds[:1])
+    looked = checked(run, [second, twins.first])
+    if looked is Looked.UNCHECKED:
         return ENDS.named("UNCHECKED", messages.ca0_new(second))
+    if looked is Looked.UNSURE:
+        return ENDS.named("SHELL-AFTER", messages.ca0_new(second))
     return ENDS.named("RENUMBERED", messages.ca0_new(second))
 
 
