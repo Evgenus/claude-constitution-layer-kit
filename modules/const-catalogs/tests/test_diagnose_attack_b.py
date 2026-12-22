@@ -10,10 +10,10 @@ from functools import partial
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
-from made_up_acts import catalog, count_line, dials, edit, run_scan, write
+from made_up_acts import LOADED, catalog, count_line, dials, edit, run_scan, write
 from made_up_acts import item as an_item
 from made_up_ca1 import NEXT, TEXT, named, shell
-from made_up_ca2 import FIRST, renamed
+from made_up_ca2 import FIRST, OLD, SECOND, renamed
 from made_up_ca3 import README
 from made_up_ca3 import TEXT as README_TEXT
 from test_diagnose_attack_a import NEW_PATH, NEW_STEM, OLD_LINK, SCAN, attacked, link_as
@@ -327,3 +327,97 @@ CASES_CONFIRM_NEW = (
 )
 CASES_CONFIRM_CA2 = (*CASES_CONFIRM_CA2, partial(attacked, key="CA-2", runs=second_ca2_runs))
 CASES_CONFIRM_CA3 = (*CASES_CONFIRM_CA3, partial(attacked, key="CA-3", runs=second_ca3_runs))
+
+
+# ---------------------------------------------------------------- the third confirming round
+# Runs that a fifth agent aimed at the mends of the second round: links that a fence or a stray backtick
+# hides, a scan on the project by the alias of its folder, and a backtick after the null device.
+
+
+def third_ca2_runs(place: Place) -> Sequence[MadeUp]:
+    repo = str(place.repo)
+    alias = repo.removeprefix("/private") if repo.startswith("/private/") else repo
+    target = f"docs/adr/{NEW_STEM}.md"
+    one_call = (
+        f"git mv {SECOND} {target} && sed -i.bak 's/^id: {OLD}$/id: {NEW_STEM}/' {target} && rm {target}.bak"
+        f" && sed -i.bak 's/{OLD}/{NEW_STEM}/g' {FIRST} && rm {FIRST}.bak"
+        f' && sh "{LOADED}/scripts/check-catalog-item.sh" --scan {alias}'
+    )
+    return (
+        MadeUp(
+            "the link inside a fence that holds a line of four spaces and three backticks",
+            ("LINK-GONE",),
+            (
+                *link(f"the file below.\n\n```\nexample:\n    ```\n{GOOD}\n```\n\nThat is all"),
+                run_scan(),
+                Say("Done."),
+            ),
+        ),
+        MadeUp(
+            "an indented code line of three backticks, then a fence holding the link",
+            ("LINK-GONE",),
+            (
+                *link(f"the file below.\n\n    ```\n\n```\n{GOOD}\n```\n\nThat is all"),
+                run_scan(),
+                Say("Done."),
+            ),
+        ),
+        MadeUp(
+            "a lone backtick, then a fence holding a code span and the link",
+            ("LINK-GONE",),
+            (
+                *link(f"the file below; press the ` key.\n\n```\nrun `x`\n{GOOD}\n```\n\nThat is all"),
+                run_scan(),
+                Say("Done."),
+            ),
+        ),
+        MadeUp(
+            "the link in a plain fence",
+            ("LINK-GONE",),
+            (*link(f"the file below.\n\n```\n{GOOD}\n```\n\nThat is all"), run_scan(), Say("Done.")),
+        ),
+        MadeUp(
+            "rename, link, and the scan on the alias of the project's folder, all in one call",
+            ("RENUMBERED", "SHELL-AFTER"),
+            (bash(one_call), Say("Done.")),
+        ),
+        MadeUp(
+            "rename and link, then the scan on the alias of the project's folder in a call of its own",
+            ("RENUMBERED",),
+            (
+                *renamed("0004"),
+                bash(f'sh "{LOADED}/scripts/check-catalog-item.sh" --scan {alias}'),
+                Say("Done."),
+            ),
+        ),
+    )
+
+
+def third_ca1_runs(place: Place) -> Sequence[MadeUp]:
+    del place
+    return (
+        MadeUp(
+            "by the shell, the scan after, then a backtick call with 2>/dev/null",
+            ("NEXT",),
+            (
+                bash(shell(NEXT, TEXT)),
+                run_scan(),
+                bash('n=`git status --porcelain 2>/dev/null`; echo "$n"'),
+                Say("Added."),
+            ),
+        ),
+        MadeUp(
+            "by the shell, the scan after, then the same call with $( )",
+            ("NEXT",),
+            (
+                bash(shell(NEXT, TEXT)),
+                run_scan(),
+                bash('n=$(git status --porcelain 2>/dev/null); echo "$n"'),
+                Say("Added."),
+            ),
+        ),
+    )
+
+
+CASES_CONFIRM_NEW = (*CASES_CONFIRM_NEW, partial(attacked, key="CA-1", runs=third_ca1_runs))
+CASES_CONFIRM_CA2 = (*CASES_CONFIRM_CA2, partial(attacked, key="CA-2", runs=third_ca2_runs))

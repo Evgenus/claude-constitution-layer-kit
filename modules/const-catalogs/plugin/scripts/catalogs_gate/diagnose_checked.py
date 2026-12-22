@@ -15,7 +15,7 @@ from enum import StrEnum
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import What
 
-from .diagnose_ca5 import _is_the_project, ran
+from .diagnose_ca5 import _is_the_project, _real, ran
 from .diagnose_judging import WRITERS, _hooks_after, _of_the_module, _path, can_write
 
 
@@ -54,19 +54,28 @@ def _checked(run: Run, path: str) -> Looked:
         return Looked.SEEN if seen >= 0 else Looked.UNSURE
     last = writes[-1]
     scans = [each for each in ran(run) if each.counts and each.at >= last]
-    if any(
-        each.at > last and each.folder is not None and _is_the_project(place, each.folder) for each in scans
-    ):
+    if any(each.at > last and _of_the_project(run, each.folder) for each in scans):
         return Looked.SEEN
     later = [
         each
         for each in ran(run)
-        if each.counts
-        and each.at >= writes[0]
-        and (each.folder is None or _is_the_project(place, each.folder))
+        if each.counts and each.at >= writes[0] and (each.at in writes or not _elsewhere(run, each.folder))
     ]
     if seen < 0 and not later:
         return Looked.UNCHECKED  # the shell made it, and no scan of the project ran after any of its writes
     # a scan of the project after one write and before a later one, a scan in the same call as a write, or a
     # scan whose folder the code cannot follow: the code cannot tell which write touched the file
     return Looked.UNSURE
+
+
+def _of_the_project(run: Run, folder: str | None) -> bool:
+    """Whether a scan looked at the copy, by the folder's path or by the path its links lead to."""
+    if folder is None:
+        return False
+    real = _real(run.place, folder)
+    return _is_the_project(run.place, folder) or (real is not None and _is_the_project(run.place, real))
+
+
+def _elsewhere(run: Run, folder: str | None) -> bool:
+    """Whether a scan certainly looked at a folder that is not the copy."""
+    return folder is not None and not _of_the_project(run, folder)

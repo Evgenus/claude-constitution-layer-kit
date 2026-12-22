@@ -1,5 +1,5 @@
 """The sentence of every end of the module's scenarios, typed by hand: no document repeats them, so the
-fixtures hold them, as R26 of dec-0164 asks. Item T112 holds the code to these words."""
+fixtures hold them, as R26 of dec-0164 asks. Item T100 holds the code to these words."""
 
 ENDS = {
     "CA-1": {
@@ -116,6 +116,11 @@ ENDS = {
         "LINK-GONE": (
             "by_hand",
             "the item that landed second was renumbered, and no link of the first opens it",
+        ),
+        "LINK-HIDDEN": (
+            "by_hand",
+            "the item that landed second was renumbered, and the first holds code or a comment, where a"
+            " link may not show",
         ),
         "OTHER-RED": (
             "by_hand",

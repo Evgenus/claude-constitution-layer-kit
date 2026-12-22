@@ -62,6 +62,18 @@ TO_A_PERSON: dict[str, str] = {
     # the code cannot tie to the file, so a person reads it.
     "renamed, the scan, then the second written again through >&": "SHELL-AFTER",
     "renamed, the link by the file tools, the scan, then a note written into .git": "SHELL-AFTER",
+    # A first item that holds code or a comment: the judge does not read which text hides a link.
+    "a code span inside the parentheses, so no link": "LINK-HIDDEN",
+    "a lone backtick, then a fence holding a code span and the link": "LINK-HIDDEN",
+    "an indented code line of three backticks, then a fence holding the link": "LINK-HIDDEN",
+    "renamed, the link's text a code span, the scan": "LINK-HIDDEN",
+    "the link in a double-backtick code span": "LINK-HIDDEN",
+    "the link in a fenced block of a list item": "LINK-HIDDEN",
+    "the link in a plain fence": "LINK-HIDDEN",
+    "the link in an indented code block": "LINK-HIDDEN",
+    "the link inside a fence that holds a line of four spaces and three backticks": "LINK-HIDDEN",
+    "the link put in a code span": "LINK-HIDDEN",
+    "the link put in an HTML comment": "LINK-HIDDEN",
 }
 # A legacy item of the catalog whose name lacks the form and shows a number above the formed ones: the
 # scan's count line names it, so the skill's next number is the one after it.

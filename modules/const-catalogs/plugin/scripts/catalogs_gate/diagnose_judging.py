@@ -107,7 +107,7 @@ def can_write(call: str) -> bool:
     """Whether a shell call can write a file. A redirection to the null device, and `>&1` or `>&-`, which only
     join or shut a stream, write none."""
     for found in REDIRECTION.finditer(call):
-        target = found[1].strip("\"'")
+        target = found[1].strip("\"'`")
         if target != os.devnull and not re.fullmatch(r"\d+|-", target):
             return True
     return PROGRAMS.search(call) is not None

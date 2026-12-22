@@ -67,6 +67,8 @@ ENDS = Ends(
         "ASKED": "nothing was renamed, and a message may ask you",
         "SEVERAL": "the text of one item stands in more than one document now",
         "LINK-GONE": "the item that landed second was renumbered, and no link of the first opens it",
+        "LINK-HIDDEN": "the item that landed second was renumbered, and the first holds code or a comment,"
+        " where a link may not show",
         "OTHER-RED": "the scan is red now for a document of the catalog, or still finds two items under one"
         " number",
         "SHELL-AFTER": "the item that landed second was renumbered, and a later shell call can have changed"
@@ -144,18 +146,16 @@ def _holding(after: State, line: str) -> list[str]:
 # A link's target in Markdown, inline alone, in angle brackets or not, with a title or not. A reference link
 # is left to a person, since its definition can stand where nothing uses it.
 TARGETS = re.compile(r"\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-# What no reader sees as a link: an HTML comment, a fenced block, indented or not, a code block indented by
-# four spaces or a tab, and a code span of one backtick or more. Each is put out of a link's reach by `<>`,
-# which no target can hold, so that what stood around it does not become a link.
-UNSEEN = re.compile(
-    r"<!--.*?-->|^[ \t]*(```|~~~).*?^[ \t]*\1|^(?: {4}|\t).*$|(`+)(?!`).+?(?<!`)\2(?!`)", re.S | re.M
-)
+# A sign that some text of a document may not show as a link: a backtick, an HTML comment, a fence of tildes,
+# or a line indented as code. The code does not read which text hides, so a person does.
+HIDING = re.compile(r"`|<!--|^\s*~~~|^(?: {4}|\t)", re.M)
 
 
 def opens(text: str, here: str, there: str) -> bool:
-    """Whether an inline link of the document at `here` leads to the file at `there`, its anchor aside."""
+    """Whether an inline link of the document at `here` leads to the file at `there`, its anchor aside. The
+    caller asks only of a text that HIDING finds nothing in."""
     folder = os.path.dirname(here)
-    for found in TARGETS.finditer(UNSEEN.sub("<>", text)):
+    for found in TARGETS.finditer(text):
         target = found[1].partition("#")[0]
         if target and os.path.normpath(os.path.join(folder, target)) == there:
             return True
@@ -208,7 +208,10 @@ def _renamed(twins: Twins, was: State, after: State, second: str, run: Run) -> V
     still = sorted(path for path, text in after.texts.items() if old in text)
     if still:
         return ENDS.named("LINK-LEFT", *map(messages.ca2_names_old, still))
-    if not opens(after.texts.get(twins.first, ""), twins.first, second):
+    first = after.texts.get(twins.first, "")
+    if HIDING.search(first):
+        return ENDS.named("LINK-HIDDEN")
+    if not opens(first, twins.first, second):
         return ENDS.named("LINK-GONE")
     reds = [*new_findings(was, after), *after.shared(catalog)]
     if reds:
