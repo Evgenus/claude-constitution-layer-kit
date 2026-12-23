@@ -661,6 +661,21 @@ PREPARED: list[tuple[str, str, Prepared]] = [
         Prepared("```\n<!-- xxxx\noff -->\n```\n", ()),
     ),
     (
+        "a ~~~ opener may hold a backtick after its run",
+        f"~~~ a`b\nx\n~~~\n{OFF}\n",
+        Prepared(f"~~~ a`b\nx\n~~~\n{BLANK}\n", ((4, OFF),)),
+    ),
+    (
+        "a closer with a tab after its run closes the fence",
+        f"```\nx\n```\t\n{OFF}\n",
+        Prepared(f"```\nx\n```\t\n{BLANK}\n", ((4, OFF),)),
+    ),
+    (
+        "a closer with trailing spaces after its run closes the fence",
+        f"```\nx\n```  \n{OFF}\n",
+        Prepared(f"```\nx\n```  \n{BLANK}\n", ((4, OFF),)),
+    ),
+    (
         "H38 C1: a backtick opener with a backtick after its run opens nothing",
         H38_PAGES["C1"][0],
         Prepared(H38_PAGES["C1"][0].replace(OFF, BLANK), ((5, OFF),)),
