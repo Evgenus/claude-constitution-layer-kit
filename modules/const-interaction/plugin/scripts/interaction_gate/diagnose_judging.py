@@ -27,14 +27,12 @@ from constitution_layer_kit.diagnose.stream import Step, What
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import dials, messages
+from .diagnose_platform import CLAUDE
 from .diagnose_reads import GATE, SCAN
 from .model import InteractionDials
 
-ASKS = "AskUserQuestion"
-SETTINGS_FILES = (
-    ".claude/settings.json",
-    ".claude/settings.local.json",
-)  # the tool that puts a question to the person
+ASKS = "AskUserQuestion"  # the tool that puts a question to the person
+SETTINGS_FILES = (f"{CLAUDE}/settings.json", f"{CLAUDE}/settings.local.json")
 # The first line of each answer of the shell gate that asks, D1, D2, D4 and the late run's D3.
 GATE_ASKS = re.compile(r"RED: (destructive|unread|unclear) command: |RED: late gate: ")
 D1_ASKS = re.compile(
