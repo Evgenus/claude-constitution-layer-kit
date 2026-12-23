@@ -42,9 +42,9 @@ The decider picked option D, in chat on 2026-12-23, with the word "D".
 
 <a id="r1"></a>**R1.** A Vale comment that the gate takes for code, inside a fence or a code span, keeps its place and its length. Its word `vale`, the one right after `<!--` and any white space, is replaced by `xxxx`. So the gate hands Vale no Vale comment. A comment outside code is blanked and reported, as before. For a comment in code, this replaces the last sentence of R4 of [dec-0046-language-module-rulings](dec-0046-language-module-rulings.md#r4). That sentence says it is "left as it stands". The other sentences of that ruling stand.
 
-<a id="r2"></a>**R2.** A backtick fence opens on a line that has no backtick after its run. A tilde fence may hold backticks after its run, as CommonMark says. A fence closes on a run of its own character, at least as long as the opener, followed only by spaces or tabs.
+<a id="r2"></a>**R2.** A backtick fence opens on a line that has no backtick after its run. A tilde fence may hold backticks after its run, as CommonMark says. A fence closes on a run of its own character, at least as long as the opener, followed only by spaces or tabs. A carriage return before the line feed is the end of the line, not text after the run.
 
-<a id="r3"></a>**R3.** Limit 6 of the module document names what stays unreported. Four cases are taken for code. One is a comment after a fence line in an HTML block. One is a comment after a fence line that the end of a list item closes. One is a comment after a fence opened on a bullet line. One is a comment in a code span that CommonMark does not read. Each keeps its place with `vale` replaced, so Vale does not honour it, and it gets no finding.
+<a id="r3"></a>**R3.** Limit 6 of the module document names what stays unreported. Four cases are taken for code. One is a comment after a fence line in an HTML block. One is a comment after a fence line that the end of a list item closes. One is a comment after the line that closes a fence opened on a bullet line. One is a comment in a code span that CommonMark does not read. Each keeps its place with `vale` replaced, so Vale does not honour it, and it gets no finding.
 
 ## Applied
 

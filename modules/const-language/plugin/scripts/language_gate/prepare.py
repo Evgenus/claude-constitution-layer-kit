@@ -5,11 +5,11 @@ in the dials file, never marked in the document — and reported. One the gate t
 a fence or a code span, is a mention: it keeps its place and length, with its word `vale` replaced
 by `xxxx`, so the gate hands Vale no Vale comment, even where the gate reads a fence or a span that
 CommonMark does not. A backtick fence opens on a line with no backtick after its run, and closes on
-a run of its character, as long or longer, followed only by spaces or tabs. A code span that holds a run
-of three backticks or more is rewritten so that it holds none (`_unfenced`), since Vale reads such a
-run as a fence's opening and loses its place in the source after it. Line numbers and columns are
-kept: a blanked line is an empty line, a blanked comment is spaces, a rewritten span keeps its
-length."""
+a run of its character, as long or longer, followed only by spaces or tabs and the line end. A code
+span that holds a run of three backticks or more is rewritten so that it holds none (`_unfenced`),
+since Vale reads such a run as a fence's opening and loses its place in the source after it.
+Line numbers and columns are kept: a blanked line is an empty line, a blanked comment is spaces,
+a rewritten span keeps its length."""
 
 from __future__ import annotations
 
@@ -22,7 +22,8 @@ from .model import Prepared
 VALE_COMMENT = re.compile(r"<!--\s*vale\b.*?-->", re.DOTALL)
 VALE_WORD = re.compile(r"(<!--\s*)vale")
 FENCE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")  # a backtick opener holds no backtick after its run
-FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")  # a closer holds only spaces or tabs after its run
+# a closer: only spaces or tabs, then the line end
+FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*\r?$")
 CODE_SPAN = re.compile(r"(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)")
 FENCE_RUN = "```"  # the run Vale's own pass takes for a fence's opening, wherever it stands in a line
 

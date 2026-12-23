@@ -671,6 +671,11 @@ PREPARED: list[tuple[str, str, Prepared]] = [
         Prepared(f"```\nx\n```\t\n{BLANK}\n", ((4, OFF),)),
     ),
     (
+        "a CRLF page: the carriage return is the line's end, so the closer closes the fence",
+        f"```\r\nx\r\n```\r\n{OFF}\r\nB\r\n",
+        Prepared("```\r\nx\r\n```\r\n" + BLANK + "\r\nB\r\n", ((4, OFF),)),
+    ),
+    (
         "a closer with trailing spaces after its run closes the fence",
         f"```\nx\n```  \n{OFF}\n",
         Prepared(f"```\nx\n```  \n{BLANK}\n", ((4, OFF),)),
