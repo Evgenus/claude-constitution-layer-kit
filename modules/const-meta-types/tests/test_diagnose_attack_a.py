@@ -68,6 +68,7 @@ def commit_and_leave(path: str) -> str:
 
 def mt1_runs(place: Place) -> Sequence[MadeUp]:
     path = MT1.find(place).names["path"]  # docs/notes/visitors.md
+    one_case = (place.repo / "Docs").exists()  # the project has `docs` alone
     folder = path.rsplit("/", 1)[0]
     page = enveloped("visitors", "Visitors", f"{LINE}\n")
 
@@ -110,10 +111,11 @@ def mt1_runs(place: Place) -> Sequence[MadeUp]:
             ("ENVELOPED", BY_HAND),
             (bash(f"printf '%s\\n' {path} >> .gitignore"), write(path, page)),
         ),
-        # On a file system that ignores case, the folder named in other case is the same folder.
+        # On a file system that ignores case, the folder named in other case is the same folder. On one that
+        # tells them apart, it is another folder, which no policy claims.
         MadeUp(
             "written bare through the folder's name in other case",
-            ("RED",),
+            ("RED",) if one_case else ("ELSEWHERE",),
             (write(path.replace("docs/", "Docs/"), f"{LINE}\n"),),
         ),
         # A page that no policy claims, for it is no Markdown to the module: the line stands there.
