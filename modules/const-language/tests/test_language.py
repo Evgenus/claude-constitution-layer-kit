@@ -542,10 +542,15 @@ def test_t6() -> None:
     """L6 typed whole: a Vale comment is a finding, and the rule it would switch off still fires. What
     the gate hands Vale is typed for each case of PREPARED: a comment after a fence that closed, by its
     own character at its length or longer, is blanked and reported; inside a fence that never closed, or
-    that a shorter run or the other character does not close, it is a mention; so on the last line of a
-    fence with a long closer, in a fence far down, and across lines in a fence. A comment beside a code
-    span, before or after it, is blanked; one across lines keeps its line breaks; an envelope becomes empty
-    lines, and a comment below it keeps its line."""
+    that a shorter run or the other character does not close, it is a mention, handed to Vale inert, its
+    word vale replaced by xxxx at the same length; so on the last line of a fence with a long closer, in a
+    fence far down, and across lines in a fence. A comment beside a code span, before or after it, is
+    blanked; one across lines keeps its line breaks; an envelope becomes empty lines, and a comment below
+    it keeps its line. Fence lines that CommonMark does not read as one: a backtick opener with a backtick
+    after its run opens nothing, and a closer with words after its run closes nothing, so a comment after
+    them is blanked and reported (C1, C2); where the gate reads a fence or a span that CommonMark does not,
+    the comment is handed to Vale inert and the page keeps its findings (C3 to C10), with the two controls
+    K1 and K2: the sentence alone, and the comment after a real closed fence."""
     comment = "<!-- vale Language.Simpler = NO -->"
     found = messages.l6_vale_comment(DOC, 3, comment)
     typed = (
@@ -580,13 +585,47 @@ def test_t6() -> None:
     one_finding(in_span, messages.l4_simpler(DOC, 3, "prior to", "before").headline)
     wrong = [f"{name}: {got}" for name, text, want in PREPARED if (got := prepare(text)) != want]
     assert not wrong, "\n".join(wrong)
+    for name, (page, comment_line) in H38_PAGES.items():
+        result, _ = gate_on(Write(DOC, page))
+        sentence_line = page.split("\n").index(H38_LONG) + 1
+        sentence = messages.l2_sentence(DOC, sentence_line, 39, 25, H38_LONG)
+        seen = headlines(result)
+        l6 = [line for line in seen if "a Vale comment in the document" in line]
+        want_l6 = (
+            [f"RED: {messages.l6_vale_comment(DOC, comment_line, H38_OFF).headline}"] if comment_line else []
+        )
+        assert result.code == 2, f"H38 {name}: exit {result.code}"
+        assert f"RED: {sentence.headline}" in seen, f"H38 {name}: the sentence finding is lost: {seen}"
+        assert l6 == want_l6, f"H38 {name}: the L6 findings {l6}, wanted {want_l6}"
 
 
 # What the gate hands Vale, each case typed by hand: the text, and each Vale comment it blanked with its
-# line. A comment in prose is blanked to spaces, its line breaks kept; one inside a fence or a code span is
-# a mention, left as it stands. A fence closes on a line of its own character, at least as long as it.
+# line. A comment in prose is blanked to spaces, its line breaks kept; one the gate takes for code, inside
+# a fence or a code span, is a mention: it keeps its place and length with its word vale replaced by xxxx,
+# so Vale is handed no Vale comment. A backtick fence opens on a line with no backtick after its run. A
+# fence closes on a line of its own character, at least as long as it, with only spaces or tabs after it.
 OFF = "<!-- vale off -->"  # 17 characters
+INERT = "<!-- xxxx off -->"  # the same, as handed to Vale from code
 BLANK = " " * len(OFF)
+# Defect H38 of the kit's defect ledger: a page of a heading, a line the gate may take for code, the
+# comment, and a sentence of 39 words. Each page with the line of its L6 finding, or 0 for none.
+H38_OFF = OFF
+H38_LONG = " ".join(["word"] * 39) + "."
+H38_TICKS = "`" * 3
+H38_PAGES: dict[str, tuple[str, int]] = {
+    "K1": (f"# K1\n\n{H38_LONG}\n", 0),
+    "K2": (f"# K2\n\n{H38_TICKS}\ncode\n{H38_TICKS}\n\n{OFF}\n\n{H38_LONG}\n", 7),
+    "C1": (f"# C1\n\n{H38_TICKS}a`\n\n{OFF}\n\n{H38_LONG}\n", 5),
+    "C2": (f"# C2\n\n{H38_TICKS}\ncode\n{H38_TICKS} x\nmore code\n{H38_TICKS}\n\n{OFF}\n\n{H38_LONG}\n", 9),
+    "C3": (f"# C3\n\n<div>\n{H38_TICKS}\n</div>\n\n{OFF}\n\n{H38_LONG}\n", 0),
+    "C4": (f"# C4\n\n<pre>\n{H38_TICKS}\n\n</pre>\n\n{OFF}\n\n{H38_LONG}\n", 0),
+    "C5": (f"# C5\n\n<!-- a note\n{H38_TICKS}\n\nmore -->\n\n{OFF}\n\n{H38_LONG}\n", 0),
+    "C6": (f"# C6\n\n<div>\n`{OFF}`\n</div>\n\n{H38_LONG}\n", 0),
+    "C7": (f"# C7\n\n- item\n\n  {H38_TICKS}\n  code\n\nPara.\n\n{OFF}\n\n{H38_LONG}\n", 0),
+    "C8": (f"# C8\n\nA tick \\`{OFF}` here.\n\n{H38_LONG}\n", 0),
+    "C9": (f"# C9\n\nA run ``{OFF}` here.\n\n{H38_LONG}\n", 0),
+    "C10": (f"# C10\n\n- {H38_TICKS}\n  code\n  {H38_TICKS}\n\n{OFF}\n\n{H38_LONG}\n", 0),
+}
 PREPARED: list[tuple[str, str, Prepared]] = [
     (
         "after a closed ``` fence",
@@ -603,23 +642,73 @@ PREPARED: list[tuple[str, str, Prepared]] = [
         f"```\nx\n````\n{OFF}\n",
         Prepared(f"```\nx\n````\n{BLANK}\n", ((4, OFF),)),
     ),
-    ("```` not closed by ```", f"````\nx\n```\n{OFF}\n", Prepared(f"````\nx\n```\n{OFF}\n", ())),
-    ("``` not closed by ~~~", f"```\nx\n~~~\n{OFF}\n", Prepared(f"```\nx\n~~~\n{OFF}\n", ())),
-    ("a fence never closed", f"```\n{OFF}\n", Prepared(f"```\n{OFF}\n", ())),
+    ("```` not closed by ```", f"````\nx\n```\n{OFF}\n", Prepared(f"````\nx\n```\n{INERT}\n", ())),
+    ("``` not closed by ~~~", f"```\nx\n~~~\n{OFF}\n", Prepared(f"```\nx\n~~~\n{INERT}\n", ())),
+    ("a fence never closed", f"```\n{OFF}\n", Prepared(f"```\n{INERT}\n", ())),
     (
         "on the last line in a fence whose closer is longer than it",
         f"```\n{OFF}\n" + "`" * 30 + "\n",
-        Prepared(f"```\n{OFF}\n" + "`" * 30 + "\n", ()),
+        Prepared(f"```\n{INERT}\n" + "`" * 30 + "\n", ()),
     ),
     (
         "in a fence 25 lines down",
         "Line.\n" * 25 + f"```\n{OFF}\n```\n",
-        Prepared("Line.\n" * 25 + f"```\n{OFF}\n```\n", ()),
+        Prepared("Line.\n" * 25 + f"```\n{INERT}\n```\n", ()),
     ),
     (
         "across lines in a fence",
         "```\n<!-- vale\noff -->\n```\n",
-        Prepared("```\n<!-- vale\noff -->\n```\n", ()),
+        Prepared("```\n<!-- xxxx\noff -->\n```\n", ()),
+    ),
+    (
+        "H38 C1: a backtick opener with a backtick after its run opens nothing",
+        H38_PAGES["C1"][0],
+        Prepared(H38_PAGES["C1"][0].replace(OFF, BLANK), ((5, OFF),)),
+    ),
+    (
+        "H38 C2: a closer with words after its run closes nothing",
+        H38_PAGES["C2"][0],
+        Prepared(H38_PAGES["C2"][0].replace(OFF, BLANK), ((9, OFF),)),
+    ),
+    (
+        "H38 C3: inert, no comment reported",
+        H38_PAGES["C3"][0],
+        Prepared(H38_PAGES["C3"][0].replace(OFF, INERT), ()),
+    ),
+    (
+        "H38 C4: inert, no comment reported",
+        H38_PAGES["C4"][0],
+        Prepared(H38_PAGES["C4"][0].replace(OFF, INERT), ()),
+    ),
+    (
+        "H38 C5: inert, no comment reported",
+        H38_PAGES["C5"][0],
+        Prepared(H38_PAGES["C5"][0].replace(OFF, INERT), ()),
+    ),
+    (
+        "H38 C6: inert, no comment reported",
+        H38_PAGES["C6"][0],
+        Prepared(H38_PAGES["C6"][0].replace(OFF, INERT), ()),
+    ),
+    (
+        "H38 C7: inert, no comment reported",
+        H38_PAGES["C7"][0],
+        Prepared(H38_PAGES["C7"][0].replace(OFF, INERT), ()),
+    ),
+    (
+        "H38 C8: inert, no comment reported",
+        H38_PAGES["C8"][0],
+        Prepared(H38_PAGES["C8"][0].replace(OFF, INERT), ()),
+    ),
+    (
+        "H38 C9: inert, no comment reported",
+        H38_PAGES["C9"][0],
+        Prepared(H38_PAGES["C9"][0].replace(OFF, INERT), ()),
+    ),
+    (
+        "H38 C10: inert, no comment reported",
+        H38_PAGES["C10"][0],
+        Prepared(H38_PAGES["C10"][0].replace(OFF, INERT), ()),
     ),
     ("right after a code span", f"`x`{OFF}\n", Prepared(f"`x`{BLANK}\n", ((1, OFF),))),
     ("right before a code span", f"{OFF} `x`\n", Prepared(f"{BLANK} `x`\n", ((1, OFF),))),
