@@ -48,7 +48,7 @@ The decider picked option D, in chat on 2026-12-23, with the word "D".
 
 ## Applied
 
-The commits of this record's branch apply every ruling. The commit that creates this record applied R1 and R2 as first written, and R3. Before the yes, the carry audit found that a closer with a carriage return did not close. R2 was corrected in place to say that a carriage return before the line feed ends the line. A later commit of the branch applied it, and R3 was reworded in place in the same way. The branch changes `prepare.py` of the module and its tests, the module document, and the manifest version, which goes from `0.1.9` to `0.1.10`. So the record is born `inactive`. The receipt of the module's eval cases for `0.1.10` comes from a later run.
+The commit that creates this record applies every ruling as first written. It changes `prepare.py` of the module and its tests, the module document, and the manifest version, which goes from `0.1.9` to `0.1.10`. So the record is born `inactive`. Before the yes, R2 and R3 were corrected in place. Each commit that corrected one changed the module's code or document with it. The receipt of the module's eval cases for `0.1.10` comes from a later run.
 
 ## Carry list
 
