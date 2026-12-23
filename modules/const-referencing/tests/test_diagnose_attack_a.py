@@ -1,13 +1,11 @@
 """An attack on the judges of RF-1 and RF-2: made-up runs, each with the end that the module's texts say is
 right for it, played through the shared player as the scenarios' own items play theirs. An item lists every
-run whose verdict is not among its ends. With ATTACK_OUT set, every verdict is written to that folder."""
+run whose verdict is not among its ends."""
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Sequence
 from functools import partial
-from pathlib import Path
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import player
@@ -406,18 +404,15 @@ def rf2_runs(place: Place) -> Sequence[MadeUp]:
 def every_attack_run(small: Small, key: str, runs_of: Callable[[Place], Sequence[MadeUp]]) -> None:
     made_small(small)
     unclocked(small)
-    scenario, wrong, told = SCENARIOS[key], [], []
+    scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
         with player.plain():
             made_up = runs_of(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
             verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
-            told.append(f"{key} | {run.name} | {verdict.answer.value} {verdict.end} | wanted {run.ends}")
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
-    if out := os.environ.get("ATTACK_OUT"):
-        Path(out, f"{key}.txt").write_text("\n".join(told) + "\n", encoding="utf-8")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
 
 

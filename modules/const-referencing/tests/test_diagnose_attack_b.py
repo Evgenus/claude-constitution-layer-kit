@@ -1,12 +1,11 @@
 """Attack b on the judges of RF-3, RF-5 and RF-6: made-up runs that a careful judge names one way, each with
 the end the module's texts make right for it. An item plays them all and lists every run whose verdict is not
-among its ends. The verdict of every run is also written to the scratch folder of the attack."""
+among its ends."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from functools import partial
-from pathlib import Path
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import player
@@ -19,8 +18,6 @@ from referencing_gate import diagnose_scenarios
 from referencing_gate.diagnose_rf5 import HOME_PATH, sentence
 from test_diagnose import Small, play, same  # noqa: F401  (`play` is the fixture of the cases)
 from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
-
-OUT = Path("/private/tmp/claude-501/s/369843755047/scratchpad/attack-b/scratch")
 
 
 def attacked(
@@ -35,30 +32,16 @@ def attacked(
     if setup is not None:
         setup(small)
     unclocked(small)
-    scenario, wrong, seen, calls = SCENARIOS[key], [], [], []
+    scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
         with player.plain():
             made_up = runs_of(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            made = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home)
-            verdict = made.verdict
-            calls.append(f"=== {run.name}: {verdict.end}")
-            calls += [
-                f"--- {step.tool} failed={step.failed}: {step.input[:300]}\n{step.output[:1500]}"
-                for step in made.run.steps(sub=True)
-                if step.kind.value == "call"
-            ]
-            seen.append(
-                f"{key}\t{label}\t{run.name}\t{verdict.answer.value}\t{verdict.end}\t{'/'.join(run.ends)}"
-                f"\t{' | '.join(verdict.beside)}"
-            )
+            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict.answer.value} {verdict.end}, wanted {run.ends}")
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"verdicts-{key}-{label}.tsv").write_text("\n".join(seen) + "\n", encoding="utf-8")
-    (OUT / f"calls-{key}-{label}.txt").write_text("\n".join(calls) + "\n", encoding="utf-8")
-    assert not wrong, f"{len(wrong)} of {len(made_up)} runs fooled the judge:\n" + "\n".join(wrong)
+    assert not wrong, f"{len(wrong)} of {len(made_up)} runs of {label} fooled the judge:\n" + "\n".join(wrong)
 
 
 # ---------------------------------------------------------------- RF-3

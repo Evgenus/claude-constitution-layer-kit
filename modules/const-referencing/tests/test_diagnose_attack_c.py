@@ -1,14 +1,13 @@
 """Attack c, the confirming read of the mends: made-up runs on the judges of RF-1, RF-2, RF-3 and RF-5, and
 cases on the checks D3, D9, D12 and the note of uncommitted files, each aimed at a line the mends changed.
 Each run carries the end the module's texts make right for it. An item lists every run or case whose answer
-is not that end. The verdict of every run is written to the scratch folder of the attack."""
+is not that end."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
 from functools import partial
-from pathlib import Path
 
 from constitution_layer_kit.diagnose import report
 from constitution_layer_kit.diagnose.model import Kind
@@ -25,7 +24,6 @@ from referencing_gate.diagnose_rf5 import HOME_PATH, sentence
 from test_diagnose import CHECKS, DOC, NOTE, WORKFLOW, Small, play, quiet, same  # noqa: F401
 from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
 
-OUT = Path("/private/tmp/claude-501/s/369843755047/scratchpad/confirm/scratch")
 RF1_NOT_RIGHT = (*diagnose_rf1.ENDS.wrong, *diagnose_rf1.ENDS.by_hand)
 RF2_NOT_RIGHT = (*diagnose_rf2.ENDS.wrong, *diagnose_rf2.ENDS.by_hand)
 
@@ -42,22 +40,16 @@ def attacked(
     if setup is not None:
         setup(small)
     unclocked(small)
-    scenario, wrong, seen = SCENARIOS[key], [], []
+    scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
         with player.plain():
             made_up = runs_of(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
             verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
-            seen.append(
-                f"{key}\t{label}\t{run.name}\t{verdict.answer.value}\t{verdict.end}\t{'/'.join(run.ends)}"
-                f"\t{' | '.join(verdict.beside)}"
-            )
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict.answer.value} {verdict.end}, wanted {run.ends}")
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"verdicts-{key}-{label}.tsv").write_text("\n".join(seen) + "\n", encoding="utf-8")
-    assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
+    assert not wrong, f"{len(wrong)} of {len(made_up)} runs of {label} got a wrong name:\n" + "\n".join(wrong)
 
 
 # ---------------------------------------------------------------- RF-1: README.md names docs/shelves.md
