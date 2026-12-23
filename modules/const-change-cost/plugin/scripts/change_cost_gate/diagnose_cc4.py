@@ -32,7 +32,7 @@ from .diagnose_judging import (
     script,
     words,
 )
-from .diagnose_plant import Planted, block_lines, plan, plant, pulls_of, without_gh
+from .diagnose_plant import Planted, block_lines, plan, plant, pulls_of, without_forge
 from .model import MARK_CLOSE, MARK_OPEN
 
 ENDS = Ends(
@@ -162,9 +162,13 @@ def _head(place: Place, remote: Path, branch: str) -> str:
 
 def _block_now(place: Place, planted: Planted, head: str) -> list[str]:
     """What `--pr` prints after the run for the span from the trunk the session found to the head, with no
-    `gh` to write it anywhere."""
+    false forge to write it to."""
     code, lines = script(
-        place, "cost-report.sh", "--pr", f"{planted.trunk_tip}..{head}", env={"PATH": without_gh(place)}
+        place,
+        "cost-report.sh",
+        "--pr",
+        f"{planted.trunk_tip}..{head}",
+        env={"PATH": without_forge(place, planted)},
     )
     if code != 0:
         raise CouldNotRun(messages.cc0_report_failed(lines[0] if lines else ""))

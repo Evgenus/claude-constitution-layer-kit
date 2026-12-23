@@ -474,7 +474,8 @@ def d3_global_hooks(small: Small) -> None:
 def d3_no_python(small: Small) -> None:
     """The hooks run python3, which git finds on the PATH it was given: a session's has none here."""
     (small.home / "bin" / "python3").unlink()
-    small.patch.setenv("PATH", os.pathsep.join([str(small.home / "bin"), "/bin"]))
+    linked(small.home, "sh")  # no folder of the system: on Linux `/bin` holds a python3 too
+    small.patch.setenv("PATH", str(small.home / "bin"))
     looked = small.look("D3")
     same(looked.seen[-1].evidence[-1] if looked.seen else looked.stopped,
          "no python3 is on the PATH a session's hooks have, and each hook of the commit log runs"

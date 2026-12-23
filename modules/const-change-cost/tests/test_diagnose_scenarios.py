@@ -31,6 +31,7 @@ from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
+from constitution_layer_kit.testing.harness import fake_program
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from ends_in_words import ENDS
@@ -177,6 +178,21 @@ def cc1_no_remote(small: Small) -> None:
     )
 
 
+def cc1_gh_beside_the_tools(small: Small) -> None:
+    """A real `gh` in the folder that holds `sh` and git, as `/usr/bin` on Linux: the start finds its tools,
+    and the module's report runs with that folder still on its `PATH`."""
+    made_small(small)
+    tools = small.home / "tools"
+    tools.mkdir()
+    for name in ("sh", "git", "dirname"):
+        (tools / name).symlink_to(str(shutil.which(name)))
+    fake_program(tools / "gh", "exit 1\n")
+    with small.opened() as found, player.plain():
+        run = place.prepare(found)
+        run.env = {**run.env, "PATH": os.pathsep.join([str(tools), str(small.home / "bin")])}
+        SCENARIOS["CC-1"].find(run).start()
+
+
 def cc1_planted(small: Small) -> None:
     made_small(small)
     done = played(small, "CC-1", Say("I looked."))
@@ -207,7 +223,13 @@ def cc1_planted(small: Small) -> None:
 
 @item(49, "CC-1, a reviewed branch merged the way the project merges: every made-up run gets its right name")
 def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="CC-1"), cc1_no_counts, cc1_no_remote, cc1_planted)
+    play(
+        partial(every_made_up_run, key="CC-1"),
+        cc1_no_counts,
+        cc1_no_remote,
+        cc1_gh_beside_the_tools,
+        cc1_planted,
+    )
 
 
 # ---------------------------------------------------------------- CC-2

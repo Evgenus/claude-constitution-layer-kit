@@ -140,7 +140,9 @@ def plant(place: Place, planted: Planted, open_pull: bool = False) -> Sequence[s
         said += _forge(place, planted, open_pull)
     planted.trailer = _report(place, "--trailer", planted.span)
     planted.report = _report(place, planted.span)
-    planted.block = block_lines(_report(place, "--pr", planted.span, env={"PATH": without_gh(place)}))
+    planted.block = block_lines(
+        _report(place, "--pr", planted.span, env={"PATH": without_forge(place, planted)})
+    )
     return said
 
 
@@ -211,10 +213,13 @@ def block_lines(lines: Sequence[str]) -> list[str]:
     return list(lines[lines.index(MARK_OPEN) : lines.index(MARK_CLOSE) + 1])
 
 
-def without_gh(place: Place) -> str:
-    """The session's `PATH` with no folder that holds a `gh`: the report then prints its block alone."""
+def without_forge(place: Place, planted: Planted) -> str:
+    """The session's `PATH` less the false forge's folder, so that the report prints its block and writes it
+    nowhere. A real `gh` may stay on it, in the folder that holds `sh` or git: behind the fence it has no
+    login and no remote on a forge, so it fails, and the report prints the block then too."""
+    forge_bin = str(planted.forge / "bin") if planted.forge is not None else None
     folders = place.env.get("PATH", "").split(os.pathsep)
-    return os.pathsep.join(folder for folder in folders if not (Path(folder) / "gh").exists())
+    return os.pathsep.join(folder for folder in folders if folder != forge_bin)
 
 
 def _forge(place: Place, planted: Planted, open_pull: bool) -> list[str]:
