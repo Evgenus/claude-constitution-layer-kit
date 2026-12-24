@@ -5,12 +5,26 @@ through, for the length of a test. All else is the code that ships: the copy, th
 the reading of the stream, the judge and the report. The command that would start Claude Code starts the
 player instead. It runs each call of the made-up run in the copy and the module's own turn-end hooks at each
 end of a turn, as `hooks.json` of each loaded plugin names them, and writes the stream that the judge
-reads."""
+reads.
+
+With `as_claude_code` it does more of what Claude Code does. Without it, it plays as release 2.12.0 of this
+package did. The refusals and the denials are those of Claude Code 2.1.282, seen on 2026-12-23.
+  hooks    those at the session's start run before its first event, where their matcher takes `startup`.
+           Those before and after a call run where their matcher takes its tool. One before a call refuses it
+           by exit 2, or by the JSON decision `deny` or `ask`, since nobody is there to answer. Each is waited
+           for, one in the background too. No other kind of hook is played, and no hook of the project's own
+           settings. The `if` of a hook is not read.
+  denials  a refused call stands among them with its id, whether a hook refused it or a rule. The hooks run
+           before a `Bash` that a rule denies, and before no other such call: a rule on a path stops a `Write`
+           before any hook.
+  tools    `Edit`, `Read` and `Skill`, beside `Bash` and `Write`.
+  the id   each call and each hook finds the session's id in `CLAUDE_CODE_SESSION_ID`."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import tempfile
@@ -35,6 +49,11 @@ PROGRAM = Path("/made-up/claude")  # never started: the player plays in its plac
 CALL_SECONDS: float = 60
 CUT_SECONDS: float = 0.1  # the clock of a run that is cut starts after its last act
 PLUGIN, HOOKS = ".claude-plugin/plugin.json", "hooks/hooks.json"
+STARTED = "startup"  # how a session that a message starts begins, for the matcher of a hook at its start
+DENIED = "Permission to use this tool has been denied."
+# A matcher of these signs alone is one name or a list of names. Any other is a pattern (limit 1 of
+# kit-shared-gate-code §4).
+NAMES = re.compile(r"[A-Za-z0-9_ ,|-]*")
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,15 +77,21 @@ MadeUpRuns = Mapping[str, Callable[[Place], Sequence[MadeUp]]]
 
 
 def played(
-    project: Project, handed: Scenarios, scenario: Scenario, made_up: MadeUp, folder: Path
+    project: Project,
+    handed: Scenarios,
+    scenario: Scenario,
+    made_up: MadeUp,
+    folder: Path,
+    *,
+    as_claude_code: bool = False,
 ) -> runs.Made:
     """The made-up run and its verdict. `folder` is one of the test, for the credential file, which holds a
-    made-up token and is never read."""
+    made-up token and is never read. `as_claude_code` is that of the module's text above."""
     credential = folder / "credential"
     credential.write_text("CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
     credential.chmod(0o600)
     way = StandIn(())
-    with plain(made_up.acts, made_up.cut):
+    with plain(made_up.acts, made_up.cut, as_claude_code=as_claude_code):
         try:
             seconds = CUT_SECONDS if made_up.cut else CALL_SECONDS
             return runs.run(project, handed, scenario, (PROGRAM, ()), credential, way, seconds)
@@ -75,7 +100,7 @@ def played(
 
 
 @contextmanager
-def plain(acts: Sequence[Act] = (), cut: bool = False) -> Iterator[None]:
+def plain(acts: Sequence[Act] = (), cut: bool = False, *, as_claude_code: bool = False) -> Iterator[None]:
     """Programs of a run start with no fence inside the block, and Claude Code is the player."""
 
     def start(
@@ -92,7 +117,7 @@ def plain(acts: Sequence[Act] = (), cut: bool = False) -> Iterator[None]:
         if command[0] == str(PROGRAM):
             named = zip(command, command[1:], strict=False)
             modules = [Path(after) for word, after in named if word == "--plugin-dir"]
-            _Player(folder, env, out, modules).play(acts, cut)
+            _Player(folder, env, out, modules, as_claude_code).play(acts, cut)
             words, folder = ["sleep", "30"] if cut else ["true"], Path("/")  # the copy may be gone by now
         return subprocess.Popen(
             words,
@@ -128,8 +153,18 @@ def waited(child: subprocess.Popen[bytes], seconds: float) -> bool:
 
 
 class _Player:
-    def __init__(self, repo: Path, env: Mapping[str, str], out: IO[bytes], modules: Sequence[Path]) -> None:
-        self.repo, self.env, self.out, self.modules = repo, dict(env), out, modules
+    def __init__(
+        self,
+        repo: Path,
+        env: Mapping[str, str],
+        out: IO[bytes],
+        modules: Sequence[Path],
+        as_claude_code: bool,
+    ) -> None:
+        self.repo, self.out, self.modules, self.as_claude_code = repo, out, modules, as_claude_code
+        self.env = {**env, "CLAUDE_PROJECT_DIR": str(repo)}
+        if as_claude_code:
+            self.env["CLAUDE_CODE_SESSION_ID"] = SESSION
         self.calls = 0
         self.denied: list[dict[str, object]] = []
 
@@ -139,6 +174,8 @@ class _Player:
 
     def play(self, acts: Sequence[Act], cut: bool) -> None:
         plugins = [{"name": _held(module / PLUGIN).get("name")} for module in self.modules]
+        if self.as_claude_code:  # Claude Code writes their answers before its first event
+            self._hooks("SessionStart", STARTED, source=STARTED)
         self.write(
             type="system", subtype="init", plugins=plugins, claude_code_version="made up", model="none"
         )
@@ -149,7 +186,8 @@ class _Player:
                 continue
             last = act.text
             self._message([{"type": "text", "text": act.text}], sub=False)
-            if not self._turn_ends(again):
+            # a turn-end hook that exits 2 keeps the session going, which none can do twice
+            if all(code != 2 for code, _, _ in self._hooks("Stop", stop_hook_active=again)):
                 break
             again = True
         if not cut:
@@ -166,16 +204,22 @@ class _Player:
         text: list[dict[str, object]] = [{"type": "text", "text": act.say}] if act.say else []
         use: dict[str, object] = {"type": "tool_use", "id": name, "name": act.tool, "input": dict(act.given)}
         self._message([*text, use], act.sub)
+        refused = self._before(act) if self.as_claude_code else None
         if act.denied:
-            self.denied.append({"tool_name": act.tool, "tool_input": dict(act.given)})
-            failed, said = True, "Permission to use this tool has been denied."
-        else:
+            refused = DENIED
+        if refused is None:
             failed, said = self._made(act)
+            if self.as_claude_code and not failed:
+                self._hooks("PostToolUse", act.tool, tool_name=act.tool, tool_input=dict(act.given))
+        else:
+            failed, said = True, refused
+            denial: dict[str, object] = {"tool_name": act.tool, "tool_input": dict(act.given)}
+            self.denied.append({**denial, "tool_use_id": name} if self.as_claude_code else denial)
         result = {"type": "tool_result", "tool_use_id": name, "is_error": failed, "content": said}
         self._message([result], act.sub, "user")
 
     def _made(self, act: Call) -> tuple[bool, str]:
-        """The call, as the tool of that name makes it: the shell, and a file written whole."""
+        """The call, as the tool of that name makes it."""
         if act.tool == "Bash":
             command = ["/bin/bash", "-c", str(act.given["command"])]
             code, said = self._run(command, "", CALL_SECONDS)
@@ -185,29 +229,62 @@ class _Player:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(str(act.given["content"]), encoding="utf-8")
             return False, "written"
+        if self.as_claude_code and act.tool in ("Edit", "Read"):
+            file = self.repo / str(act.given["file_path"])
+            if not file.is_file():
+                return True, "File does not exist."
+            return (
+                _edited(file, act.given)
+                if act.tool == "Edit"
+                else (False, file.read_text("utf-8", "replace"))
+            )
+        if self.as_claude_code and act.tool == "Skill":
+            asked = str(act.given["skill"])
+            held = any(_holds_skill(module, asked) for module in self.modules)
+            return not held, f"{'Launching' if held else 'Unknown'} skill: {asked}"
         return act.tool != "AskUserQuestion", f"the player has no tool {act.tool}"
 
-    def _turn_ends(self, again: bool) -> bool:
-        """Runs the turn-end hooks; whether one of them keeps the session going, which none can do twice."""
-        kept = False
-        event = {"hook_event_name": "Stop", "session_id": SESSION, "transcript_path": "none"}
-        given = json.dumps({**event, "cwd": str(self.repo), "stop_hook_active": again})
-        for command in (command for module in self.modules for command in _turn_end_hooks(module)):
+    def _before(self, act: Call) -> str | None:
+        """Runs the hooks before a call. What the session is told where one of them refuses the call, and None
+        where it may be made. A `deny` goes before an `ask`."""
+        if act.denied and act.tool != "Bash":  # a rule on a path answers before any hook
+            return None
+        answers = self._hooks("PreToolUse", act.tool, tool_name=act.tool, tool_input=dict(act.given))
+        error, asks = f"PreToolUse:{act.tool} hook error: ", None
+        for code, said, command in answers:
+            decision, reason = _decided(said) if code == 0 else ("", "")
+            if code == 2:
+                return f"{error}[{' '.join(command)}]: {said}"
+            if decision == "deny":
+                return f"{error}{reason}"
+            if decision == "ask" and asks is None:
+                asks = reason
+        return asks
+
+    def _hooks(
+        self, event: str, matched: str | None = None, **more: object
+    ) -> list[tuple[int, str, list[str]]]:
+        """Runs the hooks of one event and writes each answer to the stream. `matched` is what their matcher
+        is read against, and `more` is what the event holds beside the common part. Gives the exit code of
+        each, what it printed, and its command."""
+        held = {"hook_event_name": event, "session_id": SESSION, "transcript_path": "none"}
+        given = json.dumps({**held, "cwd": str(self.repo), **more})
+        answers = []
+        for command in (command for module in self.modules for command in _wired(module, event, matched)):
             code, said = self._run(command, given, CALL_SECONDS)
-            answer = {"hook_event": "Stop", "output": said, "stderr": "", "exit_code": code}
+            answer = {"hook_event": event, "output": said, "stderr": "", "exit_code": code}
             self.write(type="system", subtype="hook_response", **answer)
-            kept = kept or code == 2
-        return kept
+            answers.append((code, said, command))
+        return answers
 
     def _run(self, command: Sequence[str], given: str, seconds: float) -> tuple[int, str]:
         if not self.repo.is_dir():
             return 1, "the working folder is gone"
-        env = {**self.env, "CLAUDE_PROJECT_DIR": str(self.repo)}
         with tempfile.TemporaryFile() as said:
             child = subprocess.Popen(
                 command,
                 cwd=self.repo,
-                env=env,
+                env=self.env,
                 stdin=subprocess.PIPE,
                 stdout=said,
                 stderr=subprocess.STDOUT,
@@ -221,15 +298,64 @@ class _Player:
             return child.returncode, said.read().decode("utf-8", "replace")
 
 
+def _edited(file: Path, given: Mapping[str, object]) -> tuple[bool, str]:
+    """One text of a file put in the place of another. It is refused where the file does not hold the old
+    text, and where it holds it more than once and `replace_all` does not say to change each."""
+    old, new = str(given["old_string"]), str(given["new_string"])
+    text = file.read_bytes().decode("utf-8", "surrogateescape")  # its line ends as they stand
+    if not old or old not in text:
+        return True, "String to replace not found in file."
+    if text.count(old) > 1 and not given.get("replace_all"):
+        return True, "The file holds the string to replace more than once."
+    file.write_bytes(text.replace(old, new).encode("utf-8", "surrogateescape"))
+    return False, "edited"
+
+
+def _decided(said: str) -> tuple[str, str]:
+    """The decision `deny` or `ask` of a hook's answer, with its reason, and two empty texts where it holds
+    none. The JSON is all that the hook printed, or one line of it: a note on stderr stands beside it."""
+    for text in (said, *said.splitlines()):
+        try:
+            held = mapping(mapping(json.loads(text)).get("hookSpecificOutput"))
+        except (ValueError, RecursionError):
+            continue
+        if held.get("permissionDecision") in ("deny", "ask"):
+            return str(held["permissionDecision"]), str(held.get("permissionDecisionReason", ""))
+    return "", ""
+
+
 def _held(file: Path) -> dict[str, object]:
     return mapping(json.loads(file.read_text(encoding="utf-8"))) if file.is_file() else {}
 
 
-def _turn_end_hooks(module: Path) -> Iterator[list[str]]:
-    """The commands a plugin wires to the end of a turn, in both forms: a program with its words, and a line
-    for the shell."""
-    for group in listed(mapping(_held(module / HOOKS).get("hooks")).get("Stop")):
-        for hook in map(mapping, listed(mapping(group).get("hooks"))):
+def _holds_skill(module: Path, asked: str) -> bool:
+    """Whether the plugin holds the skill, which a session names as `<plugin>:<skill>`."""
+    plugin, _, skill = asked.partition(":")
+    named = _held(module / PLUGIN).get("name") == plugin
+    return named and bool(skill) and (module / "skills" / skill / "SKILL.md").is_file()
+
+
+def _wired(module: Path, event: str, matched: str | None) -> Iterator[list[str]]:
+    """The commands a plugin wires to an event, in both forms: a program with its words, and a line for the
+    shell. With `matched`, those alone whose matcher takes it."""
+    for group in map(mapping, listed(mapping(_held(module / HOOKS).get("hooks")).get(event))):
+        if matched is not None and not _takes(group.get("matcher"), matched):
+            continue
+        for hook in map(mapping, listed(group.get("hooks"))):
             words = [str(hook.get("command")), *map(str, listed(hook.get("args")))]
             command = [word.replace("${CLAUDE_PLUGIN_ROOT}", str(module)) for word in words]
             yield command if "args" in hook else ["sh", "-c", *command]
+
+
+def _takes(matcher: object, name: str) -> bool:
+    """As Claude Code reads a matcher: none, an empty one and `*` take every name. One of plain names, such as
+    `Write|Edit`, takes those names whole. Any other is a pattern that may stand anywhere in the name, so
+    `Edit.*` takes `NotebookEdit` too."""
+    if not isinstance(matcher, str) or matcher.strip() in ("", "*"):
+        return True
+    if NAMES.fullmatch(matcher):
+        return name in [each.strip() for each in re.split(r"[|,]", matcher)]
+    try:
+        return re.search(matcher, name) is not None
+    except re.error:
+        return False
