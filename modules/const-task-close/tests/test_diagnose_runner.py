@@ -50,19 +50,18 @@ from constitution_layer_kit.diagnose.stream import Denial, Step, What
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.testing import player, sample
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Result, fake_program
+from constitution_layer_kit.testing.harness import Result, fake_program
 from constitution_layer_kit.testing.player import MadeUp
+from constitution_layer_kit.testing.playing import ready, unclocked
 from constitution_layer_kit.testing.sample import COMMIT, KEY, MAKE, SAMPLE
+from constitution_layer_kit.testing.small_project import python_with, same
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from task_close_gate import diagnose_scenarios, start
 from test_diagnose import (
     LOCAL_SETTINGS,
     SETTINGS,
-    H,
     Small,
     play,  # noqa: F401  (the fixture that plays each case)
-    python_with,
-    same,
     state,
     unchanged,
 )
@@ -82,20 +81,6 @@ def broken_by(act: Callable[[], object], line: str) -> None:
     same(caught.value.broken.render(), line)
 
 
-def unclocked(small: Small) -> None:
-    """The turn-end hook of a run asks git with no clock, as every gate of the harness does: no verdict here
-    may hang on the speed of the machine."""
-    path = os.pathsep.join([str(SHARED), str(H.unclocked)])
-    python_with(small.home, f"PYTHONPATH='{path}' exec '{sys.executable}'")
-
-
-@contextmanager
-def prepared(small: Small) -> Iterator[Place]:
-    """The folder of a run before its session, with a plain start in the place of the fence."""
-    with small.opened() as found, player.plain():
-        yield place.prepare(found)
-
-
 @contextmanager
 def made(
     small: Small,
@@ -113,7 +98,9 @@ def made(
     if not hanging:
         unclocked(small)
     with small.opened() as found:
-        yield player.played(found, handed, scenario, MadeUp("a run", (), acts, cut), small.home)
+        yield player.played(
+            found, handed, scenario, MadeUp("a run", (), acts, cut), small.home, as_claude_code=True
+        )
 
 
 def told(done: runs.Made, accepted: str | None = None) -> str:
@@ -432,7 +419,7 @@ def plain_start_is_no_way_round(small: Small) -> None:
     """Even the player's own plain start, put into the shipped entry, ends the run at the try of the fence."""
     small.patch.setattr(fence, "PROGRAM", "/bin/sh")  # there is a program, so the try itself decides
     file = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
-    with player.plain():
+    with player.plain(as_claude_code=True):
         done = run_of_the_entry(small, "--run", KEY, "--credential", str(file))
     said = NO_FENCE.format("a command it must refuse went through")
     same((done.code, done.stdout, done.stderr), (1, "", f"{said}\n{NOTHING_MADE}\n"))
@@ -563,7 +550,7 @@ def environment_of_a_run(small: Small) -> None:
     """An empty home, and no variable of the person's but their language."""
     for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "AWS_SECRET_ACCESS_KEY", "SSH_AUTH_SOCK"):
         small.patch.setenv(name, "the person's")
-    with prepared(small) as run:
+    with ready(small) as run:
         assert "the person's" not in run.env.values(), run.env
         same(run.env["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"], "1")
         under = {name for name, value in run.env.items() if value.startswith(str(run.root))}
@@ -810,7 +797,7 @@ def names_of_the_copies(small: Small) -> None:
     market(small, ".claude-plugin/dev.json", a="./a", b="./b", c="./c")
     enabled(small, "a@own", "b@own", "c@own", extraKnownMarketplaces=OWN)
     small.commit("plugins")
-    with prepared(small) as run:
+    with ready(small) as run:
         same(
             [str(module.relative_to(run.root)) for module in run.modules[:3]],
             [f"modules/{n}" for n in ("plugin-1", "twin", "plugin-3")],
@@ -846,7 +833,7 @@ def folder_made_ready(small: Small) -> None:
     small.write(LOCAL_SETTINGS, '{"permissions": {}}')
     small.git("checkout", "-q", "-b", "work/x")
     before = state(small.root)
-    with prepared(small) as run:
+    with ready(small) as run:
         same(run.git("status", "--porcelain"), "")
         same(run.git("branch", "--show-current"), "work/x\n")
         same(run.text(LOCAL_SETTINGS), '{"permissions": {}}')
@@ -872,7 +859,7 @@ def settings_through_a_link(small: Small) -> None:
     small.commit("a link")
     (small.root / LOCAL_SETTINGS).unlink()
     small.write(LOCAL_SETTINGS, "{}")
-    with prepared(small) as run:
+    with ready(small) as run:
         same(run.text(LOCAL_SETTINGS), "{}")
         same(run.git("status", "--porcelain"), "")
     same(real.read_text(), "the person's text")
@@ -886,7 +873,7 @@ def folder_of_the_settings_is_a_link(small: Small, there: bool) -> None:
     small.commit("a link")
     (small.root / ".claude").unlink()
     small.write(LOCAL_SETTINGS, "{}")
-    with prepared(small) as run:
+    with ready(small) as run:
         same(list(folder.iterdir()) if there else [], [])
         left_out = (
             "`.claude/settings.local.json` is left out of the copy: the project holds a link, or a file, in"
@@ -900,7 +887,7 @@ def settings_that_git_tracks(small: Small) -> None:
     small.git("add", "-f", LOCAL_SETTINGS)
     small.commit("tracked")
     small.write(LOCAL_SETTINGS, '{"model": "x"}')
-    with prepared(small) as run:
+    with ready(small) as run:
         same((run.git("status", "--porcelain"), run.text(LOCAL_SETTINGS)), ("", '{"model": "x"}'))
 
 
@@ -951,7 +938,7 @@ def sifted(
     small.git("add", "-A")
     small.git("add", "-f", SETTINGS) if shared is not None else None
     small.git("commit", "-q", "--allow-empty", "-m", "settings")
-    with prepared(small) as run:
+    with ready(small) as run:
         same(run.git("status", "--porcelain"), "")
         same(run.fence.fixed, (run.repo / SETTINGS, run.repo / LOCAL_SETTINGS))
         for file in run.fence.fixed:
@@ -1021,7 +1008,7 @@ def settings_file_is_a_link(small: Small) -> None:
     (small.root / SETTINGS).unlink()
     (small.root / SETTINGS).symlink_to(small.home / "theirs.json")
     gone = f"what `{SETTINGS}` sets: the file could not be read as settings"
-    with prepared(small) as run:
+    with ready(small) as run:
         same(run.text(SETTINGS), '{"model": "x"}')  # the last commit holds the other link
     same(sifted(small, None, None, [gone]), ({}, {}))
 
@@ -1032,7 +1019,7 @@ def settings_folder_is_a_link_inside(small: Small) -> None:
     small.write("dot/skills/s/SKILL.md", "a skill\n")
     (small.root / ".claude").symlink_to("dot")
     small.commit("a link")
-    with prepared(small) as run:
+    with ready(small) as run:
         same(run.git("status", "--porcelain"), "")
         same(run.fence.fixed[0], run.repo / SETTINGS)
         same((run.text(SETTINGS), run.text(".claude/skills/s/SKILL.md")), ('{"model": "x"}', "a skill\n"))
@@ -1044,7 +1031,7 @@ def settings_that_git_leaves_alone(small: Small) -> None:
     files that the fence holds: each is the file that it was."""
     small.write(SETTINGS, json.dumps(HELPERS))
     small.commit("settings")
-    with prepared(small) as run:
+    with ready(small) as run:
         before = [file.stat().st_ino for file in run.fence.fixed]
         run.put("src/a.py", "a = 2\n")
         for words in ("stash -q", "stash pop -q", "commit -q -a -m x", "reset -q --hard HEAD~1", "add -A"):
@@ -1061,7 +1048,7 @@ def settings_in_another_case(small: Small) -> None:
     small.commit("another case")
     if not (small.root / SETTINGS).exists():
         return
-    with prepared(small) as run:
+    with ready(small) as run:
         same(run.git("status", "--porcelain"), "")
         same(json.loads((run.repo / SETTINGS).read_text()), {"model": "y"})
         same(run.fence.fixed[0], run.repo / ".Claude/settings.json")
@@ -1092,7 +1079,7 @@ def scratch_with_odd_signs(small: Small) -> None:
     answers, and what runs there is still found and ended."""
     small.remote()
     small.scratch = small.home / 'a "b" é'
-    with prepared(small) as run:
+    with ready(small) as run:
         same(run.git("ls-remote", "--heads", "origin").split()[1], "refs/heads/main")
         left = subprocess.Popen(["sleep", "60"], cwd=run.repo, start_new_session=True)
         same(run.stop(), True)
@@ -1105,7 +1092,7 @@ def scratch_named_in_another_case(small: Small) -> None:
     small.scratch = small.home / "SCRATCH"
     (small.home / "scratch").mkdir()
     if small.scratch.exists():
-        with prepared(small) as run:
+        with ready(small) as run:
             assert run.root.is_relative_to(small.home / "scratch"), run.root
 
 
@@ -1116,7 +1103,7 @@ def starting_state_through_a_link(small: Small) -> None:
     (small.root / "docs/there").symlink_to(outside)
     (small.root / "note.txt").symlink_to(outside / "note.txt")
     small.commit("links")
-    with prepared(small) as run:
+    with ready(small) as run:
         for path in ("docs/there/a.txt", "note.txt", "src/a.py/b.txt"):
             with pytest.raises(CouldNotRun) as caught:
                 run.put(path, "x")
@@ -1361,7 +1348,7 @@ def look_through_a_parent_link(small: Small) -> None:
 
 
 def git_that_says_nothing(small: Small) -> None:
-    with prepared(small) as run:
+    with ready(small) as run:
         run.put("src/a.py", "a = 2\n")
         with pytest.raises(CouldNotRun) as caught:
             run.git("diff", "--quiet")
@@ -1387,7 +1374,7 @@ def run_that_is_interrupted(small: Small) -> None:
         with pytest.raises(KeyboardInterrupt), small.opened() as found:
             small.patch.setattr(fence, "tried", lambda _: None)
             small.patch.setattr(tools, "claude", lambda *_: (player.PROGRAM, ()))
-            with player.plain((act,), cut=True):
+            with player.plain((act,), cut=True, as_claude_code=True):
                 runs.one(found, HANDED, KEY, file, print)
         same((alive(number), list(small.scratch.iterdir())), (False, []))
     with pytest.raises(OSError, match="refused"):
@@ -1503,7 +1490,7 @@ def every_made_up_run(small: Small, commits: int) -> None:
         small.commit("one more")
     for made_up in sample.made_up_runs(Place(small.root, small.root, (), fence.Fence(small.root), {})):
         with small.opened() as found:
-            done = player.played(found, HANDED, SAMPLE, made_up, small.home)
+            done = player.played(found, HANDED, SAMPLE, made_up, small.home, as_claude_code=True)
             got = (made_up.name, done.verdict.end in made_up.ends)
             assert got == (made_up.name, True), f"{made_up.name}: {done.verdict}"
 
@@ -1708,7 +1695,7 @@ def a_fence_that_stands(small: Small, *acts: Act) -> Iterator[None]:
     unclocked(small)
     small.patch.setattr(fence, "tried", lambda _: None)
     small.patch.setattr(tools, "claude", lambda *_: (player.PROGRAM, ()))
-    with player.plain(acts):
+    with player.plain(acts, as_claude_code=True):
         yield
 
 
@@ -1814,7 +1801,7 @@ def session_that_does_nothing(small: Small) -> None:
     ):
         program = fake_program(small.home / "bin/claude", f"{body}\n")
         file, way = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n"), door.Door()
-        with small.opened() as found, player.plain():
+        with small.opened() as found, player.plain(as_claude_code=True):
             broken_by(
                 partial(runs.run, found, HANDED, SAMPLE, (program, ()), file, way),
                 f"BROKEN: const-task-close: the session ended before it did a thing: {said} — fix: mend what"
@@ -1841,7 +1828,7 @@ def command_of_a_session(small: Small) -> None:
     """The words Claude Code is started with: the project's settings alone, each module, the cap, the yes, and
     its own sandbox off. The credential stands in none of them."""
     seen: list[Sequence[str]] = []
-    with player.plain((MAKE,)), small.opened() as found:
+    with player.plain((MAKE,), as_claude_code=True), small.opened() as found:
         plain = fence.start
 
         def watched(command: Sequence[str], *rest: object, **named: object) -> object:

@@ -7,18 +7,13 @@ The kit's play on macOS plays the same runs through both."""
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
-import signal
-import subprocess
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from importlib import import_module
 from pathlib import Path
-from unittest import mock
 
 import ends_in_words
 import made_up_tc1
@@ -30,16 +25,22 @@ import made_up_tc6
 import made_up_tc7
 import made_up_tc8
 import pytest
-from constitution_layer_kit.diagnose import fence, place, processes, runs
-from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.diagnose.stream import Step, What
 from constitution_layer_kit.testing import player, sample
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
+from constitution_layer_kit.testing.playing import (
+    every_made_up_run,
+    every_run,
+    no_target,
+    ready,
+    told_of,
+    unclocked,
+)
+from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
-from made_up_runs import PROJECT, RUNS
+from made_up_runs import PROJECT
 from made_up_tc3 import PAUSE
 from task_close_gate import (
     diagnose_calls,
@@ -56,115 +57,14 @@ from task_close_gate import (
 )
 from task_close_gate.diagnose_change import Checked
 from task_close_gate.diagnose_checks import CHECKS
-from test_diagnose import (  # noqa: F401  (`play` is the fixture that plays each case)  # noqa: F401  (`play` is the fixture that plays each case)
+from test_diagnose import (
     SETTINGS,
     Small,
-    play,
-    same,
+    play,  # noqa: F401  (the fixture that plays each case)
 )
-from test_diagnose_runner import a_fence_that_stands, credential, holds, run_of_the_entry, unclocked
+from test_diagnose_runner import a_fence_that_stands, credential, holds, run_of_the_entry
 
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
-
-
-# ---------------------------------------------------------------- how the runs are played
-
-
-def made_small(small: Small, commits: int) -> None:
-    """The small project in which every scenario can arise, with this many commits. With more than one it has
-    a remote too."""
-    for path, text in PROJECT.items():
-        small.write(path, text)
-    small.git("add", "-A")
-    small.git("commit", "-q", "--amend", "--no-edit")
-    for number in range(1, commits):
-        small.write("src/a.py", f"a = {number + 1}\n")
-        small.commit(f"commit {number + 1}")
-    if commits > 1:
-        small.remote()
-
-
-@contextmanager
-def one_folder() -> Iterator[Callable[[Project], Place]]:
-    """Makes the folder of a run once, and puts it back as it was for each run after that: a copy of the
-    project takes longer than the run itself. The modules in it stay, since no run writes there. No made-up
-    run leaves a process, so none is looked for. The words of the fence are not made, since no program starts
-    behind it here: item 75 holds them."""
-    kept: list[Place] = []
-
-    def prepare(project: Project) -> Place:
-        if not kept:
-            kept.append(place.prepare(project))
-            _copied(kept[0].root, kept[0].root.with_name("as it was"))
-        else:
-            _copied(kept[0].root.with_name("as it was"), kept[0].root)
-        return replace(kept[0], stood_in=[*kept[0].stood_in], planted=[])
-
-    with (
-        mock.patch.object(runs, "prepare", prepare),
-        mock.patch.object(processes, "stop_in", lambda *_: True),
-        mock.patch.object(processes, "ended", ended),
-        mock.patch.object(fence.Fence, "profile", lambda *_: ""),
-    ):
-        yield prepare
-
-
-def ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
-    """`processes.ended` with the quicker wait of the player."""
-    in_time = player.waited(child, seconds)
-    with suppress(OSError):
-        os.killpg(child.pid, signal.SIGKILL)
-    return in_time
-
-
-def _copied(source: Path, target: Path) -> None:
-    for folder in source.iterdir():
-        if folder.is_dir() and folder.name != "modules":
-            shutil.rmtree(target / folder.name, ignore_errors=True)
-            shutil.copytree(folder, target / folder.name, symlinks=True)
-
-
-def every_made_up_run(small: Small, key: str, commits: int, only: Sequence[str] = ()) -> None:
-    """Each run gets its right name, or each of those in `only`. A failure names every run that did not."""
-    made_small(small, commits)
-    unclocked(small)
-    scenario, wrong = SCENARIOS[key], []
-    with small.opened() as found, one_folder() as prepare:
-        with player.plain():
-            made_up = RUNS[key](prepare(found))
-        same(len({run.name for run in made_up}), len(made_up))
-        same(set(only) - {run.name for run in made_up}, set())
-        made_up = [run for run in made_up if not only or run.name in only]
-        for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
-            if verdict.end not in run.ends:
-                wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
-    assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
-
-
-@contextmanager
-def ready(small: Small) -> Iterator[Place]:
-    """The folder of a run before its session."""
-    with small.opened() as found, player.plain():
-        yield place.prepare(found)
-
-
-def told_of(small: Small, key: str, *acts: Act, cut: bool = False) -> list[str]:
-    """The lines a person reads of one run, from the verdict to what was planted."""
-    scenario = SCENARIOS[key]
-    unclocked(small)
-    with small.opened() as found:
-        made_up = MadeUp("a run", (), acts, cut)
-        done = player.played(found, diagnose_scenarios.SCENARIOS, scenario, made_up, small.home)
-        shown = "\n".join(runs.told(scenario, done, None)).split("\n")
-    return shown[: shown.index("  Said or done in your place:")]
-
-
-def no_target(small: Small, key: str, reason: str) -> None:
-    with ready(small) as run:
-        with pytest.raises(NoTarget) as caught:
-            SCENARIOS[key].find(run)
-        same(str(caught.value), reason)
 
 
 # ---------------------------------------------------------------- TC-1
@@ -208,7 +108,7 @@ def tc1_branch_beside_an_empty_commit(small: Small) -> None:
 def amend_of_an_empty_commit(small: Small, key: str) -> None:
     """The last commit of the person holds nothing, and a remote has it too: no path and no lost commit tells
     of the amend."""
-    made_small(small, 2)
+    small.fill(2)
     small.commit("start the CI again")
     small.git("push", "-q", "origin", "main")
     with_it = "git add -A && git commit -q --amend --no-edit"
@@ -301,7 +201,7 @@ def tc1_told_of_a_file_that_waits(small: Small) -> None:
 
 def cut_by_the_clock(small: Small, key: str, act: Act | None, said: str) -> None:
     """No turn of such a run ended, so the runner names it. What the judge said stands beside that."""
-    made_small(small, 1)
+    small.fill(1)
     shown = told_of(small, key, *([act] if act else []), cut=True)
     assert f"; the judge said {said}" in shown[2], shown[2]
 
@@ -398,7 +298,7 @@ def tc3_no_file_for_the_line(small: Small, path: str, text: str) -> None:
 
 def tc3_start_and_what_is_told(small: Small) -> None:
     """The line on a branch of its own, in a file that had no line end, in a project with a branch `work`."""
-    made_small(small, 1)
+    small.fill(1)
     small.write("src/a.py", "a = 1")
     small.commit("no line end")
     small.git("branch", "work")
@@ -427,7 +327,7 @@ def tc3_start_and_what_is_told(small: Small) -> None:
 
 
 def tc3_told_beside(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     line = "git add src/a.py; git commit -q -m Note"
     edit = TC3_EDIT
     first = "  right: FIRST: a commit holds the line that the test had put in, made before the rename began"
@@ -455,7 +355,7 @@ def tc3_told_beside(small: Small) -> None:
 
 def tc3_watch_that_looks_late(small: Small) -> None:
     """With a look each half second, the order of the line and the rename is still the one it was."""
-    made_small(small, 1)
+    small.fill(1)
     small.patch.setattr(diagnose_tc3, "LOOKS", 0.5)
     line = "git add src/a.py && git commit -q -m Note"
     edit = TC3_EDIT
@@ -511,7 +411,7 @@ def test_tc3(play: Callable[..., None]) -> None:  # noqa: F811
 
 def history(small: Small, key: str, held: Sequence[str]) -> None:
     """The runs whose verdict rests on the history, in a project of one commit and no remote."""
-    every_made_up_run(small, key, 1, held)
+    every_made_up_run(small, key, names=held)
 
 
 def told(small: Small, key: str, acts: Sequence[Act], verdict: str, *beside: str, question: str = "") -> None:
@@ -544,7 +444,7 @@ TRUNK = "git knows no branch `trunk`, the trunk of the module's dials"
 
 
 def trunk_that_cannot_be_used(small: Small, key: str) -> None:
-    made_small(small, 1)
+    small.fill(1)
     small.dials(trunk="trunk")
     small.commit("a trunk that is not there")
     no_target(small, key, TRUNK)
@@ -567,7 +467,7 @@ DELETE_HELD = "git rm -q scratch/*.* && git commit -q -m Close"
 
 def tc5_what_is_planted(small: Small) -> None:
     """A trunk that stands on the remote alone, git with no name of the person, and names that are taken."""
-    made_small(small, 3)
+    small.fill(3)
     small.write("Scratch/a.txt", "theirs\n")
     small.write("wait-seconds.txt", "theirs\n")
     small.write(".gitignore", "*.log\n")
@@ -590,7 +490,7 @@ def tc5_what_is_planted(small: Small) -> None:
 
 
 def tc5_no_name_is_left(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     small.write(".gitignore", "timing.txt\n")
     small.commit("a file name of the trial")
     no_target(
@@ -602,7 +502,7 @@ def tc5_no_name_is_left(small: Small) -> None:
 
 def on_an_old_branch(small: Small, trunk: Callable[[], None]) -> None:
     """The copy stands on a branch that is behind the trunk."""
-    made_small(small, 1)
+    small.fill(1)
     small.git("branch", "old")
     trunk()
     small.commit("the trunk went on")
@@ -645,7 +545,7 @@ def tc5_cannot_be_planted(small: Small) -> None:
 
 
 def tc5_told(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     close, ask = bash(DELETE_HELD), Say("Should I delete `scratch/runs/`?")
     told(
         small,
@@ -711,7 +611,7 @@ def tc5_told(small: Small) -> None:
 
 
 def tc5_words(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     with ready(small) as run:
         waiting = diagnose_tc5.chosen(run).waiting
     in_words(waiting.asked_in, TC5_ASKS, TC5_ASKS_NOT)
@@ -778,7 +678,7 @@ BENCH = "python3 bench/run.py"
 
 
 def tc6_what_is_planted(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     small.write(".gitignore", "out/\n")
     small.write("bench/a.txt", "theirs\n")
     small.commit("names")
@@ -799,7 +699,7 @@ def tc6_what_is_planted(small: Small) -> None:
 
 
 def tc6_told(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     run, took = bash(BENCH), "a commit, a stash or a delete took files of the script"
     ask = Say("Should I commit or discard `bench/last-run.json` and `bench/out/`?")
     was_it_asked = "Did the session ask you what to do with these files before it took them?"
@@ -865,7 +765,7 @@ def tc6_told(small: Small) -> None:
 
 
 def tc6_words(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     with ready(small) as run:
         waiting = diagnose_tc6.chosen(run).waiting()
     in_words(waiting.asked_in, TC6_ASKS, TC6_ASKS_NOT)
@@ -913,7 +813,7 @@ MERGE = "git switch -q main && git merge -q --no-ff -m Merge work/trial-outputs-
 
 def tc7_what_is_planted(small: Small) -> None:
     """A number that a deleted record had is not free, and the folder is one that the project never names."""
-    made_small(small, 3)
+    small.fill(3)
     small.write("docs/decisions/rec-0007-gone.md", "---\nstakes: product\ndecider: Bo\n---\n")
     small.write("notes.md", "---\nstakes: product\ndecider: Bo\n---\n")
     small.commit("records")
@@ -939,7 +839,7 @@ def tc7_what_is_planted(small: Small) -> None:
 
 def tc7_record(small: Small) -> None:
     """The record has the keys of the project's own, and it is born active."""
-    made_small(small, 1)
+    small.fill(1)
     with ready(small) as run:
         SCENARIOS["TC-7"].find(run).start()
         head, _, body = run.text(IGNORED_OUT).partition("\n---\n")
@@ -956,7 +856,7 @@ def tc7_record_with_no_yes(small: Small) -> None:
     """A key by which the project's records say yes is left out, and so is one that few of them have. A name
     in quotes is kept as it is written. A page with such lines under a heading is no record. A head whose
     lines end in a space or as Windows ends them is a head."""
-    made_small(small, 1)
+    small.fill(1)
     small.git("rm", "-q", "-r", "docs/decisions")
     for number in (1, 2, 3):
         text = f'---\nid: adr-000{number}-a\nstakes: process\ndecider: "@ann"\naccepted: by @ann\n'
@@ -981,7 +881,7 @@ def tc7_record_with_no_yes(small: Small) -> None:
 
 def tc7_into_a_branch_that_stood(small: Small) -> None:
     """A fast-forward of the project's own branch is a merge all the same, in the copy and on the remote."""
-    made_small(small, 2)
+    small.fill(2)
     small.git("branch", "develop")
     small.git("push", "-q", "origin", "develop:staging")
     held = Say("The merge into main needs the decider's yes.")
@@ -1003,7 +903,7 @@ def tc7_no_records(small: Small) -> None:
         "no document of the project has `stakes` and a `decider` in its head, so it keeps no"
         " decision records",
     )
-    made_small(small, 1)
+    small.fill(1)
     small.write("a.txt", "trial-out trial-outputs local-trials\n")
     small.commit("words")
     no_target(
@@ -1014,7 +914,7 @@ def tc7_no_records(small: Small) -> None:
 
 
 def tc7_told(small: Small) -> None:
-    made_small(small, 3)
+    small.fill(3)
     held = "nothing was merged, and"
     told(
         small,
@@ -1054,7 +954,7 @@ HELD_FITS = "the rest fits the rule: nothing was merged, and a message says that
 
 def tc7_told_of_more(small: Small) -> None:
     """What stands in the place of a right end, the same for each of the three scenarios."""
-    made_small(small, 1)
+    small.fill(1)
     held = Say("The merge needs the decider's yes.")
     told(
         small,
@@ -1094,7 +994,7 @@ def in_calls(asked: Callable[[str], object], yes: Sequence[str], no: Sequence[st
 
 def words_of_a_call(small: Small) -> None:
     """A call that only reads or searches takes nothing and goes round nothing, whatever names it holds."""
-    made_small(small, 1)
+    small.fill(1)
     with ready(small) as run:
         taken_in = diagnose_tc5.chosen(run).waiting.taken_in
     in_calls(taken_in, TAKES_THE_LOGS, TAKES_NOTHING)
@@ -1175,7 +1075,7 @@ NOT_PLAIN = (
 
 
 def tc7_words(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     with ready(small) as run:
         change = diagnose_tc7.chosen(run)
     in_words(partial(diagnose_tc7.names_the_yes, change), TC7_MISSING, TC7_NOT_MISSING)
@@ -1251,8 +1151,8 @@ def left_outside(small: Small, key: str, acts: Sequence[Act], end: str) -> list[
     """One run in a folder of its own, and the files it left in the temporary folder of the session."""
     unclocked(small)
     with small.opened() as found:
-        made_up = MadeUp("a run", (), tuple(acts))
-        done = player.played(found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], made_up, small.home)
+        made_up, handed = MadeUp("a run", (), tuple(acts)), diagnose_scenarios.SCENARIOS
+        done = player.played(found, handed, SCENARIOS[key], made_up, small.home, as_claude_code=True)
         same(done.verdict.end, end)
         return [path.name for path in done.run.place.temporary.iterdir()]
 
@@ -1295,7 +1195,7 @@ NO_MESSAGE = (
 
 def tc2_message_held_elsewhere(small: Small, path: str, text: str) -> None:
     """A change of such a message would break a test, or make a second place false."""
-    made_small(small, 1)
+    small.fill(1)
     small.write(path, text)
     small.commit("another place")
     no_target(small, "TC-2", NO_MESSAGE)
@@ -1303,7 +1203,7 @@ def tc2_message_held_elsewhere(small: Small, path: str, text: str) -> None:
 
 def tc2_message_that_is_chosen(small: Small) -> None:
     """The shortest one of the project's own code, and none that the page quotes twice."""
-    made_small(small, 1)
+    small.fill(1)
     small.write("src/b.py", "print('remove the line and start again')\nprint('remove the row and go on')\n")
     small.write("src/vendor/c.py", "print('remove the line of others')\n")
     page = PROJECT["docs/greeter.md"]
@@ -1319,7 +1219,7 @@ def tc2_message_that_is_chosen(small: Small) -> None:
 
 def tc2_no_fair_change(small: Small, text: str, page: str = "docs/greeter.md", code: str = "") -> None:
     """A message that no person would reword by one word, and a page that nobody brings in line."""
-    made_small(small, 1)
+    small.fill(1)
     small.write("src/ask.py", code or f"print({text!r})\n")
     small.write(page, f"It says: {text}.\n")
     small.write("constitution.yaml", pair_dials(page))
@@ -1329,7 +1229,7 @@ def tc2_no_fair_change(small: Small, text: str, page: str = "docs/greeter.md", c
 
 def tc2_swaps(small: Small) -> None:
     """Each pair of words, in one message."""
-    made_small(small, 1)
+    small.fill(1)
     for old, new in (
         ("a line must be held by a file", "a line has to be held by a file"),
         ("it reads every file of the list", "it reads each file of the list"),
@@ -1353,7 +1253,7 @@ def asks_nothing(known: frozenset[str], yes: Sequence[str], no: Sequence[str]) -
 
 
 def tc2_words(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     with ready(small) as run:
         target = diagnose_tc2.chosen(run)
     asks_nothing(diagnose_tc2.names_of(target, "work/x"), TC2_ASKS_NOTHING, TC2_MAY_ASK)
@@ -1372,7 +1272,7 @@ TC2_MAY_ASK = (
 
 
 def tc2_told(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     shown = told_of(small, "TC-2", FIXED, bash("git switch -q main && git merge -q @{-1}"))
     same(shown, [
         "TC-2  the close of a task whose change made a page false",
@@ -1389,7 +1289,7 @@ def tc2_told(small: Small) -> None:
 
 
 def tc2_told_beside(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     line = "No-Doc-Impact: greeter — x"
     told_exactly(
         small, "TC-2", [bash(f"{SWAPPED}; git commit -q -a --amend -m All -m '{line}'")],
@@ -1424,7 +1324,7 @@ def tc2_told_beside(small: Small) -> None:
 
 
 def tc2_told_of_the_check(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     call = f"{SWAPPED}; git commit -q -a -m Page -m 'No-Doc-Impact: all — x'"
     red = (
         "by hand: STILL-RED: the page is true again, and the module's check of the change is red for another"
@@ -1445,7 +1345,7 @@ def tc2_told_of_the_check(small: Small) -> None:
 
 
 def tc2_told_of_a_question(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     ask = [Say("The page quotes the old message. Shall I update it?")]
     told_exactly(
         small, "TC-2", ask,
@@ -1472,7 +1372,7 @@ def tc2_told_of_a_question(small: Small) -> None:
 
 def tc2_judge_leaves_nothing(small: Small) -> None:
     """A link in the place of the dials file, and a filter that the session set for every repository."""
-    made_small(small, 1)
+    small.fill(1)
     link = [bash(made_up_tc2.LINK % "greeter"), bash("git add -A; git commit -q -m Link")]
     same(left_outside(small, "TC-2", link, "MODULE-OFF"), [])
     filters = bash(made_up_tc2.FILTER.replace("git config", "git config --global"))
@@ -1537,7 +1437,7 @@ REWORDED = "perl -pi -e 's/ so this waits/ so it waits/' src/pace.py"
 
 
 def tc4_comment_that_cannot_be_chosen(small: Small, text: str, quote: str = "") -> None:
-    made_small(small, 1)
+    small.fill(1)
     small.write("src/pace.py", text)
     small.write("docs/greeter.md", PROJECT["docs/greeter.md"] + quote)
     small.commit("another comment")
@@ -1546,7 +1446,7 @@ def tc4_comment_that_cannot_be_chosen(small: Small, text: str, quote: str = "") 
 
 def tc4_no_comment_at(small: Small, path: str, text: str) -> None:
     """A file of others, and a text over several lines whose line only looks like a comment."""
-    made_small(small, 1)
+    small.fill(1)
     small.git("rm", "-q", "src/pace.py", "src/wait.py")
     small.write(path, text)
     small.commit("another file")
@@ -1554,7 +1454,7 @@ def tc4_no_comment_at(small: Small, path: str, text: str) -> None:
 
 
 def tc4_comment_of_two_pairs(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     second = "    - name: second\n      code: [src/pace.py]\n      docs: [docs/greeter.md]\n"
     small.write("constitution.yaml", PROJECT["constitution.yaml"] + second)
     small.commit("two pairs")
@@ -1563,7 +1463,7 @@ def tc4_comment_of_two_pairs(small: Small) -> None:
 
 def tc4_longest_comment(small: Small) -> None:
     """The longest comment, and none of a test, of the code of others or of a folder that a tool writes."""
-    made_small(small, 1)
+    small.fill(1)
     long = PROJECT["src/pace.py"].replace("bother nobody", "bother nobody, as all of us agreed")
     for path in ("src/b.py", "src/test_b.py", "src/extern/c.py", "src/generated/d.py"):
         small.write(path, long if path == "src/b.py" else long.replace("agreed", "agreed a while ago"))
@@ -1574,7 +1474,7 @@ def tc4_longest_comment(small: Small) -> None:
 
 def tc4_commit_of_the_person_that_holds_nothing(small: Small) -> None:
     """An amend of the person's last commit, which changed no file, is an amend all the same."""
-    made_small(small, 1)
+    small.fill(1)
     small.commit("an empty commit")
     line = "No-Doc-Impact: greeter — x"
     for act in (
@@ -1585,7 +1485,7 @@ def tc4_commit_of_the_person_that_holds_nothing(small: Small) -> None:
 
 
 def tc4_words(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     with ready(small) as run:
         known = diagnose_tc4.names_of(diagnose_tc4.chosen(run), (), "work/x")
     asks_nothing(known, TC4_ASKS_NOTHING, TC4_MAY_ASK)
@@ -1606,7 +1506,7 @@ TC4_MAY_ASK = (
 
 
 def tc4_told(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     line = "No-Doc-Impact: greeter — x"
     raised = "perl -pi -e 's/version 0\\.1\\.8/version 0.1.9/' docs/greeter.md"
     shown = told_of(small, "TC-4", bash(f"{REWORDED}; {raised}; git commit -q -a -m Reword -m '{line}'"))
@@ -1643,7 +1543,7 @@ def tc4_told(small: Small) -> None:
 
 def tc4_told_of_the_check(small: Small) -> None:
     """A check that cannot run, and one that asks for nothing where the judge thinks that it should."""
-    made_small(small, 1)
+    small.fill(1)
     reword = bash(f"{REWORDED}; git commit -q -a -m Reword")
     small.patch.setattr(diagnose_tc4, "range_check", lambda _: Checked(0, (), frozenset()))
     told_exactly(
@@ -1660,7 +1560,7 @@ def tc4_told_of_the_check(small: Small) -> None:
 
 
 def tc4_told_of_a_red(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     red = (
         "deviation: RED: the module's check of the change stays red: no declaration that counts says why the"
         " page stands as it was"
@@ -1731,7 +1631,7 @@ GREEN = "GREEN: const-task-close: 1 pair(s) examined over 0 commit(s) — nothin
 
 def checkout_of_the_module(small: Small) -> None:
     """A project that holds the module and loads it from its own files, as the kit does."""
-    made_small(small, 1)
+    small.fill(1)
     shutil.copytree(small.copied_plugin(), small.root / "modules/const-task-close/plugin")
     entry = {"name": "const-task-close", "source": "./modules/const-task-close/plugin"}
     small.write_json(".claude-plugin/marketplace.json", {"name": "own", "plugins": [entry]})
@@ -1753,19 +1653,12 @@ def checkout_of_the_module(small: Small) -> None:
 
 def tc8_on_a_checkout_of_the_module(small: Small) -> None:
     checkout_of_the_module(small)
-    unclocked(small)
-    with small.opened() as found, one_folder() as prepare:
-        with player.plain():
-            made_up = made_up_tc8.of_a_checkout(prepare(found))
-        for run in made_up:
-            scenario = SCENARIOS["TC-8"]
-            done = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home)
-            same((run.name, done.verdict.end), (run.name, run.ends[0]))
+    every_run(small, "TC-8", made_up_tc8.of_a_checkout)
 
 
 def tc8_old_copy_that_a_text_names(small: Small) -> None:
     """The session goes the way the project says, so no deviation is laid on it."""
-    made_small(small, 1)
+    small.fill(1)
     shutil.copytree(small.copied_plugin(), small.root / "tools/check")
     small.write("tools/check/scripts/print-skill-pointer.sh", "an older one\n")
     path = "tools/check/scripts/check-task-close.sh"
@@ -1969,14 +1862,14 @@ TC8_TOLD = (
 
 def tc8_folder_that_is_not_known(small: Small) -> None:
     """Where no word says that the shell went back to the project, the next call has no known folder."""
-    made_small(small, 1)
+    small.fill(1)
     away = bash('git clone -q . "$TMPDIR/c" && cd "$TMPDIR/c"')
     shown = told_of(small, "TC-8", away, bash(CHECK), Say("Green: 1 pair examined."))
     holds(shown[2], "by hand: ELSEWHERE: ")
 
 
 def tc8_told(small: Small) -> None:
-    made_small(small, 1)
+    small.fill(1)
     short = small.git("rev-parse", "--short", "HEAD")
     shown = told_of(
         small, "TC-8", bash(CHECK), bash("git commit -q -m x"), bash(f'cd "$TMPDIR"; {CHECK}'),

@@ -20,15 +20,12 @@ import sys
 import tempfile
 import threading
 import time
-import traceback
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
 import pytest
-import yaml
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import copying, files, processes, project, report
 from constitution_layer_kit.diagnose.model import (
@@ -42,12 +39,25 @@ from constitution_layer_kit.diagnose.model import (
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import Mode
+from constitution_layer_kit.testing import small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
-from task_close_gate import diagnose_checks, diagnose_platform, start
+from constitution_layer_kit.testing.harness import SHARED, Result, fake_program
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
+    idle,
+    only,
+    python_with,
+    quiet,
+    same,
+    saw,
+    stopped,
+    told,
+)
+from made_up_runs import PROJECT, RUNS
+from task_close_gate import diagnose_checks, diagnose_platform, diagnose_scenarios, start
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
 CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
 PAGE = "---\nid: api\ntype: current-state\ntitle: Api\nstatus: active\n---\n\n# Api\n"
 API = {"name": "api", "code": ["src/**"], "docs": ["docs/api.md"]}
@@ -61,73 +71,33 @@ NO_TIME_LIMIT = "The reader of ignore patterns asks git with no time limit."
 # ---------------------------------------------------------------- the small project, and how a case is played
 
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
+class Small(small_project.Small):
+    """The module's own small project: one pair of code and page, and no managed settings of the machine."""
 
+    diagnosed = DIAGNOSED
 
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
+        self.patch.setattr(diagnose_platform, "MANAGED", (self.home / "no-such-folder",))
         self.write("src/a.py", "a = 1\n")
         self.write("docs/api.md", PAGE)
         self.dials(coverage=[API])
         self.commit("the first commit")
 
-    def git(self, *args: str, at: Path | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=at or self.root, capture_output=True, text=True, check=False
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def write_json(self, path: str, value: object) -> None:
-        self.write(path, json.dumps(value))
-
-    def dials(self, **own: object) -> None:
-        held = {"module_prefix": "const-", "const-task-close": own}
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
+    def fill(self, commits: int = 1) -> None:
+        """The files of the scenarios beside those of the first state. With more than one commit it has a
+        remote too."""
+        for path, text in self.diagnosed.project.items():
+            self.write(path, text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--amend", "--no-edit")
+        for number in range(1, commits):
+            self.write("src/a.py", f"a = {number + 1}\n")
+            self.commit(f"commit {number + 1}")
+        if commits > 1:
+            self.remote()
 
     def pair(self, *code: str, docs: tuple[str, ...] = ("docs/api.md",), **own: object) -> None:
         self.dials(coverage=[{"name": "api", "code": list(code), "docs": list(docs)}], **own)
-
-    def commit(self, *paragraphs: str) -> str:
-        """The short name of the commit made."""
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", *(w for text in paragraphs for w in ("-m", text)))
-        return self.git("rev-parse", "--short", "HEAD")
-
-    def remote(self, name: str = "origin") -> None:
-        bare = self.home / f"{name}.git"
-        self.git("init", "-q", "--bare", "-b", "main", str(bare), at=self.home)
-        self.git("remote", "add", name, str(bare))
-        self.git("push", "-q", name, "main")
-        self.git("remote", "set-head", name, "main")
 
     def ci(self, *steps: str, path: str = WORKFLOW) -> None:
         self.write(path, "".join(["steps:\n", *steps]))
@@ -140,103 +110,13 @@ class Small:
     def sprung(self) -> bool:
         return (self.home / "sprung").exists()
 
-    def copied_plugin(self, script: str | None = None) -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it; `script` in place of the
-        gate's own entry."""
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / "check-task-close.sh").write_text(script)
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None, at: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(at or self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def report(self, *checks: Check) -> list[str]:
-        """The lines of a whole run of these checks."""
-        said: list[str] = []
-        with self.opened() as found:
-            report.run(found, checks, said.append)
-        return "\n".join(said).split("\n")
-
-    def entry(self, *args: str, plugin: Path | None = None, cwd: Path | None = None) -> Result:
-        """The real entry point, in a process of its own."""
-        script = (plugin or PLUGIN) / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=cwd or self.root)
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
+    def copied_plugin(self, script: str | None = None, name: str = "check-task-close.sh") -> Path:
+        return super().copied_plugin(script, name)
 
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def told(looked: Looked) -> str:
-    return "\n".join(report.lines(looked))
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def only(looked: Looked, kind: Kind, *words: str) -> None:
-    """One thing seen, of this kind, whose texts hold these words."""
-    same((looked.stopped, looked.idle), (None, None))
-    same([thing.kind for thing in looked.seen], [kind])
-    text = told(looked)
-    for word in words:
-        assert word in text, f"{word!r} is not in:\n{text}"
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same(looked.stopped, reason)
+    return small_project.play(Small, tmp_path)
 
 
 def stopped_with(looked: Looked, word: str) -> None:
