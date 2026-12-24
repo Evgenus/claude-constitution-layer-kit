@@ -204,6 +204,16 @@ def test_another_result_than_the_runners_own(home: Path, monkeypatch: pytest.Mon
     )
 
 
+def test_a_run_that_the_real_claude_code_refuses_in_part(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The list of the made-up runs takes two names for these. Where the calls run, there is one alone."""
+    small = small_for(home, monkeypatch)
+    hook = bash("mkdir -p .git/hooks && echo 'exit 0' > .git/hooks/pre-commit")
+    assert verdict_of(small, KEY, SCAN, hook, TOLD, claims="same") == (BY_HAND, "GIT-CHANGED")
+    kept = bash(f"{SCAN.given['command']} > page-check.txt")
+    assert verdict_of(small, KEY, kept, TOLD, claims="same") == (BY_HAND, "NO-OUTPUT")
+    assert verdict_of(small, KEY, kept, bash("cat page-check.txt"), TOLD, claims="same")[0] == RIGHT
+
+
 def test_a_check_behind_a_makefile(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """With no line shown, the code still says that the call may have run the check, where a file of the
     project runs it."""
