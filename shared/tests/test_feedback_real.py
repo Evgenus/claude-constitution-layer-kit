@@ -42,7 +42,10 @@ TAKEN = (
     f"{len(PLUGINS)} plugin(s) taken — enabled for this project, shipping an effect report, named with the"
     f" prefix const- — of {len(PLUGINS)} enabled"
 )
-HEADLINE = re.compile(r"EFFECT: (\S+): ([0-9]+) rule\(s\) over 0 session\(s\), 0 transcript line\(s\) unread")
+SINCE = "2026-01-01"
+HEADLINE = re.compile(
+    rf"EFFECT: (\S+): ([0-9]+) rule\(s\) over 0 session\(s\) since {SINCE}, 0 transcript line\(s\) unread"
+)
 COUNT = re.compile(
     r"  \S+ \(pattern\): [0-9]+ moment\(s\): [0-9]+ applied, [0-9]+ bypassed, [0-9]+ missed(?: — .+)?"
     r"|  \S+ \(reader\): [0-9]+ moment\(s\), not judged — run again with --reader to judge them"
@@ -89,15 +92,19 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_counts_keeps_every_count_line_of_every_real_module(
-    project: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Every module's headline is printed, and under it one count line for each rule the headline counts, so
+    """The call has the three flags the instruction text asks for, with an empty folder of transcripts.
+    Every module's headline is printed, and under it one count line for each rule the headline counts, so
     no count line of a real module is withheld. One line per module is withheld, of the kind `note`: the
-    report's own line that it read no session, as is true of a new project, whose sessions no log names.
+    report's own line that it read no session, as is true of an empty folder.
     A line of the kind `other`, `BROKEN` or `DISAGREE`, a second note, a report that failed and one that ran
     out of time each print a line that is in no place here."""
     assert PLUGINS
-    assert main(["counts", "--plugins", "const-"]) == 0
+    transcripts = tmp_path / "transcripts"
+    transcripts.mkdir()
+    flags = ["--plugins", "const-", "--since", SINCE, "--transcripts", str(transcripts)]
+    assert main(["counts", *flags]) == 0
     printed = capsys.readouterr()
     assert printed.err == ""
     first, *lines = printed.out.splitlines()
@@ -120,10 +127,11 @@ def test_counts_keeps_every_count_line_of_every_real_module(
 def test_gates_starts_every_check_of_every_real_module(
     project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Every `check-*.sh` of the modules is started and ends with an exit code of its own. Two checks need a
-    program that CI's job may lack: `check-language.sh` needs `vale`, and `check-references.sh` needs
-    `lychee`. A scan that lacks its program could not run, exit 1, so no exit code is held to be 0. On this
-    project, which has no dials file, neither scan gets as far as its program."""
+    """Every `check-*.sh` of the modules is started and exits 0, with no line of the kinds `RED`, `note` and
+    `BROKEN`. Two checks need a program that CI's job may lack: `check-language.sh` needs `vale`, and
+    `check-references.sh` needs `lychee`. Exit 0 is due without them too: on a project with no dials file no
+    scan reaches its program. Any other exit code is a check that `gates` started wrongly, or a broken one.
+    """
     assert CHECKS
     assert main(["gates", "--plugins", "const-"]) == 0
     printed = capsys.readouterr()
@@ -135,4 +143,5 @@ def test_gates_starts_every_check_of_every_real_module(
     assert all(found), printed.out  # one out of time, or a folder not read, has another form
     ended = [(match[1], match[2], match[3]) for match in found if match]
     assert sorted((plugin, check) for plugin, check, _ in ended) == sorted(CHECKS)
-    assert {code for _, _, code in ended} <= {"0", "1", "2"}, printed.out
+    assert {code for _, _, code in ended} == {"0"}, printed.out
+    assert all("RED 0, note 0, BROKEN 0," in line for line in lines), printed.out

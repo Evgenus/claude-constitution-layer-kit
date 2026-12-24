@@ -346,6 +346,7 @@ def test_the_text_asks_for_each_of_the_nine_sections_and_no_other() -> None:
 
 
 def test_the_numbers_the_text_states_are_the_tools_own() -> None:
+    """The numbers held are the two limits of `tasks` and the length of the commit id it shows, no other."""
     limits = re.findall(r"at most (\d+) tasks, unless `--limit <n>` asks for more, up to (\d+)\.", texts.TEXT)
     assert limits == [(str(tasks.DEFAULT_LIMIT), str(tasks.MOST))]
     shown = re.findall(r"the first (\d+) characters of the task's commit id", texts.TEXT)
