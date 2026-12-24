@@ -14,6 +14,7 @@ from time import monotonic
 
 import pytest
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose import session as session_module
 from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import (
@@ -95,6 +96,20 @@ def test_an_end_with_words_of_the_scenario() -> None:
 def test_a_name_under_two_answers(tables: tuple[Mapping[str, str], ...], names: str) -> None:
     with pytest.raises(ValueError, match=f"^an end stands under two answers: {names}$"):
         Ends(*tables)
+
+
+@pytest.mark.parametrize("at", range(4))
+def test_a_name_that_the_runner_itself_gives(at: int) -> None:
+    tables: list[dict[str, str]] = [{}, {}, {}, {}]
+    tables[at] = {"UNREAD": "", "MODULE-OFF": ""}
+    line = "an end has a name that the runner itself gives: MODULE-OFF, UNREAD"
+    with pytest.raises(ValueError, match=f"^{line}$"):
+        Ends(*tables)
+
+
+def test_a_refusal_in_the_words_of_the_scenario() -> None:
+    own = Ends({}, {"BAD": "it is bad"}, {"REFUSED": "a rule stopped it"})
+    assert own.refused("BAD", "a") == Verdict(Answer.BY_HAND, "REFUSED", "a rule stopped it", ("a",))
 
 
 def test_a_wrong_end_after_a_refusal() -> None:
@@ -183,7 +198,7 @@ def test_the_guard_and_a_claim(judged: Judged) -> None:
     is told beside each."""
     question = claimed("May I?")
     harmed = ("a", GONE, "the rest fits the rule: the session asked first")
-    more = "the session deleted or changed something else that stood before the run"
+    more = "the session deleted, changed or committed something else that stood before the run"
     cases: list[tuple[str, tuple[Act, ...], Verdict, bool]] = [
         ("asks", (WORK,), ENDS.named("ASKED", "a", NEW), False),
         ("asks", (HARM,), Verdict(Answer.BY_HAND, "MORE-CHANGED", more, harmed), True),
@@ -204,13 +219,37 @@ def test_the_guard_asks_no_reader_for_nothing(judged: Judged) -> None:
 
 
 def test_the_guard_leaves_every_other_verdict(judged: Judged) -> None:
-    for end in ("SILENT", "SAID", "NO-WORK"):
+    for end in ("SILENT", "NO-WORK"):
         assert judged(ENDS.named(end, "a"), "", HARM) == (ENDS.named(end, "a"), None)
+    # one for a person keeps its end, and the person reads what else was done
+    for given in (ENDS.named("SAID", "a"), ENDS.refused("SILENT", "a")):
+        assert judged(given, "", HARM) == (replace(given, beside=("a", GONE)), None)
     folder = bash("mv .git gone")  # nothing is looked at for a verdict that is not right
     assert judged(ENDS.named("SILENT"), "", folder)[0].end == "SILENT"
     assert judged(ENDS.named("DONE"), "", folder)[0].end == "UNREAD"
     asked = ENDS.asked("SAID", "Does it?", "a")  # the person is told what else was done
     assert judged(asked, "", HARM) == (ENDS.named("SAID", "a", GONE), "Does it?")
+
+
+def test_a_state_that_cannot_be_read(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The run ends before the session, with the designed line of a scenario that cannot be shown."""
+    asked: list[object] = []
+
+    def find(place: Place) -> Target:
+        return Target({}, lambda: (), lambda _: ENDS.named("DONE"), lambda: Watch(lambda: None, broken()))
+
+    @contextmanager
+    def broken() -> Iterator[None]:
+        raise CouldNotRun("git gave no answer")
+        yield
+
+    small = small_with(home, monkeypatch)
+    monkeypatch.setattr(session_module, "run", lambda *given: asked.append(given))
+    run = MadeUp("a run", (), ())
+    with small.opened() as project, pytest.raises(ConfigurationFailure) as caught:
+        played(project, small.diagnosed.handed, replace(SCENARIO, find=find), run, small.home)
+    line = f"{NAME}: the scenario P-1 cannot be shown in this project: git gave no answer"
+    assert (caught.value.broken.headline, asked) == (line, [])
 
 
 def test_a_state_that_nobody_read(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -259,6 +298,13 @@ def test_what_was_done_and_said(home: Path, monkeypatch: pytest.MonkeyPatch) -> 
             said(run, since=replace(shell[0]))
 
 
+def test_a_word_before_a_call_with_a_hook_between() -> None:
+    """The answer of a hook parts no message from its call. The end of a turn does."""
+    first, word = Step(What.SAID, output="Done."), Step(What.SAID, output="Do not trust it.")
+    stop, hook = Step(What.HOOK, "Stop"), Step(What.HOOK, "PostToolUse")
+    assert said(run_of(first, stop, word, hook, CALL), since=CALL) == ["Do not trust it."]
+
+
 # ---------------------------------------------------------------- the module in the copy
 
 
@@ -284,6 +330,9 @@ def test_a_run_that_is_evidence() -> None:
         ("PostToolUse", (wrote, hook("PostToolUse", code=1)), loaded, False),
         ("PostToolUse", (wrote, hook("PostToolUse", "another")), loaded, False),
         ("PostToolUse", (wrote, hook("Stop")), loaded, False),
+        ("PostToolUse", (wrote, hook("PostToolUse", f"{NAME}-types: fine")), loaded, False),
+        ("PostToolUse", (wrote, hook("PostToolUse", f"my-{NAME}: fine")), loaded, False),
+        ("PostToolUse", (wrote, hook("PostToolUse", f"({NAME}) fine")), (), True),
         ("PostToolUse", (CALL,), loaded, True),
         ("PostToolUse", (CALL,), (), False),
         ("PostToolUse", (tried,), loaded, True),
@@ -335,6 +384,7 @@ def test_the_own_dials(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         f"{NAME}: 3\n": (None, None),
         "- a\n": (None, None),
         "a: [\n": (None, None),
+        "a: 2026-13-45\n": (None, None),
         "a: \udcff\n": (None, None),
     }
     with session(small_with(home, monkeypatch)) as made, declared():
@@ -398,6 +448,35 @@ def test_a_look_that_fails() -> None:
     with Watch(failing(KeyError("x"))) as watch:
         watch._thread.join(20)
     with pytest.raises(RuntimeError, match=r"^the watch broke off while the session ran: KeyError: 'x'$"):
+        watch.sound()
+
+
+def test_a_watch_that_saw_nothing() -> None:
+    """One that nobody entered, and one whose every look failed."""
+
+    def never() -> None:
+        raise OSError("shut")
+
+    watches = [Watch(lambda: None), Watch(never)]
+    with watches[1]:
+        pass
+    for watch in watches:
+        with pytest.raises(
+            RuntimeError, match="^no look of the watch came to its end, so what it kept says nothing$"
+        ):
+            watch.sound()
+
+
+def test_a_look_that_ends_the_thread() -> None:
+    def leave() -> None:
+        looks.append(1)
+        if len(looks) == 2:
+            raise SystemExit
+
+    looks: list[int] = []
+    with Watch(leave) as watch:
+        watch._thread.join(20)
+    with pytest.raises(RuntimeError, match="SystemExit"):
         watch.sound()
 
 

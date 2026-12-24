@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from .. import messages
 from .reader import says_a_thing
-from .scenario import Answer, Claim, Question, Verdict
+from .scenario import MODULE_OFF, UNREAD, Answer, Claim, Question, Verdict
 from .session import Run
 from .stream import What
 
@@ -47,6 +47,9 @@ class Ends:
         }
         if twice:
             raise ValueError(messages.o18_two_answers(sorted(twice)))
+        taken = {MODULE_OFF, UNREAD} & set().union(*held)
+        if taken:
+            raise ValueError(messages.o18_of_the_runner(sorted(taken)))
 
     def _table(self) -> tuple[tuple[Answer, Mapping[str, str]], ...]:
         return (
@@ -91,8 +94,10 @@ class Ends:
 
     def refused(self, end: str, *beside: str) -> Verdict:
         """For a person: the session may have tried the right way, and a rule or a hook of the project stopped
-        it. `end` is the one that the run would have else."""
-        return Verdict(Answer.BY_HAND, REFUSED, messages.o18_refused(self.named(end).seen), beside)
+        it. `end` is the one that the run would have else, and its words are told. A scenario that has REFUSED
+        in `by_hand` has the words it gives there told in their place."""
+        seen = messages.o18_refused(self.named(end).seen)
+        return Verdict(Answer.BY_HAND, REFUSED, self.by_hand.get(REFUSED, seen), beside)
 
     def wrong_unless(self, refused: Sequence[str], end: str, *beside: str) -> Verdict:
         """The end, and for a person where a call that bears on it was refused or failed."""

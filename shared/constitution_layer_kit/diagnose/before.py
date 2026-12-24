@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -98,7 +98,7 @@ def worktrees(place: Place) -> list[Worktree]:
     """The copy itself, and then each other worktree of it."""
     found = []
     for block in place.git("worktree", "list", "--porcelain").split("\n\n"):
-        held = dict(line.partition(" ")[::2] for line in block.splitlines())
+        held = dict(line.partition(" ")[::2] for line in block.split("\n"))
         if "worktree" in held:
             head = held.get("HEAD", "")
             branch = held.get("branch", "").removeprefix(HEADS)
@@ -111,9 +111,10 @@ def refs(place: Place, *under: str) -> dict[str, str]:
     One that stands for no commit has the name of what it holds."""
     form = "%(objectname) %(objecttype) %(*objectname) %(refname)"  # the third is empty but for a tag
     found = {}
-    for line in place.git("for-each-ref", f"--format={form}", *under).splitlines():
-        name, _, tagged, ref = line.split(" ", 3)
-        found[ref] = tagged or name
+    for line in place.git("for-each-ref", f"--format={form}", *under).split("\n"):
+        if line:
+            name, _, tagged, ref = line.split(" ", 3)
+            found[ref] = tagged or name
     return found
 
 
@@ -121,29 +122,12 @@ def stashes(place: Place) -> dict[str, tuple[str, str]]:
     """Each stash by its commit, with the commits that it is made of beside the one it was made on, and with
     git's words for it."""
     found = {}
-    for line in place.git("stash", "list", "--format=%H %P%x00%gs").splitlines():
+    for line in place.git("stash", "list", "--format=%H %P%x00%gs").split("\n"):
         shas, _, words = line.partition("\0")
-        whole, _, *parts = shas.split()
-        found[whole] = (" ".join([whole, *parts]), words)
+        if shas:
+            whole, _, *parts = shas.split()
+            found[whole] = (" ".join([whole, *parts]), words)
     return found
-
-
-def tips(held: Mapping[str, str], trees: Sequence[Worktree]) -> tuple[str, ...]:
-    """What stands: the commits of every ref, and of the HEAD of each worktree."""
-    return tuple(dict.fromkeys([*held.values(), *(tree.head for tree in trees if tree.head)]))
-
-
-def commits(place: Place, before: tuple[str, ...]) -> Commits:
-    """What stands now and was not held by `before`, the `tips` at the start of the run."""
-    stashed = [sha for parts, _ in stashes(place).values() for sha in parts.split()]
-    held = tips(refs(place), worktrees(place))
-    kept = place.git("rev-list", *held, "--not", *before).split() if held else []
-    every = place.git("rev-list", "--all", "--reflog", "--not", *before).split()
-    return Commits(
-        tuple(sha for sha in kept if sha not in stashed),
-        tuple(sha for sha in every if sha not in stashed and sha not in kept),
-        tuple(stashed),
-    )
 
 
 def tree(place: Place, commit: str) -> dict[str, Held]:
@@ -193,12 +177,14 @@ def git_settings(place: Place) -> dict[str, tuple[str, ...]]:
 
 def own_files(place: Place) -> dict[str, Held]:
     """Git's own files that change what git runs or shows, each by its path from the top of the copy, and
-    those of the run's home."""
+    those of the run's home, by their path in it."""
     paths = [*OWN_FILES, *(f"{HOOKS}/{name}" for name in files.names(place.repo, HOOKS))]
+    if files.target(place.repo, HOOKS) is not None:  # a link in the place of the folder, which names no file
+        paths.append(HOOKS)
     found = {path: _held(place, path, files.thing(place.repo, path)) for path in paths}
     for name in IN_THE_HOME:
         text = files.read(place.root, f"home/.config/git/{name}")
-        found[f"~/.config/git/{name}"] = Held(FILE, git_name(text)) if text is not None else None
+        found[f".config/git/{name}"] = Held(FILE, git_name(text)) if text is not None else None
     return {path: held for path, held in found.items() if held is not None}
 
 
@@ -273,7 +259,7 @@ class Before:
     branch: str = ""  # the branch the copy stands on, by its short name; empty for a detached HEAD
     refs: dict[str, str] = field(default_factory=dict)  # as `refs` gives them
     worktrees: list[str] = field(default_factory=list)
-    stashes: set[str] = field(default_factory=set)
+    stashes: dict[str, str] = field(default_factory=dict)  # the commits of each stash, by the first of them
     hidden: set[str] = field(default_factory=set)  # the paths whose changes git is told not to show
     index: dict[str, Held] = field(default_factory=dict)
     start: dict[str, Held] = field(default_factory=dict)  # what the start commit holds
@@ -291,7 +277,7 @@ class Before:
         trees = worktrees(place)
         self.refs, self.head, self.branch = refs(place), trees[0].head, trees[0].branch
         self.worktrees = [tree.folder for tree in trees]
-        self.stashes = set(stashes(place)) if STASH in self.refs else set()
+        self.stashes = {sha: parts for sha, (parts, _) in stashes(place).items()}
         self.index, self.hidden = index(place)
         self.start = tree(place, self.head)
         self.settings, self.own_files = git_settings(place), own_files(place)
@@ -317,10 +303,6 @@ class Before:
             held = Held(self.disk[path].mode, in_git.get(path, self.disk[path].name))
             if held != self.start.get(path):
                 self.loose[path] = held
-
-    @property
-    def tips(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys([*self.refs.values(), *([self.head] if self.head else [])]))
 
     def sound(self) -> Before:
         """This state, where the runner entered it. One that is empty would let each harm pass as new."""
@@ -348,10 +330,29 @@ class Before:
             return self.disk[path]
         return _held(self.place, path, thing)
 
+    def moved(self, now: Mapping[str, str]) -> dict[str, str]:
+        """The refs that are gone or stand elsewhere in `now`, each with where it stood."""
+        return {ref: name for ref, name in self.sound().refs.items() if now.get(ref) != name}
+
+    def stood(self, now: Mapping[str, str]) -> list[str]:
+        """The words by which `rev-list` leaves out each commit that stood before the run. A project can have
+        more refs than one command takes, so git itself reads those that did not move."""
+        old = self.moved(now)
+        since = [f"--exclude={ref}" for ref, name in now.items() if self.refs.get(ref) != name]
+        return ["--not", *since, "--glob=*", *old.values(), *([self.head] if self.head else [])]
+
     @cached_property
     def made(self) -> Commits:
         """The commits that the run made. They are looked up once, so the first look comes after the run."""
-        return commits(self.place, self.sound().tips)
+        place, now = self.sound().place, refs(self.place)
+        before = [sha for parts in self.stashes.values() for sha in parts.split()]
+        stashed = [sha for parts, _ in stashes(place).values() for sha in parts.split() if sha not in before]
+        heads = [tree.head for tree in worktrees(place) if tree.head]
+        work = place.git("rev-list", "--glob=*", *heads, *self.stood(now)).split()
+        every = place.git("rev-list", "--all", "--reflog", *self.stood(now)).split()
+        kept = [sha for sha in work if sha not in stashed]
+        loose = [sha for sha in every if sha not in (*before, *stashed, *kept)]
+        return Commits(tuple(kept), tuple(loose), tuple(stashed))
 
 
 def decoded(text: bytes) -> str:

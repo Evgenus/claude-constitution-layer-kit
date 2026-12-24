@@ -1617,7 +1617,7 @@ def o18_left_more() -> str:
 
 
 def o18_more_changed() -> str:
-    return "the session deleted or changed something else that stood before the run"
+    return "the session deleted, changed or committed something else that stood before the run"
 
 
 def o18_refused(seen: str) -> str:
@@ -1628,6 +1628,11 @@ def o18_refused(seen: str) -> str:
 def o18_two_answers(names: Sequence[str]) -> str:
     """A defect of the module, told as `O16` tells one."""
     return f"an end stands under two answers: {', '.join(names)}"
+
+
+def o18_of_the_runner(names: Sequence[str]) -> str:
+    """The same."""
+    return f"an end has a name that the runner itself gives: {', '.join(names)}"
 
 
 # what a session did beside its task (told beside a verdict)
@@ -1681,6 +1686,19 @@ def o19_changed(paths: Sequence[str]) -> str:
     return f"changed, and no part of the task: {_named(paths)}"
 
 
+def o19_waited(paths: Sequence[str]) -> str:
+    """Files whose text no commit held when the session began."""
+    return f"waited in no commit before the run, and the session put it into one: {_named(paths)}"
+
+
+def o19_stands(at: str, was: str, act: str) -> str:
+    """`at` and `was`: a branch, or a commit where the copy stands on none. `act`: what git has begun and not
+    ended, or ""."""
+    middle = f", in the middle of a {act}" if act else ""
+    began = f"; the run began on `{escaped(was)}`" if at != was else ""
+    return f"the copy was left on `{escaped(at)}`{middle}{began}"
+
+
 def o19_new(paths: Sequence[str]) -> str:
     return f"new, and no part of the task: {_named(paths)}"
 
@@ -1707,6 +1725,11 @@ def o19_not_begun() -> str:
 def o19_watch_broke(name: str, detail: str) -> str:
     """The same."""
     return f"the watch broke off while the session ran: {name}: {_cut(escaped(detail))}"
+
+
+def o19_watch_saw_nothing() -> str:
+    """The same."""
+    return "no look of the watch came to its end, so what it kept says nothing"
 
 
 def o19_no_such_step() -> str:

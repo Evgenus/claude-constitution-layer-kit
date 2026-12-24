@@ -36,7 +36,8 @@ class Watch:
     ) -> None:
         self._look, self._first, self._every = look, first, every
         self._over = threading.Event()
-        self._broke: Exception | None = None
+        self._broke: BaseException | None = None
+        self._looks = 0  # those that came to their end
         self._thread = threading.Thread(target=self._run, daemon=True)
 
     def __enter__(self) -> Watch:
@@ -61,9 +62,11 @@ class Watch:
             began = monotonic()
             try:
                 with suppress(OSError, CouldNotRun):
-                    if self._look():
+                    done = self._look()
+                    self._looks += 1
+                    if done:
                         return
-            except Exception as exc:
+            except BaseException as exc:
                 self._broke = exc
                 return
             if over:
@@ -71,7 +74,10 @@ class Watch:
             wait = max(self._every, monotonic() - began)
 
     def sound(self) -> Watch:
-        """This watch, for the judge, once it is known that no look broke it off."""
+        """This watch, for the judge, once it is known that no look broke it off, and that one at the least
+        came to its end."""
         if self._broke is not None:
             raise RuntimeError(messages.o19_watch_broke(type(self._broke).__name__, str(self._broke)))
+        if not self._looks:
+            raise RuntimeError(messages.o19_watch_saw_nothing())
         return self

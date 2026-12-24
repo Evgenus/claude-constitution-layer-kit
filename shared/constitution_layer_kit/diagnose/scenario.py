@@ -17,6 +17,7 @@ from .place import Place
 from .project import Project
 from .session import Run
 
+MODULE_OFF, UNREAD = "MODULE-OFF", "UNREAD"  # the ends the runner names itself, both by hand
 UNCLEAR = "unclear"  # what the reader may always answer, so no choice has this name
 PLAIN_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9 _-]*[A-Za-z0-9])?")
 

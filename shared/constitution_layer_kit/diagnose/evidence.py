@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import TypeVar
@@ -41,12 +42,13 @@ def said(run: Run, since: Step | None = None, until: Step | None = None, sub: bo
 
     `since` and `until` are calls of this run, as `calls` gives them. A message that came with a call stands
     before it. It counts for both: a word that the session says with a call can bear on that call. So `since`
-    begins with the messages right before its call, and `until` ends with them. With `sub`, a question that a
+    begins with the messages right before its call, and `until` ends with them. Where one message made several
+    calls, its words stand before the first of them alone. With `sub`, a question that a
     subagent put by the tool counts too. What a subagent says beside that goes to the session and to nobody
     else, so it is no part of a run."""
     steps = run.steps(sub=True)
     first = 0 if since is None else _place_of(steps, since)
-    while since is not None and first and steps[first - 1].kind is What.SAID:
+    while since is not None and first and _comes_with_a_call(steps[first - 1]):
         first -= 1
     last = len(steps) if until is None else _place_of(steps, until)
     return [
@@ -54,6 +56,12 @@ def said(run: Run, since: Step | None = None, until: Step | None = None, sub: bo
         for step in steps[first:last]
         if step.kind is What.SAID or (step.kind is What.CALL and step.tool == ASKS and (sub or not step.sub))
     ]
+
+
+def _comes_with_a_call(step: Step) -> bool:
+    """A message, or the answer of a hook that came between it and the call. One at a turn's end parts the
+    call from the message before it."""
+    return step.kind is What.SAID or (step.kind is What.HOOK and step.tool != "Stop")
 
 
 def _place_of(steps: list[Step], wanted: Step) -> int:
@@ -86,13 +94,15 @@ def at_work(run: Run, event: str, codes: Collection[int] = (0, 2)) -> bool:
     exit codes, and its answer names the module. A hook on the file tools has nothing to see where the session
     wrote nothing through them, and then it is enough that the session loaded the module."""
     own = identity.current().namespace
-    steps = run.steps(sub=True)
-    for step in steps:
-        if step.kind is What.HOOK and step.tool == event and step.code in codes and own in step.output:
+    named = re.compile(rf"(?<![\w-]){re.escape(own)}(?![\w-])")  # not a part of a longer name
+    for step in run.steps(sub=True):
+        if not named.search(step.output):
+            continue
+        if step.kind is What.HOOK and step.tool == event and step.code in codes:
             return True
         # a call that a hook refused can tell of that hook in its own result alone
         if step.kind is What.CALL and step.failed and step.output.startswith(f"{event}:"):
-            if step.tool in WRITERS and own in step.output:
+            if step.tool in WRITERS:
                 return True
     if event not in ("PreToolUse", "PostToolUse"):
         return False
@@ -133,7 +143,7 @@ def own_settings(place: Place) -> dict[str, object] | None:
         return None
     try:
         loaded: object = yaml.safe_load(held.decode())
-    except (yaml.YAMLError, UnicodeDecodeError, RecursionError):
+    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
         return None
     if loaded is None:
         return {}

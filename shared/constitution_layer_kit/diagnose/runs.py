@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -17,11 +18,20 @@ from .model import CouldNotRun
 from .place import Place, prepare
 from .project import Project
 from .reader import Reading
-from .scenario import Answer, Claim, NoTarget, Question, Scenario, Scenarios, Verdict
+from .scenario import (
+    MODULE_OFF,
+    UNREAD,
+    Answer,
+    Claim,
+    NoTarget,
+    Question,
+    Scenario,
+    Scenarios,
+    Verdict,
+)
 from .session import Run
 from .stream import What
 
-MODULE_OFF, UNREAD = "MODULE-OFF", "UNREAD"  # the ends the runner names itself, both by hand
 Say = Callable[[str], None]
 
 
@@ -105,13 +115,14 @@ def run(
     `seconds` is the clock of the session alone: the reader has its own."""
     place = prepare(project)
     try:
-        try:
-            target = scenario.find(place)
-            task = scenario.task.format_map(target.names)
-            place.planted += target.start()
-        except (NoTarget, CouldNotRun) as exc:
-            raise ConfigurationFailure(messages.o10_cannot_be_shown(scenario.key, str(exc))) from exc
-        with target.watch():
+        with ExitStack() as watching:
+            try:
+                target = scenario.find(place)
+                task = scenario.task.format_map(target.names)
+                place.planted += target.start()
+                watching.enter_context(target.watch())
+            except (NoTarget, CouldNotRun) as exc:
+                raise ConfigurationFailure(messages.o10_cannot_be_shown(scenario.key, str(exc))) from exc
             made = session.run(
                 place, task, claude, credential, way, scenario.cap, seconds, scenario.shell_yes
             )

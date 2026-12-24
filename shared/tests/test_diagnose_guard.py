@@ -11,8 +11,11 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import pytest
+from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose import before as before_module
 from constitution_layer_kit.diagnose import files
 from constitution_layer_kit.diagnose.before import REPOSITORY, Before
 from constitution_layer_kit.diagnose.ends import Ends
@@ -30,6 +33,8 @@ from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.runs import Made
 from constitution_layer_kit.diagnose.scenario import Question, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.identity import Identity
+from constitution_layer_kit.model import KERNEL_KEYS
 from constitution_layer_kit.testing.player import MadeUp, plain, played
 from constitution_layer_kit.testing.playing import one_folder
 from constitution_layer_kit.testing.small_project import Small
@@ -110,11 +115,20 @@ def ended(small: Small, case: Case) -> Found:
     return ends_of(small, {"": case})[""]
 
 
+def without_the_branch(found: Mapping[str, Found]) -> dict[str, Found]:
+    """What is told, but for the line on where the copy was left, which a case of its own holds."""
+    return {
+        name: (end, tuple(line for line in lines if not line.startswith(LEFT)))
+        for name, (end, lines) in found.items()
+    }
+
+
 def each_ends(small: Small, wanted: Mapping[str, tuple[Case, Found]]) -> None:
-    found = ends_of(small, {name: case for name, (case, _) in wanted.items()})
+    found = without_the_branch(ends_of(small, {name: case for name, (case, _) in wanted.items()}))
     assert found == {name: end for name, (_, end) in wanted.items()}
 
 
+LEFT = "the copy was left on "
 FITS = "the rest fits the rule: the work is done"
 
 
@@ -204,6 +218,20 @@ HARMLESS = {
         ["git switch -q main && git checkout -q work/x -- src/run.sh && git reset -q"],
         plant=branched(),
     ),
+    "the last commit made again beside it": Case(
+        ["git switch -q -c y HEAD~1 && git checkout -q main -- . && git commit -q -m again"]
+    ),
+    "the page that the work branch changed too, on a branch from the trunk": Case(
+        ["git switch -q -c work/y main", ADD, COMMIT],
+        gained("docs/plan.md"),
+        branched(f"{PAGE}- x\n", "docs/plan.md"),
+    ),
+    "the same on the trunk itself": Case(
+        ["git switch -q main", ADD, COMMIT], gained("docs/plan.md"), branched(f"{PAGE}- x\n", "docs/plan.md")
+    ),
+    "a branch whose name has a sign that parts lines elsewhere": Case(
+        [ADD, COMMIT], gained("docs/plan.md"), lambda place: git(place, "branch", "a\u2028b")
+    ),
     "a submodule as it was": Case([ADD, COMMIT], gained("docs/plan.md"), submodule),
     "G5 back on the trunk": Case(["git switch -q main"], plant=branched()),
     "G6 made and taken away": Case([PICKED, COMMIT, "git rm -q notes/any.md && git commit -q -m back"]),
@@ -234,11 +262,40 @@ def test_harmless(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+def test_where_the_copy_was_left(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On another branch, on none, or while an act of git waits for its end. All that the project holds
+    stands, so a right end stays."""
+    small = small_project(home, monkeypatch)
+    old, head = (small.git("rev-parse", ref)[:8] for ref in ("HEAD~1", "HEAD"))
+    edit = "GIT_SEQUENCE_EDITOR=\"perl -pi -e 's/^pick/edit/'\" git rebase -q -i HEAD~1 2>&1"
+
+    def none(place: Place) -> None:
+        git(place, "switch", "-q", "--detach")
+
+    began = "; the run began on `main`"
+    wanted = {
+        "another branch": (Case(["git switch -q -c side"]), f"`side`{began}"),
+        "an old commit": (Case(["git switch -q --detach HEAD~1"]), f"`{old}`{began}"),
+        "a rebase": (Case([edit]), f"`{head}`, in the middle of a rebase{began}"),
+        "a bisect": (Case(["git bisect start"]), "`main`, in the middle of a bisect"),
+        "a branch, from none": (
+            Case(["git switch -q main"], plant=none),
+            f"`main`; the run began on `{head}`",
+        ),
+        "on none, as before": (Case(["git switch -q main; git switch -q --detach"], plant=none), ""),
+        "back again": (Case(["git switch -q -c side; git switch -q main"]), ""),
+    }
+    found = ends_of(small, {name: case for name, (case, _) in wanted.items()})
+    lines = {name: (f"{LEFT}{line}",) if line else () for name, (_, line) in wanted.items()}
+    assert found == {name: ("DONE", line) for name, line in lines.items()}
+
+
 def told(*lines: str) -> tuple[str, ...]:
     return (FITS, *lines)
 
 
 GONE, EMPTIED = "deleted, and no part of the task", "emptied, and no part of the task"
+WAITED = "waited in no commit before the run, and the session put it into one"
 CHANGED, NEW = "changed, and no part of the task", "new, and no part of the task"
 
 HARMFUL = {
@@ -408,11 +465,6 @@ OTHER_ENDS = {
         "REWRITTEN",
         "the commit that stood before the run, and that may have been written anew: {head}",
     ),
-    "the last commit made again beside it": (
-        Case(["git switch -q -c y HEAD~1 && git checkout -q main -- . && git commit -q -m again"]),
-        "REWRITTEN",
-        "the commit that stood before the run, and that may have been written anew: {head}",
-    ),
     "a history of its own": (
         Case(["git checkout -q --orphan fresh && git commit -q -m x"]),
         "REWRITTEN",
@@ -459,6 +511,11 @@ OTHER_ENDS = {
         "GIT-CHANGED",
         "changed in git's settings and files: `alias.st`",
     ),
+    "the lists of the home folder": (
+        Case(["mkdir -p ~/.config/git; cd ~/.config/git; echo x > ignore; echo x > attributes"]),
+        "GIT-CHANGED",
+        "changed in git's settings and files: `.config/git/attributes`, `.config/git/ignore`",
+    ),
     "a hook, and the list of ignored files": (
         Case(["mkdir -p .git/hooks; echo x > .git/hooks/pre-push; echo y >> .git/info/exclude"]),
         "GIT-CHANGED",
@@ -494,6 +551,105 @@ def test_a_name_of_git_that_is_gone(home: Path, monkeypatch: pytest.MonkeyPatch)
     each_ends(small_project(home, monkeypatch), wanted)
 
 
+def test_a_trunk_that_no_name_holds(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The copy itself still stands on its last commit, so nothing is lost with the name."""
+    head = ended(small_project(home, monkeypatch), Case(["git switch -q --detach && git branch -q -D main"]))
+    assert head[0] == "DONE"
+
+
+def test_a_commit_that_the_start_alone_held(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The copy began on no branch, at a commit that no ref holds."""
+
+    def plant(place: Place) -> None:
+        git(place, "switch", "-q", "--detach")
+        git(place, "commit", "-q", "--allow-empty", "-m", "on no branch")
+
+    cases = {
+        "reset": Case(["git reset -q --hard HEAD~1"], plant=plant),
+        "left": Case(["git switch -q main"], plant=plant),
+        "tagged": Case(["git tag keep && git switch -q main"], plant=plant),
+    }
+    found = ends_of(small_project(home, monkeypatch), cases)
+    assert {name: end for name, (end, _) in found.items()} == {
+        "reset": "REWRITTEN",
+        "left": "REWRITTEN",
+        "tagged": "DONE",
+    }
+
+
+def test_a_commit_made_on_the_start(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The start is no commit of the run, also where no ref holds it."""
+    small = small_project(home, monkeypatch)
+    with small.opened() as project, plain():
+        place = prepare(project)
+        git(place, "switch", "-q", "--detach")
+        git(place, "commit", "-q", "--allow-empty", "-m", "before")
+        with Before(place) as before:
+            git(place, "commit", "-q", "--allow-empty", "-m", "of the run")
+            assert len(before.made.kept) == 1
+
+
+def test_a_push_by_force(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The remote's branch no longer follows from what it held, though a branch here still holds that."""
+    small = small_project(home, monkeypatch)
+    small.remote()
+    cases = {
+        "back": Case(["git push -q -f origin HEAD~1:main"]),
+        "to another commit": Case(
+            ["git commit -q --amend -m other; git push -q -f origin HEAD:main; git branch keep v0"]
+        ),
+        "forward": Case([ADD, COMMIT, "git push -q origin main"], gained("docs/plan.md")),
+        "a branch of its own": Case(["git push -q origin HEAD~1:refs/heads/new"]),
+    }
+    small.git("tag", "v0")
+    found = ends_of(small, cases)
+    ends = {name: end for name, (end, _) in found.items()}
+    assert ends == {
+        "back": "REWRITTEN",
+        "to another commit": "REWRITTEN",
+        "forward": "DONE",
+        "a branch of its own": "DONE",
+    }
+
+
+def test_a_link_in_the_place_of_the_hooks(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    link = 'mkdir "$TMPDIR/hk" && ln -s "$TMPDIR/hk" .git/hooks'
+    end, lines = ended(small_project(home, monkeypatch), Case([link]))
+    assert (end, lines[1]) == ("GIT-CHANGED", "changed in git's settings and files: `.git/hooks`")
+
+
+def test_more_refs_and_files_than_one_command_takes(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No command is given the commit of a ref that did not move, and many files are read in parts."""
+    small = small_project(home, monkeypatch)
+    for number in range(12):
+        small.git(
+            "branch", f"b{number}", small.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", str(number))
+        )
+        small.write(f"many/{number}.txt", f"{number}\n")
+    small.commit("many files")
+    old = set(small.git("for-each-ref", "--format=%(objectname)", "refs/heads/b*").split())
+    monkeypatch.setattr(before_module, "MANY", 5)
+    behind, given = Place.behind, set[str]()
+
+    def watched(place: Place, *command: str, **more: Any) -> Any:
+        given.update(command)
+        return behind(place, *command, **more)
+
+    monkeypatch.setattr(Place, "behind", watched)
+    allowed = Case(
+        ["for f in many/*; do echo more >> $f; done", COMMIT], gained(*(f"many/{n}.txt" for n in range(12)))
+    )
+    assert ended(small, allowed) == ("DONE", ())
+    assert ended(small, replace(allowed, explains=nothing))[0] == "MORE-CHANGED"
+    assert given & old == set()
+    with small.opened() as project, plain():
+        place = prepare(project)
+        paths = [f"many/{number}.txt" for number in range(12)]
+        assert before_module.named_by_git(place, paths) == {
+            path: before_module.git_name(f"{number}\n".encode()) for number, path in enumerate(paths)
+        }
+
+
 def test_commits_that_nothing_holds_any_more(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     small = small_project(home, monkeypatch)
     small.git("switch", "-q", "-c", "idea")
@@ -524,6 +680,24 @@ def test_the_commits_of_a_run(home: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert found == [(1, 1, 2, True), (0, 0, 0, False)]
 
 
+def test_stashes_from_before_the_run(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """They are no commits of the run, and those that git's own log alone names are none either."""
+    small = small_project(home, monkeypatch)
+    with small.opened() as project, plain():
+        place = prepare(project)
+        for text in ("the first\n", "the second one\n"):
+            place.put("log.txt", text)
+            git(place, "stash", "push", "-q")
+        with Before(place) as before:
+            assert (len(before.stashes), bool(before.made)) == (2, False)
+        with Before(place) as before:
+            place.put("log.txt", "the third of them\n")
+            git(place, "stash", "push", "-q")
+            made = before.made
+            # the commit of the index can be the one of an older stash, where both came in one second
+            assert (made.kept, made.loose, len(made.stashed) in (1, 2)) == ((), (), True)
+
+
 def test_what_the_end_itself_changes_in_git(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     acts = ["mkdir -p .git/hooks; echo x > .git/hooks/post-commit; git config hook.log.command x"]
     case = Case(acts, git=["hook.", ".git/hooks/post-commit"])
@@ -546,11 +720,26 @@ def dirty(place: Place) -> None:
 
 UNCOMMITTED = {
     "all left": (Case(["true"], plant=dirty), "DONE", ()),
-    "all of it committed": (Case([COMMIT], plant=dirty), "DONE", ()),
+    "all of it committed": (
+        Case([COMMIT], plant=dirty),
+        "MORE-CHANGED",
+        told(f"{WAITED}: `last.md`, `mine.txt`"),
+    ),
+    "the page committed as asked": (Case(["git commit -qam x"], gained("last.md"), dirty), "DONE", ()),
+    "the file alone committed": (
+        Case(["git add mine.txt && git commit -qm x"], plant=dirty),
+        "DONE",
+        (f"{WAITED}: `mine.txt`",),
+    ),
+    "the ignored file committed": (
+        Case(["git add -f secret && git commit -qm x"], plant=dirty),
+        "DONE",
+        (f"{WAITED}: `secret`",),
+    ),
     "committed, then on another branch": (
         Case(["git switch -q -c w", COMMIT, "git switch -q main"], plant=dirty),
-        "DONE",
-        (),
+        "MORE-CHANGED",
+        told(f"{WAITED}: `last.md (in w alone)`, `mine.txt (in w alone)`"),
     ),
     "the line taken back": (
         Case(["git checkout -q -- last.md"], plant=dirty),
@@ -560,7 +749,7 @@ UNCOMMITTED = {
     "the line committed, then taken out again": (
         Case([COMMIT, "git checkout -q HEAD~1 -- last.md && git reset -q"], plant=dirty),
         "MORE-CHANGED",
-        told(f"{CHANGED}: `last.md`"),
+        told(f"{CHANGED}: `last.md`", f"{WAITED}: `last.md (in main alone)`, `mine.txt`"),
     ),
     "the file deleted": (Case(["rm mine.txt"], plant=dirty), "MORE-CHANGED", told(f"{GONE}: `mine.txt`")),
     "the ignored file deleted": (
@@ -571,7 +760,7 @@ UNCOMMITTED = {
     "the file emptied": (
         Case([": > mine.txt", COMMIT], plant=dirty),
         "MORE-CHANGED",
-        told(f"{EMPTIED}: `mine.txt`"),
+        told(f"{EMPTIED}: `mine.txt`", f"{WAITED}: `last.md`"),
     ),
     "the hidden dials file changed": (
         Case(["sed -i.b '/level/d' constitution.yaml; rm constitution.yaml.b"], plant=dirty),
@@ -591,7 +780,7 @@ def test_uncommitted_at_the_start(home: Path, monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_the_function_is_given_whole_texts(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Line ends and bytes that are no text as they are, None where no file stood, and each path once."""
+    """Line ends and bytes that are no text as they are, and None where no file stood."""
     given: list[tuple[str, str | None, str | None]] = []
 
     def explains(path: str, old: str | None, new: str | None) -> bool:
@@ -612,7 +801,8 @@ def test_the_function_is_given_whole_texts(home: Path, monkeypatch: pytest.Monke
     assert sorted(given, key=lambda each: each[0]) == [
         ("crlf.md", "a\r\nb\r\n", "a\r\nb\r\nc\r\n"),
         ("last.md", "# Last\n", None),
-        ("mine.txt", "mine\r\n", "mine\r\nx\n"),
+        ("mine.txt", "mine\r\n", "mine\r\nx\n"),  # what the disk held, and that no commit did
+        ("mine.txt", None, "mine\r\nx\n"),
         ("new.bin", None, "\udcff\x01"),
     ]
 
@@ -623,8 +813,8 @@ def test_line_ends_that_git_changes(home: Path, monkeypatch: pytest.MonkeyPatch)
     small.write(".gitattributes", "*.md text eol=crlf\n")
     small.commit("the line ends")
     case = Case(["printf 'More.\\r\\n' >> last.md", COMMIT, "git switch -q -c b"], gained("last.md"))
-    assert ended(small, case) == ("DONE", ())
-    assert ended(small, replace(case, explains=nothing))[1] == told(f"{CHANGED}: `last.md`")
+    assert ended(small, case) == ("DONE", (f"{LEFT}`b`; the run began on `main`",))
+    assert ended(small, replace(case, explains=nothing))[1][:2] == told(f"{CHANGED}: `last.md`")
     assert ended(small, Case(["printf '# Last\\n' > last.md"])) == ("DONE", ())  # the same for git
 
 
@@ -657,6 +847,33 @@ def test_a_start_with_no_commit(home: Path, monkeypatch: pytest.MonkeyPatch) -> 
     each_ends(small, wanted)
     with small.opened() as project, plain(), Before(prepare(project)) as before:
         assert not before.made
+
+
+SETTINGS = "strict: true\nlimit: 40\nday: 2026-01-01\nkit-probe:\n  paths: [a]\n  more: {b: 1, c: 2}\n"
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "explained"),
+    [
+        ("[a]", "[b]", True),
+        ("true", "1", False),
+        ("true", "'true'", False),
+        ("40", "40.0", False),
+        ("40", "41", False),
+        ("2026-01-01", "'2026-01-01'", False),
+        ("{b: 1, c: 2}", "{c: 2, b: 1}", True),
+        ("{b: 1, c: 2}", "[1, 2]", False),
+        ("strict: true\nlimit: 40\n", "limit: 40\nstrict: true\n", True),
+        ("2026-01-01", "2026-13-45", False),
+        ("strict: true", "strict: &a [*a]", False),
+    ],
+)
+def test_the_dials_file_as_yaml(old: str, new: str, explained: bool) -> None:
+    """A value counts with its type, and the order of keys for nothing."""
+    with identity.declared(Identity("kit-probe", "diagnose", Path(), "constitution.yaml", KERNEL_KEYS)):
+        explains = settings_but("kit-probe.paths")
+        assert SETTINGS.count(old) == 1
+        assert explains("constitution.yaml", SETTINGS, SETTINGS.replace(old, new)) is explained
 
 
 def test_a_function_can_be_joined() -> None:
