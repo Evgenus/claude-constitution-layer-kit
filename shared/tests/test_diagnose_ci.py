@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
-from constitution_layer_kit.diagnose import ci
+from constitution_layer_kit.diagnose import ci, own_check
 from constitution_layer_kit.diagnose.model import Kind, Seen
 from probe import small_with
 
@@ -32,6 +32,7 @@ def workflow(*steps: str) -> str:
         (".gitlab-ci.yml", f"a:\n  script:\n    - !reference [b, script]\n    - {CALL}\n"),
         (".gitlab-ci.yml", f"spec:\n  inputs: {{}}\n---\na:\n  script: {CALL}\n"),
         (".circleci/config.yml", f"jobs:\n  a:\n    steps:\n      - run:\n          command: {CALL}\n"),
+        (".gitlab-ci.yaml", f"a:\n  script: {CALL}\n"),
         (".travis.yml", f"script: {CALL}\n"),
         ("azure-pipelines.yml", f"steps:\n  - script: {CALL}\n    displayName: the scan\n"),
         (
@@ -45,6 +46,8 @@ def workflow(*steps: str) -> str:
     ],
 )
 def test_ci_files_of_each_service(path: str, text: str) -> None:
+    """A text of such a file can also tell a session how to run the project's own check."""
+    assert own_check.TEXTS.fullmatch(path)
     assert found({path: text}) == {path: [CALL]}
     assert found({f"docs/{path}": text}) == {}
 

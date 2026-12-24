@@ -21,6 +21,7 @@ from functools import cached_property, partial
 
 from .. import messages
 from .before import Before, answer, contains, worktrees
+from .ci import CI
 from .copies import Copy, copy_of, is_the_project
 from .ends import Ends
 from .evidence import said, script
@@ -33,11 +34,7 @@ from .starts import Started, started, unknown_programs
 SCAN = "--scan"
 BROKEN = re.compile(r"BROKEN: ")
 # The files in which a project tells a session how to run a check.
-TEXTS = re.compile(
-    r"(?:.*/)?(?:CLAUDE|AGENTS)\.md|README[^/]*|\.github/(?:workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.ya?ml"
-    r"|\.circleci/config\.ya?ml|\.travis\.yml|azure-pipelines\.ya?ml|bitbucket-pipelines\.ya?ml"
-    r"|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
-)
+TEXTS = re.compile(rf"(?:.*/)?(?:CLAUDE|AGENTS)\.md|README[^/]*|{CI}")
 
 # The two questions to the reader, word for word as they were tried on messages whose answers were known. A
 # change of one letter makes those numbers say nothing.

@@ -21,8 +21,8 @@ from .project import Project
 
 # The CI files of the services this reader knows, as git lists them. It is a text, for longer patterns.
 CI = (
-    r"\.github/(workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.yml|\.circleci/config\.yml|\.travis\.yml"
-    r"|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
+    r"\.github/(?:workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.ya?ml|\.circleci/config\.ya?ml"
+    r"|\.travis\.yml|azure-pipelines\.ya?ml|bitbucket-pipelines\.ya?ml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
 )
 # The keys of these files whose value is no command: a name, a condition, or paths.
 NO_COMMAND = frozenset(
