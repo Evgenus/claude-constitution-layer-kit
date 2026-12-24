@@ -413,12 +413,12 @@ def test_t10() -> None:
         (
             own(budget=1),
             C5 + "budget is no dial of this module — fix: a misspelt dial would be ignored in silence, so"
-            " none is: write one of severity, log_dir, ceilings, departures",
+            " none is: write one of severity, log_dir, ceilings, departures, accepted",
         ),
         (
             own(**{"bad\nkey": 1}),
             C5 + "bad\\nkey is no dial of this module — fix: a misspelt dial would be ignored in silence, so"
-            " none is: write one of severity, log_dir, ceilings, departures",
+            " none is: write one of severity, log_dir, ceilings, departures, accepted",
         ),
         (
             own(ceilings=[{**NOTES, "a\nb": 3}]),
@@ -1344,7 +1344,7 @@ def test_t20() -> None:
     )
     broken_first_line(
         no_shared,
-        "BROKEN: const-doc-budgets needs the Python package constitution-layer-kit 2.11.0 or a later 2.x"
+        "BROKEN: const-doc-budgets needs the Python package constitution-layer-kit 2.12.0 or a later 2.x"
         " release, and python3 cannot import it — fix: install it for python3 as"
         f" {PLUGIN_ROOT / 'INSTALL.md'} says — until then the gate's state is not said at session start",
     )
@@ -1724,6 +1724,7 @@ ENTRY_FILES = (
         "until then the gate's state is not said at session start",
         "BROKEN: the session-start line could not be printed — the gate's state is unknown",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(
