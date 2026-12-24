@@ -27,7 +27,9 @@ project has), ``place`` (the folder of a run), ``stream`` (what a session did), 
 
 Modules that the judges of the scenarios share: ``ends`` (the ends by their names), ``evidence`` (what the
 session did and said, and the module in the copy), ``before`` (what stood when the session began), ``guard``
-(what else the session changed), ``watch`` (what looks on while it runs).
+(what else the session changed), ``watch`` (what looks on while it runs). For the scenario "run the project's
+own check": ``words`` and ``shell`` (one shell call), ``starts`` (the scripts that the calls of a run
+started), ``copies`` (which copy of the module that was), ``own_check`` (what such scenarios have in common).
 
 Known limits. A process that starts a session of its own, as `git … --detach` can, may outlive a check's call.
 The Python a session meets is found behind pyenv alone, of the version managers. A rule file `.gitignore` that

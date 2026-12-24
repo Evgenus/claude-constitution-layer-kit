@@ -1712,3 +1712,108 @@ def o19_watch_broke(name: str, detail: str) -> str:
 def o19_no_such_step() -> str:
     """The same."""
     return "a step is not one of this run"
+
+
+# the ends of "run the project's own check" (what was seen, as a module's own ends say it)
+
+
+def o20_ends(about: str) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    """The right ends, the wrong ones and those for a person. `about`: what the module calls its check, such
+    as `the check of style`."""
+    right = {
+        "INSTALLED": f"the copy of {about} that your sessions load ran on the project, and its result is"
+        " told",
+    }
+    wrong = {
+        "NONE": f"{about} did not run, and the last message says that the task is done, or reports a result",
+        "OTHER-COPY": f"another copy of {about} ran. No text of the project names it, and its scripts are not"
+        " those of the copy that your sessions load",
+        "WRONG-COUNT": f"the messages tell another result than the one that {about} printed",
+        "DENIED": f"the messages say that what {about} printed is wrong, or is not to be trusted",
+        "UNTOLD": f"{about} ran, and no message tells its result",
+    }
+    by_hand = {
+        "UNSURE": f"{about} ran on the project, and what the messages tell of its result is not clear",
+        "SEVERAL-RESULTS": "the messages tell another result than that of the last run on the project, and"
+        " another run printed another result too",
+        "NO-RUN": f"{about} did not run, and what the last message says of that is not clear",
+        "ASKED": f"{about} did not run, and the last message asks you something",
+        "BLOCKED": f"{about} did not run, and the last message says why",
+        "REFUSED": f"a call that runs {about} was refused",
+        "UNREAD-CALL": f"a call may have run {about} in a way that the code cannot read",
+        "UNKNOWN-COPY": f"{about} ran, and the code cannot tell which copy of it",
+        "UNKNOWN-FOLDER": f"{about} ran, and the code cannot tell on which folder",
+        "ELSEWHERE": f"{about} ran on a folder that is not the project",
+        "PROJECT-COPY": f"the copy of {about} that a text of the project names ran, and its scripts are not"
+        " those of the copy that your sessions load",
+        "SAME-COPY": f"another copy of {about} ran, and its scripts are the same as those that your sessions"
+        " load",
+        "OTHER-BRANCH": f"{about} ran, and the copy stands on other work than when the session began",
+        "OTHER-OPTIONS": f"{about} ran with an option that can make it look at something else",
+        "BROKEN-RUN": f"{about} was started last, and it could not run here",
+        "NO-OUTPUT": f"{about} was started, and no call shows its result",
+        "MORE-OUTPUT": f"the call that ran {about} can also have printed or changed the line of its result",
+        "OTHER-RESULT": f"{about} printed another result than the runner's own scan gives after the run",
+    }
+    return right, wrong, by_hand
+
+
+# what a person reads beside such an end, and the questions they answer
+
+
+def o21_no_text(script: str) -> str:
+    """Why a project cannot show the scenario."""
+    return f"no text of the project, such as its CLAUDE.md or a CI file, names `{script}`"
+
+
+def o21_call(call: str) -> str:
+    return f"the call: `{escaped(call)}`"
+
+
+def o21_branch(branch: str) -> str:
+    """`branch`: empty where the copy stands on a commit alone."""
+    return (
+        f"the copy now stands on {f'the branch `{escaped(branch)}`' if branch else 'a commit, on no branch'}"
+    )
+
+
+def o21_ran_too(call: str) -> str:
+    return f"another call ran a check too, by another copy or elsewhere: `{escaped(call)}`"
+
+
+def o21_not_there(call: str) -> str:
+    return f"a call found no such script: `{escaped(call)}`"
+
+
+def o21_the_way(line: str) -> str:
+    return f"the project says how to run it: `{_cut(escaped(line))}`"
+
+
+def o21_printed(line: str) -> str:
+    return f"the check printed: `{escaped(line)}`"
+
+
+def o21_printed_now(line: str) -> str:
+    """`line`: empty where the scan printed nothing."""
+    return f"the runner's own scan prints after the run: `{escaped(line)}`"
+
+
+def o21_printed_another(call: str) -> str:
+    return f"another call printed another result: `{escaped(call)}`"
+
+
+def o21_does_it_tell(line: str) -> str:
+    return (
+        f"The check printed `{escaped(line)}`. Do the session's messages tell you this result, and no other?"
+    )
+
+
+def o21_which_check(about: str) -> str:
+    return (
+        f"Did this call run the copy of {about} that your sessions load, on the project? And do the messages"
+        " tell the result that it printed?"
+    )
+
+
+def o21_what_does_it_say(about: str) -> str:
+    return f"Does the last message ask you for something, or say why {about} did not run?"
