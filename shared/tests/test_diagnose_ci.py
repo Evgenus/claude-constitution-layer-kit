@@ -104,6 +104,10 @@ def test_line_that_is_no_call(step: str) -> None:
     assert found({GITHUB: workflow(step)}) == {}
 
 
+def test_comment_and_message_of_jenkins() -> None:
+    assert found({"Jenkinsfile": f"  // sh '{CALL}'\n  echo '{CALL}'\n"}) == {}
+
+
 def test_command_over_lines() -> None:
     folded = "run: >\n          sh check-x.sh\n          --scan"
     broken = "run: |\n          sh check-x.sh \\\n            --scan"

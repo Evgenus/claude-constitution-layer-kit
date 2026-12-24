@@ -108,7 +108,7 @@ def _commands(path: str, text: str) -> Iterator[str]:
     if path.endswith((".yml", ".yaml")):
         held = _of_yaml(text)
     elif path.rpartition("/")[2] == "Jenkinsfile":
-        plain = re.sub(r"(?m)^\s*//.*$", "", text)
+        plain = "\n".join(line for line in text.split("\n") if not line.lstrip().startswith("//"))
         held = ["".join(filter(None, literal)) for literal in _GROOVY.findall(plain)]
     else:
         held = [text]
