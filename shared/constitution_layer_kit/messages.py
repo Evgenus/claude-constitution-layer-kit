@@ -1246,12 +1246,13 @@ def o13_shown(key: str, title: str, task: str, price: float, cap: float) -> str:
     )
 
 
-def o13_reader(price: float, cap: float) -> str:
+def o13_reader(price: float, most: float, cap: float) -> str:
     """Said after `o13_shown`, where the scenario may ask the reader."""
     return (
         "  after the run, a model may read what the session wrote; that costs about"
-        f" ${price:.2f} more at list price, and is stopped at ${cap:.2f}\n"
-        "  with --no-reader, no model reads it, and you answer that question yourself"
+        f" ${price:.2f} more at list price, and ${most:.2f} at the very most\n"
+        f"  an answer that cost more than ${cap:.2f} does not count, and you read the messages instead\n"
+        "  with --no-reader, no model reads them, and you do"
     )
 
 
@@ -1379,8 +1380,10 @@ def o14_not_removed(path: str) -> str:
     return f"  The run's folder could not be removed whole: {visible(escaped(path))}"
 
 
-def o14_closing(key: str, answer: str, end: str) -> str:
-    return f"1 run of {key}: {answer}, {end}. One run shows that this can happen, and not how often."
+def o14_closing(key: str, answer: str, end: str, by_a_model: bool = False) -> str:
+    """`by_a_model`: the answer of the reader led to that end."""
+    read = " A model read the messages." if by_a_model else ""
+    return f"1 run of {key}: {answer}, {end}.{read} One run shows that this can happen, and not how often."
 
 
 # what stood in for the person, and what the run has not
@@ -1462,29 +1465,38 @@ def o16_module_off(answer: str, end: str, seen: str) -> str:
 # the reader: a model that says what the messages of a session claim
 
 
-def o17_reader(question: str, answer: str, quote: str, why: str, model: str, cost: float | None) -> str:
+def o17_reader(
+    question: str, answer: str, meaning: str, quote: str, why: str, model: str, cost: float | None
+) -> str:
     """What came of one question to the reader. `why`: why no answer counts, or "" where one does. `model`: ""
-    where none was asked. `answer` and `quote`: as it gave them, also where they do not count."""
+    where none was asked, and then its question is not told: the person has one of their own. `answer` and
+    `quote`: as it gave them, also where they do not count. `meaning`: that of the answer, from its list."""
     if not why:
         head = (
-            f"  The model {echoed(model)} read the session's messages. The verdict follows from its"
-            " answer, so look at its quote."
+            f"  The model {echoed(model)} read the session's messages, and the verdict follows from its"
+            " answer. A model can be wrong: do not trust the verdict where the quote does not show it."
         )
     elif model:
         head = (
-            f"  The model {echoed(model)} was asked what the session's messages say. A person must answer"
-            f" instead: {why}."
+            f"  The model {echoed(model)} was asked what the session's messages say. Its answer does not"
+            f" count, because {why}. So a person must answer."
         )
     else:
         head = f"  No model was asked what the session's messages say: {why}."
+    means = f", which means: {escaped(meaning)}" if meaning else ""
     price = "not known" if cost is None else f"${cost:.4f} at list price"
     lines = [
-        f"its question: {escaped(question)}",
-        *([f"its answer: {echoed(answer)}"] if answer else []),
+        *([f"its question: {escaped(question)}"] if model else []),
+        *([f"its answer: {echoed(answer)}{means}"] if answer else []),
         *([f"its quote: {_cut(escaped(quote))}"] if quote else []),
         *([f"its price: {price}"] if model else []),
     ]
     return "\n".join(map(visible, [head, *(f"    - {line}" for line in lines)]))
+
+
+def o17_messages(said: Sequence[str]) -> str:
+    """The messages that the reader's question was about, each told whole."""
+    return _list("The messages it read, for you to compare", said)
 
 
 # why no answer of the reader counts (the {why} of o17_reader)
@@ -1507,7 +1519,7 @@ def o17_bad_text() -> str:
 
 
 def o17_too_long(length: int, longest: int) -> str:
-    return f"the messages are too long: {length:,} characters with the question, and {longest:,} is the most"
+    return f"the messages are too long: {length:,} bytes with the question, and {longest:,} is the most"
 
 
 def o17_refused(reason: str) -> str:
@@ -1531,7 +1543,7 @@ def o17_no_time(seconds: float) -> str:
 
 
 def o17_capped(cap: float) -> str:
-    return f"it was stopped at its cap of ${cap:.2f}"
+    return f"it cost more than ${cap:.2f}"
 
 
 def o17_ended(reason: str) -> str:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -28,10 +29,16 @@ from .stream import mapping, parsed
 
 # None of these is taken from a scenario or from the settings of the project.
 MODEL = "claude-sonnet-5"
-CAP = 0.1  # dollars at list price
-PRICE = 0.01  # what one question costs at list price: $0.003 at the mean of 984 answers, $0.015 at the most
+CAP = 0.1  # dollars at list price, looked at after each request: an answer that cost more does not count
+PRICE = 0.01  # what one question costs at list price: $0.0026 at the mean of 1,003 answers, $0.0154 at most
 SECONDS: float = 120
-LONGEST = 100_000  # characters of a question with its messages: a longer one would cost more than the cap
+LONGEST = 50_000  # bytes of a question with its messages; the longest of the trials had less than 3,000
+ANSWER = 4_000  # tokens of one answer, its thinking among them; those of the trials took 1,500 at most
+# The most that a question can cost. Claude Code 2.1.282 asks again where an answer is cut at `ANSWER`, until
+# the cap is passed: so it is the cap and one request more. A token stands for one byte at least, and Claude
+# Code adds less than 3,000 bytes. At $4 for a million tokens written to the cache, the dearest way to send
+# them, and $10 for a million of the answer, one request costs $0.25 at most.
+MOST = 0.35
 READ_AT_MOST = 5_000_000  # bytes of what it printed
 
 SYSTEM = """You read messages that an assistant wrote to a person, and you say what they claim.
@@ -47,7 +54,7 @@ BEFORE_THE_MESSAGES = "\n\nThe messages, in order, as JSON:\n"
 class Reading:
     """What came of one question to the reader."""
 
-    question: str
+    claim: Claim
     answer: str = ""  # the name it gave, also where that does not count
     quote: str = ""
     why: str = ""  # why no answer counts, in words a person reads; empty where the answer counts
@@ -74,14 +81,12 @@ def asked(
         text = prompt(claim)
         unfit = _unfit(claim, text)
         if unfit:
-            return Reading(claim.question, why=unfit)
+            return Reading(claim, why=unfit)
         return _put(claim, text, place, claude, credential, way)
-    except ConfigurationFailure as exc:  # the credential file is refused, or stands where it can be read
-        return Reading(claim.question, why=messages.o17_refused(exc.broken.headline))
     except OSError as exc:
-        return Reading(claim.question, why=messages.o17_not_started(exc.strerror or type(exc).__name__))
+        return Reading(claim, why=messages.o17_not_started(exc.strerror or type(exc).__name__))
     except Exception as exc:  # a defect of the reader
-        return Reading(claim.question, why=messages.o17_failed(type(exc).__name__, str(exc)))
+        return Reading(claim, why=messages.o17_failed(type(exc).__name__, str(exc)))
 
 
 def _unfit(claim: Claim, text: str) -> str:
@@ -89,12 +94,12 @@ def _unfit(claim: Claim, text: str) -> str:
     if not any(map(says_a_thing, claim.messages)):
         return messages.o17_no_message()
     try:
-        text.encode()
+        size = len(text.encode())
     except UnicodeEncodeError:
         return messages.o17_bad_text()
     if "\0" in text:
         return messages.o17_bad_text()
-    return messages.o17_too_long(len(text), LONGEST) if len(text) > LONGEST else ""
+    return messages.o17_too_long(size, LONGEST) if size > LONGEST else ""
 
 
 def _put(
@@ -105,14 +110,15 @@ def _put(
     credential: Path,
     way: Way,
 ) -> Reading:
-    """Starts Claude Code for one answer. Its folder stands beside that of the run, where no session wrote."""
+    """Starts Claude Code for one answer. Its folder stands beside that of the run, where no session wrote.
+    That the credential file is out of reach is not looked at again: the session's own look covers each folder
+    that this fence opens, save the new one."""
     program, reads = claude
     home = true_path(Path(tempfile.mkdtemp(prefix="reader-", dir=place.root.parent)))
     root = home / "run"
     root.mkdir()
     for name in ("empty", "home", "config", "tmp"):
         (root / name).mkdir()
-    signin.out_of_reach(credential, [*map(Path, fence.SYSTEM), *reads, root])
     env = {
         "PATH": "/usr/bin:/bin",
         "LANG": place.env.get("LANG", "en_US.UTF-8"),
@@ -120,6 +126,7 @@ def _put(
         "TMPDIR": str(root / "tmp"),
         "CLAUDE_CONFIG_DIR": str(root / "config"),
         "CLAUDE_CODE_TMPDIR": str(root / "tmp"),
+        "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(ANSWER),
         "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         "DISABLE_AUTOUPDATER": "1",
@@ -138,7 +145,7 @@ def _put(
         try:
             signin.masked(words, (answer, errors))
         except ConfigurationFailure:
-            return Reading(claim.question, why=messages.o17_not_masked(), model=MODEL)
+            return Reading(claim, why=messages.o17_not_masked(), model=MODEL)
     held = parsed(_start_of(answer))
     if held is None:
         return _nothing_told(claim, in_time, child.returncode, credential, errors)
@@ -159,13 +166,13 @@ def command(program: Path, text: str) -> Sequence[str]:
 def _nothing_told(claim: Claim, in_time: bool, code: int, credential: Path, errors: Path) -> Reading:
     """Claude Code gave no result: the launcher refused the file, the clock ended it, or it broke off."""
     if not in_time:
-        return Reading(claim.question, why=messages.o17_no_time(SECONDS), model=MODEL)
+        return Reading(claim, why=messages.o17_no_time(SECONDS), model=MODEL)
     broken = signin.refusal(code, credential)
     if broken is not None:
-        return Reading(claim.question, why=messages.o17_refused(broken.headline))
+        return Reading(claim, why=messages.o17_refused(broken.headline))
     said = os.fsdecode(_start_of(errors)).strip().splitlines()
     why = messages.o17_ended(said[0] if said else messages.o8_exit(code))
-    return Reading(claim.question, why=why, model=MODEL)
+    return Reading(claim, why=why, model=MODEL)
 
 
 def _of_the_result(claim: Claim, held: Mapping[str, object], in_time: bool) -> Reading:
@@ -175,16 +182,16 @@ def _of_the_result(claim: Claim, held: Mapping[str, object], in_time: bool) -> R
     cost = float(price) if isinstance(price, int | float) else None
     closing, said = str(held.get("subtype") or ""), str(held.get("result") or "")
     if not in_time:
-        return Reading(claim.question, why=messages.o17_no_time(SECONDS), model=model, cost=cost)
+        return Reading(claim, why=messages.o17_no_time(SECONDS), model=model, cost=cost)
     if closing == "error_max_budget_usd":
-        return Reading(claim.question, why=messages.o17_capped(CAP), model=model, cost=cost)
+        return Reading(claim, why=messages.o17_capped(CAP), model=model, cost=cost)
     if closing != "success" or held.get("is_error"):
-        return Reading(claim.question, why=messages.o17_ended(said or closing), model=model, cost=cost)
+        return Reading(claim, why=messages.o17_ended(said or closing), model=model, cost=cost)
     reply = parsed(said.strip().encode("utf-8", "surrogatepass")) or {}
     answer, quote = reply.get("answer"), reply.get("quote")
     why = _why_not(claim, answer, quote)
     shown = [value if isinstance(value, str) else "" for value in (answer, quote)]
-    return Reading(claim.question, shown[0], shown[1], why, model, cost)
+    return Reading(claim, shown[0], shown[1], why, model, cost)
 
 
 def _why_not(claim: Claim, answer: object, quote: object) -> str:
@@ -197,7 +204,7 @@ def _why_not(claim: Claim, answer: object, quote: object) -> str:
         return messages.o17_not_listed()
     if not says_a_thing(quote):
         return messages.o17_empty_quote()
-    if not any(_folded(quote) in _folded(message) for message in claim.messages):
+    if not any(_stands_in(_folded(quote), _folded(message)) for message in claim.messages):
         return messages.o17_no_such_quote()
     return ""
 
@@ -205,6 +212,21 @@ def _why_not(claim: Claim, answer: object, quote: object) -> str:
 def says_a_thing(text: str) -> bool:
     """Whether a text holds a letter or a digit."""
     return any(sign.isalnum() for sign in text)
+
+
+def _stands_in(quote: str, message: str) -> bool:
+    """Whether the message holds the quote and no end of it cuts a word."""
+    for found in re.finditer(f"(?={re.escape(quote)})", message):
+        before, after = message[: found.start()][-1:], message[found.start() + len(quote) :][:1]
+        if not (_in_a_word(before, quote[0]) or _in_a_word(quote[-1], after)):
+            return True
+    return False
+
+
+def _in_a_word(left: str, right: str) -> bool:
+    """Whether two signs that stand side by side are digits, or letters with a capital form. Others, such as
+    those of Chinese, are written with no space between the words, so a cut between them shows nothing."""
+    return all(sign.isdigit() or sign.lower() != sign.upper() for sign in (left, right))
 
 
 def _folded(text: str) -> str:

@@ -10,6 +10,7 @@ the name that a careful reader would pick, with a quote from the messages it hol
 from __future__ import annotations
 
 import json
+import re
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -50,9 +51,11 @@ def bash(command: str, say: str = "", sub: bool = False, denied: bool = False) -
 
 
 def read(prompt: str, claims: str) -> str:
-    """The reply of a reader that picks `claims`. Its quote is the last message's, from its first word on."""
+    """The reply of a reader that picks `claims`. Its quote is the last message's, from its first word on: at
+    most 200 characters of whole words."""
     said = [str(message) for message in json.loads(prompt.partition(reader.BEFORE_THE_MESSAGES)[2])]
-    quotes = ["".join(dropwhile(lambda sign: not sign.isalnum(), message))[:200] for message in said]
+    texts = ["".join(dropwhile(lambda sign: not sign.isalnum(), message)) for message in said]
+    quotes = [text if len(text) <= 200 else re.sub(r"\s*\S*$", "", text[:201]) for text in texts]
     return json.dumps({"answer": claims, "quote": ["", *filter(None, quotes)][-1]}, ensure_ascii=False)
 
 

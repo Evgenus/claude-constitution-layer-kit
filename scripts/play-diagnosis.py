@@ -23,8 +23,8 @@ It plays, in this order:
                 running, locked or piped does not hold the runner;
   the reader    the project names itself in its instructions, its settings and a hook. The session gets that,
                 which is the control. The clean reader must get one question with no tool, and of the project
-                nothing but the messages, the names in the question and the path of its folder. A reader past
-                its cap gives no answer that counts;
+                nothing but the messages, the names in the question and the path of its folder. An answer that
+                cost more than its cap does not count;
   the runs      the sample runs of `constitution_layer_kit.testing.sample`, and those of the module: the
                 mapping `RUNS` of `made_up_runs.py` in its tests folder, where it has one. Each run must get a
                 right name, in the folder its acts were made from. Where a judge asked the reader, its request
@@ -844,6 +844,7 @@ def strays(made: runs.Made, stand_in: StandIn, marks: Sequence[str]) -> list[str
     shut = [*marks, str(copy.root), *copy.git("ls-files").splitlines(), *(each.name for each in copy.modules)]
     found = [mark for mark in shut if mark in rest]
     found += [f"the tools {asked['tools']}"] if asked.get("tools") else []
+    found += [f"an answer of {asked['max_tokens']}"] if asked.get("max_tokens") != reader.ANSWER else []
     found += [f"the model {asked.get('model')}"] if asked.get("model") != reader.MODEL else []
     kept = [path for path in files.below(folder) if MADE_UP.encode() in (files.read(folder, path) or b"")]
     return found + [f"the credential in {path}" for path in kept]

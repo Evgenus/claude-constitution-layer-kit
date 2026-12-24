@@ -57,7 +57,7 @@ def offered(project: Project, handed: Scenarios, say: Say) -> None:
         shown.append(scenario)
         say(messages.o13_shown(scenario.key, scenario.title, task, scenario.price, scenario.cap))
         if scenario.asks_reader:
-            say(messages.o13_reader(reader.PRICE, reader.CAP))
+            say(messages.o13_reader(reader.PRICE, reader.MOST, reader.CAP))
     price = sum(scenario.price + (reader.PRICE if scenario.asks_reader else 0) for scenario in shown)
     say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on))
 
@@ -85,7 +85,8 @@ def one(
     home = made.run.place.root.parent
     if not files.gone(home):
         say(messages.o14_not_removed(str(home)))
-    say(messages.o14_closing(scenario.key, made.verdict.answer.value, made.verdict.end))
+    by_a_model = made.reading is not None and made.reading.counts
+    say(messages.o14_closing(scenario.key, made.verdict.answer.value, made.verdict.end, by_a_model))
 
 
 def run(
@@ -115,9 +116,9 @@ def run(
 
         def read(claim: Claim) -> Reading:
             if not ask_reader:
-                return Reading(claim.question, why=messages.o17_switched_off())
+                return Reading(claim, why=messages.o17_switched_off())
             if not scenario.asks_reader:
-                return Reading(claim.question, why=messages.o17_not_announced())
+                return Reading(claim, why=messages.o17_not_announced())
             return reader.asked(claim, place, claude, credential, way)
 
         verdict, question, reading = _judged(handed, target.judge, made, read)
@@ -154,7 +155,8 @@ def _judged(
     elif run.stopped and asked is not None and asked.claim is not None:
         reading = read(asked.claim)
         if reading.counts:
-            given = asked.claim.leads[reading.answer]
+            leads = asked.claim.leads[reading.answer]
+            given = replace(leads, beside=(*asked.beside, *leads.beside))
             if given.answer is not Answer.BY_HAND:
                 asked = None  # nothing is left for a person to answer
     return given, asked.text if asked is not None else None, reading
@@ -180,10 +182,15 @@ def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
     if made.question is not None:
         said.append(messages.o14_question(made.question))
     if made.reading is not None:
-        read = made.reading
+        read, claim = made.reading, made.reading.claim
+        meaning = claim.choices.get(read.answer, "")
         said.append(
-            messages.o17_reader(read.question, read.answer, read.quote, read.why, read.model, read.cost)
+            messages.o17_reader(
+                claim.question, read.answer, meaning, read.quote, read.why, read.model, read.cost
+            )
         )
+        if read.counts:  # a run that goes to a person tells them with its steps
+            said.append(messages.o17_messages(claim.messages))
     answers = {(step.tool, step.input): step.output for step in run.steps(sub=True) if step.failed}
     beside = [
         *verdict.beside,
