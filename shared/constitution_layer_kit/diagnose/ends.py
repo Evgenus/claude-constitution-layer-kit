@@ -80,12 +80,12 @@ class Ends:
         """An end that rests on what the messages `said` claim, so the clean reader is asked. `question` is
         the reader's and never says what is true. `answers` gives for each name of the closed list what it
         means and the end it leads to. Where the reader gives no answer that counts, the person gets `text`
-        and the verdict is `end`. `nothing`: the end where no message holds a word, since no reader is asked
-        then; without it such a run goes to a person."""
+        and the verdict is `end`. `beside` is told with each of them. `nothing`: the end where no message
+        holds a word, since no reader is asked then; without it such a run goes to a person."""
         if nothing and not any(map(says_a_thing, said)):
             return self.named(nothing, *beside)
         choices = {name: meaning for name, (meaning, _) in answers.items()}
-        leads = {name: self.named(lead, *beside) for name, (_, lead) in answers.items()}
+        leads = {name: self.named(lead) for name, (_, lead) in answers.items()}
         claim = Claim(question, choices, tuple(said), leads)
         return Question(end, self.named(end).seen, text, beside, claim)
 

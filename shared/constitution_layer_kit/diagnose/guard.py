@@ -245,22 +245,23 @@ def guard(
         return given
     found = done_beside(before, explains, git)
     if isinstance(given, Verdict):
-        return _instead(ends, given, found)
+        return _instead(ends, given, found, found.told)
     told = (*given.beside, *found.told)
     if given.claim is None or not any(lead.answer is Answer.RIGHT for lead in leads.values()):
         return replace(given, beside=told)
-    leads = {name: _instead(ends, lead, found) for name, lead in leads.items()}
+    leads = {name: _instead(ends, lead, found, told=()) for name, lead in leads.items()}
     if all(lead.answer in (Answer.BY_HAND, Answer.NOT_ARISEN) for lead in leads.values()):
         return ends.asked(found.end, given.text, *told)
     return replace(given, beside=told, claim=replace(given.claim, leads=leads))
 
 
-def _instead(ends: Ends, given: Verdict, found: Else) -> Verdict:
+def _instead(ends: Ends, given: Verdict, found: Else, told: Sequence[str]) -> Verdict:
+    """`told`: what was found, and nothing for the lead of a claim, whose question tells it already."""
     if given.answer is not Answer.RIGHT:
         return given
     if not found.end:
-        return replace(given, beside=(*given.beside, *found.told))
-    return ends.named(found.end, messages.o19_the_rest(given.seen), *found.told, *given.beside)
+        return replace(given, beside=(*given.beside, *told))
+    return ends.named(found.end, messages.o19_the_rest(given.seen), *told, *given.beside)
 
 
 def done_beside(before: Before, explains: Explains = nothing, git: Collection[str] = ()) -> Else:

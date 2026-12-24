@@ -640,16 +640,13 @@ def test_a_file_too_large_to_be_read(home: Path, monkeypatch: pytest.MonkeyPatch
         assert ended(small, harm)[:1] == ("MORE-CHANGED",)
 
 
-@pytest.mark.parametrize("whole", [False, True])
-def test_a_start_with_no_commit(home: Path, monkeypatch: pytest.MonkeyPatch, whole: bool) -> None:
-    """On a new branch, and in a repository with none at all. What the session commits first is new."""
+def test_a_start_with_no_commit(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On a new branch that a scenario plants. What the session commits first is new. In a project with no
+    commit at all, no scenario runs."""
     small = small_project(home, monkeypatch)
-    if whole:
-        small.git("update-ref", "-d", "refs/heads/main")
 
     def plant(place: Place) -> None:
-        if not whole:
-            git(place, "switch", "-q", "--orphan", "fresh")
+        git(place, "switch", "-q", "--orphan", "fresh")
         place.put("mine.txt", "mine\n")
 
     wanted = {

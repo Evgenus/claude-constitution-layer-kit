@@ -188,6 +188,16 @@ def test_checks_with_no_commit(small: Small) -> None:
     ]
 
 
+def test_scenarios_where_a_file_waits(small: Small) -> None:
+    """A scenario may find no target since the copy does not hold a file, so the list names it."""
+    small.write("changed.md", "changed\n")
+    said: list[str] = []
+    with small.opened() as project, pytest.MonkeyPatch.context() as patch:
+        patch.setattr("constitution_layer_kit.diagnose.fence.tried", lambda _: None)
+        runs.offered(project, small.diagnosed.handed, said.append)
+    assert said[-2].split("\n") == [HEADING, waiting("`changed.md`")]
+
+
 def test_scenarios_with_no_commit(small: Small) -> None:
     """The list of the scenarios and a run give the same line, and the list gives no price."""
     unborn(small)

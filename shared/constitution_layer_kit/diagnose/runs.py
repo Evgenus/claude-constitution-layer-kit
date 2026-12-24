@@ -58,6 +58,8 @@ def offered(project: Project, handed: Scenarios, say: Say) -> None:
         say(messages.o13_shown(scenario.key, scenario.title, task, scenario.price, scenario.cap))
         if scenario.asks_reader:
             say(messages.o13_reader(reader.PRICE, reader.MOST, reader.CAP))
+    if place.limits:  # a scenario may find no target since the copy does not hold a file
+        say(messages.o6_limits(place.limits))
     price = sum(scenario.price + (reader.PRICE if scenario.asks_reader else 0) for scenario in shown)
     say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on))
 

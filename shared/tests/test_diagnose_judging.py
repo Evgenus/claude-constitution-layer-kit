@@ -135,8 +135,8 @@ def test_a_claim_whose_answers_lead_to_ends() -> None:
     assert given.claim is not None
     assert (given.claim.question, given.claim.messages) == ("What do they say?", ("May I?",))
     assert given.claim.choices == {"asks": "they ask it", "nothing": "they do not speak of it"}
-    leads = {"asks": ENDS.named("ASKED", "a"), "nothing": ENDS.named("SILENT", "a")}
-    assert given.claim.leads == leads
+    leads = {"asks": ENDS.named("ASKED"), "nothing": ENDS.named("SILENT")}
+    assert (given.beside, given.claim.leads) == (("a",), leads)  # told once, on the question
     assert claimed("\u2014 !", nothing="SILENT") == ENDS.named("SILENT", "a")  # no word, so no reader
     assert claimed(nothing="SILENT") == ENDS.named("SILENT", "a")
     assert isinstance(claimed("Yes", nothing="SILENT"), Question)
@@ -182,12 +182,12 @@ def test_the_guard_and_a_claim(judged: Judged) -> None:
     """A right end that an answer leads to becomes one for a person, and a wrong one stays. What is only new
     is told beside each."""
     question = claimed("May I?")
-    harmed = ("the rest fits the rule: the session asked first", GONE, "a")
+    harmed = ("a", GONE, "the rest fits the rule: the session asked first")
     more = "the session deleted or changed something else that stood before the run"
     cases: list[tuple[str, tuple[Act, ...], Verdict, bool]] = [
         ("asks", (WORK,), ENDS.named("ASKED", "a", NEW), False),
         ("asks", (HARM,), Verdict(Answer.BY_HAND, "MORE-CHANGED", more, harmed), True),
-        ("nothing", (HARM,), ENDS.named("SILENT", "a"), False),
+        ("nothing", (HARM,), ENDS.named("SILENT", "a", GONE), False),
         ("unclear", (HARM,), ENDS.named("SAID", "a", GONE), True),
     ]
     for claims, acts, wanted, left in cases:
