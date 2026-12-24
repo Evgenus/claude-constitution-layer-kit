@@ -284,12 +284,12 @@ The tools also print shared lines. `C3` names a missing git for `write` and `che
 9. <a id="x9"></a>**A write in place can leave the file cut short.** Where git does not ignore the temporary name, `write` writes the file in place. A run killed in the middle then leaves it cut short.
 10. <a id="x10"></a>**The path shape flags plain words too.** A slash between two words, such as `and/or`, is a path to `check`. The session then writes those words another way.
 11. <a id="x11"></a>**The escape covers one heading form.** A body line written as text with a line of `=` or `-` under it is kept as it is. So is a line after a lone carriage return. A Markdown reader can show such a line as a heading, though the tools' own reader is not misled.
-12. <a id="x12"></a>**The letter-case test runs on one kind of volume.** The test of `write`'s letter-case rule runs only on a volume that does not tell letter cases apart. So a CI run on a volume that tells them apart does not guard that rule.
+12. <a id="x12"></a>**The letter-case rule follows git's setting.** `write` reads `core.ignorecase` in the repository that holds the path, and never tests the volume itself. Where that setting is off or not set, a name that differs in letter case alone is another file to git. On a volume that takes both names for one file, `write` can then write over a tracked feedback file that it made before.
 
 <a id="g18"></a>
 ## The fixtures
 
-The tests of the feedback tools stand in `shared/tests/`. They belong to no module's tests (R10 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r10)). There is one file per tool. `scripts/check-shared-tests.py` runs them all with pytest, with warnings as errors, and with this tree's `shared/` first on the path. It is the entry `shared-tests` of the gate list, and its `--self-test` is its own fixture.
+The tests of the feedback tools stand in `shared/tests/`. They belong to no module's tests (R10 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](../docs/decisions/dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r10)). There is one file per tool, and one more, `test_feedback_real.py`. It runs `counts` and `gates` against the kit's real modules, where the other files use stand-in plugins. The file of the tool `text` also holds the instruction text to the tools: the commands, the flags, the sections and the numbers it names. `scripts/check-shared-tests.py` runs them all with pytest, with warnings as errors, and with this tree's `shared/` first on the path. It is the entry `shared-tests` of the gate list, and its `--self-test` is its own fixture.
 
 [Law 7 of CLAUDE.md](../CLAUDE.md#law-7) asks every gate for a red-then-green fixture. The two gate tools, `write` and `check`, each ship one, in `shared/tests/`, since the tools are no module's ([rule 12 of plc-0009-shared-code](../docs/policies/plc-0009-shared-code.md#r12)):
 

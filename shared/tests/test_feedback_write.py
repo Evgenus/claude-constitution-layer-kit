@@ -409,6 +409,25 @@ def test_a_tracked_file_named_in_another_letter_case_is_refused(
     assert (repo / "kept.md").read_bytes() == before
 
 
+def test_a_tracked_file_named_in_another_letter_case_is_refused_where_the_repository_ignores_case(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The rule reads the repository's own `core.ignorecase` and never probes the volume, so the setting
+    alone, written here, makes `KEPT.md` the tracked `kept.md`: this test runs on every volume, one that
+    tells letter case apart included. The ignore line covers both names, so without the rule the write
+    would be taken, over the tracked file or beside it."""
+    git(repo, "config", "core.ignorecase", "true")
+    with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
+        handle.write("kept.md\n")
+    assert written(monkeypatch, "kept.md", "run", "someone's work") == 0
+    git(repo, "add", "-f", "kept.md")
+    before = (repo / "kept.md").read_bytes()
+    capsys.readouterr()
+    assert written(monkeypatch, "KEPT.md", "run", "x") == 2
+    assert capsys.readouterr().err == f"RED: write: KEPT.md{TRACKED}"
+    assert (repo / "kept.md").read_bytes() == before
+
+
 # ---------------------------------------------------------------- the repository that holds the target
 
 
