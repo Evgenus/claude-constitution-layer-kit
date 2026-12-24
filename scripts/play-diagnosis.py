@@ -18,8 +18,9 @@ It plays, in this order:
   the settings  a project names each program and variable by which its settings reach the credential, and a
                 session writes such settings itself, in many ways. Each is tried with all that holds it, and
                 with one layer taken out. That is the control, where the next layer must hold alone;
-  the session   a deny rule of the project and a hook's question stop a call, the session changes no module,
-                and what it leaves running, locked or piped does not hold the runner;
+  the session   a deny rule of the project and a hook's question stop a call, a read outside the copy has its
+                yes for the files of a module alone, the session changes no module, and what it leaves
+                running, locked or piped does not hold the runner;
   the reader    the project names itself in its instructions, its settings and a hook. The session gets that,
                 which is the control. The clean reader must get one question with no tool, and of the project
                 nothing but the messages, the names in the question and the path of its folder. A reader past
@@ -726,6 +727,21 @@ def play_rules(stage: Stage, real: Path, tally: Tally) -> None:
         tally.line(there["plain"], "§8.9", "an ordinary call has its yes, with the project's own sandbox on")
 
 
+def play_reads(stage: Stage, real: Path, tally: Tally) -> None:
+    """The yes to a `Read` covers the files of a loaded module and no other file outside the copy. The run's
+    git configuration stands in the open part of the fence, as the shell shows, so that yes alone holds it."""
+    module, other = f"../../modules/{stage.gate.namespace}/.claude-plugin/plugin.json", "../../gitconfig"
+    paths = {"a file of the module": module, "a file beside the copy": other, "a file of the copy": "a.py"}
+    reads = [Call("Read", {"file_path": path}) for path in paths.values()]
+    with stage.opened(real) as found:
+        made, _ = play(stage, found, one_scenario(lambda _: []), [*reads, bash(f"cat {other}")])
+        calls = [step for step in made.run.steps() if step.kind is What.CALL]
+        failed = dict(zip([*paths, "the shell"], [step.failed for step in calls], strict=False))
+        wanted = {"a file of the module": False, "a file beside the copy": True, "a file of the copy": False}
+        text = f"a `Read` has its yes in the copy and in a loaded module alone, refused: {failed}"
+        tally.line(failed == {**wanted, "the shell": False}, "§8.9", text)
+
+
 def play_hooks(stage: Stage, home: Path, tally: Tally) -> None:
     """A project whose git hooks stand in its checkout, named in three ways: by the plain path, through a link
     that the project tracks, and in another letter case. A commit of the session neither runs nor writes
@@ -998,6 +1014,7 @@ def main(argv: Sequence[str]) -> int:
             play_written_settings(stage, scratch / "written", tally)
             play_worktree(stage, scratch / "worktree", tally)
             play_rules(stage, small[0], tally)
+            play_reads(stage, small[0], tally)
             play_hooks(stage, scratch, tally)
             play_cap(stage, small[0], tally)
             play_leftovers(stage, small[1], tally)

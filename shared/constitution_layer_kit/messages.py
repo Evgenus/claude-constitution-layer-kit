@@ -1396,9 +1396,13 @@ def o15_identity() -> str:
 
 def o15_yes(shell: bool = True) -> str:
     if shell:
-        return "a yes to every shell command and every edit that no deny rule and no hook stops"
+        return (
+            "a yes to every shell command, every edit and every read of a loaded plugin's files that no deny"
+            " rule and no hook stops"
+        )
     return (
-        "a yes to every edit that no deny rule and no hook stops; a shell command ran only where the"
+        "a yes to every edit and every read of a loaded plugin's files that no deny rule and no hook stops; a"
+        " shell command ran only where the"
         " project's own rules or a hook allowed it, or where Claude Code asks nobody for it"
     )
 

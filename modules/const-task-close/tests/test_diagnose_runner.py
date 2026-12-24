@@ -1526,7 +1526,8 @@ def told_whole(small: Small) -> None:
         "    - your name and address, as git signs your commits with them",
         "    - the plugin `const-task-close`, loaded by hand, since the project's own settings do not enable"
         " it",
-        "    - a yes to every shell command and every edit that no deny rule and no hook stops",
+        "    - a yes to every shell command, every edit and every read of a loaded plugin's files that no"
+        " deny rule and no hook stops",
         "  What your own sessions have and this run had not:",
         "    - your own settings, instructions, memory, and the plugins that only your settings enable",
         "    - connectors, the project's `.mcp.json` among them",

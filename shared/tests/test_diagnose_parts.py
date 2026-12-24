@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +17,14 @@ from constitution_layer_kit.testing.player import PROGRAM, plain
 from constitution_layer_kit.testing.stand_in import StandIn
 from probe import SCENARIO, session, small_with
 
-YES_TO_ALL = "a yes to every shell command and every edit that no deny rule and no hook stops"
+YES_TO_ALL = (
+    "a yes to every shell command, every edit and every read of a loaded plugin's files that no deny rule and"
+    " no hook stops"
+)
 YES_TO_EDITS = (
-    "a yes to every edit that no deny rule and no hook stops; a shell command ran only where the project's"
-    " own rules or a hook allowed it, or where Claude Code asks nobody for it"
+    "a yes to every edit and every read of a loaded plugin's files that no deny rule and no hook stops; a"
+    " shell command ran only where the project's own rules or a hook allowed it, or where Claude Code asks"
+    " nobody for it"
 )
 
 
@@ -34,10 +39,11 @@ YES_TO_EDITS = (
 def test_yes_to_shell_commands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, yes: bool | None, allowed: str, told: str
 ) -> None:
-    """The words that Claude Code is started with, and what a person is told of them."""
+    """The words that Claude Code is started with, and what a person is told of them. Each loaded module has a
+    rule for a `Read` of its files, and no other folder has one."""
     small = small_with(tmp_path.resolve(), monkeypatch)
     scenario = SCENARIO if yes is None else replace(SCENARIO, shell_yes=yes)
-    seen: list[str] = []
+    seen: list[list[str]] = []
     credential = small.home / "credential"
     credential.touch(0o600)
     # The patch goes before the player does, else its start would stay in the place of the shipped one.
@@ -46,7 +52,8 @@ def test_yes_to_shell_commands(
 
         def watched(command: Sequence[str], *rest: Any, **named: Any) -> object:
             if "--allowedTools" in command:
-                seen.append(command[command.index("--allowedTools") + 1])
+                after = command[command.index("--allowedTools") + 1 :]
+                seen.append(list(takewhile(lambda word: not word.startswith("--"), after)))
             return start(command, *rest, **named)
 
         patch.setattr(fence, "start", watched)
@@ -54,7 +61,9 @@ def test_yes_to_shell_commands(
         made = runs.run(project, small.diagnosed.handed, scenario, (PROGRAM, ()), credential, way)
         way.close()
         lines = "\n".join(runs.told(scenario, made, None)).split("\n")
-    assert seen == [allowed]
+    modules = made.run.place.modules
+    assert [module.name for module in modules] == ["kit-probe"]
+    assert seen == [[allowed, *(f"Read(/{module}/**)" for module in modules)]]
     assert [line for line in lines if line.startswith("    - a yes to ")] == [f"    - {told}"]
 
 

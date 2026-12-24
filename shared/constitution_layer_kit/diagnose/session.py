@@ -17,7 +17,7 @@ from .stream import Denial, Step, Stream, What
 SECONDS: float = 900  # what one session is given
 LINE = 20_000_000  # a longer line of the stream is cut, and then no event
 # What stands for the person's yes, since nobody is there to ask. A deny rule of the project and a hook's
-# question still stop a call.
+# question still stop a call. `run` adds a rule for the files of each loaded module.
 ALLOWED = "Bash,Edit,Write,NotebookEdit"
 EDITS_ALONE = "Edit,Write,NotebookEdit"  # the same yes without the shell, for a scenario that tests it
 # The tool moves a session into a worktree, and Claude Code then reads the settings that git holds there: the
@@ -80,6 +80,8 @@ def run(
     command += ["--setting-sources", "project,local", "--strict-mcp-config", "--settings", OWN_SANDBOX_OFF]
     command += ["--output-format", "stream-json", "--verbose", "--include-hook-events"]
     command += ["--max-budget-usd", str(dollars), "--allowedTools", ALLOWED if shell_yes else EDITS_ALONE]
+    # Claude Code asks before it reads there, as in a session of the person: a skill names files beside it.
+    command += [f"Read(/{module}/**)" for module in place.modules]  # `//` begins a path from the root
     command += ["--disallowedTools", NOT_OFFERED]
     place.stood_in.append(messages.o15_yes(shell_yes))
     env = {**place.env, **way.variables}
