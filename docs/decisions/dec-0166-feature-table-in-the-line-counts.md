@@ -1,5 +1,5 @@
 ---
-id: dec-0168-feature-table-in-the-line-counts
+id: dec-0166-feature-table-in-the-line-counts
 type: task-record
 title: The line counts split the shared package into finer parts and sum each feature in a second table
 status: inactive

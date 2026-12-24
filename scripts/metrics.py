@@ -90,7 +90,7 @@ Modes:  no arguments    the three tables on stdout: the documents, the proof kin
                         of the files the tree counts, and adds nothing to its totals. A feature with no
                         counted file is left out, and so is a group of a feature with none; the whole
                         table is left out when no feature holds a file, and the JSON key `features` is
-                        then an empty object (decision dec-0168-feature-table-in-the-line-counts). With
+                        then an empty object (decision dec-0166-feature-table-in-the-line-counts). With
                         --json <path> the tree and the table too, and the same numbers as JSON in
                         <path>; with --json -, the JSON alone on stdout, no tree and no table (decision
                         dec-0134-line-counts-in-the-metrics-report). The files are those git tracks; a
