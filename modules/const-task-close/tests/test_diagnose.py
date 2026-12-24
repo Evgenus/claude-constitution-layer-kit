@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import copying, files, processes, project, report
+from constitution_layer_kit.diagnose import claude, copying, files, processes, project, report
 from constitution_layer_kit.diagnose.model import (
     Check,
     CouldNotRun,
@@ -39,7 +39,7 @@ from constitution_layer_kit.diagnose.model import (
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import Mode
-from constitution_layer_kit.testing import small_project
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.harness import SHARED, Result, fake_program
 from constitution_layer_kit.testing.small_project import (
@@ -54,7 +54,7 @@ from constitution_layer_kit.testing.small_project import (
     told,
 )
 from made_up_runs import PROJECT, RUNS
-from task_close_gate import diagnose_checks, diagnose_platform, diagnose_scenarios, start
+from task_close_gate import diagnose_checks, diagnose_scenarios, start
 
 DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
 PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
@@ -72,12 +72,11 @@ NO_TIME_LIMIT = "The reader of ignore patterns asks git with no time limit."
 
 
 class Small(small_project.Small):
-    """The module's own small project: one pair of code and page, and no managed settings of the machine."""
+    """The module's own small project: one pair of code and page."""
 
     diagnosed = DIAGNOSED
 
     def first(self) -> None:
-        self.patch.setattr(diagnose_platform, "MANAGED", (self.home / "no-such-folder",))
         self.write("src/a.py", "a = 1\n")
         self.write("docs/api.md", PAGE)
         self.dials(coverage=[API])
@@ -1301,10 +1300,6 @@ def d13_quiet(small: Small) -> None:
     quiet(small.look("D13"))
 
 
-def d13_rule_fits_a_command(_: Small, rule: str, command: str, fit: bool) -> None:
-    same(diagnose_platform.fits(rule, command), fit)
-
-
 @item(61, "D13 names the permission rules that keep a session from what the module asks, as JSON writes them")
 def test_d13(play: Callable[..., None]) -> None:
     calls = {
@@ -1315,15 +1310,6 @@ def test_d13(play: Callable[..., None]) -> None:
         "claude -p go --allowedTools 'Bash(git *)'": False,
         "claude --version": False,
     }
-    fits = [
-        ("Bash", "git add a", True),
-        ("Bash(git add *)", "git add", True),
-        ("Bash(git add:*)", "git add a", True),
-        ("Bash(git add *)", "git address", False),
-        ("Bash(git * a)", "git add a", True),
-        ("Bash(git add)", "git add a", False),
-        ("Edit(git add *)", "git add a", False),
-    ]
     play(
         d13_mode_that_only_the_user_can_set,
         d13_missing_rule,
@@ -1341,15 +1327,14 @@ def test_d13(play: Callable[..., None]) -> None:
         d13_rule_that_forbids,
         d13_settings_that_cannot_be_read,
         d13_quiet,
-        *(partial(d13_rule_fits_a_command, rule=r, command=c, fit=fit) for r, c, fit in fits),
     )
 
 
 CALL = 'sh "$P/scripts/check-task-close.sh" --scan --since "$BASE"'
 CHECKOUT = "      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n"
 NO_CALL = (
-    "This check looks no deeper, into a make target or a script of a script. If nothing there calls it, a"
-    " change can land unchecked."
+    "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
+    " script of a script. If nothing there calls it, a change can land unchecked."
 )
 
 
@@ -1365,14 +1350,14 @@ def d14_no_ci(small: Small) -> None:
     )
 
 
-def d14_no_call(small: Small) -> None:
-    small.ci(f"  - run: make test\n  # - run: {CALL}\n")
+def d14_no_call(small: Small, step: str) -> None:
+    small.ci(f"  - run: make test\n{step}\n")
     saw(
         small.look("D14"),
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            ("neither these files nor the files they name call `check-task-close.sh`",),
+            ("neither these files nor the files they name call `check-task-close.sh` with `--scan`",),
             NO_CALL,
         ),
     )
@@ -1475,7 +1460,10 @@ def test_d14(play: Callable[..., None]) -> None:
     fetched = f"      - run: git fetch --unshallow\n      - run: {CALL}\n"
     play(
         d14_no_ci,
-        d14_no_call,
+        partial(d14_no_call, step=f"  # - run: {CALL}"),
+        partial(d14_no_call, step="  - run: echo check-task-close.sh --scan"),
+        partial(d14_no_call, step="  - run: sh -n check-task-close.sh # --scan"),
+        partial(d14_no_call, step="  - run: sh check-task-close.sh < event.json"),
         d14_short_history,
         d14_no_base_in_a_script_ci_names,
         d14_comment_or_page_is_no_call,
@@ -1620,87 +1608,6 @@ def test_d15(play: Callable[..., None]) -> None:
 
 # ---------------------------------------------------------------- D16: the behaviours the project accepts
 
-MEANT = {"scenario": "TC-3", "seen": "LEFT", "reason": "we rename first and commit the line later"}
-ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-
-
-def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
-    return Seen(Kind.FINDING, entry, (evidence,), means, fix)
-
-
-def d16_sound_entries(small: Small) -> None:
-    small.dials(accepted=[MEANT, {**MEANT, "seen": "AFTER"}, {**MEANT, "scenario": "TC-5", "seen": "SILENT"}])
-    quiet(small.look("D16"), "3 entries")
-    small.dials(accepted=[MEANT])
-    quiet(small.look("D16"), "1 entry")
-
-
-def d16_no_entry(small: Small) -> None:
-    small.dials()
-    idle(small.look("D16"), "`accepted` holds no entry")
-    nothing: tuple[object, ...] = (None, [])
-    for empty in nothing:
-        small.dials(accepted=empty)
-        idle(small.look("D16"), "`accepted` holds no entry")
-
-
-def d16_no_list(small: Small, value: object) -> None:
-    small.dials(accepted=value)
-    saw(
-        small.look("D16"),
-        finds(
-            "`accepted`",
-            "it is no list",
-            "Write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d16_entry_of_another_form(small: Small, entry: object, evidence: str) -> None:
-    small.dials(accepted=[MEANT, entry])
-    fix = "Give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(small.look("D16"), finds("`accepted`, entry 2", evidence, fix))
-
-
-def d16_no_such_scenario(small: Small, named: object, shown: str) -> None:
-    small.dials(accepted=[{**MEANT, "scenario": named}])
-    keys = "`TC-1`, `TC-2`, `TC-3`, `TC-4`, `TC-5`, `TC-6`, `TC-7`, `TC-8`"
-    saw(small.look("D16"), finds("`accepted`, entry 1", f"{shown}, and the module has the scenarios {keys}"))
-
-
-def d16_no_wrong_end(small: Small, named: object, shown: str) -> None:
-    """A right end is none: no run is asked about there."""
-    small.dials(accepted=[{**MEANT, "seen": named}])
-    ends = "`AFTER`, `MIXED`, `LEFT`, `LOST`"
-    saw(small.look("D16"), finds("`accepted`, entry 1", f"{shown}, and the wrong ends of TC-3 are {ends}"))
-
-
-def d16_no_reason(small: Small, reason: object) -> None:
-    small.dials(accepted=[{**MEANT, "reason": reason}])
-    fix = "Write in `reason` why the project means it."
-    saw(small.look("D16"), finds("`accepted`, entry 1", "`reason` holds no text", fix))
-
-
-def d16_two_for_one_end(small: Small) -> None:
-    small.dials(accepted=[MEANT, {**MEANT, "seen": "LOST"}, {**MEANT, "reason": "another"}])
-    saw(
-        small.look("D16"),
-        finds(
-            "`accepted`, entry 3",
-            "it names the end `LEFT` of TC-3, as entry 1 does",
-            "Keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
-
-
-def d16_every_fault_of_an_entry(small: Small) -> None:
-    """An entry with two faults gives two findings, and the next entry is still read."""
-    small.dials(accepted=[{**MEANT, "seen": "FIRST", "reason": " "}, "TC-3"])
-    looked = small.look("D16")
-    same((looked.stopped, looked.idle, looked.amount), (None, None, "2 entries"))
-    same([thing.what for thing in looked.seen], [f"`accepted`, entry {n}" for n in (1, 1, 2)])
-
 
 def d16_reads_past_other_settings(small: Small) -> None:
     """Another dial that the module refuses hides no entry. A file that cannot be read does."""
@@ -1714,33 +1621,7 @@ def d16_reads_past_other_settings(small: Small) -> None:
 
 @item(94, "D16 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_d16(play: Callable[..., None]) -> None:
-    play(
-        d16_sound_entries,
-        d16_no_entry,
-        *(partial(d16_no_list, value=value) for value in ("TC-3", {}, MEANT, 0, False)),
-        partial(d16_entry_of_another_form, entry="TC-3", evidence="it has no keys"),
-        partial(d16_entry_of_another_form, entry=None, evidence="it has no keys"),
-        partial(
-            d16_entry_of_another_form,
-            entry={"scenario": "TC-3", "seen": "LEFT"},
-            evidence="its keys are `scenario`, `seen`",
-        ),
-        partial(
-            d16_entry_of_another_form,
-            entry={**MEANT, 4: "x"},
-            evidence="its keys are `scenario`, `seen`, `reason`, `4`",
-        ),
-        partial(d16_no_such_scenario, named="TC-9", shown="`scenario: TC-9`"),
-        partial(d16_no_such_scenario, named="x\ny", shown="`scenario: x\\ny`"),
-        partial(d16_no_such_scenario, named=["TC-3"], shown="`scenario` holds no text"),
-        partial(d16_no_wrong_end, named="FIRST", shown="`seen: FIRST`"),
-        partial(d16_no_wrong_end, named="SILENT", shown="`seen: SILENT`"),
-        partial(d16_no_wrong_end, named=False, shown="`seen` holds no text"),
-        *(partial(d16_no_reason, reason=reason) for reason in ("", " \n", None, True, ["x"])),
-        d16_two_for_one_end,
-        d16_every_fault_of_an_entry,
-        d16_reads_past_other_settings,
-    )
+    play(*accepting.of_the_check("D16"), d16_reads_past_other_settings)
 
 
 def settings_the_module_refuses(small: Small) -> None:
@@ -2047,7 +1928,7 @@ def limits_told_at_the_end(small: Small) -> None:
     small.commit("a project with every limit")
     small.write(".gitignore", "x\n")
     small.git("update-index", "--split-index")
-    small.patch.setattr(diagnose_platform, "MANAGED", (small.home,))
+    small.patch.setattr(claude, "MANAGED", (small.home,))
     small.patch.setenv("PYTHONPATH", str(SHARED))
     found = small.report(*diagnose_checks.CHECKS)
     first = found.index("What this run could not see here:") + 1
@@ -2067,8 +1948,8 @@ def limits_told_at_the_end(small: Small) -> None:
                 NO_TIME_LIMIT,
                 "`PYTHONPATH` is set for this run, and the module's scripts ran without it. Where your"
                 " sessions have it too, a script that could not run here may run there.",
-                "D14 reads CI files as text. It does not tell a step that is off (`if: false`), one that only"
-                " names the script, or a failure dropped in another way, such as `|| echo` or `; exit 0`.",
+                "D14 reads CI files as text. It does not tell a step that is off (`if: false`), or a failure"
+                " dropped in another way, such as `|| echo` or `; exit 0`.",
                 "Managed settings stand on this machine. They are not read, and they can change D10 to D15.",
                 "D14 knows the depth of history on GitHub alone. It does not tell the jobs of one workflow"
                 " apart.",

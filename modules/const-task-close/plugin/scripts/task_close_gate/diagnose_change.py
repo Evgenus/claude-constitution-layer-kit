@@ -15,18 +15,20 @@ from pathlib import Path
 
 import yaml
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.dials import NOTHING
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import mapping
 from constitution_layer_kit.errors import ConfigurationFailure
-from constitution_layer_kit.messages import o8_git_failed, o8_script_ended
+from constitution_layer_kit.messages import o8_git_failed, o8_script_ended, o23_no_dials, o23_refused
 
 from . import dials, messages
 from .diagnose_calls import calls, git_call, may_write, refused_by_git, runs, words
 from .diagnose_judging import Ends, contains, module_of, refs
 from .diagnose_left import Before, if_nothing_else, instead, waiting
+from .diagnose_reads import RELAYS
 from .diagnose_told import silent
 from .model import SCAN, Pair, TaskCloseDials
 
@@ -47,10 +49,10 @@ def map_of(place: Place) -> TaskCloseDials:
     file = identity.dials_file()
     text = show(place, "HEAD", file)
     if text is None:
-        raise NoTarget(messages.d0_no_dials())
+        raise NoTarget(o23_no_dials(NOTHING))
     own = own_dials(text)
     if own is None:
-        raise NoTarget(messages.d0_refused())
+        raise NoTarget(o23_refused("", RELAYS))
     if own != own_dials(place.text(file)):
         raise NoTarget(messages.tc0_dials_not_committed(file))
     if not own.coverage:

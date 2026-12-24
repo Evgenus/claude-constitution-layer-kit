@@ -359,60 +359,8 @@ def _many(number: int, word: str) -> str:
     return f"{number} {word}" + ("" if number == 1 else "s")
 
 
-def d0_no_dials() -> str:
-    return f"there is no `{_file()}`, so the module does nothing"
-
-
-def d0_refused() -> str:
-    return "the module refuses its settings; D1 gives its line"
-
-
 def d0_empty_map() -> str:
     return "`coverage` is empty"
-
-
-def d0_hooks_off(name: str) -> str:
-    return f"`disableAllHooks` stands in {name}, so no hook runs here"
-
-
-def d0_switched_off(name: str) -> str:
-    return f"`enabledPlugins` of {name} switches this module off, so its hook does not run here"
-
-
-# the files and lists of Claude Code that are no path of the project: the {name} of the reasons below
-
-
-def d0_users_settings() -> str:
-    return "the user's settings.json"
-
-
-def d0_its(part: str) -> str:
-    """A file of a plugin, or its marketplace, where the plugin was named before."""
-    return f"its {part}"
-
-
-def d0_marketplaces() -> str:
-    return "the list of marketplaces"
-
-
-def d0_installed_plugins() -> str:
-    return "the list of plugins"
-
-
-def d0_not_json(name: str, error: str) -> str:
-    return f"{escaped(name)} cannot be read: {escaped(error)}"
-
-
-def d0_no_object(name: str) -> str:
-    return f"{escaped(name)} holds no JSON object"
-
-
-def d0_other_form(name: str, key: str) -> str:
-    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
-
-
-def d0_managed() -> str:
-    return "Managed settings stand on this machine. They are not read, and they can change D10 to D15."
 
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
@@ -880,23 +828,12 @@ def d13_needs_trust(name: str, paths: Sequence[str]) -> Seen:
     )
 
 
-def d14_no_ci() -> Seen:
-    return Seen(
-        Kind.FACT,
-        "the project's CI",
-        ("git ls-files shows no CI file of a service this check knows",),
-        "Only a session, or a person, runs the scan before a change lands.",
-    )
+def d14_no_ci() -> str:
+    return "Only a session, or a person, runs the scan before a change lands."
 
 
-def d14_no_call(files: Sequence[str]) -> Seen:
-    return Seen(
-        Kind.FACT,
-        _items(files),
-        (f"neither these files nor the files they name call `{SCAN}`",),
-        "This check looks no deeper, into a make target or a script of a script. If nothing there calls it, a"
-        " change can land unchecked.",
-    )
+def d14_no_call() -> str:
+    return "If nothing there calls it, a change can land unchecked."
 
 
 def d14_short_history(files: Sequence[str], depths: Sequence[str]) -> Seen:
@@ -947,8 +884,8 @@ def d14_goes_on(files: Sequence[str], forms: Sequence[str]) -> Seen:
 
 def d14_reads_text() -> str:
     return (
-        "D14 reads CI files as text. It does not tell a step that is off (`if: false`), one that only names"
-        " the script, or a failure dropped in another way, such as `|| echo` or `; exit 0`."
+        "D14 reads CI files as text. It does not tell a step that is off (`if: false`), or a failure dropped"
+        " in another way, such as `|| echo` or `; exit 0`."
     )
 
 
@@ -982,67 +919,8 @@ def d15_unknown(plugins: Sequence[tuple[str, str]]) -> str:
     return f"the hooks of some plugins are not known. {why}"
 
 
-def d15_no_folder() -> str:
-    return "no install folder is on record"
-
-
 def d15_declared_elsewhere() -> str:
     return "A skill or an agent file here declares hooks. D15 does not read them."
-
-
-def d16_no_entry() -> str:
-    return "`accepted` holds no entry"
-
-
-def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    """`number`: the place of the entry, or None for the whole dial."""
-    what = "`accepted`" if number is None else f"`accepted`, entry {number}"
-    means = "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), means, fix)
-
-
-def d16_no_list() -> Seen:
-    fix = "Write it as a list, each entry with `scenario`, `seen` and `reason`."
-    return _accepts_nothing(None, "it is no list", fix)
-
-
-def _given(key: str, value: object) -> str:
-    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
-    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
-
-
-def d16_other_form(number: int, keys: Sequence[str]) -> Seen:
-    evidence = f"its keys are {_items(keys, show=echoed)}" if keys else "it has no keys"
-    fix = "Give it the three keys `scenario`, `seen` and `reason`, and no other."
-    return _accepts_nothing(number, evidence, fix)
-
-
-def d16_no_reason(number: int) -> Seen:
-    return _accepts_nothing(number, "`reason` holds no text", "Write in `reason` why the project means it.")
-
-
-def d16_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
-    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {_items(keys, len(keys))}"
-    return _accepts_nothing(number, evidence)
-
-
-def d16_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
-    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {_items(ends, len(ends))}"
-    return _accepts_nothing(number, evidence)
-
-
-def d16_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
-    return Seen(
-        Kind.FINDING,
-        f"`accepted`, entry {number}",
-        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
-        "One reason alone is told: that of the first entry that has one.",
-        "Keep one of the two.",
-    )
-
-
-def d16_looked_at(entries: int) -> str:
-    return "1 entry" if entries == 1 else f"{entries} entries"
 
 
 # ---------------------------------------------------------------- the scenarios: what their judges say

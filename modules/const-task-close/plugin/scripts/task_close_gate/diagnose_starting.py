@@ -13,9 +13,11 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.dials import load_dials
 from constitution_layer_kit.errors import ConfigurationFailure
+from constitution_layer_kit.messages import o23_refused
 
 from . import dials, messages
 from .diagnose_judging import answer, ignored
+from .diagnose_reads import RELAYS
 
 AUTHOR = "Trial Author"  # of the planted commits, where git knows no name in the copy
 
@@ -42,7 +44,7 @@ def trunk_of(place: Place) -> tuple[str, str]:
         held = load_dials(place.repo)
         own = dials.parse(held.own if held is not None else {})
     except ConfigurationFailure as exc:
-        raise NoTarget(messages.d0_refused()) from exc
+        raise NoTarget(o23_refused("", RELAYS)) from exc
     known = set(place.git("for-each-ref", "--format=%(refname)").split())
     if known.isdisjoint({f"refs/heads/{own.trunk}", f"refs/remotes/{own.trunk_remote}/{own.trunk}"}):
         raise NoTarget(messages.tc0_no_trunk(own.trunk))
