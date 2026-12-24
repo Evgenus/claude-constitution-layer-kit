@@ -38,8 +38,8 @@ from constitution_layer_kit.diagnose.rules import fits, takes
         ("Bash(git add *) x", "git add a", False),
         ("Bash(git add *", "git add a", False),
         ("Bash(sh /a (2024)/b.sh *)", "sh /a (2024)/b.sh --scan", True),
-        # the program: an empty pair, a space beside a `*`, a space before the tool, and `:*` after a `*`
-        ("Bash()", "git add a", True),
+        # the program, version 2.1.282: an empty pair, a space beside a `*` or before the tool, `:*` after `*`
+        ("Bash()", "git add a", False),
         ("Bash( * )", "git add a", True),
         ("Bash( *)", "git add a", True),
         ("Bash( git add *)", "git add a", True),

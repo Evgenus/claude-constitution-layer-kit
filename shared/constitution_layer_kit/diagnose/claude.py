@@ -20,6 +20,7 @@ from .project import Project, plain_text
 Read = Mapping[str, object]  # a JSON object as read, on its way to the typed values below
 USERS = messages.o22_users_settings()  # how a text names the person's own file
 SHARED = f"{CLAUDE}/settings.json"  # the file that the project's git holds
+LOCAL = LOCAL_SETTINGS  # the file of this machine alone
 MANAGED = (Path("/Library/Application Support/ClaudeCode"), Path("/etc/claude-code"))
 HOOKS_OFF = "disableAllHooks"
 USERS_ALONE = frozenset({"auto", "bypassPermissions"})  # modes that no file of a project can set
@@ -63,7 +64,7 @@ class Reader:
         """The settings files that hold here, the weakest first. Managed settings are not read."""
         if any(path.exists() for path in MANAGED):
             project.limit(messages.o22_managed(self.can))
-        places = ((USERS, _home() / "settings.json"), (SHARED, None), (LOCAL_SETTINGS, None))
+        places = ((USERS, _home() / "settings.json"), (SHARED, None), (LOCAL, None))
         texts = ((name, path or project.root / name) for name, path in places)
         return tuple(parse(plain_text(path), name, self.events) for name, path in texts)
 

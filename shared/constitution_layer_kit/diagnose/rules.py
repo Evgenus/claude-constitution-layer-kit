@@ -3,8 +3,9 @@ one call that is known, such as a command that a module teaches.
 
 The forms are those of https://code.claude.com/docs/en/permissions and
 https://code.claude.com/docs/en/hooks, read on 2026-12-24. The pages say nothing of an empty pair of
-parentheses, of a space beside a `*`, or of a `:*` after another `*`. There the code of Claude Code 2.1.286
-was read, on the same day."""
+parentheses, of a space beside a `*` or before the tool, or of a `:*` after another `*`. There the rules were
+given to Claude Code 2.1.282 on the same day, with a stand-in for the model, in `allow` and in `deny`. It
+passes over `Bash()`, and takes `Bash( * )` for every command."""
 
 from __future__ import annotations
 
@@ -19,8 +20,8 @@ def fits(rule: str, command: str, stops: bool = False) -> bool:
     """Whether a rule for the shell tool fits a command. The command is one simple call: no `&&`, no variable
     set before it and no wrapper such as `timeout`. A `*` is any text. A ` *` at the end also fits the command
     with nothing after it, where it is the only `*` of the rule. A `:*` at the end is the same for the words
-    before it, taken as they stand. `stops`: the rule stands in `deny` or `ask`, where a pattern may stand in
-    the place of the tool's name."""
+    before it, taken as they stand, so another `*` there is no pattern. `stops`: the rule stands in `deny` or
+    `ask`, where a pattern may stand in the place of the tool's name."""
     read = _RULE.fullmatch(rule)
     if read is None:
         return False
@@ -29,7 +30,7 @@ def fits(rule: str, command: str, stops: bool = False) -> bool:
         return _like(tool, SHELL)
     if tool != SHELL:
         return False
-    if not held or held.strip() == "*":
+    if held is None:
         return True
     if held.endswith(":*"):
         first = held.removesuffix(":*")

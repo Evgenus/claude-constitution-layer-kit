@@ -19,8 +19,8 @@ from ..repository import is_markdown
 from .model import Kind, Seen
 from .project import Project
 
-# The CI files of the services this reader knows, as git lists them.
-CI = re.compile(
+# The CI files of the services this reader knows, as git lists them. It is a text, for longer patterns.
+CI = (
     r"\.github/(workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.yml|\.circleci/config\.yml|\.travis\.yml"
     r"|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
 )
@@ -54,7 +54,7 @@ def texts(project: Project, paths: Sequence[str]) -> dict[str, str]:
 
 
 def ci_files(project: Project) -> dict[str, str]:
-    return texts(project, [path for path in project.tracked if CI.fullmatch(path)])
+    return texts(project, [path for path in project.tracked if re.fullmatch(CI, path)])
 
 
 def calls(project: Project, script: str, flag: str = "") -> dict[str, list[str]]:
@@ -72,7 +72,7 @@ def calls_in(
 ) -> dict[str, list[str]]:
     """The same for any files, such as those of a run's copy: their paths, and a function that gives the text
     of one, or None where there is no plain file."""
-    ci = {path: list(_commands(path, text(path) or "")) for path in paths if CI.fullmatch(path)}
+    ci = {path: list(_commands(path, text(path) or "")) for path in paths if re.fullmatch(CI, path)}
     lines = [line for held in ci.values() for line in held]
     whole = "\n".join(lines)
     started = {
@@ -91,7 +91,7 @@ def calls_in(
 def uncalled(project: Project, script: str, flag: str, no_ci: str, no_call: str) -> Iterator[Seen]:
     """What a check of a module's setup says where the project has no CI, or where nothing in it calls the
     script. `no_ci` and `no_call` say in the module's words what that means there."""
-    ci = [path for path in project.tracked if CI.fullmatch(path)]
+    ci = [path for path in project.tracked if re.fullmatch(CI, path)]
     if not ci:
         what, evidence = messages.o25_no_ci()
         yield Seen(Kind.FACT, what, (evidence,), no_ci)
