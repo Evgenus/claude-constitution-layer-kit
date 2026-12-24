@@ -1,6 +1,7 @@
-"""The feedback tools' entry and the tool ``text``: the dispatcher, the instruction text, and every text the
-tools print. Run from the kit's top folder with the source first on the path, never the installed package:
-``PYTHONPATH=shared python3 -m pytest shared/tests -W error``."""
+"""The feedback tools' entry and the tool ``text``: the dispatcher, the instruction text, which
+is held to the tools it names, and every text the tools print. Run from the kit's top folder with the source
+first on the path, never the installed package: ``PYTHONPATH=shared python3 -m pytest shared/tests -W error``.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from pathlib import Path
 import pytest
 from constitution_layer_kit import __version__, cli, identity, messages
 from constitution_layer_kit.feedback import __main__ as dispatcher
-from constitution_layer_kit.feedback import texts
+from constitution_layer_kit.feedback import plugins, sheet, tasks, texts
 from constitution_layer_kit.feedback.__main__ import TOOLS, main
 
 SHARED = Path(__file__).resolve().parent.parent  # the folder that holds the package's source
@@ -249,6 +250,107 @@ def test_a_tool_runs_in_the_entry_scope_and_a_scope_of_its_own_nests(
     )
     with pytest.raises(RuntimeError):  # the scope closes with the tool
         identity.current()
+
+
+# ---------------------------------------------------------------- the instruction text against the tools
+
+SPAN = re.compile(r"`([^`\n]+)`")
+# A plain value for each placeholder the text writes in a command. One the text gains later has none here and
+# fails by its own name, so that a value is chosen for it.
+STAND_INS = {
+    "<start of the period>": "2026-12-01",
+    "<the folder>": "transcripts",
+    "<the file>": "kit-feedback.md",
+    "<name>": "run",
+    "<n>": "20",
+}
+
+
+class Taken(Exception):
+    """A tool's own parser took the call, so the tool is stopped there and does nothing."""
+
+
+def _stop_at_the_parsers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each parser a tool calls stays the real one, with the flags the tool itself gives it, and ends the tool
+    with `Taken` where it refuses nothing. `tasks.parse` refuses by the text it returns, the others by an
+    exception."""
+
+    def stopping(parser: Callable[..., object]) -> Callable[..., object]:
+        def parse(*args: object) -> object:
+            answer = parser(*args)
+            if isinstance(answer, str):
+                return answer
+            raise Taken
+
+        return parse
+
+    monkeypatch.setattr(plugins, "parse_flags", stopping(plugins.parse_flags))  # counts and gates
+    monkeypatch.setattr(tasks, "parse", stopping(tasks.parse))
+    monkeypatch.setattr(sheet, "flags", stopping(sheet.flags))  # write and check
+
+
+def _words(command: str) -> list[str]:
+    """The words of a command of the text, each placeholder one word: its plain value."""
+    return [STAND_INS[word] if word.startswith("<") else word for word in re.findall(r"<[^>]*>|\S+", command)]
+
+
+def _assert_taken(argv: list[str], said: str, capsys: pytest.CaptureFixture[str]) -> None:
+    try:
+        TOOLS[argv[0]](argv[1:])
+    except Taken:
+        return
+    pytest.fail(f"the text says `{said}`, which {argv[0]} does not take: {capsys.readouterr().err}")
+
+
+def test_every_command_the_text_names_is_one_its_tool_takes(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The text tells a session which commands to run, so a flag renamed in a tool, or written wrong in the
+    text, would stop that session. Each command goes to the tool's own parser, not to its usage text."""
+    _stop_at_the_parsers(monkeypatch)
+    with_flags = set()
+    for command in SPAN.findall(texts.TEXT):
+        if not command.startswith("feedback "):
+            continue
+        tool, *arguments = _words(command.removeprefix("feedback "))
+        assert tool in TOOLS, command
+        if arguments:  # a name alone, such as `feedback write`, speaks of the tool and is no call
+            _assert_taken([tool, *arguments], command, capsys)
+            with_flags.add(tool)
+    assert with_flags == {"counts", "gates", "tasks", "write", "check"}  # each tool but `text` is called
+
+
+def test_every_flag_the_text_names_alone_is_one_a_tool_of_its_line_takes(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A flag in a code span of its own belongs to the one tool that its line names."""
+    _stop_at_the_parsers(monkeypatch)
+    alone = []
+    for line in texts.TEXT.splitlines():
+        spans = SPAN.findall(line)
+        for span in spans:
+            if not span.startswith("--"):
+                continue
+            called = {s.split()[1] for s in spans if s.startswith("feedback ")}
+            assert len(called) == 1, line
+            words = _words(span)
+            _assert_taken([*called, *words, *(["a-value"] if len(words) == 1 else [])], span, capsys)
+            alone.append(words[0])
+    assert alone == ["--transcripts", "--limit"]
+
+
+def test_the_text_asks_for_each_of_the_nine_sections_and_no_other() -> None:
+    asked = re.findall(r"section `([^`]+)`", texts.TEXT)
+    asked += re.findall(r"^- \*\*`([^`]+)`\.\*\*", texts.TEXT, re.MULTILINE)  # the three sections of step 5
+    assert set(asked) == {str(section) for section in texts.Section}
+
+
+def test_the_numbers_the_text_states_are_the_tools_own() -> None:
+    """The numbers held are the two limits of `tasks` and the length of the commit id it shows, no other."""
+    limits = re.findall(r"at most (\d+) tasks, unless `--limit <n>` asks for more, up to (\d+)\.", texts.TEXT)
+    assert limits == [(str(tasks.DEFAULT_LIMIT), str(tasks.MOST))]
+    shown = re.findall(r"the first (\d+) characters of the task's commit id", texts.TEXT)
+    assert shown == [str(tasks.ID_SHOWN)]
 
 
 def test_every_text_is_written_and_names_no_home() -> None:

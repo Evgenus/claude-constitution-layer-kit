@@ -381,23 +381,14 @@ def test_a_tracked_file_is_refused_though_an_ignore_line_covers_it(
     assert (repo / "kept.md").read_text(encoding="utf-8") == "# Feedback on the constitution kit\n"
 
 
-def case_insensitive(folder: Path) -> bool:
-    """Whether the volume of `folder` takes two names that differ in letter case alone for one file."""
-    probe = folder / "case-probe"
-    probe.write_text("", encoding="utf-8")
-    return (folder / "CASE-PROBE").exists()
-
-
 def test_a_tracked_file_named_in_another_letter_case_is_refused(
-    tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """On a volume that ignores letter case, `KEPT.md` is the tracked `kept.md`, which an ignore line covers
-    in any case; git's ignore question looks the name up in the index by its exact case and says ignored.
-    The tracked file is a feedback file write made, committed since, so no other refusal stands in the way."""
-    if not case_insensitive(tmp_path):
-        pytest.skip(
-            "the volume of the temporary folder tells letter case apart, so the two names are two files"
-        )
+    """The rule reads the repository's own `core.ignorecase` and never probes the volume, so the setting
+    alone, written here, makes `KEPT.md` the tracked `kept.md`: this test runs on every volume, one that
+    tells letter case apart included. The ignore line covers both names, so without the rule the write
+    would be taken, over the tracked file or beside it."""
+    git(repo, "config", "core.ignorecase", "true")
     with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
         handle.write("kept.md\n")
     assert written(monkeypatch, "kept.md", "run", "someone's work") == 0
