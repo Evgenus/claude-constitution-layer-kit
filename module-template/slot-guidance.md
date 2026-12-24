@@ -40,7 +40,7 @@ const-<aspect-name>/
 │       ├── diagnose.sh      # optional, with diagnose.py: the diagnosis of §14, which hands the module's checks and scenarios to the shared runner
 │       ├── <file>           # optional; a pinned tool's own file among the scripts, as the configuration row places it
 │       └── <module>_gate/   # the module's own package: model, messages, checks, modes, start, dials, session
-├── evals/<case>/case.yaml   # the eval cases, each naming its plugin (plugins: ../../plugin), scaffold.sh beside one that needs a project; evals/results/ ignored by git; never installed
+├── evals/<case>/case.yaml   # the eval cases, each naming its plugin (plugins: ../../plugin), scaffold.sh beside one that needs a project, grader-texts.yaml beside one with a regex grader; evals/results/ ignored by git; never installed
 └── tests/                   # conftest.py, test_<name>.py, test_diagnose*.py where there is a diagnosis, test_shared_items.py; constitution_layer_kit linked from shared/, its testing/ the shared test files; <module>_gate from ../plugin/scripts/; one red→green fixture per gate ([law 7 of CLAUDE.md](../CLAUDE.md#law-7)); never installed
 ```
 
