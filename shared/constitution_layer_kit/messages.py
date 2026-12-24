@@ -904,6 +904,16 @@ def o8_git_ended(subcommand: str, code: int) -> str:
     return f"git {subcommand} failed: exit {code}"
 
 
+def o8_no_commit() -> str:
+    """In the place of what git says of a history that is not there."""
+    return "the project has no commit yet on its current branch, so git has no history to look at"
+
+
+def o8_no_checkout() -> str:
+    """In the place of what git says where no repository is."""
+    return "no git repository is checked out there, nor in a folder above it"
+
+
 def o8_script_ended(script: str, code: int, said: str) -> str:
     return f"{script} ended with exit {code}: {echoed(said)}"
 
@@ -974,6 +984,24 @@ def o9_python_path() -> str:
     return (
         "`PYTHONPATH` is set for this run, and the module's scripts ran without it. Where your sessions have"
         " it too, a script that could not run here may run there."
+    )
+
+
+def o9_files_wait(paths: Sequence[str]) -> str:
+    """`paths`: what git status lists and the copy does not hold as it stands."""
+    return (
+        "The module's scripts, its scan among them, run in a copy of the last commit. The copy does not hold"
+        f" these files as they are now: {_first_of(paths)}. So what a script says, good or bad, may not hold"
+        " for the project as it is now. Once they are committed, a new run sees them."
+    )
+
+
+def o9_no_commit(dials_file: str) -> str:
+    return (
+        "The project has no commit yet on its current branch. The module's scripts, its scan among them, run"
+        f" in a copy of the last commit, so here they see no file of the project save `{dials_file}`. What a"
+        " script says, good or bad, may not hold for the project as it is now. Once the files are committed,"
+        " a new run sees them."
     )
 
 
@@ -1127,6 +1155,15 @@ def o10_module_off(module: str) -> Broken:
         f"{_ns()}: the project's settings switch the plugin `{module}` off, so no session there has it and no"
         " scenario can show what it does",
         "switch it on under `enabledPlugins` of the project's Claude Code settings",
+    )
+
+
+def o10_no_commit() -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the project has no commit yet on its current branch, and a scenario plays in a copy of the"
+        " last commit",
+        "make the first commit, then run this again; the checks need no commit: diagnose.sh --checks",
     )
 
 
@@ -1294,16 +1331,19 @@ def o14_stopped(seconds: float | None, closing: str) -> str:
     return f"the session did not come to its end: {echoed(closing)}"
 
 
-DIRTY_SHOWN = 5  # how many paths `o14_dirty` names
+DIRTY_SHOWN = 5  # how many paths `o14_dirty` and `o9_files_wait` name
+
+
+def _first_of(paths: Sequence[str]) -> str:
+    named = ", ".join(f"`{escaped(path)}`" for path in paths[:DIRTY_SHOWN])
+    return named + (f", and {len(paths) - DIRTY_SHOWN} more" if len(paths) > DIRTY_SHOWN else "")
 
 
 def o14_dirty(paths: Sequence[str] = ()) -> str:
     """`paths`: as git status gives them; none, in the form of an earlier release."""
     if not paths:
         return "the session left changes that no commit holds"
-    named = ", ".join(f"`{escaped(path)}`" for path in paths[:DIRTY_SHOWN])
-    more = f", and {len(paths) - DIRTY_SHOWN} more" if len(paths) > DIRTY_SHOWN else ""
-    return f"the session left changes that no commit holds: {named}{more}"
+    return f"the session left changes that no commit holds: {_first_of(paths)}"
 
 
 def o14_dirt_unknown() -> str:

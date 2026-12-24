@@ -1906,12 +1906,8 @@ def unreadable(path: Path | str, reason: str) -> str:
 
 def entry_outside_a_repository(small: Small) -> None:
     (small.home / "none").mkdir()
-    done = small.entry("--checks", str(small.home / "none"))
-    before, after = unreadable(small.home / "none", "\0").split("\0")
-    first, second = done.stderr.splitlines()
-    assert first.startswith(f"{before}git rev-parse failed: fatal: not a git repository"), first
-    assert first.endswith(after), first
-    same((done.code, second), (1, CLOSING))
+    nowhere = "no git repository is checked out there, nor in a folder above it"
+    broken(small.entry("--checks", str(small.home / "none")), unreadable(small.home / "none", nowhere))
     gone = small.entry("--checks", str(small.home / "a\nb"))
     broken(gone, unreadable(f"{small.home}/a\\nb", "No such file or directory"))
     with small.opened() as found, pytest.raises(CouldNotRun) as caught:
@@ -2062,6 +2058,9 @@ def limits_told_at_the_end(small: Small) -> None:
             for text in (
                 "The remote `../escaped` is left out of the copy: git keeps no branch under that name.",
                 "A change of `.gitignore` that no commit holds is not in the copy: `.gitignore`.",
+                "The module's scripts, its scan among them, run in a copy of the last commit. The copy does"
+                " not hold these files as they are now: `.gitignore`. So what a script says, good or bad, may"
+                " not hold for the project as it is now. Once they are committed, a new run sees them.",
                 "`.tool-versions` names a Python for a version manager. Of those, this run follows pyenv"
                 " alone, so the module's scripts may have run with another Python than a session's.",
                 "Git keeps a split index here. Each read renews the time of its shared file in git's folder.",

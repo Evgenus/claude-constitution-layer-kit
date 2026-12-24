@@ -126,6 +126,8 @@ class Place:
 
 def prepare(project: Project) -> Place:
     """One run's folder, in the scratch folder of `project`. The real checkout is only read."""
+    if processes.no_commit(project.root, project.env):  # the copy would hold nothing of the project
+        raise ConfigurationFailure(messages.o10_no_commit())
     home = files.true_path(Path(tempfile.mkdtemp(prefix="run-", dir=project.scratch)))
     project.homes.append(home)
     module = project.gate.namespace

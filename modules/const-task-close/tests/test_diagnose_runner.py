@@ -879,7 +879,12 @@ def folder_of_the_settings_is_a_link(small: Small, there: bool) -> None:
             "`.claude/settings.local.json` is left out of the copy: the project holds a link, or a file, in"
             " the place of its folder."
         )
-        same(run.limits, [left_out])
+        waits = (
+            "The module's scripts, its scan among them, run in a copy of the last commit. The copy does not"
+            " hold these files as they are now: `.claude`. So what a script says, good or bad, may not hold"
+            " for the project as it is now. Once they are committed, a new run sees them."
+        )
+        same(run.limits, [waits, left_out])
 
 
 def settings_that_git_tracks(small: Small) -> None:
