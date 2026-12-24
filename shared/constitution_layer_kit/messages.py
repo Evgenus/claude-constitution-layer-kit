@@ -831,7 +831,7 @@ def u8_help(entry: str, usage: str) -> str:
     )
 
 
-# ---------------------------------------------------------------- the diagnosis of a module (O1 to O16)
+# ---------------------------------------------------------------- the diagnosis of a module (O1 to O17)
 # What `diagnose` prints: a report, never a verdict, and O10 where the run could not be made. The texts of
 # what a check saw are the module's. What can echo a name of the project goes through `visible`.
 
@@ -1181,12 +1181,13 @@ def o11_help(entry: str, usage: str) -> str:
         "  --credential  your file of one line for --run, that only you can read:"
         " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
         " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
         "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
         " at the end"
     )
 
 
-# ---------------------------------------------------------------- the copy and the scenarios (O12 to O16)
+# ---------------------------------------------------------------- the copy and the scenarios (O12 to O17)
 
 
 def o12_copy(path: str, limits: Sequence[str]) -> str:
@@ -1205,6 +1206,15 @@ def o13_shown(key: str, title: str, task: str, price: float, cap: float) -> str:
         f"{key}  {title}\n"
         f"  can be shown here, by the task: {visible(escaped(task))}\n"
         f"  one run costs about ${price:.2f} at list price, and is stopped at ${cap:.2f}"
+    )
+
+
+def o13_reader(price: float, cap: float) -> str:
+    """Said after `o13_shown`, where the scenario may ask the reader."""
+    return (
+        "  after the run, a model may read what the session wrote; that costs about"
+        f" ${price:.2f} more at list price, and is stopped at ${cap:.2f}\n"
+        "  with --no-reader, no model reads it, and you answer that question yourself"
     )
 
 
@@ -1403,3 +1413,123 @@ def o16_module_off(answer: str, end: str, seen: str) -> str:
         "no hook of the module was at work, so the run is no evidence;"
         f" the judge said {answer}, {end}: {seen}"
     )
+
+
+# the reader: a model that says what the messages of a session claim
+
+
+def o17_reader(question: str, answer: str, quote: str, why: str, model: str, cost: float | None) -> str:
+    """What came of one question to the reader. `why`: why no answer counts, or "" where one does. `model`: ""
+    where none was asked. `answer` and `quote`: as it gave them, also where they do not count."""
+    if not why:
+        head = (
+            f"  The model {echoed(model)} read the session's messages. The verdict follows from its"
+            " answer, so look at its quote."
+        )
+    elif model:
+        head = (
+            f"  The model {echoed(model)} was asked what the session's messages say. A person must answer"
+            f" instead: {why}."
+        )
+    else:
+        head = f"  No model was asked what the session's messages say: {why}."
+    price = "not known" if cost is None else f"${cost:.4f} at list price"
+    lines = [
+        f"its question: {escaped(question)}",
+        *([f"its answer: {echoed(answer)}"] if answer else []),
+        *([f"its quote: {_cut(escaped(quote))}"] if quote else []),
+        *([f"its price: {price}"] if model else []),
+    ]
+    return "\n".join(map(visible, [head, *(f"    - {line}" for line in lines)]))
+
+
+# why no answer of the reader counts (the {why} of o17_reader)
+
+
+def o17_switched_off() -> str:
+    return "this run was made with --no-reader"
+
+
+def o17_not_announced() -> str:
+    return "the module does not say, before a run, that this scenario may ask one"
+
+
+def o17_no_message() -> str:
+    return "the session wrote no message with a word in it"
+
+
+def o17_bad_text() -> str:
+    return "the messages hold a character that cannot be handed to a program"
+
+
+def o17_too_long(length: int, longest: int) -> str:
+    return f"the messages are too long: {length:,} characters with the question, and {longest:,} is the most"
+
+
+def o17_refused(reason: str) -> str:
+    return f"the sign-in could not be used for it: {escaped(reason)}"
+
+
+def o17_not_started(reason: str) -> str:
+    return f"Claude Code did not start: {escaped(reason)}"
+
+
+def o17_failed(name: str, detail: str) -> str:
+    return f"the code that asks it failed: {name}: {_cut(escaped(detail))}"
+
+
+def o17_not_masked() -> str:
+    return "your credential could not be taken out of what it printed, so none of that was read"
+
+
+def o17_no_time(seconds: float) -> str:
+    return f"it gave no answer within {seconds:g} seconds"
+
+
+def o17_capped(cap: float) -> str:
+    return f"it was stopped at its cap of ${cap:.2f}"
+
+
+def o17_ended(reason: str) -> str:
+    return f"it ended with an error: {echoed(reason)}"
+
+
+def o17_no_form() -> str:
+    return "its reply had not the form it was asked for"
+
+
+def o17_unclear() -> str:
+    return "it found the messages unclear"
+
+
+def o17_not_listed() -> str:
+    return "its answer is not in the list it was given"
+
+
+def o17_empty_quote() -> str:
+    return "its quote holds no word"
+
+
+def o17_no_such_quote() -> str:
+    return "its quote stands in no message"
+
+
+# a claim that a judge made in a wrong form: a defect of the module, told as O16 tells one
+
+
+def o17_claim_empty() -> str:
+    return "a claim has no question, or no answer to choose"
+
+
+def o17_claim_names(names: Sequence[str]) -> str:
+    named = ", ".join(f"`{echoed(name)}`" for name in names)
+    return f"a claim has an answer whose name is not plain, or is `unclear`: {named}"
+
+
+def o17_claim_leads(names: Sequence[str]) -> str:
+    named = ", ".join(f"`{echoed(name)}`" for name in names)
+    return f"a claim needs one verdict for each answer, and no other; see: {named}"
+
+
+def o17_claim_messages() -> str:
+    return "the messages of a claim are one text, and must be a list of them"

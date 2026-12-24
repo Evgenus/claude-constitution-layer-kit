@@ -40,7 +40,8 @@ def test_yes_to_shell_commands(
     seen: list[str] = []
     credential = small.home / "credential"
     credential.touch(0o600)
-    with small.opened() as project, plain():
+    # The patch goes before the player does, else its start would stay in the place of the shipped one.
+    with small.opened() as project, plain(), pytest.MonkeyPatch.context() as patch:
         start = fence.start
 
         def watched(command: Sequence[str], *rest: Any, **named: Any) -> object:
@@ -48,7 +49,7 @@ def test_yes_to_shell_commands(
                 seen.append(command[command.index("--allowedTools") + 1])
             return start(command, *rest, **named)
 
-        monkeypatch.setattr(fence, "start", watched)
+        patch.setattr(fence, "start", watched)
         way = StandIn(())
         made = runs.run(project, small.diagnosed.handed, scenario, (PROGRAM, ()), credential, way)
         way.close()

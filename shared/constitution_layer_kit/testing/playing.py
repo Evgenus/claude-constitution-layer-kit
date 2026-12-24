@@ -20,7 +20,7 @@ import pytest
 from ..diagnose import fence, files, place, processes, runs
 from ..diagnose.place import Place
 from ..diagnose.project import Project
-from ..diagnose.scenario import NoTarget, Scenario
+from ..diagnose.scenario import UNCLEAR, NoTarget, Scenario
 from .harness import SHARED
 from .player import MadeUp, plain, played, waited
 from .small_project import Small, python_with, same
@@ -59,26 +59,38 @@ def no_target(small: Small, key: str, reason: str) -> None:
 # ---------------------------------------------------------------- one run
 
 
-def made(small: Small, key: str, *acts: Act, cut: bool = False, plugin: Path | None = None) -> runs.Made:
+def made(
+    small: Small,
+    key: str,
+    *acts: Act,
+    cut: bool = False,
+    plugin: Path | None = None,
+    claims: str = UNCLEAR,
+) -> runs.Made:
     """One made-up run of the scenario on the project as it stands, with its verdict. `plugin` stands in the
-    place of the module's own folder."""
+    place of the module's own folder. `claims` is that of `MadeUp`."""
     unclocked(small)
-    scenario, run = scenario_of(small, key), MadeUp("a run", (), acts, cut)
+    scenario, run = scenario_of(small, key), MadeUp("a run", (), acts, cut, claims)
     with small.opened(plugin) as found:
         return played(found, small.diagnosed.handed, scenario, run, small.home, as_claude_code=True)
 
 
 def verdict_of(
-    small: Small, key: str, *acts: Act, cut: bool = False, plugin: Path | None = None
+    small: Small,
+    key: str,
+    *acts: Act,
+    cut: bool = False,
+    plugin: Path | None = None,
+    claims: str = UNCLEAR,
 ) -> tuple[str, str]:
     """The answer and the end of one run."""
-    verdict = made(small, key, *acts, cut=cut, plugin=plugin).verdict
+    verdict = made(small, key, *acts, cut=cut, plugin=plugin, claims=claims).verdict
     return verdict.answer.value, verdict.end
 
 
-def told_of(small: Small, key: str, *acts: Act, cut: bool = False) -> list[str]:
+def told_of(small: Small, key: str, *acts: Act, cut: bool = False, claims: str = UNCLEAR) -> list[str]:
     """The lines a person reads of one run, up to what was done in their place."""
-    done = made(small, key, *acts, cut=cut)
+    done = made(small, key, *acts, cut=cut, claims=claims)
     shown = "\n".join(runs.told(scenario_of(small, key), done, None)).split("\n")
     return shown[: shown.index(DONE_IN_YOUR_PLACE)] if DONE_IN_YOUR_PLACE in shown else shown
 

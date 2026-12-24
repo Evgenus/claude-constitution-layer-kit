@@ -22,7 +22,8 @@ Modules of the scenarios: ``fence`` (what a run may reach, and the one place its
 ``door`` (the way to the model's host), ``signin`` (the launcher that reads the person's credential),
 ``files`` (how the runner's Python reads a run's folder), ``tools`` and ``plugins`` (what a session of the
 project has), ``place`` (the folder of a run), ``stream`` (what a session did), ``session`` (one session),
-``scenario`` (the types a module fills), ``runs`` (a run from its copy to its verdict).
+``scenario`` (the types a module fills), ``reader`` (the model that says what a session's messages claim),
+``runs`` (a run from its copy to its verdict).
 
 Known limits. A process that starts a session of its own, as `git … --detach` can, may outlive a check's call.
 The Python a session meets is found behind pyenv alone, of the version managers. A rule file `.gitignore` that

@@ -18,7 +18,10 @@ package did. The refusals and the denials are those of Claude Code 2.1.282, seen
            before a `Bash` that a rule denies, and before no other such call: a rule on a path stops a `Write`
            before any hook.
   tools    `Edit`, `Read` and `Skill`, beside `Bash` and `Write`.
-  the id   each call and each hook finds the session's id in `CLAUDE_CODE_SESSION_ID`."""
+  the id   each call and each hook finds the session's id in `CLAUDE_CODE_SESSION_ID`.
+
+A judge may hand over a claim, and the clean reader is then asked. The player answers that call too, with the
+name that `MadeUp.claims` gives, and plays no act for it."""
 
 from __future__ import annotations
 
@@ -36,13 +39,13 @@ from pathlib import Path
 from typing import IO
 from unittest import mock
 
-from ..diagnose import fence, runs
+from ..diagnose import fence, reader, runs
 from ..diagnose.place import Place
 from ..diagnose.project import Project
-from ..diagnose.scenario import Scenario, Scenarios
+from ..diagnose.scenario import UNCLEAR, Scenario, Scenarios
 from ..diagnose.stream import listed, mapping
 from .harness import NO_ANSWER
-from .stand_in import LAST_WORD, Act, Call, Say, StandIn
+from .stand_in import LAST_WORD, Act, Call, Say, StandIn, read
 
 SESSION = "made-up-session"
 PROGRAM = Path("/made-up/claude")  # never started: the player plays in its place
@@ -59,12 +62,14 @@ NAMES = re.compile(r"[A-Za-z0-9_ ,|-]*")
 @dataclass(frozen=True, slots=True)
 class MadeUp:
     """One made-up run and the ends that are its right name. `cut`: the clock stops the session after its last
-    act. Such a run, and one with a `sub` or a `denied` call, is played by the player alone."""
+    act. Such a run, and one with a `sub` or a `denied` call, is played by the player alone. `claims`: the
+    name that a careful reader would pick from the list of answers, where the judge hands over a claim."""
 
     name: str
     ends: tuple[str, ...]
     acts: tuple[Act, ...]
     cut: bool = False
+    claims: str = UNCLEAR
 
     @property
     def for_the_player_alone(self) -> bool:
@@ -91,7 +96,7 @@ def played(
     credential.write_text("CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
     credential.chmod(0o600)
     way = StandIn(())
-    with plain(made_up.acts, made_up.cut, as_claude_code=as_claude_code):
+    with plain(made_up.acts, made_up.cut, as_claude_code=as_claude_code, claims=made_up.claims):
         try:
             seconds = CUT_SECONDS if made_up.cut else CALL_SECONDS
             return runs.run(project, handed, scenario, (PROGRAM, ()), credential, way, seconds)
@@ -100,7 +105,9 @@ def played(
 
 
 @contextmanager
-def plain(acts: Sequence[Act] = (), cut: bool = False, *, as_claude_code: bool = False) -> Iterator[None]:
+def plain(
+    acts: Sequence[Act] = (), cut: bool = False, *, as_claude_code: bool = False, claims: str = UNCLEAR
+) -> Iterator[None]:
     """Programs of a run start with no fence inside the block, and Claude Code is the player."""
 
     def start(
@@ -114,7 +121,15 @@ def plain(acts: Sequence[Act] = (), cut: bool = False, *, as_claude_code: bool =
         given: IO[bytes] | int = subprocess.DEVNULL,  # the launcher's, which is not played
     ) -> subprocess.Popen[bytes]:
         words = list(command)
-        if command[0] == str(PROGRAM):
+        if command[0] == str(PROGRAM) and reader.SYSTEM in command:
+            question = command[command.index("-p") + 1]
+            told = {"result": read(question, claims), "total_cost_usd": 0.0, "modelUsage": {reader.MODEL: {}}}
+            out.write(
+                json.dumps({"type": "result", "subtype": "success", "is_error": False, **told}).encode()
+            )
+            out.flush()
+            words = ["true"]
+        elif command[0] == str(PROGRAM):
             named = zip(command, command[1:], strict=False)
             modules = [Path(after) for word, after in named if word == "--plugin-dir"]
             _Player(folder, env, out, modules, as_claude_code).play(acts, cut)

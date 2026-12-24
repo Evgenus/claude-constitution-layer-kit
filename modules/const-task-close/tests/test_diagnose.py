@@ -1846,7 +1846,7 @@ def test_whole_run(play: Callable[..., None]) -> None:
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [<project>], each with [--scratch <folder>]"
+    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
 )
 NO_PYTHON = (
     "BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer"
@@ -1869,6 +1869,7 @@ def entry_help(small: Small) -> None:
         "  --credential  your file of one line for --run, that only you can read:"
         " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
         " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
         "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
         " at the end\n"
     )
