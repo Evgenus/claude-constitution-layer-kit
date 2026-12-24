@@ -1,13 +1,15 @@
 """The pytest wiring of const-locations' fixtures: the shared hooks, the subject of the shared items,
 and the scope every test runs in."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 from constitution_layer_kit import identity
 from constitution_layer_kit.testing import acceptance
 from constitution_layer_kit.testing.items import Subject
 from locations_gate import start
+from small_project import played
 
 # The test file builds its expected messages as it is imported, by the functions the gate uses, so it is
 # imported inside a scope of the gate's identity. The fixture below opens the scope that the tests run in.
@@ -34,3 +36,9 @@ def gate_declared() -> Iterator[None]:
     needs another declaration opens its own inside it, and one that needs none runs in a fresh context."""
     with identity.declared(test_locations.IDENTITY):
         yield
+
+
+@pytest.fixture
+def play(tmp_path: Path) -> Callable[..., None]:
+    """Plays each case of a diagnosis item on a small project of its own (`small_project.Small`)."""
+    return played(tmp_path)

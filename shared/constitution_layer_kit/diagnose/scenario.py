@@ -67,6 +67,9 @@ class Scenario:
     price: float  # what one run costs in dollars at list price, as measured
     find: Callable[[Place], Target]
     cap: float = 1.0  # the dollars at list price at which a run is stopped
+    # Whether the run says yes to every shell command in the person's place. A scenario that tests the
+    # project's own rules on the shell says no, and a shell call then runs only where they or a hook allow it.
+    shell_yes: bool = True
 
 
 @dataclass(frozen=True, slots=True)

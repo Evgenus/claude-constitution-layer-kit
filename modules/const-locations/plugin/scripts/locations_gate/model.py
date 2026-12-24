@@ -8,6 +8,8 @@ from enum import StrEnum
 
 from constitution_layer_kit.model import MetaType, Status
 
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
+
 
 class ActKey(StrEnum):
     """The stable handle of the generator's refusals (the lines L1–L4 are plain text)."""

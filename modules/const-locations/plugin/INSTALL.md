@@ -10,7 +10,7 @@ silently skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its commands run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.13.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-locations needs the Python package constitution-layer-kit`,
 `BROKEN: const-locations needs constitution-layer-kit` or
@@ -38,6 +38,7 @@ A line that starts `BROKEN: const-locations needs the Python package constitutio
    const-locations:
      templates:                # the kinds that have a template; none by default
        - {policy: <policy id>, template: <repository-relative path of the template>}
+     accepted: []              # behaviours of a session that the team means; see step 7
      # log_dir: .gate-logs     # optional, and the directory must be git-ignored; see step 5
    ```
    A template is a Markdown file that opens with the envelope a document of the kind carries —
@@ -56,6 +57,8 @@ then the dial that gives it.
 - **Give a kind a template of its own.** Add an entry to `templates`: the policy's id and the
   path of the template.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 5).
+- **Say that a behaviour is meant.** Add an entry to `accepted`. It has three keys: `scenario`, `seen` for
+  the name of the end, and `reason`. The diagnosis (step 7) shows you the entry. The command never judges it.
 
 After a change, run the command of step 3 with `--dry-run`. It refuses a key the module does not
 know and writes nothing.
@@ -110,13 +113,26 @@ know and writes nothing.
    records stay in the platform's data directory, which a run by hand cannot read. So name the
    transcripts folder even with `log_dir` set. `--since` keeps what happened on or after that date.
    It blocks nothing and is never red: exit 0 once printed, 1 when it could not run.
-7. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the
+7. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-locations:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing in the project. They run the create command as a dry run,
+   and the hook, in a copy. The scenarios start short sessions in a copy of the project, on your own Claude
+   plan, and only after you say yes to their price. They need macOS and a file you make: one line,
+   `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone (`chmod 600`). An API
+   key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed. Anthropic's terms name no tool
+   of this kind, and they bar developers from using a person's plan on their behalf. Here you start it
+   yourself, with your own token. Decide for yourself whether to use your plan so. It blocks nothing and is
+   never red.
+8. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the
    commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`),
    `python3 -m pytest <kit clone>/modules/const-locations/tests -p no:cacheprovider` — all green.
 
 ## CLAUDE.md line
 
-8. CLAUDE.md line: none. The skill's description is in the session's skill listing. The
+9. CLAUDE.md line: none. The skill's description is in the session's skill listing. The
    skill loads on its own when a document is about to be created, and its command needs no
    allow rule (step 3).
 

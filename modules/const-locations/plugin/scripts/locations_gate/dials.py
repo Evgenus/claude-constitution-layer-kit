@@ -8,9 +8,11 @@ from constitution_layer_kit.dials import LOG_DIR_KEY, refuse_unknown_keys, relat
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
-from .model import LocationsDials
+from .model import ACCEPTED, LocationsDials
 
-KEYS = (LOG_DIR_KEY, "templates")  # no severity: the generator blocks nothing
+# No severity: the generator blocks nothing. `accepted` is the diagnosis's, which the generator takes
+# and judges not.
+KEYS = (LOG_DIR_KEY, "templates", ACCEPTED)
 ENTRY_KEYS = ("policy", "template")
 
 
