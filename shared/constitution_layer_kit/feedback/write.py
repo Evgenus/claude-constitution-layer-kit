@@ -20,10 +20,10 @@ itself (K72). The folders of the path are not git's pathspec, since git is start
 and git matches them as they are. It is a gate, whose refusals are deterministic and teach their fix, and
 which writes nothing when it refuses: a section outside the list (K52), a path that is a symbolic link, one
 that leads nowhere too (K53), such a file name (K71, K72), a path
-inside the folder where git keeps a repository's own data, a path that is a path git
-tracks when the two are read without regard to letter case and Unicode normal form (Unicode's canonical
-caseless match), whatever ``core.ignorecase`` and ``core.precomposeunicode`` say, and a path its repository
-does not ignore (K51), and an existing file that it did not make (K54).
+inside the folder where git keeps a repository's own data, a path when git tracks a path that differs from
+it only in letter case or Unicode normal form, or not at all (Unicode's canonical caseless match), whatever
+``core.ignorecase`` and ``core.precomposeunicode`` say, and a path its repository does not ignore (K51),
+and an existing file that it did not make (K54).
 
 The new file is written whole. Where git ignores the name of a temporary file beside the target, made of
 the target's stem, a random part and the target's suffix, or where the folder is in no repository, the

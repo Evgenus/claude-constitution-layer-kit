@@ -27,6 +27,8 @@ The session's transcript was read on 2026-12-24. That trial reading gave nine fi
 
 The tests of the kit's pull request 193 then showed a hole in the tool `write`. It could write over a tracked feedback file named in another letter case. For names of ASCII letters that needed git's setting `core.ignorecase` to be false or not set. For a name with another letter it happened under every value, since git's own match folds ASCII letters alone. It also needed an ignore rule for both names, and a volume that takes them for one file.
 
+The mended text was tried a second time on 2026-12-25, on the kit's own repository. An agent session ran it, with a stand-in for the developer whose answers held planted project words. All seven steps ran. The check for leaks was red once and then green, and none of the planted words reached the file. The trial gave seven findings, S1 to S7, which R7 and R14 to R19 below settle.
+
 ## Options
 
 - **A. The text only.** Mend the text, and leave `write` with its documented limit.
@@ -68,7 +70,7 @@ The evidence is runs on a volume that folds letter case, on 2026-12-25. Each cas
 
 ## Ruling
 
-<a id="r1"></a>**R1.** `write` refuses a path that is a path git tracks when the two are read without regard to letter case and Unicode normal form. This is Unicode's canonical caseless match. It holds whatever `core.ignorecase` and `core.precomposeunicode` say. The whole paths from the repository's top are compared. This replaces the last sentence of the second paragraph of R5 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r5). The rest of that ruling stands.
+<a id="r1"></a>**R1.** `write` refuses a path when git tracks a path that differs from it only in letter case or Unicode normal form, or not at all. This is Unicode's canonical caseless match. It holds whatever `core.ignorecase` and `core.precomposeunicode` say. The whole paths from the repository's top are compared. This replaces the last sentence of the second paragraph of R5 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r5). The rest of that ruling stands.
 
 <a id="r2"></a>**R2.** Three limits of R1 are accepted:
 
@@ -84,7 +86,7 @@ The evidence is runs on a volume that folds letter case, on 2026-12-25. Each cas
 
 <a id="r6"></a>**R6.** The text says that a line of `counts` asking to run again with `--reader` is expected. The session runs no reader and leaves the line as it is (finding D2 of the trial reading of 2026-12-24).
 
-<a id="r7"></a>**R7.** The text says that `claude --version` names the command-line program. Where the session may read the transcripts, it also takes the version it runs itself. It reads that from the last record of the newest transcript that has a `version` field. It writes both versions when they differ, the second as uncertain if another session runs at the same time. Where the transcripts may not be read, that version stays unknown (finding D5 of the trial reading of 2026-12-24).
+<a id="r7"></a>**R7.** The text says that `claude --version` names the command-line program. Where the session may read the transcripts, it also looks in the newest one. That is the newest in their folder itself, not in a folder inside it. It takes the last record there that has a `version` field. It writes both versions when they differ, and says that the second came from a transcript. A session cannot know whether another one runs, so the text does not ask that. Where the transcripts may not be read, the session's own version stays unknown. This mends finding D5 of the trial reading of 2026-12-24, and finding S5 of the second trial, of 2026-12-25.
 
 <a id="r8"></a>**R8.** The session works out the name of the transcripts' folder from the project's path, and asks one yes-or-no question about it. It does not list or open that folder before the yes. If the folder is not there after a yes, the session asks the developer to name it. This mends finding D6 of the trial reading of 2026-12-24.
 
@@ -96,7 +98,25 @@ The evidence is runs on a volume that folds letter case, on 2026-12-25. Each cas
 
 <a id="r12"></a>**R12.** This change raises the version of the shared package and no module's required release. The commit that raises the version names its number.
 
-<a id="r13"></a>**R13.** The trial never reached steps 5 to 7 of the text. So nothing is known yet of how a session follows them.
+<a id="r13"></a>**R13.** The first trial never reached steps 5 to 7 of the text. The second ran them all, but it could not show these things:
+
+- **The piped run on real data.** `counts` and `gates` took no plugin there. So their run on real data is still the first trial's.
+- **A real developer's judgment.** A stand-in gave the answers.
+- **The rule against a question tool.** An agent session has no such tool.
+- **A `B` key and the reader's line.** Neither appeared.
+- **Sessions in a git worktree.** They keep their transcripts in other folders than the one the text has the session propose.
+
+<a id="r14"></a>**R14.** The session writes no other file, inside the project or outside it. A command's output goes to the next command through a pipe, never through a saved file. This mends finding S1 of the second trial, of 2026-12-25.
+
+<a id="r15"></a>**R15.** A hit of the check can be a word of the kit that is also a name in the project, such as a dial's name. The session then describes it in other words (finding S2 of the second trial, of 2026-12-25).
+
+<a id="r16"></a>**R16.** The developer may answer several questions in one message, or skip all that are left. The session takes that and goes on (finding S3 of the second trial, of 2026-12-25).
+
+<a id="r17"></a>**R17.** If the plugin list names no enabled `const-` plugin, the session writes that, notes it for the section `not-read`, and does not look another way. A tool that says it took 0 plugins is noted there too. The tools keep taking only what the list names as enabled, and that limit is accepted. This mends finding S4 of the second trial, of 2026-12-25.
+
+<a id="r18"></a>**R18.** The text says where a module's message keys stand. A message key starts a function's name in the plugin's file `messages.py`, beside `effect_rules.py` (finding S6 of the second trial, of 2026-12-25).
+
+<a id="r19"></a>**R19.** A dial's value may be written where it is a number, `true` or `false`, besides the kit's own words. A path, a pattern or a name of the project is still never written (finding S7 of the second trial, of 2026-12-25).
 
 ## Applied
 
@@ -105,9 +125,11 @@ Two commits of this record's branch applied R1 to R11 before the commit that cre
 - **The tool.** `write` compared the names in the target's folder by case folding, the second form of the three under Choice. Its message `K51.2` and its page say so.
 - **The text.** The instruction text took the mends of R3 to R11.
 - **The page.** [kit-shared-feedback](../../shared/FEEDBACK.md) follows, in its items on the text and its limits.
-- **The tests.** The tests of `write` hold the pairs of names. The tests of the text read both sides of a pipe.
+- **The tests.** The tests of the text read both sides of a pipe.
 
-A separate verifier then attacked the three commits. One more commit mended its findings, and with them this record: `write` took the whole-path form of R1, and R2 and R7 followed.
+A separate verifier then attacked the three commits. One more commit mended its findings, and with them this record: `write` took the whole-path form of R1, and R2 and R7 followed. The test `test_a_tracked_path_in_another_letter_case_or_normal_form_is_refused` in `shared/tests/test_feedback_write.py` holds R1. It has six pairs of a tracked path and a given one, each with `core.ignorecase` true and false. `write` refuses each, and the tracked file keeps its bytes.
+
+The second trial and the verifier's confirming pass came next. One more commit mended the findings S1 to S7 of that trial by R7 and R14 to R19. It also reworded R1 and corrected this record in place, before its yes.
 
 A later commit of the same branch raises the version, as R12 says.
 
@@ -121,4 +143,8 @@ A later commit of the same branch raises the version, as R12 says.
 6. R10 — Items [t1](../../shared/FEEDBACK.md#t1) and [x1](../../shared/FEEDBACK.md#x1) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 7. R11 — Item [t4](../../shared/FEEDBACK.md#t4) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 8. R12 — [Rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11), on when the version is raised, and [rule 12](../policies/plc-0009-shared-code.md#r12) of that policy, on no module raised.
-9. R13 — history only: a finding of the day.
+9. R13 — history only: findings of the day.
+10. R14, R16 — Item [t1](../../shared/FEEDBACK.md#t1) of [kit-shared-feedback](../../shared/FEEDBACK.md).
+11. R15 — Item [t6](../../shared/FEEDBACK.md#t6) of [kit-shared-feedback](../../shared/FEEDBACK.md).
+12. R17 — Items [t3](../../shared/FEEDBACK.md#t3) and [x13](../../shared/FEEDBACK.md#x13) of [kit-shared-feedback](../../shared/FEEDBACK.md).
+13. R18, R19 — Item [t3](../../shared/FEEDBACK.md#t3) of [kit-shared-feedback](../../shared/FEEDBACK.md).

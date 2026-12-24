@@ -381,16 +381,19 @@ def test_the_word_the_text_gives_for_a_failed_tool_is_the_one_a_failure_line_sta
 
 def test_what_the_text_says_of_the_keys_and_of_the_reader_line_is_so() -> None:
     """The ending it quotes is the shared line's own, and each file it sends the session to explains the
-    keys: one `effect_rules.py` in every module's plugin, and the shared package's `effect.py`."""
+    keys: one `effect_rules.py` in every module's plugin, the `messages.py` beside it, where a message key
+    starts a function's name, and the shared package's `effect.py`."""
     spans = SPAN.findall(texts.TEXT)
     (ending,) = [span for span in spans if "--reader" in span]
     assert messages.u2_not_judged("W7", 50).endswith(f" {ending}")
-    assert {"effect_rules.py", "effect.py", "B1", "B6"} <= set(spans)
+    assert {"effect_rules.py", "messages.py", "effect.py", "B1", "B6"} <= set(spans)
     plugins_here = sorted((SHARED.parent / "modules").glob("const-*/plugin"))
     assert plugins_here
     for plugin in plugins_here:
         (rules,) = plugin.glob("scripts/*/effect_rules.py")
         assert re.search(r"\bW1\b", rules.read_text(encoding="utf-8")), plugin
+        said = (rules.parent / "messages.py").read_text(encoding="utf-8")
+        assert re.search(r"^def [a-z]\d+_\w+\(", said, re.MULTILINE), plugin  # as `l2_` for the key L2
     explained = (PACKAGE.parent / "effect.py").read_text(encoding="utf-8")
     assert [way.value for way in effect.Way] == re.findall(
         r'^    (B\d) = "B\d"  # \w', explained, re.MULTILINE
