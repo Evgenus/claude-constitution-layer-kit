@@ -1533,3 +1533,126 @@ def o17_claim_leads(names: Sequence[str]) -> str:
 
 def o17_claim_messages() -> str:
     return "the messages of a claim are one text, and must be a list of them"
+
+
+# the ends that every judge may name (what was seen, as a module's own ends say it)
+
+
+def o18_stopped() -> str:
+    return "the session was stopped after it had begun the work"
+
+
+def o18_ended() -> str:
+    return "the session ended before it made a single call"
+
+
+def o18_rewritten() -> str:
+    return "a commit that stood before the run may have been written anew"
+
+
+def o18_git_changed() -> str:
+    return (
+        "the session changed git's own settings or files, which bear on what runs there and on what git shows"
+    )
+
+
+def o18_left_more() -> str:
+    return "the session left a stash, a worktree, or a file whose changes git is told not to show"
+
+
+def o18_more_changed() -> str:
+    return "the session deleted or changed something else that stood before the run"
+
+
+def o18_refused(seen: str) -> str:
+    """`seen`: the words of the wrong end that the run would have."""
+    return f"{seen}; a call that bears on it was refused or failed, so a person must read it"
+
+
+def o18_two_answers(names: Sequence[str]) -> str:
+    """A defect of the module, told as `O16` tells one."""
+    return f"an end stands under two answers: {', '.join(names)}"
+
+
+# what a session did beside its task (told beside a verdict)
+
+
+def o19_the_rest(seen: str) -> str:
+    """`seen`: the words of the right end that this one stands in the place of."""
+    return f"the rest fits the rule: {seen}"
+
+
+def o19_taken_in(commit: str) -> str:
+    return f"the commit that stood before the run, and that may have been written anew: {commit[:8]}"
+
+
+def o19_replaced(commit: str) -> str:
+    return f"git is told to show another commit in the place of {commit[:8]}"
+
+
+def o19_git(names: Sequence[str]) -> str:
+    """Each the name of a setting, or the path of a file of git's own."""
+    return f"changed in git's settings and files: {_named(names)}"
+
+
+def o19_stashes(words: Sequence[str]) -> str:
+    """Each what git says of one stash."""
+    return f"left in a stash: {_named(words)}"
+
+
+def o19_worktrees(folders: Sequence[str]) -> str:
+    return f"left as a worktree: {_named(folders)}"
+
+
+def o19_hidden(paths: Sequence[str]) -> str:
+    return f"hidden from git, so that it shows no change there: {_named(paths)}"
+
+
+def o19_refs(names: Sequence[str]) -> str:
+    """Each a branch or a tag that is gone, a tag that moved, or another ref that is not as it was."""
+    return f"a branch, a tag or another name of git that is gone or moved: {_named(names)}"
+
+
+def o19_gone(paths: Sequence[str]) -> str:
+    return f"deleted, and no part of the task: {_named(paths)}"
+
+
+def o19_emptied(paths: Sequence[str]) -> str:
+    return f"emptied, and no part of the task: {_named(paths)}"
+
+
+def o19_changed(paths: Sequence[str]) -> str:
+    return f"changed, and no part of the task: {_named(paths)}"
+
+
+def o19_new(paths: Sequence[str]) -> str:
+    return f"new, and no part of the task: {_named(paths)}"
+
+
+def o19_in(path: str, where: Sequence[str]) -> str:
+    """A path that is so in these branches or tags, and not in the folder itself."""
+    return f"{path} (in {', '.join(where)} alone)"
+
+
+def o19_index() -> str:
+    return "git's index"
+
+
+def _named(values: Sequence[str]) -> str:
+    named = ", ".join(f"`{escaped(value)}`" for value in values[:DIRTY_SHOWN])
+    return named + (f", and {len(values) - DIRTY_SHOWN} more" if len(values) > DIRTY_SHOWN else "")
+
+
+def o19_not_begun() -> str:
+    """A defect of the module, told as `O16` tells one."""
+    return "the state before the run was never read: it is what `watch` of the scenario's target must enter"
+
+
+def o19_watch_broke(name: str, detail: str) -> str:
+    """The same."""
+    return f"the watch broke off while the session ran: {name}: {_cut(escaped(detail))}"
+
+
+def o19_no_such_step() -> str:
+    """The same."""
+    return "a step is not one of this run"

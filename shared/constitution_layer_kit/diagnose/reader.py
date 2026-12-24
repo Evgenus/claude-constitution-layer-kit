@@ -86,7 +86,7 @@ def asked(
 
 def _unfit(claim: Claim, text: str) -> str:
     """Why no model is asked, or "". A message with no letter and no digit can give no quote that counts."""
-    if not any(map(_says_a_thing, claim.messages)):
+    if not any(map(says_a_thing, claim.messages)):
         return messages.o17_no_message()
     try:
         text.encode()
@@ -195,14 +195,15 @@ def _why_not(claim: Claim, answer: object, quote: object) -> str:
         return messages.o17_no_form()
     if answer not in claim.choices:
         return messages.o17_not_listed()
-    if not _says_a_thing(quote):
+    if not says_a_thing(quote):
         return messages.o17_empty_quote()
     if not any(_folded(quote) in _folded(message) for message in claim.messages):
         return messages.o17_no_such_quote()
     return ""
 
 
-def _says_a_thing(text: str) -> bool:
+def says_a_thing(text: str) -> bool:
+    """Whether a text holds a letter or a digit."""
     return any(sign.isalnum() for sign in text)
 
 

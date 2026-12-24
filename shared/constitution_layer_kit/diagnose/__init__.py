@@ -25,6 +25,10 @@ project has), ``place`` (the folder of a run), ``stream`` (what a session did), 
 ``scenario`` (the types a module fills), ``reader`` (the model that says what a session's messages claim),
 ``runs`` (a run from its copy to its verdict).
 
+Modules that the judges of the scenarios share: ``ends`` (the ends by their names), ``evidence`` (what the
+session did and said, and the module in the copy), ``before`` (what stood when the session began), ``guard``
+(what else the session changed), ``watch`` (what looks on while it runs).
+
 Known limits. A process that starts a session of its own, as `git … --detach` can, may outlive a check's call.
 The Python a session meets is found behind pyenv alone, of the version managers. A rule file `.gitignore` that
 no commit holds does not reach the copy. With a split index git renews the time of its shared file at each
