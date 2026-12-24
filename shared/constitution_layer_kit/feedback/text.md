@@ -28,7 +28,7 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
 Ask these three things, one at a time. Offer the default where this text gives one:
 
 - **The period.** Default: the last 30 days.
-- **The transcripts.** Claude Code keeps this project's session transcripts under its own configuration folder, in `projects`, in a folder named after the project's path. The folder's name is that path with every character that is not an ASCII letter or digit written as `-`. Work the name out, and ask one yes-or-no question: may you read the transcripts in that folder? Do not list or open the folder before the yes. If it is not there after a yes, ask the developer to name it. If the answer is no, skip step 2 whole, and say so in the section `not-read`. Even without `--transcripts`, `feedback counts` reads the transcripts that the modules' own logs name.
+- **The transcripts.** Claude Code keeps this project's session transcripts under its own configuration folder, in `projects`, in a folder named after the project's path. The folder's name is made from that path, with `-` for every character that is not an ASCII letter or digit. A very long name is cut. Work the name out, and ask one yes-or-no question: may you read the transcripts in that folder? Do not list or open the folder before the yes. If it is not there after a yes, ask the developer to name it. If the answer is no, skip step 2 whole, and say so in the section `not-read`. Even without `--transcripts`, `feedback counts` reads the transcripts that the modules' own logs name.
 - **The feedback file.** Default: `kit-feedback-<today's date>.md` in a folder that git ignores, or in a place outside the repository. `feedback write` makes no folder, so the folder must already exist. It refuses a path that git tracks, or that the path's own repository does not ignore. That way the file is not committed by accident.
 
 Then write the section `run`: the date, the period, and what you were allowed to read.
@@ -42,7 +42,7 @@ Steps 2 and 3 send a tool's output straight into its section through a pipe, so 
 Find these things, then write the section `setup`:
 
 1. the enabled plugins whose name starts with `const-`, with their versions, from `claude plugin list --json`;
-2. the version of Claude Code, from `claude --version`. That is the version of the command-line program, and this session may run another one. So if you may read the transcripts, look in the newest one too. Take the last record that has a `version` field, and write both versions when they differ;
+2. the version of Claude Code, from `claude --version`. That is the version of the command-line program, and this session may run another one. So if you may read the transcripts, look in the newest one too. Take the last record that has a `version` field. Write both versions when they differ, the second as uncertain if another session runs at the same time;
 3. from `constitution.yaml`: for each `const-` namespace, which dials are set;
 4. any `const-` plugin that the project's settings switch off.
 

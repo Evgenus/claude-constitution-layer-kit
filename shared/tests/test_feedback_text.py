@@ -319,7 +319,8 @@ def test_every_command_the_text_names_is_one_its_tool_takes(
     piped = []
     for span in SPAN.findall(texts.TEXT):
         if "|" in span and _calls(span):
-            piped.append([call.split()[1] for call in _calls(span)])
+            left, right = (_words(call) for call in _calls(span))
+            piped.append((left[1], right[1], right[right.index("--section") + 1]))
     for command in (call for span in SPAN.findall(texts.TEXT) for call in _calls(span)):
         entry, tool, *arguments = _words(command)
         assert entry == "feedback", command
@@ -328,7 +329,8 @@ def test_every_command_the_text_names_is_one_its_tool_takes(
             _assert_taken([tool, *arguments], command, capsys)
             with_flags.add(tool)
     assert with_flags == {"counts", "gates", "tasks", "write", "check"}  # each tool but `text` is called
-    assert piped == [["counts", "write"], ["gates", "write"]]  # each output goes to its section by one run
+    # Each output goes by one run to the section of its own tool's name.
+    assert piped == [("counts", "write", "counts"), ("gates", "write", "gates")]
 
 
 def test_every_flag_the_text_names_alone_is_one_a_tool_of_its_line_takes(
@@ -362,6 +364,19 @@ def test_the_numbers_the_text_states_are_the_tools_own() -> None:
     assert limits == [(str(tasks.DEFAULT_LIMIT), str(tasks.MOST))]
     shown = re.findall(r"the first (\d+) characters of the task's commit id", texts.TEXT)
     assert shown == [str(tasks.ID_SHOWN)]
+
+
+def test_the_word_the_text_gives_for_a_failed_tool_is_the_one_a_failure_line_starts_with(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A pipe hides a failed tool's exit code, so this word on the error output is the session's one sign."""
+    word = str(texts.Withheld.BROKEN)
+    assert f"A line there that starts with `{word}` means that the tool failed" in texts.TEXT
+    for tool in ("counts", "gates"):
+        assert main([tool, "--nosuch"]) == 1
+        printed = capsys.readouterr()
+        assert printed.out == ""
+        assert [line.split(":")[0] for line in printed.err.splitlines()] == [word, word], printed.err
 
 
 def test_what_the_text_says_of_the_keys_and_of_the_reader_line_is_so() -> None:

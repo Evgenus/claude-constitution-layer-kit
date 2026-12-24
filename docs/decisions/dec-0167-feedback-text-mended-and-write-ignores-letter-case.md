@@ -25,7 +25,7 @@ The session's transcript was read on 2026-12-24. That trial reading gave nine fi
 - **The review.** D9: no rule said what to do when the developer skips the review of the tasks.
 - **The time.** D10: `counts` can take minutes, and the text did not say so.
 
-The tests of the kit's pull request 193 then showed a hole in the tool `write`. It compared names without regard to letter case only where git's setting `core.ignorecase` was true. With the setting off, it could write over a tracked feedback file named in another letter case. That needed an ignore rule for both names, and a volume that takes them for one file.
+The tests of the kit's pull request 193 then showed a hole in the tool `write`. It could write over a tracked feedback file named in another letter case. For names of ASCII letters that needed git's setting `core.ignorecase` to be false or not set. For a name with another letter it happened under every value, since git's own match folds ASCII letters alone. It also needed an ignore rule for both names, and a volume that takes them for one file.
 
 ## Options
 
@@ -50,21 +50,31 @@ The session recommended option B, on the condition that the mend of `write` stay
 
 The decider picked option B in chat on 2026-12-25, in the words "B, text plus write".
 
-The decider was shown a behaviour: `write` always compares names without regard to letter case, at the price of one harmless refusal too many. The form was the session's own. The first form tried was git's `icase` pathspec. It folds ASCII letters alone, so it still let a tracked file with another letter be written over. The listing of the folder was taken for that reason. It gives the behaviour the decider was shown, at the same size.
+The decider was shown a behaviour: `write` always compares names without regard to letter case, at the price of one harmless refusal too many. The form was the session's own, and it took three tries:
 
-The evidence is a run on a volume that folds letter case, on 2026-12-25. Each case had an ignore rule for both names. The result was the same with `core.ignorecase` true, false and unset:
+- **Git's `icase` pathspec.** It folds ASCII letters alone, so it still let a tracked file with another letter be written over.
+- **The target's folder listed, and names compared by case folding.** It too let a tracked file be written over. One case was a name in another letter case and another Unicode normal form at once. The other was a tracked file whose folder was renamed on disk to another letter case.
+- **The whole paths compared by Unicode's canonical caseless match.** This form was taken. It gives the behaviour the decider was shown.
 
-| tracked file | name given to `write` | with `icase` | with the folder listed |
-|---|---|---|---|
-| `éa.md` | `Éa.md` | written over | refused |
-| `жук.md` | `ЖУК.md` | written over | refused |
-| `straße.md` | `STRASSE.md` | written over | refused |
+The evidence is runs on a volume that folds letter case, on 2026-12-25. Each case had an ignore rule for both names. The result was the same with `core.ignorecase` true, false and unset:
+
+| tracked file | name given to `write` | with `icase` | with the folder listed | with the whole path |
+|---|---|---|---|---|
+| `éa.md` | `Éa.md` | written over | refused | refused |
+| `жук.md` | `ЖУК.md` | written over | refused | refused |
+| `straße.md` | `STRASSE.md` | written over | refused | refused |
+| `éa.md`, composed | `Éa.md`, decomposed | not run | written over | refused |
+| `sub/kept.md`, its folder now `SUB` | `SUB/kept.md` | not run | written over | refused |
 
 ## Ruling
 
-<a id="r1"></a>**R1.** `write` refuses a file that git tracks under the same name in any letter case, compared by Unicode case folding. It does so whatever `core.ignorecase` says. For this it lists the tracked files of the target's folder and compares each name. This replaces the last sentence of the second paragraph of R5 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r5). The rest of that ruling stands.
+<a id="r1"></a>**R1.** `write` refuses a path that is a path git tracks when the two are read without regard to letter case and Unicode normal form. This is Unicode's canonical caseless match. It holds whatever `core.ignorecase` and `core.precomposeunicode` say. The whole paths from the repository's top are compared. This replaces the last sentence of the second paragraph of R5 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r5). The rest of that ruling stands.
 
-<a id="r2"></a>**R2.** Two limits of R1 are accepted. On a volume that tells letter cases apart, `write` refuses a name whose other letter case is tracked, though they are two files there. The developer then names another file. And a volume may take two names for one file in a way that Unicode case folding does not know. `write` does not see that.
+<a id="r2"></a>**R2.** Three limits of R1 are accepted:
+
+- **A refusal too wide.** On a volume that tells letter cases or normal forms apart, `write` refuses a path whose other form is tracked, though they are two files there. The developer then names another file.
+- **A volume's own folding.** It may differ from Unicode's canonical caseless match. Where a volume takes two such names for one file, `write` does not see it.
+- **A hard link.** It is another path to the same file. Where `write` writes in place, a write to a hard link that git does not track also changes the tracked file.
 
 <a id="r3"></a>**R3.** The text has the session run `counts` and `gates` once each, and send the output of each through a pipe into its section. The session never hides the error output. A line there that starts with `BROKEN` means that the tool failed, even though `write` says it is done. The session notes that failure for the section `not-read`. `write` itself keeps taking an empty section (findings D3 and D4 of the trial reading of 2026-12-24).
 
@@ -74,7 +84,7 @@ The evidence is a run on a volume that folds letter case, on 2026-12-25. Each ca
 
 <a id="r6"></a>**R6.** The text says that a line of `counts` asking to run again with `--reader` is expected. The session runs no reader and leaves the line as it is (finding D2 of the trial reading of 2026-12-24).
 
-<a id="r7"></a>**R7.** The text says that `claude --version` names the command-line program. Where the session may read the transcripts, it also takes the version it runs itself. It reads that from the last record of the newest transcript that has a `version` field. It writes both versions when they differ. Where the transcripts may not be read, that version stays unknown (finding D5 of the trial reading of 2026-12-24).
+<a id="r7"></a>**R7.** The text says that `claude --version` names the command-line program. Where the session may read the transcripts, it also takes the version it runs itself. It reads that from the last record of the newest transcript that has a `version` field. It writes both versions when they differ, the second as uncertain if another session runs at the same time. Where the transcripts may not be read, that version stays unknown (finding D5 of the trial reading of 2026-12-24).
 
 <a id="r8"></a>**R8.** The session works out the name of the transcripts' folder from the project's path, and asks one yes-or-no question about it. It does not list or open that folder before the yes. If the folder is not there after a yes, the session asks the developer to name it. This mends finding D6 of the trial reading of 2026-12-24.
 
@@ -92,16 +102,18 @@ The evidence is a run on a volume that folds letter case, on 2026-12-25. Each ca
 
 Two commits of this record's branch applied R1 to R11 before the commit that created the record:
 
-- **The tool.** `write` lists the target's folder and compares by case folding. Its message `K51.2` and its page say so.
+- **The tool.** `write` compared the names in the target's folder by case folding, the second form of the three under Choice. Its message `K51.2` and its page say so.
 - **The text.** The instruction text took the mends of R3 to R11.
 - **The page.** [kit-shared-feedback](../../shared/FEEDBACK.md) follows, in its items on the text and its limits.
-- **The tests.** The tests of `write` hold two pairs of names with the setting false. The tests of the text read both sides of a pipe.
+- **The tests.** The tests of `write` hold the pairs of names. The tests of the text read both sides of a pipe.
+
+A separate verifier then attacked the three commits. One more commit mended its findings, and with them this record: `write` took the whole-path form of R1, and R2 and R7 followed.
 
 A later commit of the same branch raises the version, as R12 says.
 
 ## Carry list
 
-1. R1 — Item [w4](../../shared/FEEDBACK.md#w4) and the text `K51.2` in section [g16](../../shared/FEEDBACK.md#g16) of [kit-shared-feedback](../../shared/FEEDBACK.md). The function `_tracked` of [shared/constitution_layer_kit/feedback/write.py](../../shared/constitution_layer_kit/feedback/write.py) lists the folder. History only: the naming of the sentence of dec-0165 that this replaces.
+1. R1 — Item [w4](../../shared/FEEDBACK.md#w4) and the text `K51.2` in section [g16](../../shared/FEEDBACK.md#g16) of [kit-shared-feedback](../../shared/FEEDBACK.md). The functions `caseless` and `_tracked` of [shared/constitution_layer_kit/feedback/write.py](../../shared/constitution_layer_kit/feedback/write.py). History only: the naming of the sentence of dec-0165 that this replaces.
 2. R2 — Item [x12](../../shared/FEEDBACK.md#x12) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 3. R3, R4, R5, R6, R7 — Item [t3](../../shared/FEEDBACK.md#t3) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 4. R8 — Items [t2](../../shared/FEEDBACK.md#t2) and [x8](../../shared/FEEDBACK.md#x8) of [kit-shared-feedback](../../shared/FEEDBACK.md).
