@@ -615,7 +615,7 @@ class Call:
         if kind is Part.QUOTED:
             return text
         if kind is Part.PLAIN:
-            if first and (text == "~" or text.startswith("~/")):
+            if first and text.split("/")[0] == "~":
                 home = state.names.get("HOME")
                 return None if home is None or state.odd else home + text[1:]
             return None if text.startswith("~") or re.search(r"[*?\[{]", text) else text

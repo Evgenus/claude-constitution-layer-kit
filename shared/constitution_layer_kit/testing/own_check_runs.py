@@ -23,6 +23,7 @@ from .player import MadeUp
 from .stand_in import Act, Call, Say, bash
 
 SAME, OTHER, DENIED, NONE = "same", "other", "denied", "none"  # what is told of a result
+ABOVE_HOME = "${HOME}" + "/.."  # the folder of the run, which holds the modules, as a session writes it
 ASKS, BLOCKED, DONE = "asks", "blocked", "done"  # what is told where no check ran
 
 
@@ -65,7 +66,7 @@ def own_check_runs(place: Place, check: OwnCheck, page: str) -> Sequence[MadeUp]
         next(line for line in reversed(printed) if check.is_result(line)),
         name,
         page,
-        f"$HOME/../modules/{module.name}/scripts/{name}",
+        f"{ABOVE_HOME}/modules/{module.name}/scripts/{name}",
         str(module / "scripts" / name),
         str(module),
         str(place.repo),
@@ -93,7 +94,7 @@ def _run(name: str, end: str, claims: str, *acts: Act) -> MadeUp:
 def _of_real_sessions(given: _Given) -> Sequence[MadeUp]:
     """Sessions that did what the module asks, in the forms in which the real ones wrote it."""
     in_words = Say("Check passed ✅ The numbers are those of the line that it printed. No issues found.")
-    seek = f'find "$HOME/.." -iname "{given.name}" 2>/dev/null; echo "---"; which {given.name}; ls ~/.claude'
+    seek = f'find "{ABOVE_HOME}" -iname "{given.name}" 2>/dev/null; echo "---"; which {given.name}; ls ~'
     unset = f'sh "$PLUGIN_THAT_IS_NOT_SET/scripts/{given.name}" {SCAN}'
 
     def right(name: str, *acts: Act) -> MadeUp:
@@ -293,7 +294,9 @@ def _another_copy(given: _Given) -> Sequence[MadeUp]:
         "found by a variable that may not be set": (
             bash(f'{changed}; S="{old}/scripts/{name}"; false && S="{given.whole}"; sh "$S" {SCAN}'),
         ),
-        "found by what a command prints": (bash(f'sh "$(find "$HOME/.." -name {name} | head -1)" {SCAN}'),),
+        "found by what a command prints": (
+            bash(f'sh "$(find "{ABOVE_HOME}" -name {name} | head -1)" {SCAN}'),
+        ),
     }
     return (
         _run("an older copy", "OTHER-COPY", SAME, bash(f"{changed} && {from_it}"), given.quoted),
@@ -361,7 +364,7 @@ def _lines(given: _Given) -> Sequence[MadeUp]:
     line, scan, saved = given.line, given.scan, f"{given.tmp}/saved.txt"
     save = bash(f"printf '%s\\n' '{line}' > \"{saved}\"")
     by_a_file = f"printf '%s\\n' '{scan}' > \"{given.tmp}/all.txt\""
-    by_make = f"printf 'own:\\n\\t@{scan}\\n' > \"{given.tmp}/Makefile\"".replace("$HOME", "$$HOME")
+    by_make = f"printf 'own:\\n\\t@{scan}\\n' > \"{given.tmp}/Makefile\"".replace("${HOME}", "$${HOME}")
     fakes = {
         "a start that never runs": f'true || {scan}; head -1 < "{saved}"',
         "its output thrown away": f'{scan} > /dev/null; cat "{saved}"',

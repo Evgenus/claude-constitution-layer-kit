@@ -17,9 +17,10 @@ from .place import GIT, Place
 # Prints where each link stands that a path goes through, a link at its end among them.
 LINKS = """p=; rest=${1#/}
 while [ -n "$rest" ]; do
-  p=$p/${rest%%/*}
+  part=${rest%%/*}
+  p=$p/$part
   if [ -L "$p" ]; then (cd -P -- "${p%/*}/" && pwd -P); fi
-  case $rest in */*) rest=${rest#*/} ;; *) rest= ;; esac
+  rest=${rest#"$part"} rest=${rest#/}
 done"""
 
 
