@@ -52,7 +52,7 @@ NOT_IGNORED = (
     f" history\n{FIX51}"
 )
 TRACKED = (
-    " names a file that git tracks, in this letter case or in another\n"
+    " names a file that git tracks, in this or another letter case or Unicode normal form\n"
     "  why: a file git tracks is someone's work, and a write over it would be committed with the project's"
     f" words\n{FIX51}"
 )

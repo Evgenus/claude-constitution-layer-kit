@@ -381,8 +381,8 @@ def test_the_word_the_text_gives_for_a_failed_tool_is_the_one_a_failure_line_sta
 
 def test_what_the_text_says_of_the_keys_and_of_the_reader_line_is_so() -> None:
     """The ending it quotes is the shared line's own, and each file it sends the session to explains the
-    keys: one `effect_rules.py` in every module's plugin, the `messages.py` beside it, where a message key
-    starts a function's name, and the shared package's `effect.py`."""
+    keys: one `effect_rules.py` in every module's plugin, the `messages.py` beside it, where most message
+    keys start a function's name, and the shared package's `effect.py`."""
     spans = SPAN.findall(texts.TEXT)
     (ending,) = [span for span in spans if "--reader" in span]
     assert messages.u2_not_judged("W7", 50).endswith(f" {ending}")
@@ -404,6 +404,33 @@ def test_what_the_text_says_of_the_keys_and_of_the_reader_line_is_so() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, cwd=SHARED, check=True
     )
     assert (Path(done.stdout.strip()) / "effect.py").samefile(PACKAGE.parent / "effect.py")
+
+
+def test_the_git_call_of_the_text_tells_a_worktree_from_the_main_folder(tmp_path: Path) -> None:
+    """The text says that its call prints one path twice in the main folder and two paths in a worktree. A
+    folder inside each is asked too, since git without `--path-format` prints two forms of one path there."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env |= {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+
+    def git(folder: Path, *args: str) -> list[str]:
+        call = ["git", "-c", "maintenance.auto=false", *args]
+        done = subprocess.run(call, cwd=folder, env=env, capture_output=True, text=True, check=True)
+        return done.stdout.splitlines()
+
+    (command,) = [span for span in SPAN.findall(texts.TEXT) if "--git-common-dir" in span]
+    program, *asked = shlex.split(command)
+    assert program == "git"
+    main_folder, worktree = tmp_path / "main", tmp_path / "beside"
+    main_folder.mkdir()
+    git(main_folder, "init", "-q", "-b", "main")
+    person = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid"]
+    git(main_folder, *person, "commit", "-q", "--allow-empty", "-m", "start")
+    git(main_folder, "worktree", "add", "-q", str(worktree))
+    for top, different in ((main_folder, 1), (worktree, 2)):
+        (top / "inside").mkdir()
+        for folder in (top, top / "inside"):
+            printed = git(folder, *asked)
+            assert (len(printed), len(set(printed))) == (2, different), folder
 
 
 def test_every_text_is_written_and_names_no_home() -> None:

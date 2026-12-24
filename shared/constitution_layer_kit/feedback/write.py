@@ -177,7 +177,7 @@ def _in_work_tree(folder: Folder, path: str) -> bool:
     return answers[1:2] == ["true"]
 
 
-def caseless(path: str) -> str:
+def _caseless(path: str) -> str:
     """The key of Unicode's canonical caseless match: two paths match where their keys are equal, whatever
     their letter case and their normal form."""
     return unicodedata.normalize("NFD", unicodedata.normalize("NFD", path).casefold())
@@ -196,8 +196,8 @@ def _tracked(folder: Folder, name: str) -> bool:
     done = _git(folder, args)
     if done.returncode != 0:
         raise _failed(folder, args, done)
-    wanted = caseless(prefix + name)
-    return any(caseless(entry) == wanted for entry in os.fsdecode(done.stdout).split("\0"))
+    wanted = _caseless(prefix + name)
+    return any(_caseless(entry) == wanted for entry in os.fsdecode(done.stdout).split("\0"))
 
 
 def ignored(folder: Folder, name: str) -> bool:
