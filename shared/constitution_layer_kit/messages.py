@@ -1840,3 +1840,154 @@ def o21_which_check(about: str) -> str:
 
 def o21_what_does_it_say(about: str) -> str:
     return f"Does the last message ask you for something, or say why {about} did not run?"
+
+
+# ---------------------------------------------------------------- what the checks of several modules read
+
+ITEMS_SHOWN = 5  # how many keys of an entry `o24_other_form` names, and how many files `o25_no_call`
+
+
+def o22_users_settings() -> str:
+    return "the user's settings.json"
+
+
+def o22_its(part: str) -> str:
+    """A file of a plugin, or its marketplace, where the plugin was named before."""
+    return f"its {part}"
+
+
+def o22_marketplaces() -> str:
+    return "the list of marketplaces"
+
+
+def o22_installed_plugins() -> str:
+    return "the list of plugins"
+
+
+def o22_managed(can: str) -> str:
+    """`can`: what those settings could do to the module's checks, such as `change D3 and D4`."""
+    return f"Managed settings stand on this machine. They are not read, and they can {can}."
+
+
+def o22_hooks_off(name: str) -> str:
+    return f"`disableAllHooks` stands in {name}, so no hook runs here"
+
+
+def o22_switched_off(name: str) -> str:
+    return f"`enabledPlugins` of {name} switches this module off, so its hook does not run here"
+
+
+def o22_not_json(name: str, error: str) -> str:
+    return f"{escaped(name)} cannot be read: {escaped(error)}"
+
+
+def o22_no_object(name: str) -> str:
+    return f"{escaped(name)} holds no JSON object"
+
+
+def o22_other_form(name: str, key: str) -> str:
+    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
+
+
+def o22_no_folder() -> str:
+    return "no install folder is on record"
+
+
+def o23_no_dials(without: str) -> str:
+    """`without`: what the module does in a project that has no dials file."""
+    return f"there is no `{_file()}`, so {without}"
+
+
+def o23_refused(line: str, relayed_by: str) -> str:
+    """`line`: the gate's own, with its fix; `relayed_by`: the key of the check that passes it on, or ""."""
+    if relayed_by:
+        return f"the module refuses its settings; {relayed_by} gives its line"
+    return f"the module refuses its settings: {line}"
+
+
+def o24_title() -> str:
+    return "each entry of `accepted` names a wrong end of a scenario"
+
+
+def o24_no_entry() -> str:
+    return "`accepted` holds no entry"
+
+
+def o24_entry(number: int | None) -> str:
+    """What is wrong: one entry by its place, or the whole dial."""
+    return "`accepted`" if number is None else f"`accepted`, entry {number}"
+
+
+def o24_accepts_nothing() -> str:
+    return "It accepts nothing. A run reads it as if it were not there."
+
+
+def o24_no_list() -> tuple[str, str]:
+    """Of each fault, the evidence and its fix, where one edit mends it."""
+    return "it is no list", "Write it as a list, each entry with `scenario`, `seen` and `reason`."
+
+
+def _in_backticks(items: Sequence[str]) -> str:
+    return ", ".join(f"`{item}`" for item in items)
+
+
+def o24_other_form(keys: Sequence[str]) -> tuple[str, str]:
+    more = f" and {len(keys) - ITEMS_SHOWN} more" if len(keys) > ITEMS_SHOWN else ""
+    held = _in_backticks([echoed(key) for key in keys[:ITEMS_SHOWN]]) + more
+    return (
+        f"its keys are {held}" if keys else "it has no keys",
+        "Give it the three keys `scenario`, `seen` and `reason`, and no other.",
+    )
+
+
+def o24_no_reason() -> tuple[str, str]:
+    return "`reason` holds no text", "Write in `reason` why the project means it."
+
+
+def _given(key: str, value: object) -> str:
+    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
+    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
+
+
+def o24_no_scenario(scenario: object, keys: Sequence[str]) -> str:
+    return f"{_given('scenario', scenario)}, and the module has the scenarios {_in_backticks(keys)}"
+
+
+def o24_no_end(scenario: str, seen: object, ends: Sequence[str]) -> str:
+    return f"{_given('seen', seen)}, and the wrong ends of {scenario} are {_in_backticks(ends)}"
+
+
+def o24_twice(first: int, scenario: str, seen: str) -> tuple[str, str, str]:
+    """The evidence, what it means and the fix."""
+    return (
+        f"it names the end `{seen}` of {scenario}, as entry {first} does",
+        "One reason alone is told: that of the first entry that has one.",
+        "Keep one of the two.",
+    )
+
+
+def o24_looked_at(entries: int) -> str:
+    return "1 entry" if entries == 1 else f"{entries} entries"
+
+
+def o25_no_ci() -> tuple[str, str]:
+    """What is looked at, and the evidence."""
+    return "the project's CI", "git ls-files shows no CI file of a service this check knows"
+
+
+def o25_no_call(files: Sequence[str], script: str, flag: str) -> tuple[str, str]:
+    """The same. `flag`: the word that was looked for after the script, or ""."""
+    more = f" and {len(files) - ITEMS_SHOWN} more" if len(files) > ITEMS_SHOWN else ""
+    asked = f"`{script}` with `{flag}`" if flag else f"`{script}`"
+    return (
+        _in_backticks([escaped(file) for file in files[:ITEMS_SHOWN]]) + more,
+        f"neither these files nor the files they name call {asked}",
+    )
+
+
+def o25_no_deeper() -> str:
+    """The first sentence of what it means. The module's own words follow."""
+    return (
+        "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or"
+        " a script of a script."
+    )

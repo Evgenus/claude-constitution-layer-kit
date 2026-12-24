@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import IO
 from unittest import mock
 
-from ..diagnose import fence, reader, runs
+from ..diagnose import fence, reader, rules, runs
 from ..diagnose.place import Place
 from ..diagnose.project import Project
 from ..diagnose.scenario import UNCLEAR, Scenario, Scenarios
@@ -59,9 +59,6 @@ CUT_SECONDS: float = 0.1  # the clock of a run that is cut starts after its last
 PLUGIN, HOOKS = ".claude-plugin/plugin.json", "hooks/hooks.json"
 STARTED = "startup"  # how a session that a message starts begins, for the matcher of a hook at its start
 DENIED = "Permission to use this tool has been denied."
-# A matcher of these signs alone is one name or a list of names. Any other is a pattern (limit 1 of
-# kit-shared-gate-code §4).
-NAMES = re.compile(r"[A-Za-z0-9_ ,|-]*")
 
 
 @dataclass(frozen=True, slots=True)
@@ -376,14 +373,8 @@ def _wired(module: Path, event: str, matched: str | None) -> Iterator[list[str]]
 
 
 def _takes(matcher: object, name: str) -> bool:
-    """As Claude Code reads a matcher: none, an empty one and `*` take every name. One of plain names, such as
-    `Write|Edit`, takes those names whole. Any other is a pattern that may stand anywhere in the name, so
-    `Edit.*` takes `NotebookEdit` too."""
-    if not isinstance(matcher, str) or matcher.strip() in ("", "*"):
-        return True
-    if NAMES.fullmatch(matcher):
-        return name in [each.strip() for each in re.split(r"[|,]", matcher)]
+    """As Claude Code reads a matcher (`rules.takes`). One that is no pattern takes nothing."""
     try:
-        return re.search(matcher, name) is not None
+        return rules.takes(matcher, name)
     except re.error:
         return False

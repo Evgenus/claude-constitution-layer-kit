@@ -18,6 +18,10 @@ that looks at no run is started, and the environment each gets), ``project`` (th
 ``copying`` (its copy), ``report`` (the runner of the checks and its lines), ``entry`` (the command line),
 ``edits`` (the copy that stays, to try an edit in).
 
+What the checks of a module may read through: ``claude`` (Claude Code's settings and the hooks of its plugins),
+``rules`` (which permission rule fits a command), ``dials`` (the module's own dials), ``accepted`` (the dial of
+the behaviours a project means, with its check) and ``ci`` (the lines of a project's CI that call a script).
+
 Modules of the scenarios: ``fence`` (what a run may reach, and the one place its programs are started),
 ``door`` (the way to the model's host), ``signin`` (the launcher that reads the person's credential),
 ``files`` (how the runner's Python reads a run's folder), ``tools`` and ``plugins`` (what a session of the

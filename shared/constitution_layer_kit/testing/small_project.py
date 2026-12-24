@@ -25,7 +25,7 @@ import pytest
 import yaml
 
 from .. import identity
-from ..diagnose import project, report
+from ..diagnose import claude, project, report
 from ..diagnose.model import Check, Kind, Looked, Seen
 from ..diagnose.project import Project
 from ..diagnose.scenario import Scenarios
@@ -85,6 +85,7 @@ class Small:
         patch.setenv("HOME", str(home))
         patch.setenv("LC_ALL", "C")  # git's own lines, in English
         patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
+        patch.setattr(claude, "MANAGED", (home / "no-such-folder",))  # not the settings of this machine
         python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
         patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
         self.root.mkdir()
