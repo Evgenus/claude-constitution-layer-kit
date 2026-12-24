@@ -16,8 +16,8 @@ from .small_project import Small, idle, quiet, same, saw
 
 Case = Callable[[Small], None]
 ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-FORM = "Give it the three keys `scenario`, `seen` and `reason`, and no other."
-REASON = "Write in `reason` why the project means it."
+FORM = "In `{}`, give it the three keys `scenario`, `seen` and `reason`, and no other."
+REASON = "In `{}`, write in `reason` why the project means it."
 WHY = "we mean it"
 
 
@@ -34,6 +34,11 @@ def _meant(small: Small, **other: object) -> dict[str, object]:
 
 def _ticked(names: Sequence[str]) -> str:
     return ", ".join(f"`{name}`" for name in names)
+
+
+def _of(small: Small, fix: str) -> str:
+    """A fix with the dials file that the person edits."""
+    return fix.format(small.diagnosed.gate.dials_file)
 
 
 def _finding(entry: str, evidence: str, fix: str | None = None) -> Seen:
@@ -65,11 +70,11 @@ def no_entry(small: Small, key: str) -> None:
 
 
 def no_list(small: Small, key: str) -> None:
-    fix = "Write it as a list, each entry with `scenario`, `seen` and `reason`."
+    fix = "In `{}`, write it as a list, each entry with `scenario`, `seen` and `reason`."
     values: tuple[object, ...] = ("X-1", {}, _meant(small), 0, False)
     for value in values:
         small.dials(accepted=value)
-        saw(small.look(key), _finding("`accepted`", "it is no list", fix))
+        saw(small.look(key), _finding("`accepted`", "it is no list", _of(small, fix)))
 
 
 def entry_of_another_form(small: Small, key: str) -> None:
@@ -82,7 +87,7 @@ def entry_of_another_form(small: Small, key: str) -> None:
     }
     for evidence, entry in forms.items():
         small.dials(accepted=[_meant(small), entry])
-        saw(small.look(key), _finding("`accepted`, entry 2", evidence, FORM))
+        saw(small.look(key), _finding("`accepted`, entry 2", evidence, _of(small, FORM)))
 
 
 def no_such_scenario(small: Small, key: str) -> None:
@@ -112,7 +117,7 @@ def no_reason(small: Small, key: str) -> None:
     values: tuple[object, ...] = ("", "  \n", None, 3)
     for value in values:
         small.dials(accepted=[_meant(small, reason=value)])
-        saw(small.look(key), _finding("`accepted`, entry 1", "`reason` holds no text", REASON))
+        saw(small.look(key), _finding("`accepted`, entry 1", "`reason` holds no text", _of(small, REASON)))
 
 
 def two_for_one_end(small: Small, key: str) -> None:
@@ -125,7 +130,7 @@ def two_for_one_end(small: Small, key: str) -> None:
             "`accepted`, entry 2",
             (f"it names the end `{end['seen']}` of {end['scenario']}, as entry 1 does",),
             "One reason alone is told: that of the first entry that has one.",
-            "Keep one of the two.",
+            _of(small, "In `{}`, keep one of the two."),
         ),
     )
 

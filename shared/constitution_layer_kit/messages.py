@@ -1922,9 +1922,17 @@ def o24_accepts_nothing() -> str:
     return "It accepts nothing. A run reads it as if it were not there."
 
 
+def _in_the_dials_file() -> str:
+    """How a fix of the dial begins: the person edits that file."""
+    return f"In `{_file()}`"
+
+
 def o24_no_list() -> tuple[str, str]:
     """Of each fault, the evidence and its fix, where one edit mends it."""
-    return "it is no list", "Write it as a list, each entry with `scenario`, `seen` and `reason`."
+    return (
+        "it is no list",
+        f"{_in_the_dials_file()}, write it as a list, each entry with `scenario`, `seen` and `reason`.",
+    )
 
 
 def _in_backticks(items: Sequence[str]) -> str:
@@ -1936,12 +1944,12 @@ def o24_other_form(keys: Sequence[str]) -> tuple[str, str]:
     held = _in_backticks([echoed(key) for key in keys[:ITEMS_SHOWN]]) + more
     return (
         f"its keys are {held}" if keys else "it has no keys",
-        "Give it the three keys `scenario`, `seen` and `reason`, and no other.",
+        f"{_in_the_dials_file()}, give it the three keys `scenario`, `seen` and `reason`, and no other.",
     )
 
 
 def o24_no_reason() -> tuple[str, str]:
-    return "`reason` holds no text", "Write in `reason` why the project means it."
+    return "`reason` holds no text", f"{_in_the_dials_file()}, write in `reason` why the project means it."
 
 
 def _given(key: str, value: object) -> str:
@@ -1962,7 +1970,7 @@ def o24_twice(first: int, scenario: str, seen: str) -> tuple[str, str, str]:
     return (
         f"it names the end `{seen}` of {scenario}, as entry {first} does",
         "One reason alone is told: that of the first entry that has one.",
-        "Keep one of the two.",
+        f"{_in_the_dials_file()}, keep one of the two.",
     )
 
 

@@ -102,9 +102,10 @@ def _refuse(broken: Broken, _: object) -> object:
     raise ConfigurationFailure(broken)
 
 
-def test_reading_the_entries() -> None:
+def test_reading_the_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Of two entries for one end the first with a reason counts."""
     entry = {"scenario": "X-2", "seen": "LOST", "reason": ""}
-    held = list(accepted.read([entry, {**entry, "reason": " so be it "}], THREE))
+    with small_with(tmp_path.resolve(), monkeypatch).opened():
+        held = list(accepted.read([entry, {**entry, "reason": " so be it "}], THREE))
     assert [type(one) for one in held] == [Seen, Seen, Accepted]
     assert held[-1] == Accepted("X-2", "LOST", "so be it")
