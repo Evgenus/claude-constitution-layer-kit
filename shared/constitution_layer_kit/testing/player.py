@@ -10,13 +10,18 @@ reads.
 With `as_claude_code` it does more of what Claude Code does. Without it, it plays as release 2.12.0 of this
 package did. The refusals and the denials are those of Claude Code 2.1.282, seen on 2026-12-23.
   hooks    those at the session's start run before its first event, where their matcher takes `startup`.
-           Those before and after a call run where their matcher takes its tool. One before a call refuses it
-           by exit 2, or by the JSON decision `deny` or `ask`, since nobody is there to answer. Each is waited
-           for, one in the background too. No other kind of hook is played, and no hook of the project's own
-           settings. The `if` of a hook is not read.
+           Those before and after a call run where their matcher takes its tool. Each is waited for, one in
+           the background too. No other kind of hook is played, and no hook of the project's own settings.
+           The `if` of a hook is not read.
+  refusal  a hook before a call refuses it by exit 2, or by JSON: the decision `deny`, the older form `block`,
+           or `ask`, since nobody is there to answer. The JSON counts at every exit code, and only where it is
+           all that stdout holds: not beside another line, and not on stderr. The session is told the reason
+           of a `deny` or a `block`, also at exit 2. For any other exit 2 it is told what stderr holds, and
+           never what stdout holds. Seen on 2026-12-24.
   denials  a refused call stands among them with its id, whether a hook refused it or a rule. The hooks run
            before a `Bash` that a rule denies, and before no other such call: a rule on a path stops a `Write`
-           before any hook.
+           before any hook. A call that a rule `ask` stops is not played: there the hooks run first for
+           both, as seen on 2026-12-24.
   tools    `Edit`, `Read` and `Skill`, beside `Bash` and `Write`.
   the id   each call and each hook finds the session's id in `CLAUDE_CODE_SESSION_ID`.
 
@@ -202,7 +207,7 @@ class _Player:
             last = act.text
             self._message([{"type": "text", "text": act.text}], sub=False)
             # a turn-end hook that exits 2 keeps the session going, which none can do twice
-            if all(code != 2 for code, _, _ in self._hooks("Stop", stop_hook_active=again)):
+            if all(code != 2 for code, *_ in self._hooks("Stop", stop_hook_active=again)):
                 break
             again = True
         if not cut:
@@ -237,7 +242,7 @@ class _Player:
         """The call, as the tool of that name makes it."""
         if act.tool == "Bash":
             command = ["/bin/bash", "-c", str(act.given["command"])]
-            code, said = self._run(command, "", CALL_SECONDS)
+            code, said, _ = self._run(command, "", CALL_SECONDS)
             return code != 0, said
         if act.tool == "Write":
             file = self.repo / str(act.given["file_path"])
@@ -266,51 +271,57 @@ class _Player:
             return None
         answers = self._hooks("PreToolUse", act.tool, tool_name=act.tool, tool_input=dict(act.given))
         error, asks = f"PreToolUse:{act.tool} hook error: ", None
-        for code, said, command in answers:
-            decision, reason = _decided(said) if code == 0 else ("", "")
-            if code == 2:
-                return f"{error}[{' '.join(command)}]: {said}"
+        for code, printed, errors, command in answers:
+            decision, reason = _decided(printed)
             if decision == "deny":
-                return f"{error}{reason}"
+                return f"{error}{reason or 'Blocked by hook'}"
+            if code == 2:
+                return f"{error}[{' '.join(command)}]: {errors or 'No stderr output'}"
             if decision == "ask" and asks is None:
-                asks = reason
+                asks = reason or f"Hook PreToolUse:{act.tool} asked for confirmation for this tool"
         return asks
 
     def _hooks(
         self, event: str, matched: str | None = None, **more: object
-    ) -> list[tuple[int, str, list[str]]]:
+    ) -> list[tuple[int, str, str, list[str]]]:
         """Runs the hooks of one event and writes each answer to the stream. `matched` is what their matcher
         is read against, and `more` is what the event holds beside the common part. Gives the exit code of
-        each, what it printed, and its command."""
+        each, what it printed on stdout and on stderr, and its command. Without the switch both are one."""
         held = {"hook_event_name": event, "session_id": SESSION, "transcript_path": "none"}
         given = json.dumps({**held, "cwd": str(self.repo), **more})
         answers = []
         for command in (command for module in self.modules for command in _wired(module, event, matched)):
-            code, said = self._run(command, given, CALL_SECONDS)
-            answer = {"hook_event": event, "output": said, "stderr": "", "exit_code": code}
+            code, printed, errors = self._run(command, given, CALL_SECONDS, apart=self.as_claude_code)
+            answer = {"hook_event": event, "output": printed + errors, "stderr": errors, "exit_code": code}
             self.write(type="system", subtype="hook_response", **answer)
-            answers.append((code, said, command))
+            answers.append((code, printed, errors, command))
         return answers
 
-    def _run(self, command: Sequence[str], given: str, seconds: float) -> tuple[int, str]:
+    def _run(
+        self, command: Sequence[str], given: str, seconds: float, apart: bool = False
+    ) -> tuple[int, str, str]:
+        """The exit code and what was printed: stdout and stderr where they are kept `apart`, else both as
+        they came, and an empty text."""
         if not self.repo.is_dir():
-            return 1, "the working folder is gone"
-        with tempfile.TemporaryFile() as said:
+            return 1, "the working folder is gone", ""
+        with tempfile.TemporaryFile() as said, tempfile.TemporaryFile() as errors:
             child = subprocess.Popen(
                 command,
                 cwd=self.repo,
                 env=self.env,
                 stdin=subprocess.PIPE,
                 stdout=said,
-                stderr=subprocess.STDOUT,
+                stderr=errors if apart else subprocess.STDOUT,
                 start_new_session=True,
             )
             with suppress(BrokenPipeError), child.stdin or tempfile.TemporaryFile() as asked:
                 asked.write(given.encode())
             if not waited(child, seconds):  # a session cuts a call and a hook too, and goes on
-                return NO_ANSWER, f"no answer within {seconds:g} seconds"
-            said.seek(0)
-            return child.returncode, said.read().decode("utf-8", "replace")
+                return NO_ANSWER, f"no answer within {seconds:g} seconds", ""
+            for stream in (said, errors):
+                stream.seek(0)
+            printed, on_errors = (stream.read().decode("utf-8", "replace") for stream in (said, errors))
+            return child.returncode, printed, on_errors
 
 
 def _edited(file: Path, given: Mapping[str, object]) -> tuple[bool, str]:
@@ -326,16 +337,18 @@ def _edited(file: Path, given: Mapping[str, object]) -> tuple[bool, str]:
     return False, "edited"
 
 
-def _decided(said: str) -> tuple[str, str]:
-    """The decision `deny` or `ask` of a hook's answer, with its reason, and two empty texts where it holds
-    none. The JSON is all that the hook printed, or one line of it: a note on stderr stands beside it."""
-    for text in (said, *said.splitlines()):
-        try:
-            held = mapping(mapping(json.loads(text)).get("hookSpecificOutput"))
-        except (ValueError, RecursionError):
-            continue
-        if held.get("permissionDecision") in ("deny", "ask"):
-            return str(held["permissionDecision"]), str(held.get("permissionDecisionReason", ""))
+def _decided(printed: str) -> tuple[str, str]:
+    """The decision `deny` or `ask` of a hook with its reason, and two empty texts where its stdout holds
+    none. The older form `block` is a `deny`, and goes before the other form."""
+    try:
+        answer = mapping(json.loads(printed))
+    except (ValueError, RecursionError):
+        return "", ""
+    if answer.get("decision") == "block":
+        return "deny", str(answer.get("reason", ""))
+    held = mapping(answer.get("hookSpecificOutput"))
+    if held.get("permissionDecision") in ("deny", "ask"):
+        return str(held["permissionDecision"]), str(held.get("permissionDecisionReason", ""))
     return "", ""
 
 

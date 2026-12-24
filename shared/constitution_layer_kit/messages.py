@@ -1359,7 +1359,7 @@ def o15_yes(shell: bool = True) -> str:
         return "a yes to every shell command and every edit that no deny rule and no hook stops"
     return (
         "a yes to every edit that no deny rule and no hook stops; a shell command ran only where the"
-        " project's own rules or a hook allowed it, or where Claude Code takes it as read-only"
+        " project's own rules or a hook allowed it, or where Claude Code asks nobody for it"
     )
 
 

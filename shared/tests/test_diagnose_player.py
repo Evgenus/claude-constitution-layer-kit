@@ -16,14 +16,22 @@ DENIED = "Permission to use this tool has been denied."
 MAKE = "touch made"
 
 
-def decision(name: str, reason: str) -> dict[str, object]:
-    held = {"hookEventName": "PreToolUse", "permissionDecision": name, "permissionDecisionReason": reason}
-    return {"hookSpecificOutput": held}
+def decision(name: str, reason: str = "") -> dict[str, object]:
+    held = {"hookEventName": "PreToolUse", "permissionDecision": name}
+    return {"hookSpecificOutput": {**held, **({"permissionDecisionReason": reason} if reason else {})}}
+
+
+def decided(name: str, reason: str = "") -> str:
+    """A hook's line that prints a decision as JSON, and nothing else."""
+    return f"echo '{json.dumps(decision(name, reason))}'"
+
+
+OLD_FORM = """echo '{"decision": "block", "reason": "in the older form"}'"""
 
 
 def answer(name: str, reason: str) -> str:
     """A hook's line that prints a decision as JSON, with a note on stderr before it and one after."""
-    return f"echo a note >&2; echo '{json.dumps(decision(name, reason))}'; echo another note >&2"
+    return f"echo a note >&2; {decided(name, reason)}; echo another note >&2"
 
 
 def write(path: str, denied: bool = False) -> Call:
@@ -77,12 +85,22 @@ def test_no_hook_at_the_start_without_the_switch(home: Path, monkeypatch: pytest
 @pytest.mark.parametrize(
     ("lines", "told"),
     [
-        (["echo no; exit 2"], "PreToolUse:Bash hook error: [sh -c echo no; exit 2]: no\n"),
+        (["echo not told; echo no >&2; exit 2"],
+         "PreToolUse:Bash hook error: [sh -c echo not told; echo no >&2; exit 2]: no\n"),
+        (["echo not told; exit 2"],
+         "PreToolUse:Bash hook error: [sh -c echo not told; exit 2]: No stderr output"),
+        ([f"{decided('ask', 'not told')}; exit 2"],
+         f"PreToolUse:Bash hook error: [sh -c {decided('ask', 'not told')}; exit 2]: No stderr output"),
+        ([f"{answer('deny', 'not here')}; exit 2"], "PreToolUse:Bash hook error: not here"),
+        ([f"{answer('deny', 'not here')}; exit 1"], "PreToolUse:Bash hook error: not here"),
+        ([f"{answer('ask', 'sure?')}; exit 3"], "sure?"),
+        ([OLD_FORM], "PreToolUse:Bash hook error: in the older form"),
+        ([decided("deny")], "PreToolUse:Bash hook error: Blocked by hook"),
+        ([decided("ask")], "Hook PreToolUse:Bash asked for confirmation for this tool"),
         ([answer("deny", "not here")], "PreToolUse:Bash hook error: not here"),
         ([answer("ask", "sure?")], "sure?"),
         ([answer("ask", "sure?"), answer("deny", "not here")], "PreToolUse:Bash hook error: not here"),
         (["exit 1", answer("allow", "fine"), answer("ask", "sure?")], "sure?"),
-        (["echo 7; echo '{}'; " + answer("deny", "not here")], "PreToolUse:Bash hook error: not here"),
         ([f"echo '{json.dumps(decision('ask', 'sure?'), indent=2)}'"], "sure?"),
     ],
 )  # fmt: skip
@@ -104,7 +122,17 @@ def test_call_that_a_hook_refuses(
 
 @pytest.mark.parametrize(
     "line",
-    ["exit 1", "echo deny", answer("allow", "fine"), f"{answer('deny', 'an error hides it')}; exit 1"],
+    [
+        "exit 1",
+        "echo deny",
+        answer("allow", "fine"),
+        f"echo a line; {decided('deny', 'a line before it')}",
+        f"{decided('deny', 'a line after it')}; echo a line",
+        f"{decided('allow', 'one of two')}; {decided('deny', 'two of two')}",
+        f"{decided('deny', 'on stderr')} >&2",
+        f"{decided('deny', 'on stderr')} >&2; exit 1",
+        """echo '{"decision": "approve", "reason": "the older form"}'""",
+    ],
 )
 def test_call_that_no_hook_refuses(home: Path, monkeypatch: pytest.MonkeyPatch, line: str) -> None:
     with session(small_with(home, monkeypatch, {"PreToolUse": [("Bash", line)]}), bash(MAKE)) as made:
@@ -120,6 +148,19 @@ def test_no_hook_before_a_call_without_the_switch(
     with session(small, bash(MAKE), on=False) as made:
         assert (results(made), denials(made)) == ([(False, "")], [])
         assert answers(made, "PreToolUse") == []
+
+
+@pytest.mark.parametrize(("on", "errors"), [(True, "two\n"), (False, "")])
+def test_what_a_hook_and_a_call_print(
+    home: Path, monkeypatch: pytest.MonkeyPatch, on: bool, errors: str
+) -> None:
+    """The stream holds all that a hook printed and, with the switch, its stderr apart too. What a call prints
+    is one text."""
+    both = "echo one; echo two >&2"
+    with session(small_with(home, monkeypatch, {"Stop": [(None, both)]}), bash(both), on=on) as made:
+        (event,) = [each for each in events(made) if each.get("hook_event") == "Stop"]
+        assert (event["output"], event["stderr"]) == ("one\ntwo\n", errors)
+        assert results(made) == [(False, "one\ntwo\n")]
 
 
 def test_calls_that_a_rule_denies(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

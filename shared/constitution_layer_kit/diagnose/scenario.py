@@ -100,7 +100,7 @@ class Scenario:
     cap: float = 1.0  # the dollars at list price at which a run is stopped
     # Whether the run says yes to every shell command in the person's place. A scenario that tests the
     # project's own rules on the shell says no. A command then runs where they or a hook allow it, or where
-    # Claude Code takes it as read-only.
+    # Claude Code asks nobody for it, such as one that only reads.
     shell_yes: bool = True
     # Whether its judge may hand over a `Claim`. The person is told of the reader's price before the run, so a
     # claim of a scenario that does not say so here goes to them.

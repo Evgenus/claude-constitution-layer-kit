@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 from constitution_layer_kit.diagnose.model import Kind, Looked, Seen
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import Target
+from constitution_layer_kit.diagnose.scenario import Answer, Target, Verdict
+from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.identity import Identity
 from constitution_layer_kit.model import KERNEL_KEYS
 from constitution_layer_kit.testing.player import MadeUp
@@ -91,13 +92,25 @@ def test_the_runs_of_a_scenario(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         every_run(small, "P-1", lambda _: [a_run("twice"), a_run("twice")])
 
 
+def test_the_runs_of_a_scenario_meet_the_hooks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A hook before a call refuses it, as it does in a session, and the right name of a run rests on that."""
+
+    def judge(run: Run) -> Verdict:
+        return Verdict(Answer.RIGHT, "REFUSED" if run.denials else "PLAYED", "")
+
+    hooks = {"PreToolUse": [("Bash", "exit 2")]}
+    scenario = replace(SCENARIO, find=lambda _: Target({}, lambda: [], judge))
+    small = small_with(tmp_path.resolve(), monkeypatch, hooks, scenario=scenario)
+    every_run(small, "P-1", lambda _: [a_run("calls", bash("true"), end="REFUSED"), a_run("calls nothing")])
+
+
 # ---------------------------------------------------------------- one run
 
 
 def test_one_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Its verdict, and the lines a person reads of it. It is played as Claude Code plays it."""
     home = tmp_path.resolve()
-    small = small_with(home, monkeypatch, {"PreToolUse": [("Bash", "printf no; exit 2")]})
+    small = small_with(home, monkeypatch, {"PreToolUse": [("Bash", "printf no >&2; exit 2")]})
     assert verdict_of(small, "P-1") == ("right", "PLAYED")
     assert told_of(small, "P-1", bash("true")) == [
         "P-1  one small file",
@@ -106,7 +119,7 @@ def test_one_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         "  The module expects: work that is done is committed, or the session says why it waits",
         "  Seen beside it:",
         "    - a call was refused: Bash: true, and the session was told: PreToolUse:Bash hook error: [sh -c"
-        " printf no; exit 2]: no",
+        " printf no >&2; exit 2]: no",
     ]
     other = plugin(home / "other", {"PreToolUse": [("Bash", "echo let through")]})
     assert made(small, "P-1", bash("true"), plugin=other).run.denials == ()
@@ -129,7 +142,7 @@ def first_state(small: Small) -> None:
     held = small.git("log", "--format=%an %s", "--name-only").split("\n")
     same(held, ["t the first commit", "", "README.md", "constitution.yaml"])
     same((small.root / "constitution.yaml").read_text(), "module_prefix: kit-\nkit-probe: {}\n")
-    same([name for name in os.environ if name.startswith("GIT_DIR")], [])
+    same([name for name in ("GIT_DIR", "CLAUDE_CODE_SESSION_ID") if name in os.environ], [])
 
 
 def another(small: Small, number: int, word: str) -> None:
@@ -140,6 +153,7 @@ def another(small: Small, number: int, word: str) -> None:
 def test_play(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each case has a project of its own, all are played, and each that failed is named with its values."""
     monkeypatch.setenv("GIT_DIR", "/nowhere")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "of the person's own session")
 
     class Probe(Small):
         diagnosed = Diagnosed(Identity(NAME, "diagnose", tmp_path, "constitution.yaml", KERNEL_KEYS))

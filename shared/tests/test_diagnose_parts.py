@@ -19,7 +19,7 @@ from probe import SCENARIO, session, small_with
 YES_TO_ALL = "a yes to every shell command and every edit that no deny rule and no hook stops"
 YES_TO_EDITS = (
     "a yes to every edit that no deny rule and no hook stops; a shell command ran only where the project's"
-    " own rules or a hook allowed it, or where Claude Code takes it as read-only"
+    " own rules or a hook allowed it, or where Claude Code asks nobody for it"
 )
 
 
