@@ -80,15 +80,19 @@ Modes:  no arguments    the three tables on stdout: the documents, the proof kin
                         groups' titles follow it. After them comes the features' table: each feature of
                         `FEATURES` with the same four counts, and under it the same per group. A
                         feature is the content of one purpose that stands in more than one part of the
-                        tree: the feedback tools, the diagnosis. A file is in the first feature that one
-                        of its patterns matches, and a file that none matches is in no feature, as most
-                        are. A feature's files are found by their paths alone, so a file of that purpose
-                        under another name is in no feature, and nothing says so. No decision record is
-                        in a feature. The table is a second cut of the files the tree counts, and adds
-                        nothing to its totals; it is left out when no feature holds a file (decision
-                        dec-0168-feature-table-in-the-line-counts). With --json <path> the tree and the
-                        table too and the same numbers
-                        as JSON in <path>; with --json -, the JSON on stdout and no tree (decision
+                        tree. `FEATURES` names every feature and its patterns: today the feedback tools
+                        and the diagnosis, and no other. A file is in the first feature that one of its
+                        patterns matches, and a file that none matches is in no feature, as most are. A
+                        feature's files are found by their paths alone, so a file of that purpose under
+                        a name no pattern has is in no feature, and nothing says so. So a change that
+                        gives a feature such a file adds the pattern to `FEATURES`; review holds that,
+                        and no check does. No decision record is in a feature. The table is a second cut
+                        of the files the tree counts, and adds nothing to its totals. A feature with no
+                        counted file is left out, and so is a group of a feature with none; the whole
+                        table is left out when no feature holds a file, and the JSON key `features` is
+                        then an empty object (decision dec-0168-feature-table-in-the-line-counts). With
+                        --json <path> the tree and the table too, and the same numbers as JSON in
+                        <path>; with --json -, the JSON alone on stdout, no tree and no table (decision
                         dec-0134-line-counts-in-the-metrics-report). The files are those git tracks; a
                         symbolic link is left out, since each is a test folder's link to code counted
                         where it stands, and so are the files of `GENERATED`. Each file falls in the
@@ -252,8 +256,9 @@ OTHER = (
 # in more than one part of the tree. A file is in the first feature, in this order, that one of its patterns
 # matches, and a file that none matches is in no feature, as most are. The patterns name the folders and the
 # file names that purpose uses today: a file of it under another name is in no feature, and nothing says so.
-# So a change that gives a feature a file under a name no pattern has adds the pattern here, and review
-# holds that. No decision record is in a feature: a record rules on a feature and is no part of it.
+# So a change that gives a feature a file under a name no pattern has adds the pattern here; review holds
+# that, and no check does. No decision record is in a feature: a record rules on a feature and is no part of
+# it.
 FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "feedback",
@@ -264,6 +269,9 @@ FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "shared/constitution_layer_kit/diagnose/*",
             "shared/constitution_layer_kit/testing/player.py",
+            "shared/constitution_layer_kit/testing/sample.py",
+            "shared/constitution_layer_kit/testing/stand_in.py",
+            "shared/tests/test_diagnose*",
             "shared/DIAGNOSE.md",
             "modules/*/plugin/scripts/diagnose.*",
             "modules/*/plugin/scripts/*/diagnose_*",

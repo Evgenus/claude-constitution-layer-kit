@@ -17,7 +17,7 @@ The session also audited where `--loc` puts each file. Every file matched a patt
 
 The decider then asked for the report to give all content correctly by categories. A tree by place cannot show the diagnosis as one number. Its files stand in four of the five groups. They are the module's plugin, its tests and eval case, the shared package, and one script of the kit.
 
-R3 of [dec-0134-line-counts-in-the-metrics-report](dec-0134-line-counts-in-the-metrics-report.md#r3) rules the groups, and R1 of that record rules what the mode prints. A change to a recorded report changes the kit's harness. So this is a `process` change under [law 9 of CLAUDE.md](../../CLAUDE.md#law-9). It reverses no item of that record. The five groups stay, the tree stays, and the rule that the first matching pattern places a file stays.
+R3 of [dec-0134-line-counts-in-the-metrics-report](dec-0134-line-counts-in-the-metrics-report.md#r3) rules the groups. R1 of [dec-0134-line-counts-in-the-metrics-report](dec-0134-line-counts-in-the-metrics-report.md#r1) rules what the mode prints. A change to a recorded report changes the kit's harness. So this is a `process` change under [law 9 of CLAUDE.md](../../CLAUDE.md#law-9). It reverses no item of that record. The five groups stay, the tree stays, and the rule that the first matching pattern places a file stays.
 
 ## Options
 
@@ -55,11 +55,13 @@ The decider chose B in chat on 2026-12-25.
 
 ## Applied
 
-The commits before the one that creates this record built the parts and the table. The first moved the tests of `shared/tests/` to a part of their own. The second split the part `runtime` and added the table. The record is born `inactive`.
+The commits before the one that creates this record built the parts and the table. The first moved the tests of `shared/tests/` to a part of their own. The second split the part `runtime` and added the table. The commit that creates this record adds the duty of R5 to the comment of `FEATURES`. The record is born `inactive`.
 
-Two numbers the session gave in chat before the choice were short. It counted 11,347 code lines of diagnosis by matching file names. That count missed ten files of module [`const-task-close`](../requirements.md#const-task-close): the made-up runs that the diagnosis tests play. The patterns name them now. At the commit before this record the table counts 20 files and 4,908 code lines of feedback. It counts 63 files and 14,423 code lines of diagnosis. The chat's numbers also held one decision record each, which R6 leaves out.
+The session gave two numbers in chat before the choice. They were 5,015 code lines of feedback and 11,347 of diagnosis. It found both by matching file names. Each held one decision record, which R6 leaves out. The diagnosis number also missed thirteen files whose names do not say diagnosis. Ten are in module [`const-task-close`](../requirements.md#const-task-close): the made-up runs that the diagnosis tests play. Three are test helpers of the shared package. A verifier found two of those three before the yes. The patterns name all thirteen now. With them the table counts 20 files and 4,908 code lines of feedback. It counts 65 files and 14,612 code lines of diagnosis.
 
-The session checked the patterns against the eleven diagnosis branches open that day. Seven files there fall in no feature. Each has a name that one branch alone uses. They are the first use of R5.
+The session checked the patterns against the eleven diagnosis branches pushed to the remote that day. Seven files there fall in no feature. Each has a name that one branch alone uses. They are the first use of R5.
+
+The script has no self-test, as R7 of [dec-0134-line-counts-in-the-metrics-report](dec-0134-line-counts-in-the-metrics-report.md#r7) rules. So no check holds a pattern or a sum of the table. The verifier changed one pattern, doubled one sum and widened one part, each on a copy. The lint, the types and the run stayed green each time.
 
 ## Carry list
 
