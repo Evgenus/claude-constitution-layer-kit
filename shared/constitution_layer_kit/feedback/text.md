@@ -11,7 +11,7 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
    - Do not edit, create, move or delete any other file.
    - Do not commit, switch branches, stash, fetch, pull, push, install anything, or change any setting.
    - Commands that only read are fine.
-   - A report or a scan that the feedback tools start may add to its module's own log, where the project has set one. That is expected, and it is not your doing.
+   - A report or a scan that the feedback tools start may add to its module's own log, where the project has set one. The module may also rotate a full log. The full log then replaces the one older file kept beside it, and that file's records are lost. All this is expected, and it is not your doing.
    - If a step seems to need a change, skip the step and say so in the section `not-read`.
    - If a permission prompt appears for an edit of any file, tell the developer to refuse it.
 2. **Send nothing.** Make no web request, open no issue, post nowhere. Sending the file is the developer's act, after the session.
@@ -20,7 +20,7 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
    - Never write a product or customer name, code, a commit subject, a commit id, or a quote from a session.
    - Call tasks T1, T2 and so on, and describe each in general words, for example "a rename across several files".
    - When an answer of the developer holds project detail, rewrite it in general words and show them your wording.
-4. **Ask one question at a time,** in plain text, and wait for the answer. The developer may answer "skip" to any question.
+4. **Ask one question at a time,** in plain text, and wait for the answer. The question stands in your chat message itself. Use no question tool, and offer no list of ready answers. The developer may answer "skip" to any question.
 5. **A step that fails is a finding.** Do not repair the installation and do not work around a failure. Note what failed for the section `not-read`, and go on. Note it in general words, and never copy an error line, since an error line can name a path.
 
 ## Step 0. Agree on the run
@@ -28,19 +28,21 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
 Ask these three things, one at a time. Offer the default where this text gives one:
 
 - **The period.** Default: the last 30 days.
-- **The transcripts.** Ask whether you may read this project's session transcripts, and ask the developer to name their folder. Claude Code keeps them under its own configuration folder, in `projects`, in a folder named after this project's path. If the answer is no, skip step 2 whole, and say so in the section `not-read`. Even without `--transcripts`, `feedback counts` reads the transcripts that the modules' own logs name.
+- **The transcripts.** Claude Code keeps this project's session transcripts under its own configuration folder, in `projects`, in a folder named after the project's path. The folder's name is that path with every character that is not an ASCII letter or digit written as `-`. Work the name out, and ask one yes-or-no question: may you read the transcripts in that folder? Do not list or open the folder before the yes. If it is not there after a yes, ask the developer to name it. If the answer is no, skip step 2 whole, and say so in the section `not-read`. Even without `--transcripts`, `feedback counts` reads the transcripts that the modules' own logs name.
 - **The feedback file.** Default: `kit-feedback-<today's date>.md` in a folder that git ignores, or in a place outside the repository. `feedback write` makes no folder, so the folder must already exist. It refuses a path that git tracks, or that the path's own repository does not ignore. That way the file is not committed by accident.
 
 Then write the section `run`: the date, the period, and what you were allowed to read.
 
 Every section is written the same way. Send the section's text on standard input to `feedback write --file <the file> --section <name>`. The tool waits until that text ends, so always send the text with the command. Writing a section again replaces it.
 
+Steps 2 and 3 send a tool's output straight into its section through a pipe, so the tool runs once. Never hide the tool's error output. A line there that starts with `BROKEN` means that the tool failed, even though `feedback write` says it is done. Note the failure for the section `not-read`.
+
 ## Step 1. What is installed
 
 Find these things, then write the section `setup`:
 
 1. the enabled plugins whose name starts with `const-`, with their versions, from `claude plugin list --json`;
-2. the version of Claude Code, from `claude --version`;
+2. the version of Claude Code, from `claude --version`. That is the version of the command-line program, and this session may run another one. So if you may read the transcripts, look in the newest one too. Take the last record that has a `version` field, and write both versions when they differ;
 3. from `constitution.yaml`: for each `const-` namespace, which dials are set;
 4. any `const-` plugin that the project's settings switch off.
 
@@ -50,15 +52,25 @@ Write a dial's name. Write its value only when the value is one of the kit's own
 
 ## Step 2. Counts
 
-Run `feedback counts --plugins const- --since <start of the period> --transcripts <the folder>`. Write the start of the period as a date, YYYY-MM-DD. If you may not read the transcripts, skip this step whole and say so in the section `not-read`. It takes each enabled plugin that ships an effect report and whose name starts with the prefix given. For each rule it counts how often the rule was applied, bypassed or missed. It withholds every line that could hold project text and says how many it withheld.
+If you may not read the transcripts, skip this step whole and say so in the section `not-read`. Else run this command once, with the start of the period as a date, YYYY-MM-DD:
 
-Write its output, as it is, as the section `counts`.
+`feedback counts --plugins const- --since <start of the period> --transcripts <the folder> | feedback write --file <the file> --section counts`
+
+`feedback counts` can take minutes. Give the command a long time limit, and do not move it to the background. It takes each enabled plugin that ships an effect report and whose name starts with the prefix given. For each rule it counts how often the rule was applied, bypassed or missed. It withholds every line that could hold project text and says how many it withheld.
+
+Its output is now the section `counts`, as it is. Read it there. A line that ends in `run again with --reader to judge them` is expected. Run no reader, and leave the line as it is.
+
+A rule stands there by its key, such as `W4`. Each plugin has its own `W` keys. Its file `effect_rules.py`, in a folder inside the plugin's `scripts` folder, says what they mean. `claude plugin list --json` prints where the plugin stands, as its `installPath`. The keys `B1` to `B6` are the ways a rule is bypassed or missed. The file `effect.py` of the installed package explains them, and `python3 -c "import constitution_layer_kit as kit; print(kit.__path__[0])"` prints its folder. Reading the kit's own files is fine, and it is never a leak.
 
 ## Step 3. The gates today
 
-Run `feedback gates --plugins const-`. It takes the same plugins as `feedback counts`. For each check of those plugins it prints the exit code and how many lines of each kind the check printed. It never prints a finding. Exit code 0 is green, 2 is findings, 1 means the check could not run.
+Run this command once:
 
-Write its output, as it is, as the section `gates`.
+`feedback gates --plugins const- | feedback write --file <the file> --section gates`
+
+`feedback gates` takes the same plugins as `feedback counts`. For each check of those plugins it prints the exit code and how many lines of each kind the check printed. It never prints a finding. Exit code 0 is green, 2 is findings, 1 means the check could not run.
+
+Its output is now the section `gates`, as it is. Read it there.
 
 ## Step 4. Tasks against outcomes
 
@@ -82,7 +94,7 @@ For each task, work out three things. Read the transcripts if you may, and use t
    - turns or time that went into the kit and not into the task;
    - a real problem that the kit caught.
 
-Show the developer the list with your reading of each task, and ask them to correct it. Their correction wins over your reading. Then write the section `tasks`, one line per task.
+Show the developer the list with your reading of each task, and ask them to correct it. Their correction wins over your reading. Then write the section `tasks`, one line per task. If the developer skips this review, write the section from your own reading. Its first line then says that the developer did not review it.
 
 ## Step 5. Questions
 

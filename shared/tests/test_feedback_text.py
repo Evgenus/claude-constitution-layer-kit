@@ -8,6 +8,7 @@ from __future__ import annotations
 import inspect
 import os
 import re
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
@@ -16,7 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 
 import pytest
-from constitution_layer_kit import __version__, cli, identity, messages
+from constitution_layer_kit import __version__, cli, effect, identity, messages
 from constitution_layer_kit.feedback import __main__ as dispatcher
 from constitution_layer_kit.feedback import plugins, sheet, tasks, texts
 from constitution_layer_kit.feedback.__main__ import TOOLS, main
@@ -294,6 +295,11 @@ def _words(command: str) -> list[str]:
     return [STAND_INS[word] if word.startswith("<") else word for word in re.findall(r"<[^>]*>|\S+", command)]
 
 
+def _calls(span: str) -> list[str]:
+    """The commands of a code span that starts with `feedback `, one per side of a pipe; none for another."""
+    return [side.strip() for side in span.split("|")] if span.startswith("feedback ") else []
+
+
 def _assert_taken(argv: list[str], said: str, capsys: pytest.CaptureFixture[str]) -> None:
     try:
         TOOLS[argv[0]](argv[1:])
@@ -306,18 +312,23 @@ def test_every_command_the_text_names_is_one_its_tool_takes(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The text tells a session which commands to run, so a flag renamed in a tool, or written wrong in the
-    text, would stop that session. Each command goes to the tool's own parser, not to its usage text."""
+    text, would stop that session. Each command goes to the tool's own parser, not to its usage text, and
+    each side of a pipe is a command of its own."""
     _stop_at_the_parsers(monkeypatch)
     with_flags = set()
-    for command in SPAN.findall(texts.TEXT):
-        if not command.startswith("feedback "):
-            continue
-        tool, *arguments = _words(command.removeprefix("feedback "))
+    piped = []
+    for span in SPAN.findall(texts.TEXT):
+        if "|" in span and _calls(span):
+            piped.append([call.split()[1] for call in _calls(span)])
+    for command in (call for span in SPAN.findall(texts.TEXT) for call in _calls(span)):
+        entry, tool, *arguments = _words(command)
+        assert entry == "feedback", command
         assert tool in TOOLS, command
         if arguments:  # a name alone, such as `feedback write`, speaks of the tool and is no call
             _assert_taken([tool, *arguments], command, capsys)
             with_flags.add(tool)
     assert with_flags == {"counts", "gates", "tasks", "write", "check"}  # each tool but `text` is called
+    assert piped == [["counts", "write"], ["gates", "write"]]  # each output goes to its section by one run
 
 
 def test_every_flag_the_text_names_alone_is_one_a_tool_of_its_line_takes(
@@ -331,7 +342,7 @@ def test_every_flag_the_text_names_alone_is_one_a_tool_of_its_line_takes(
         for span in spans:
             if not span.startswith("--"):
                 continue
-            called = {s.split()[1] for s in spans if s.startswith("feedback ")}
+            called = {call.split()[1] for s in spans for call in _calls(s)}
             assert len(called) == 1, line
             words = _words(span)
             _assert_taken([*called, *words, *(["a-value"] if len(words) == 1 else [])], span, capsys)
@@ -351,6 +362,30 @@ def test_the_numbers_the_text_states_are_the_tools_own() -> None:
     assert limits == [(str(tasks.DEFAULT_LIMIT), str(tasks.MOST))]
     shown = re.findall(r"the first (\d+) characters of the task's commit id", texts.TEXT)
     assert shown == [str(tasks.ID_SHOWN)]
+
+
+def test_what_the_text_says_of_the_keys_and_of_the_reader_line_is_so() -> None:
+    """The ending it quotes is the shared line's own, and each file it sends the session to explains the
+    keys: one `effect_rules.py` in every module's plugin, and the shared package's `effect.py`."""
+    spans = SPAN.findall(texts.TEXT)
+    (ending,) = [span for span in spans if "--reader" in span]
+    assert messages.u2_not_judged("W7", 50).endswith(f" {ending}")
+    assert {"effect_rules.py", "effect.py", "B1", "B6"} <= set(spans)
+    plugins_here = sorted((SHARED.parent / "modules").glob("const-*/plugin"))
+    assert plugins_here
+    for plugin in plugins_here:
+        (rules,) = plugin.glob("scripts/*/effect_rules.py")
+        assert re.search(r"\bW1\b", rules.read_text(encoding="utf-8")), plugin
+    explained = (PACKAGE.parent / "effect.py").read_text(encoding="utf-8")
+    assert [way.value for way in effect.Way] == re.findall(
+        r'^    (B\d) = "B\d"  # \w', explained, re.MULTILINE
+    )
+    (command,) = [span for span in spans if span.startswith("python3 -c ")]
+    code = shlex.split(command)[2]
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, cwd=SHARED, check=True
+    )
+    assert (Path(done.stdout.strip()) / "effect.py").samefile(PACKAGE.parent / "effect.py")
 
 
 def test_every_text_is_written_and_names_no_home() -> None:
