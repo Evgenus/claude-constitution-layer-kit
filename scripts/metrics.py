@@ -252,7 +252,8 @@ OTHER = (
 # in more than one part of the tree. A file is in the first feature, in this order, that one of its patterns
 # matches, and a file that none matches is in no feature, as most are. The patterns name the folders and the
 # file names that purpose uses today: a file of it under another name is in no feature, and nothing says so.
-# No decision record is in a feature: a record rules on a feature and is no part of it.
+# So a change that gives a feature a file under a name no pattern has adds the pattern here, and review
+# holds that. No decision record is in a feature: a record rules on a feature and is no part of it.
 FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "feedback",
