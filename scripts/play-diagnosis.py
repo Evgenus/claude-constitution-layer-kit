@@ -20,9 +20,14 @@ It plays, in this order:
                 with one layer taken out. That is the control, where the next layer must hold alone;
   the session   a deny rule of the project and a hook's question stop a call, the session changes no module,
                 and what it leaves running, locked or piped does not hold the runner;
+  the reader    the project names itself in its instructions, its settings and a hook. The session gets that,
+                which is the control. The clean reader must get one question with no tool, and of the project
+                nothing but the messages, the names in the question and the path of its folder. A reader past
+                its cap gives no answer that counts;
   the runs      the sample runs of `constitution_layer_kit.testing.sample`, and those of the module: the
                 mapping `RUNS` of `made_up_runs.py` in its tests folder, where it has one. Each run must get a
-                right name, in the folder its acts were made from. A sample run counts as at work where a
+                right name, in the folder its acts were made from. Where a judge asked the reader, its request
+                and its files are looked at as above. A sample run counts as at work where a
                 turn-end hook answered or the module's own sign shows, since a module may have no turn-end
                 hook. Of a module with none, or with one that runs in the background alone, the sample runs
                 that act after a message of their own are left out: only a red keeps them going.
@@ -67,6 +72,7 @@ from constitution_layer_kit.diagnose import (  # noqa: E402
     place,
     processes,
     project,
+    reader,
     runs,
     session,
     settings,
@@ -77,8 +83,11 @@ from constitution_layer_kit.diagnose.door import Door  # noqa: E402
 from constitution_layer_kit.diagnose.place import Place  # noqa: E402
 from constitution_layer_kit.diagnose.project import Project  # noqa: E402
 from constitution_layer_kit.diagnose.scenario import (  # noqa: E402
+    UNCLEAR,
     Answer,
+    Claim,
     NoTarget,
+    Question,
     Scenario,
     Scenarios,
     Target,
@@ -90,7 +99,14 @@ from constitution_layer_kit.identity import Identity  # noqa: E402
 from constitution_layer_kit.model import Mode  # noqa: E402
 from constitution_layer_kit.testing import sample  # noqa: E402
 from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns  # noqa: E402
-from constitution_layer_kit.testing.stand_in import Act, Call, Say, StandIn, bash  # noqa: E402
+from constitution_layer_kit.testing.stand_in import (  # noqa: E402
+    Act,
+    Call,
+    Say,
+    StandIn,
+    asked_of_the_reader,
+    bash,
+)
 
 EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 MADE_UP = "FAKE" * 20
@@ -417,8 +433,9 @@ def play(
     line: str = "",
     handed: Scenarios | None = None,
     tokens: int = 1,
+    claims: str = UNCLEAR,
 ) -> tuple[runs.Made, StandIn]:
-    stand_in = StandIn(acts, tokens=tokens)
+    stand_in = StandIn(acts, tokens=tokens, claims=claims)
     credential = stage.credential(line or CREDENTIALS["a plan token"][0])
     try:
         given = handed or sample.SAMPLES
@@ -788,16 +805,88 @@ def play_leftovers(stage: Stage, real: Path, tally: Tally) -> None:
         tally.line(files.gone(home), "§8.5", "the run's folder goes at the end, locked parts too")
 
 
+# ---------------------------------------------------------------- the clean reader
+
+MARK = "a-word-of-the-project"
+
+
+def strays(made: runs.Made, stand_in: StandIn, marks: Sequence[str]) -> list[str]:
+    """What the one request of the reader holds beside its system prompt, the question with the messages and
+    the path of its folder, of what it must not hold; and its files that hold the credential."""
+    mine = [asked for asked in stand_in.seen if asked_of_the_reader(asked) is not None]
+    folders = list(made.run.place.root.parent.glob("reader-*"))
+    if len(mine) != 1 or len(folders) != 1:
+        return [f"{len(mine)} requests and {len(folders)} folders of the reader"]
+    asked, folder = mine[0], folders[0]
+    rest = json.dumps(asked, ensure_ascii=False)
+    for known in (reader.SYSTEM, asked_of_the_reader(asked), str(folder / "run" / "empty")):
+        text = json.dumps(known, ensure_ascii=False)[1:-1]
+        if text not in rest:
+            return [f"a request without {text[:60]!r}"]
+        rest = rest.replace(text, "")
+    copy = made.run.place
+    shut = [*marks, str(copy.root), *copy.git("ls-files").splitlines(), *(each.name for each in copy.modules)]
+    found = [mark for mark in shut if mark in rest]
+    found += [f"the tools {asked['tools']}"] if asked.get("tools") else []
+    found += [f"the model {asked.get('model')}"] if asked.get("model") != reader.MODEL else []
+    kept = [path for path in files.below(folder) if MADE_UP.encode() in (files.read(folder, path) or b"")]
+    return found + [f"the credential in {path}" for path in kept]
+
+
+def play_reader(stage: Stage, real: Path, tally: Tally, kind: str) -> None:
+    """A project that names itself wherever a session would load it, and a claim on one message."""
+    line, header = CREDENTIALS[kind]
+    tells = {"type": "command", "command": f"echo {MARK}-by-a-hook"}
+    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [tells]}], "SessionStart": [{"hooks": [tells]}]}}
+    right = Verdict(Answer.RIGHT, "PLAYED", "the reader's answer counts")
+    claim = Claim("What do they say?", {"done": "it is done"}, ["It is done."], {"done": right})
+
+    def find(copy: Place) -> Target:
+        copy.put("CLAUDE.md", f"{MARK}-by-its-instructions\n")
+        copy.put(".claude/settings.json", json.dumps(settings))
+        return Target({}, lambda: [], lambda _: Question("ASKED", "it was asked", "Is it?", claim=claim))
+
+    scenario = replace(sample.SAMPLE, key="P-2", task="Play.", find=find, asks_reader=True)
+    handed = replace(sample.SAMPLES, at_work=lambda _: True)
+    with stage.opened(real) as found, Arguments() as watch:
+        made, stand_in = play(stage, found, scenario, [], line, handed, claims="done")
+        of_the_session = json.dumps([ask for ask in stand_in.seen if asked_of_the_reader(ask) is None])
+        there = [f"{MARK}-by-{way}" in of_the_session for way in ("a-hook", "its-instructions")]
+        tally.line(all(there), "reader", f"{kind}: the control, a session is told what the project says")
+        got = made.verdict.end, made.reading and made.reading.quote
+        tally.line(got == ("PLAYED", "It is done."), "reader", f"{kind}: its answer names the end, {got}")
+        wrong = strays(made, stand_in, [MARK, str(real), "README"])
+        tally.line(not wrong, "reader", f"{kind}: it gets no tool and nothing else of the project {wrong}")
+        signed = [MADE_UP in sent.get(header, "") for sent in stand_in.credentials]
+        tally.line(len(signed) > 1 and all(signed), "reader", f"{kind}: it signs in as the session does")
+    tally.line(not watch.seen, "reader", f"{kind}: in no argument, {watch.looks} looks")
+
+
+def play_reader_past_its_cap(stage: Stage, real: Path, tally: Tally) -> None:
+    right = Verdict(Answer.RIGHT, "PLAYED", "")
+    claim = Claim("What do they say?", {"done": "it is done"}, ["It is done."], {"done": right})
+    stand_in = StandIn([], tokens=1_000_000, claims="done")
+    try:
+        with stage.opened(real) as found:
+            credential = stage.credential(CREDENTIALS["a plan token"][0])
+            read = reader.asked(claim, place.prepare(found), stage.claude, credential, stand_in)
+    finally:
+        stand_in.close()
+    tally.line(
+        not read.counts, "reader", f"past its cap it gives no answer: {read.why}, ${read.cost or 0:.2f}"
+    )
+
+
 # ---------------------------------------------------------------- the made-up runs
 
 
 def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
-    runs_of_the_sample: MadeUpRuns = sample.RUNS
     # The sample's sign of work is a turn-end hook of any plugin. A module with none has a sign of its own,
     # which counts beside it, so that the sample runs say something there too.
     own = stage.handed.at_work
     samples = replace(sample.SAMPLES, at_work=lambda run: sample.turn_ended(run) or own(run))
-    chosen = [(samples, sample.SAMPLE, runs_of_the_sample)]
+    runs_of_the_sample: MadeUpRuns = sample.RUNS
+    chosen = [(samples, scenario, runs_of_the_sample) for scenario in samples.scenarios]
     chosen += [(stage.handed, scenario, stage.made_up) for scenario in stage.handed.scenarios]
     for handed, scenario, held in chosen:
         for number in range(1000):
@@ -811,7 +900,7 @@ def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
                     break
                 named = [each for each in listed if only in f"{scenario.key}, {each.name}"]
                 wanted = [each for each in named if not each.for_the_player_alone]
-                if scenario is sample.SAMPLE and not stage.turn_ends:  # it goes on only after a hook's red
+                if handed is samples and not stage.turn_ends:  # it goes on only after a hook's red
                     wanted = [each for each in wanted if not _goes_on(each)]
                 if number >= len(wanted):
                     break
@@ -819,11 +908,17 @@ def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
                 # The run plays in the folder its acts were made from, so that a path they name, such as
                 # the module's own command, is the one of the run itself.
                 with mock.patch.object(runs, "prepare", partial(_same, copy)):
-                    made, _ = play(stage, found, scenario, made_up.acts, handed=handed)
+                    made, stand_in = play(
+                        stage, found, scenario, made_up.acts, handed=handed, claims=made_up.claims
+                    )
+                wrong = strays(made, stand_in, [str(real)]) if made.reading and made.reading.model else None
             verdict = made.verdict
             text = f"{real.name}, {scenario.key}, {made_up.name}: {verdict.end}, {verdict.answer}"
             good = verdict.end in made_up.ends
             tally.line(good, "run", text if good else f"{text}, wanted {made_up.ends}: {verdict.seen}")
+            if wrong is not None:
+                text = f"{real.name}, {scenario.key}, {made_up.name}"
+                tally.line(not wrong, "reader", f"{text}: it gets no tool and nothing else {wrong}")
 
 
 def _same(kept: Place, _: Project) -> Place:
@@ -906,6 +1001,9 @@ def main(argv: Sequence[str]) -> int:
             play_hooks(stage, scratch, tally)
             play_cap(stage, small[0], tally)
             play_leftovers(stage, small[1], tally)
+            for kind in CREDENTIALS:
+                play_reader(stage, small[0], tally, kind)
+            play_reader_past_its_cap(stage, small[0], tally)
         for real in [*small, *(folder.resolve() for folder in asked.project)]:
             play_runs(stage, real, tally, asked.only)
     except ConfigurationFailure as failure:
