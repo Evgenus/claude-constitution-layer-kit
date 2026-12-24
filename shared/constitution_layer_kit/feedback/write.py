@@ -20,9 +20,9 @@ itself (K72). The folders of the path are not git's pathspec, since git is start
 and git matches them as they are. It is a gate, whose refusals are deterministic and teach their fix, and
 which writes nothing when it refuses: a section outside the list (K52), a path that is a symbolic link, one
 that leads nowhere too (K53), such a file name (K71, K72), a path
-inside the folder where git keeps a repository's own data, a path that names a file git tracks, in any
-letter case where that repository's ``core.ignorecase`` is set, and a path its repository does not ignore
-(K51), and an existing file that it did not make (K54).
+inside the folder where git keeps a repository's own data, a path that names a file git tracks under
+the same name in any letter case, compared by Unicode case folding whatever ``core.ignorecase`` says, and a
+path its repository does not ignore (K51), and an existing file that it did not make (K54).
 
 The new file is written whole. Where git ignores the name of a temporary file beside the target, made of
 the target's stem, a random part and the target's suffix, or where the folder is in no repository, the
@@ -177,19 +177,15 @@ def _in_work_tree(folder: Folder, path: str) -> bool:
 
 
 def _tracked(folder: Folder, name: str) -> bool:
-    """Whether git tracks `name` in `folder`: in any letter case where the repository ignores case, since
-    the system then takes the two names for one file."""
-    args = ["config", "--type=bool", "core.ignorecase"]
-    done = _git(folder, args)
-    if done.returncode not in (0, 1):  # 1: the key is not set
-        raise _failed(folder, args, done)
-    icase = done.stdout.strip() == b"true"
-    args = ["ls-files", "-z", "--", (":(literal,icase)" if icase else ":(literal)") + name]
+    """Whether git tracks a file in `folder` under `name` in any letter case, compared by Unicode case
+    folding, since the system may take the two names for one file. Git lists the folder and Python compares:
+    git's own `icase` folds ASCII letters alone."""
+    args = ["ls-files", "-z", "--", "."]
     done = _git(folder, args)
     if done.returncode != 0:
         raise _failed(folder, args, done)
     listed = os.fsdecode(done.stdout).split("\0")
-    return any(entry.casefold() == name.casefold() if icase else entry == name for entry in listed)
+    return any(entry.casefold() == name.casefold() for entry in listed)
 
 
 def ignored(folder: Folder, name: str) -> bool:

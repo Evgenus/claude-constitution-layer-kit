@@ -78,7 +78,7 @@ Each call replaces the body of the one section it names with the text on standar
 1. <a id="w1"></a>**A section outside the list,** `K52`, since the file's readers must know where each thing stands.
 2. <a id="w2"></a>**A path that is a link,** `K53`, a link that leads nowhere included, since a link can lead the write to another file.
 3. <a id="w3"></a>**A path inside a git folder,** `K51.3`, since git reads that folder as the repository itself.
-4. <a id="w4"></a>**A file git tracks,** `K51.2`, in any letter case where the repository's `core.ignorecase` is set, since a tracked file is someone's work.
+4. <a id="w4"></a>**A file git tracks,** `K51.2`, since a tracked file is someone's work. The rule takes a file that git tracks under the same name in any letter case, compared by Unicode case folding. It does not read `core.ignorecase`.
 5. <a id="w5"></a>**A path its repository does not ignore,** `K51.1`, since git could commit it by accident with the project's words.
 6. <a id="w6"></a>**A file that write did not make,** `K54`, since write never overwrites someone's work.
 7. <a id="w7"></a>**A file name git would read as a pattern,** `K71`, since git's answer on it could be about another file. Such a name holds `*`, `?`, `[`, `]`, a backslash, `:` or a control character.
@@ -240,7 +240,7 @@ Two helpers shape a parameter, as [the page of the shared gate code](GATE.md#g1)
 |---|---|---|
 | K50 | `k50_written` | `done: the section {section} is written in {file}` — `{file}` escaped |
 | K51.1 | `k51_seen_by_git` | `RED: write: {path} is inside a repository that does not ignore it`, `  why: a file git can see can be committed by accident, and would carry the project's words into its history`, `  fix: name a file in a folder that git ignores, or outside the repository, and run write again with that --file` — `{path}` escaped |
-| K51.2 | `k51_seen_by_git` | `RED: write: {path} names a file that git tracks, in this letter case or in another that the repository takes for the same`, `  why: a file git tracks is someone's work, and a write over it would be committed with the project's words`, `  fix: name a file in a folder that git ignores, or outside the repository, and run write again with that --file` |
+| K51.2 | `k51_seen_by_git` | `RED: write: {path} names a file that git tracks, in this letter case or in another`, `  why: a file git tracks is someone's work, and a write over it would be committed with the project's words`, `  fix: name a file in a folder that git ignores, or outside the repository, and run write again with that --file` |
 | K51.3 | `k51_seen_by_git` | `RED: write: {path} is inside the folder where git keeps a repository's own data`, `  why: git reads that folder as the repository itself, and a file written there could change how it works`, `  fix: name a file in a folder that git ignores, or outside the repository, and run write again with that --file` |
 | K52 | `k52_unknown_section` | `RED: write: there is no section '{section}'`, `  why: the feedback file has a closed list of sections, so that its readers know where each thing stands`, `  fix: run write again with --section set to one of run, setup, counts, gates, tasks, friction, worked, answers, not-read` — `{section}` echoed |
 | K53 | `k53_link` | `RED: write: {path} is a link`, `  why: a link can lead the write to another file than the one named, a tracked one too`, `  fix: name the file itself with --file, never a link to it` |
@@ -284,7 +284,7 @@ The tools also print shared lines. `C3` names a missing git for `write` and `che
 9. <a id="x9"></a>**A write in place can leave the file cut short.** Where git does not ignore the temporary name, `write` writes the file in place. A run killed in the middle then leaves it cut short.
 10. <a id="x10"></a>**The path shape flags plain words too.** A slash between two words, such as `and/or`, is a path to `check`. The session then writes those words another way.
 11. <a id="x11"></a>**The escape covers one heading form.** A body line written as text with a line of `=` or `-` under it is kept as it is. So is a line after a lone carriage return. A Markdown reader can show such a line as a heading, though the tools' own reader is not misled.
-12. <a id="x12"></a>**The letter-case rule follows git's setting.** `write` reads `core.ignorecase` in the repository that holds the path, and never tests the volume itself. Where that setting is off or not set, a name that differs in letter case alone is another file to git. On a volume that takes both names for one file, `write` can then write over a tracked feedback file that it made before. That needs an ignore rule that covers the other letter case too, such as `*.md`; without one, `write` refuses with `K51.1`.
+12. <a id="x12"></a>**The letter-case rule compares names, not files.** `write` never tests the volume itself. On a volume that tells letter cases apart, it refuses `KEPT.md` where git tracks `kept.md`, though they are two files there. The developer then names another file. A volume may also take two names for one file in a way that Unicode case folding does not know. `write` does not see that.
 
 <a id="g18"></a>
 ## The fixtures

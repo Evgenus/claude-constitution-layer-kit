@@ -52,8 +52,7 @@ NOT_IGNORED = (
     f" history\n{FIX51}"
 )
 TRACKED = (
-    " names a file that git tracks, in this letter case or in another that the repository takes for the"
-    " same\n"
+    " names a file that git tracks, in this letter case or in another\n"
     "  why: a file git tracks is someone's work, and a write over it would be committed with the project's"
     f" words\n{FIX51}"
 )
@@ -384,11 +383,8 @@ def test_a_tracked_file_is_refused_though_an_ignore_line_covers_it(
 def test_a_tracked_file_named_in_another_letter_case_is_refused(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The rule reads the repository's own `core.ignorecase` and never probes the volume, so the setting
-    alone, written here, makes `KEPT.md` the tracked `kept.md`: this test runs on every volume, one that
-    tells letter case apart included. The ignore line covers both names, so without the rule the write
-    would be taken, over the tracked file or beside it."""
-    git(repo, "config", "core.ignorecase", "true")
+    """The rule compares the names and never probes the volume, so `KEPT.md` is the tracked `kept.md` on every
+    volume, one that tells letter case apart included. The setting is the one git gave the new repository."""
     with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
         handle.write("kept.md\n")
     assert written(monkeypatch, "kept.md", "run", "someone's work") == 0
@@ -398,6 +394,29 @@ def test_a_tracked_file_named_in_another_letter_case_is_refused(
     assert written(monkeypatch, "KEPT.md", "run", "x") == 2
     assert capsys.readouterr().err == f"RED: write: KEPT.md{TRACKED}"
     assert (repo / "kept.md").read_bytes() == before
+
+
+@pytest.mark.parametrize(("tracked", "given"), [("kept.md", "KEPT.md"), ("éa.md", "Éa.md")])
+def test_the_letter_case_rule_does_not_follow_core_ignorecase(
+    tracked: str,
+    given: str,
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """With `core.ignorecase` false and an ignore line that covers both names, only the rule stops the write,
+    which would else go over the tracked file or beside it, by the volume. Git's own `icase` would miss the
+    second pair: it folds ASCII letters alone."""
+    git(repo, "config", "core.ignorecase", "false")
+    with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
+        handle.write("*.md\n")
+    assert written(monkeypatch, tracked, "run", "someone's work") == 0
+    git(repo, "add", "-f", tracked)
+    before = (repo / tracked).read_bytes()
+    capsys.readouterr()
+    assert written(monkeypatch, given, "run", "x") == 2
+    assert capsys.readouterr().err == f"RED: write: {given}{TRACKED}"
+    assert (repo / tracked).read_bytes() == before
 
 
 # ---------------------------------------------------------------- the repository that holds the target
@@ -465,8 +484,7 @@ def test_git_that_answers_neither_yes_nor_no_is_no_refusal(
     target = str(Path("private", "feedback.md"))
     assert written(monkeypatch, target, "run", "x") == 1
     err = capsys.readouterr().err
-    assert err.startswith("BROKEN: write: git -C private ls-files -- ':(literal"), err
-    assert ")feedback.md' failed: exit 128: fatal:" in err, err  # `icase` too where the volume ignores case
+    assert err.startswith("BROKEN: write: git -C private ls-files -- . failed: exit 128: fatal:"), err
     assert err.endswith(
         " — fix: outside this session, a person runs that call in the current folder and repairs what its"
         " message names; then run write again\n" + K3
