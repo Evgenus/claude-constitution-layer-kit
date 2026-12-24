@@ -177,7 +177,10 @@ NAMED_LANGUAGE = {"justfile": "make"}
 GROUPS = (
     ("plugins", "Plugins: what a consumer installs"),
     ("module-dev", "Module dev content: tests, eval cases, MODULE.md and README.md, and the module template"),
-    ("shared", "Shared package: what the gates import, its test helpers, its pages and build file"),
+    (
+        "shared",
+        "Shared package: what the gates import, its test helpers, its own tests, its pages and build file",
+    ),
     (
         "tooling",
         "Kit tooling: tests, checks and CI, setup, runners and reports, and the kit's own agents, skills,"
@@ -196,6 +199,7 @@ PARTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("module-dev", "module-template", ("module-template/*",)),
     ("shared", "testing", ("shared/constitution_layer_kit/testing/*",)),
     ("shared", "runtime", ("shared/constitution_layer_kit/*",)),
+    ("shared", "tests", ("shared/tests/*",)),
     ("shared", "docs", ("shared/*",)),
     ("tooling", "tests", ("scripts/layered-fixture/*", "scripts/tests/*", "scripts/git-hooks/tests/*")),
     (
