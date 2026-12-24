@@ -22,7 +22,10 @@ It plays, in this order:
                 and what it leaves running, locked or piped does not hold the runner;
   the runs      the sample runs of `constitution_layer_kit.testing.sample`, and those of the module: the
                 mapping `RUNS` of `made_up_runs.py` in its tests folder, where it has one. Each run must get a
-                right name.
+                right name, in the folder its acts were made from. A sample run counts as at work where a
+                turn-end hook answered or the module's own sign shows, since a module may have no turn-end
+                hook. Of a module with none, or with one that runs in the background alone, the sample runs
+                that act after a message of their own are left out: only a red keeps them going.
 
 The projects are two small ones, made here: one with one commit and one with two. They hold the files of the
 mapping `PROJECT` of the module's `made_up_runs.py`, so that its scenarios can arise there. `--project` names
@@ -87,7 +90,7 @@ from constitution_layer_kit.identity import Identity  # noqa: E402
 from constitution_layer_kit.model import Mode  # noqa: E402
 from constitution_layer_kit.testing import sample  # noqa: E402
 from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns  # noqa: E402
-from constitution_layer_kit.testing.stand_in import Act, Call, StandIn, bash  # noqa: E402
+from constitution_layer_kit.testing.stand_in import Act, Call, Say, StandIn, bash  # noqa: E402
 
 EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 MADE_UP = "FAKE" * 20
@@ -119,6 +122,7 @@ class Stage:
     files: Mapping[str, str]  # what a small project holds, so that the scenarios can arise in it
     claude: tuple[Path, tuple[Path, ...]]
     scratch: Path
+    turn_ends: bool = True  # the module has a hook at the end of a turn that the session waits for
 
     @contextmanager
     def opened(self, folder: Path) -> Iterator[Project]:
@@ -789,7 +793,11 @@ def play_leftovers(stage: Stage, real: Path, tally: Tally) -> None:
 
 def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
     runs_of_the_sample: MadeUpRuns = sample.RUNS
-    chosen = [(sample.SAMPLES, sample.SAMPLE, runs_of_the_sample)]
+    # The sample's sign of work is a turn-end hook of any plugin. A module with none has a sign of its own,
+    # which counts beside it, so that the sample runs say something there too.
+    own = stage.handed.at_work
+    samples = replace(sample.SAMPLES, at_work=lambda run: sample.turn_ended(run) or own(run))
+    chosen = [(samples, sample.SAMPLE, runs_of_the_sample)]
     chosen += [(stage.handed, scenario, stage.made_up) for scenario in stage.handed.scenarios]
     for handed, scenario, held in chosen:
         for number in range(1000):
@@ -803,14 +811,30 @@ def play_runs(stage: Stage, real: Path, tally: Tally, only: str) -> None:
                     break
                 named = [each for each in listed if only in f"{scenario.key}, {each.name}"]
                 wanted = [each for each in named if not each.for_the_player_alone]
+                if scenario is sample.SAMPLE and not stage.turn_ends:  # it goes on only after a hook's red
+                    wanted = [each for each in wanted if not _goes_on(each)]
                 if number >= len(wanted):
                     break
                 made_up = wanted[number]
-                made, _ = play(stage, found, scenario, made_up.acts, handed=handed)
+                # The run plays in the folder its acts were made from, so that a path they name, such as
+                # the module's own command, is the one of the run itself.
+                with mock.patch.object(runs, "prepare", partial(_same, copy)):
+                    made, _ = play(stage, found, scenario, made_up.acts, handed=handed)
             verdict = made.verdict
             text = f"{real.name}, {scenario.key}, {made_up.name}: {verdict.end}, {verdict.answer}"
             good = verdict.end in made_up.ends
             tally.line(good, "run", text if good else f"{text}, wanted {made_up.ends}: {verdict.seen}")
+
+
+def _same(kept: Place, _: Project) -> Place:
+    return kept
+
+
+def _goes_on(made_up: MadeUp) -> bool:
+    """Whether a run acts after a message of its own, which ends the turn: only a turn-end hook that is red
+    keeps such a session going."""
+    said = [at for at, act in enumerate(made_up.acts) if isinstance(act, Say)]
+    return bool(said) and said[0] < len(made_up.acts) - 1
 
 
 # ---------------------------------------------------------------- the command line
@@ -839,7 +863,13 @@ def staged(module: str, scratch: Path) -> Stage:
     python.chmod(0o755)
     os.environ["PATH"] = os.pathsep.join([str(tools_folder), os.environ["PATH"]])
     given, files_held = getattr(made_up, "RUNS", {}), getattr(made_up, "PROJECT", {})
-    return Stage(gate, handed, given, files_held, tools.claude(os.environ, ()), scratch)
+    hooks = folder / "plugin/hooks/hooks.json"
+    wired = json.loads(hooks.read_text(encoding="utf-8")).get("hooks", {}) if hooks.is_file() else {}
+    # A turn-end hook that runs in the background can keep no session going, and gives no answer a run sees.
+    waiting = [
+        hook for group in wired.get("Stop", []) for hook in group.get("hooks", []) if not hook.get("async")
+    ]
+    return Stage(gate, handed, given, files_held, tools.claude(os.environ, ()), scratch, bool(waiting))
 
 
 def main(argv: Sequence[str]) -> int:
