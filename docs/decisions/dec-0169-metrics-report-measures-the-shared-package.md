@@ -57,6 +57,8 @@ The decider chose C in chat on 2026-12-25.
 
 The commit before the one that creates this record built the row and the wider list. The commit that creates this record states R1 and R5 on the page of the gate list and CI. It states them also in the comments of two recipes of the `justfile`. The record is born `inactive`.
 
+The decider asked in chat on 2026-12-25, before the yes, for the CI workflow to say the same. A later commit of the branch changes its two comments on the report and the name of the report's step. The steps themselves do not change.
+
 At the commit before this record the row reads 7,114 code lines and 8,374 test lines. It reads 751 functions, the largest complexity 22, and 19 functions above 10. Three of the 20 most complex functions are the package's, so three functions of the modules left that list. No module's number changed.
 
 The subpackage `testing`, which R2 counts as tests, holds 300 functions that day. Of them 17 are above 10, and the largest complexity is 31. The row leaves them out, as it leaves out the tests of a module.
@@ -65,6 +67,6 @@ The script has no self-test, as R3 of [dec-0087-module-metrics-report](dec-0087-
 
 ## Carry list
 
-1. R1, R5 — [`scripts/metrics.py`](../../scripts/metrics.py), its docstring; [kit-gate-list-and-ci](../guide/gate-list-and-ci.md), the paragraph on what CI runs; [the `justfile`](../../justfile), the comments of the recipes `metrics` and `complexity`.
+1. R1, R5 — [`scripts/metrics.py`](../../scripts/metrics.py), its docstring. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md), the paragraph on what CI runs. Also [the `justfile`](../../justfile), the comments of the recipes `metrics` and `complexity`. Also [the workflow](../../.github/workflows/gates.yml), its header and the comment over the report's steps.
 2. R2, R3, R4, R6 — [`scripts/metrics.py`](../../scripts/metrics.py), its docstring, the paragraph of the row `shared`.
 3. R7 — history only: the reversal of one clause of R1 of the record of the module metrics report. R5 states what holds now.
