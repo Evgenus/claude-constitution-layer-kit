@@ -4,7 +4,7 @@
 logs *args:
     lnav {{args}} local/gate-logs
 
-# Print the module metrics report, a report and never a check; extra arguments go to the script (--json <path>|-)
+# Print the metrics report of each module and, in the row shared of its code table, of the shared package's code, a report and never a check; extra arguments go to the script (--json <path>|-)
 metrics *args:
     python3 scripts/metrics.py {{args}}
 
@@ -12,7 +12,7 @@ metrics *args:
 loc *args:
     python3 scripts/metrics.py --loc {{args}}
 
-# List the most complex functions of the modules' own code, the script's default unless a limit is given; extra arguments go to the script (--json <path>|-)
+# List the most complex functions of the modules' own code and of the shared package's code, in one list, the script's default unless a limit is given; extra arguments go to the script (--json <path>|-)
 complexity limit="" *args:
     python3 scripts/metrics.py --complexity {{limit}} {{args}}
 
