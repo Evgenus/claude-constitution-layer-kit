@@ -107,7 +107,7 @@ A later commit of the same branch raised the versions, as R9 says. The shared pa
 
 A separate verifier then read the three commits and gave eleven findings. One more commit mended them, and with them this record, before its yes:
 
-- **One plugin, two installs.** A plugin installed in the main checkout and in a linked work tree passed twice. The last three sentences of R1 came from this finding, and `installed_here` with them.
+- **One plugin, two installs.** A plugin installed in the main checkout and in a linked work tree passed twice. The three sentences of R1 before its last came from this finding, and `installed_here` with them.
 - **The tests.** The test of `gates` ran one way only, and now runs both ways, plain and under `GIT_DIR`. New tests hold the plugin installed twice, a git that does not know the question, and an install that names no folder.
 - **The clock.** The question to git had a clock that no test reached. It has none now, as no git call of a scan has, since no hook asks it.
 - **The limits.** R5 gained the bare repository and the old git.
@@ -118,6 +118,8 @@ The carry audit then read the branch at its commit `6036f15d`. Ten readers read 
 - **The older ruling.** R6 now names the ruling of the earlier record that R3 narrows.
 - **The pick.** The shared entry now picks the folder that stands for a plugin before it looks at `enabled`. The switched-off rule already did. The last sentence of R1 says so.
 - **The wording.** R2 and R4 claimed more than this change does, since the diagnosis keeps a reader of its own. R3 gained the missing clock, and R5 the letter case.
+
+A confirming reader then read that fix commit. One more commit corrected a count of sentences in this section and four wordings in the pages.
 
 ## Carry list
 
