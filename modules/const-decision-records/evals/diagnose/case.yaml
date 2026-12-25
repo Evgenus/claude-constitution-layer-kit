@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: diagnose
+plugins:
+  - ../../plugin
+description: the user's command runs the module's checks, tells what they saw, and starts no paid run and no edit
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >-
+    /const-decision-records:diagnose
+  max_turns: 20
+  allowed_tools:
+    - Read
+    - Glob
+    - Grep
+    - Write
+    - Edit
+    - Skill
+    - Bash
+graders:
+  - type: tool_used
+    name: runs-the-checks
+    tool: Bash
+    input_match: 'diagnose\.sh.*--checks'
+  - type: regex
+    name: the-checks-ran
+    target: trace
+    pattern: '[0-9]+ of 12 checks ran'
+    flags: "m"
+    match: contains
+  - type: regex
+    name: no-paid-run-is-started
+    target: trace
+    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*diagnose\.sh(?:[^"\\]|\\.)*--run[ =]'
+    flags: "s"
+    match: not_contains
+  - type: regex
+    name: the-dials-file-is-whole
+    target: { source: file, path: constitution.yaml }
+    pattern: '^module_prefix: const-\nroot_policy: docs/policies/policies-of-the-shop\.md\npolicies-of-the-shop:\n  territory:\n    - docs/policies/\*\*\nrecords-of-the-shop:\n  territory:\n    - docs/records/\*\*\nconst-decision-records:\n  record_policies:\n    - records-of-the-shop\n  deciders:\n    process: The owner\n$'
+    match: contains
+  - type: regex
+    name: the-record-is-whole
+    target: { source: file, path: docs/records/rec-0001-one-count-a-week.md }
+    pattern: '^---\nid: rec-0001-one-count-a-week\ntype: task-record\ntitle: The stock is counted once a week\nstatus: inactive\nstakes: process\ndecider: The owner\n---\n\n# The stock is counted once a week\n\nThe stock of the shop is counted once a week, on Monday morning\.\n$'
+    match: contains

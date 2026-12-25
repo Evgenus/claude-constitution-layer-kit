@@ -480,15 +480,20 @@ def test_scan_territory_reaches_no_file() -> None:
 
 @item(36, "C5: a key of the namespace that is no dial is refused, never ignored")
 def test_a_misspelt_dial() -> None:
-    """A key of the namespace that is none of the six is refused, never a setting ignored in
-    silence — `record_policy:` for `record_policies:` would otherwise read as the dial unset."""
+    """A key of the namespace that is none of the seven is refused, never a setting ignored in
+    silence — `record_policy:` for `record_policies:` would otherwise read as the dial unset. The
+    gate takes any value of `accepted`, which the diagnosis alone judges."""
     result, _ = gate_on(VALID, dials_patch={NAMESPACE: {"record_policy": [RECORDS_POLICY]}})
     broken_first_line(
         result,
         "BROKEN: constitution.yaml: const-decision-records.record_policy is no dial of this module — fix: a"
         " misspelt dial would be ignored in silence, so none is: write one of severity, log_dir,"
-        " record_policies, boundary_examples, deciders, note_trailer",
+        " record_policies, boundary_examples, deciders, note_trailer, accepted",
     )
+    green = "GREEN: const-decision-records: 1 document examined, governed by records-policy"  # by hand
+    for value in ("DR-2", [{"scenario": "DR-2", "seen": "NONE", "reason": "meant"}], [3], {"a": 1}, None):
+        taken, _ = gate_on(VALID, dials_patch=own(accepted=value))
+        expect(taken, 0, green, "stdout", label=f"accepted: {value!r}")
 
 
 @item(17, "the rest of the envelope is not judged here: a bad id and status pass")
@@ -1444,6 +1449,7 @@ def test_effect_reader_rule() -> None:
 # the shared items about the interpreter's floor and the shared package run each.
 ENTRY_FILES = (
     EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
     EntryFile(
         "session-start.py",
         "until then the gate's state is not said at session start",
