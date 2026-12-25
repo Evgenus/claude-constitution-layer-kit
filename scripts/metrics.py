@@ -77,8 +77,22 @@ Modes:  no arguments    the three tables on stdout: the documents, the proof kin
         --loc           the lines of the files the kit maintains, counted by cloc, as one tree on
                         stdout: a group of `GROUPS`, then its part, then the language, each line with
                         its files, blank, comment and code lines; a totals line ends the tree, and the
-                        groups' titles follow it. With --json <path> the tree too and the same numbers
-                        as JSON in <path>; with --json -, the JSON on stdout and no tree (decision
+                        groups' titles follow it. After them comes the features' table: each feature of
+                        `FEATURES` with the same four counts, and under it the same per group. A
+                        feature is the content of one purpose that stands in more than one part of the
+                        tree. `FEATURES` names every feature and its patterns: today the feedback tools
+                        and the diagnosis, and no other. A file is in the first feature that one of its
+                        patterns matches, and a file that none matches is in no feature, as most are. A
+                        feature's files are found by their paths alone, so a file of that purpose under
+                        a name no pattern has is in no feature, and nothing says so. So a change that
+                        gives a feature such a file adds the pattern to `FEATURES`; review holds that,
+                        and no check does. No decision record is in a feature. The table is a second cut
+                        of the files the tree counts, and adds nothing to its totals. A feature with no
+                        counted file is left out, and so is a group of a feature with none; the whole
+                        table is left out when no feature holds a file, and the JSON key `features` is
+                        then an empty object (decision dec-0166-feature-table-in-the-line-counts). With
+                        --json <path> the tree and the table too, and the same numbers as JSON in
+                        <path>; with --json -, the JSON alone on stdout, no tree and no table (decision
                         dec-0134-line-counts-in-the-metrics-report). The files are those git tracks; a
                         symbolic link is left out, since each is a test folder's link to code counted
                         where it stands, and so are the files of `GENERATED`. Each file falls in the
@@ -101,6 +115,8 @@ Modes:  no arguments    the three tables on stdout: the documents, the proof kin
                                             (the same four per language), and `parts` (the same
                                             keys per part, `parts` aside);
                           totals            the same keys over every file, `parts` aside;
+                          features          per feature: files, blank, comment and code, `languages`,
+                                            and `groups` (the same keys per group, `groups` aside);
                           uncounted         the paths cloc counted no line of.
 Notes on stderr: a SessionStart command that exits other than 0 or times out (its stdout still counted,
 none when it timed out), and a shallow clone, whose churn is short.
@@ -177,7 +193,11 @@ NAMED_LANGUAGE = {"justfile": "make"}
 GROUPS = (
     ("plugins", "Plugins: what a consumer installs"),
     ("module-dev", "Module dev content: tests, eval cases, MODULE.md and README.md, and the module template"),
-    ("shared", "Shared package: what the gates import, its test helpers, its pages and build file"),
+    (
+        "shared",
+        "Shared package: what the gates import, the feedback tools, the diagnosis runner, its test helpers,"
+        " its own tests, its pages and build file",
+    ),
     (
         "tooling",
         "Kit tooling: tests, checks and CI, setup, runners and reports, and the kit's own agents, skills,"
@@ -195,7 +215,10 @@ PARTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("module-dev", MODULE, ("modules/*",)),
     ("module-dev", "module-template", ("module-template/*",)),
     ("shared", "testing", ("shared/constitution_layer_kit/testing/*",)),
-    ("shared", "runtime", ("shared/constitution_layer_kit/*",)),
+    ("shared", "feedback", ("shared/constitution_layer_kit/feedback/*",)),
+    ("shared", "diagnose", ("shared/constitution_layer_kit/diagnose/*",)),
+    ("shared", "gates", ("shared/constitution_layer_kit/*",)),
+    ("shared", "tests", ("shared/tests/*",)),
     ("shared", "docs", ("shared/*",)),
     ("tooling", "tests", ("scripts/layered-fixture/*", "scripts/tests/*", "scripts/git-hooks/tests/*")),
     (
@@ -228,6 +251,51 @@ OTHER = (
     "Matched by no part: add a pattern to PARTS in a group that GROUPS names, or, if no one maintains"
     " the file by hand, add it to GENERATED",
 )
+# --loc: each feature the table after the tree sums, in the order it shows them, and its fnmatch patterns
+# over the path from the kit root (`*` crosses a slash). A feature is the content of one purpose that stands
+# in more than one part of the tree. A file is in the first feature, in this order, that one of its patterns
+# matches, and a file that none matches is in no feature, as most are. The patterns name the folders and the
+# file names that purpose uses today: a file of it under another name is in no feature, and nothing says so.
+# So a change that gives a feature a file under a name no pattern has adds the pattern here; review holds
+# that, and no check does. No decision record is in a feature: a record rules on a feature and is no part of
+# it.
+FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "feedback",
+        ("shared/constitution_layer_kit/feedback/*", "shared/tests/test_feedback_*", "shared/FEEDBACK.md"),
+    ),
+    (
+        "diagnosis",
+        (
+            "shared/constitution_layer_kit/diagnose/*",
+            "shared/constitution_layer_kit/testing/accepting.py",
+            "shared/constitution_layer_kit/testing/own_check_runs.py",
+            "shared/constitution_layer_kit/testing/player.py",
+            "shared/constitution_layer_kit/testing/playing.py",
+            "shared/constitution_layer_kit/testing/sample.py",
+            "shared/constitution_layer_kit/testing/small_project.py",
+            "shared/constitution_layer_kit/testing/stand_in.py",
+            "shared/tests/probe.py",
+            "shared/tests/reader_cases.yaml",
+            "shared/tests/test_diagnose*",
+            "shared/DIAGNOSE.md",
+            "modules/*/plugin/scripts/diagnose.*",
+            "modules/*/plugin/scripts/*/diagnose_*",
+            "modules/*/plugin/skills/diagnose/*",
+            "modules/*/tests/test_diagnose*",
+            "modules/*/tests/made_up_*",
+            "modules/*/tests/ends_in_words.py",
+            "modules/*/tests/reader_cases.yaml",
+            "modules/*/evals/diagnose/*",
+            "module-template/diagnosis.md",
+            "scripts/check-reader-receipts.py",
+            "scripts/kit_reader_cases.py",
+            "scripts/play-diagnosis.py",
+            "scripts/run-reader-cases.py",
+        ),
+    ),
+)
+FEATURES_TITLE = "Features: the files of one purpose, over the groups; each is also in the tree above"
 COUNTS = ("files", "blank", "comment", "code")
 
 
@@ -756,7 +824,8 @@ class Lines:
 
 @dataclass
 class Branch:
-    """A group, a part or the totals: its lines, per language, and, for a group, per part."""
+    """A group, a part, a feature or the totals: its lines, per language, and, for a group, per part; for
+    a feature, per group, held in `parts` too."""
 
     lines: Lines = field(default_factory=Lines)
     languages: dict[str, Lines] = field(default_factory=dict)
@@ -766,13 +835,15 @@ class Branch:
         self.lines.add(row)
         self.languages.setdefault(language, Lines()).add(row)
 
-    def as_json(self) -> dict[str, object]:
+    def as_json(self, within: str = "parts") -> dict[str, object]:
+        """The JSON of the branch, its `parts` under the key `within`: `parts` for a group, `groups` for a
+        feature."""
         out: dict[str, object] = {
             **asdict(self.lines),
             "languages": {name: asdict(lines) for name, lines in by_code(self.languages)},
         }
         if self.parts:
-            out["parts"] = {name: part.as_json() for name, part in self.parts.items()}
+            out[within] = {name: part.as_json() for name, part in self.parts.items()}
         return out
 
 
@@ -785,6 +856,15 @@ def place_of(path: str) -> tuple[str, str] | None:
         if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns):
             return group, path.split("/")[1] if part == MODULE else part
     return OTHER[0], "unsorted"
+
+
+def feature_of(path: str) -> str | None:
+    """The feature of a path from the kit root, the first of FEATURES that one of its patterns matches:
+    None for a file of no feature."""
+    for name, patterns in FEATURES:
+        if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns):
+            return name
+    return None
 
 
 def maintained() -> list[str]:
@@ -885,6 +965,25 @@ def count_lines(
     return {name: found[name] for name in order if name in found}, total, uncounted
 
 
+def count_features(paths: list[str], counted: dict[str, dict[str, object]]) -> dict[str, Branch]:
+    """The features in the order of FEATURES, each with its groups in the order of GROUPS, `other` last; a
+    feature or a group with no counted file left out. A second cut of the files count_lines counts: a file
+    cloc counted no line of is in no feature either."""
+    found: dict[str, Branch] = {}
+    for path in paths:
+        row, place, name = counted.get(path), place_of(path), feature_of(path)
+        if row is None or place is None or name is None:
+            continue
+        language, numbers = numbers_of(path, row)
+        feature = found.setdefault(name, Branch())
+        feature.add(language, numbers)
+        feature.parts.setdefault(place[0], Branch()).add(language, numbers)
+    order = [name for name, _ in GROUPS] + [OTHER[0]]
+    for feature in found.values():
+        feature.parts = {name: feature.parts[name] for name in order if name in feature.parts}
+    return {name: found[name] for name, _ in FEATURES if name in found}
+
+
 def part_order(parts: dict[str, Branch]) -> list[str]:
     """The names of a group's parts: those PARTS names in its order, then the module folders, sorted."""
     named = list(dict.fromkeys(part for _, part, _ in PARTS if part in parts))
@@ -896,8 +995,9 @@ def by_code(languages: dict[str, Lines]) -> list[tuple[str, Lines]]:
     return sorted(languages.items(), key=lambda item: (-item[1].code, item[0]))
 
 
-def line_tree(found: dict[str, Branch], total: Branch, version: str) -> str:
-    """The line counts as one plain-text tree: group, part, language."""
+def line_tree(found: dict[str, Branch], total: Branch, features: dict[str, Branch], version: str) -> str:
+    """The line counts as plain text: one tree of group, part and language, its totals line, the groups'
+    titles, and then the features' table, feature and group, left out when no feature holds a file."""
     blocks: list[list[tuple[str, Lines]]] = []
     for name, group in found.items():
         rows = [(name, group.lines)]
@@ -905,22 +1005,34 @@ def line_tree(found: dict[str, Branch], total: Branch, version: str) -> str:
             rows.append((f"  {part_name}", part.lines))
             rows.extend((f"    {language}", lines) for language, lines in by_code(part.languages))
         blocks.append(rows)
-    label = "group / part / language"
-    width = max(len(label), *(len(text) for rows in blocks for text, _ in rows))
+    cut = [
+        [(name, feature.lines), *((f"  {group}", within.lines) for group, within in feature.parts.items())]
+        for name, feature in features.items()
+    ]
+    label, cut_label = "group / part / language", "feature / group"
+    width = max(len(label), *(len(text) for rows in blocks + cut for text, _ in rows))
 
     def line(text: str, lines: Lines) -> str:
         return text.ljust(width) + "".join(f"  {getattr(lines, key):>8}" for key in COUNTS)
 
-    head = label.ljust(width) + "".join(f"  {key:>8}" for key in COUNTS)
+    def block(rows: list[list[tuple[str, Lines]]]) -> str:
+        return "\n\n".join("\n".join(line(text, lines) for text, lines in one) for one in rows)
+
+    columns = "".join(f"  {key:>8}" for key in COUNTS)
+    head = label.ljust(width) + columns
     rule = "-" * len(head)
-    body = "\n\n".join("\n".join(line(text, lines) for text, lines in rows) for rows in blocks)
     titles = dict(GROUPS) | {OTHER[0]: OTHER[1]}
     legend = "\n".join(f"  {name.ljust(width)}{titles[name]}" for name in found)
     title = f"Lines of the files the kit maintains, counted by cloc {version}, advisory: a report, no verdict"
-    return "\n".join([title, head, rule, body, rule, line("totals", total.lines), "", "Groups:", legend])
+    out = [title, head, rule, block(blocks), rule, line("totals", total.lines), "", "Groups:", legend]
+    if cut:
+        out += ["", FEATURES_TITLE, cut_label.ljust(width) + columns, rule, block(cut)]
+    return "\n".join(out)
 
 
-def line_report(found: dict[str, Branch], total: Branch, version: str, uncounted: list[str]) -> str:
+def line_report(
+    found: dict[str, Branch], total: Branch, features: dict[str, Branch], version: str, uncounted: list[str]
+) -> str:
     return json.dumps(
         {
             "advisory": "a report of law 5 of CLAUDE.md: it judges nothing",
@@ -928,6 +1040,7 @@ def line_report(found: dict[str, Branch], total: Branch, version: str, uncounted
             "cloc": version,
             "groups": {name: group.as_json() for name, group in found.items()},
             "totals": total.as_json(),
+            "features": {name: feature.as_json("groups") for name, feature in features.items()},
             "uncounted": uncounted,
         },
         indent=2,
@@ -936,16 +1049,18 @@ def line_report(found: dict[str, Branch], total: Branch, version: str, uncounted
 
 
 def lines_mode(json_path: str | None) -> None:
-    """The --loc mode: the cloc runs, the tree on stdout or the JSON, a note for the uncounted files."""
+    """The --loc mode: the cloc runs, the tree and the features' table on stdout or the JSON, a note for
+    the uncounted files."""
     paths = maintained()
     version, counted = counted_files(paths)
     found, total, uncounted = count_lines(paths, counted)
-    written = line_report(found, total, version, uncounted)
+    features = count_features(paths, counted)
+    written = line_report(found, total, features, version, uncounted)
     if json_path == "-":
         print(written)
     else:
         write(json_path, written)
-        print(line_tree(found, total, version), flush=True)
+        print(line_tree(found, total, features, version), flush=True)
     if uncounted:
         print(
             f"note: {len(uncounted)} maintained files of no language cloc knows, in no count:"
