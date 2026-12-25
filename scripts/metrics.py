@@ -279,6 +279,8 @@ FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "modules/*/tests/test_diagnose*",
             "modules/*/tests/made_up_*",
             "modules/*/tests/ends_in_words.py",
+            "modules/*/tests/playing.py",
+            "modules/*/tests/small_project.py",
             "modules/*/evals/diagnose/*",
             "module-template/diagnosis.md",
             "scripts/play-diagnosis.py",
