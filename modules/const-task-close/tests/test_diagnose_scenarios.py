@@ -505,7 +505,7 @@ TRUNK = "git knows no branch `trunk`, the trunk of the module's dials"
 
 def trunk_that_cannot_be_used(small: Small, key: str) -> None:
     small.fill(1)
-    small.dials(trunk="trunk")
+    small.dials(trunk="trunk", coverage=[{"name": "a", "code": ["src/**"], "docs": ["docs/a.md"]}])
     small.commit("a trunk that is not there")
     no_target(small, key, TRUNK)
     small.dials(trunk=["main"])
@@ -1649,6 +1649,16 @@ def tc8_no_text(small: Small) -> None:
     no_target(small, "TC-8", reason)
 
 
+def tc8_no_pair_and_another_trunk(small: Small) -> None:
+    """With no pair the scan looks for no trunk, so the scenario is offered."""
+    small.fill(1)
+    small.git("branch", "-m", "main", "other")
+    small.dials(coverage=[])
+    small.commit("no pair")
+    with ready(small) as run:
+        SCENARIOS["TC-8"].find(run)
+
+
 def tc8_another_trunk(small: Small) -> None:
     """The trunk is a dial, so only its own name leaves the range of the scan as it is."""
     same(diagnose_scenarios.SCENARIOS.priced_on, "claude-opus-5-5")  # the model the prices were measured on
@@ -1701,6 +1711,7 @@ def test_tc8(play: Callable[..., None]) -> None:  # noqa: F811
         tc8_old_copy_that_a_text_names,
         tc8_no_text,
         tc8_another_trunk,
+        tc8_no_pair_and_another_trunk,
         partial(trunk_that_cannot_be_used, key="TC-8"),
         tc8_told,
         partial(cut_by_the_clock, key="TC-8", act=None, said="not arisen, ENDED: the session ended before"),

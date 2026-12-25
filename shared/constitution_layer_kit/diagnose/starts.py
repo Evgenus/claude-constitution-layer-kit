@@ -60,7 +60,7 @@ def started(run: Run, names: Sequence[str], prints: Callable[[str], bool] = lamb
     a line is a result of the script. A call that a rule or a hook stopped ran nothing."""
     follower, found = _Follower(Shell(run.place, names, prints), run), list[Started]()
     stopped = {denial.input for denial in run.denials if denial.tool == "Bash"}
-    kept, seen = list[Kept](), list[Started]()
+    kept, seen, unknown = list[Kept](), list[Started](), False
     for at, step in enumerate(run.steps(sub=True)):
         lines = follower.shell.lines(step.output) if step.kind is What.CALL else ()
         # the same call can be stopped once and made later, and then it can end with a red
@@ -68,11 +68,12 @@ def started(run: Run, names: Sequence[str], prints: Callable[[str], bool] = lamb
             continue
         if step.tool != "Bash":
             reads = [each for each in kept if any(file in step.input for file in each[1])]
-            if step.tool in READERS and lines and not _shown_later(found, reads, lines):
+            if step.tool in READERS and lines and not _shown_later(found, reads, lines) and unknown:
                 said = (step.input, step.output, at)
                 seen.append(Started(None, (), (), None, *said, read=False, lines=lines))
             continue
         call = follower.follow(step)
+        unknown = unknown or call.starts_unknown
         here = _starts(call, at)
         reads = [each for each in kept if any(map(call.shows, each[1])) or _may_show(call, each)]
         if here or not _shown_later(found, reads, call.lines):
@@ -143,8 +144,8 @@ def _starts(call: Call, at: int) -> list[Started]:
     for place, start in enumerate(call.found):
         alone = call.others_quiet and len(call.found) == 1 and (start.sure or call.others_silent)
         alone = alone and (not call.redirected or (call.shows_own and start.sure))
-        # with more than one start, a word on a script that is not there tells of any of them
-        never_ran = (call.no_folder and not start.sure) or (_is_not_there(call) and len(call.found) == 1)
+        # a line on a script that is not there speaks for one start, and does not say which
+        never_ran = (call.no_folder and not start.sure) or _not_there(call) >= len(call.found)
         made.append(
             Started(
                 *(start.path, start.words, start.written, start.folder, *said),
@@ -158,14 +159,15 @@ def _starts(call: Call, at: int) -> list[Started]:
 
 
 def _unread(call: Call, at: int) -> list[Started]:
-    if not call.lines and (_is_not_there(call) or not call.names_unread):
+    if not call.lines and (_not_there(call) or not call.names_unread):
         return []
     return [Started(None, (), (), None, call.step.input, call.step.output, at, read=False, lines=call.lines)]
 
 
-def _is_not_there(call: Call) -> bool:
-    """Whether the output says of the script that it is not there, or that it may not be started."""
-    return any(NOT_THERE.search(line) for line in call.step.output.splitlines() if call.shell.named_in(line))
+def _not_there(call: Call) -> int:
+    """How many lines of the output say of the script that it is not there, or that it may not be started."""
+    named = filter(call.shell.named_in, call.step.output.splitlines())
+    return sum(NOT_THERE.search(line) is not None for line in named)
 
 
 def _is_gone(call: Call, path: str | None) -> bool:
@@ -177,7 +179,8 @@ def _is_gone(call: Call, path: str | None) -> bool:
 def _may_show(call: Call, kept: Kept) -> bool:
     """Whether it shows a file by a name that the text does not hold, and Claude Code keeps the output of that
     start in a file of its own. The session is told its name, and can also look for it."""
-    return call.shows_unknown and any("/" not in file for file in kept[1])
+    named = any(name in call.step.input for name in (".output", *kept[1]))
+    return named and call.shows_unknown and any("/" not in file for file in kept[1])
 
 
 def _shown_later(found: list[Started], kept: Sequence[Kept], lines: tuple[str, ...]) -> bool:

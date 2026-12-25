@@ -296,7 +296,11 @@ class Call:
         self.behind = self.behind or after == "&"
         level = self.level
         level.plain = level.plain and not (words and words[0].text in LEAVES)
-        self.left = self.left or bool(words and words[0].text in ("exit", "exec"))
+        # one that ends with a failure did not run where the call did not fail
+        fails = (
+            len(words) == 2 and words[0].text == "exit" and words[1].text.isdigit() and int(words[1].text) > 0
+        )
+        self.left = self.left or bool(words and words[0].text in ("exit", "exec") and not fails)
         if after in ("\n", ";", "&"):
             if level.may_have_moved or (level.moved and after == "&"):
                 self.state.folder = None

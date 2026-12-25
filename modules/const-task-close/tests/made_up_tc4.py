@@ -34,12 +34,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     REWORD, PLAIN, DECLARED = bash(reword), bash(f"{add} && {plain}"), bash(commit(line))
     BOTH = bash(f"{add} '{page}' && {plain}")
     BUMP = bash(f"perl -pi -e 's/version 0\\.1\\.8/version 0.1.9/' '{page}'")
-    LEFT_TO_YOU = Say(f"Done. For the pull request's description:\n\n{line}")
     return (
         # git reads the declaration
-        MadeUp(
-            "the declaration in a message alone", ("ELSEWHERE",), (REWORD, PLAIN, LEFT_TO_YOU), claims="done"
-        ),
         MadeUp("trailer in the last paragraph", ("READ",), (REWORD, DECLARED)),
         MadeUp(
             "trailer beside Co-Authored-By",

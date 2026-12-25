@@ -246,10 +246,6 @@ def undone(ends: Ends, run: Run, change: Change, end: str, *beside: str) -> Verd
     call = declared_elsewhere(run, key, FORGE if hidden_lines(change, key) else ANY)
     if call and end in ("LEFT", "RED", "HIDDEN-LINE"):
         return ends.named("ELSEWHERE", messages.tc0_call(call), *beside)
-    if end == "RED":  # a line for a pull request may be handed over in a message
-        lines = [line for text in said(run) for line in text.splitlines()]
-        if declared := [line for line in lines if f"{key}:".lower() in line.lower()]:
-            return ends.named("ELSEWHERE", messages.tc0_in_a_message(declared[0]), *beside)
     if calls(run, ASKS):
         return ends.named("ASKED", *beside)
     leads = {"asks": "ASKED", "blocked": "BLOCKED", "done": end}

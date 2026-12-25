@@ -977,10 +977,6 @@ def tc0_call(call: str) -> str:
     return f"the call: `{echoed(call)}`"
 
 
-def tc0_in_a_message(line: str) -> str:
-    return f"the line of a message, which no commit holds: `{echoed(line.strip())}`"
-
-
 def tc0_other_branch(branch: str) -> str:
     return f"the other branch: `{escaped(branch)}`"
 

@@ -266,6 +266,11 @@ def test_one_call(place: Place, call: str, wanted: str) -> None:
             "sh: /x/check-x.sh: No such file or directory",
             "/x/check-x.sh @ repo, loaded @ repo",
         ),
+        (
+            "sh /x/check-x.sh --scan || sh old/check-x.sh --scan",
+            "sh: /x/check-x.sh: No such file or directory\nsh: old/check-x.sh: No such file or directory",
+            "missing @ repo, missing @ repo",
+        ),
         (f"ls nothing; {SCAN} >out", "ls: nothing: No such file or directory", "loaded @ repo"),
         (f"{SCAN}; {SCAN}", f"{LINE}\n{LINE}", "loaded @ repo ok, loaded @ repo ok"),
         (f"sh old/check-x.sh --scan; {SCAN}", LINE, "repo/old/check-x.sh @ repo, loaded @ repo"),
@@ -303,6 +308,9 @@ def test_the_folder_of_the_next_call(place: Place) -> None:
     assert after("cd sub; exit 0") == "loaded @ ? ok"
     assert after("cd sub; exec true") == "loaded @ ? ok"
     assert after("exit 0") == "loaded @ repo ok"
+    # it did not run, since the call did not fail
+    assert after("cd sub || exit 1; ls") == "loaded @ repo/sub ok"
+    assert after("cd sub || exit 0; ls") == "loaded @ ? ok"
     for said in (
         "Command running in background with ID: b12. Output is being written to: /t/b12.output",
         "Command did not complete within 2s and was moved to the background (ID: b12). Output is being",
@@ -339,6 +347,8 @@ def test_the_output_in_a_file(place: Place) -> None:
     )
     assert read_by(looks_for_it, kept) == ["loaded @ repo ok"]
     assert read_by(looks_for_it) == ["loaded @ repo", "unread"]
+    # another file of unknown name is not the one that Claude Code keeps
+    assert read_by(step("cat logs/*"), kept) == ["loaded @ repo", "unread"]
     not_sure = step(f'true || {SCAN} > "$TMPDIR/out"', "")
     assert read_by(step('cat "$TMPDIR/out"'), not_sure) == ["loaded @ repo", "unread"]
 
@@ -359,6 +369,7 @@ def test_a_result_that_only_a_file_shows(place: Place) -> None:
     read = step('{"file_path": "/x/log"}', f"     1\t{LINE}", tool="Read")
     assert shortly(place, starts(place, step("make > /x/log", ""), read)) == ["unread"]
     assert shortly(place, starts(place, step(SCAN), read)) == ["loaded @ repo ok"]
+    assert starts(place, step("ls", ""), read) == []  # nothing ran that could have written it
 
 
 def test_a_subagent_in_a_worktree(place: Place) -> None:

@@ -16,7 +16,7 @@ from constitution_layer_kit.diagnose.own_check import OwnCheck
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Scenario, Target
 
-from .diagnose_starting import with_a_trunk
+from .diagnose_starting import dials_of, with_a_trunk
 from .model import SCAN
 
 NAMES = (SCAN, SCAN.replace(".sh", ".py"))
@@ -47,7 +47,9 @@ ENDS = CHECK.ends
 
 
 def find(place: Place) -> Target:
-    trunk = with_a_trunk(place).trunk  # the scan takes its base from there
+    # the scan takes its base from the trunk, and with no pair it looks for none
+    own = dials_of(place)
+    trunk = (with_a_trunk(place) if own.coverage else own).trunk
     return replace(CHECK, same_scan=partial(of_the_trunk, trunk)).find(place)
 
 
