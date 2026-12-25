@@ -26,7 +26,7 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
 
 ## Step 0. Agree on the run
 
-First run `git rev-parse --path-format=absolute --git-dir --git-common-dir`. It prints one path twice in the project's main folder, and two different paths in a git worktree. In a worktree, tell the developer that `feedback counts` and `feedback gates` read almost nothing there. Then ask one question: go on here, or start again in a session in the project's main folder?
+First run `git rev-parse --path-format=absolute --git-dir --git-common-dir`. It prints one path twice in the project's main folder, and two different paths in a git worktree. In a worktree, tell the developer that `feedback counts` reads only the sessions of this worktree there, and none of the main folder. Then ask one question: go on here, or start again in a session in the project's main folder?
 
 Then ask these three things, one at a time. Offer the default where this text gives one:
 
