@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kit report, never a gate: measure each module, or with --loc the files the kit maintains, and print it.
+"""Kit report, never a gate: measure each module and the shared package, or with --loc the kit's own files.
 
 Kit tooling, never shipped in a module.
 
@@ -53,16 +53,37 @@ these keys, the JSON keys as written:
   churn_90d         the commits, merges left out, of the last 90 days that touch modules/<module>.
 A totals row sums every key, save cc_max, which is the largest.
 
+One more row, `shared`, stands in the code table alone, after the modules: the kit's shared package, which
+has no module document (decision dec-0169-metrics-report-measures-the-shared-package). The JSON holds it
+under the key `shared`, with the keys of the code table alone. Its keys, as they differ from a module's:
+  hook_events       0: the package has no hooks file;
+  code_lines,       the same lines, of the `.py` and `.sh` files git tracks under
+  test_lines        shared/constitution_layer_kit/ save its subpackage testing (code), and under that
+                    subpackage and shared/tests/ (tests): the subpackage holds the test files that every
+                    module's tests link to, so it is counted as tests and never as code;
+  functions,        the functions of that code's Python, none of the subpackage testing, and their
+  cc_max,           complexity, counted as above;
+  cc_over_10
+  shared_imports,   0, against the import statements of that same Python that import
+  own_imports       constitution_layer_kit, a relative import counted too: the package's imports of
+                    itself are its own;
+  churn_90d         the commits, merges left out, of the last 90 days that touch shared/.
+The totals row sums the row `shared` too, in each of the three tables and in the JSON key `totals`; to
+the keys of the other two tables that row adds 0. No other code has a row: the kit's own scripts, under
+scripts/, stand in no table and in no list of this report, and only --loc counts their lines.
+
 Modes:  no arguments    the three tables on stdout: the documents, the proof kinds, the code;
         --json <path>   the tables on stdout and the same numbers as one JSON object in <path>;
         --json -        the JSON object on stdout, and no tables;
         --complexity [<n>]
                         the <n> most complex functions of the modules' own Python under plugin/scripts/
-                        (the functions counted above), 20 when <n> is not given, most complex first, ties
-                        by length, as one table on stdout; with --json <path> the table too and the
+                        and of the shared package's code, one list of both (the functions counted
+                        above, the row `shared` among them), 20 when <n> is not given, most complex first,
+                        ties by length, as one table on stdout; with --json <path> the table too and the
                         same list as JSON in <path>; with --json -, the JSON on stdout and no table.
                         Per function, the JSON keys as written:
-                          module, path, line  where it stands;
+                          module, path, line  where it stands; a function of the shared package has
+                                              `shared` for its module;
                           function            its name, under its class or enclosing function;
                           cc                  its cyclomatic complexity, counted as above;
                           lines               the lines from its `def` to its last, docstring included;
@@ -175,6 +196,10 @@ HANDLE = re.compile(r"([A-Z]?)(\d+)[a-z]?(?:[–-]([A-Z]?)(\d+)[a-z]?)?")
 SPAN = re.compile(r"`([^`]*)`")
 WHY_READ = "a number read from a document it cannot parse would be a guess, and the report states no guess"
 LINK_MODE = "120000"  # git's mode of a symbolic link
+PACKAGE = "constitution_layer_kit"  # the shared package, under shared/
+SHARED = (
+    "shared"  # the shared package's folder, its row of the code table and its name in the complexity list
+)
 # --loc: the files no one maintains by hand — generated, pinned, legal text, or an empty marker — left out
 # of every count
 GENERATED = (
@@ -700,11 +725,25 @@ def churn(path: Path) -> int:
     return len(git("log", "--no-merges", since, "--format=%H", "--", str(path.relative_to(KIT))).split())
 
 
+def shared_files() -> tuple[list[Path], list[Path]]:
+    """The shared package's tracked `.py` and `.sh` files, symbolic links left out, as its code and its
+    tests. The code is what stands under shared/constitution_layer_kit/, save the subpackage testing. The
+    tests are that subpackage, the test files every module's tests link to, and shared/tests/."""
+    root = KIT / "shared"
+    helpers = root / PACKAGE / "testing"
+    package = tracked(root, (PACKAGE,))
+    code = [path for path in package if helpers not in path.parents]
+    return code, [path for path in package if helpers in path.parents] + tracked(root, ("tests",))
+
+
 def complex_functions(folders: list[Path], top: int) -> list[Function]:
-    """The `top` most complex functions of the modules' own Python, most complex first, ties by length."""
+    """The `top` most complex functions of the modules' own Python and of the shared package's code, most
+    complex first, ties by length. A function of the shared package has `shared` for its module."""
+    sources = [(module.name, own_python(module)) for module in folders]
+    sources.append((SHARED, [path for path in shared_files()[0] if path.suffix == ".py"]))
     found: list[Function] = []
-    for module in folders:
-        for path in own_python(module):
+    for owner, paths in sources:
+        for path in paths:
             named: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
             defined(parse(path), "", named)
             for name, node in named:
@@ -712,7 +751,7 @@ def complex_functions(folders: list[Path], top: int) -> list[Function]:
                 where = str(path.relative_to(KIT))
                 found.append(
                     Function(
-                        module.name,
+                        owner,
                         where,
                         node.lineno,
                         name,
@@ -729,13 +768,11 @@ def complex_functions(folders: list[Path], top: int) -> list[Function]:
     return [replace(f, churn_90d=churned[f.path]) for f in chosen]
 
 
-def read_code(module: Path, into: Metrics) -> None:
-    """Lines, functions, complexity and imports of the module's tracked code."""
-    plugin = module / "plugin"
-    into.code_lines = sum(lines_of(p) for p in tracked(plugin, ("scripts", "hooks")))
-    into.test_lines = sum(lines_of(p) for p in tracked(module, ("tests",)))
-    packages = {p.name for p in own_packages(plugin)}
-    for path in own_python(module):
+def read_functions(paths: list[Path], packages: set[str], into: Metrics) -> None:
+    """Functions, complexity and imports of the Python files `paths`, whose own packages are `packages`.
+    An import of constitution_layer_kit counts as shared, save where that package is itself one of
+    `packages`, as in the row `shared`: there it is the package's own."""
+    for path in paths:
         for node in ast.walk(parse(path)):
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 score = complexity(node)
@@ -750,8 +787,29 @@ def read_code(module: Path, into: Metrics) -> None:
                     [node.module or ""] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]
                 )
                 tops = {name.partition(".")[0] for name in names}
-                into.shared_imports += "constitution_layer_kit" in tops
+                into.shared_imports += PACKAGE in tops and PACKAGE not in packages
                 into.own_imports += bool(tops & packages)
+
+
+def read_code(module: Path, into: Metrics) -> None:
+    """Lines, functions, complexity and imports of the module's tracked code."""
+    plugin = module / "plugin"
+    into.code_lines = sum(lines_of(p) for p in tracked(plugin, ("scripts", "hooks")))
+    into.test_lines = sum(lines_of(p) for p in tracked(module, ("tests",)))
+    read_functions(own_python(module), {p.name for p in own_packages(plugin)}, into)
+
+
+def measure_shared() -> Metrics:
+    """The row `shared`: the code keys of the shared package, and every other key 0. It has no hooks file,
+    so hook_events is 0, and no import of it counts as shared, so shared_imports is 0."""
+    into = Metrics()
+    code, tests = shared_files()
+    into.code_lines = sum(lines_of(p) for p in code)
+    into.test_lines = sum(lines_of(p) for p in tests)
+    read_functions([path for path in code if path.suffix == ".py"], {PACKAGE}, into)
+    since = f"--since={CHURN_DAYS} days ago"
+    into.churn_90d = len(git("log", "--no-merges", since, "--format=%H", "--", SHARED).split())
+    return into
 
 
 def readable(path: Path) -> str:
@@ -1073,29 +1131,46 @@ def table(title: str, keys: tuple[str, ...], rows: list[tuple[str, dict[str, int
     return "\n".join([*head, rule, *body[:-1], rule, body[-1]])
 
 
-def tables(measured: dict[str, Metrics], total: Metrics) -> str:
-    named = [*measured.items(), ("totals", total)]
-    flat = [(name, {k: v for k, v in asdict(m).items() if k != "proof_kinds"}) for name, m in named]
-    kinds = [(name, m.proof_kinds) for name, m in named]
+def tables(measured: dict[str, Metrics], shared: Metrics, total: Metrics) -> str:
+    """The three tables. The row `shared` stands in the code table alone, after the modules: the shared
+    package has no module document. The totals row of each table sums that row too, which holds 0 for
+    every key of the other two tables."""
+
+    def flat(named: list[tuple[str, Metrics]]) -> list[tuple[str, dict[str, int]]]:
+        return [(name, {k: v for k, v in asdict(m).items() if k != "proof_kinds"}) for name, m in named]
+
+    modules = [*measured.items(), ("totals", total)]
+    with_shared = [*measured.items(), (SHARED, shared), ("totals", total)]
     return "\n\n".join(
         [
             table(
                 "Documents (MODULE.md, skills, session start), advisory: a report, never a verdict",
                 DOCUMENT_KEYS,
-                flat,
+                flat(modules),
             ),
-            table("Acceptance items per proof kind (MODULE.md section 10)", KINDS, kinds),
-            table("Code (git-tracked .py and .sh, links left out)", CODE_KEYS, flat),
+            table(
+                "Acceptance items per proof kind (MODULE.md section 10)",
+                KINDS,
+                [(name, m.proof_kinds) for name, m in modules],
+            ),
+            table(
+                "Code (git-tracked .py and .sh, links left out; the row shared is the shared package)",
+                CODE_KEYS,
+                flat(with_shared),
+            ),
         ]
     )
 
 
-def report(measured: dict[str, Metrics], total: Metrics, commit: str, notes: list[str]) -> str:
+def report(
+    measured: dict[str, Metrics], shared: Metrics, total: Metrics, commit: str, notes: list[str]
+) -> str:
     return json.dumps(
         {
             "advisory": "a report of law 5 of CLAUDE.md: it judges nothing",
             "commit": commit,
             "modules": {name: asdict(m) for name, m in measured.items()},
+            "shared": {key: getattr(shared, key) for key in CODE_KEYS},
             "totals": asdict(total),
             "notes": notes,
         },
@@ -1113,7 +1188,8 @@ def ranking(functions: list[Function]) -> str:
         for f in functions
     ]
     title = (
-        f"The {len(functions)} most complex functions of the modules' own code, advisory: a list, no verdict"
+        f"The {len(functions)} most complex functions of the modules' own code and of the shared package,"
+        " advisory: a list, no verdict"
     )
     return "\n".join([title, head, "-" * len(head), *rows])
 
@@ -1190,14 +1266,15 @@ def main(argv: list[str]) -> int:
                 print(f"note: {note}", file=sys.stderr)
             return OK
         measured = {module.name: measure(module, notes) for module in folders}
+        shared = measure_shared()
         commit = git("rev-parse", "HEAD").strip()
-        total = totals(measured)
-        written = report(measured, total, commit, notes)
+        total = totals({**measured, SHARED: shared})
+        written = report(measured, shared, total, commit, notes)
         if args.json == "-":
             print(written)
         else:
             write(args.json, written)
-            print(tables(measured, total))
+            print(tables(measured, shared, total))
     except Broken as broken:
         print(f"BROKEN: {broken}")
         return BROKEN
