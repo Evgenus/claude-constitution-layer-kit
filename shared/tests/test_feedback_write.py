@@ -52,8 +52,7 @@ NOT_IGNORED = (
     f" history\n{FIX51}"
 )
 TRACKED = (
-    " names a file that git tracks, in this letter case or in another that the repository takes for the"
-    " same\n"
+    " names a file that git tracks, in this or another letter case or Unicode normal form\n"
     "  why: a file git tracks is someone's work, and a write over it would be committed with the project's"
     f" words\n{FIX51}"
 )
@@ -381,23 +380,48 @@ def test_a_tracked_file_is_refused_though_an_ignore_line_covers_it(
     assert (repo / "kept.md").read_text(encoding="utf-8") == "# Feedback on the constitution kit\n"
 
 
-def test_a_tracked_file_named_in_another_letter_case_is_refused(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+COMPOSED, DECOMPOSED = "\u00e9", "E\u0301"  # one letter: small in one code point, capital in two
+
+
+@pytest.mark.parametrize(
+    ("tracked", "given"),
+    [
+        ("kept.md", "KEPT.md"),
+        ("Kept.md", "kept.md"),
+        (f"{COMPOSED}a.md", "\u00c9a.md"),
+        (f"{COMPOSED}a.md", f"{DECOMPOSED}a.md"),
+        ("stra\u00dfe.md", "STRASSE.md"),
+        ("sub/kept.md", "SUB/kept.md"),
+    ],
+)
+@pytest.mark.parametrize("ignorecase", ["true", "false"])
+def test_a_tracked_path_in_another_letter_case_or_normal_form_is_refused(
+    ignorecase: str,
+    tracked: str,
+    given: str,
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The rule reads the repository's own `core.ignorecase` and never probes the volume, so the setting
-    alone, written here, makes `KEPT.md` the tracked `kept.md`: this test runs on every volume, one that
-    tells letter case apart included. The ignore line covers both names, so without the rule the write
-    would be taken, over the tracked file or beside it."""
-    git(repo, "config", "core.ignorecase", "true")
+    """The rule compares whole paths and never probes the volume, so each pair is refused on every volume,
+    under either value of `core.ignorecase`. The ignore line covers both names, so without the rule the
+    write would go over the tracked file or beside it, by the volume."""
+    git(repo, "config", "core.ignorecase", ignorecase)
     with open(repo / ".gitignore", "a", encoding="utf-8") as handle:
-        handle.write("kept.md\n")
-    assert written(monkeypatch, "kept.md", "run", "someone's work") == 0
-    git(repo, "add", "-f", "kept.md")
-    before = (repo / "kept.md").read_bytes()
+        handle.write("*.md\n")
+    (repo / tracked).parent.mkdir(exist_ok=True)
+    assert written(monkeypatch, tracked, "run", "someone's work") == 0
+    git(repo, "add", "-f", tracked)
+    before = (repo / tracked).read_bytes()
+    folder, renamed = Path(tracked).parent, Path(given).parent
+    if folder != renamed:  # the folder is renamed on disk, and git still tracks the old path
+        (repo / folder).rename(repo / "moved")
+        (repo / "moved").rename(repo / renamed)
+        tracked = str(renamed / Path(tracked).name)
     capsys.readouterr()
-    assert written(monkeypatch, "KEPT.md", "run", "x") == 2
-    assert capsys.readouterr().err == f"RED: write: KEPT.md{TRACKED}"
-    assert (repo / "kept.md").read_bytes() == before
+    assert written(monkeypatch, given, "run", "x") == 2
+    assert capsys.readouterr().err == f"RED: write: {given}{TRACKED}"
+    assert (repo / tracked).read_bytes() == before
 
 
 # ---------------------------------------------------------------- the repository that holds the target
@@ -465,8 +489,9 @@ def test_git_that_answers_neither_yes_nor_no_is_no_refusal(
     target = str(Path("private", "feedback.md"))
     assert written(monkeypatch, target, "run", "x") == 1
     err = capsys.readouterr().err
-    assert err.startswith("BROKEN: write: git -C private ls-files -- ':(literal"), err
-    assert ")feedback.md' failed: exit 128: fatal:" in err, err  # `icase` too where the volume ignores case
+    assert err.startswith(
+        "BROKEN: write: git -C private ls-files --full-name -- ../ failed: exit 128: fatal:"
+    ), err
     assert err.endswith(
         " — fix: outside this session, a person runs that call in the current folder and repairs what its"
         " message names; then run write again\n" + K3
