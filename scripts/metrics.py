@@ -53,24 +53,29 @@ these keys, the JSON keys as written:
   churn_90d         the commits, merges left out, of the last 90 days that touch modules/<module>.
 A totals row sums every key, save cc_max, which is the largest.
 
-One more row, `shared`, stands in the code table alone, after the modules: the kit's shared package, which
-has no module document (decision dec-0169-metrics-report-measures-the-shared-package). The JSON holds it
-under the key `shared`, with the keys of the code table alone. Its keys, as they differ from a module's:
+One more row, `shared`, stands in the code table alone, after the modules, its name in the column
+`module`: the kit's shared package. It has no module document and no plugin, so no skill and no hook of
+its own, and no key of the other two tables (decision
+dec-0169-metrics-report-measures-the-shared-package). The JSON holds it under the key `shared`, with the
+keys of the code table alone. Its keys, as they differ from a module's:
   hook_events       0: the package has no hooks file;
   code_lines,       the same lines, of the `.py` and `.sh` files git tracks under
   test_lines        shared/constitution_layer_kit/ save its subpackage testing (code), and under that
-                    subpackage and shared/tests/ (tests): the subpackage holds the test files that every
-                    module's tests link to, so it is counted as tests and never as code;
+                    subpackage and shared/tests/ (tests): the subpackage holds what only tests use, the
+                    fixtures that the modules' tests share and the helpers of the diagnosis's tests and
+                    play, so it is counted as tests and never as code;
   functions,        the functions of that code's Python, none of the subpackage testing, and their
   cc_max,           complexity, counted as above;
   cc_over_10
-  shared_imports,   0, against the import statements of that same Python that import
-  own_imports       constitution_layer_kit, a relative import counted too: the package's imports of
-                    itself are its own;
-  churn_90d         the commits, merges left out, of the last 90 days that touch shared/.
-The totals row sums the row `shared` too, in each of the three tables and in the JSON key `totals`; to
-the keys of the other two tables that row adds 0. No other code has a row: the kit's own scripts, under
-scripts/, stand in no table and in no list of this report, and only --loc counts their lines.
+  shared_imports    0: the package's imports of itself are its own, and count under own_imports;
+  own_imports       the import statements of that same Python that import constitution_layer_kit, a
+                    relative import counted too;
+  churn_90d         the commits, merges left out, of the last 90 days that touch shared/, its pages and
+                    its tests among them.
+The totals row takes in the row `shared` too, in each of the three tables and in the JSON key `totals`:
+it sums every key, save cc_max, which stays the largest of all rows. To the keys of the other two tables
+that row adds 0. No other code has a row: the kit's own scripts, under scripts/, stand in none of the
+three tables and not in the complexity list, and of this script's modes only --loc counts them.
 
 Modes:  no arguments    the three tables on stdout: the documents, the proof kinds, the code;
         --json <path>   the tables on stdout and the same numbers as one JSON object in <path>;
@@ -81,6 +86,10 @@ Modes:  no arguments    the three tables on stdout: the documents, the proof kin
                         above, the row `shared` among them), 20 when <n> is not given, most complex first,
                         ties by length, as one table on stdout; with --json <path> the table too and the
                         same list as JSON in <path>; with --json -, the JSON on stdout and no table.
+                        The table gives each function's cc, lines, depth, params and churn_90d, its
+                        name and its path with its line, and names no module: there a function of the
+                        shared package is told by its path, under shared/. No mode lists the modules'
+                        functions alone; the JSON key `module` tells them apart within the <n> listed.
                         Per function, the JSON keys as written:
                           module, path, line  where it stands; a function of the shared package has
                                               `shared` for its module;
@@ -197,9 +206,8 @@ SPAN = re.compile(r"`([^`]*)`")
 WHY_READ = "a number read from a document it cannot parse would be a guess, and the report states no guess"
 LINK_MODE = "120000"  # git's mode of a symbolic link
 PACKAGE = "constitution_layer_kit"  # the shared package, under shared/
-SHARED = (
-    "shared"  # the shared package's folder, its row of the code table and its name in the complexity list
-)
+# the shared package's folder, the name of its row of the code table, and its module in the complexity JSON
+SHARED = "shared"
 # --loc: the files no one maintains by hand — generated, pinned, legal text, or an empty marker — left out
 # of every count
 GENERATED = (
@@ -572,8 +580,8 @@ def git(*args: str) -> str:
 
 
 def tracked(root: Path, folders: Iterable[str]) -> list[Path]:
-    """The `.py` and `.sh` files git tracks under the folders of `root`, a module folder or its plugin/
-    folder, symbolic links left out."""
+    """The `.py` and `.sh` files git tracks under the folders of `root`, a module folder, its plugin/
+    folder or the kit's shared/ folder, symbolic links left out."""
     out: list[Path] = []
     for line in git("ls-files", "-s", "--", *(str(root.relative_to(KIT) / f) for f in folders)).splitlines():
         mode, _, rest = line.partition(" ")
@@ -728,7 +736,7 @@ def churn(path: Path) -> int:
 def shared_files() -> tuple[list[Path], list[Path]]:
     """The shared package's tracked `.py` and `.sh` files, symbolic links left out, as its code and its
     tests. The code is what stands under shared/constitution_layer_kit/, save the subpackage testing. The
-    tests are that subpackage, the test files every module's tests link to, and shared/tests/."""
+    tests are that subpackage, which holds what only tests use, and shared/tests/."""
     root = KIT / "shared"
     helpers = root / PACKAGE / "testing"
     package = tracked(root, (PACKAGE,))
