@@ -35,11 +35,11 @@ The reviews met one more slip, of the change before. Release 2.12.0 of the share
 
 The session recommended A, with C as the next step. The decider picked C in chat on 2026-12-23: "C, add a model reader".
 
-A trial followed, on the decider's word. The model was `claude-sonnet-5`. The last set had 118 cases with known answers. A second reader had answered 103 of them blind. With the last wording, 340 of 354 answers led to the verdict they should. Six went to a person, six gave a false "right" and two a false alarm. All eight wrong ones came from made-up messages. The first set of questions had taught one rule: a question that says what is true leads the reader.
+A trial followed, on the decider's word. The model was `claude-sonnet-5`. The last set had 118 cases with known answers. A second reader had answered 103 of them blind. The last wording of each question was put together from two rounds. With it, 340 of 354 answers led to the verdict they should. Six went to a person, six gave a false "right" and two a false alarm. All eight wrong ones came from made-up messages. The first set of questions had taught one rule: a question that says what is true leads the reader.
 
-<a id="r1"></a>**R1.** A judge names an end from files, commits and calls. It takes no meaning out of a message by a list of words. It may look in a message for the name of a file, and that only sends the run to a person.
+<a id="r1"></a>**R1.** A judge names an end from files, commits and calls. It takes no meaning out of a message by a list of words. It may look in a message for a name or a key, such as a file, the decider or the key of a declaration. That only sends the run to a person.
 
-<a id="r2"></a>**R2.** What only the messages can tell goes to the clean reader. It is a model that sees one question, a closed list of answers and the messages. A commit message that the session wrote counts as one of them. The reader has no tools, no settings and no plugins. Of the project it sees nothing else but the names in the question and the path of the run's folder. This ends the last sentence of R4 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r4). It narrows the sentence before, "A person judges the rest", to what the reader cannot say.
+<a id="r2"></a>**R2.** What only the messages can tell goes to the clean reader. It is a model that sees one question, a closed list of answers and the messages. A commit message that the session wrote counts as one of them. The reader has no tools, no settings and no plugins. Of the project it sees nothing else but the names in the question and the path of the empty folder it runs in. This ends the last sentence of R4 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r4). It narrows the sentence before, "A person judges the rest", to what the reader cannot say.
 
 ## 2. What an answer of the reader decides
 
@@ -79,7 +79,7 @@ The session had proposed three additions to the tests of a diagnosis. The decide
 
 <a id="r5"></a>**R5.** The tests of the runner that need no module stand in `shared/tests/`. This widens R10 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r10), which gave that folder to the feedback tools.
 
-<a id="r6"></a>**R6.** Each eval grader that is a pattern keeps a text that it must pass and one that it must fail. A free check of the kit runs the pattern on both. It uses Node, since the patterns are JavaScript, and it never translates them. A grader of another type may not pass on nothing. No session reads the file of these texts, so an eval receipt's hash leaves it out. This adds one file to those that R5 of [dec-0093-module-evals-with-local-receipts](dec-0093-module-evals-with-local-receipts.md#r5) leaves out. It also gives Node to the CI job `kit`, which R5 of [dec-0061-ci-runs-one-job-per-module](dec-0061-ci-runs-one-job-per-module.md#r5) had left without it.
+<a id="r6"></a>**R6.** Each eval grader that is a pattern keeps a text that it must pass and one that it must fail. A free check of the kit runs the pattern on both. It uses Node, since the patterns are JavaScript, and it never translates them. A grader of another type may not pass on nothing. No session reads the file of these texts, so an eval receipt's hash leaves it out. This adds one file to those that R5 of [dec-0093-module-evals-with-local-receipts](dec-0093-module-evals-with-local-receipts.md#r5) leaves out. It also gives Node to the CI job `kit`. R5 of [dec-0061-ci-runs-one-job-per-module](dec-0061-ci-runs-one-job-per-module.md#r5) had left the job without it. So had R3 of [dec-0059-bare-repo-install-in-ci](dec-0059-bare-repo-install-in-ci.md#r3).
 
 <a id="r7"></a>**R7.** A receipt of the macOS play is not in this change. It would hold a hash of the runner, the fence and the pin of Claude Code. Here each mend would make it stale. Signal: this change has landed.
 
@@ -131,14 +131,14 @@ The commits of this record's branch apply every ruling but R4, R7 and R15, which
 3. R3 — [item 13 of the runner's page §7](../../shared/DIAGNOSE.md#g7).
 4. R4 — pending: [item 9.46 of the rollout plan](../rollout-plan.md#s9-46).
 5. R5 — [item 10 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [rule 12 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r12); [the gate-list page](../guide/gate-list-and-ci.md#g1). History only: that it widens R10 of dec-0165.
-6. R6 — [the gate-list page](../guide/gate-list-and-ci.md#g3); [step 4 of the module-development page](../guide/developing-a-module.md#s4). History only: the two rulings of dec-0093 and dec-0061 that it adds to.
+6. R6 — [the gate-list page](../guide/gate-list-and-ci.md#g3); [step 4 of the module-development page](../guide/developing-a-module.md#s4). History only: the three rulings of dec-0093, dec-0061 and dec-0059 that it adds to.
 7. R7 — pending: [item 9.49 of the rollout plan](../rollout-plan.md#s9-49).
 8. R8 — [item 13 of the runner's page §7](../../shared/DIAGNOSE.md#g7).
 9. R9 — [item 13 of the runner's page §7](../../shared/DIAGNOSE.md#g7).
 10. R10 — [item 13 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [the template's page on the skill](../../module-template/diagnosis.md#d3).
 11. R11 — [item 13 of the runner's page §7](../../shared/DIAGNOSE.md#g7) and [item 10 of its §8](../../shared/DIAGNOSE.md#g8); [the template's page on the skill](../../module-template/diagnosis.md#d3).
-12. R12 — [the template's page on scenarios](../../module-template/diagnosis.md#d2); [the gate-list page](../guide/gate-list-and-ci.md).
+12. R12 — [the template's page on scenarios](../../module-template/diagnosis.md#d2); [the gate-list page](../guide/gate-list-and-ci.md#g4).
 13. R13 — [item 14 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [the template's page on scenarios](../../module-template/diagnosis.md#d2).
-14. R14 — [items 13 to 16 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [the template's page on scenarios](../../module-template/diagnosis.md#d2). History only: the two parts that stay with their modules.
+14. R14 — [items 13 to 16 of the runner's page §7](../../shared/DIAGNOSE.md#g7); [requirement A16.3](../requirements.md#a16-3); [the template's page on scenarios](../../module-template/diagnosis.md#d2). History only: the two parts that stay with their modules.
 15. R15 — pending: [item 9.50 of the rollout plan](../rollout-plan.md#s9-50).
 16. R16 — [limit 4 of the runner's page §9](../../shared/DIAGNOSE.md#g9).

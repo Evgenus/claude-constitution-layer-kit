@@ -214,6 +214,7 @@ GENERATED = (
     "modules/*/plugin/ccusage/package-lock.json",
     "shared/constitution_layer_kit/py.typed",
     "scripts/eval-receipts.json",
+    "scripts/reader-receipts.json",
     "scripts/claude-code.version",
     "scripts/eval-model",
     "LICENSE",
