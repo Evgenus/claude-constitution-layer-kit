@@ -19,7 +19,7 @@ has run. ``--help`` or ``-h`` prints the usage (K33); an argument it cannot use 
 that is no name prefix K38; a plugin list that cannot be read, a top folder that cannot be read and an sh
 that cannot be started are the could-not-run text K35, each with its fix K39. It changes no tracked file
 and blocks nothing: an advisory tool, which never exits 2; a started scan may append to its module's own
-log.
+log, and rotate it at the shared code's fixed size.
 
 Exit:   0 run; 1 could not run.
 Output: the headline and one line per check on stdout; a could-not-run text on stderr.
