@@ -5,8 +5,9 @@
 # written here. Every job runs on every run, none skipped for the paths a change touched: the scans
 # read the whole tree or the change's whole range, and every module's gates run the shared gate code.
 # The job "gates" waits for all of them and is the one check the ruleset requires, so a new module or
-# entry never changes the ruleset; after its verdict it runs the module metrics and the list of the most
-# complex functions, reports whose JSON it uploads as the artifact `metrics`, and whose failure never
+# entry never changes the ruleset; after its verdict it runs the metrics of the modules and of the shared
+# package, and the list of the most complex functions of both (scripts/metrics.py, decision
+# dec-0169-metrics-report-measures-the-shared-package), reports whose JSON it uploads as the artifact `metrics`, and whose failure never
 # changes that verdict. A module's job runs its fixtures one by one under coverage.py, which writes the module's
 # coverage file, uploaded as `coverage-<module>`; the job "gates", after its verdict, reads every such
 # file into the fixture coverage report, uploaded as `coverage` — a report, whose numbers no check holds
@@ -140,8 +141,8 @@ jobs:
         run: |
           echo "list: $LIST, checks: $CHECKS"
           test "$LIST" = success && test "$CHECKS" = success
-      # The module metrics and the fixture coverage, reports and never checks (scripts/metrics.py,
-      # scripts/module-coverage.py): the steps below run after the verdict above, whatever it was, save on
+      # The metrics of the modules and of the shared package, and the fixture coverage, reports and never
+      # checks (scripts/metrics.py, scripts/module-coverage.py): the steps below run after the verdict above, whatever it was, save on
       # a cancelled run, whose newer push or stop wants no report (always() would run them there too);
       # continue-on-error keeps a failure of theirs from turning the job red, and the verdict step's own
       # red stands, since it carries no such flag; each step's timeout bounds a hang at 5 minutes, where
@@ -158,7 +159,7 @@ jobs:
         timeout-minutes: 5
         with:
           python-version: "3.12"
-      - name: Module metrics, a report
+      - name: Metrics of the modules and the shared package, a report
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 5
