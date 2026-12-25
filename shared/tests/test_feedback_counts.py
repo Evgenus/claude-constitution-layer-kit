@@ -786,3 +786,92 @@ def test_in_a_folder_of_no_repository_only_its_own_install_is_taken(
         f"COUNTS: {count} plugin(s) taken — enabled for this project, shipping an effect report — of {count}"
         " enabled"
     )
+
+
+@pytest.mark.parametrize(
+    ("stands", "first", "second", "started"),
+    [
+        ("tree", "main", "tree", "second"),  # the install of the folder of the run, though listed second
+        ("main", "tree", "main", "second"),
+        ("outside", "main", "tree", "first"),  # no install of its own: the first the list names
+    ],
+)
+def test_a_plugin_installed_in_two_work_trees_is_one_plugin_of_the_project(
+    stands: str,
+    first: str,
+    second: str,
+    started: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """One plugin may be installed in the main checkout and again in a linked work tree, each install with
+    a folder of its own. It is taken once. The install of the folder of the run stands for the project, as
+    it did before work trees were read; where that folder has none, the first one the list names does."""
+    places = _work_trees(tmp_path)
+    logs = {"first": tmp_path / "first.log", "second": tmp_path / "second.log"}
+    roots = {name: _plugin(tmp_path / "plugins", name) for name in logs}
+    line = "EFFECT: const-here: 1 rule(s) over 0 session(s), 0 transcript line(s) unread"
+    for name, root in roots.items():
+        _report(root, (line + "\n").encode("utf-8"), 0, logs[name])
+    listed = [
+        {
+            "id": "const-here@m",
+            "enabled": True,
+            "installPath": str(roots[name]),
+            "projectPath": str(places[at]),
+        }
+        for name, at in (("first", first), ("second", second))
+    ]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(places[stands])
+    assert main(["counts"]) == 0
+    assert capsys.readouterr().out.splitlines()[:2] == [
+        "COUNTS: 1 plugin(s) taken — enabled for this project, shipping an effect report — of 1 enabled",
+        line,
+    ]
+    assert [name for name, log in logs.items() if log.exists()] == [started]
+
+
+def test_a_git_that_does_not_know_the_question_takes_no_other_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A git older than 2.31 does not know `--path-format` and prints the option back as a line of its
+    answer. Such an answer names no folder that can be trusted, so no install of another folder is taken.
+    Read loosely, the echoed line would stand for the shared git folder of every repository alike."""
+    places = _work_trees(tmp_path)
+    here = _plugin(tmp_path / "plugins", "here")
+    _report(here, b"", 0, tmp_path / "arguments.log")
+    listed = [
+        {"id": "const-here@m", "enabled": True, "installPath": str(here), "projectPath": str(places["tree"])}
+    ]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    found = REAL_RUN(
+        ["sh", "-c", "command -v git"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    old = tmp_path / "old-git"
+    old.mkdir()
+    fake_program(
+        old / "git",
+        'case "$*" in *--path-format=absolute*)\n'
+        '  for word in "$@"; do case "$word" in\n'
+        "    rev-parse) ;;\n"
+        "    --show-toplevel) pwd -P ;;\n"
+        "    --git-common-dir) echo .git ;;\n"
+        '    *) echo "$word" ;;\n'
+        "  esac; done; exit 0 ;;\n"
+        "esac\n"
+        f'exec {shlex.quote(found)} "$@"\n',
+    )
+    path = fake_claude(tmp_path, body)["PATH"]
+    monkeypatch.setenv("PATH", str(old) + os.pathsep + path)
+    monkeypatch.chdir(places["main"])
+    assert main(["counts"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report — of 0 enabled"
+    ]
