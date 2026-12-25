@@ -157,7 +157,7 @@ The paragraphs **Judge**, **Ways** and **Code** *(template rule)* stand in [the 
 <a id="t14"></a>
 ## 14. Diagnosis
 
-How the module tells a person whether it is set up in their project as the team expects, [aspect A16](../docs/requirements.md#a16). The record is [dec-0164-module-diagnosis-by-checks-and-scenarios](../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md). A module that ships no diagnosis yet writes `none` here, with its reason. Two tables: each check in one line, and each scenario's task with the names of its ends:
+How the module tells a person whether it is set up in their project as the team expects, [aspect A16](../docs/requirements.md#a16). The records are [dec-0164-module-diagnosis-by-checks-and-scenarios](../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md) and [dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses](../docs/decisions/dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses.md). A module that ships no diagnosis yet writes `none` here, with its reason. Two tables: each check in one line, and each scenario's task with the names of its ends:
 
 | # | check | what it finds |
 |---|---|---|
