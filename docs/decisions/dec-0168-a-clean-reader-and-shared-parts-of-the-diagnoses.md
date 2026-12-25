@@ -121,7 +121,7 @@ The commits of this record's branch apply every ruling but R4, R7 and R15, which
 - **The pilot.** [`const-task-close`](../requirements.md#const-task-close) judges through the shared parts, and its lists of words that read messages are gone.
 - **Its checks.** Three of them read what Claude Code reads, and so tell some projects something else. The check of permission rules now tells `*` and `Bash( * )` in `deny`, and no longer `Bash(* --scan *)`. The check of other `Stop` hooks passes over a hook with an `if`, which never runs there. The check of the CI files counts only a line that starts the scan with `--scan`.
 - **The runner.** The report names the files that wait for a commit, and says what a project with no commit lacks. The run's yes now covers a `Read` of the files of each loaded module.
-- **The release.** The shared package goes to version 2.13.0. Every module requires it and takes a version of its own. That mends the slip of release 2.12.0, which the context tells.
+- **The release.** The shared package goes to version 2.15.0. Every module requires it and takes a version of its own. Release 2.14.0 landed on the trunk before it. It asks every module for one release too, and so mended the slip of 2.12.0 that the context tells. The number 2.13.0 is passed over.
 - **The ceiling.** The entry `module-documents` of the dials file is re-set once for the wave, by the rule that stands there.
 
 ## Carry list
