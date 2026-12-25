@@ -655,3 +655,134 @@ def test_counts_runs_through_the_entry_as_a_module(tmp_path: Path, monkeypatch: 
     ]
     for marker in MARKERS:
         assert marker not in done.stdout + done.stderr, marker
+
+
+def _work_trees(tmp_path: Path) -> dict[str, Path]:
+    """A project with one commit, a folder below its top, a linked work tree inside it and one outside it,
+    another repository, a folder in no repository, and a path where nothing stands. Git is run with none of
+    the variables that name a repository, so that a test run from a commit hook builds its own."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    author = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    main, other = _repository(tmp_path), tmp_path / "other"
+    (main / "below").mkdir()
+    other.mkdir()
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    REAL_RUN(["git", "init", "-q", str(other)], check=True, env=env)
+    REAL_RUN(["git", *author, "commit", "-q", "--allow-empty", "-m", "first"], cwd=main, check=True, env=env)
+    tree, outside = main / ".claude" / "worktrees" / "tree", tmp_path / "outside"
+    for place, branch in ((tree, "side"), (outside, "side2")):
+        REAL_RUN(["git", "worktree", "add", "-q", "-b", branch, str(place)], cwd=main, check=True, env=env)
+    return {
+        "main": main,
+        "below": main / "below",
+        "tree": tree.resolve(),
+        "outside": outside.resolve(),
+        "other": other.resolve(),
+        "gone": tmp_path / "gone",
+        "plain": plain.resolve(),
+    }
+
+
+@pytest.mark.parametrize("hooked", [False, True], ids=["plain", "under GIT_DIR"])
+@pytest.mark.parametrize(
+    ("stands", "installed", "taken"),
+    [
+        ("tree", "main", True),  # the install made in the main checkout, the run in a linked work tree
+        ("main", "tree", True),  # the install made in a linked work tree, the run in the main checkout
+        ("tree", "outside", True),  # two linked work trees of one repository
+        ("below", "tree", True),  # the run in a folder below the top
+        ("tree", "tree", True),  # the folder of the run itself, as before
+        ("tree", "below", False),  # a folder of the project that is no top of a work tree
+        ("tree", "gone", False),  # a folder that is gone cannot be asked
+        ("tree", "other", False),  # another repository
+    ],
+)
+def test_a_plugin_installed_for_another_work_tree_of_the_repository_is_taken(
+    stands: str,
+    installed: str,
+    taken: bool,
+    hooked: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The plugin list ties a project-scope install to the folder it was made in. A linked work tree of the
+    project is the project: an install made in any work tree of the repository is taken in every other. One
+    made for another repository is never taken, also where GIT_DIR names this repository, as git sets it
+    for a commit hook: there a git call kept as it is would answer for this repository in every folder."""
+    places = _work_trees(tmp_path)
+    log, other_log = tmp_path / "arguments.log", tmp_path / "other.log"
+    here, elsewhere = _plugin(tmp_path / "plugins", "here"), _plugin(tmp_path / "plugins", "elsewhere")
+    line = "EFFECT: const-here: 1 rule(s) over 0 session(s), 0 transcript line(s) unread"
+    _report(here, (line + "\n").encode("utf-8"), 0, log)
+    _report(elsewhere, b"ZQ19 the report of another repository's plugin\n", 0, other_log)
+    listed = [
+        {
+            "id": "const-here@m",
+            "enabled": True,
+            "installPath": str(here),
+            "projectPath": str(places[installed]),
+        },
+        {
+            "id": "const-else@m",
+            "enabled": True,
+            "installPath": str(elsewhere),
+            "projectPath": str(places["other"]),
+        },
+    ]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(places[stands])
+    if hooked:
+        asked = REAL_RUN(
+            ["git", "rev-parse", "--absolute-git-dir"], capture_output=True, text=True, check=True
+        )
+        monkeypatch.setenv("GIT_DIR", asked.stdout.strip())
+    assert main(["counts"]) == 0
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    count = 1 if taken else 0
+    assert printed.out.splitlines() == [
+        f"COUNTS: {count} plugin(s) taken — enabled for this project, shipping an effect report — of {count}"
+        " enabled",
+        # the second is the count of the one line the fake report prints on standard error
+        *([line, f"withheld: const-here: 1 line(s) of the kind other{WHY}"] if taken else []),
+    ]
+    assert not other_log.exists()  # the plugin of another repository is never started
+    assert log.exists() is taken
+
+
+@pytest.mark.parametrize(("installed", "count"), [("plain", 1), ("main", 0)])
+def test_in_a_folder_of_no_repository_only_its_own_install_is_taken(
+    installed: str,
+    count: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Outside any repository git has nothing to say. An install made in the folder of the run is still that
+    folder's, as before, and an install made anywhere else is not."""
+    places = _work_trees(tmp_path)
+    here = _plugin(tmp_path / "plugins", "here")
+    _report(here, b"", 0, tmp_path / "arguments.log")
+    listed = [
+        {
+            "id": "const-here@m",
+            "enabled": True,
+            "installPath": str(here),
+            "projectPath": str(places[installed]),
+        }
+    ]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(places["plain"])
+    assert main(["counts"]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == (
+        f"COUNTS: {count} plugin(s) taken — enabled for this project, shipping an effect report — of {count}"
+        " enabled"
+    )

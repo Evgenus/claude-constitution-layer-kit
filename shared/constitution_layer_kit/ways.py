@@ -501,20 +501,22 @@ def _plugin_entries(history: History, key: str) -> list[Mapping[str, object]]:
     if done.returncode != 0 or not isinstance(listed, list):
         history.note(messages.u7_no_plugin_list(key, f"exit {done.returncode}, no JSON list"))
         return []
-    top = str(history.root)
-    mine: list[Mapping[str, object]] = [
-        e for e in listed if isinstance(e, dict) and _is_here(e, history.namespace, top)
+    named: list[Mapping[str, object]] = [
+        e for e in listed if isinstance(e, dict) and _is_named(e, history.namespace)
     ]
+    # an install tied to a folder is this project's where the folder is a work tree of its repository
+    here = repository.work_trees_of(
+        history.root, (path for e in named if isinstance(path := e.get("projectPath"), str))
+    )
+    mine = [e for e in named if not isinstance(e.get("projectPath"), str) or e.get("projectPath") in here]
     if not mine:
         history.note(messages.u7_not_listed(key))
     return mine
 
 
-def _is_here(entry: Mapping[str, object], namespace: str, top: str) -> bool:
-    name, project = entry.get("id"), entry.get("projectPath")
-    if not isinstance(name, str) or name.partition("@")[0] != namespace:
-        return False
-    return not isinstance(project, str) or os.path.realpath(project) == top
+def _is_named(entry: Mapping[str, object], namespace: str) -> bool:
+    name = entry.get("id")
+    return isinstance(name, str) and name.partition("@")[0] == namespace
 
 
 def _plugin_moments(history: History, key: str) -> list[Moment]:

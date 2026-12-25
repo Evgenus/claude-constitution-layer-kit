@@ -468,3 +468,47 @@ def test_gates_runs_through_the_entry_as_a_module(tmp_path: Path, monkeypatch: p
     assert done.stdout.splitlines()[1:] == [ALPHA, ZETA, MID, OTHER]
     for marker in MARKERS:
         assert marker not in done.stdout + done.stderr, marker
+
+
+def test_a_plugin_installed_for_the_main_checkout_is_taken_in_a_linked_work_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The plugin list ties a project-scope install to the folder it was made in, and a linked work tree of
+    the project is the project. Run in one, `gates` takes the plugin installed for the main checkout and
+    starts its check in the work tree's own top folder. A plugin installed for another repository is not
+    taken, and its check is never started."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    main_folder, other = tmp_path / "project", tmp_path / "other"
+    for folder in (main_folder, other):
+        folder.mkdir()
+        REAL_RUN(["git", "init", "-q", str(folder)], check=True, env=env)
+    author = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    REAL_RUN(
+        ["git", *author, "commit", "-q", "--allow-empty", "-m", "first"], cwd=main_folder, check=True, env=env
+    )
+    tree = tmp_path / "tree"
+    REAL_RUN(["git", "worktree", "add", "-q", "-b", "side", str(tree)], cwd=main_folder, check=True, env=env)
+    log, folder = tmp_path / "checks.log", tmp_path / "plugins"
+    here, elsewhere = folder / "here", folder / "elsewhere"
+    _check(here / "scripts", "check-here.sh", ["GREEN: all clean"], 0, log)
+    _entry(here)
+    _check(elsewhere / "scripts", "check-else.sh", ["RED: ZQ14 another repository"], 2, log)
+    _entry(elsewhere)
+    listed = [
+        {"id": "const-here@m", "enabled": True, "installPath": str(here), "projectPath": str(main_folder)},
+        {"id": "const-else@m", "enabled": True, "installPath": str(elsewhere), "projectPath": str(other)},
+    ]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(tree)
+    assert main(["gates"]) == 0
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    assert printed.out.splitlines()[0] == (
+        "GATES: 1 check(s) of 1 plugin(s) taken — enabled for this project, shipping an effect report — of 1"
+        " enabled; each run with --scan, no finding is shown"
+    )
+    started = log.read_text(encoding="utf-8").splitlines()
+    assert [entry.split("|")[:3] for entry in started] == [["check-here.sh", "--scan", str(tree.resolve())]]

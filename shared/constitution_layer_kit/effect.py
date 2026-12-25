@@ -37,7 +37,7 @@ from .history import HookRun, LogRecord, Session, ToolCall, read_log, read_trans
 from .identity import Identity
 from .model import EXIT_BROKEN, Mode
 from .output import Output
-from .repository import repo_root, stat_or_none, working_folder
+from .repository import repo_root, stat_or_none, work_trees_of, working_folder
 
 ENTRY = ("scripts", "effect-report.sh")  # a plugin's entry, by its parts below the plugin's root
 FLAGS = ("--reader", "--transcripts", "--since")
@@ -393,7 +393,10 @@ def main_all(argv: Sequence[str]) -> int:
 
 
 def enabled_plugins(top: Path) -> list[tuple[str, Path]]:
-    """The plugins enabled for the project at `top`, by `claude plugin list --json`, each once."""
+    """The plugins enabled for the project at `top`, by `claude plugin list --json`, each once. The list
+    ties a project-scope install to the folder it was made in, its `projectPath`. Such an entry is the
+    project's where that folder is `top`, or the top of a work tree of the repository `top` lies in
+    (`work_trees_of`): a linked work tree of the project is the project."""
     try:
         done = subprocess.run(
             ["claude", "plugin", "list", "--json"], capture_output=True, text=True, timeout=LIST_SECONDS
@@ -406,15 +409,15 @@ def enabled_plugins(top: Path) -> list[tuple[str, Path]]:
         raise ConfigurationFailure(messages.u6_no_list(f"exit {done.returncode}, no JSON list")) from exc
     if done.returncode != 0 or not isinstance(listed, list):
         raise ConfigurationFailure(messages.u6_no_list(f"exit {done.returncode}, no JSON list"))
+    enabled = [entry for entry in listed if isinstance(entry, dict) and entry.get("enabled") is True]
+    here = work_trees_of(top, (path for e in enabled if isinstance(path := e.get("projectPath"), str)))
     found: dict[str, Path] = {}
-    for entry in listed:
-        if not isinstance(entry, dict) or entry.get("enabled") is not True:
-            continue
+    for entry in enabled:
         name, where, project = entry.get("id"), entry.get("installPath"), entry.get("projectPath")
         if not isinstance(name, str) or not isinstance(where, str):
             continue
-        if isinstance(project, str) and os.path.realpath(project) != str(top):
-            continue  # enabled for another project
+        if isinstance(project, str) and project not in here:
+            continue  # installed for another repository
         found.setdefault(name, Path(where))
     return sorted(found.items())
 
