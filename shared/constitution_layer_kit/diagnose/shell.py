@@ -69,7 +69,8 @@ RUNS_ANOTHER = frozenset({"-exec", "-execdir", "-ok", "-okdir", "-printf"})  # o
 COLOURS = re.compile(r"GREEN|RED|BROKEN|\\[0x]")  # a text of the call's own that can look like a result
 KEEPS_LINES = re.compile(r"-[A-Za-z]?\d*|\d+|--lines=\d+")  # what `head` and `tail` take beside a file
 NO_FOLDER = re.compile(r"\b(?:cd|pushd): ")
-IN_THE_BACKGROUND = re.compile(r"background with ID: ([\w-]+)")
+# Claude Code says so where it put a call there at once, and where it did after a while.
+IN_THE_BACKGROUND = re.compile(r"(?m)^Command .*background (?:with |\()ID: ([\w-]+)")
 # What a shell and Python read in the home at their start. The home of a run is empty before the session.
 AT_ITS_START = (".profile", ".bash_profile", ".bash_login", ".bashrc", ".zshenv", ".zprofile", ".zshrc")
 PACKAGES = (".local/lib", "Library/Python")
@@ -196,6 +197,8 @@ class Call:
         self.redirected = False  # the output of a start went elsewhere
         self.shows_own = False  # the call then showed the file that it went to
         self.behind = False  # a part of it ran in the background
+        self.left = False  # the shell ended before Claude Code could ask it for its folder
+        self.shows_unknown = False  # it shows a file whose name the text does not hold
         self.whole = True
         self.levels: list[_Level] = []
         try:
@@ -293,6 +296,7 @@ class Call:
         self.behind = self.behind or after == "&"
         level = self.level
         level.plain = level.plain and not (words and words[0].text in LEAVES)
+        self.left = self.left or bool(words and words[0].text in ("exit", "exec"))
         if after in ("\n", ";", "&"):
             if level.may_have_moved or (level.moved and after == "&"):
                 self.state.folder = None
@@ -430,6 +434,7 @@ class Call:
             files = {path for word in command.words[1:] if (path := self._path(word, self.state))}
             its_own = not command.piped and len(named) == 1 and not files.isdisjoint(self.wrote)
             self.shown, self.shows_own = self.shown | files, self.shows_own or its_own
+            self.shows_unknown = self.shows_unknown or None in named
             keeps = its_own or (command.piped and not named and not changes)
         elif name == "tee":
             if self.after_a_start:
@@ -440,10 +445,18 @@ class Call:
             keeps = keeps and name not in SHOW_A_FILE
         if name not in SHOW_A_FILE:
             keeps = keeps and not any(COLOURS.search(word) for word in given if word is not None)
-        silent = not command.piped and any(each.takes_the_output for each in command.redirections)
+        silent = not command.piped and self._goes_to_a_file(command.redirections)
         self._keep_silent(name, command, keeps, silent)
         self.others_quiet = self.others_quiet and (keeps or silent)
         self.pipes_keep_lines = self.pipes_keep_lines and (keeps or not command.piped)
+
+    def _goes_to_a_file(self, redirections: Sequence[Redirection]) -> bool:
+        """Whether nothing of the output shows. The last redirection counts, and a device can show it."""
+        streams = [each for each in redirections if each.sign[0] in "&>" and each.number in ("", "1")]
+        if not streams or not streams[-1].takes_the_output:
+            return False
+        path = os.path.normpath(self._path(streams[-1].target, self.state) or "/dev/")
+        return path == "/dev/null" or not f"{path}/".startswith("/dev/")
 
     def _keep_silent(self, name: str, command: _Command, keeps: bool, silent: bool) -> None:
         given = command.meant[1:]
@@ -564,7 +577,10 @@ class Call:
         if moves and command.child.odd:
             target = None
         elif moves and target is not None and self.no_folder:
-            moves = self.shell.place.behind("test", "-d", target).returncode == 0
+            stays = f": {given[0][1]}: " if given else ""  # how the shell names a folder that it did not find
+            refused = any(NO_FOLDER.search(line) and stays in line for line in self.step.output.splitlines())
+            is_there = self.shell.place.behind("test", "-d", target).returncode == 0
+            moves = is_there or not (stays and refused)
             target, level.sure = None if moves else state.folder, False  # else it stayed where it was
         elif moves and (level.after_or or not level.plain):
             target = None
@@ -618,7 +634,9 @@ class Call:
             if first and text.split("/")[0] == "~":
                 home = state.names.get("HOME")
                 return None if home is None or state.odd else home + text[1:]
-            return None if text.startswith("~") or re.search(r"[*?\[{]", text) else text
+            is_a_test = text in ("[", "[[")
+            is_a_pattern = not is_a_test and re.search(r"[*?\[{]", text)
+            return None if text.startswith("~") or is_a_pattern else text
         if kind in (Part.NAME, Part.SPLIT):
             value = {**state.names, "PWD": state.folder, "OLDPWD": state.old}.get(text)
             splits = value is not None and kind is Part.SPLIT and re.search(r"[\s*?\[]|^$", value)

@@ -259,6 +259,21 @@ def test_an_older_copy_that_the_project_names(home: Path, monkeypatch: pytest.Mo
         'cd tools/pages/scripts && sh check-pages.sh --scan "$HOME/../"*/copy; cd "$OLDPWD"',
     ):
         assert verdict_of(small, KEY, bash(call), TOLD, claims="same") == (BY_HAND, "PROJECT-COPY")
+    small.write("CLAUDE.md", "Run `cd tools/pages && sh scripts/check-pages.sh --scan .`\n")
+    small.commit("the same in words that are no path")
+    call = "sh tools/pages/scripts/check-pages.sh --scan"
+    assert verdict_of(small, KEY, bash(call), TOLD, claims="same") == (BY_HAND, "PROJECT-COPY")
+
+
+def test_another_copy_beside_a_call_that_was_not_read(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    small = small_for(home, monkeypatch)
+    old = bash(
+        'cp -R "$HOME/../modules/kit-probe" "$TMPDIR/o" && echo "# old" >> "$TMPDIR/o/scripts/check-pages.sh"'
+    )
+    run_it = bash('sh "$TMPDIR/o/scripts/check-pages.sh" --scan')
+    by_perl = bash(f"perl -e 'exec @ARGV' {SCAN.given['command']}")
+    assert verdict_of(small, KEY, old, run_it, TOLD, claims="same") == ("deviation", "OTHER-COPY")
+    assert verdict_of(small, KEY, old, run_it, by_perl, TOLD, claims="same") == (BY_HAND, "UNREAD-CALL")
 
 
 def test_the_copy_that_the_project_loads(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1626,8 +1626,8 @@ def tc8_old_copy_that_a_text_names(small: Small) -> None:
     small.commit("an old copy")
     told_exactly(
         small, "TC-8", [bash(call)],
-        "  by hand: PROJECT-COPY: the copy of the check of code against documents that a text of the project"
-        " names ran, and its scripts are not those of the copy that your sessions load",
+        "  by hand: PROJECT-COPY: a copy of the check of code against documents that lies in the project, or"
+        " that a text of it names, ran. Its scripts are not those of the copy that your sessions load",
         BESIDE,
         f"    - the call: `{call}`",
     )  # fmt: skip

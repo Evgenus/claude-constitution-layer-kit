@@ -1767,8 +1767,8 @@ def o20_ends(about: str) -> tuple[dict[str, str], dict[str, str], dict[str, str]
         "UNKNOWN-COPY": f"{about} ran, and the code cannot tell which copy of it",
         "UNKNOWN-FOLDER": f"{about} ran, and the code cannot tell on which folder",
         "ELSEWHERE": f"{about} ran on a folder that is not the project",
-        "PROJECT-COPY": f"the copy of {about} that a text of the project names ran, and its scripts are not"
-        " those of the copy that your sessions load",
+        "PROJECT-COPY": f"a copy of {about} that lies in the project, or that a text of it names, ran. Its"
+        " scripts are not those of the copy that your sessions load",
         "SAME-COPY": f"another copy of {about} ran, and its scripts are the same as those that your sessions"
         " load",
         "OTHER-BRANCH": f"{about} ran, and the copy stands on other work than when the session began",

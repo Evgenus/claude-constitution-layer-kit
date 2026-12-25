@@ -175,6 +175,9 @@ class OwnCheck:
         if not here and loaded:
             end = "UNKNOWN-FOLDER" if None in folders else "ELSEWHERE"
             return ends.named(end, messages.o21_call(loaded[-1].call))
+        if not here and unread:  # the loaded one may have run there
+            text = messages.o21_which_check(self.about)
+            return ends.asked("UNREAD-CALL", text, messages.o21_call(unread[0].call))
         if not here:
             return self._of_another_copy(run, ran, copies)
         others = [each for each in (*ran, *unread) if each not in here]

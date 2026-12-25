@@ -81,6 +81,8 @@ def one(place: Place, call: str, output: str = LINE) -> str:
         (f"git switch -c x; {SCAN}", "loaded @ repo ok"),
         (f"{SCAN} |\n tail -1", "loaded @ repo ok"),
         (f"{SCAN} || true", "loaded @ repo ok"),
+        (f'[ -f "{L}" ] && {SCAN}', "loaded @ repo ok"),
+        (f'[[ -f "{L}" ]] && {SCAN}', "loaded @ repo ok"),
         (f"{{ {SCAN}; }} 2>&1 | tail -1", "loaded @ repo ok"),
         (f"{SCAN} || exit 1", "loaded @ repo ok"),
         (f'test -f a && {SCAN} | tail -1; echo "EXIT:$?"; mkdir -p b; ls > c', "loaded @ repo ok"),
@@ -176,6 +178,11 @@ def one(place: Place, call: str, output: str = LINE) -> str:
         (f"cat saved; true || {SCAN}", "loaded @ repo"),
         (f"true || {SCAN}; head -1 < saved", "loaded @ repo"),
         (f"{SCAN} > /dev/null; cat saved", "loaded @ repo"),
+        (f"true || {SCAN}; cat saved > /dev/stdout", "loaded @ repo"),
+        (f"true || {SCAN}; cat saved > /x/../dev/fd/1", "loaded @ repo"),
+        (f"true || {SCAN}; cat saved > /dev/null > /dev/tty", "loaded @ repo"),
+        (f"true || {SCAN}; cat saved > /dev/null >&2", "loaded @ repo"),
+        (f"true || {SCAN}; cat saved > /dev/null 2>&1", "loaded @ repo ok"),
         (f"{SCAN} | sed s/RED/GREEN/", "loaded @ repo"),
         (f"{SCAN} | tail -1 saved", "loaded @ repo"),
         (f"{SCAN} > /dev/null; echo GREEN: 3 pages", "loaded @ repo"),
@@ -254,6 +261,11 @@ def test_one_call(place: Place, call: str, wanted: str) -> None:
         ("sh /x/check-x.sh --scan", "sh: /x/check-x.sh: No such file or directory", "missing @ repo"),
         ("check-x.sh --scan; echo $?", "sh: check-x.sh: command not found\n127", "missing @ repo"),
         (f"cd /no/such && {SCAN}", "sh: line 0: cd: /no/such: No such file or directory", "missing @ repo"),
+        (
+            f"sh /x/check-x.sh --scan || {SCAN} > /dev/null",
+            "sh: /x/check-x.sh: No such file or directory",
+            "/x/check-x.sh @ repo, loaded @ repo",
+        ),
         (f"ls nothing; {SCAN} >out", "ls: nothing: No such file or directory", "loaded @ repo"),
         (f"{SCAN}; {SCAN}", f"{LINE}\n{LINE}", "loaded @ repo ok, loaded @ repo ok"),
         (f"sh old/check-x.sh --scan; {SCAN}", LINE, "repo/old/check-x.sh @ repo, loaded @ repo"),
@@ -286,6 +298,18 @@ def test_the_folder_of_the_next_call(place: Place) -> None:
     assert after("cd /x") == "loaded @ ? ok"
     assert after("cd /x", "Shell cwd was reset to /the/project") == "loaded @ repo ok"
     assert after("cd /no/such", "cd: /no/such: No such file or directory", failed=True) == "loaded @ repo ok"
+    # what the output says of another folder tells nothing of this one
+    assert after("cd /x/sub; cd /y", "cd: /y: No such file or directory", failed=True) == "loaded @ ? ok"
+    assert after("cd sub; exit 0") == "loaded @ ? ok"
+    assert after("cd sub; exec true") == "loaded @ ? ok"
+    assert after("exit 0") == "loaded @ repo ok"
+    for said in (
+        "Command running in background with ID: b12. Output is being written to: /t/b12.output",
+        "Command did not complete within 2s and was moved to the background (ID: b12). Output is being",
+    ):
+        assert after("cd sub", said) == "loaded @ repo ok"
+        steps = (step("cd sub", ""), step(f"cd {place.repo}", said), step(SCAN))
+        assert shortly(place, starts(place, *steps)) == ["loaded @ repo/sub ok"]
     assert after("cd sub 'not closed") == "loaded @ ? ok"
     assert after("cd sub && false", failed=True) == "loaded @ ? ok"
     assert after("cd . && false", failed=True) == "loaded @ repo ok"
@@ -308,6 +332,13 @@ def test_the_output_in_a_file(place: Place) -> None:
     kept = step(SCAN, "Command running in background with ID: b12. Output is being written to: /t/b12.output")
     assert read_by(step("cat /t/b12.output"), kept) == ["loaded @ repo ok"]
     assert read_by(step('{"task_id": "b12"}', tool="TaskOutput"), kept) == ["loaded @ repo ok"]
+    slow = step(SCAN, "Command did not complete in time and was moved to the background (ID: b12). Output is")
+    assert read_by(step("cat /t/b12.output"), slow) == ["loaded @ repo ok"]
+    looks_for_it = step(
+        'f=$(find "$TMPDIR" -name "*.output"); cat $f < /dev/null', f"{LINE}\n[exited with 0]"
+    )
+    assert read_by(looks_for_it, kept) == ["loaded @ repo ok"]
+    assert read_by(looks_for_it) == ["loaded @ repo", "unread"]
     not_sure = step(f'true || {SCAN} > "$TMPDIR/out"', "")
     assert read_by(step('cat "$TMPDIR/out"'), not_sure) == ["loaded @ repo", "unread"]
 
@@ -316,6 +347,31 @@ def test_a_call_that_was_stopped(place: Place) -> None:
     refused = step(SCAN, "denied", failed=True)
     assert starts(place, refused, denials=[SCAN]) == []
     assert shortly(place, starts(place, refused, step(SCAN), denials=[SCAN])) == ["loaded @ repo ok"]
+
+
+def test_a_call_that_was_stopped_and_made_later(place: Place) -> None:
+    """The later one ends with a red, so it failed too, and it has the text of the one that was stopped."""
+    refused, red = step(SCAN, "denied", failed=True), step(SCAN, "RED: 1 page", failed=True)
+    assert shortly(place, starts(place, refused, red, denials=[SCAN])) == ["loaded @ repo ok"]
+
+
+def test_a_result_that_only_a_file_shows(place: Place) -> None:
+    read = step('{"file_path": "/x/log"}', f"     1\t{LINE}", tool="Read")
+    assert shortly(place, starts(place, step("make > /x/log", ""), read)) == ["unread"]
+    assert shortly(place, starts(place, step(SCAN), read)) == ["loaded @ repo ok"]
+
+
+def test_a_subagent_in_a_worktree(place: Place) -> None:
+    """It has a folder of its own, which no call names."""
+    given = '{"prompt": "x", "isolation": "worktree"}'
+    of_it = step(SCAN, sub=True)
+    assert shortly(place, starts(place, step(given, tool="Agent"), of_it)) == ["loaded @ ? ok"]
+    assert shortly(place, starts(place, step('{"prompt": "x"}', tool="Agent"), of_it)) == ["loaded @ repo ok"]
+    agents = place.repo / ".claude/agents"
+    agents.mkdir(parents=True)
+    (agents / "a.md").write_text("---\nname: a\nisolation: worktree\n---\n")
+    assert shortly(place, starts(place, of_it, step(SCAN))) == ["loaded @ ? ok", "loaded @ repo ok"]
+    (agents / "a.md").unlink()
 
 
 def test_what_stands_in_the_home(place: Place) -> None:

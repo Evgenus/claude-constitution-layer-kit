@@ -27,7 +27,7 @@ done"""
 class Copy(StrEnum):
     LOADED = "loaded"  # the one that the session loads, or the project's own that its settings load
     SAME = "same"  # another, with the same scripts
-    NAMED = "named"  # another with other scripts, which a text of the project names
+    NAMED = "named"  # another with other scripts, which lies in the project or which a text of it names
     OTHER = "other"
     UNKNOWN = "unknown"
 
@@ -64,7 +64,8 @@ def copy_of(place: Place, path: str | None, named: Sequence[str]) -> Copy:
     if done.returncode == 0:
         return Copy.LOADED if own is not None and theirs == str(own / "scripts") else Copy.SAME
     told = {real(place, os.path.dirname(os.path.join(place.repo, name))) for name in named}
-    return Copy.NAMED if theirs in told else Copy.OTHER
+    # a text can name it in words that are no path, such as a `cd` before the script
+    return Copy.NAMED if theirs in told or _lies_in(theirs, str(place.repo)) else Copy.OTHER
 
 
 def is_the_project(place: Place, folder: str) -> bool | None:

@@ -361,8 +361,8 @@ ENDS: dict[str, Sentences] = {
             ),
             "ELSEWHERE": "the check of code against documents ran on a folder that is not the project",
             "PROJECT-COPY": (
-                "the copy of the check of code against documents that a text of the project names ran,"
-                " and its scripts are not those of the copy that your sessions load"
+                "a copy of the check of code against documents that lies in the project, or that a text"
+                " of it names, ran. Its scripts are not those of the copy that your sessions load"
             ),
             "SAME-COPY": (
                 "another copy of the check of code against documents ran, and its scripts are the same"
