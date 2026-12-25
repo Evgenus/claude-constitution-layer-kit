@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kit report, never a gate: measure each module, or with --loc the files the kit maintains, and print it.
+"""Kit report, never a gate: measure each module and the shared package, or with --loc the kit's own files.
 
 Kit tooling, never shipped in a module.
 
@@ -53,16 +53,46 @@ these keys, the JSON keys as written:
   churn_90d         the commits, merges left out, of the last 90 days that touch modules/<module>.
 A totals row sums every key, save cc_max, which is the largest.
 
+One more row, `shared`, stands in the code table alone, after the modules, its name in the column
+`module`: the kit's shared package. It has no module document and no plugin, so no skill and no hook of
+its own, and no key of the other two tables (decision
+dec-0169-metrics-report-measures-the-shared-package). The JSON holds it under the key `shared`, with the
+keys of the code table alone. Its keys, as they differ from a module's:
+  hook_events       0: the package has no hooks file;
+  code_lines,       the same lines, of the `.py` and `.sh` files git tracks under
+  test_lines        shared/constitution_layer_kit/ save its subpackage testing (code), and under that
+                    subpackage and shared/tests/ (tests): the subpackage holds what only tests use, the
+                    fixtures that the modules' tests share and the helpers of the diagnosis's tests and
+                    play, so it is counted as tests and never as code;
+  functions,        the functions of that code's Python, none of the subpackage testing, and their
+  cc_max,           complexity, counted as above;
+  cc_over_10
+  shared_imports    0: the package's imports of itself are its own, and count under own_imports;
+  own_imports       the import statements of that same Python that import constitution_layer_kit, a
+                    relative import counted too;
+  churn_90d         the commits, merges left out, of the last 90 days that touch shared/, its pages and
+                    its tests among them.
+The totals row takes in the row `shared` too, in each of the three tables and in the JSON key `totals`:
+it sums every key, save cc_max, which stays the largest of all rows. To the keys of the other two tables
+that row adds 0. No other code has a row: the kit's own scripts, under scripts/, stand in none of the
+three tables and not in the complexity list, and of this script's modes only --loc counts them.
+
 Modes:  no arguments    the three tables on stdout: the documents, the proof kinds, the code;
         --json <path>   the tables on stdout and the same numbers as one JSON object in <path>;
         --json -        the JSON object on stdout, and no tables;
         --complexity [<n>]
                         the <n> most complex functions of the modules' own Python under plugin/scripts/
-                        (the functions counted above), 20 when <n> is not given, most complex first, ties
-                        by length, as one table on stdout; with --json <path> the table too and the
+                        and of the shared package's code, one list of both (the functions counted
+                        above, the row `shared` among them), 20 when <n> is not given, most complex first,
+                        ties by length, as one table on stdout; with --json <path> the table too and the
                         same list as JSON in <path>; with --json -, the JSON on stdout and no table.
+                        The table gives each function's cc, lines, depth, params and churn_90d, its
+                        name and its path with its line, and names no module: there a function of the
+                        shared package is told by its path, under shared/. No mode lists the modules'
+                        functions alone; the JSON key `module` tells them apart within the <n> listed.
                         Per function, the JSON keys as written:
-                          module, path, line  where it stands;
+                          module, path, line  where it stands; a function of the shared package has
+                                              `shared` for its module;
                           function            its name, under its class or enclosing function;
                           cc                  its cyclomatic complexity, counted as above;
                           lines               the lines from its `def` to its last, docstring included;
@@ -77,8 +107,22 @@ Modes:  no arguments    the three tables on stdout: the documents, the proof kin
         --loc           the lines of the files the kit maintains, counted by cloc, as one tree on
                         stdout: a group of `GROUPS`, then its part, then the language, each line with
                         its files, blank, comment and code lines; a totals line ends the tree, and the
-                        groups' titles follow it. With --json <path> the tree too and the same numbers
-                        as JSON in <path>; with --json -, the JSON on stdout and no tree (decision
+                        groups' titles follow it. After them comes the features' table: each feature of
+                        `FEATURES` with the same four counts, and under it the same per group. A
+                        feature is the content of one purpose that stands in more than one part of the
+                        tree. `FEATURES` names every feature and its patterns: today the feedback tools
+                        and the diagnosis, and no other. A file is in the first feature that one of its
+                        patterns matches, and a file that none matches is in no feature, as most are. A
+                        feature's files are found by their paths alone, so a file of that purpose under
+                        a name no pattern has is in no feature, and nothing says so. So a change that
+                        gives a feature such a file adds the pattern to `FEATURES`; review holds that,
+                        and no check does. No decision record is in a feature. The table is a second cut
+                        of the files the tree counts, and adds nothing to its totals. A feature with no
+                        counted file is left out, and so is a group of a feature with none; the whole
+                        table is left out when no feature holds a file, and the JSON key `features` is
+                        then an empty object (decision dec-0166-feature-table-in-the-line-counts). With
+                        --json <path> the tree and the table too, and the same numbers as JSON in
+                        <path>; with --json -, the JSON alone on stdout, no tree and no table (decision
                         dec-0134-line-counts-in-the-metrics-report). The files are those git tracks; a
                         symbolic link is left out, since each is a test folder's link to code counted
                         where it stands, and so are the files of `GENERATED`. Each file falls in the
@@ -101,6 +145,8 @@ Modes:  no arguments    the three tables on stdout: the documents, the proof kin
                                             (the same four per language), and `parts` (the same
                                             keys per part, `parts` aside);
                           totals            the same keys over every file, `parts` aside;
+                          features          per feature: files, blank, comment and code, `languages`,
+                                            and `groups` (the same keys per group, `groups` aside);
                           uncounted         the paths cloc counted no line of.
 Notes on stderr: a SessionStart command that exits other than 0 or times out (its stdout still counted,
 none when it timed out), and a shallow clone, whose churn is short.
@@ -159,6 +205,9 @@ HANDLE = re.compile(r"([A-Z]?)(\d+)[a-z]?(?:[–-]([A-Z]?)(\d+)[a-z]?)?")
 SPAN = re.compile(r"`([^`]*)`")
 WHY_READ = "a number read from a document it cannot parse would be a guess, and the report states no guess"
 LINK_MODE = "120000"  # git's mode of a symbolic link
+PACKAGE = "constitution_layer_kit"  # the shared package, under shared/
+# the shared package's folder, the name of its row of the code table, and its module in the complexity JSON
+SHARED = "shared"
 # --loc: the files no one maintains by hand — generated, pinned, legal text, or an empty marker — left out
 # of every count
 GENERATED = (
@@ -177,7 +226,11 @@ NAMED_LANGUAGE = {"justfile": "make"}
 GROUPS = (
     ("plugins", "Plugins: what a consumer installs"),
     ("module-dev", "Module dev content: tests, eval cases, MODULE.md and README.md, and the module template"),
-    ("shared", "Shared package: what the gates import, its test helpers, its pages and build file"),
+    (
+        "shared",
+        "Shared package: what the gates import, the feedback tools, the diagnosis runner, its test helpers,"
+        " its own tests, its pages and build file",
+    ),
     (
         "tooling",
         "Kit tooling: tests, checks and CI, setup, runners and reports, and the kit's own agents, skills,"
@@ -195,7 +248,10 @@ PARTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("module-dev", MODULE, ("modules/*",)),
     ("module-dev", "module-template", ("module-template/*",)),
     ("shared", "testing", ("shared/constitution_layer_kit/testing/*",)),
-    ("shared", "runtime", ("shared/constitution_layer_kit/*",)),
+    ("shared", "feedback", ("shared/constitution_layer_kit/feedback/*",)),
+    ("shared", "diagnose", ("shared/constitution_layer_kit/diagnose/*",)),
+    ("shared", "gates", ("shared/constitution_layer_kit/*",)),
+    ("shared", "tests", ("shared/tests/*",)),
     ("shared", "docs", ("shared/*",)),
     ("tooling", "tests", ("scripts/layered-fixture/*", "scripts/tests/*", "scripts/git-hooks/tests/*")),
     (
@@ -228,6 +284,41 @@ OTHER = (
     "Matched by no part: add a pattern to PARTS in a group that GROUPS names, or, if no one maintains"
     " the file by hand, add it to GENERATED",
 )
+# --loc: each feature the table after the tree sums, in the order it shows them, and its fnmatch patterns
+# over the path from the kit root (`*` crosses a slash). A feature is the content of one purpose that stands
+# in more than one part of the tree. A file is in the first feature, in this order, that one of its patterns
+# matches, and a file that none matches is in no feature, as most are. The patterns name the folders and the
+# file names that purpose uses today: a file of it under another name is in no feature, and nothing says so.
+# So a change that gives a feature a file under a name no pattern has adds the pattern here; review holds
+# that, and no check does. No decision record is in a feature: a record rules on a feature and is no part of
+# it.
+FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "feedback",
+        ("shared/constitution_layer_kit/feedback/*", "shared/tests/test_feedback_*", "shared/FEEDBACK.md"),
+    ),
+    (
+        "diagnosis",
+        (
+            "shared/constitution_layer_kit/diagnose/*",
+            "shared/constitution_layer_kit/testing/player.py",
+            "shared/constitution_layer_kit/testing/sample.py",
+            "shared/constitution_layer_kit/testing/stand_in.py",
+            "shared/tests/test_diagnose*",
+            "shared/DIAGNOSE.md",
+            "modules/*/plugin/scripts/diagnose.*",
+            "modules/*/plugin/scripts/*/diagnose_*",
+            "modules/*/plugin/skills/diagnose/*",
+            "modules/*/tests/test_diagnose*",
+            "modules/*/tests/made_up_*",
+            "modules/*/tests/ends_in_words.py",
+            "modules/*/evals/diagnose/*",
+            "module-template/diagnosis.md",
+            "scripts/play-diagnosis.py",
+        ),
+    ),
+)
+FEATURES_TITLE = "Features: the files of one purpose, over the groups; each is also in the tree above"
 COUNTS = ("files", "blank", "comment", "code")
 
 
@@ -489,8 +580,8 @@ def git(*args: str) -> str:
 
 
 def tracked(root: Path, folders: Iterable[str]) -> list[Path]:
-    """The `.py` and `.sh` files git tracks under the folders of `root`, a module folder or its plugin/
-    folder, symbolic links left out."""
+    """The `.py` and `.sh` files git tracks under the folders of `root`, a module folder, its plugin/
+    folder or the kit's shared/ folder, symbolic links left out."""
     out: list[Path] = []
     for line in git("ls-files", "-s", "--", *(str(root.relative_to(KIT) / f) for f in folders)).splitlines():
         mode, _, rest = line.partition(" ")
@@ -642,11 +733,25 @@ def churn(path: Path) -> int:
     return len(git("log", "--no-merges", since, "--format=%H", "--", str(path.relative_to(KIT))).split())
 
 
+def shared_files() -> tuple[list[Path], list[Path]]:
+    """The shared package's tracked `.py` and `.sh` files, symbolic links left out, as its code and its
+    tests. The code is what stands under shared/constitution_layer_kit/, save the subpackage testing. The
+    tests are that subpackage, which holds what only tests use, and shared/tests/."""
+    root = KIT / "shared"
+    helpers = root / PACKAGE / "testing"
+    package = tracked(root, (PACKAGE,))
+    code = [path for path in package if helpers not in path.parents]
+    return code, [path for path in package if helpers in path.parents] + tracked(root, ("tests",))
+
+
 def complex_functions(folders: list[Path], top: int) -> list[Function]:
-    """The `top` most complex functions of the modules' own Python, most complex first, ties by length."""
+    """The `top` most complex functions of the modules' own Python and of the shared package's code, most
+    complex first, ties by length. A function of the shared package has `shared` for its module."""
+    sources = [(module.name, own_python(module)) for module in folders]
+    sources.append((SHARED, [path for path in shared_files()[0] if path.suffix == ".py"]))
     found: list[Function] = []
-    for module in folders:
-        for path in own_python(module):
+    for owner, paths in sources:
+        for path in paths:
             named: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
             defined(parse(path), "", named)
             for name, node in named:
@@ -654,7 +759,7 @@ def complex_functions(folders: list[Path], top: int) -> list[Function]:
                 where = str(path.relative_to(KIT))
                 found.append(
                     Function(
-                        module.name,
+                        owner,
                         where,
                         node.lineno,
                         name,
@@ -671,13 +776,11 @@ def complex_functions(folders: list[Path], top: int) -> list[Function]:
     return [replace(f, churn_90d=churned[f.path]) for f in chosen]
 
 
-def read_code(module: Path, into: Metrics) -> None:
-    """Lines, functions, complexity and imports of the module's tracked code."""
-    plugin = module / "plugin"
-    into.code_lines = sum(lines_of(p) for p in tracked(plugin, ("scripts", "hooks")))
-    into.test_lines = sum(lines_of(p) for p in tracked(module, ("tests",)))
-    packages = {p.name for p in own_packages(plugin)}
-    for path in own_python(module):
+def read_functions(paths: list[Path], packages: set[str], into: Metrics) -> None:
+    """Functions, complexity and imports of the Python files `paths`, whose own packages are `packages`.
+    An import of constitution_layer_kit counts as shared, save where that package is itself one of
+    `packages`, as in the row `shared`: there it is the package's own."""
+    for path in paths:
         for node in ast.walk(parse(path)):
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 score = complexity(node)
@@ -692,8 +795,29 @@ def read_code(module: Path, into: Metrics) -> None:
                     [node.module or ""] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]
                 )
                 tops = {name.partition(".")[0] for name in names}
-                into.shared_imports += "constitution_layer_kit" in tops
+                into.shared_imports += PACKAGE in tops and PACKAGE not in packages
                 into.own_imports += bool(tops & packages)
+
+
+def read_code(module: Path, into: Metrics) -> None:
+    """Lines, functions, complexity and imports of the module's tracked code."""
+    plugin = module / "plugin"
+    into.code_lines = sum(lines_of(p) for p in tracked(plugin, ("scripts", "hooks")))
+    into.test_lines = sum(lines_of(p) for p in tracked(module, ("tests",)))
+    read_functions(own_python(module), {p.name for p in own_packages(plugin)}, into)
+
+
+def measure_shared() -> Metrics:
+    """The row `shared`: the code keys of the shared package, and every other key 0. It has no hooks file,
+    so hook_events is 0, and no import of it counts as shared, so shared_imports is 0."""
+    into = Metrics()
+    code, tests = shared_files()
+    into.code_lines = sum(lines_of(p) for p in code)
+    into.test_lines = sum(lines_of(p) for p in tests)
+    read_functions([path for path in code if path.suffix == ".py"], {PACKAGE}, into)
+    since = f"--since={CHURN_DAYS} days ago"
+    into.churn_90d = len(git("log", "--no-merges", since, "--format=%H", "--", SHARED).split())
+    return into
 
 
 def readable(path: Path) -> str:
@@ -756,7 +880,8 @@ class Lines:
 
 @dataclass
 class Branch:
-    """A group, a part or the totals: its lines, per language, and, for a group, per part."""
+    """A group, a part, a feature or the totals: its lines, per language, and, for a group, per part; for
+    a feature, per group, held in `parts` too."""
 
     lines: Lines = field(default_factory=Lines)
     languages: dict[str, Lines] = field(default_factory=dict)
@@ -766,13 +891,15 @@ class Branch:
         self.lines.add(row)
         self.languages.setdefault(language, Lines()).add(row)
 
-    def as_json(self) -> dict[str, object]:
+    def as_json(self, within: str = "parts") -> dict[str, object]:
+        """The JSON of the branch, its `parts` under the key `within`: `parts` for a group, `groups` for a
+        feature."""
         out: dict[str, object] = {
             **asdict(self.lines),
             "languages": {name: asdict(lines) for name, lines in by_code(self.languages)},
         }
         if self.parts:
-            out["parts"] = {name: part.as_json() for name, part in self.parts.items()}
+            out[within] = {name: part.as_json() for name, part in self.parts.items()}
         return out
 
 
@@ -785,6 +912,15 @@ def place_of(path: str) -> tuple[str, str] | None:
         if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns):
             return group, path.split("/")[1] if part == MODULE else part
     return OTHER[0], "unsorted"
+
+
+def feature_of(path: str) -> str | None:
+    """The feature of a path from the kit root, the first of FEATURES that one of its patterns matches:
+    None for a file of no feature."""
+    for name, patterns in FEATURES:
+        if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns):
+            return name
+    return None
 
 
 def maintained() -> list[str]:
@@ -885,6 +1021,25 @@ def count_lines(
     return {name: found[name] for name in order if name in found}, total, uncounted
 
 
+def count_features(paths: list[str], counted: dict[str, dict[str, object]]) -> dict[str, Branch]:
+    """The features in the order of FEATURES, each with its groups in the order of GROUPS, `other` last; a
+    feature or a group with no counted file left out. A second cut of the files count_lines counts: a file
+    cloc counted no line of is in no feature either."""
+    found: dict[str, Branch] = {}
+    for path in paths:
+        row, place, name = counted.get(path), place_of(path), feature_of(path)
+        if row is None or place is None or name is None:
+            continue
+        language, numbers = numbers_of(path, row)
+        feature = found.setdefault(name, Branch())
+        feature.add(language, numbers)
+        feature.parts.setdefault(place[0], Branch()).add(language, numbers)
+    order = [name for name, _ in GROUPS] + [OTHER[0]]
+    for feature in found.values():
+        feature.parts = {name: feature.parts[name] for name in order if name in feature.parts}
+    return {name: found[name] for name, _ in FEATURES if name in found}
+
+
 def part_order(parts: dict[str, Branch]) -> list[str]:
     """The names of a group's parts: those PARTS names in its order, then the module folders, sorted."""
     named = list(dict.fromkeys(part for _, part, _ in PARTS if part in parts))
@@ -896,8 +1051,9 @@ def by_code(languages: dict[str, Lines]) -> list[tuple[str, Lines]]:
     return sorted(languages.items(), key=lambda item: (-item[1].code, item[0]))
 
 
-def line_tree(found: dict[str, Branch], total: Branch, version: str) -> str:
-    """The line counts as one plain-text tree: group, part, language."""
+def line_tree(found: dict[str, Branch], total: Branch, features: dict[str, Branch], version: str) -> str:
+    """The line counts as plain text: one tree of group, part and language, its totals line, the groups'
+    titles, and then the features' table, feature and group, left out when no feature holds a file."""
     blocks: list[list[tuple[str, Lines]]] = []
     for name, group in found.items():
         rows = [(name, group.lines)]
@@ -905,22 +1061,34 @@ def line_tree(found: dict[str, Branch], total: Branch, version: str) -> str:
             rows.append((f"  {part_name}", part.lines))
             rows.extend((f"    {language}", lines) for language, lines in by_code(part.languages))
         blocks.append(rows)
-    label = "group / part / language"
-    width = max(len(label), *(len(text) for rows in blocks for text, _ in rows))
+    cut = [
+        [(name, feature.lines), *((f"  {group}", within.lines) for group, within in feature.parts.items())]
+        for name, feature in features.items()
+    ]
+    label, cut_label = "group / part / language", "feature / group"
+    width = max(len(label), *(len(text) for rows in blocks + cut for text, _ in rows))
 
     def line(text: str, lines: Lines) -> str:
         return text.ljust(width) + "".join(f"  {getattr(lines, key):>8}" for key in COUNTS)
 
-    head = label.ljust(width) + "".join(f"  {key:>8}" for key in COUNTS)
+    def block(rows: list[list[tuple[str, Lines]]]) -> str:
+        return "\n\n".join("\n".join(line(text, lines) for text, lines in one) for one in rows)
+
+    columns = "".join(f"  {key:>8}" for key in COUNTS)
+    head = label.ljust(width) + columns
     rule = "-" * len(head)
-    body = "\n\n".join("\n".join(line(text, lines) for text, lines in rows) for rows in blocks)
     titles = dict(GROUPS) | {OTHER[0]: OTHER[1]}
     legend = "\n".join(f"  {name.ljust(width)}{titles[name]}" for name in found)
     title = f"Lines of the files the kit maintains, counted by cloc {version}, advisory: a report, no verdict"
-    return "\n".join([title, head, rule, body, rule, line("totals", total.lines), "", "Groups:", legend])
+    out = [title, head, rule, block(blocks), rule, line("totals", total.lines), "", "Groups:", legend]
+    if cut:
+        out += ["", FEATURES_TITLE, cut_label.ljust(width) + columns, rule, block(cut)]
+    return "\n".join(out)
 
 
-def line_report(found: dict[str, Branch], total: Branch, version: str, uncounted: list[str]) -> str:
+def line_report(
+    found: dict[str, Branch], total: Branch, features: dict[str, Branch], version: str, uncounted: list[str]
+) -> str:
     return json.dumps(
         {
             "advisory": "a report of law 5 of CLAUDE.md: it judges nothing",
@@ -928,6 +1096,7 @@ def line_report(found: dict[str, Branch], total: Branch, version: str, uncounted
             "cloc": version,
             "groups": {name: group.as_json() for name, group in found.items()},
             "totals": total.as_json(),
+            "features": {name: feature.as_json("groups") for name, feature in features.items()},
             "uncounted": uncounted,
         },
         indent=2,
@@ -936,16 +1105,18 @@ def line_report(found: dict[str, Branch], total: Branch, version: str, uncounted
 
 
 def lines_mode(json_path: str | None) -> None:
-    """The --loc mode: the cloc runs, the tree on stdout or the JSON, a note for the uncounted files."""
+    """The --loc mode: the cloc runs, the tree and the features' table on stdout or the JSON, a note for
+    the uncounted files."""
     paths = maintained()
     version, counted = counted_files(paths)
     found, total, uncounted = count_lines(paths, counted)
-    written = line_report(found, total, version, uncounted)
+    features = count_features(paths, counted)
+    written = line_report(found, total, features, version, uncounted)
     if json_path == "-":
         print(written)
     else:
         write(json_path, written)
-        print(line_tree(found, total, version), flush=True)
+        print(line_tree(found, total, features, version), flush=True)
     if uncounted:
         print(
             f"note: {len(uncounted)} maintained files of no language cloc knows, in no count:"
@@ -968,29 +1139,46 @@ def table(title: str, keys: tuple[str, ...], rows: list[tuple[str, dict[str, int
     return "\n".join([*head, rule, *body[:-1], rule, body[-1]])
 
 
-def tables(measured: dict[str, Metrics], total: Metrics) -> str:
-    named = [*measured.items(), ("totals", total)]
-    flat = [(name, {k: v for k, v in asdict(m).items() if k != "proof_kinds"}) for name, m in named]
-    kinds = [(name, m.proof_kinds) for name, m in named]
+def tables(measured: dict[str, Metrics], shared: Metrics, total: Metrics) -> str:
+    """The three tables. The row `shared` stands in the code table alone, after the modules: the shared
+    package has no module document. The totals row of each table sums that row too, which holds 0 for
+    every key of the other two tables."""
+
+    def flat(named: list[tuple[str, Metrics]]) -> list[tuple[str, dict[str, int]]]:
+        return [(name, {k: v for k, v in asdict(m).items() if k != "proof_kinds"}) for name, m in named]
+
+    modules = [*measured.items(), ("totals", total)]
+    with_shared = [*measured.items(), (SHARED, shared), ("totals", total)]
     return "\n\n".join(
         [
             table(
                 "Documents (MODULE.md, skills, session start), advisory: a report, never a verdict",
                 DOCUMENT_KEYS,
-                flat,
+                flat(modules),
             ),
-            table("Acceptance items per proof kind (MODULE.md section 10)", KINDS, kinds),
-            table("Code (git-tracked .py and .sh, links left out)", CODE_KEYS, flat),
+            table(
+                "Acceptance items per proof kind (MODULE.md section 10)",
+                KINDS,
+                [(name, m.proof_kinds) for name, m in modules],
+            ),
+            table(
+                "Code (git-tracked .py and .sh, links left out; the row shared is the shared package)",
+                CODE_KEYS,
+                flat(with_shared),
+            ),
         ]
     )
 
 
-def report(measured: dict[str, Metrics], total: Metrics, commit: str, notes: list[str]) -> str:
+def report(
+    measured: dict[str, Metrics], shared: Metrics, total: Metrics, commit: str, notes: list[str]
+) -> str:
     return json.dumps(
         {
             "advisory": "a report of law 5 of CLAUDE.md: it judges nothing",
             "commit": commit,
             "modules": {name: asdict(m) for name, m in measured.items()},
+            "shared": {key: getattr(shared, key) for key in CODE_KEYS},
             "totals": asdict(total),
             "notes": notes,
         },
@@ -1008,7 +1196,8 @@ def ranking(functions: list[Function]) -> str:
         for f in functions
     ]
     title = (
-        f"The {len(functions)} most complex functions of the modules' own code, advisory: a list, no verdict"
+        f"The {len(functions)} most complex functions of the modules' own code and of the shared package,"
+        " advisory: a list, no verdict"
     )
     return "\n".join([title, head, "-" * len(head), *rows])
 
@@ -1085,14 +1274,15 @@ def main(argv: list[str]) -> int:
                 print(f"note: {note}", file=sys.stderr)
             return OK
         measured = {module.name: measure(module, notes) for module in folders}
+        shared = measure_shared()
         commit = git("rev-parse", "HEAD").strip()
-        total = totals(measured)
-        written = report(measured, total, commit, notes)
+        total = totals({**measured, SHARED: shared})
+        written = report(measured, shared, total, commit, notes)
         if args.json == "-":
             print(written)
         else:
             write(args.json, written)
-            print(tables(measured, total))
+            print(tables(measured, shared, total))
     except Broken as broken:
         print(f"BROKEN: {broken}")
         return BROKEN

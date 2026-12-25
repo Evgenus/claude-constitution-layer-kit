@@ -5160,7 +5160,10 @@ def test_effect_shared_entry(subject: Subject) -> None:
     enabled for this project with an effect entry, one enabled for it with none, one disabled, one enabled
     for another project, the headline counts 1 report of 2 enabled and the entry's own report follows, run
     with the same flags. A plugin enabled for it and installed behind a folder nobody may search is a note
-    after the headline, on every Python. A list that is no JSON is the U6 failure, exit 1, nothing run."""
+    after the headline, on every Python. A list that is no JSON is the U6 failure, exit 1, nothing run.
+    A linked work tree of the project is the project: run in one, the entry runs the plugin installed for
+    the main checkout, and run in the main checkout, the one installed for the linked work tree. A plugin
+    installed for another repository is never run, also under the GIT_DIR git sets for a commit hook."""
     it = shared(subject, "effect_shared_entry")
     root = it.h.fresh_consumer().root
     other, bare = it.h.scratch_dir(), it.h.scratch_dir()
@@ -5212,6 +5215,53 @@ def test_effect_shared_entry(subject: Subject) -> None:
             "EFFECT: 1 plugin(s) with an effect report, of 3 enabled for this project",
             note,
         ], f"exit {unreached.code}; stdout {unreached.stdout!r}"
+    # a linked work tree of the project is the project, whichever of the two the install was made in
+    tree, foreign = it.h.scratch_dir() / "tree", it.h.scratch_dir()
+    quiet = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    subprocess.run(["git", "init", "-q", str(foreign)], check=True, capture_output=True, env=quiet)
+    subprocess.run(
+        ["git", "worktree", "add", "-q", "-b", "side", str(tree)],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        env=quiet,
+    )
+    git_dir = subprocess.run(
+        ["git", "rev-parse", "--absolute-git-dir"], cwd=tree, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    one_of_one = "EFFECT: 1 plugin(s) with an effect report, of 1 enabled for this project"  # typed by hand
+    for stands, installed in ((tree, root), (root, tree)):
+        (folder / "list.json").write_text(
+            json.dumps(
+                [
+                    {"id": "a@m", "enabled": True, "installPath": str(plugin), "projectPath": str(installed)},
+                    {"id": "d@m", "enabled": True, "installPath": str(plugin), "projectPath": str(foreign)},
+                ]
+            ),
+            encoding="utf-8",
+        )
+        # under GIT_DIR a git call kept as it is answers for this repository in the other one's folder
+        hook = {"GIT_DIR": git_dir if stands == tree else str(root / ".git")}
+        variants: tuple[dict[str, str], ...] = ({}, hook)
+        for extra in variants:
+            ran = effect_run(it, stands, "--since", "2026-11-03", env={**env, **extra}, command=shared_entry)
+            said = ran.stdout.splitlines()
+            assert ran.code == 0 and said[:1] == [one_of_one] and len(said) > 1, (
+                f"in {stands}, installed for {installed}, with {sorted(extra)}: exit {ran.code};"
+                f" stdout {ran.stdout!r}; stderr {ran.stderr!r}"
+            )
+            assert said[1].startswith(f"EFFECT: {it.ns}: "), f"the report itself: {ran.stdout!r}"
+            assert sum(line.startswith("EFFECT: ") for line in said) == 2, f"one report: {ran.stdout!r}"
+    # GIT_DIR and GIT_WORK_TREE name the project from a folder outside it: the question about the run's own
+    # repository keeps them, so the install made in the linked work tree is still the project's
+    named = {"GIT_DIR": str(root / ".git"), "GIT_WORK_TREE": str(root)}
+    outside = effect_run(
+        it, it.h.scratch_dir(), "--since", "2026-11-03", env={**env, **named}, command=shared_entry
+    )
+    assert outside.code == 0 and outside.stdout.splitlines()[:1] == [one_of_one], (
+        f"from outside, the project named by GIT_DIR and GIT_WORK_TREE: exit {outside.code};"
+        f" stdout {outside.stdout!r}; stderr {outside.stderr!r}"
+    )
     broken = fake_claude(it.h.scratch_dir(), "echo 'this is no list'\n")
     failed = effect_run(it, root, env=broken, command=shared_entry)
     wanted = (  # typed by hand
@@ -5423,3 +5473,72 @@ def test_name_not_utf8(subject: Subject) -> None:
     assert output.log_file is not None
     records = [json.loads(line) for line in output.log_file.read_text(encoding="utf-8").splitlines()]
     assert [r["text"] for r in records] == [odd], str(records)
+
+
+@item(208, "effect report: an install made in another work tree of the repository is this project's")
+def test_effect_switch_off_in_a_work_tree(subject: Subject) -> None:
+    """The plugin list ties a project-scope install to the folder it was made in. A module whose report
+    counts whether its plugin is switched off reads such an entry as the project's own where that folder is
+    a work tree of the project's repository: run in a linked work tree with the install made in the main
+    checkout, and run in the main checkout with the install made in the linked work tree, the report is the
+    one the main checkout gives for its own install. For an install made in another repository it is the
+    one a list without the plugin gives, with the note U7.1, also under the GIT_DIR git sets for a commit
+    hook, where a git call kept as it is would answer for this repository in every folder. A plugin
+    installed in the main checkout and again in the linked work tree is one plugin of the project: the
+    report counts it once, as for its own install. A module with no such rule gives one report for all,
+    and passes."""
+    it = shared(subject, "effect_switch_off_in_a_work_tree")
+    main = it.h.fresh_consumer().root
+    tree, foreign = it.h.scratch_dir() / "tree", it.h.scratch_dir()
+    quiet = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    subprocess.run(["git", "init", "-q", str(foreign)], check=True, capture_output=True, env=quiet)
+    subprocess.run(
+        ["git", "worktree", "add", "-q", "-b", "side", str(tree)],
+        cwd=main,
+        check=True,
+        capture_output=True,
+        env=quiet,
+    )
+    git_dir = subprocess.run(
+        ["git", "rev-parse", "--absolute-git-dir"], cwd=tree, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    def report(stands: Path, *installed: Path, hooked: bool = False) -> tuple[int | None, str, str]:
+        listed = [
+            {
+                "id": f"{it.ns}@m",
+                "enabled": False,
+                "installPath": str(it.h.scripts.parent),
+                "projectPath": str(p),
+            }
+            for p in installed
+        ]
+        body = f'[ "$*" = "plugin list --json" ] && echo {shlex.quote(json.dumps(listed))}\n'
+        env = fake_claude(it.h.scratch_dir(), body)
+        if hooked:
+            env["GIT_DIR"] = git_dir if stands == tree else str(main / ".git")
+        ran = effect_run(it, stands, env=env)
+        return ran.code, ran.stdout, ran.stderr
+
+    own, unlisted = report(main, main), report(main)
+    for stands, installed in ((tree, main), (main, tree)):
+        for hooked in (False, True):
+            found = report(stands, installed, hooked=hooked)
+            assert found == own, (
+                f"in {stands}, installed for {installed}, GIT_DIR {hooked}: {found}\nthe project's own: {own}"
+            )
+    for stands in (main, tree):  # installed in both work trees: one plugin, counted once
+        for folders in ((main, tree), (tree, main)):
+            found = report(stands, *folders)
+            assert found == own, f"in {stands}, installed for {folders}: {found}\nthe project's own: {own}"
+    for stands in (main, tree):
+        for hooked in (False, True):
+            found = report(stands, foreign, hooked=hooked)
+            assert found == unlisted, (
+                f"in {stands}, installed for another repository, GIT_DIR {hooked}: {found}\n"
+                f"a list without the plugin: {unlisted}"
+            )
+    note = "the plugin list names this plugin for no scope of this project"  # U7.1, typed by hand
+    assert (note in unlisted[1] + unlisted[2]) == (own != unlisted), (
+        f"a module with the rule says U7.1 for a list without its plugin, and only such a module: {unlisted}"
+    )
