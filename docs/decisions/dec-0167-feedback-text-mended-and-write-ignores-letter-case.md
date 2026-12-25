@@ -109,7 +109,7 @@ The evidence is runs on a volume that folds letter case, on 2026-12-25. Each cas
 
 What the tools miss of sessions in a git worktree is a standing limit, which R20 states.
 
-<a id="r14"></a>**R14.** The session writes no other file, inside the project or outside it. A command's output goes to the next command through a pipe, never through a saved file. This mends finding S1 of the second trial, of 2026-12-25. After a hit above the first section, the session writes every section again into a new file. That new file is then the one feedback file.
+<a id="r14"></a>**R14.** The session writes no other file, inside the project or outside it. A command's output goes to the next command through a pipe, never through a saved file. This mends finding S1 of the second trial, of 2026-12-25. After a hit above the first section, the session writes every section again into a new file. That new file is then the one feedback file. The session tells the developer that the old file still stands and may hold project words.
 
 <a id="r15"></a>**R15.** A hit of the check can be a word of the kit that is also a name in the project, such as a dial's name. The session then describes it in other words (finding S2 of the second trial, of 2026-12-25).
 
@@ -117,11 +117,11 @@ What the tools miss of sessions in a git worktree is a standing limit, which R20
 
 <a id="r17"></a>**R17.** If the plugin list names no enabled `const-` plugin, the session writes that and notes it for the section `not-read`. It does not look for enabled plugins another way. A tool that says it took 0 plugins is noted there too. The tools keep taking only what the list names as enabled, and that limit is accepted. This mends finding S4 of the second trial, of 2026-12-25.
 
-<a id="r18"></a>**R18.** The text says where a module's message keys stand. Most message keys start a function's name in the plugin's file `messages.py`, beside `effect_rules.py`. The text of a key that is not there stands in another file of that folder. This mends finding S6 of the second trial, of 2026-12-25.
+<a id="r18"></a>**R18.** The text says where a module's message keys stand. Most message keys start a function's name in the plugin's file `messages.py`, beside `effect_rules.py`. The text of a key that is not there mostly stands in another file of that folder, or in the file `messages.py` of the installed package. This mends finding S6 of the second trial, of 2026-12-25.
 
 <a id="r19"></a>**R19.** A dial's value may be written where it is a number, `true` or `false`, besides the kit's own words. A path, a pattern or a name of the project is still never written (finding S7 of the second trial, of 2026-12-25).
 
-<a id="r20"></a>**R20.** At the start of step 0 the session checks by git whether it runs in a git worktree of the project. In one, it tells the developer that the tools read almost nothing there. It then asks one question: go on there, or start again in a session in the project's main folder. The limit behind it is accepted. In a worktree, `counts` and `gates` take no plugin that the plugin list ties to the main folder. Each folder's sessions keep their transcripts in a folder of their own. So a run in one folder misses those of the others, save those that a module's log names. This mends finding S8 of the second trial, confirmed on 2026-12-25.
+<a id="r20"></a>**R20.** At the start of step 0 the session checks by git whether it runs in a git worktree of the project. In one, it tells the developer that `counts` and `gates` read almost nothing there. It then asks one question: go on there, or start again in a session in the project's main folder. The section `run` also says whether the session ran in a git worktree. The limit behind it is accepted. In a worktree, `counts` and `gates` take no plugin that the plugin list ties to the main folder. Each folder's sessions keep their transcripts in a folder of their own. So a run in one folder mostly misses those of the others. This mends finding S8 of the second trial, confirmed on 2026-12-25.
 
 ## Applied
 
@@ -150,7 +150,7 @@ A later commit of the same branch raises the version, as R12 says.
 6. R10 — Items [t1](../../shared/FEEDBACK.md#t1) and [x1](../../shared/FEEDBACK.md#x1) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 7. R11 — Item [t4](../../shared/FEEDBACK.md#t4) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 8. R12 — [Rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11), on when the version is raised, and [rule 12](../policies/plc-0009-shared-code.md#r12) of that policy, on no module raised. History only: that the commit which raises the version names its number.
-9. R13 — history only: findings of the day. Its sentence on git worktrees: limit [x14](../../shared/FEEDBACK.md#x14) of [kit-shared-feedback](../../shared/FEEDBACK.md).
+9. R13 — history only: findings of the day.
 10. R14, R16 — Items [t1](../../shared/FEEDBACK.md#t1) and [t6](../../shared/FEEDBACK.md#t6) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 11. R15 — Item [t6](../../shared/FEEDBACK.md#t6) of [kit-shared-feedback](../../shared/FEEDBACK.md).
 12. R17 — Items [t3](../../shared/FEEDBACK.md#t3) and [x13](../../shared/FEEDBACK.md#x13) of [kit-shared-feedback](../../shared/FEEDBACK.md).

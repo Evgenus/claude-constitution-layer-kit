@@ -26,7 +26,7 @@ Every command of the feedback tools starts with `python3 -m constitution_layer_k
 
 ## Step 0. Agree on the run
 
-First run `git rev-parse --path-format=absolute --git-dir --git-common-dir`. It prints one path twice in the project's main folder, and two different paths in a git worktree. In a worktree, tell the developer that the tools read almost nothing there. Then ask one question: go on here, or start again in a session in the project's main folder?
+First run `git rev-parse --path-format=absolute --git-dir --git-common-dir`. It prints one path twice in the project's main folder, and two different paths in a git worktree. In a worktree, tell the developer that `feedback counts` and `feedback gates` read almost nothing there. Then ask one question: go on here, or start again in a session in the project's main folder?
 
 Then ask these three things, one at a time. Offer the default where this text gives one:
 
@@ -34,7 +34,7 @@ Then ask these three things, one at a time. Offer the default where this text gi
 - **The transcripts.** Claude Code keeps this project's session transcripts under its own configuration folder, in `projects`, in a folder named after the project's path. The folder's name is made from that path, with `-` for every character that is not an ASCII letter or digit. A very long name is cut. Work the name out, and ask one yes-or-no question: may you read the transcripts in that folder? Do not list or open the folder before the yes. If it is not there after a yes, ask the developer to name it. If the answer is no, skip step 2 whole, and say so in the section `not-read`. Even without `--transcripts`, `feedback counts` reads the transcripts that the modules' own logs name.
 - **The feedback file.** Default: `kit-feedback-<today's date>.md` in a folder that git ignores, or in a place outside the repository. `feedback write` makes no folder, so the folder must already exist. It refuses a path that git tracks, or that the path's own repository does not ignore. That way the file is not committed by accident.
 
-Then write the section `run`: the date, the period, and what you were allowed to read.
+Then write the section `run`: the date, the period, what you were allowed to read, and whether this session ran in a git worktree.
 
 Every section is written the same way. Send the section's text on standard input to `feedback write --file <the file> --section <name>`. The tool waits until that text ends, so always send the text with the command. Writing a section again replaces it.
 
@@ -63,7 +63,7 @@ If you may not read the transcripts, skip this step whole and say so in the sect
 
 Its output is now the section `counts`, as it is. Read it there. A line that ends in `run again with --reader to judge them` is expected. Run no reader, and leave the line as it is.
 
-A rule stands there by its key, such as `W4`. Each plugin has its own `W` keys. Its file `effect_rules.py`, in a folder inside the plugin's `scripts` folder, says what they mean. A message key of a module, such as `L2`, mostly starts a function's name in the file `messages.py` beside it, in small letters. The text of a key that is not there stands in another file of that folder. `claude plugin list --json` prints where the plugin stands, as its `installPath`. The keys `B1` to `B6` are the ways a rule is bypassed or missed. The file `effect.py` of the installed package explains them, and `python3 -c "import constitution_layer_kit as kit; print(kit.__path__[0])"` prints its folder. Reading the kit's own files is fine, and it is never a leak.
+A rule stands there by its key, such as `W4`. Each plugin has its own `W` keys. Its file `effect_rules.py`, in a folder inside the plugin's `scripts` folder, says what they mean. A message key of a module, such as `L2`, mostly starts a function's name in the file `messages.py` beside it, in small letters. The text of a key that is not there mostly stands in another file of that folder, or in the file `messages.py` of the installed package. `claude plugin list --json` prints where the plugin stands, as its `installPath`. The keys `B1` to `B6` are the ways a rule is bypassed or missed. The file `effect.py` of the installed package explains them, and `python3 -c "import constitution_layer_kit as kit; print(kit.__path__[0])"` prints its folder. Reading the kit's own files is fine, and it is never a leak.
 
 ## Step 3. The gates today
 
@@ -124,7 +124,7 @@ Write the section `not-read`: every step that was skipped or that failed, with t
 
 ## Step 7. Check for leaks, then hand over
 
-Run `feedback check --file <the file>`. It searches the file for this project's own words and for anything shaped like a path, an address or a link. Each hit names its line and its section. For each hit, rewrite that section in general words and run the check again, until it is green. A hit can be a word of the kit that is also a name in this project, such as a dial's name. Describe it in other words then. A hit above the first section means the file was changed by hand: write every section again into a new file. That new file is then the one feedback file of rule 1. The check does not judge the lines that `feedback write` made: the title, the version line and the nine headings.
+Run `feedback check --file <the file>`. It searches the file for this project's own words and for anything shaped like a path, an address or a link. Each hit names its line and its section. For each hit, rewrite that section in general words and run the check again, until it is green. A hit can be a word of the kit that is also a name in this project, such as a dial's name. Describe it in other words then. A hit above the first section means the file was changed by hand: write every section again into a new file. That new file is then the one feedback file of rule 1. Tell the developer that the old file still stands and may hold project words. The check does not judge the lines that `feedback write` made: the title, the version line and the nine headings.
 
 The check knows names. It does not look for a project word that is also a word of the output of `feedback counts` or `feedback gates`, such as `report`. It cannot know a secret that is told in other words. So read the whole file once more as a stranger would, and fix what you find.
 
