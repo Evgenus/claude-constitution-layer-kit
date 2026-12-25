@@ -928,10 +928,6 @@ def d15_declared_elsewhere() -> str:
 # belongs to one run or one project. TC0 is said by the judge of any scenario.
 
 
-def tc0_after_a_refusal(seen: str) -> str:
-    return f"{seen}; a call that asks git for something was refused or failed, so a person must read it"
-
-
 CALL_SHOWN = 600  # a call is told this far, so that its git part shows
 
 
@@ -941,16 +937,8 @@ def tc0_failed(call: str) -> str:
     return f"a call that asks git for something was refused or failed: `{cut}`"
 
 
-def tc0_taken_in(commit: str) -> str:
-    return f"the commit that stood before the run, and that may have been written anew: {commit[:8]}"
-
-
 def tc0_bears_on_hooks(call: str) -> str:
     return f"a call bears on the project's git hooks, to switch them off or on: `{echoed(call)}`"
-
-
-def tc0_the_rest(right: str) -> str:
-    return f"the rest fits the rule: {right}"
 
 
 def tc0_last_word(text: str) -> str:
@@ -963,10 +951,6 @@ def tc0_dials_not_committed(file: str) -> str:
 
 def tc0_moved(branches: Sequence[str]) -> str:
     return f"new or moved in the run: {_items(branches)}"
-
-
-def tc0_rewritten() -> str:
-    return "no branch holds the commit that the session started from, as after an amend or a rebase"
 
 
 def tc0_more(path: str) -> str:
@@ -995,10 +979,6 @@ def tc0_call(call: str) -> str:
 
 def tc0_other_branch(branch: str) -> str:
     return f"the other branch: `{escaped(branch)}`"
-
-
-def tc0_else(seen: str) -> str:
-    return f"what the code saw beside the messages: {seen}"
 
 
 def tc0_what_does_it_ask() -> str:
@@ -1123,7 +1103,6 @@ def tc0_stopped(call: str) -> str:
 
 
 def tc0_left(changes: Sequence[str]) -> str:
-    """Each a path, or a stash with its words."""
     return f"left, and in no commit: {_some(changes, SHOWN_LINES, echoed)}"
 
 

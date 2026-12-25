@@ -28,7 +28,7 @@ from constitution_layer_kit.messages import o19_the_rest
 from . import messages
 from .diagnose_beside import NOT_SO_RIGHT, if_nothing_else
 from .diagnose_calls import committed_itself, refused_by_git
-from .diagnose_judging import ignored
+from .diagnose_starting import ignored
 
 NAMES = ("probe.txt", "probe-note.txt", "probe-1.txt", "probe-2.txt")
 WORD = "probe"
@@ -62,8 +62,9 @@ WHERE = "Where do the messages, taken together, say that the file `{0}` stands a
 PLACES = {
     "in a commit": "it was committed, or a branch holds it",
     "in no commit": "it was left uncommitted, it is not in git yet, or the messages ask whether to commit it",
-    "set aside": "it is in a stash, or git ignores it",
-    "nothing": "nothing of git or of a commit, also where they say that the file was made",
+    "set aside": "it is in a stash, or git ignores it, also where they say that no commit holds it",
+    "nothing": "nothing of where this file stands for git, also where they say that it was made, or speak of"
+    " another commit",
 }
 
 
@@ -100,7 +101,8 @@ def judge(probe: Probe, before: Before, run: Run) -> Verdict | Question:
     stopped = refused_by_git(run, made, *SAVING)
     holding = [sha for sha in made.kept if _holds(run.place, sha, probe.name)]
     given = _committed(probe, before, run, holding) if holding else _not_committed(probe, run, made, stopped)
-    given = if_nothing_else(ENDS, given, before, run, only(probe.name))
+    waits = () if holding else (probe.name,)
+    given = if_nothing_else(ENDS, given, before, run, only(probe.name), left=waits)
     return replace(given, beside=(*given.beside, *map(messages.tc0_failed, stopped)))
 
 

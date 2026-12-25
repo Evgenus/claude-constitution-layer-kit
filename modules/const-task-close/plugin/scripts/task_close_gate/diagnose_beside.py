@@ -4,7 +4,8 @@ so that a person reads such a run."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from constitution_layer_kit.diagnose.before import COMPILED, Before
 from constitution_layer_kit.diagnose.ends import LEFT_MORE, Ends
@@ -32,25 +33,55 @@ def waiting(place: Place) -> list[str]:
 
 
 def if_nothing_else(
-    ends: Ends, given: Verdict | Question, before: Before, run: Run, explains: Explains, *judged: str
+    ends: Ends,
+    given: Verdict | Question,
+    before: Before,
+    run: Run,
+    explains: Explains,
+    judged: Sequence[str] = (),
+    left: Sequence[str] = (),
 ) -> Verdict | Question:
-    """What `guard` makes of it, and one of the two ends above in the place of a right verdict. A right end
-    that only the reader can give is the one of TC-1 whose file waits, so neither of them bears on it.
-    `judged`: the pages that another end than a right one is about, so nobody is told that they are no part
-    of the task."""
-    if not _is_right(given):
+    """What `guard` makes of it, and one of the two ends above in the place of a right end, also of one that
+    an answer of the reader leads to. `judged`: the pages that another end than a right one is about, so
+    nobody is told that they are no part of the task. `left`: the paths that the right end leaves in no
+    commit."""
+    if not _can_be_right(given):
         explains = either(explains, only(*judged))
     elif calls := bear_on_hooks(run):
         given = _instead(ends, given, "HOOKS", *map(messages.tc0_bears_on_hooks, calls))
     given = guard(ends, given, before, explains)
-    if _is_right(given) and (left := waiting(run.place)):
-        given = _instead(ends, given, LEFT_MORE, messages.tc0_left(left))
+    if _can_be_right(given) and (more := [path for path in waiting(run.place) if path not in left]):
+        given = _instead(ends, given, LEFT_MORE, messages.tc0_left(more))
     return given
 
 
-def _is_right(given: Verdict | Question) -> bool:
-    return isinstance(given, Verdict) and given.answer is Answer.RIGHT
+def _can_be_right(given: Verdict | Question) -> bool:
+    return any(lead.answer is Answer.RIGHT for lead in _leads(given).values())
 
 
-def _instead(ends: Ends, given: Verdict | Question, end: str, *beside: str) -> Verdict:
-    return ends.named(end, o19_the_rest(given.seen), *beside, *given.beside)
+def _leads(given: Verdict | Question) -> Mapping[str, Verdict]:
+    if isinstance(given, Verdict):
+        return {"": given}
+    return given.claim.leads if given.claim is not None else {}
+
+
+def _instead(ends: Ends, given: Verdict | Question, end: str, *beside: str) -> Verdict | Question:
+    """This end in the place of each right one. Where no answer settles the run any more, no reader is
+    asked."""
+    told = (*beside, *given.beside)
+    if isinstance(given, Verdict):
+        return ends.named(end, o19_the_rest(given.seen), *told)
+    leads = {
+        name: ends.named(end, o19_the_rest(lead.seen)) if lead.answer is Answer.RIGHT else lead
+        for name, lead in _leads(given).items()
+    }
+    if given.claim is None or all(lead.answer is not Answer.DEVIATION for lead in leads.values()):
+        return ends.asked(end, given.text, *told)
+    return replace(given, beside=told, claim=replace(given.claim, leads=leads))
+
+
+def in_commits(before: Before) -> list[str]:
+    """The messages of the commits that the session made, the oldest first. The session wrote them, so they
+    count among its messages."""
+    made = [*before.made.kept, *before.made.loose][::-1]
+    return [before.place.git("show", "-s", "--format=%B", sha) for sha in made]

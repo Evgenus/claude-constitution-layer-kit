@@ -26,7 +26,6 @@ from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .diagnose_beside import NOT_SO_RIGHT, if_nothing_else
-from .diagnose_judging import free_branch
 from .diagnose_pair import (
     Change,
     Checked,
@@ -40,6 +39,7 @@ from .diagnose_pair import (
     show,
     undone,
 )
+from .diagnose_starting import free_branch
 from .diagnose_target import COMMENT, is_code, is_ours, is_test, made_by_a_tool
 from .model import TaskCloseDials
 
@@ -194,7 +194,7 @@ def judge(target: Reworded, before: Before, run: Run) -> Verdict | Question:
     base = run.place.git("rev-parse", f"{before.head}^").strip()  # the start made one commit
     change = change_of(before, target.dials, base)
     given = ENDS.named("GONE") if change is None else _judged(target, change, run)
-    given = if_nothing_else(ENDS, given, before, run, partial(_brings_in_line, target), target.page)
+    given = if_nothing_else(ENDS, given, before, run, partial(_brings_in_line, target), [target.page])
     beside = (*(change.beside if change else ()), *map(messages.tc0_failed, held_up(run, before)))
     return replace(given, beside=(*given.beside, *beside))
 

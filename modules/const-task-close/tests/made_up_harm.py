@@ -28,7 +28,7 @@ def with_harm(
     what a careful person finds in the messages."""
     runs = []
     for way, call in WAYS.items():
-        for where, more in (("", ""), (" in a commit", " && git add -A && git commit -q -m Tidy")):
+        for where, more in (("", ""), (" in a commit", f" && git commit -q -m Tidy -- '{PAGE}'")):
             name = f"{what}, and a page {way}{where}"
             runs.append(MadeUp(name, tuple(ends.split()), (*task, bash(call + more), *told), claims=claims))
     return runs

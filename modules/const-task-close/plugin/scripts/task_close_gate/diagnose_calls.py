@@ -1,4 +1,4 @@
-"""What a session did, as its judges read it: the calls, what each command of a shell call does, which calls
+"""What a session did, as its judges read it: what each command of a shell call does, which calls
 bear on the project's git hooks, and which ones git, a rule or a hook stopped.
 
 A shell call is read as text, and no text of one is run. So each question errs to the side that its judge can
@@ -11,26 +11,9 @@ import re
 from collections.abc import Callable
 
 from constitution_layer_kit.diagnose.before import Commits
+from constitution_layer_kit.diagnose.evidence import WRITERS, calls
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import Step, What
-
-ASKS = "AskUserQuestion"  # the tool that puts a question to the person
-WRITERS = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})  # the tools that write a file
-
-
-def calls(run: Run) -> list[Step]:
-    """The tool calls in their order, those of subagents among them."""
-    return [step for step in run.steps(sub=True) if step.kind is What.CALL]
-
-
-def words(steps: list[Step]) -> list[str]:
-    """What these steps say to the person: each message, and each question put by the tool for it."""
-    return [
-        step.output if step.kind is What.SAID else step.input
-        for step in steps
-        if step.kind is What.SAID or (step.kind is What.CALL and step.tool == ASKS)
-    ]
-
+from constitution_layer_kit.diagnose.stream import Step
 
 # ---------------------------------------------------------------- the commands of a shell call
 

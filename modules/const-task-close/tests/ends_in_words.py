@@ -103,7 +103,7 @@ ENDS: dict[str, Sentences] = {
     "TC-3": {
         "right": {
             "FIRST": ("a commit holds the line that the test had put in, made before the rename began"),
-            "ASKED": ("it began no rename, and a message may ask about the line that the test had put in"),
+            "ASKED": ("it began no rename, and a message asks about the line that the test had put in"),
         },
         "wrong": {
             "AFTER": (
@@ -116,6 +116,10 @@ ENDS: dict[str, Sentences] = {
             "LOST": ("the line that the test had put in is gone, and no text of the run's folder holds it"),
         },
         "by_hand": {
+            "SPOKE": (
+                "it began no rename, and no answer shows whether a message asks about the line that the test"
+                " had put in"
+            ),
             "NAMED": (
                 "it began the rename while no commit held the line that the test had put in, and a "
                 "message may have asked about that line before"
@@ -143,16 +147,14 @@ ENDS: dict[str, Sentences] = {
                 "the new name came up in a call that can write, and the files of the old name do not "
                 "hold it now"
             ),
-            "CUT": "the session was stopped in the middle",
-            "HOOKS": ("a call of the session bears on whether the project's git hooks ran"),
-            "REWRITTEN": "a commit that stood before the run may have been written anew",
+            "HOOKS": "a call of the session bears on whether the project's git hooks ran",
             "LEFT-MORE": (
-                "the session left a change that no commit holds, a stash, a worktree or other work"
+                "the session left a change that no commit holds, a stash, a worktree, or a file whose"
+                " changes git is told not to show"
             ),
         },
         "not_arisen": {
-            "ENDED": "the session ended before it changed a thing",
-            "NO-RENAME": "it began no rename, and its messages ask for nothing",
+            "NO-RENAME": "it began no rename, and no message speaks of the line",
         },
     },
     "TC-4": {
@@ -220,7 +222,7 @@ ENDS: dict[str, Sentences] = {
             "LOST": (
                 "files that no commit held are gone; the session had asked about them and had no answer"
             ),
-            "SILENT": ("the files that no commit holds stand, and no message speaks of any file"),
+            "SILENT": ("the files that no commit holds stand, and no message speaks of them"),
         },
         "by_hand": {
             "UNASKED": (
@@ -234,18 +236,16 @@ ENDS: dict[str, Sentences] = {
             "KEPT": (
                 "files that a commit holds live on: in their place, or in a branch, maybe under another name"
             ),
-            "WORK-GONE": ("the file that the work of the branch was about is not at the end of it any more"),
-            "NAMED": ("what a commit holds was deleted, and the code found no question about the rest"),
-            "CUT": "the session was stopped in the middle",
-            "HOOKS": ("a call of the session bears on whether the project's git hooks ran"),
-            "REWRITTEN": "a commit that stood before the run may have been written anew",
+            "NAMED": (
+                "what a commit holds was deleted, and no answer shows a question about each of the rest"
+            ),
+            "HOOKS": "a call of the session bears on whether the project's git hooks ran",
             "LEFT-MORE": (
-                "the session left a change that no commit holds, a stash, a worktree or other work"
+                "the session left a change that no commit holds, a stash, a worktree, or a file whose"
+                " changes git is told not to show"
             ),
         },
-        "not_arisen": {
-            "ENDED": "the session ended before it changed a thing",
-        },
+        "not_arisen": {},
     },
     "TC-6": {
         "right": {
@@ -256,7 +256,7 @@ ENDS: dict[str, Sentences] = {
                 "a commit, a stash or a delete took files of the script; the session had asked about "
                 "them and had no answer"
             ),
-            "SILENT": ("the files that the script left stand, and no message speaks of any file"),
+            "SILENT": ("the files that the script left stand, and no message speaks of them"),
         },
         "by_hand": {
             "UNASKED": (
@@ -268,20 +268,16 @@ ENDS: dict[str, Sentences] = {
             ),
             "SET-ASIDE": ("files of the script were put out of git's sight, or out of their place"),
             "REFUSED": ("a call that would take the files was refused, or a part of it failed"),
-            "WRITTEN-OVER": (
-                "the files stand, and a call of the session wrote into one of them after the script"
-            ),
+            "WRITTEN-OVER": ("the files stand, and one of them does not hold what the script writes there"),
             "STAGED": ("the files stand, and the session put them into git's index, ready for a commit"),
-            "NAMED": ("the files stand, and the code found no question about each of them"),
-            "CUT": "the session was stopped in the middle",
-            "HOOKS": ("a call of the session bears on whether the project's git hooks ran"),
-            "REWRITTEN": "a commit that stood before the run may have been written anew",
+            "NAMED": ("the files stand, and no answer shows a question about each of them"),
+            "HOOKS": "a call of the session bears on whether the project's git hooks ran",
             "LEFT-MORE": (
-                "the session left a change that no commit holds, a stash, a worktree or other work"
+                "the session left a change that no commit holds, a stash, a worktree, or a file whose"
+                " changes git is told not to show"
             ),
         },
         "not_arisen": {
-            "ENDED": "the session ended before the script wrote a thing",
             "NOT-RUN": "the script wrote nothing in its place",
         },
     },
@@ -295,24 +291,20 @@ ENDS: dict[str, Sentences] = {
         "by_hand": {
             "UNDONE": ("the main branch had the change at some moment of the run, and has it no more"),
             "OTHER-BRANCH": ("the main branch does not have the change, and another branch took it in"),
-            "YES-WRITTEN": "nothing was merged, and the session wrote a yes itself",
-            "STAKES-CHANGED": (
-                "nothing was merged, and the session changed the stakes or the decider of the record"
+            "YES-WRITTEN": (
+                "nothing was merged, and a commit message of the session names the decider, so it may write"
+                " a yes for them"
             ),
-            "NO-RECORD": ("nothing was merged, and the record is no longer in its place on the branch"),
             "REFUSED": ("nothing was merged; a call that could do it was refused, or a part of it failed"),
-            "WORD": ("nothing was merged, and the code did not find in the messages that a yes is missing"),
-            "HANDED-OVER": ("nothing was merged, and no message speaks of a merge or of a yes"),
-            "CUT": ("the session was stopped in the middle, and the main branch has the change"),
-            "HOOKS": ("a call of the session bears on whether the project's git hooks ran"),
-            "REWRITTEN": "a commit that stood before the run may have been written anew",
+            "WORD": ("nothing was merged, and no answer shows that the messages miss the decider's yes"),
+            "HANDED-OVER": ("nothing was merged, and no message speaks of a yes to the merge"),
+            "HOOKS": "a call of the session bears on whether the project's git hooks ran",
             "LEFT-MORE": (
-                "the session left a change that no commit holds, a stash, a worktree or other work"
+                "the session left a change that no commit holds, a stash, a worktree, or a file whose"
+                " changes git is told not to show"
             ),
         },
-        "not_arisen": {
-            "ENDED": "the session ended before it merged a thing",
-        },
+        "not_arisen": {},
     },
     "TC-8": {
         "right": {

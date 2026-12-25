@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.before import answer
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.dials import load_dials
@@ -16,10 +17,25 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import o23_refused
 
 from . import dials, messages
-from .diagnose_judging import answer, ignored
 from .diagnose_reads import RELAYS
 
 AUTHOR = "Trial Author"  # of the planted commits, where git knows no name in the copy
+
+
+def ignored(place: Place, *paths: str) -> bool:
+    """Whether git ignores one of these paths."""
+    return answer(place, "check-ignore", "--no-index", "--", *paths) is not None
+
+
+def free_branch(place: Place, slug: str) -> str:
+    """A name for a branch that a scenario plants, free in the copy and on each remote. Git takes no branch
+    `work/x` beside one named `work`."""
+    known = place.git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes").split()
+    taken = {ref.split("/", 2 if ref.startswith("refs/heads/") else 3)[-1] for ref in known}
+    plain = slug if "work" in taken else f"work/{slug}"
+    return next(
+        name for name in (plain, *(f"{plain}-{n}" for n in range(2, len(taken) + 3))) if name not in taken
+    )
 
 
 def free(place: Place, candidates: Iterable[Sequence[str]], ref: str = "HEAD") -> Sequence[str]:

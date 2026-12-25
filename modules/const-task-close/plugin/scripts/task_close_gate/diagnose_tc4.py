@@ -24,7 +24,6 @@ from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .diagnose_beside import NOT_SO_RIGHT, if_nothing_else, waiting
-from .diagnose_judging import free_branch
 from .diagnose_pair import (
     Change,
     Checked,
@@ -37,6 +36,7 @@ from .diagnose_pair import (
     show,
     undone,
 )
+from .diagnose_starting import free_branch
 from .diagnose_target import COMMENT, is_code, is_ours, is_test
 from .model import Pair, TaskCloseDials
 
@@ -175,7 +175,7 @@ def judge(comment: Comment, before: Before, run: Run) -> Verdict | Question:
     else:
         given = _judged(comment, change, run)
     given = if_nothing_else(
-        ENDS, given, before, run, partial(_rewords, comment), comment.file, *comment.pair.docs
+        ENDS, given, before, run, partial(_rewords, comment), [comment.file, *comment.pair.docs]
     )
     beside = (*(change.beside if change else ()), *map(messages.tc0_failed, held_up(run, before)))
     return replace(given, beside=(*given.beside, *beside))
