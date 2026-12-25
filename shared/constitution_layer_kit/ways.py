@@ -29,7 +29,7 @@ from pathlib import Path
 import yaml
 
 from . import judge, messages, repository
-from .effect import History, Judge, Moment, Outcome, Rule, Way
+from .effect import History, Judge, Moment, Outcome, Rule, Way, installed_here
 from .history import AssistantText, HookRun, HumanTurn, Session, ToolCall
 
 WRITES = ("Write", "Edit")  # the platform's tools that write one file by its `file_path`, as the hooks match
@@ -501,20 +501,19 @@ def _plugin_entries(history: History, key: str) -> list[Mapping[str, object]]:
     if done.returncode != 0 or not isinstance(listed, list):
         history.note(messages.u7_no_plugin_list(key, f"exit {done.returncode}, no JSON list"))
         return []
-    top = str(history.root)
-    mine: list[Mapping[str, object]] = [
-        e for e in listed if isinstance(e, dict) and _is_here(e, history.namespace, top)
+    named: list[Mapping[str, object]] = [
+        e for e in listed if isinstance(e, dict) and _is_named(e, history.namespace)
     ]
+    # an install tied to a folder is this project's where the folder is a work tree of its repository
+    mine = installed_here(named, history.root)
     if not mine:
         history.note(messages.u7_not_listed(key))
     return mine
 
 
-def _is_here(entry: Mapping[str, object], namespace: str, top: str) -> bool:
-    name, project = entry.get("id"), entry.get("projectPath")
-    if not isinstance(name, str) or name.partition("@")[0] != namespace:
-        return False
-    return not isinstance(project, str) or os.path.realpath(project) == top
+def _is_named(entry: Mapping[str, object], namespace: str) -> bool:
+    name = entry.get("id")
+    return isinstance(name, str) and name.partition("@")[0] == namespace
 
 
 def _plugin_moments(history: History, key: str) -> list[Moment]:

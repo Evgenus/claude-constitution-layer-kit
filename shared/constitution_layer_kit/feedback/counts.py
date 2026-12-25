@@ -21,7 +21,7 @@ could-not-run text K23, each with its fix K39. ``--help`` or ``-h`` prints the u
 cannot use is K25, a ``--since`` that is no calendar date K26, a ``--transcripts`` that names no folder,
 or one the system will not let be reached, K27, a ``--plugins`` that is no name prefix K38. It changes no
 file and blocks nothing: an advisory tool, which never exits 2; a started report may append to its
-module's own log.
+module's own log, and rotate it at the shared code's fixed size.
 
 Exit:   0 counted; 1 could not run.
 Output: the headline and the counted lines on stdout; a could-not-run text on stderr.
