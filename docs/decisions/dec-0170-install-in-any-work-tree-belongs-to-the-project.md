@@ -60,17 +60,17 @@ The diagnosis has a reader of its own for the install records. It already takes 
 
 The session recommended A. It is the one option that follows what the program documents and asks git. The decider picked A in chat on 2026-12-25, in the words "A: same repository".
 
-<a id="r1"></a>**R1.** An entry of the plugin list that names a folder is the project's in two cases. In one, that folder is the folder of the run. In the other, it is the top of a work tree of the repository the run stands in. The main checkout and every linked work tree are such work trees. An entry that names no folder is taken as before. A plugin may have entries for several work trees. One folder then stands for the project, and the plugin is taken once. That folder is the folder of the run where the plugin has an entry for it, else the first the list names.
+<a id="r1"></a>**R1.** An entry of the plugin list that names a folder is the project's in two cases. In one, that folder is the folder of the run. In the other, it is the top of a work tree of the repository the run stands in. The main checkout and every linked work tree are such work trees. An entry that names no folder is taken as before. A plugin may have entries for several work trees. One folder then stands for the project, and the plugin is taken once. That folder is the folder of the run where the plugin has an entry for it, else the first the list names. It is picked before any look at whether an entry is enabled.
 
-<a id="r2"></a>**R2.** Git is asked, and nothing about git is worked out. Two work trees are of one repository where `git rev-parse --git-common-dir` names one folder for both. A folder is the top of its work tree where `git rev-parse --show-toplevel` names it. The shared package does not look for a main work tree.
+<a id="r2"></a>**R2.** Git is asked, and nothing about git is worked out. Two work trees are of one repository where `git rev-parse --git-common-dir` names one folder for both. A folder is the top of its work tree where `git rev-parse --show-toplevel` names it. For this answer the shared package looks for no main work tree.
 
-<a id="r3"></a>**R3.** The question in the folder of the run keeps the variables that name a repository to git, such as `GIT_DIR`. They name the project there. The question in a folder that the list names drops them all. With `GIT_DIR` set, as git sets it for a commit hook, git would otherwise answer for the run's repository in every folder.
+<a id="r3"></a>**R3.** The question in the folder of the run keeps the variables that name a repository to git, such as `GIT_DIR`. They name the project there. The question in a folder that the list names drops them all. With `GIT_DIR` set, as git sets it for a commit hook, git would otherwise answer for the run's repository in every folder. Neither question has a clock, since no hook asks them.
 
-<a id="r4"></a>**R4.** One function of the shared package gives this answer, `work_trees_of` in `repository.py`. One more, `installed_here` in `effect.py`, picks the entries of the list by it. The shared entry, `counts`, `gates` and the switched-off rule all use that one. No second copy of the comparison stands in the package's effect code.
+<a id="r4"></a>**R4.** One function of the shared package gives this answer, `work_trees_of` in `repository.py`. One more, `installed_here` in `effect.py`, picks the entries of the list by it. The shared entry, `counts`, `gates` and the switched-off rule all use that one. No second copy of this comparison of an install's folder stands in the package's effect code.
 
-<a id="r5"></a>**R5.** These limits are accepted. A folder that is gone is not taken, and neither is one that nobody may enter. A folder inside a work tree that is not its top is not taken. So an install made in a work tree that was removed since is not found. A run in the folder of a bare repository takes no other folder's install. Neither does a run on a git older than 2.31, which does not know the question. The folder of the run itself is taken without a question, so the answer stands where git is absent.
+<a id="r5"></a>**R5.** These limits are accepted. A folder that is gone is not taken, and neither is one that nobody may enter. A folder inside a work tree that is not its top is not taken. So an install made in a work tree that was removed since is not found. A run in the folder of a bare repository takes no other folder's install. Neither does a run on a git older than 2.31, which does not know the question. A folder written in another letter case or Unicode form than git gives is not taken. The folder of the run itself is taken without a question, so the answer stands where git is absent.
 
-<a id="r6"></a>**R6.** This reverses one sentence of R20 of [dec-0167-feedback-text-mended-and-write-ignores-letter-case](dec-0167-feedback-text-mended-and-write-ignores-letter-case.md#r20). That sentence accepted that in a worktree `counts` and `gates` take no plugin tied to the main folder. The rest of that ruling stands, with the session's words as R8 below gives them.
+<a id="r6"></a>**R6.** This reverses one sentence of R20 of [dec-0167-feedback-text-mended-and-write-ignores-letter-case](dec-0167-feedback-text-mended-and-write-ignores-letter-case.md#r20). That sentence accepted that in a worktree `counts` and `gates` take no plugin tied to the main folder. The rest of that ruling stands, with the session's words as R8 below gives them. R3 above also narrows R2 of [dec-0141-scratch-calls-drop-repository-variables](dec-0141-scratch-calls-drop-repository-variables.md#r2). That ruling had every git call outside a scratch repository keep the caller's variables. The question in a folder that the list names is now one more call that drops them.
 
 ## 2. Which sessions a report counts
 
@@ -113,12 +113,18 @@ A separate verifier then read the three commits and gave eleven findings. One mo
 - **The limits.** R5 gained the bare repository and the old git.
 - **The texts.** The page of the shared gate code said which calls drop the variables that name a repository, and left this one out. Two comments in `repository.py` did the same.
 
+The carry audit then read the branch at its commit `6036f15d`. Ten readers read the 98 older records that cite a file of this change. One reader read this record, and one answered eight questions from the pages alone. Its fix commit made the pages say what only the code had said, and corrected this record in place, before its yes:
+
+- **The older ruling.** R6 now names the ruling of the earlier record that R3 narrows.
+- **The pick.** The shared entry now picks the folder that stands for a plugin before it looks at `enabled`. The switched-off rule already did. The last sentence of R1 says so.
+- **The wording.** R2 and R4 claimed more than this change does, since the diagnosis keeps a reader of its own. R3 gained the missing clock, and R5 the letter case.
+
 ## Carry list
 
 1. R1 — The row of the effect report in [section 1](../../shared/GATE.md#g1) and limit 17 in [section 4](../../shared/GATE.md#g4) of the page of the shared gate code. Item [p1](../../shared/FEEDBACK.md#p1) of the page of the feedback procedure. The function `enabled_plugins` of [shared/constitution_layer_kit/effect.py](../../shared/constitution_layer_kit/effect.py).
 2. R2, R3, R5 — Limit 17 in [section 4](../../shared/GATE.md#g4) of the page of the shared gate code. The function `work_trees_of` of [shared/constitution_layer_kit/repository.py](../../shared/constitution_layer_kit/repository.py).
 3. R4 — Item 11 in [section 2](../../shared/GATE.md#g2) of the page of the shared gate code. The function `installed_here` of [shared/constitution_layer_kit/effect.py](../../shared/constitution_layer_kit/effect.py) and the function `_plugin_entries` of [shared/constitution_layer_kit/ways.py](../../shared/constitution_layer_kit/ways.py).
-4. R6 — history only: the naming of the sentence that this reverses.
+4. R6 — history only: the naming of the sentence that this reverses, and of the ruling that R3 narrows.
 5. R7 — The row of the effect report in [section 1](../../shared/GATE.md#g1) and limit 17 in [section 4](../../shared/GATE.md#g4) of the page of the shared gate code. Item [x14](../../shared/FEEDBACK.md#x14) of the page of the feedback procedure.
 6. R8 — Items [t2](../../shared/FEEDBACK.md#t2) and [x14](../../shared/FEEDBACK.md#x14) of the page of the feedback procedure. Step 0 of the instruction text gives the words to the session.
 7. R9 — [Rule 11](../policies/plc-0009-shared-code.md#r11) of the policy of the shared code, on which change raises the versions. History only: that the decider was told the cost, and that the commit names the numbers.

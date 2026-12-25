@@ -401,7 +401,9 @@ def installed_here(entries: Iterable[Mapping[str, object]], here: Path) -> list[
     A plugin may have such entries for several folders, as where it was installed in the main checkout and
     again in a linked work tree. One folder then stands for the project, and the entries of the others are
     left out: `here` itself where the plugin has an entry for it, as before work trees were read, else the
-    first of the folders that the list names. So one plugin is never taken twice for its work trees."""
+    first of the folders that the list names. So one plugin is never taken twice for its work trees. The
+    folder is picked among all the entries given, so a caller that wants the enabled ones looks at `enabled`
+    after the pick: a disabled install of `here` is never replaced by another work tree's."""
     listed = list(entries)
     ours = work_trees_of(here, (path for e in listed if isinstance(path := e.get("projectPath"), str)))
     own = os.path.realpath(here)
@@ -437,11 +439,11 @@ def enabled_plugins(top: Path) -> list[tuple[str, Path]]:
         raise ConfigurationFailure(messages.u6_no_list(f"exit {done.returncode}, no JSON list")) from exc
     if done.returncode != 0 or not isinstance(listed, list):
         raise ConfigurationFailure(messages.u6_no_list(f"exit {done.returncode}, no JSON list"))
-    enabled = [entry for entry in listed if isinstance(entry, dict) and entry.get("enabled") is True]
+    entries = [entry for entry in listed if isinstance(entry, dict)]
     found: dict[str, Path] = {}
-    for entry in installed_here(enabled, top):  # an install made for another repository is left out
+    for entry in installed_here(entries, top):  # an install made for another repository is left out
         name, where = entry.get("id"), entry.get("installPath")
-        if isinstance(name, str) and isinstance(where, str):
+        if entry.get("enabled") is True and isinstance(name, str) and isinstance(where, str):
             found.setdefault(name, Path(where))
     return sorted(found.items())
 

@@ -896,3 +896,40 @@ def test_a_plugin_installed_for_the_user_names_no_folder_and_is_taken(
     assert capsys.readouterr().out.splitlines()[0] == (
         "COUNTS: 1 plugin(s) taken — enabled for this project, shipping an effect report — of 1 enabled"
     )
+
+
+def test_a_disabled_install_of_the_run_s_folder_is_not_replaced_by_another_work_tree_s(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The folder that stands for a plugin is picked before any look at `enabled`. So where the list names
+    the install of the run's own folder as disabled, the enabled install of another work tree does not take
+    its place: the plugin is not taken, as it was not before work trees were read."""
+    places = _work_trees(tmp_path)
+    logs = {"own": tmp_path / "own.log", "other": tmp_path / "other.log"}
+    roots = {name: _plugin(tmp_path / "plugins", name) for name in logs}
+    for name, root in roots.items():
+        _report(root, b"", 0, logs[name])
+    listed = [
+        {
+            "id": "const-here@m",
+            "enabled": True,
+            "installPath": str(roots["other"]),
+            "projectPath": str(places["main"]),
+        },
+        {
+            "id": "const-here@m",
+            "enabled": False,
+            "installPath": str(roots["own"]),
+            "projectPath": str(places["tree"]),
+        },
+    ]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(places["tree"])
+    assert main(["counts"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report — of 0 enabled"
+    ]
+    assert not any(log.exists() for log in logs.values())
