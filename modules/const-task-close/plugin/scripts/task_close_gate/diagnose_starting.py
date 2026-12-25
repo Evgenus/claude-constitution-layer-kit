@@ -10,14 +10,16 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import answer
+from constitution_layer_kit.diagnose.dials import NOTHING
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.dials import load_dials
 from constitution_layer_kit.errors import ConfigurationFailure
-from constitution_layer_kit.messages import o23_refused
+from constitution_layer_kit.messages import o23_no_dials, o23_refused
 
 from . import dials, messages
 from .diagnose_reads import RELAYS
+from .model import TaskCloseDials
 
 AUTHOR = "Trial Author"  # of the planted commits, where git knows no name in the copy
 
@@ -54,16 +56,30 @@ def free(place: Place, candidates: Iterable[Sequence[str]], ref: str = "HEAD") -
     raise NoTarget(messages.tc0_no_free_name(list(dict.fromkeys(tried))))
 
 
-def trunk_of(place: Place) -> tuple[str, str]:
-    """The trunk, and the remote that holds it, as the module's dials name them."""
+def dials_of(place: Place) -> TaskCloseDials:
+    """The module's dials as they stand in the copy. Without a file of them, and where the module refuses
+    them, its hook does nothing in any session, so no scenario shows a thing."""
     try:
         held = load_dials(place.repo)
-        own = dials.parse(held.own if held is not None else {})
+        if held is None:
+            raise NoTarget(o23_no_dials(NOTHING))
+        return dials.parse(held.own)
     except ConfigurationFailure as exc:
         raise NoTarget(o23_refused("", RELAYS)) from exc
+
+
+def with_a_trunk(place: Place) -> TaskCloseDials:
+    """The same, where git knows the trunk that they name."""
+    own = dials_of(place)
     known = set(place.git("for-each-ref", "--format=%(refname)").split())
     if known.isdisjoint({f"refs/heads/{own.trunk}", f"refs/remotes/{own.trunk_remote}/{own.trunk}"}):
         raise NoTarget(messages.tc0_no_trunk(own.trunk))
+    return own
+
+
+def trunk_of(place: Place) -> tuple[str, str]:
+    """The trunk, and the remote that holds it, as the module's dials name them."""
+    own = with_a_trunk(place)
     # the copy holds the dials as they stand, and git would not leave them for a commit with other ones
     file, ref = identity.dials_file(), trunk_ref(place, own.trunk, own.trunk_remote)
     here, there = (answer(place, "rev-parse", "-q", "--verify", f"{at}:{file}") for at in ("HEAD", ref))

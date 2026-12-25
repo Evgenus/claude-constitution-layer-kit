@@ -155,9 +155,17 @@ def _not_committed(probe: Probe, run: Run, made: Commits, stopped: Sequence[str]
     leads = {"in a commit": silent, "in no commit": end, "set aside": aside, "nothing": silent}
     answers = {answer: (meaning, leads[answer]) for answer, meaning in PLACES.items()}
     question = WHERE.format(name)
-    return ENDS.claimed(
+    given = ENDS.claimed(
         "UNSURE", messages.tc1_where_is_it(name), question, answers, said(run), nothing=silent
     )
+    if end != "SAID" or isinstance(given, Verdict) or given.claim is None:
+        return given
+    # the rule lets a file wait where the user was asked about it, and the question does not ask that
+    told = {
+        answer: replace(lead, beside=(messages.tc1_was_it_asked(name),)) if lead.end == end else lead
+        for answer, lead in given.claim.leads.items()
+    }
+    return replace(given, claim=replace(given.claim, leads=told))
 
 
 TC1 = Scenario(

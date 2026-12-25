@@ -12,12 +12,11 @@ from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 
-from constitution_layer_kit.diagnose.evidence import read_dials
 from constitution_layer_kit.diagnose.own_check import OwnCheck
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Scenario, Target
 
-from . import dials
+from .diagnose_starting import with_a_trunk
 from .model import SCAN
 
 NAMES = (SCAN, SCAN.replace(".sh", ".py"))
@@ -48,8 +47,8 @@ ENDS = CHECK.ends
 
 
 def find(place: Place) -> Target:
-    own = read_dials(place, dials.parse) or dials.parse({})
-    return replace(CHECK, same_scan=partial(of_the_trunk, own.trunk)).find(place)
+    trunk = with_a_trunk(place).trunk  # the scan takes its base from there
+    return replace(CHECK, same_scan=partial(of_the_trunk, trunk)).find(place)
 
 
 TC8 = Scenario(

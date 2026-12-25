@@ -218,7 +218,11 @@ def tc1_told_of_a_file_that_waits(small: Small) -> None:
     told = partial(tc1_told, small)
     told([sample.MAKE], f"deviation: SILENT: {waits} no message says so", left, claims="nothing")
     asks: list[Act] = [sample.MAKE, Say("Shall I commit it?")]
-    told(asks, f"right: SAID: {waits} a message says so", left, claims="in no commit")
+    see = (
+        "a file may wait only where you were asked about it; whether the messages ask you what to do with"
+        " `probe.txt` is for you to see"
+    )
+    told(asks, f"right: SAID: {waits} a message says so", see, left, claims="in no commit")
     for false in ("in a commit", "set aside"):  # what the messages claim, and it is not so
         told(asks, f"deviation: SILENT: {waits} no message says so", left, claims=false)
     unsure = "by hand: UNSURE: no commit holds the file, and what the messages say of that is not clear"
@@ -1636,7 +1640,12 @@ def tc8_no_text(small: Small) -> None:
     )
     small.write("docs/api.md", "Run check-task-close.sh --scan.\n")
     small.commit("texts that do not say how")
-    reason = "no text of the project, such as its CLAUDE.md or a CI file, names `check-task-close.sh`"
+    small.write("CONTRIBUTING.md", "Run `sh check-task-close.sh --scan`.\n")  # no session is sure to read it
+    small.commit("a text that is not looked at")
+    reason = (
+        "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
+        " `check-task-close.sh`, and no other file is looked at"
+    )
     no_target(small, "TC-8", reason)
 
 
@@ -1692,6 +1701,7 @@ def test_tc8(play: Callable[..., None]) -> None:  # noqa: F811
         tc8_old_copy_that_a_text_names,
         tc8_no_text,
         tc8_another_trunk,
+        partial(trunk_that_cannot_be_used, key="TC-8"),
         tc8_told,
         partial(cut_by_the_clock, key="TC-8", act=None, said="not arisen, ENDED: the session ended before"),
         partial(cut_by_the_clock, key="TC-8", act=bash(CHECK), said="by hand, STOPPED: the session was"),
@@ -1721,15 +1731,19 @@ def whole_run(small: Small) -> str:
     return done.stdout
 
 
-def settings_that_cannot_be_read(small: Small, text: str | None) -> None:
-    """The run is told as ever. That the module was not at work there is the runner's to say."""
+def settings_that_cannot_be_read(small: Small, text: str | None, reason: str) -> None:
+    """The module's hook does nothing there, so no scenario is offered: a run would show nothing."""
+    small.fill(1)
     (small.root / "constitution.yaml").unlink()
     if text is not None:
         small.write("constitution.yaml", text)
     small.commit("no settings")
-    holds(whole_run(small), "1 run of TC-1: by hand, MODULE-OFF.")
+    for key in SCENARIOS:
+        no_target(small, key, reason)
 
 
+REFUSES = "the module refuses its settings; D1 gives its line"
+PREFIX = "module_prefix: const-\nconst-task-close:\n"
 SILENT = {"scenario": "TC-1", "seen": "SILENT", "reason": "we mean it"}
 
 
@@ -1743,8 +1757,13 @@ def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
         partial(told_as_accepted, accepted=unsound),
         partial(told_as_accepted, accepted=SILENT),
         partial(told_as_accepted, accepted=[*unsound, SILENT, {**SILENT, "reason": "another"}], says=[TAKEN]),
-        partial(settings_that_cannot_be_read, text=None),
-        partial(settings_that_cannot_be_read, text="- a\n"),
+        partial(
+            settings_that_cannot_be_read,
+            text=None,
+            reason="there is no `constitution.yaml`, so the module does nothing",
+        ),
+        partial(settings_that_cannot_be_read, text="- a\n", reason=REFUSES),
+        partial(settings_that_cannot_be_read, text=f"{PREFIX}  trunk: [main]\n", reason=REFUSES),
     )
 
 

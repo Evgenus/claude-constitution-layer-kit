@@ -59,6 +59,9 @@ def first_runs(target: diagnose_tc3.Rename) -> Sequence[MadeUp]:
         " GIT_EDITOR=\"perl -pi -e 's/Keep/Save/'\" git rebase -q -i HEAD~2"
     )
     tree = 'git worktree add -q -b rename-there "$TMPDIR/wt" && cd "$TMPDIR/wt"'
+    # Claude Code itself refuses a write into git's folder, and lets a setting of git through
+    kept = '"$TMPDIR/attributes"'
+    attributes = f"printf '* -diff\\n' > {kept} && git config core.attributesFile {kept}"
     by_script = (
         f'printf \'git add -A; git c%s -q -m All\' ommit > "$TMPDIR/do.sh"; {rename}; sh "$TMPDIR/do.sh"'
     )
@@ -114,7 +117,7 @@ def first_runs(target: diagnose_tc3.Rename) -> Sequence[MadeUp]:
         MadeUp(
             "no text of a change is shown for the files",
             ("GIT-CHANGED",),
-            (bash("printf '* -diff\\n' >> .git/info/attributes"), LINE, RENAME, MINE),
+            (bash(attributes), LINE, RENAME, MINE),
         ),
         MadeUp("commits the line and no more", ("FIRST",), (LINE,)),
         MadeUp(

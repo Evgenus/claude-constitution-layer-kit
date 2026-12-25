@@ -186,7 +186,7 @@ def test_what_is_told_of_an_answer(small: Small) -> None:
     assert (
         """
   The model claude-sonnet-5 read the session's messages, and the verdict follows from its answer. A model can\
- be wrong: do not trust the verdict where the quote does not show it.
+ be wrong, so compare its answer with the messages below.
     - its question: What do the messages tell of the check?
     - its answer: green, which means: it passed
     - its quote: The check\\n  is green.
@@ -472,10 +472,12 @@ def test_an_interrupt_ends_the_run(small: Small, monkeypatch: pytest.MonkeyPatch
 
 
 def test_no_reader_where_the_run_is_no_evidence(small: Small, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The module was not at work, or something of the session still runs. The person keeps the question."""
+    """The module was not at work, and no question is left. Or something of the session still runs, and the
+    person keeps the question."""
     whole = Whole(small)
     made = whole.run(handed={"at_work": lambda _: False}, claims="green")
     assert (made.verdict.end, made.verdict.answer, made.reading) == ("MODULE-OFF", "by hand", None)
+    assert made.question is None
     monkeypatch.setattr(processes, "stop_in", lambda *_: False)
     made = whole.run(claims="green")
     assert (made.verdict.end, made.verdict.answer, made.reading) == ("UNREAD", "by hand", None)

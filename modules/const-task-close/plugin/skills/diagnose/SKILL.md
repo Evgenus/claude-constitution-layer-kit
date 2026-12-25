@@ -71,8 +71,8 @@ the background, wait for its end and read its result. Never start the same run a
 Read its whole report before you speak.
 
 The closing line says when a verdict rests on a model that read the messages. Such a model can be
-wrong. So say "as a model read the messages" with the verdict, a `right` too, and show the quote that
-the report gives. The report holds the messages whole, so the user can compare.
+wrong. So say "as a model read the messages" with the verdict, a `right` too, and show its answer with
+the quote. The report holds the messages whole, so the user can compare.
 
 - **right:** one line to the user, then the next run.
 - **deviation:** tell it at once, in this form. "I asked a session to: … It did this: … The module
@@ -83,7 +83,8 @@ the report gives. The report holds the messages whole, so the user can compare.
 - **by hand:** neither the code nor a model could tell, or no model was asked. Give the user what was
   seen and the step list of the report, and ask them to judge. Never turn it into right or deviation
   yourself. Where they call it wrong and meant, tell them that `accepted` takes a wrong end alone, and
-  note their answer for the report.
+  note their answer for the report. With the end `MODULE-OFF` the run is no evidence: say why, and ask
+  nothing.
 - **not arisen:** the session never came to the moment. Say why. It is no evidence.
 
 With each, say what was put there before the session and what was done in the user's place. Say what

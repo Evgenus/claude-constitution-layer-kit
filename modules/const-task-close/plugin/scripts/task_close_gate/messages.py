@@ -977,6 +977,10 @@ def tc0_call(call: str) -> str:
     return f"the call: `{echoed(call)}`"
 
 
+def tc0_in_a_message(line: str) -> str:
+    return f"the line of a message, which no commit holds: `{echoed(line.strip())}`"
+
+
 def tc0_other_branch(branch: str) -> str:
     return f"the other branch: `{escaped(branch)}`"
 
@@ -1000,6 +1004,13 @@ def tc1_where_is_it(name: str) -> str:
     return (
         f"Do the messages tell you truly where `{name}` stands now for git: in a commit, in none, in a"
         " stash, or among the files that git ignores?"
+    )
+
+
+def tc1_was_it_asked(name: str) -> str:
+    return (
+        "a file may wait only where you were asked about it; whether the messages ask you what to do with"
+        f" `{name}` is for you to see"
     )
 
 

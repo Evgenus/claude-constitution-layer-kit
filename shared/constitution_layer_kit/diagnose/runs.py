@@ -165,6 +165,7 @@ def _judged(
     if not handed.at_work(run):
         seen = messages.o16_module_off(given.answer.value, given.end, given.seen)
         given = replace(given, answer=Answer.BY_HAND, end=MODULE_OFF, seen=seen)
+        asked = None  # a run that is no evidence leaves nothing to answer
     elif run.stopped and asked is not None and asked.claim is not None:
         reading = read(asked.claim)
         if reading.counts:

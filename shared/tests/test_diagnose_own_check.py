@@ -310,7 +310,10 @@ def test_words_of_the_module(home: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         explains=lambda path, old, new: path == "page.md",
     )
     small = small_for(home, monkeypatch, check)
-    reason = "no text of the project, such as its CLAUDE.md or a CI file, names `check-pages.sh`"
+    reason = (
+        "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `check-pages.sh`, and"
+        " no other file is looked at"
+    )
     no_target(small, KEY, reason)
     small.write("HOW.md", "Check the pages.\nAnd more.\n")
     small.commit("how")

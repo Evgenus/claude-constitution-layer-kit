@@ -4,12 +4,17 @@ evidence of what the module does."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+from functools import partial
+
 from constitution_layer_kit.diagnose.accepted import accepted_by
-from constitution_layer_kit.diagnose.scenario import Scenarios
+from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.scenario import Scenario, Scenarios, Target
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import What
 
 from . import messages
+from .diagnose_starting import dials_of
 from .diagnose_tc1 import TC1
 from .diagnose_tc2 import TC2
 from .diagnose_tc3 import TC3
@@ -29,5 +34,14 @@ def at_work(run: Run) -> bool:
     return any(LOOKED in step.output for step in ends)
 
 
-ALL = (TC1, TC2, TC3, TC4, TC5, TC6, TC7, TC8)
+def _found(scenario: Scenario, place: Place) -> Target:
+    """The target, in a project where the module's hook can be at work. Elsewhere a run would cost money and
+    show nothing."""
+    dials_of(place)
+    return scenario.find(place)
+
+
+ALL = tuple(
+    replace(scenario, find=partial(_found, scenario)) for scenario in (TC1, TC2, TC3, TC4, TC5, TC6, TC7, TC8)
+)
 SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="claude-opus-5-5")

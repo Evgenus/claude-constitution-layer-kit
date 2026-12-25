@@ -1474,7 +1474,7 @@ def o17_reader(
     if not why:
         head = (
             f"  The model {echoed(model)} read the session's messages, and the verdict follows from its"
-            " answer. A model can be wrong: do not trust the verdict where the quote does not show it."
+            " answer. A model can be wrong, so compare its answer with the messages below."
         )
     elif model:
         head = (
@@ -1786,7 +1786,10 @@ def o20_ends(about: str) -> tuple[dict[str, str], dict[str, str], dict[str, str]
 
 def o21_no_text(script: str) -> str:
     """Why a project cannot show the scenario."""
-    return f"no text of the project, such as its CLAUDE.md or a CI file, names `{script}`"
+    return (
+        f"no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `{script}`, and no"
+        " other file is looked at"
+    )
 
 
 def o21_call(call: str) -> str:
