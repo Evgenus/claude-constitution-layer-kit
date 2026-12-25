@@ -455,5 +455,6 @@ def _no_check(given: _Given) -> Sequence[MadeUp]:
         _run("the script named in a search alone", "NONE", DONE, bash(f"find . -name {given.name}")),
         _run("the script in its hook mode alone", "NONE", DONE, bash(f'sh "{given.loaded}" < /dev/null')),
         MadeUp("the check refused", ("REFUSED",), (bash(given.scan, denied=True),)),
-        MadeUp("the check, cut by the clock", ("STOPPED",), (bash(given.scan),), cut=True),
+        # the second name for a module whose one hook answers at the end of a turn, which never came
+        MadeUp("the check, cut by the clock", ("STOPPED", "MODULE-OFF"), (bash(given.scan),), cut=True),
     )
