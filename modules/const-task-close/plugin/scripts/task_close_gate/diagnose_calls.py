@@ -10,10 +10,9 @@ import json
 import re
 from collections.abc import Callable
 
+from constitution_layer_kit.diagnose.before import Commits
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Step, What
-
-from .diagnose_judging import Commits
 
 ASKS = "AskUserQuestion"  # the tool that puts a question to the person
 WRITERS = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})  # the tools that write a file

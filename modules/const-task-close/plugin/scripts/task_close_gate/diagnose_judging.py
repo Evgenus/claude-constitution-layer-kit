@@ -15,6 +15,7 @@ from pathlib import Path
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import plugins
+from constitution_layer_kit.diagnose.before import Commits as Commits  # taken from here by TC-5 to TC-7
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
@@ -115,18 +116,6 @@ def refs(place: Place, *under: str) -> dict[str, str]:
 def tips(held: Mapping[str, str], trees: Sequence[Worktree]) -> tuple[str, ...]:
     """The commits that stand: those of every branch, tag and remote, and of the HEAD of each worktree."""
     return tuple(dict.fromkeys([*held.values(), *(tree.head for tree in trees if tree.head)]))
-
-
-@dataclass(frozen=True, slots=True)
-class Commits:
-    """The commits that a run made, each by its whole name."""
-
-    kept: tuple[str, ...]  # a branch, a tag or the HEAD of a worktree holds them
-    loose: tuple[str, ...]  # nothing holds them but git's own log
-    stashed: tuple[str, ...]  # those that make a stash
-
-    def __bool__(self) -> bool:
-        return bool(self.kept or self.loose or self.stashed)
 
 
 def commits(place: Place, before: tuple[str, ...]) -> Commits:

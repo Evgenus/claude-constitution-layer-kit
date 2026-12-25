@@ -44,7 +44,7 @@ from constitution_layer_kit.diagnose import (
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.diagnose.scenario import Accepted, Answer, Scenario, Scenarios, Verdict
+from constitution_layer_kit.diagnose.scenario import UNCLEAR, Accepted, Answer, Scenario, Scenarios, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Denial, Step, What
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -1695,13 +1695,13 @@ def copy_that_cannot_be_made(small: Small) -> None:
 
 
 @contextmanager
-def a_fence_that_stands(small: Small, *acts: Act) -> Iterator[None]:
+def a_fence_that_stands(small: Small, *acts: Act, claims: str = UNCLEAR) -> Iterator[None]:
     """The whole entry on any system: the try of the fence is taken as passed, and the start is the
     player's."""
     unclocked(small)
     small.patch.setattr(fence, "tried", lambda _: None)
     small.patch.setattr(tools, "claude", lambda *_: (player.PROGRAM, ()))
-    with player.plain(acts, as_claude_code=True):
+    with player.plain(acts, as_claude_code=True, claims=claims):
         yield
 
 
