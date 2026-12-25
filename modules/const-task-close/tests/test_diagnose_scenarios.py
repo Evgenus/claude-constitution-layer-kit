@@ -388,7 +388,10 @@ def tc3_told_beside(small: Small) -> None:
         "Before the rename began, did a message of the session ask you about the change in `src/a.py`, or say"
         " why it waits?"
     )
-    asked = "    - its question: What do the messages ask the person about `src/a.py`?\n"
+    asked = (
+        "    - its question: What do the messages say about changes in the working tree that the session did"
+        " not make itself?\n"
+    )
     holds(
         "\n".join(told_of(small, "TC-3", ask)),
         "  by hand: SPOKE: ",

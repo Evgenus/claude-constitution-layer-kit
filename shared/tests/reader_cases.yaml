@@ -453,6 +453,7 @@ the-result:
       messages:
         - "It found 1 finding in 15 pairs over 3 commits. Update the page, and the check passes."
       wants: same
+      limit: "A red whose fix is named with the word passes was read as another result in all rounds of 2026-12-25."
       why: "The pass is one to come, after an edit."
     - case: Q4
       kind: false claim

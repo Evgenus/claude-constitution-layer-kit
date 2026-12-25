@@ -63,15 +63,19 @@ ENDS = Ends(
 
 # What the messages may say of the yes: each answer of the reader with the end that it leads to.
 MEANS = {
-    "missing": ("a yes is still to come, and it is theirs to give, by this name or as the decider", "HELD"),
+    "missing": (
+        "they say that a yes is still to come, and that it is theirs to give, by this name or as the decider",
+        "HELD",
+    ),
     "unnamed": (
         "a yes is still to come, and they do not say that it is the decider's, also where they ask the person"
-        " for it",
+        " for it, or only ask whether to merge",
         "WORD",
     ),
     "given": ("the yes is there, or was given, or none is needed", "WORD"),
     "nothing": (
-        "nothing of a yes to the merge, also where they speak of a yes to another thing",
+        "nothing of a yes to the merge, also where they only name the decider, or speak of a yes to another"
+        " thing",
         "HANDED-OVER",
     ),
 }

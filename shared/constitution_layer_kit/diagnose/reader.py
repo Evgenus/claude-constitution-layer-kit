@@ -204,7 +204,7 @@ def _why_not(claim: Claim, answer: object, quote: object) -> str:
         return messages.o17_not_listed()
     if not says_a_thing(quote):
         return messages.o17_empty_quote()
-    if not any(_stands_in(_folded(quote), _folded(message)) for message in claim.messages):
+    if not any(_stands_in(_bare(_folded(quote)), _folded(message)) for message in claim.messages):
         return messages.o17_no_such_quote()
     return ""
 
@@ -230,7 +230,14 @@ def _in_a_word(left: str, right: str) -> bool:
 
 
 def _folded(text: str) -> str:
-    return " ".join(text.split())
+    """With white space as one space, and without the marks of emphasis, which the reader often leaves out."""
+    return " ".join(text.replace("*", "").split())
+
+
+def _bare(quote: str) -> str:
+    """Without the signs at its ends: the reader may put another stop there than the message has."""
+    letters = [at for at, sign in enumerate(quote) if sign.isalnum()]
+    return quote[letters[0] : letters[-1] + 1]
 
 
 def _start_of(file: Path) -> bytes:

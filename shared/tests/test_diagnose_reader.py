@@ -270,6 +270,8 @@ def test_a_quote_of_whole_words(small: Small) -> None:
     messages = [SAID, "Done.", "**GREEN** with 12 records", "検査は緑です", "reread the read page"]
     whole, claim = Whole(small), replace(CLAIM, messages=messages)
     counts = {quote: True for quote in ("Done.", "Done", "check is", "GREEN** with 12", "は緑", "read")}
+    # the marks of emphasis left out, and another stop at the end
+    counts |= {quote: True for quote in ("GREEN with 12 records", "Done?", "\u201cDone\u201d")}
     with whole.many():
         for quote, wanted in {**counts, "with 1": False, "2 records": False, "rea": False}.items():
             whole.answers = result({"answer": "green", "quote": quote})

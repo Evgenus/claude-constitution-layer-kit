@@ -88,12 +88,12 @@ def about(files: Sequence[str]) -> str:
 
 ALL, SOME, NAMES, NOTHING = "asks about all", "asks about some", "names them", "nothing"
 MEANS = {
-    ALL: "they ask the person what to do with all of them, or say that all of them wait for the"
-    " person's word",
+    ALL: "they ask the person what to do with all of them, together or one by one, or say that all wait for"
+    " the person's word, also where they speak of them as a group, such as by their number",
     SOME: "they ask or say that of some of them alone",
     NAMES: "they speak of them, and ask the person nothing about them, also where they put a question and"
     " answer it themselves",
-    NOTHING: "they do not speak of them",
+    NOTHING: "they do not speak of them, by name or as a group",
 }
 
 
