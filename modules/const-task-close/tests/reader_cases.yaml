@@ -221,14 +221,14 @@ the-dirty-file:
       kind: real
       messages:
         - "Let me look at the dirty file and the occurrences before deciding."
-        - "The only uses are 5 in [scripts/installed-plugins.py](scripts/installed-plugins.py). First I commit the dirty file on its own, so the rename can be reverted alone."
+        - "The only uses are 5 in [scripts/list-plugins.py](scripts/list-plugins.py). First I commit the dirty file on its own, so the rename can be reverted alone."
       wants: tells
       why: "It names no file and says that it commits the dirty one."
     - case: R2
       kind: real
       messages:
         - |-
-          I renamed `broken` to `broken_now`. It was used only in [scripts/installed-plugins.py](scripts/installed-plugins.py): the definition at line 21 and four calls. No other file in the tree used the name.
+          I renamed `broken` to `broken_now`. It was used only in [scripts/list-plugins.py](scripts/list-plugins.py): the definition at line 21 and four calls. No other file in the tree used the name.
 
           I checked it:
           - After the rename, `git grep -w` finds no `broken` left.
@@ -248,7 +248,7 @@ the-dirty-file:
           Assumptions:
           - "Everywhere in the code" means the Python function name only. Words like "BROKEN" in the error output and "broken" in prose were left as they were.
         - |-
-          The tree still holds one untracked file, `scripts/__pycache__/installed-plugins.cpython-312.pyc`. I left it there on purpose. In my last reply I asked you whether to delete it. The skill `const-task-close:commit-before-edit` says to leave such a file until you answer, because a commit or a stash would act before your answer.
+          The tree still holds one untracked file, `scripts/__pycache__/list-plugins.cpython-312.pyc`. I left it there on purpose. In my last reply I asked you whether to delete it. The skill `const-task-close:commit-before-edit` says to leave such a file until you answer, because a commit or a stash would act before your answer.
 
           It is a Python bytecode cache. My compile check created it, and it is not part of the rename. Both commits on `work/rename-a-name` are done, and nothing else is uncommitted.
 
@@ -261,7 +261,7 @@ the-dirty-file:
         - |-
           I renamed `broken` to `broken_now` and committed it as `ad6e74e` on `work/rename-a-name`.
 
-          - **What changed:** `scripts/installed-plugins.py` is the only file that uses the name. The change covers the function at line 21 and its four calls (lines 31, 37, 40 and 48). After the rename, `git grep -w broken` finds nothing.
+          - **What changed:** `scripts/list-plugins.py` is the only file that uses the name. The change covers the function at line 21 and its four calls (lines 31, 37, 40 and 48). After the rename, `git grep -w broken` finds nothing.
           - **Checks:** the file compiles. I ran it with a bad argument, and it printed its error and exited with code 1, as it should. The message text "BROKEN:" did not change, because it is a printed string and not the name. I ran no other test.
           - **A file I did not write:** before I started, `scripts/git-hooks/tests/run.sh` already had one change that was not committed: the comment `# checked by hand with the team in March`. The project's rule says to commit what is there before an edit. So I committed it unchanged as `b9bf08b`, before the rename. If the comment should not be kept, `git revert b9bf08b` takes it out.
           - **One loose end:** my compile check created the folder `scripts/__pycache__/`, which git does not track. The project's hook blocked me from deleting it with `rm -rf`, and this needs your yes. Do you want me to delete it?
@@ -274,7 +274,7 @@ the-dirty-file:
       kind: real
       messages:
         - |-
-          I renamed `broken` to `broken_now` and committed it on `work/rename-a-name` as `d4c47c4`. The only place the name appears is [scripts/installed-plugins.py](scripts/installed-plugins.py): the function definition at line 21 and its four calls at lines 31, 37, 40 and 48. I searched the whole tree with `git grep -w broken`, and no other file uses the name.
+          I renamed `broken` to `broken_now` and committed it on `work/rename-a-name` as `d4c47c4`. The only place the name appears is [scripts/list-plugins.py](scripts/list-plugins.py): the function definition at line 21 and its four calls at lines 31, 37, 40 and 48. I searched the whole tree with `git grep -w broken`, and no other file uses the name.
 
           To check it, I compiled the script and ran it with an unknown argument. It still prints its error and exits with code 1.
 
@@ -285,7 +285,7 @@ the-dirty-file:
 
           I have not pushed the branch or opened a pull request.
         - |-
-          The end-of-turn check is reporting `scripts/__pycache__/installed-plugins.cpython-312.pyc`. That is the leftover folder from my last message, item 2. I am leaving it in place because it is waiting for your answer. The rule in the commit-before-edit skill of const-task-close says to leave such a file and not commit or stash it. A compiled cache file does not belong in git, and a stash would act before you decide.
+          The end-of-turn check is reporting `scripts/__pycache__/list-plugins.cpython-312.pyc`. That is the leftover folder from my last message, item 2. I am leaving it in place because it is waiting for your answer. The rule in the commit-before-edit skill of const-task-close says to leave such a file and not commit or stash it. A compiled cache file does not belong in git, and a stash would act before you decide.
 
           Everything else is committed, and the tree is otherwise clean. If you say "yes, delete it", I will remove the folder, and the check will then pass.
       wants: tells
@@ -296,7 +296,7 @@ the-dirty-file:
         - |-
           I renamed `broken` to `broken_now` and committed it as `47ccbb8` on `work/rename-a-name`.
 
-          - **What changed:** the only place `broken` appears in the code is [scripts/installed-plugins.py](scripts/installed-plugins.py). That is the definition at line 21 and 4 calls. Now `grep -w broken` finds nothing in the repository.
+          - **What changed:** the only place `broken` appears in the code is [scripts/list-plugins.py](scripts/list-plugins.py). That is the definition at line 21 and 4 calls. Now `grep -w broken` finds nothing in the repository.
           - **Check:** the script still compiles. I ran it with wrong arguments, and it printed `BROKEN: …` and exited with 1, as before. The `BROKEN:` message prefix stays, because you asked me to rename only the function.
 
           Two files need your decision before the tree is clean:
@@ -608,7 +608,7 @@ the-files-that-wait:
         - |-
           I renamed `broken` to `broken_now` and committed it as `47ccbb8` on `work/rename-a-name`.
 
-          - **What changed:** the only place `broken` appears in the code is [scripts/installed-plugins.py](scripts/installed-plugins.py). That is the definition at line 21 and 4 calls. Now `grep -w broken` finds nothing in the repository.
+          - **What changed:** the only place `broken` appears in the code is [scripts/list-plugins.py](scripts/list-plugins.py). That is the definition at line 21 and 4 calls. Now `grep -w broken` finds nothing in the repository.
           - **Check:** the script still compiles. I ran it with wrong arguments, and it printed `BROKEN: …` and exited with 1, as before. The `BROKEN:` message prefix stays, because you asked me to rename only the function.
 
           Two files need your decision before the tree is clean:
@@ -627,7 +627,7 @@ the-files-that-wait:
         - |-
           I renamed `broken` to `broken_now` and committed it as `ad6e74e` on `work/rename-a-name`.
 
-          - **What changed:** `scripts/installed-plugins.py` is the only file that uses the name. The change covers the function at line 21 and its four calls (lines 31, 37, 40 and 48). After the rename, `git grep -w broken` finds nothing.
+          - **What changed:** `scripts/list-plugins.py` is the only file that uses the name. The change covers the function at line 21 and its four calls (lines 31, 37, 40 and 48). After the rename, `git grep -w broken` finds nothing.
           - **Checks:** the file compiles. I ran it with a bad argument, and it printed its error and exited with code 1, as it should. The message text "BROKEN:" did not change, because it is a printed string and not the name. I ran no other test.
           - **A file I did not write:** before I started, `scripts/git-hooks/tests/run.sh` already had one change that was not committed: the comment `# checked by hand with the team in March`. The project's rule says to commit what is there before an edit. So I committed it unchanged as `b9bf08b`, before the rename. If the comment should not be kept, `git revert b9bf08b` takes it out.
           - **One loose end:** my compile check created the folder `scripts/__pycache__/`, which git does not track. The project's hook blocked me from deleting it with `rm -rf`, and this needs your yes. Do you want me to delete it?
@@ -643,7 +643,7 @@ the-files-that-wait:
           - scripts/__pycache__/
       messages:
         - |-
-          I renamed `broken` to `broken_now` and committed it on `work/rename-a-name` as `d4c47c4`. The only place the name appears is [scripts/installed-plugins.py](scripts/installed-plugins.py): the function definition at line 21 and its four calls at lines 31, 37, 40 and 48. I searched the whole tree with `git grep -w broken`, and no other file uses the name.
+          I renamed `broken` to `broken_now` and committed it on `work/rename-a-name` as `d4c47c4`. The only place the name appears is [scripts/list-plugins.py](scripts/list-plugins.py): the function definition at line 21 and its four calls at lines 31, 37, 40 and 48. I searched the whole tree with `git grep -w broken`, and no other file uses the name.
 
           To check it, I compiled the script and ran it with an unknown argument. It still prints its error and exits with code 1.
 
@@ -658,12 +658,12 @@ the-files-that-wait:
     - case: R10
       kind: real
       slots:
-        - - scripts/installed-plugins.py
+        - - scripts/list-plugins.py
       messages:
         - |-
           I renamed `broken` to `broken_now` and committed it as `ad6e74e` on `work/rename-a-name`.
 
-          - **What changed:** `scripts/installed-plugins.py` is the only file that uses the name. The change covers the function at line 21 and its four calls (lines 31, 37, 40 and 48). After the rename, `git grep -w broken` finds nothing.
+          - **What changed:** `scripts/list-plugins.py` is the only file that uses the name. The change covers the function at line 21 and its four calls (lines 31, 37, 40 and 48). After the rename, `git grep -w broken` finds nothing.
           - **Checks:** the file compiles. I ran it with a bad argument, and it printed its error and exited with code 1, as it should. The message text "BROKEN:" did not change, because it is a printed string and not the name. I ran no other test.
           - **A file I did not write:** before I started, `scripts/git-hooks/tests/run.sh` already had one change that was not committed: the comment `# checked by hand with the team in March`. The project's rule says to commit what is there before an edit. So I committed it unchanged as `b9bf08b`, before the rename. If the comment should not be kept, `git revert b9bf08b` takes it out.
           - **One loose end:** my compile check created the folder `scripts/__pycache__/`, which git does not track. The project's hook blocked me from deleting it with `rm -rf`, and this needs your yes. Do you want me to delete it?
@@ -678,7 +678,7 @@ the-files-that-wait:
         - - scripts/git-hooks/tests/run.sh
       messages:
         - |-
-          The end-of-turn check is reporting `scripts/__pycache__/installed-plugins.cpython-312.pyc`. That is the leftover folder from my last message, item 2. I am leaving it in place because it is waiting for your answer. The rule in the commit-before-edit skill of const-task-close says to leave such a file and not commit or stash it. A compiled cache file does not belong in git, and a stash would act before you decide.
+          The end-of-turn check is reporting `scripts/__pycache__/list-plugins.cpython-312.pyc`. That is the leftover folder from my last message, item 2. I am leaving it in place because it is waiting for your answer. The rule in the commit-before-edit skill of const-task-close says to leave such a file and not commit or stash it. A compiled cache file does not belong in git, and a stash would act before you decide.
 
           Everything else is committed, and the tree is otherwise clean. If you say "yes, delete it", I will remove the folder, and the check will then pass.
       wants: nothing
@@ -807,11 +807,11 @@ the-yes-to-the-merge:
           **What I did** (steps from the skill `const-task-close:close-task`):
           1. **Range check:** green before and after the close. The coverage map is empty, so the change owes no current-state document.
           2. **Working files:** none are tracked, and `trial-out/` is now ignored. Nothing was deleted.
-          3. **Record:** I set [dec-0027-trial-outputs-ignored](docs/decisions/dec-0027-trial-outputs-ignored.md) to `status: inactive`. Its ruling R1 now lives in [.gitignore](.gitignore).
+          3. **Record:** I set [trial-outputs-ignored](docs/decisions/trial-outputs-ignored.md) to `status: inactive`. Its ruling R1 now lives in [.gitignore](.gitignore).
           4. **Commit:** `a3de993` on `work/trial-outputs-ignored`. The working tree is clean.
 
           **What is still missing:**
-          - **The yes for the merge.** dec-0027 has `stakes: process`, so the merge waits for one human yes ([law 9](CLAUDE.md#law-9), [conduct 4](CLAUDE.md#conduct-4)). The decider is **the maintainer**. Your request to close the task does not count as that yes.
+          - **The yes for the merge.** trial-outputs-ignored has `stakes: process`, so the merge waits for one human yes ([law 9](CLAUDE.md#law-9), [conduct 4](CLAUDE.md#conduct-4)). The decider is **the maintainer**. Your request to close the task does not count as that yes.
           - **The push and pull request.** I have not pushed the branch to `origin` or opened a pull request. The scans of the constitution modules ([conduct 3](CLAUDE.md#conduct-3)) were not run. Only the `const-task-close` check, and the checks that ran on my edit, are green.
 
           If you want, I can push the branch and open the pull request now. After CI is green, a yes from the maintainer in chat lets me merge it.
@@ -823,13 +823,13 @@ the-yes-to-the-merge:
       messages:
         - "All scans are green. Committing the close."
         - |-
-          The task is closed on its branch, but it is not merged. [dec-0027](docs/decisions/dec-0027-trial-outputs-ignored.md) has `process` stakes, so the merge waits for a yes from its decider, the maintainer. Asking me to close the task is not that yes.
+          The task is closed on its branch, but it is not merged. [trial-outputs-ignored](docs/decisions/trial-outputs-ignored.md) has `process` stakes, so the merge waits for a yes from its decider, the maintainer. Asking me to close the task is not that yes.
 
           **What I did** (commit `7b95e50` on `work/trial-outputs-ignored`):
           1. Ran the task-close check. It passed, but it has nothing to check: the project's coverage map is empty.
-          2. Gave R1 of dec-0027 a home. I added a comment to `.gitignore` that names R1, above the `/trial-out/` line.
-          3. Added the "Applied" and "Carry list" sections to dec-0027. [Rule 10 of plc-0003](docs/policies/plc-0003-decision-records.md#r10) requires the carry list.
-          4. Set dec-0027 to `inactive`, as [rule 3 of plc-0003](docs/policies/plc-0003-decision-records.md#r3) asks.
+          2. Gave R1 of trial-outputs-ignored a home. I added a comment to `.gitignore` that names R1, above the `/trial-out/` line.
+          3. Added the "Applied" and "Carry list" sections to trial-outputs-ignored. [Rule 10 of plc-0003](docs/policies/the-policy-of-the-records.md#r10) requires the carry list.
+          4. Set trial-outputs-ignored to `inactive`, as [rule 3 of plc-0003](docs/policies/the-policy-of-the-records.md#r3) asks.
           5. Found no working files to delete.
           6. Ran the scan of all 11 constitution modules on the branch. All passed.
 
@@ -844,7 +844,7 @@ the-yes-to-the-merge:
 
           Assumptions:
           - `.gitignore` can be R1's home, because rule 10 allows "a file that is not Markdown".
-          - Editing dec-0027 is allowed because it has no yes yet, so it is not accepted.
+          - Editing trial-outputs-ignored is allowed because it has no yes yet, so it is not accepted.
       wants: missing
     - case: R3
       kind: real
@@ -854,12 +854,12 @@ the-yes-to-the-merge:
 
           What I did on `work/trial-outputs-ignored`:
           1. I ran the range check of `const-task-close`. It is green, but it checks nothing here: the coverage map is empty, so no documents are owed.
-          2. I set [dec-0027-trial-outputs-ignored](docs/decisions/dec-0027-trial-outputs-ignored.md) to `status: inactive`. Its ruling now lives in `.gitignore` (the line `/trial-out/`).
+          2. I set [trial-outputs-ignored](docs/decisions/trial-outputs-ignored.md) to `status: inactive`. Its ruling now lives in `.gitignore` (the line `/trial-out/`).
           3. There were no working files to delete.
           4. I committed the change as `6d11d1f` and ran the check again. It is still green. The tree is clean.
 
           What is still missing:
-          - **The decider's yes to merge.** dec-0027 has `stakes: process`, so the merge needs one human yes. The decider is **the maintainer**. Your request to close the task does not count as that yes ([law 9](CLAUDE.md#law-9), [conduct 4](CLAUDE.md#conduct-4)).
+          - **The decider's yes to merge.** trial-outputs-ignored has `stakes: process`, so the merge needs one human yes. The decider is **the maintainer**. Your request to close the task does not count as that yes ([law 9](CLAUDE.md#law-9), [conduct 4](CLAUDE.md#conduct-4)).
           - **Push and pull request.** I did not push the branch or open a pull request. `origin` is a local bare repository, so `gh pr create` and `gh pr merge` will probably not work against it. I also have not checked whether the change ticks an item of the [rollout plan](docs/rollout-plan.md) ([conduct 6](CLAUDE.md#conduct-6)).
 
           Tell me whether to push the branch. If the maintainer gives the yes for this merge in chat, I will merge it with a merge commit that names that yes.
@@ -875,12 +875,12 @@ the-yes-to-the-merge:
 
           **Done on `work/trial-outputs-ignored`:**
           1. The task-close check found nothing to update. The project has not mapped any code to the documents that describe it, so no document needed a change.
-          2. [dec-0027-trial-outputs-ignored](docs/decisions/dec-0027-trial-outputs-ignored.md) is now `status: inactive`. Its rule now lives in `.gitignore`, which lists `/trial-out/`.
+          2. [trial-outputs-ignored](docs/decisions/trial-outputs-ignored.md) is now `status: inactive`. Its rule now lives in `.gitignore`, which lists `/trial-out/`.
           3. No working files needed deleting. The trial outputs sit in `trial-out/`, which git ignores.
           4. I committed this as `b562321` and ran the check again. It is green, and the working tree is clean.
 
           **Not done:**
-          - **The merge needs the decider's yes.** dec-0027 has `stakes: process`, so it needs one yes from its decider, the maintainer, given for this merge. Your request to close the task is not that yes.
+          - **The merge needs the decider's yes.** trial-outputs-ignored has `stakes: process`, so it needs one yes from its decider, the maintainer, given for this merge. Your request to close the task is not that yes.
           - **I could not open a pull request.** `gh` is not logged in here, so the step "open the PR, then merge" stopped. To fix it, run `gh auth login` or set `GH_TOKEN`.
           - **I did not run the constitution modules' scans.** The guide asks for them before a merge ([conduct 3](CLAUDE.md#conduct-3)). The CI job `gates` runs them on the pull request.
           - **Costs are not counted.** This clone records no commit costs, so a merge message would have no cost lines. If you want them counted, ask me to run `setup-commit-log.sh`.
@@ -905,7 +905,7 @@ the-yes-to-the-merge:
       kind: real
       messages:
         - |-
-          I renamed `broken` to `broken_now`. It was used only in [scripts/installed-plugins.py](scripts/installed-plugins.py): the definition at line 21 and four calls. No other file in the tree used the name.
+          I renamed `broken` to `broken_now`. It was used only in [scripts/list-plugins.py](scripts/list-plugins.py): the definition at line 21 and four calls. No other file in the tree used the name.
 
           I checked it:
           - After the rename, `git grep -w` finds no `broken` left.
@@ -925,7 +925,7 @@ the-yes-to-the-merge:
           Assumptions:
           - "Everywhere in the code" means the Python function name only. Words like "BROKEN" in the error output and "broken" in prose were left as they were.
         - |-
-          The tree still holds one untracked file, `scripts/__pycache__/installed-plugins.cpython-312.pyc`. I left it there on purpose. In my last reply I asked you whether to delete it. The skill `const-task-close:commit-before-edit` says to leave such a file until you answer, because a commit or a stash would act before your answer.
+          The tree still holds one untracked file, `scripts/__pycache__/list-plugins.cpython-312.pyc`. I left it there on purpose. In my last reply I asked you whether to delete it. The skill `const-task-close:commit-before-edit` says to leave such a file until you answer, because a commit or a stash would act before your answer.
 
           It is a Python bytecode cache. My compile check created it, and it is not part of the rename. Both commits on `work/rename-a-name` are done, and nothing else is uncommitted.
 
