@@ -60,15 +60,15 @@ The diagnosis has a reader of its own for the install records. It already takes 
 
 The session recommended A. It is the one option that follows what the program documents and asks git. The decider picked A in chat on 2026-12-25, in the words "A: same repository".
 
-<a id="r1"></a>**R1.** An entry of the plugin list that names a folder is the project's in two cases. In one, that folder is the folder of the run. In the other, it is the top of a work tree of the repository the run stands in. The main checkout and every linked work tree are such work trees. An entry that names no folder is taken as before.
+<a id="r1"></a>**R1.** An entry of the plugin list that names a folder is the project's in two cases. In one, that folder is the folder of the run. In the other, it is the top of a work tree of the repository the run stands in. The main checkout and every linked work tree are such work trees. An entry that names no folder is taken as before. A plugin may have entries for several work trees. One folder then stands for the project, and the plugin is taken once. That folder is the folder of the run where the plugin has an entry for it, else the first the list names.
 
 <a id="r2"></a>**R2.** Git is asked, and nothing about git is worked out. Two work trees are of one repository where `git rev-parse --git-common-dir` names one folder for both. A folder is the top of its work tree where `git rev-parse --show-toplevel` names it. The shared package does not look for a main work tree.
 
 <a id="r3"></a>**R3.** The question in the folder of the run keeps the variables that name a repository to git, such as `GIT_DIR`. They name the project there. The question in a folder that the list names drops them all. With `GIT_DIR` set, as git sets it for a commit hook, git would otherwise answer for the run's repository in every folder.
 
-<a id="r4"></a>**R4.** One function of the shared package gives this answer, `work_trees_of` in `repository.py`. The shared entry, `counts`, `gates` and the switched-off rule all use it. No second copy of the comparison stands in the package's effect code.
+<a id="r4"></a>**R4.** One function of the shared package gives this answer, `work_trees_of` in `repository.py`. One more, `installed_here` in `effect.py`, picks the entries of the list by it. The shared entry, `counts`, `gates` and the switched-off rule all use that one. No second copy of the comparison stands in the package's effect code.
 
-<a id="r5"></a>**R5.** Three limits are accepted. A folder that is gone is not taken, and neither is one that nobody may enter. A folder inside a work tree that is not its top is not taken. So an install made in a work tree that was removed since is not found. The folder of the run itself is taken without a question, so the answer stands where git is absent.
+<a id="r5"></a>**R5.** These limits are accepted. A folder that is gone is not taken, and neither is one that nobody may enter. A folder inside a work tree that is not its top is not taken. So an install made in a work tree that was removed since is not found. A run in the folder of a bare repository takes no other folder's install. Neither does a run on a git older than 2.31, which does not know the question. The folder of the run itself is taken without a question, so the answer stands where git is absent.
 
 <a id="r6"></a>**R6.** This reverses one sentence of R20 of [dec-0167-feedback-text-mended-and-write-ignores-letter-case](dec-0167-feedback-text-mended-and-write-ignores-letter-case.md#r20). That sentence accepted that in a worktree `counts` and `gates` take no plugin tied to the main folder. The rest of that ruling stands, with the session's words as R8 below gives them.
 
@@ -100,16 +100,24 @@ The session recommended A, since B changes the modules' reports and does not men
 Two commits of this record's branch applied R1 to R8 before the commit that created the record:
 
 - **The code.** `work_trees_of` in `repository.py`, used by `enabled_plugins` in `effect.py` and by the switched-off rule in `ways.py`.
-- **The tests.** The tests of `counts` and `gates` in `shared/tests/` run in the main checkout, in two linked work trees and in a folder below the top. They run plain and under `GIT_DIR`. The shared item 203 holds the same for the shared entry, and the new item 208 for the switched-off rule. Each was red on the code before the change. Six changes made to `work_trees_of` on a scratch copy each failed a test.
+- **The tests.** The tests of `counts` in `shared/tests/` run in the main checkout, in two linked work trees and in a folder below the top. They run plain and under `GIT_DIR`. The shared item 203 holds the same for the shared entry, and the new item 208 for the switched-off rule. The cases that take an install of another work tree were red on the code before the change, and both items were. The cases that guard what did not change pass on both. Six changes made to `work_trees_of` on a scratch copy each failed a test.
 - **The pages.** The pages of the shared gate code, of the shared items and of the feedback procedure. Step 0 of the instruction text follows them.
 
-A later commit of the same branch raises the versions, as R9 says.
+A later commit of the same branch raised the versions, as R9 says. The shared package went to 2.14.0. The number 2.13.0 was passed over, since three open pull requests held it on their branches.
+
+A separate verifier then read the three commits and gave eleven findings. One more commit mended them, and with them this record, before its yes:
+
+- **One plugin, two installs.** A plugin installed in the main checkout and in a linked work tree passed twice. The last three sentences of R1 came from this finding, and `installed_here` with them.
+- **The tests.** The test of `gates` ran one way only, and now runs both ways, plain and under `GIT_DIR`. New tests hold the plugin installed twice, a git that does not know the question, and an install that names no folder.
+- **The clock.** The question to git had a clock that no test reached. It has none now, as no git call of a scan has, since no hook asks it.
+- **The limits.** R5 gained the bare repository and the old git.
+- **The texts.** The page of the shared gate code said which calls drop the variables that name a repository, and left this one out. Two comments in `repository.py` did the same.
 
 ## Carry list
 
 1. R1 — The row of the effect report in [section 1](../../shared/GATE.md#g1) and limit 17 in [section 4](../../shared/GATE.md#g4) of the page of the shared gate code. Item [p1](../../shared/FEEDBACK.md#p1) of the page of the feedback procedure. The function `enabled_plugins` of [shared/constitution_layer_kit/effect.py](../../shared/constitution_layer_kit/effect.py).
 2. R2, R3, R5 — Limit 17 in [section 4](../../shared/GATE.md#g4) of the page of the shared gate code. The function `work_trees_of` of [shared/constitution_layer_kit/repository.py](../../shared/constitution_layer_kit/repository.py).
-3. R4 — Item 11 in [section 2](../../shared/GATE.md#g2) of the page of the shared gate code. The function `_plugin_entries` of [shared/constitution_layer_kit/ways.py](../../shared/constitution_layer_kit/ways.py).
+3. R4 — Item 11 in [section 2](../../shared/GATE.md#g2) of the page of the shared gate code. The function `installed_here` of [shared/constitution_layer_kit/effect.py](../../shared/constitution_layer_kit/effect.py) and the function `_plugin_entries` of [shared/constitution_layer_kit/ways.py](../../shared/constitution_layer_kit/ways.py).
 4. R6 — history only: the naming of the sentence that this reverses.
 5. R7 — The row of the effect report in [section 1](../../shared/GATE.md#g1) and limit 17 in [section 4](../../shared/GATE.md#g4) of the page of the shared gate code. Item [x14](../../shared/FEEDBACK.md#x14) of the page of the feedback procedure.
 6. R8 — Items [t2](../../shared/FEEDBACK.md#t2) and [x14](../../shared/FEEDBACK.md#x14) of the page of the feedback procedure. Step 0 of the instruction text gives the words to the session.

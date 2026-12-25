@@ -29,7 +29,7 @@ from pathlib import Path
 import yaml
 
 from . import judge, messages, repository
-from .effect import History, Judge, Moment, Outcome, Rule, Way
+from .effect import History, Judge, Moment, Outcome, Rule, Way, installed_here
 from .history import AssistantText, HookRun, HumanTurn, Session, ToolCall
 
 WRITES = ("Write", "Edit")  # the platform's tools that write one file by its `file_path`, as the hooks match
@@ -505,10 +505,7 @@ def _plugin_entries(history: History, key: str) -> list[Mapping[str, object]]:
         e for e in listed if isinstance(e, dict) and _is_named(e, history.namespace)
     ]
     # an install tied to a folder is this project's where the folder is a work tree of its repository
-    here = repository.work_trees_of(
-        history.root, (path for e in named if isinstance(path := e.get("projectPath"), str))
-    )
-    mine = [e for e in named if not isinstance(e.get("projectPath"), str) or e.get("projectPath") in here]
+    mine = installed_here(named, history.root)
     if not mine:
         history.note(messages.u7_not_listed(key))
     return mine

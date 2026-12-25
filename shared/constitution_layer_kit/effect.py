@@ -25,7 +25,7 @@ import stat
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -392,11 +392,39 @@ def main_all(argv: Sequence[str]) -> int:
     return 0
 
 
+def installed_here(entries: Iterable[Mapping[str, object]], here: Path) -> list[Mapping[str, object]]:
+    """Those entries of the plugin list that are the project's at `here`, in the list's order. An entry
+    that names no folder is one. The list ties an install of project scope to the folder it was made in,
+    its `projectPath`; such an entry is one where that folder is `here`, or the top of a work tree of the
+    repository `here` lies in (`work_trees_of`): a linked work tree of the project is the project.
+
+    A plugin may have such entries for several folders, as where it was installed in the main checkout and
+    again in a linked work tree. One folder then stands for the project, and the entries of the others are
+    left out: `here` itself where the plugin has an entry for it, as before work trees were read, else the
+    first of the folders that the list names. So one plugin is never taken twice for its work trees."""
+    listed = list(entries)
+    ours = work_trees_of(here, (path for e in listed if isinstance(path := e.get("projectPath"), str)))
+    own = os.path.realpath(here)
+    stands: dict[str, str] = {}  # per plugin, the folder that stands for the project
+    for entry in listed:
+        project = entry.get("projectPath")
+        if isinstance(project, str) and project in ours:
+            folder = os.path.realpath(project)
+            if folder == own or str(entry.get("id")) not in stands:
+                stands[str(entry.get("id"))] = folder
+    found: list[Mapping[str, object]] = []
+    for entry in listed:
+        project = entry.get("projectPath")
+        if not isinstance(project, str):
+            found.append(entry)
+        elif project in ours and os.path.realpath(project) == stands[str(entry.get("id"))]:
+            found.append(entry)
+    return found
+
+
 def enabled_plugins(top: Path) -> list[tuple[str, Path]]:
-    """The plugins enabled for the project at `top`, by `claude plugin list --json`, each once. The list
-    ties a project-scope install to the folder it was made in, its `projectPath`. Such an entry is the
-    project's where that folder is `top`, or the top of a work tree of the repository `top` lies in
-    (`work_trees_of`): a linked work tree of the project is the project."""
+    """The plugins enabled for the project at `top`, by `claude plugin list --json`, each once. An entry
+    that the list ties to a folder is the project's as `installed_here` says."""
     try:
         done = subprocess.run(
             ["claude", "plugin", "list", "--json"], capture_output=True, text=True, timeout=LIST_SECONDS
@@ -410,15 +438,11 @@ def enabled_plugins(top: Path) -> list[tuple[str, Path]]:
     if done.returncode != 0 or not isinstance(listed, list):
         raise ConfigurationFailure(messages.u6_no_list(f"exit {done.returncode}, no JSON list"))
     enabled = [entry for entry in listed if isinstance(entry, dict) and entry.get("enabled") is True]
-    here = work_trees_of(top, (path for e in enabled if isinstance(path := e.get("projectPath"), str)))
     found: dict[str, Path] = {}
-    for entry in enabled:
-        name, where, project = entry.get("id"), entry.get("installPath"), entry.get("projectPath")
-        if not isinstance(name, str) or not isinstance(where, str):
-            continue
-        if isinstance(project, str) and project not in here:
-            continue  # installed for another repository
-        found.setdefault(name, Path(where))
+    for entry in installed_here(enabled, top):  # an install made for another repository is left out
+        name, where = entry.get("id"), entry.get("installPath")
+        if isinstance(name, str) and isinstance(where, str):
+            found.setdefault(name, Path(where))
     return sorted(found.items())
 
 

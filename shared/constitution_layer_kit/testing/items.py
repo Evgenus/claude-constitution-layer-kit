@@ -5483,8 +5483,10 @@ def test_effect_switch_off_in_a_work_tree(subject: Subject) -> None:
     checkout, and run in the main checkout with the install made in the linked work tree, the report is the
     one the main checkout gives for its own install. For an install made in another repository it is the
     one a list without the plugin gives, with the note U7.1, also under the GIT_DIR git sets for a commit
-    hook, where a git call kept as it is would answer for this repository in every folder. A module with no
-    such rule gives one report for all, and passes."""
+    hook, where a git call kept as it is would answer for this repository in every folder. A plugin
+    installed in the main checkout and again in the linked work tree is one plugin of the project: the
+    report counts it once, as for its own install. A module with no such rule gives one report for all,
+    and passes."""
     it = shared(subject, "effect_switch_off_in_a_work_tree")
     main = it.h.fresh_consumer().root
     tree, foreign = it.h.scratch_dir() / "tree", it.h.scratch_dir()
@@ -5501,7 +5503,7 @@ def test_effect_switch_off_in_a_work_tree(subject: Subject) -> None:
         ["git", "rev-parse", "--absolute-git-dir"], cwd=tree, check=True, capture_output=True, text=True
     ).stdout.strip()
 
-    def report(stands: Path, installed: Path | None, hooked: bool = False) -> tuple[int | None, str, str]:
+    def report(stands: Path, *installed: Path, hooked: bool = False) -> tuple[int | None, str, str]:
         listed = [
             {
                 "id": f"{it.ns}@m",
@@ -5509,7 +5511,7 @@ def test_effect_switch_off_in_a_work_tree(subject: Subject) -> None:
                 "installPath": str(it.h.scripts.parent),
                 "projectPath": str(p),
             }
-            for p in ([installed] if installed is not None else [])
+            for p in installed
         ]
         body = f'[ "$*" = "plugin list --json" ] && echo {shlex.quote(json.dumps(listed))}\n'
         env = fake_claude(it.h.scratch_dir(), body)
@@ -5518,16 +5520,20 @@ def test_effect_switch_off_in_a_work_tree(subject: Subject) -> None:
         ran = effect_run(it, stands, env=env)
         return ran.code, ran.stdout, ran.stderr
 
-    own, unlisted = report(main, main), report(main, None)
+    own, unlisted = report(main, main), report(main)
     for stands, installed in ((tree, main), (main, tree)):
         for hooked in (False, True):
-            found = report(stands, installed, hooked)
+            found = report(stands, installed, hooked=hooked)
             assert found == own, (
                 f"in {stands}, installed for {installed}, GIT_DIR {hooked}: {found}\nthe project's own: {own}"
             )
+    for stands in (main, tree):  # installed in both work trees: one plugin, counted once
+        for folders in ((main, tree), (tree, main)):
+            found = report(stands, *folders)
+            assert found == own, f"in {stands}, installed for {folders}: {found}\nthe project's own: {own}"
     for stands in (main, tree):
         for hooked in (False, True):
-            found = report(stands, foreign, hooked)
+            found = report(stands, foreign, hooked=hooked)
             assert found == unlisted, (
                 f"in {stands}, installed for another repository, GIT_DIR {hooked}: {found}\n"
                 f"a list without the plugin: {unlisted}"

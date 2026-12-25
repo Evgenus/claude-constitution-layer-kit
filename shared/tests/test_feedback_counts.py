@@ -875,3 +875,24 @@ def test_a_git_that_does_not_know_the_question_takes_no_other_folder(
     assert capsys.readouterr().out.splitlines() == [
         "COUNTS: 0 plugin(s) taken — enabled for this project, shipping an effect report — of 0 enabled"
     ]
+
+
+@pytest.mark.parametrize("stands", ["main", "tree", "plain"])
+def test_a_plugin_installed_for_the_user_names_no_folder_and_is_taken(
+    stands: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An install of user scope names no folder in the plugin list. It is taken wherever the list calls it
+    enabled: in the main checkout, in a linked work tree and in a folder of no repository."""
+    places = _work_trees(tmp_path)
+    here = _plugin(tmp_path / "plugins", "here")
+    _report(here, b"", 0, tmp_path / "arguments.log")
+    listed = [{"id": "const-here@m", "enabled": True, "installPath": str(here), "scope": "user"}]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(places[stands])
+    assert main(["counts"]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == (
+        "COUNTS: 1 plugin(s) taken — enabled for this project, shipping an effect report — of 1 enabled"
+    )
