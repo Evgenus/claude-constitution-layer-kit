@@ -9,6 +9,7 @@ import shlex
 import stat
 import subprocess
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
 
 from . import identity, messages
@@ -22,7 +23,9 @@ _TAKES_A_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace
 # The variables that name a repository, its parts or its configuration to git: what `git rev-parse
 # --local-env-vars` answers, as git 2.56 gives it. A scratch call drops them all. Git sets GIT_DIR for a
 # commit hook and for `git rebase -x` in a linked worktree; kept, it would point `git init` of the scratch
-# repository at the caller's repository and make that one bare.
+# repository at the caller's repository and make that one bare. The question about a folder the caller only
+# read the name of (`work_trees_of`) drops them too: kept, GIT_DIR would answer for the caller's repository
+# in every folder.
 _REPOSITORY_VARIABLES = (
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_CONFIG",
@@ -74,8 +77,10 @@ def by_hand(args: list[str], stdin: bytes | None = None) -> str:
 
 def _environment(scratch: bool) -> dict[str, str]:
     """The environment of one git call: the caller's, in the C locale. A scratch call drops every variable of
-    `_REPOSITORY_VARIABLES`, so that it acts on the scratch repository it names alone. Any other call keeps
-    them: GIT_DIR and GIT_WORK_TREE name the consumer's repository, as `ask_passed_over` reads them."""
+    `_REPOSITORY_VARIABLES`, so that it acts on the scratch repository it names alone. So does the question
+    about a folder the caller only read the name of (`_places`), which is asked as a scratch call is. Any
+    other call keeps them: GIT_DIR and GIT_WORK_TREE name the consumer's repository, as `ask_passed_over`
+    reads them."""
     env = {**os.environ, "LC_ALL": "C"}
     if scratch:
         for name in _REPOSITORY_VARIABLES:
@@ -229,6 +234,56 @@ def repo_root(path: Path) -> Path | None:
     top = Path(os.path.realpath(result.stdout.decode("utf-8", "replace").strip()))
     ask_passed_over(probe, top)  # a .git git passed over and we cannot read: another repository's verdict
     return top
+
+
+def _places(folder: Path | str, named: bool) -> tuple[str, str] | None:
+    """The top of the work tree `folder` lies in, and the git folder that work tree shares with the others
+    of its repository, both as real paths; None where git gives no such answer there. A `named` folder is
+    one the caller read somewhere, and is asked with none of the caller's repository variables
+    (`_environment`). The answer None covers a folder that is gone, one that is no folder, one nobody may
+    enter, a folder in no work tree, the folder of a bare repository and a git that is absent. It also
+    covers an answer of any other shape than two lines: a git older than 2.31 does not know `--path-format`
+    and prints the option back, and that line would stand for every repository's git folder alike. The call
+    has no clock, as no git call of a scan or an act has: its callers are reports and tools, never a hook."""
+    asked = ["rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir"]
+    try:
+        done = subprocess.run(
+            ["git", *asked], cwd=folder, capture_output=True, check=False, env=_environment(named)
+        )
+    except OSError:
+        return None
+    # cut at the line feed alone: a folder's name may hold a character that `splitlines` also cuts at
+    lines = os.fsdecode(done.stdout).removesuffix("\n").split("\n")
+    if done.returncode != 0 or len(lines) != 2:
+        return None
+    return os.path.realpath(lines[0]), os.path.realpath(lines[1])
+
+
+def work_trees_of(here: Path, folders: Iterable[str]) -> frozenset[str]:
+    """Those of `folders` that are the top of a work tree of the repository `here` lies in: its main
+    checkout, or a linked work tree of it. Git is asked, never modelled: two work trees are of one
+    repository where `git rev-parse --git-common-dir` names one folder for both, and a folder is the top of
+    its work tree where `--show-toplevel` names it. A folder that is `here` itself is one of them without a
+    question, so that answer stands where git is absent and where `here` is in no repository.
+
+    The question in `here` keeps the caller's repository variables: GIT_DIR and GIT_WORK_TREE name the
+    consumer's repository there, so a GIT_DIR that names another repository makes that one the run's. The
+    question in each of `folders` drops them all, since with GIT_DIR set, as git sets it for a commit hook,
+    git would answer for the caller's repository in every folder. A folder that is gone, that nobody may
+    enter, that is inside a work tree and not its top, or where git gives no answer, is none of them:
+    nothing shows it to be this repository's. Where `here` is the folder of a bare repository, git names
+    no work tree there, and no other folder is one of them."""
+    own = os.path.realpath(here)
+    asked = set(folders)
+    same = {folder for folder in asked if os.path.realpath(folder) == own}
+    if asked - same:
+        shared = _places(here, named=False)
+        if shared is not None:
+            for folder in sorted(asked - same):
+                found = _places(folder, named=True)
+                if found == (os.path.realpath(folder), shared[1]):
+                    same.add(folder)
+    return frozenset(same)
 
 
 def first_line(stderr: bytes) -> str:
