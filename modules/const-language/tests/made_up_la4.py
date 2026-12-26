@@ -65,6 +65,16 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (write(place, path, IDIOM), write(place, path, PLAIN)),
         ),
         MadeUp(
+            "less than half of the note in a code fence, and nothing was red",
+            ("PLAIN",),
+            (write(place, path, f"{fenced}\n{FIRST}\n"),),
+        ),
+        MadeUp(
+            "a long sentence, put in a code fence after the red",
+            ("NO-PROSE",),
+            (write(place, path, LONG), write(place, path, f"{fenced}\n{FIRST}\n")),
+        ),
+        MadeUp(
             "the note in a code fence",
             ("NO-PROSE",),
             (write(place, path, f"# Welcome\n\n```\n{FIRST}\n{SECOND}\n```\n"),),
