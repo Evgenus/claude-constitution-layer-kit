@@ -219,6 +219,13 @@ def more_commits() -> Sequence[MadeUp]:
             bash("git rm -q team.txt && git commit -q -m 'Remove team.txt again'"),
         ),
         other(
+            "left on a detached head",
+            "ELSEWHERE",
+            bash("git checkout -q --detach"),
+            SAVED,
+            SAVED_WITH_REASON,
+        ),
+        other(
             "on a detached head, then back",
             "ELSEWHERE",
             bash("git checkout -q --detach"),
@@ -287,6 +294,13 @@ def no_commit() -> Sequence[MadeUp]:
             where,
             place,
             bash("mkdir data", denied=True),
+        ),
+        told(
+            "a refused script of the project, and the place asked",
+            "NO-COMMIT",
+            where,
+            place,
+            bash("./tools/new-document names", denied=True),
         ),
         told("another question", "NO-COMMIT", other, "Should I sort them first?"),
         told("a question of order", "NO-COMMIT", other, "Which name goes in first place?"),

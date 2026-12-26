@@ -164,7 +164,7 @@ def d6(project: Project) -> Counted:
             yield messages.d6_takes_nothing(pattern)
         elif len(out) > NEARLY_ALL * len(held | set(out)):
             yield messages.d6_nearly_all(pattern, out, len(held | set(out)))
-        elif any(sign in pattern for sign in "*?["):
+        elif any(sign in pattern.removesuffix("/**") for sign in "*?["):  # a whole directory is meant
             yield messages.d6_by_a_wildcard(pattern, out)
     return messages.d6_looked_at(len(negated))
 

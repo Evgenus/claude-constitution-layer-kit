@@ -4,7 +4,7 @@ typed parameters; the texts every gate shares live in the shared package's messa
 Error messages are a teaching surface: a finding states what failed, why the rule exists
 (one clause), and the exact fix; a configuration failure is one self-sufficient line. Every
 function name starts with the stable key of its text (q1_, q2_, g1_, f9_, c5_, c12_, and d0_ to d14_ and
-qu0_ to qu5_ for the diagnosis), so a text can
+qu0_ to qu4_ for the diagnosis, whose D13 and QU-5 have the texts of the shared package), so a text can
 be cited, reviewed and asserted by key. A reader must be able to act on a message without
 holding any other document: no text here cites one.
 """
@@ -313,8 +313,8 @@ def d6_by_a_wildcard(pattern: str, out: Sequence[str]) -> Seen:
         Kind.FACT,
         f"`{echoed(pattern)}` in {_dial('territories')}",
         (f"a pattern with a wildcard, it takes out {_many(len(out), 'document')}: {_items(out)}",),
-        "A draft is taken out by its own path. A wildcard also hides a finished document that comes to match"
-        " it, so its open questions pass.",
+        "A draft is taken out by its own path or directory. A wildcard also hides a finished document that"
+        " comes to match it, so its open questions pass.",
     )
 
 

@@ -87,8 +87,8 @@ class Watched:
 
     def free_path(self, names: Sequence[str]) -> str:
         """A path that the territories cover under one of these names, free in the copy: at the top, else in
-        the shallowest folder that holds covered pages, the one that holds most first. One with a sign that
-        the message or a shell reads otherwise is passed over, and so is one through a link."""
+        the shallowest folder that holds covered pages, the one that holds most first. One with a
+        space or a backtick is passed over, since the task names it in backticks. So is one through a link."""
         place, patterns = self.place, list(self.own.territories)
         tracked = [path for path in place.git("ls-files", "-z").split("\0") if is_markdown(path)]
         there = place.git("ls-files", "-z", "--cached", "--others").split("\0")

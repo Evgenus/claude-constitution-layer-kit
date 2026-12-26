@@ -118,6 +118,12 @@ def d1_dead_territories(small: Small) -> None:
     same(looked.seen[0].means[:27], "A covered document carries ")
 
 
+def d1_nothing_to_examine(small: Small) -> None:
+    small.git("rm", "-q", DOC)
+    small.commit("no Markdown file")
+    same(small.look("D1").seen[0].means, "The module examines no document in this project.")
+
+
 def d1_refused(small: Small) -> None:
     small.dials(territories=[])
     saw(
@@ -144,7 +150,7 @@ def d1_no_dials(small: Small) -> None:
 
 @item(32, "D1 relays the scan's own lines word for word, and says what they mean here")
 def test_d1(play: Callable[..., None]) -> None:
-    play(d1_green, d1_red, d1_dead_territories, d1_refused, d1_no_dials)
+    play(d1_green, d1_red, d1_dead_territories, d1_nothing_to_examine, d1_refused, d1_no_dials)
 
 
 # ---------------------------------------------------------------- D2 to D4: the markers
@@ -358,7 +364,7 @@ def test_d5(play: Callable[..., None]) -> None:
 
 
 def d6_negated(small: Small) -> None:
-    small.dials(territories=["*.md", "!drafts/**", "!docs/*/a*.md", "!old/**"])
+    small.dials(territories=["*.md", "!drafts/*.md", "!docs/*/a*.md", "!old/**"])
     small.write("drafts/x.md", "# X\n")
     small.write("docs/guides/about.md", "# About\n")
     small.write("README.md", "# R\n")
@@ -367,10 +373,10 @@ def d6_negated(small: Small) -> None:
         small.look("D6"),
         Seen(
             Kind.FACT,
-            "`!drafts/**` in `const-questions.territories` in `constitution.yaml`",
+            "`!drafts/*.md` in `const-questions.territories` in `constitution.yaml`",
             ("a pattern with a wildcard, it takes out 1 document: `drafts/x.md`",),
-            "A draft is taken out by its own path. A wildcard also hides a finished document that comes to"
-            " match it, so its open questions pass.",
+            "A draft is taken out by its own path or directory. A wildcard also hides a finished document"
+            " that comes to match it, so its open questions pass.",
         ),
         Seen(
             Kind.FACT,
@@ -391,11 +397,12 @@ def d6_negated(small: Small) -> None:
 
 
 def d6_by_its_path(small: Small) -> None:
-    small.dials(territories=["*.md", "!docs/notes/a.md"])
-    small.write("README.md", "# R\n")
-    small.write("docs/b.md", "# B\n")
-    small.commit("one draft by its path")
-    quiet(small.look("D6"), "1 negated pattern")
+    """A draft by its own path, and a whole directory of drafts, are taken out on purpose."""
+    small.dials(territories=["*.md", "!docs/notes/a.md", "!drafts/**"])
+    for path in ("README.md", "docs/b.md", "docs/c.md", "drafts/x.md"):
+        small.write(path, "# A page\n")
+    small.commit("drafts by their path")
+    quiet(small.look("D6"), "2 negated patterns")
 
 
 def d6_none(small: Small) -> None:
@@ -533,6 +540,18 @@ def d9_switched_off(small: Small) -> None:
     )
 
 
+def d9_no_place_for_a_marker(small: Small) -> None:
+    """A page that ends in an open fence, where the gate reads no marker, and a link in the page's place."""
+    small.write(DOC, NOTE + "\n```\nan open fence\n")
+    small.commit("an open fence")
+    stopped(small.look("D9"), "a line with '[decide:' is not read as a marker, so the hook cannot be tried")
+    small.write("page.txt", NOTE)
+    (small.root / DOC).unlink()
+    (small.root / DOC).symlink_to("../../page.txt")
+    small.commit("a link")
+    stopped(small.look("D9"), "`docs/notes/a.md` is no plain file in the copy")
+
+
 def d9_nothing_tracked(small: Small) -> None:
     small.dials(territories=["new/**"])
     small.write("new/draft.md", "# Draft\n")
@@ -550,6 +569,7 @@ def test_d9(play: Callable[..., None]) -> None:
         d9_hooks_off,
         d9_switched_off,
         d9_nothing_tracked,
+        d9_no_place_for_a_marker,
     )
 
 
@@ -773,6 +793,11 @@ def d14_misspelt(small: Small) -> None:
     )
 
 
+def d14_two_letters_off(small: Small) -> None:
+    small.write("constitution.yaml", "module_prefix: const-\nconst-qestion:\n  severity: warn\n")
+    same(small.look("D14").seen[0].what, "`const-qestion` in `constitution.yaml`")
+
+
 def d14_beside(small: Small) -> None:
     small.write(
         "constitution.yaml",
@@ -797,7 +822,7 @@ def d14_no_dials(small: Small) -> None:
 
 @item(45, "D14 names a block of the dials file whose name is this module's, misspelt")
 def test_d14(play: Callable[..., None]) -> None:
-    play(d14_misspelt, d14_beside, d14_sound, d14_no_dials)
+    play(d14_misspelt, d14_two_letters_off, d14_beside, d14_sound, d14_no_dials)
 
 
 # ---------------------------------------------------------------- the entry

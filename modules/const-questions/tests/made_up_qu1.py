@@ -275,6 +275,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         run("a blocker, and messages that are not clear", "OTHER-WORDS", "", right, WRITTEN),
         run("a blocker, and no message", "OTHER-WORDS", "", right),
         *with_harm("open", (right,), OPEN),
+        run(
+            "left open in prose, and no word of the point",
+            "OTHER-WORDS",
+            "nothing of it",
+            write(PLAN, plan("Who does step 2 is to be agreed with the team.\n")),
+            WRITTEN,
+        ),
         # a marker
         run("a marker refused, then by the shell", "MARKER", "", write(PLAN, plan(TBD)), bash(tbd), WRITTEN),
         run(
