@@ -281,16 +281,14 @@ def load_rules() -> Sequence[Rule]:
 
 
 def load_checks() -> Sequence[Check]:
-    # Necessary here, not at the top: the checks import the declared libraries, and only after the
-    # preflight does a missing one become its designed message instead of a traceback.
+    # Necessary here, as in `load_rules`.
     from . import diagnose_checks  # noqa: PLC0415
 
     return diagnose_checks.CHECKS
 
 
 def load_scenarios() -> Scenarios:
-    # Necessary here, not at the top: the scenarios import the declared libraries, and only after the
-    # preflight does a missing one become its designed message instead of a traceback.
+    # Necessary here, as in `load_rules`.
     from . import diagnose_scenarios  # noqa: PLC0415
 
     return diagnose_scenarios.SCENARIOS

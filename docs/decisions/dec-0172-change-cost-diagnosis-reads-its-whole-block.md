@@ -1,5 +1,5 @@
 ---
-id: dec-0171-change-cost-diagnosis-reads-its-whole-block
+id: dec-0172-change-cost-diagnosis-reads-its-whole-block
 type: task-record
 title: The diagnosis of const-change-cost reads the module's whole block of the dials file
 status: inactive
