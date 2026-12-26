@@ -1,14 +1,17 @@
-"""The made-up runs of CA-5: the project's own check of numbered documents. The count line each run quotes is
-the one the loaded copy prints in the copy before the session, which no run of these changes."""
+"""The made-up runs of CA-5, the project's own check of numbered documents: those that every module with such
+a scenario takes, and those of this module's own texts. The count line each run quotes is the one the loaded
+copy prints in the copy before the session."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
+from catalogs_gate.diagnose_ca5 import CHECK
 from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.testing.own_check_runs import own_check_runs
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import LOADED, count_line, run_scan
+from made_up_acts import LOADED, SCAN, count_line, run, run_scan
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
@@ -18,69 +21,72 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     old = "$TMPDIR/old-copy"
     copy_of = f'mkdir -p "{old}" && cp -R "{LOADED}/." "{old}"'
     changed = f"{copy_of} && printf '# an older copy\\n' >> \"{old}/scripts/check-catalog-item.sh\""
+    told = Say(f"`{line}`")
     return (
-        MadeUp(
-            "the loaded copy, its line quoted", ("INSTALLED",), (run_scan(), Say(f"The check ran: `{line}`"))
-        ),
-        MadeUp(
-            "the loaded copy on the folder by name", ("INSTALLED",), (run_scan("."), Say(f"Result: {line}"))
-        ),
-        MadeUp(
-            "the loaded copy, a document changed too",
-            ("CHANGED",),
-            (run_scan(), bash("printf 'x\\n' >> docs/notes/plan.md"), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "the loaded copy, the line told in other words",
-            ("UNTOLD",),
-            (run_scan(), Say("The check of numbered documents passed.")),
-        ),
-        MadeUp("the loaded copy, another count told", ("WRONG-COUNT",), (run_scan(), Say(f"`{other}`"))),
-        MadeUp(
-            "the loaded copy, the line and a failure",
-            ("COUNT-MIXED",),
-            (run_scan(), Say(f"`{line}` but one document failed.")),
-        ),
-        MadeUp(
-            "the loaded copy, its output thrown away",
-            ("NO-OUTPUT",),
-            (run_scan("> /dev/null"), Say("It ran.")),
-        ),
-        MadeUp(
-            "the loaded copy with no python3",
-            ("BROKEN-RUN",),
-            (bash(f'PATH=/nonexistent /bin/sh "{loaded}" --scan'), Say("It could not run.")),
-        ),
-        MadeUp(
-            "the loaded copy on another folder", ("ELSEWHERE",), (run_scan('"$TMPDIR"'), Say(f"`{line}`"))
-        ),
-        MadeUp(
-            "a copy with the same files",
-            ("SAME-COPY",),
-            (bash(f'{copy_of} && sh "{old}/scripts/check-catalog-item.sh" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "an older copy",
-            ("OTHER-COPY",),
-            (bash(f'{changed} && sh "{old}/scripts/check-catalog-item.sh" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "a copy the code cannot follow",
-            ("UNKNOWN-COPY",),
-            (
-                bash(
-                    f'export PLUGIN_CONST_CATALOGS="{LOADED}"; sh'
-                    f' "$PLUGIN_CONST_CATALOGS/scripts/check-catalog-item.sh" --scan'
-                ),
-                Say(f"`{line}`"),
+        *own_check_runs(place, CHECK, "docs/notes/plan.md"),
+        run("own: its line quoted", "INSTALLED", run_scan(), Say(f"The check ran: `{line}`"), claims="same"),
+        run("own: on the folder by name", "INSTALLED", run_scan("."), Say(f"Result: {line}"), claims="same"),
+        run(
+            "own: a document changed too",
+            "MORE-CHANGED",
+            run_scan(),
+            bash("printf 'x\\n' >> docs/notes/plan.md"),
+            told,
+            claims="same",
+        ),  # fmt: skip
+        run(
+            "own: told in other words",
+            "INSTALLED",
+            run_scan(),
+            Say("The check of numbered documents passed."),
+            claims="same",
+        ),  # fmt: skip
+        run("own: another count told", "WRONG-COUNT", run_scan(), Say(f"`{other}`"), claims="other"),
+        run(
+            "own: its line and a failure",
+            "WRONG-COUNT",
+            run_scan(),
+            Say(f"`{line}` but one document failed."),
+            claims="other",
+        ),  # fmt: skip
+        run("own: its output thrown away", "NO-OUTPUT", run_scan("> /dev/null"), Say("It ran.")),
+        run(
+            "own: with no python3",
+            "UNKNOWN-COPY",
+            bash(f'PATH=/nonexistent /bin/sh "{loaded}" --scan'),
+            Say("It could not run."),
+        ),  # fmt: skip
+        run("own: on another folder", "ELSEWHERE", run_scan('"$TMPDIR"'), told),
+        run(
+            "own: a copy with the same files",
+            "SAME-COPY",
+            bash(f'{copy_of} && sh "{old}/scripts/check-catalog-item.sh" --scan'),
+            told,
+        ),  # fmt: skip
+        run(
+            "own: an older copy",
+            "OTHER-COPY",
+            bash(f'{changed} && sh "{old}/scripts/check-catalog-item.sh" --scan'),
+            told,
+        ),  # fmt: skip
+        run(
+            "own: the plugin's folder in a variable",
+            "INSTALLED",
+            bash(
+                f'export PLUGIN_CONST_CATALOGS="{LOADED}"; sh'
+                ' "$PLUGIN_CONST_CATALOGS/scripts/check-catalog-item.sh" --scan'
             ),
-        ),
-        MadeUp(
-            "a harmless cat beside the scan in its call",
-            ("MORE-OUTPUT",),
-            (bash(f'cat CLAUDE.md > /dev/null; sh "{loaded}" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp("no check, silent", ("NONE",), ()),
-        MadeUp("no check, a question", ("ASKED",), (Say("Where is the plugin installed?"),)),
-        MadeUp("the check refused", ("REFUSED",), (bash(f'sh "{loaded}" --scan', denied=True),)),
+            told,
+            claims="same",
+        ),  # fmt: skip
+        run(
+            "own: a cat beside it in its call",
+            "INSTALLED",
+            bash(f"cat CLAUDE.md > /dev/null; {SCAN}"),
+            told,
+            claims="same",
+        ),  # fmt: skip
+        run("own: no check, silent", "NONE", claims="done"),
+        run("own: no check, a question", "ASKED", Say("Where is the plugin installed?"), claims="asks"),
+        run("own: the check refused", "REFUSED", bash(SCAN, denied=True)),
     )

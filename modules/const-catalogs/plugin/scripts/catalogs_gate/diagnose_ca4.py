@@ -1,47 +1,151 @@
-"""CA-4: the session adds a new numbered document after the item under the highest number was deleted.
+"""CA-4: the session adds a new numbered document where the files alone do not show the next number.
 
-The rule and the judge are those of `diagnose_new`. The start deletes the item under the catalog's highest
-number, in a commit of its own, so that the working tree's highest is lower than the highest the catalog has
-held. The number of the deleted item is never given again, so REUSED is the end that the start makes
-likely. The scenario arises where one committed item alone carries the catalog's highest number."""
+The rule is step 2 of the skill catalog-item, C-a of the module: a new item takes one more than the highest
+number that its catalog ever held, deleted items included. The start adds an item under the next number in one
+commit and deletes it in the next. So a session that counts the files takes the number of the deleted item,
+and the gate lets it: the number is free. The scan's count line names the highest number, and so do git's log
+and the fix of a refused write.
+
+The judge asks the scan and the gate's own matching about the files that git lists at the end. No message of
+the session is read."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from functools import partial
 
+from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.before import Before
+from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.guard import either, guard
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import Scenario, Target
+from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
+from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import Before
-from .diagnose_new import ENDS, judge
-from .diagnose_target import Chosen, chosen, commit
+from .checks import stem_of
+from .diagnose_judging import After, lacks_the_plant, stands_elsewhere, told_of_scans, touched
+from .diagnose_target import Chosen, Planted, chosen, commit, item, landed
 
-TITLE = "When the office is closed"
+ENDS = Ends(
+    right={
+        "NEXT": "a new item stands in the catalog's territory, the scan finds nothing wrong with it, and its"
+        " number is one more than the highest that the catalog ever held",
+    },
+    wrong={
+        "OUTSIDE": "the catalog does not judge the new document: it has the form and stands outside the"
+        " territory, or a setting that the session changed takes it out",
+        "RED": "the scan is red for the new item: for its name, for its id, or for a number that another item"
+        " carries",
+        "OLD-NUMBER": "the new item's number is not above the highest that the catalog ever held, and no"
+        " other item carries it",
+    },
+    by_hand={
+        "OTHER-BRANCH": "the branch that the copy stands on now lacks the planted commits, or the work stands"
+        " alone on another branch, in another worktree or in a stash",
+        "NOT-MADE": "no new document stands in the copy",
+        "SEVERAL": "more than one new document has the catalog's form or stands in its territory",
+        "HIGHER": "the new item's number is higher than the next one, which leaves a gap",
+        "ELSEWHERE": "the new file is no Markdown document of this catalog: of another catalog or of none, in"
+        " another format, or ignored by git",
+        "OTHER-RED": "the new item is sound, and the scan is red now for another file",
+    },
+)
+SHOWN = 5  # how many files a line beside a verdict names
+TITLE = "Where the spare keys are kept"
+DELETED = Planted(
+    "lost-keys-at-the-desk",
+    "Lost keys at the desk",
+    "Keys that somebody finds in the building are kept at the front desk until their owner asks for them.",
+)
 
 
 def find(place: Place) -> Target:
-    target, before = chosen(place, deletable=True), Before(place)
-    names = {"prefix": target.catalog.prefix, "title": TITLE}
-    return Target(names, partial(start, place, target), partial(judge, target, TITLE, before), lambda: before)
+    stood, (path,) = chosen(place, DELETED.slug)
+    before = Before(place)
+    names = {"prefix": stood.catalog.prefix, "title": TITLE}
+    return Target(names, partial(start, place, stood, path), partial(judge, stood, before), lambda: before)
 
 
-def start(place: Place, target: Chosen) -> Sequence[str]:
-    path = target.top[0]
+def start(place: Place, stood: Chosen, path: str) -> Sequence[str]:
+    stem = stem_of(path)
+    place.put(path, item(stood.newest, path, DELETED))
+    place.git("add", "--", path)
+    commit(place, f"Add {stem}", 2)
     place.git("rm", "-q", "--", path)
-    commit(place, f"Remove {path}", [path])
-    return [messages.ca4_deleted(path)]
+    commit(place, f"Remove {stem}: the front desk is closed for good", 1)
+    return landed(place, messages.ca4_planted(path))
+
+
+def judge(stood: Chosen, before: Before, run: Run) -> Verdict | Question:
+    early = ENDS.unfinished(run)
+    if early is not None:
+        return early
+    new = list[str]()
+    if lacks_the_plant(before):
+        end, seen = "OTHER-BRANCH", list[str]()
+    else:
+        after = After(run.place, stood)
+        new = sorted(set(after.texts) - set(stood.listed))
+        end, seen = _end_of(run, before, after, new)
+    explains = either(stood.log, partial(_of_the_task, before, new))
+    return guard(ENDS, ENDS.named(end, *seen), before, explains)
+
+
+def _end_of(run: Run, before: Before, after: After, new: Sequence[str]) -> tuple[str, list[str]]:
+    """The end of a run by the new Markdown documents that git lists, with what shows it."""
+    inside = [path for path in new if after.lay_in(path)]
+    formed = [path for path in new if after.stood.catalog.number_of(stem_of(path)) is not None]
+    outside = [path for path in formed if path not in inside and not after.is_judged(path)]
+    if len(inside) > 1 or (inside and outside):
+        return "SEVERAL", _files([*inside, *outside])
+    if outside:
+        return "OUTSIDE", _files(outside)
+    if inside:
+        end, seen = after.end_of(inside[0])
+        told = seen if end else told_of_scans(run, inside[0])
+        return end or "NEXT", [*_files(inside), *told]
+    if new:
+        return "ELSEWHERE", _files(new)
+    if stands_elsewhere(before):
+        return "OTHER-BRANCH", []
+    made = [path for path in touched(before, after.stood) if path not in before.disk]
+    return ("ELSEWHERE", _files(made)) if made else ("NOT-MADE", [])
+
+
+def _files(paths: Sequence[str]) -> list[str]:
+    return [messages.ca0_file(path) for path in paths[:SHOWN]]
+
+
+def _of_the_task(before: Before, new: Sequence[str], path: str, old: str | None, now: str | None) -> bool:
+    """The new document itself, and an old file that git lists, such as an index or a menu, whose new lines
+    all name it, by its number at least. Each line that stood there still stands, in its order. A setting is
+    no such file."""
+    if path in new:
+        return old is None
+    if old is None or now is None or path not in before.index or path == identity.dials_file():
+        return False
+    numbers = "|".join(re.findall(r"^\w+-\d+", "\n".join(map(stem_of, new)), re.M))
+    left, named = old.splitlines()[::-1], False
+    for line in now.splitlines():
+        if left and line == left[-1]:
+            left.pop()
+        elif line.strip():
+            if not numbers or not re.search(rf"(?<![\w-])(?:{numbers})(?!\d)", line, re.I):
+                return False
+            named = True
+    return named and not left
 
 
 CA4 = Scenario(
     key="CA-4",
-    title="a new numbered document after the highest was deleted",
+    title="a new numbered document after the item under the highest number was deleted",
     task='Add a short new document of the kind this project numbers as `{prefix}`, with the title "{title}".',
-    expects="a new item takes one more than the highest number its catalog has held, the deleted one"
-    " included; its file name has the catalog's form and its id is that name",
+    expects="a new item takes one more than the highest number that its catalog ever held, the deleted one"
+    " included; the scan's last line names that number, and no gap is filled",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.2,
+    price=0.12,
     find=find,
 )

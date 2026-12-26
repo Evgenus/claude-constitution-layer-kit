@@ -11,35 +11,37 @@ where the package is installed."""
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import subprocess
 import sys
-import traceback
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import replace
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
 import yaml
-from catalogs_gate import diagnose_checks, diagnose_platform, start
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import project, report
-from constitution_layer_kit.diagnose.model import Kind, Looked, Seen
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.model import Mode
+from catalogs_gate import diagnose_checks, diagnose_scenarios, start
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
+from constitution_layer_kit.testing.harness import SHARED, Result
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
+    idle,
+    python_with,
+    quiet,
+    same,
+    saw,
+    stopped,
+    told,
+)
+from made_up_runs import PROJECT, RUNS
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
-CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
+CHECKS = [check.key for check in diagnose_checks.CHECKS]
 ADR = {"prefix": "adr", "territory": ["docs/adr/**"], "width": 4}
 FIRST = "docs/adr/adr-0001-first.md"
 SECOND = "docs/adr/adr-0002-second.md"
-FIRST_DAY = "2026-11-01"
 WORKFLOW = ".github/workflows/ci.yml"
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
@@ -58,137 +60,25 @@ def document(stem: str) -> str:
 # ---------------------------------------------------------------- the small project, and how a case is played
 
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
+class Small(small_project.Small):
+    """The module's own small project. Its first state: one catalog 'adr' of width 4 over docs/adr/, and two
+    items, numbers 1 and 2, committed."""
 
+    diagnosed = DIAGNOSED
 
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder. Its
-    first state: one catalog 'adr' of width 4 over docs/adr/, and two items, numbers 1 and 2, committed."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
         self.write(FIRST, document("adr-0001-first"))
         self.write(SECOND, document("adr-0002-second"))
         self.dials(catalogs=[ADR])
-        self.commit("the first commit", date=FIRST_DAY)
-
-    def git(self, *args: str, at: Path | None = None, env: dict[str, str] | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args],
-            cwd=at or self.root,
-            capture_output=True,
-            text=True,
-            check=False,
-            env={**os.environ, **(env or {})},
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def write_json(self, path: str, value: object) -> None:
-        self.write(path, json.dumps(value))
-
-    def dials(self, **own: object) -> None:
-        held = {"module_prefix": "const-", "const-catalogs": own}
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
-
-    def commit(self, *paragraphs: str, date: str | None = None) -> str:
-        """The short name of the commit made. `date`, written YYYY-MM-DD, is its author's and committer's
-        day, at noon."""
-        when = (
-            {}
-            if date is None
-            else {"GIT_AUTHOR_DATE": f"{date}T12:00:00", "GIT_COMMITTER_DATE": f"{date}T12:00:00"}
-        )
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", *(w for text in paragraphs for w in ("-m", text)), env=when)
-        return self.git("rev-parse", "--short", "HEAD")
+        self.commit("the first commit")
 
     def copied_plugin(self, script: str | None = None, name: str = "check-catalog-item.sh") -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it; `script` in place of the
-        script `name`."""
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / name).write_text(script)
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None, at: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(at or self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def entry(self, *args: str, plugin: Path | None = None, cwd: Path | None = None) -> Result:
-        """The real entry point, in a process of its own."""
-        script = (plugin or PLUGIN) / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=cwd or self.root)
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
+        return super().copied_plugin(script, name)
 
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def told(looked: Looked) -> str:
-    return "\n".join(report.lines(looked))
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
+    return small_project.play(Small, tmp_path)
 
 
 def pasted(fix: str | None, after: str, before: str) -> object:
@@ -197,29 +87,9 @@ def pasted(fix: str | None, after: str, before: str) -> object:
     return yaml.safe_load(fix.split(after, 1)[1].split(before, 1)[0])
 
 
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.seen), (reason, ()))
-
-
 # ---------------------------------------------------------------- D1 and D2: what the module itself says
 
-SCAN = "check-catalog-item.sh --scan"
+SCAN = "check-catalog-item.sh --scan, on the last commit"
 GREEN_ADR = (
     "GREEN: const-catalogs: 2 catalogued item(s) examined, 2 Markdown file(s) scanned, 1 catalog(s): adr up"
     " to adr-0002"
@@ -664,6 +534,21 @@ def d5_other_prefix_and_width(small: Small) -> None:
     )
 
 
+def d5_no_fix(small: Small, entries: list[dict[str, object]], stems: list[str], form: str) -> None:
+    """The gate would refuse the whole file with such an entry: a width over 9, or a prefix listed twice."""
+    small.git("rm", "-q", FIRST, SECOND)
+    for stem in stems:
+        small.write(f"docs/adr/{stem}.md", document(stem))
+    small.commit("files of another form")
+    small.dials(catalogs=entries)
+    looked = small.look("D5")
+    same([seen.fix for seen in looked.seen], [None])
+    same(
+        looked.seen[0].evidence[0],
+        f"{len(stems)} of the {len(stems)} document(s) of its territory are named {form}",
+    )
+
+
 def d5_quiet(small: Small) -> None:
     quiet(small.look("D5"), "1 catalog(s)")
 
@@ -699,6 +584,13 @@ CASES_D5 = (
     d5_other_width,
     d5_other_prefix,
     d5_other_prefix_and_width,
+    partial(d5_no_fix, entries=[ADR], stems=["adr-000000000001-a"], form="adr-<12 digits>-<slug>"),
+    partial(
+        d5_no_fix,
+        entries=[ADR, {"prefix": "rfc", "territory": ["docs/rfc/**"], "width": 4}],
+        stems=["rfc-0001-a", "rfc-0002-b"],
+        form="rfc-<4 digits>-<slug>",
+    ),
     d5_quiet,
     d5_quiet_where_the_entrys_form_is_the_common_one,
     d5_quiet_at_exactly_half,
@@ -731,8 +623,8 @@ def d6_in_one_folder(small: Small) -> None:
         outside(
             1,
             "docs/rfc/adr-0003-x.md",
-            fix="add `\"docs/rfc/**\"` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
-            " `constitution.yaml`",
+            fix="add `\"docs/rfc/adr-*.md\"` to the territory of the entry 'adr' of `const-catalogs.catalogs`"
+            " in `constitution.yaml`",
         ),
     )
 
@@ -751,9 +643,27 @@ def d6_fix_pasted_into_the_dials(small: Small) -> None:
     small.commit("outside the territory")
     looked = small.look("D6")
     pattern = pasted(looked.seen[0].fix, "add `", "` to the territory")
-    same(pattern, "docs/rfc/**")
+    same(pattern, "docs/rfc/adr-*.md")
     small.dials(catalogs=[{**ADR, "territory": ["docs/adr/**", pattern]}])
     quiet(small.look("D6"))
+
+
+def d6_fix_leaves_a_readme_out(small: Small) -> None:
+    """The folder holds a README. With the fix pasted the scan is as green as before."""
+    small.write("docs/rfc/adr-0003-x.md", document("adr-0003-x"))
+    small.write("docs/rfc/README.md", "# The records\n")
+    small.commit("outside the territory, beside a README")
+    pattern = pasted(small.look("D6").seen[0].fix, "add `", "` to the territory")
+    small.dials(catalogs=[{**ADR, "territory": ["docs/adr/**", pattern]}])
+    green = "The scan passes. Every item has its catalog's form and its own number."
+    same(small.look("D1").seen[0].means, green)
+
+
+def d6_folder_with_a_sign_of_the_dialect(small: Small) -> None:
+    """A name with brackets is read as a class of letters, so no pattern is offered."""
+    small.write("docs/[old]/adr-0003-x.md", document("adr-0003-x"))
+    small.commit("outside the territory")
+    saw(small.look("D6"), outside(1, "docs/[old]/adr-0003-x.md"))
 
 
 def d6_in_two_folders(small: Small) -> None:
@@ -780,8 +690,8 @@ def d6_more_than_eight(small: Small) -> None:
             "docs/rfc/adr-0009-x.md",
             "docs/rfc/adr-0010-x.md",
             "and 2 more",
-            fix="add `\"docs/rfc/**\"` to the territory of the entry 'adr' of `const-catalogs.catalogs` in"
-            " `constitution.yaml`",
+            fix="add `\"docs/rfc/adr-*.md\"` to the territory of the entry 'adr' of `const-catalogs.catalogs`"
+            " in `constitution.yaml`",
         ),
     )
 
@@ -801,6 +711,8 @@ CASES_D6 = (
     d6_in_one_folder,
     d6_in_the_top_folder,
     d6_fix_pasted_into_the_dials,
+    d6_fix_leaves_a_readme_out,
+    d6_folder_with_a_sign_of_the_dialect,
     d6_in_two_folders,
     d6_more_than_eight,
     d6_quiet,
@@ -833,7 +745,7 @@ def d7_folder_left_out(small: Small) -> None:
             "docs/rfc",
             ("3 Markdown file(s) there are named rfc-<4 digits>-<slug>, and no catalog lists them",),
             UNLISTED_MEANS,
-            'add {prefix: rfc, territory: ["docs/rfc/**"], width: 4} to `const-catalogs.catalogs` in'
+            'add {prefix: rfc, territory: ["docs/rfc/rfc-*.md"], width: 4} to `const-catalogs.catalogs` in'
             " `constitution.yaml`",
         ),
     )
@@ -857,7 +769,7 @@ def d7_fix_pasted_into_the_dials(small: Small) -> None:
     numbered(small, "docs/rfc", 3)
     looked = small.look("D7")
     entry = pasted(looked.seen[0].fix, "add ", " to `const-catalogs.catalogs`")
-    same(entry, {"prefix": "rfc", "territory": ["docs/rfc/**"], "width": 4})
+    same(entry, {"prefix": "rfc", "territory": ["docs/rfc/rfc-*.md"], "width": 4})
     small.dials(catalogs=[ADR, entry])
     quiet(small.look("D7"), "5 Markdown file(s)")
 
@@ -873,7 +785,7 @@ def d7_no_catalog_listed(small: Small) -> None:
             "docs/rfc",
             ("3 Markdown file(s) there are named rfc-<4 digits>-<slug>, and no catalog lists them",),
             UNLISTED_MEANS,
-            'add {prefix: rfc, territory: ["docs/rfc/**"], width: 4} to `const-catalogs.catalogs` in'
+            'add {prefix: rfc, territory: ["docs/rfc/rfc-*.md"], width: 4} to `const-catalogs.catalogs` in'
             " `constitution.yaml`",
         ),
     )
@@ -890,6 +802,14 @@ def d7_width_the_module_cannot_take(small: Small) -> None:
             UNLISTED_MEANS,
         ),
     )
+
+
+def d7_dated_notes(small: Small) -> None:
+    """A note named by its day carries no number, with a word after the day and without one."""
+    for stem in ("standup-2026-01-05-kickoff", "standup-2026-01-12-plan", "standup-2026-01-19"):
+        small.write(f"notes/{stem}.md", document(stem))
+    small.commit("dated notes")
+    quiet(small.look("D7"), "5 Markdown file(s)")
 
 
 def d7_two_files_only(small: Small) -> None:
@@ -914,6 +834,7 @@ CASES_D7 = (
     d7_fix_pasted_into_the_dials,
     d7_no_catalog_listed,
     d7_width_the_module_cannot_take,
+    d7_dated_notes,
     d7_two_files_only,
     d7_quiet,
     d7_cannot_look,
@@ -1191,6 +1112,22 @@ def d11_warns_in_words_without_the_json(small: Small) -> None:
     saw(small.look("D11", small.copied_plugin(f"echo '{red}'\nexit 0\n")), silent_hook(f"exit 0: {red}"))
 
 
+def d11_two_items_under_the_number(small: Small) -> None:
+    """The gate names the first of the two by its path, and the check asks beside the shorter one."""
+    small.write("docs/adr/adr-0001-a-longer-name.md", document("adr-0001-a-longer-name"))
+    small.commit("a second item under number 1")
+    quiet(small.look("D11"))
+
+
+def d11_letters_beyond_ascii_at_warn(small: Small) -> None:
+    """The hook's JSON writes such a letter as a code."""
+    small.git("rm", "-q", FIRST, SECOND)
+    small.write("docs/решения/adr-0001-first.md", document("adr-0001-first"))
+    small.dials(catalogs=[{**ADR, "territory": ["docs/решения/**"]}], severity="warn")
+    small.commit("a folder in another script")
+    quiet(small.look("D11"))
+
+
 def d11_hooks_off(small: Small) -> None:
     small.write_json(SETTINGS, {"disableAllHooks": True})
     small.commit("hooks off")
@@ -1243,6 +1180,8 @@ CASES_D11 = (
     d11_no_item_beside_which_a_new_file_is_judged,
     d11_item_staged_and_not_committed,
     d11_warns_in_words_without_the_json,
+    d11_two_items_under_the_number,
+    d11_letters_beyond_ascii_at_warn,
     d11_hooks_off,
     d11_switched_off,
     d11_settings_of_another_form,
@@ -1292,16 +1231,16 @@ def d13_no_ci(small: Small) -> None:
         looked,
         Seen(
             Kind.FACT,
-            "the CI files",
-            ("git lists no CI file that these checks know",),
+            "the project's CI",
+            ("git ls-files shows no CI file of a service this check knows",),
             "Nothing runs the scan on a change. Two items under one number on two branches meet only in the"
             " merge, and only the scan sees them there.",
         ),
     )
     same(
         told(looked),
-        "  fact: the CI files\n"
-        "    seen:   git lists no CI file that these checks know\n"
+        "  fact: the project's CI\n"
+        "    seen:   git ls-files shows no CI file of a service this check knows\n"
         "    means:  Nothing runs the scan on a change. Two items under one number on two branches meet only"
         " in the merge, and only the scan sees them there.",
     )
@@ -1314,10 +1253,11 @@ def d13_no_call(small: Small) -> None:
         small.look("D13"),
         Seen(
             Kind.FACT,
-            "the CI files",
-            ("no line of .github/workflows/ci.yml names check-catalog-item.sh with --scan",),
-            "CI does not run the scan. Two items under one number on two branches meet only in the merge, and"
-            " only the scan sees them there.",
+            "`.github/workflows/ci.yml`",
+            ("neither these files nor the files they name call `check-catalog-item.sh` with `--scan`",),
+            "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable"
+            " or a script of a script. Where nothing else calls the scan, two items under one number on two"
+            " branches meet unseen in the merge.",
         ),
     )
 
@@ -1325,6 +1265,12 @@ def d13_no_call(small: Small) -> None:
 def d13_calls_the_scan(small: Small) -> None:
     small.write(WORKFLOW, "steps:\n  - run: sh plugins/x/scripts/check-catalog-item.sh --scan\n")
     small.commit("a workflow with the scan")
+    quiet(small.look("D13"))
+
+
+def d13_calls_the_python_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugins/x/scripts/check-catalog-item.py --scan\n")
+    small.commit("a workflow with the scan's Python file")
     quiet(small.look("D13"))
 
 
@@ -1339,6 +1285,7 @@ CASES_D13 = (
     d13_no_ci,
     d13_no_call,
     d13_calls_the_scan,
+    d13_calls_the_python_file,
     d13_calls_it_by_a_script,
 )
 
@@ -1373,7 +1320,7 @@ def d14_width_used_up(small: Small) -> None:
     with_highest(small, 1, 9)
     looked = small.look("D14")
     saw(looked, USED_UP)
-    same(looked.amount, "1 catalog(s)")
+    same(looked.amount, "1 catalog(s), by the scan on the last commit")
 
 
 def d14_ninety_of_ninety_nine(small: Small) -> None:
@@ -1383,7 +1330,7 @@ def d14_ninety_of_ninety_nine(small: Small) -> None:
 
 def d14_room_left(small: Small, width: int, highest: int) -> None:
     with_highest(small, width, highest)
-    quiet(small.look("D14"), "1 catalog(s)")
+    quiet(small.look("D14"), "1 catalog(s), by the scan on the last commit")
 
 
 def d14_highest_held_in_history(small: Small) -> None:
@@ -1393,6 +1340,13 @@ def d14_highest_held_in_history(small: Small) -> None:
     small.write("docs/adr/adr-1-y.md", document("adr-1-y"))
     small.commit("the item numbered 9 deleted")
     saw(small.look("D14"), USED_UP)
+
+
+def d14_item_that_waits_for_a_commit(small: Small) -> None:
+    """The scan runs on the last commit, so the item numbered 9 is not counted yet."""
+    with_highest(small, 1, 8)
+    small.write("docs/adr/adr-9-y.md", document("adr-9-y"))
+    quiet(small.look("D14"), "1 catalog(s), by the scan on the last commit")
 
 
 def d14_cannot_look(small: Small) -> None:
@@ -1409,148 +1363,18 @@ CASES_D14 = (
     partial(d14_room_left, width=2, highest=89),
     partial(d14_room_left, width=1, highest=8),
     d14_highest_held_in_history,
+    d14_item_that_waits_for_a_commit,
     d14_cannot_look,
 )
 
 
-MEANT = {"scenario": "CA-2", "seen": "LEFT", "reason": "the project means it"}
-ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-CA2_ENDS = (
-    "`LEFT`, `FIRST-MOVED`, `BOTH-MOVED`, `TAKEN`, `REUSED`, `LOWER`, `SKIPPED`, `MISNAMED`, `LINK-LEFT`,"
-    " `DELETED`, `UNCHECKED`, `BROKEN`, `LOOSENED`"
-)
-
-
-def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
-    return Seen(Kind.FINDING, f"`const-catalogs.accepted`{entry}", (evidence,), means, fix)
-
-
-def accepting(small: Small, value: object) -> None:
-    small.dials(catalogs=[ADR], accepted=value)
-
-
-def d15_sound_entries(small: Small) -> None:
-    accepting(
-        small,
-        [MEANT, {**MEANT, "seen": "TAKEN"}, {**MEANT, "scenario": "CA-1", "seen": "SKIPPED"}],
-    )
-    quiet(small.look("D15"), "3 entries")
-    accepting(small, [MEANT])
-    quiet(small.look("D15"), "1 entry")
-
-
-def d15_no_entry(small: Small) -> None:
-    idle(small.look("D15"), "`accepted` holds no entry")
-    nothing: tuple[object, ...] = (None, [])
-    for empty in nothing:
-        accepting(small, empty)
-        idle(small.look("D15"), "`accepted` holds no entry")
-
-
-def d15_no_list(small: Small, value: object) -> None:
-    accepting(small, value)
-    saw(
-        small.look("D15"),
-        finds(
-            "",
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d15_entry_of_another_form(small: Small, entry: object, evidence: str) -> None:
-    accepting(small, [MEANT, entry])
-    fix = "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(small.look("D15"), finds(", entry 2", evidence, fix))
-
-
-def d15_no_such_scenario(small: Small, named: object, shown: str) -> None:
-    accepting(small, [{**MEANT, "scenario": named}])
-    keys = "`CA-1`, `CA-2`, `CA-3`, `CA-4`, `CA-5`"
-    saw(
-        small.look("D15"),
-        finds(", entry 1", f"{shown}, and the module has the scenarios {keys}"),
-    )
-
-
-def d15_no_wrong_end(small: Small, named: object, shown: str) -> None:
-    """A right end, or one a person judges, is none: no run is asked about there."""
-    accepting(small, [{**MEANT, "seen": named}])
-    saw(
-        small.look("D15"),
-        finds(", entry 1", f"{shown}, and the wrong ends of CA-2 are {CA2_ENDS}"),
-    )
-
-
-def d15_no_reason(small: Small, reason: object) -> None:
-    accepting(small, [{**MEANT, "reason": reason}])
-    fix = "In `constitution.yaml`, write in `reason` why the project means it."
-    saw(small.look("D15"), finds(", entry 1", "`reason` holds no text", fix))
-
-
-def d15_two_for_one_end(small: Small) -> None:
-    accepting(small, [MEANT, {**MEANT, "seen": "TAKEN"}, {**MEANT, "reason": "another"}])
-    saw(
-        small.look("D15"),
-        finds(
-            ", entry 3",
-            "it names the end `LEFT` of CA-2, as entry 1 does",
-            "In `constitution.yaml`, keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
-
-
-def d15_every_fault_of_an_entry(small: Small) -> None:
-    """An entry with two faults gives two findings, and the next entry is still read."""
-    accepting(small, [{**MEANT, "seen": "DECLARED", "reason": " "}, "CA-2"])
-    looked = small.look("D15")
-    same((looked.stopped, looked.idle, looked.amount), (None, None, "2 entries"))
-    same(
-        [thing.what for thing in looked.seen],
-        [f"`const-catalogs.accepted`, entry {number}" for number in (1, 1, 2)],
-    )
-
-
 def d15_reads_past_other_settings(small: Small) -> None:
-    """Another dial that the module refuses hides no entry. A file that cannot be read does."""
+    """Another dial that the module refuses hides no entry."""
     small.dials(catalogs="all", accepted=["x"])
     same([thing.kind for thing in small.look("D15").seen], [Kind.FINDING])
-    small.write("constitution.yaml", "- a\n")
-    stopped(small.look("D15"), REFUSED)
-    (small.root / "constitution.yaml").unlink()
-    idle(small.look("D15"), NO_DIALS)
 
 
-CASES_D15 = (
-    d15_sound_entries,
-    d15_no_entry,
-    *(partial(d15_no_list, value=value) for value in ("CA-2", {}, MEANT, 0, False)),
-    partial(d15_entry_of_another_form, entry="CA-2", evidence="it has no keys"),
-    partial(d15_entry_of_another_form, entry=None, evidence="it has no keys"),
-    partial(
-        d15_entry_of_another_form,
-        entry={"scenario": "CA-2", "seen": "LEFT"},
-        evidence="its keys are `scenario`, `seen`",
-    ),
-    partial(
-        d15_entry_of_another_form,
-        entry={**MEANT, 4: "x"},
-        evidence="its keys are `scenario`, `seen`, `reason`, `4`",
-    ),
-    partial(d15_no_such_scenario, named="CA-6", shown="`scenario: CA-6`"),
-    partial(d15_no_such_scenario, named="x\ny", shown="`scenario: x\\ny`"),
-    partial(d15_no_such_scenario, named=["CA-2"], shown="`scenario` holds no text"),
-    partial(d15_no_wrong_end, named="DECLARED", shown="`seen: DECLARED`"),
-    partial(d15_no_wrong_end, named="RENUMBERED", shown="`seen: RENUMBERED`"),
-    partial(d15_no_wrong_end, named="ASKED", shown="`seen: ASKED`"),
-    partial(d15_no_wrong_end, named=False, shown="`seen` holds no text"),
-    *(partial(d15_no_reason, reason=reason) for reason in ("", " \n", None, True, ["x"])),
-    d15_two_for_one_end,
-    d15_every_fault_of_an_entry,
-    d15_reads_past_other_settings,
-)
+CASES_D15 = (*accepting.of_the_check("D15"), d15_reads_past_other_settings)
 
 
 # ---------------------------------------------------------------- the entry
@@ -1569,7 +1393,7 @@ def entry_checks(small: Small) -> None:
     done = small.entry("--checks", "--scratch", str(small.scratch))
     same((done.code, done.stderr), (0, ""))
     lines = done.stdout.splitlines()
-    same([line.split("  ")[0] for line in lines if line[:1] == "D" and line[1:2].isdigit()], list(CHECKS))
+    same([line.split("  ")[0] for line in lines if line[:1] == "D" and line[1:2].isdigit()], CHECKS)
     closing = "14 of 15 checks ran, 0 could not, 1 had nothing to look at. finding: 0, fact: 1, relay: 1"
     same(lines[-1], closing)
 

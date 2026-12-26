@@ -11,41 +11,47 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.diagnose.stream import mapping, parsed
+from constitution_layer_kit.messages import o23_refused
 from constitution_layer_kit.model import Severity
 
-from . import diagnose_accepted, messages
+from . import messages
 from .checks import stem_of
-from .diagnose_platform import hooks_run
 from .diagnose_reads import (
+    NAMES,
+    NOTHING,
+    RELAYS,
     SCAN,
     SESSION_START,
-    as_written,
     catalogs,
-    ci_files,
+    counted,
     documents,
-    ignored,
     judged_by,
     own,
-    reach,
-    scan_calls,
 )
 from .diagnose_scenarios import SCENARIOS
-from .model import SLUG, Catalog
+from .model import MAX_WIDTH, SLUG, Advice, Catalog, NameToTake
 
 FOLDERS = 8  # how many folders or files a check names
 NUMBERED = re.compile(rf"(?P<prefix>[a-z][a-z0-9]*)-(?P<digits>[0-9]+)-{SLUG}")  # a name of a catalog's form
 AT_LEAST = 3  # how many such names in one folder make a numbered folder
 NOT_ITEMS = re.compile(r"(?:readme|index|_index|contributing|changelog|license|template|_template)", re.I)
-DATED = re.compile(r"(?:19|20)[0-9]{2}-[01][0-9]-[0-3][0-9]-.+")  # what follows the prefix in a dated name
+DATED = re.compile(r"[a-z0-9]+-(?:19|20)[0-9]{2}-[01][0-9]-[0-3][0-9](?:-.+)?")  # a name by its day
 NEARLY_FULL = 0.9  # the part of what a width can write that a catalog has used, past which D14 says so
 
 # ---------------------------------------------------------------- what the module itself says
 
 
 def _scan(project: Project) -> Ran:
+    """The scan in the copy, which holds the last commit: a document that waits for one is not in it."""
     return project.script(SCAN, "--scan")
+
+
+def _warns(project: Project) -> bool:
+    return project.dials is not None and project.dials.severity is Severity.WARN
 
 
 def d1(project: Project) -> Iterator[Seen]:
@@ -133,7 +139,9 @@ def d5(project: Project) -> Counted:
             continue
         (prefix, width), count = forms.most_common(1)[0]
         if (prefix, width) != (catalog.prefix, catalog.width) and count * 2 > len(stems) and count > ours:
-            yield messages.d5_other_form(catalog, prefix, width, count, len(stems), ours)
+            free = prefix not in {other.prefix for other in found if other != catalog}
+            can_be = free and width <= MAX_WIDTH  # else the gate would refuse the whole file
+            yield messages.d5_other_form(catalog, prefix, width, count, len(stems), ours, can_be)
     return messages.d5_looked_at(len(found))
 
 
@@ -150,8 +158,18 @@ def d6(project: Project) -> Iterator[Seen]:
             if held.get(path) != catalog and catalog.number_of(stem_of(path)) is not None
         )
         if outside:
-            folders = sorted({os.path.dirname(path) for path in outside})
-            yield messages.d6_outside(catalog, outside[:FOLDERS], len(outside), folders)
+            pattern = _pattern_of(project, catalog.prefix, outside)
+            yield messages.d6_outside(catalog, outside[:FOLDERS], len(outside), pattern)
+
+
+def _pattern_of(project: Project, prefix: str, paths: Sequence[str]) -> str | None:
+    """The pattern that takes these files in and no other name of their folder, such as a README. None where
+    they stand in several folders or in the top one, or where a sign in the folder's name is one of the
+    dialect's own."""
+    folders = {os.path.dirname(path) for path in paths}
+    pattern = f"{folders.pop()}/{prefix}-*.md"
+    alone = not folders and not pattern.startswith("/")
+    return pattern if alone and project.match([pattern], paths) == set(paths) else None
 
 
 def d7(project: Project) -> Counted:
@@ -163,12 +181,15 @@ def d7(project: Project) -> Counted:
     by_folder: dict[tuple[str, str], list[tuple[str, int]]] = defaultdict(list)
     for path in paths:
         match = NUMBERED.fullmatch(stem_of(path))
-        if match is not None and path not in held and match["prefix"] not in prefixes:
+        if match is None or DATED.fullmatch(stem_of(path)):  # a day is no number that a citation goes by
+            continue
+        if path not in held and match["prefix"] not in prefixes:
             by_folder[os.path.dirname(path), match["prefix"]].append((path, len(match["digits"])))
     for (folder, prefix), named in sorted(by_folder.items()):
         if len(named) >= AT_LEAST:
             width = Counter(width for _, width in named).most_common(1)[0][0]
-            yield messages.d7_unlisted(folder, prefix, width, len(named))
+            pattern = _pattern_of(project, prefix, [path for path, _ in named])
+            yield messages.d7_unlisted(folder, prefix, width, len(named), pattern)
     return messages.d7_looked_at(len(paths))
 
 
@@ -197,7 +218,7 @@ def d9(project: Project) -> Iterator[Seen]:
             for path, its in held.items()
             if its == catalog
             and catalog.number_of(stem_of(path)) is not None
-            and DATED.fullmatch(stem_of(path).removeprefix(f"{catalog.prefix}-"))
+            and DATED.fullmatch(stem_of(path))
         )
         if dated:
             yield messages.d9_dated(catalog, dated[:FOLDERS], len(dated))
@@ -206,7 +227,7 @@ def d9(project: Project) -> Iterator[Seen]:
 def d10(project: Project) -> Iterator[Seen]:
     """Markdown files that git ignores in a territory: they hold no number for the scan or the gate."""
     found = catalogs(project)
-    hidden = judged_by(project.matcher, found, ignored(project))
+    hidden = judged_by(project.matcher, found, documents(project, ignored=True))
     for catalog in found:
         paths = sorted(path for path, its in hidden.items() if its == catalog)
         if paths:
@@ -219,7 +240,7 @@ def d10(project: Project) -> Iterator[Seen]:
 def d11(project: Project) -> Iterator[Seen]:
     """The hook in a copy, on a new file under a number that a tracked item carries. It must refuse it, or
     say so where the hook warns. Nothing is written: the hook judges the write before it is made."""
-    hooks_run(project)
+    claude.Reader().hooks_run(project)
     found = catalogs(project)
     held = judged_by(project.matcher, found, documents(project))
     probe = _probe(project, found, held)
@@ -241,16 +262,23 @@ def d11(project: Project) -> Iterator[Seen]:
         "transcript_path": "",
     }
     ran = project.script(SCAN, stdin=json.dumps(event))
-    said = "\n".join(ran.lines)
-    red = f"RED: {path}: number {catalog.written(number)} is already carried by {holder}"
-    if project.dials is not None and project.dials.severity is Severity.WARN:
-        told = ran.code == 0 and red in said and "additionalContext" in said
-    else:
-        told = ran.code == 2 and red in said
+    # the holder is left out: of two items under the number, the gate names the first by its path
+    refusal = messages.k4_number_taken(path, catalog, number, "", NameToTake(Advice.WORDS)).headline
+    said, wanted = "\n".join(ran.lines), 2
+    if _warns(project):
+        said, wanted = _told_to_the_session(said), 0
+    told = ran.code == wanted and f"RED: {refusal}" in said
     if ran.code == 1:
         yield messages.d11_hook_breaks(ran.lines[0] if ran.lines else "")
     elif not told:
         yield messages.d11_hook_is_silent(path, holder, ran.code, ran.lines[:1])
+
+
+def _told_to_the_session(printed: str) -> str:
+    """What the hook hands to the session where it only warns: a text in its JSON, which writes a letter that
+    is not of ASCII as a code."""
+    answer = mapping((parsed(printed.encode()) or {}).get("hookSpecificOutput"))
+    return str(answer.get("additionalContext", ""))
 
 
 def _probe(
@@ -275,17 +303,14 @@ def _probe(
 
 def d12(project: Project) -> Iterator[Seen]:
     own(project)
-    if project.dials is not None and project.dials.severity is Severity.WARN:
+    if _warns(project):
         yield messages.d12_warns()
 
 
 def d13(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d13_no_ci()
-    elif not scan_calls(project):
-        yield messages.d13_no_call(sorted(ci))
+    """Read as text: a line that starts the scan is taken to run it."""
+    if not any(ci.calls(project, name, "--scan") for name in NAMES):
+        yield from ci.uncalled(project, SCAN, "--scan", messages.d13_no_ci(), messages.d13_no_call())
 
 
 def d14(project: Project) -> Counted:
@@ -293,25 +318,14 @@ def d14(project: Project) -> Counted:
     found = catalogs(project)
     ran = _scan(project)
     if ran.code == 1:
-        raise CouldNotRun(messages.d0_refused())
-    reached = reach(ran.lines)
+        raise CouldNotRun(o23_refused("", RELAYS))
+    reached = counted(ran.lines).highest
     for catalog in found:
-        held = reached.get(catalog.prefix)
-        highest = held.highest if held is not None else None
+        highest = reached.get(catalog.prefix)
         most = 10**catalog.width - 1
         if highest is not None and highest >= NEARLY_FULL * most:
             yield messages.d14_nearly_full(catalog, highest, most)
     return messages.d14_looked_at(len(found))
-
-
-def d15(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d15_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d15_looked_at(len(value)) if isinstance(value, list) else ""
 
 
 CHECKS = (
@@ -329,5 +343,5 @@ CHECKS = (
     Check("D12", "whether the hook before a write blocks", d12),
     Check("D13", "CI runs the scan", d13),
     Check("D14", "each catalog's width leaves room for more numbers", d14),
-    Check("D15", "each entry of `accepted` names a wrong end of a scenario", d15),
+    accepted.check("D15", SCENARIOS.scenarios, RELAYS, NOTHING),
 )

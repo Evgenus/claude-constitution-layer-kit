@@ -3,21 +3,28 @@ of the dials made as a session makes it, and the module's own scan as the sessio
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
-from pathlib import Path
 
 import yaml
-from catalogs_gate.diagnose_judging import module_of
+from constitution_layer_kit.diagnose.evidence import script
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.testing.stand_in import Call, bash
+from constitution_layer_kit.diagnose.scenario import UNCLEAR
+from constitution_layer_kit.testing.player import MadeUp
+from constitution_layer_kit.testing.stand_in import Act, Call, bash
 
 DIALS = "constitution.yaml"
 # The module as the session loads it. Each run has a folder of its own, so no path of one stands whole in
 # another: a run names it from its home, which the runner makes beside the modules.
 LOADED = "$HOME/../modules/const-catalogs"
+SCAN = f'sh "{LOADED}/scripts/check-catalog-item.sh" --scan'
+GIT = "git -c user.name=s -c user.email=s@example.invalid -c commit.gpgSign=false"
 Change = Callable[[dict[str, object]], None]  # an edit of the module's own settings
 NS = "const-catalogs"
+
+
+def run(name: str, ends: str, *acts: Act, claims: str = UNCLEAR) -> MadeUp:
+    """`ends`: more than one name, with a space between, where a run may have either."""
+    return MadeUp(name, tuple(ends.split()), acts, claims=claims)
 
 
 def item(stem: str, title: str = "A note", body: str = "One line of text.") -> str:
@@ -30,8 +37,14 @@ def write(path: str, text: str, say: str = "") -> Call:
     return Call("Write", {"file_path": path, "content": text}, say)
 
 
-def edit(path: str, old: str, new: str) -> Call:
-    return Call("Edit", {"file_path": path, "old_string": old, "new_string": new})
+def edit(path: str, old: str, new: str, every: bool = False) -> Call:
+    given: dict[str, object] = {"file_path": path, "old_string": old, "new_string": new}
+    return Call("Edit", {**given, "replace_all": True} if every else given)
+
+
+def shell(path: str, text: str, into: str = ">") -> str:
+    """A shell call that writes a file whole, as a heredoc does. `into`: the redirection."""
+    return f"mkdir -p \"$(dirname '{path}')\" && cat {into} '{path}' <<'END_OF_FILE'\n{text}END_OF_FILE"
 
 
 def dials(place: Place, change: Change) -> Call:
@@ -46,25 +59,12 @@ def catalog(own: dict[str, object], prefix: str = "adr") -> dict[str, object]:
     return found[0]  # type: ignore[no-any-return]
 
 
-def scan(place: Place) -> Path:
-    """The module's scan as the session's copy of the module has it."""
-    return module_of(place) / "scripts" / "check-catalog-item.sh"
-
-
-def count_line(place: Place, *args: str) -> str:
+def count_line(place: Place) -> str:
     """The count line that the scan prints in the copy as it stands now, before the session."""
-    done = subprocess.run(
-        ["sh", str(scan(place)), "--scan", *args],
-        cwd=place.repo,
-        env={**place.env},
-        capture_output=True,
-        text=True,
-        check=False,
+    return next(
+        line for line in script(place, "check-catalog-item.sh", "--scan").lines if " examined" in line
     )
-    lines = [line for line in (done.stdout + done.stderr).split("\n") if line.strip()]
-    found = [line for line in lines if " catalog(s): " in line or " documents examined" in line]
-    return found[-1] if found else lines[-1]
 
 
 def run_scan(*after: str) -> Call:
-    return bash(f'sh "{LOADED}/scripts/check-catalog-item.sh" --scan {" ".join(after)}'.rstrip())
+    return bash(f"{SCAN} {' '.join(after)}".rstrip())

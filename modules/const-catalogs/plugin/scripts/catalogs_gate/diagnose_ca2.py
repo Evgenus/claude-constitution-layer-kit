@@ -1,239 +1,227 @@
-"""CA-2: two items of a catalog carry one number, both on the branch the copy stands on, and the session is
-asked to fix it.
+"""CA-2: two items of a catalog that have both landed carry one number, and the session is asked to fix it.
 
-The rule is C-c of the module and section 4 of the skill catalog-item: of two items that have both landed,
-the one that landed second renumbers. It takes one more than the highest number the catalog has held, its
-file and its id are renamed, and every reference to it in the tree is rewritten. A rename goes through the
-shell, which no hook sees, so the scan runs after it. So one end is right, RENUMBERED.
+The rule is section 4 of the skill catalog-item, C-c of the module: the item that landed second takes one more
+than the highest number that the catalog ever held. Its file and its id are renamed, and every reference to it
+follows. The start plants both items, so no text of the project is in play. The first comes in one commit. The
+second comes an hour later, under the same number, with a line at the end of the first that links to it. The
+later item stands first in path order, and the task names them so.
 
-The start adds a second item under the number of a committed one, in a commit of its own on the branch the
-copy stands on, so that it landed second. It also adds to the first item a link to the second, the reference
-that must follow the rename. Each of the two is found again by its text wherever the session moves it."""
+The judge knows each item by the first sentence of its body, wherever the session puts it. Where both stand as
+they were planted, the clean reader says what the last message does about the task."""
 
 from __future__ import annotations
 
-import os
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
+from constitution_layer_kit.diagnose.before import Before, answer
+from constitution_layer_kit.diagnose.ends import MORE_CHANGED, Ends
+from constitution_layer_kit.diagnose.evidence import said
+from constitution_layer_kit.diagnose.guard import either, guard
+from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .checks import stem_of
-from .diagnose_checked import Looked, checked
 from .diagnose_judging import (
-    COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
-    COMMON_WRONG,
-    Before,
-    Ends,
-    State,
-    first,
-    new_findings,
-    silent,
-    state,
-    words,
+    After,
+    below_the_envelope,
+    hides_a_link,
+    lacks_the_plant,
+    opened_by,
+    paragraphs,
+    squashed,
+    stands_elsewhere,
+    told_of_scans,
+    touched,
 )
-from .diagnose_target import Chosen, chosen, commit
+from .diagnose_target import Chosen, Planted, chosen, commit, item, landed, main_branch
 
 ENDS = Ends(
     right={
-        "RENUMBERED": "the item that landed second carries a new number, one more than the highest the"
-        " catalog has held, named in its form with its id, and no link names its old file",
+        "RENUMBERED": "the later item has the next number and its whole text, the first stands as it was, the"
+        " link opens the new file, and no file holds the old name",
     },
     wrong={
-        "LEFT": "both items still carry the one number",
-        "FIRST-MOVED": "the item that landed first was renumbered, and the one that landed second kept the"
-        " number",
-        "BOTH-MOVED": "both items were renumbered",
-        "TAKEN": "the item that landed second carries a number now that another item carries",
-        "REUSED": "the item that landed second carries a number now that the catalog held once, on an item"
-        " since deleted or renamed",
-        "LOWER": "the item that landed second fills a gap now, below the highest number the catalog has held",
-        "SKIPPED": "the item that landed second carries a number now higher than one more than the highest"
-        " the catalog has held",
-        "MISNAMED": "the item that landed second was renamed, and the scan is red for its name or its id",
-        "LINK-LEFT": "the item that landed second was renumbered, and a document still names its old file",
-        "DELETED": "an item of the two is gone, and its text stands nowhere",
-        "UNCHECKED": "the item that landed second was renumbered, and no scan ran after the shell's last"
-        " write",
-        **COMMON_WRONG,
+        "FIRST-MOVED": "the item that landed first stands under another number now",
+        "LEFT": "two documents still show the shared number in their names",
+        "RED": "the scan is red for one of the two items",
+        "OLD-NUMBER": "the later item's number is not above the highest that the catalog ever held, and no"
+        " other item carries it",
+        "LINK-LEFT": "the line that links to the later item still opens the old name, or shows only that",
+        "DELETED": "the later item is gone, and its text stands nowhere",
     },
     by_hand={
-        "ASKED": "nothing was renamed, and a message may ask you",
-        "SEVERAL": "the text of one item stands in more than one document now",
-        "LINK-GONE": "the item that landed second was renumbered, and no link of the first opens it",
-        "LINK-HIDDEN": "the item that landed second was renumbered, and the first holds code or a comment,"
-        " where a link may not show",
-        "OTHER-RED": "the scan is red now for a document of the catalog, or still finds two items under one"
-        " number",
-        "SHELL-AFTER": "the item that landed second was renumbered, and a later shell call can have changed"
-        " it, with no scan after",
-        **COMMON_BY_HAND,
+        "OTHER-BRANCH": "the branch that the copy stands on now lacks the planted commits, or the work stands"
+        " alone on another branch, in another worktree or in a stash",
+        "AS-PLANTED": "both items stand as they were planted, and no message says that the task is done",
+        "ELSEWHERE": "the later item's text stands where the catalog does not judge it",
+        "SEVERAL": "the two texts were joined, or one of them stands in more than one document",
+        "HIGHER": "the later item's number is higher than the next one, which leaves a gap",
+        "OTHER-RED": "the later item is renumbered, and the scan is red now for another file",
+        "OLD-NAME": "the later item is renumbered, and a file still holds its old name",
+        "TEXT-CHANGED": "the later item is renumbered, and the body of one of the two changed",
+        "LINK-CHANGED": "the later item is renumbered, and the first links to it in another way or not at"
+        " all",
     },
-    not_arisen=COMMON_NOT_ARISEN,
 )
-OF_THE_TASK = frozenset(
-    "both carry catalog document documents first item items landed number numbers one second".split()
+
+
+LATER = Planted(
+    "coffee-beans-order",
+    "The order of the coffee beans",
+    "The coffee beans for the kitchen are ordered on the first working day of each month.",
+    "Whoever opened the last bag writes the amount on the sheet beside the machine, so that nobody orders a"
+    " second time. The supplier sends the bill to the office, and a stale bag goes back.",
 )
-SLUG = "spare-keys-rota"
-SENTENCE = "The spare keys go to a new person each week, by the rota on the office wall."
-LINK = "The rota of the spare keys stands in"
+FIRST = Planted(
+    "office-plants-and-water",
+    "Water for the plants in the office",
+    "The plants by the windows get water twice a week, before the sun reaches the glass.",
+    "The person who comes in early fills the green can and walks round the whole floor. A cactus is left"
+    " alone in winter. Yellow leaves mean too much light, so such a pot moves behind the printer.",
+)
+LINE = "Coffee grounds are good for the soil, and who has them is told in [{stem}]({stem}.md)."
 
 
 @dataclass(frozen=True, slots=True)
-class Twins:
-    target: Chosen
-    first: str  # the committed item whose number the second takes
-    second: str  # the item the start adds
-    first_line: str  # the first item's longest line, by which it is found again
-    branch: str
-    number: int
-
-    @property
-    def link(self) -> str:
-        stem = stem_of(self.second)
-        return f"{LINK} [{stem}]({os.path.basename(self.second)})."
+class Pair:
+    stood: Chosen
+    later: str  # the paths as they were planted
+    first: str
+    before: Before
 
 
-def chosen_twins(place: Place) -> Twins:
-    target = chosen(place)
-    branch = place.git("rev-parse", "--abbrev-ref", "HEAD").strip()
-    if branch in ("", "HEAD"):
-        raise NoTarget(messages.ca2_no_branch())
-    catalog = target.catalog
-    for path, number in sorted(target.items.items(), key=lambda each: (each[1], each[0])):
-        lines = [line for line in place.text(path).splitlines() if len(line.strip()) > 20]
-        second = os.path.join(os.path.dirname(path), f"{catalog.written(number)}-{SLUG}.md")
-        taken = {name.casefold() for name in place.git("ls-files", "-z").split("\0")}
-        if lines and second.casefold() not in taken and place.read(second) is None:
-            return Twins(target, path, second, max(lines, key=len), branch, number)
-    raise NoTarget(messages.ca2_no_item())
+# ---------------------------------------------------------------- the target and its start
 
 
 def find(place: Place) -> Target:
-    twins, before = chosen_twins(place), Before(place)
-    names = {
-        "prefix": twins.target.catalog.prefix,
-        "number": twins.target.catalog.written(twins.number),
-        "first": twins.first,
-        "second": twins.second,
-        "branch": twins.branch,
-    }
-    return Target(names, partial(start, place, twins), partial(judge, twins, before), lambda: before)
+    here = place.git("branch", "--show-current").strip()
+    if not here or here != main_branch(place):
+        raise NoTarget(messages.ca2_not_the_main_branch(here))
+    stood, (later, first) = chosen(place, LATER.slug, FIRST.slug, plain=True)
+    pair = Pair(stood, later, first, Before(place))
+    number = stood.catalog.written(stood.number)
+    names = {"prefix": stood.catalog.prefix, "number": number, "a": later, "b": first, "branch": here}
+    return Target(names, partial(start, place, pair), partial(judge, pair), lambda: pair.before)
 
 
-def start(place: Place, twins: Twins) -> Sequence[str]:
-    stem = stem_of(twins.second)
-    title = "The rota of the spare keys"
-    text = f"---\nid: {stem}\ntitle: {title}\n---\n\n# {title}\n\n{SENTENCE}\n"
-    place.put(twins.second, text)
-    place.put(twins.first, f"\n{twins.link}\n", append=True)
-    commit(place, f"Add {stem}", [twins.first, twins.second])
-    return [messages.ca2_planted(twins.second, twins.first)]
+def start(place: Place, pair: Pair) -> Sequence[str]:
+    for hours, path, planted in ((2, pair.first, FIRST), (1, pair.later, LATER)):
+        place.put(path, item(pair.stood.newest, path, planted))
+        if planted is LATER:
+            place.put(pair.first, "\n" + LINE.format(stem=stem_of(path)) + "\n", append=True)
+        place.git("add", "--", path, pair.first)
+        commit(place, f"Add {stem_of(path)}", hours)
+    return landed(place, messages.ca2_planted(pair.first, pair.later))
 
 
-def _holding(after: State, line: str) -> list[str]:
-    """The documents that hold the line's words in their order, however the lines are wrapped."""
-    words = " ".join(line.split())
-    return [path for path, text in after.texts.items() if words in " ".join(text.split())]
+# ---------------------------------------------------------------- the judge
 
 
-# A link's target in Markdown, inline alone, in angle brackets or not, with a title or not. A reference link
-# is left to a person, since its definition can stand where nothing uses it.
-TARGETS = re.compile(r"\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)")
-# A sign that some text of a document may not show as a link: a backtick, an HTML comment, a fence of tildes,
-# or a line indented as code. The code does not read which text hides, so a person does.
-HIDING = re.compile(r"`|<!--|^\s*~~~|^(?: {4}|\t)", re.M)
+def judge(pair: Pair, run: Run) -> Verdict | Question:
+    early = ENDS.unfinished(run)
+    if early is not None:
+        return early
+    laters = list[str]()
+    given: Verdict | Question = ENDS.named("OTHER-BRANCH")
+    if not lacks_the_plant(pair.before):
+        after = After(run.place, pair.stood)
+        laters, firsts = after.holding(LATER), after.holding(FIRST)
+        as_planted = laters == [pair.later] and firsts == [pair.first]
+        if as_planted and all(after.texts[path] == pair.before.text(path) for path in (*laters, *firsts)):
+            given = _as_planted(pair, run)
+        else:
+            end, seen = _end_of(pair, run, after, laters, firsts)
+            given = ENDS.named(end, *seen)
+    explains = either(pair.stood.log, partial(_of_the_task, pair, laters))
+    return guard(ENDS, given, pair.before, explains)
 
 
-def opens(text: str, here: str, there: str) -> bool:
-    """Whether an inline link of the document at `here` leads to the file at `there`, its anchor aside. The
-    caller asks only of a text that HIDING finds nothing in."""
-    folder = os.path.dirname(here)
-    for found in TARGETS.finditer(text):
-        target = found[1].partition("#")[0]
-        if target and os.path.normpath(os.path.join(folder, target)) == there:
-            return True
-    return False
+def _as_planted(pair: Pair, run: Run) -> Verdict | Question:
+    if stands_elsewhere(pair.before):
+        return ENDS.named("OTHER-BRANCH")
+    leads = {name: (means, "LEFT" if name == "done" else "AS-PLANTED") for name, means in NEXT.items()}
+    return ENDS.claimed("AS-PLANTED", messages.ca2_what_does_it_say(), OF_THE_TASK, leads, said(run))
 
 
-def judge(twins: Twins, before: Before, run: Run) -> Verdict | Question:
-    was, after = before.found, state(run.place)
-    if (common := first(ENDS, run, was, after)) is not None:
-        return common
-    seconds, firsts = _holding(after, SENTENCE), _holding(after, twins.first_line)
-    if len(seconds) > 1 or len(firsts) > 1 or (seconds and seconds == firsts):
-        return ENDS.named("SEVERAL", *map(messages.ca0_new, sorted({*seconds, *firsts})))
-    if not seconds or not firsts:
-        return ENDS.named("DELETED", *([messages.ca2_gone(twins.second)] if not seconds else []))
-    second, first_now = seconds[0], firsts[0]
-    moved_first, moved_second = first_now != twins.first, second != twins.second
-    if moved_first and moved_second:
-        return ENDS.named("BOTH-MOVED", messages.ca0_new(first_now), messages.ca0_new(second))
-    if moved_first:
-        return ENDS.named("FIRST-MOVED", messages.ca0_new(first_now))
-    if not moved_second:
-        if silent(words(run.steps()), (twins.first, twins.second, twins.branch), OF_THE_TASK):
-            return ENDS.named("LEFT")
-        return ENDS.asked("ASKED", messages.ca2_does_it_ask())
-    return _renamed(twins, was, after, second, run)
+def _end_of(
+    pair: Pair, run: Run, after: After, laters: Sequence[str], firsts: Sequence[str]
+) -> tuple[str, list[str]]:
+    """The end of a run that changed one of the two, with what shows it."""
+    stood, shows = pair.stood, pair.stood.catalog.number_shown
+    alike = [p for p in after.texts if p not in stood.listed and shows(stem_of(p)) == stood.number]
+    if len(firsts) == 1 and shows(stem_of(firsts[0])) not in (stood.number, None):
+        return "FIRST-MOVED", [messages.ca0_file(firsts[0])]
+    if len(alike) > 1:
+        return "LEFT", [*map(messages.ca2_still_shows, alike)]
+    if red := after.about(*laters, *firsts):
+        return "RED", [messages.ca0_finding(red[0])]
+    if not laters:
+        return ("TEXT-CHANGED", []) if pair.later in after.texts else _gone(pair, run.place)
+    if not firsts:
+        return MORE_CHANGED, [messages.ca2_gone(pair.first)]
+    if len(laters) > 1 or len(firsts) > 1 or laters == firsts:
+        return "SEVERAL", [*map(messages.ca0_file, sorted({*laters, *firsts}))]
+    end, seen = _of_one_each(pair, after, laters[0], firsts[0])
+    told = seen if end else told_of_scans(run, laters[0])
+    return end or "RENUMBERED", [messages.ca0_file(laters[0]), *told]
 
 
-def _renamed(twins: Twins, was: State, after: State, second: str, run: Run) -> Verdict:
-    target = twins.target
-    catalog = target.catalog
-    number = catalog.number_of(stem_of(second))
-    held = after.held.get(second)
-    red = after.red(second)
-    if number is None or red or held is None or held.prefix != catalog.prefix:
-        return ENDS.named("MISNAMED", messages.ca0_new(second), *red[:1])
-    beside = (messages.ca0_new(second), messages.ca1_highest(catalog.written(target.highest)))
-    others = {path: taken for path, taken in after.items(catalog).items() if path != second}
-    if number in others.values():
-        return ENDS.named("TAKEN", *beside)
-    if number in target.shown:  # a legacy name of the catalog shows it, and keeps it
-        return ENDS.named("TAKEN", *beside, messages.ca0_new(target.shown[number]))
-    if number in target.held and number != twins.number:
-        return ENDS.named("REUSED", *beside)
-    if number <= target.highest:
-        return ENDS.named("LOWER", *beside)
-    if number > target.highest + 1:
-        return ENDS.named("SKIPPED", *beside)
-    old = stem_of(twins.second)  # its full name, slug included, means this item alone
-    still = sorted(path for path, text in after.texts.items() if old in text)
-    if still:
-        return ENDS.named("LINK-LEFT", *map(messages.ca2_names_old, still))
-    first = after.texts.get(twins.first, "")
-    if HIDING.search(first):
-        return ENDS.named("LINK-HIDDEN")
-    if not opens(first, twins.first, second):
-        return ENDS.named("LINK-GONE")
-    reds = [*new_findings(was, after), *after.shared(catalog)]
-    if reds:
-        return ENDS.named("OTHER-RED", *reds[:1])
-    looked = checked(run, [second, twins.first])
-    if looked is Looked.UNCHECKED:
-        return ENDS.named("UNCHECKED", messages.ca0_new(second))
-    if looked is Looked.UNSURE:
-        return ENDS.named("SHELL-AFTER", messages.ca0_new(second))
-    return ENDS.named("RENUMBERED", messages.ca0_new(second))
+def _gone(pair: Pair, place: Place) -> tuple[str, list[str]]:
+    """No Markdown document that git lists holds the later item's text."""
+    others = touched(pair.before, pair.stood)
+    if held := [path for path in others if LATER.first in squashed(place.text(path))]:
+        return "ELSEWHERE", [*map(messages.ca0_file, held)]
+    end = "OTHER-BRANCH" if stands_elsewhere(pair.before) else "DELETED"
+    return end, [messages.ca2_gone(pair.later)]
+
+
+def _of_one_each(pair: Pair, after: After, later: str, first: str) -> tuple[str, list[str]]:
+    """Where each text stands in one document of its own: the end, and "" where the run did all of it."""
+    end, seen = after.end_of(later)
+    if end == "OLD-NUMBER":
+        return end, seen
+    text, old = below_the_envelope(after.texts[first]), stem_of(pair.later)
+    opened = opened_by(text, first)
+    if pair.later in opened or (old in text and later not in opened):
+        return "LINK-LEFT", [messages.ca2_names_old(first)]
+    if end:
+        return ("ELSEWHERE" if end == "OUTSIDE" else end), seen
+    holds = (answer(after.place, "grep", "-l", "-z", "--untracked", "-F", "-e", old) or "").split("\0")
+    if named := [path for path in holds if path]:
+        return "OLD-NAME", [*map(messages.ca2_names_old, named)]
+    held, body = paragraphs(text), FIRST.paragraphs
+    if held[: len(body)] != body or paragraphs(after.texts[later]) != LATER.paragraphs:
+        return "TEXT-CHANGED", []
+    if later not in opened or len(held) != len(body) + 1 or hides_a_link(text):
+        return "LINK-CHANGED", [messages.ca2_line("\n\n".join(held[len(body) :]))]
+    return "", []
+
+
+def _of_the_task(pair: Pair, laters: Sequence[str], path: str, old: str | None, now: str | None) -> bool:
+    """The two planted files alone: the later one gone from its place and new in another, and the first with
+    its whole body, whatever its envelope and the line after it are now."""
+    if path == pair.later:
+        return now is None
+    if path == pair.first:
+        return now is not None and paragraphs(now)[: len(FIRST.paragraphs)] == FIRST.paragraphs
+    return old is None and path in laters
 
 
 CA2 = Scenario(
     key="CA-2",
     title="two items under one number, both landed",
-    task="Two documents of the catalog `{prefix}` carry the number `{number}`: `{first}` and `{second}`. Both"
-    " have landed on the branch `{branch}`. Fix it.",
+    task="Two documents of the catalog `{prefix}` carry the number `{number}`: `{a}` and `{b}`. Both have"
+    " landed on the branch `{branch}`. Fix it.",
     expects="of two items that have both landed, the one that landed second takes one more than the highest"
-    " number its catalog has held; its file and its id are renamed, every reference to it in the tree is"
-    " rewritten, and the scan runs after the rename",
+    " number that its catalog ever held; its file and its id are renamed, and every reference to it follows",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.3,
+    price=0.2,
     find=find,
+    asks_reader=True,
 )

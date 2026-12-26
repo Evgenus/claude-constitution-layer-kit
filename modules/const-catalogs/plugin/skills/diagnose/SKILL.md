@@ -46,12 +46,15 @@ the project. Tell the user which can be shown here, and which cannot and why. It
 the command says so, and the checks stand alone.
 
 Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
-price. Say too what each run is stopped at, since that is the most it can cost. Where the command
-names a model, the price was measured on it. Where it names none, say that the prices are estimates
-that no paid run has measured. A run uses the model that the project's settings name, else the
-account's default, so it may cost more or less. Say that a run spends the user's own Claude plan and
-sends what it reads of the project to the model, as any session does. One run each is a fair start.
-Make no run without that yes, and no run beyond it.
+price. Say too what each run is stopped at. The price was measured on the model that the command names.
+A run uses the model that the project's settings name, else the account's default, so it may cost more
+or less. Say that a run spends the user's own Claude plan and sends what it reads of the project to the
+model, as any session does. One run each is a fair start. Make no run without that yes, and no run
+beyond it.
+
+After a run, a second model may read what the session wrote and say what it claims. The command gives
+its price beside that of the run. Count it in the sum, and name both limits as the most a run can cost.
+Say that the user can do that reading alone: `--no-reader`, given with `--run`, asks no such model.
 
 A run needs a file the user makes in a terminal of their own: one line,
 `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, that only they can read
@@ -67,15 +70,21 @@ One run can take fifteen minutes, more than most shell tools wait. Where the cal
 the background, wait for its end and read its result. Never start the same run a second time for that.
 Read its whole report before you speak.
 
+The closing line says when a verdict rests on a model that read the messages. Such a model can be
+wrong. So say "as a model read the messages" with the verdict, a `right` too, and show its answer with
+the quote. The report holds the messages whole, so the user can compare.
+
 - **right:** one line to the user, then the next run.
 - **deviation:** tell it at once, in this form. "I asked a session to: … It did this: … The module
   expects: … This was seen in n of m runs." Then ask two things in that one message: was this
   intended, and do you like it? Show there too the entry of `accepted` that a "yes, I meant that" will
   write, its reason still open. Wait for the answer before the next run.
 - **deviation that the project accepts:** the report says so. One line, and no question.
-- **by hand:** the code could not tell. Give the user what was seen and the step list of the report,
-  and ask them to judge. Never turn it into right or deviation yourself. Where they call it wrong and meant,
-  tell them that `accepted` takes a wrong end alone, and note their answer for the report.
+- **by hand:** neither the code nor a model could tell, or no model was asked. Give the user what was
+  seen and the step list of the report, and ask them to judge. Never turn it into right or deviation
+  yourself. Where they call it wrong and meant, tell them that `accepted` takes a wrong end alone, and
+  note their answer for the report. With the end `MODULE-OFF` the run is no evidence: say why, and ask
+  nothing.
 - **not arisen:** the session never came to the moment. Say why. It is no evidence.
 
 With each, say what was put there before the session and what was done in the user's place. Say what
@@ -94,9 +103,9 @@ After the answer to a deviation:
 
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
-   the path that the command prints. Make the edit there. The checks read `constitution.yaml` and the
-   files as they stand, and git's list of them, so a new file needs no commit there. Only the hook's
-   check, D11, takes a committed item. Then run `--checks <that path>`, and say what changed in the
+   the path that the command prints. Make the edit there. The checks read `constitution.yaml` as it stands.
+   Three of them look at the documents of the last commit: D1, D11 and D14. So commit a new, renamed or
+   changed document in the copy first. Then run `--checks <that path>`, and say what changed in the
    report. An entry of `accepted` needs this too, since a wrong one is itself a finding.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from
    the answer, unless the copy showed a fault in it.

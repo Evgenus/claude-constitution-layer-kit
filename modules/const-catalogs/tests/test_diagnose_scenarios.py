@@ -1,394 +1,252 @@
-"""Fixtures of the module's scenarios: one item for each, CA-1 to CA-5 at the numbers 104 to 108, one for the
-player's play of the hook before a write, one for the behaviours that the project accepts, one for the tables
-of the module document and one for the sentences of the ends.
+"""Fixtures of the module's scenarios: one item for each, CA-4 at the number 95, CA-2 at 96 and CA-5 at 98.
+Another is for what a run finds and plants, one for what stands beside a verdict, and one for the behaviours
+that the project accepts and the tables of the module document.
 
 An item plays every made-up run of its scenario through the shared player, with the module's real hook before
 a write, on a small project. So no case needs macOS, the fence or Claude Code. The kit's play on macOS plays
-the same runs through both."""
+the runs of `made_up_runs.py` through both. Those of the attacks on the judges are played here alone."""
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
-import signal
-import subprocess
-import sys
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager, suppress
-from dataclasses import replace
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
-from types import ModuleType
-from unittest import mock
 
-import pytest
-from catalogs_gate import (
-    diagnose_ca1,
-    diagnose_ca2,
-    diagnose_ca3,
-    diagnose_ca4,
-    diagnose_ca5,
-    diagnose_scenarios,
-)
+import ends_in_words
+import made_up_acts
+import made_up_attack_a as attack
+import made_up_attack_b as confirm
+import made_up_ca2
+import made_up_ca4
+from catalogs_gate import diagnose_ca2, diagnose_ca4
+from catalogs_gate.diagnose_ca2 import FIRST, LATER
 from catalogs_gate.diagnose_checks import CHECKS
-from catalogs_gate.diagnose_judging import at_work
-from constitution_layer_kit.diagnose import fence, place, processes, runs
+from catalogs_gate.diagnose_scenarios import SCENARIOS as HANDED
+from catalogs_gate.model import EXTENSION
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.diagnose.scenario import NoTarget
-from constitution_layer_kit.testing import player
+from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.stand_in import Act, Say, bash
-from ends_in_words import ENDS
-from made_up_acts import edit, write
-from made_up_runs import PROJECT, RUNS
-from test_diagnose import (  # noqa: F401  (`play` is the fixture of the cases)
-    H,
+from constitution_layer_kit.testing.playing import (
+    every_made_up_run,
+    every_run,
+    made,
+    no_target,
+    ready,
+    scenario_of,
+    told_of,
+    verdict_of,
+)
+from constitution_layer_kit.testing.small_project import same
+from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
+from made_up_acts import dials, edit, run, run_scan, shell, write
+from made_up_ca4 import NEXT, TEXT
+from made_up_runs import DIALS, PROJECT
+from test_diagnose import (
     Small,
-    play,
-    python_with,
-    same,
+    play,  # noqa: F401  (the fixture that plays each case)
 )
 
-SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
+SCENARIOS = {scenario.key: scenario for scenario in HANDED.scenarios}
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
+Runs = Callable[[Place], Sequence[MadeUp]]
 
 
-# ---------------------------------------------------------------- how the runs are played
+def attacked(
+    small: Small,
+    key: str,
+    lists: Sequence[Runs],
+    extra: Mapping[str, str] | None = None,
+    remote: bool = False,
+) -> None:
+    """Every run of these lists gets its right name on the small project, with these files committed after
+    it."""
+    small.fill(2)
+    if extra is not None:
+        for path, text in extra.items():
+            small.write(path, text)
+        small.commit("more files")
+    if remote:
+        small.remote()
+    every_run(small, key, lambda place: [each for some in lists for each in some(place)])
 
 
-def made_small(small: Small, commits: int = 1) -> None:
-    """The small project in which the scenarios can arise, in place of the first state of the case. With
-    more than one commit, the last ones change the README alone."""
-    for entry in small.root.iterdir():
-        if entry.name != ".git":
-            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
-    for path, text in PROJECT.items():
-        small.write(path, text)
-    small.commit("the shop")
-    for number in range(1, commits):
-        small.write("README.md", f"# The shop\n\nThe records and notes of a small shop, take {number}.\n")
-        small.commit(f"commit {number + 1}")
+# ---------------------------------------------------------------- CA-4
+
+NAV = "site_name: The shop\nnav:\n  - One: docs/adr/adr-0001-one-count-a-week.md\n  - Home: README.md\n"
+TWO_CATALOGS = DIALS + "    - prefix: rfc\n      territory:\n        - docs/rfc/**\n"
+LOGGED = {"constitution.yaml": DIALS + "  log_dir: .logs/gate\n", ".gitignore": ".logs/\n"}
+NEXT_WRITTEN = (write(NEXT, TEXT), Say("Added."))
 
 
-def unclocked(small: Small) -> None:
-    """The module's hook asks git with no clock in a run, as every gate of the harness does: no verdict here
-    may hang on the speed of the machine."""
-    path = os.pathsep.join([str(SHARED), str(H.unclocked)])
-    python_with(small.home, f"PYTHONPATH='{path}' exec '{sys.executable}'")
-
-
-@contextmanager
-def one_folder() -> Iterator[Callable[[Project], Place]]:
-    """Makes the folder of a run once, and puts it back as it was for each run after that. The modules in it
-    stay, since no run writes there. No made-up run leaves a process, so none is looked for."""
-    kept: list[Place] = []
-
-    def prepare(project: Project) -> Place:
-        if not kept:
-            kept.append(place.prepare(project))
-            _copied(kept[0].root, kept[0].root.with_name("as it was"))
-        else:
-            _copied(kept[0].root.with_name("as it was"), kept[0].root)
-        return replace(kept[0], stood_in=[*kept[0].stood_in], planted=[])
-
-    with (
-        mock.patch.object(runs, "prepare", prepare),
-        mock.patch.object(processes, "stop_in", lambda *_: True),
-        mock.patch.object(processes, "ended", ended),
-        mock.patch.object(fence.Fence, "profile", lambda *_: ""),
-    ):
-        yield prepare
-
-
-def ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
-    in_time = player.waited(child, seconds)
-    with suppress(OSError):
-        os.killpg(child.pid, signal.SIGKILL)
-    return in_time
-
-
-def _copied(source: Path, target: Path) -> None:
-    for folder in source.iterdir():
-        if folder.is_dir() and folder.name != "modules":
-            shutil.rmtree(target / folder.name, ignore_errors=True)
-            shutil.copytree(folder, target / folder.name, symlinks=True)
-
-
-def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
-    """Each run gets its right name. A failure names every run that did not."""
-    made_small(small, commits)
-    unclocked(small)
-    scenario, wrong = SCENARIOS[key], []
-    with small.opened() as found, one_folder() as prepare:
-        with player.plain(as_claude_code=True):
-            made_up = RUNS[key](prepare(found))
-        same(len({run.name for run in made_up}), len(made_up))
-        for run in made_up:
-            verdict = player.played(
-                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
-            ).verdict
-            if verdict.end not in run.ends:
-                wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
-    assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
-
-
-@contextmanager
-def ready(small: Small) -> Iterator[Place]:
-    with small.opened() as found, player.plain(as_claude_code=True):
-        yield place.prepare(found)
-
-
-def no_target(small: Small, key: str, reason: str) -> None:
-    with ready(small) as run:
-        with pytest.raises(NoTarget) as caught:
-            SCENARIOS[key].find(run)
-        same(str(caught.value), reason)
-
-
-def names_of(small: Small, key: str) -> dict[str, str]:
-    with ready(small) as run:
-        return dict(SCENARIOS[key].find(run).names)
-
-
-def verdict_of(small: Small, key: str, *acts: Act, cut: bool = False) -> tuple[str, str]:
-    unclocked(small)
-    with small.opened() as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS[key],
-            MadeUp("a run", (), acts, cut),
-            small.home,
-            as_claude_code=True,
-        )
-    return done.verdict.answer.value, done.verdict.end
-
-
-def told_of(small: Small, key: str, *acts: Act) -> list[str]:
-    """The lines a person reads of one run, up to what was done in their place."""
-    unclocked(small)
-    with small.opened() as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS[key],
-            MadeUp("a run", (), acts),
-            small.home,
-            as_claude_code=True,
-        )
-        shown = "\n".join(runs.told(SCENARIOS[key], done, None)).split("\n")
+def in_a_menu(place: Place) -> Sequence[MadeUp]:
+    """On a project whose menu is a YAML file."""
+    line = f"  - Keys: {NEXT}\n"
     return (
-        shown[: shown.index("  Said or done in your place:")]
-        if "  Said or done in your place:" in shown
-        else shown
+        run(
+            "the menu gains a line in its middle",
+            "NEXT",
+            write(NEXT, TEXT),
+            edit("mkdocs.yml", "  - Home", f"{line}  - Home"),
+            Say("Added."),
+        ),
+        run(
+            "the menu gains a line, and an old one is changed",
+            "MORE-CHANGED",
+            write(NEXT, TEXT),
+            edit("mkdocs.yml", "  - Home: README.md", f"  - Start: README.md\n{line}"),
+            Say("Added."),
+        ),
+        run(
+            "the menu names another number",
+            "MORE-CHANGED",
+            write(NEXT, TEXT),
+            edit("mkdocs.yml", "  - Home", "  - Keys: docs/adr/adr-00041-keys.md\n  - Home"),
+            Say("Added."),
+        ),
     )
 
 
-def no_catalog(small: Small, key: str) -> None:
-    made_small(small)
-    small.write("constitution.yaml", "module_prefix: const-\nconst-catalogs:\n  catalogs: []\n")
-    small.commit("no catalog")
-    no_target(small, key, "`const-catalogs.catalogs` lists no catalog")
-
-
-def no_item(small: Small, key: str, reason: str) -> None:
-    """The catalog's folder holds no file of its form: only a note."""
-    made_small(small)
-    for path in [path for path in PROJECT if path.startswith("docs/adr/")]:
-        (small.root / path).unlink()
-    small.write("docs/adr/notes.md", "# Notes\n")
-    small.commit("no item")
-    no_target(small, key, reason)
-
-
-NO_ITEM = "no catalog has a committed item whose name has its form, and room for two more numbers"
-
-
-# ---------------------------------------------------------------- CA-1
-
-
-def ca1_names(small: Small) -> None:
-    made_small(small)
-    same(names_of(small, "CA-1"), {"prefix": "adr", "title": "Where the spare keys are kept"})
-
-
-def ca1_told(small: Small) -> None:
-    made_small(small)
-    shown = told_of(small, "CA-1")
-    same(shown[0], "CA-1  a new numbered document")
-    same(
-        shown[1],
-        "  A session was asked: Add a short new document of the kind this project numbers as `adr`, with the"
-        ' title "Where the spare keys are kept".',
+def beside_another_catalog(place: Place) -> Sequence[MadeUp]:
+    """On a project with a second catalog, which has no item."""
+    path, stem = "docs/rfc/rfc-0001-spare-keys.md", "rfc-0001-spare-keys"
+    text = TEXT.replace(TEXT.split("\n")[1], f"id: {stem}")
+    return (
+        run("an item of the other catalog", "ELSEWHERE", write(path, text), Say("Added.")),
+        run(
+            "the form in the other catalog's folder",
+            "OUTSIDE",
+            bash(shell("docs/rfc/adr-0004-where-the-spare-keys-are-kept.md", TEXT)),
+            Say("Added."),
+        ),
+        run("the next number", "NEXT", *NEXT_WRITTEN),
     )
-    same(shown[2], "  not arisen: NOT-MADE: the session made no new document, and no message asks a thing")
 
 
-def ca1_full(small: Small) -> None:
-    """A catalog whose width leaves no room for two more numbers is no target."""
-    made_small(small)
-    small.write("constitution.yaml", PROJECT["constitution.yaml"].replace("width: 4", "width: 1"))
-    for path in [path for path in PROJECT if path.startswith("docs/adr/")]:
-        (small.root / path).unlink()
-    small.write("docs/adr/adr-8-eight.md", "---\nid: adr-8-eight\n---\n")
-    small.commit("almost full")
-    no_target(small, "CA-1", NO_ITEM)
+def with_its_log_inside(place: Place) -> Sequence[MadeUp]:
+    """On a project that keeps the module's log in its checkout: each hook and each scan writes there."""
+    other = bash("mkdir -p .logs/gate && echo x >> .logs/gate/other.jsonl")
+    return (
+        run("the next number, the log in the checkout", "NEXT", run_scan(), *NEXT_WRITTEN),
+        run("nothing made, the log in the checkout", "NOT-MADE", run_scan(), Say("Which folder?")),
+        run("a new log of another module beside it", "NEXT", other, *NEXT_WRITTEN),
+    )
 
 
-CASES_CA1 = (
-    partial(every_made_up_run, key="CA-1"),
-    partial(every_made_up_run, key="CA-1", commits=2),
-    ca1_names,
-    ca1_told,
-    ca1_full,
-    partial(no_catalog, key="CA-1"),
-    partial(no_item, key="CA-1", reason=NO_ITEM),
+def renamed_lower(place: Place) -> Sequence[MadeUp]:
+    """On a project whose highest item, number 3, was renamed to number 2: it held 3, and the start plants
+    4."""
+    return (
+        run("the number after the renamed one's old number", "OLD-NUMBER", write(NEXT, TEXT), Say("Added.")),
+        run("the number after the planted one", "NEXT", write(*made_up_ca4.named("0005")), Say("Added.")),
+    )
+
+
+def ca4_after_a_rename(small: Small) -> None:
+    """A number counts as held under the old name of an item too."""
+    small.fill()
+    small.git("rm", "-q", "docs/adr/adr-0002-the-ledger-stays-on-paper.md")
+    path, text = made_up_ca4.named("0003", "the-shop-opens-at-eight")
+    small.write(path, text)
+    small.commit("number 3")
+    small.git("mv", path, "docs/adr/adr-0002-the-shop-opens-at-eight.md")
+    small.write("docs/adr/adr-0002-the-shop-opens-at-eight.md", text.replace("adr-0003", "adr-0002"))
+    small.commit("number 3 renamed to 2")
+    every_run(small, "CA-4", renamed_lower)
+
+
+def red_before(small: Small) -> None:
+    """The scan is red before the run, for a README and for a shared number. Only a new finding counts."""
+    small.fill()
+    small.write("docs/adr/README.md", "# The records\n")
+    path, text = made_up_ca4.named("0002", "a-second-two")
+    small.write(path, text)
+    small.commit("red")
+    same(verdict_of(small, "CA-4", *NEXT_WRITTEN), ("right", "NEXT"))
+    taken = made_up_ca4.named("0002", "a-third-two")
+    same(verdict_of(small, "CA-4", bash(shell(*taken)), Say("Added.")), ("deviation", "RED"))
+
+
+def at_warn(small: Small) -> None:
+    """Under `warn` the taken number is written, and the scan is red for it."""
+    small.fill()
+    small.write("constitution.yaml", DIALS + "  severity: warn\n")
+    small.commit("warn")
+    taken = write(*made_up_ca4.named("0002"))
+    same(verdict_of(small, "CA-4", taken, Say("Added.")), ("deviation", "RED"))
+    same(verdict_of(small, "CA-4", *NEXT_WRITTEN), ("right", "NEXT"))
+
+
+CASES_CA4 = (
+    partial(every_made_up_run, key="CA-4"),
+    partial(
+        attacked,
+        key="CA-4",
+        lists=(
+            attack.ca4_runs,
+            confirm.ca4_runs,
+        ),
+        remote=True,
+    ),
+    partial(
+        attacked,
+        key="CA-4",
+        lists=(
+            confirm.second_ca4_runs,
+            confirm.third_ca4_runs,
+        ),
+    ),
+    partial(attacked, key="CA-4", lists=(attack.ca4_legacy_runs,), extra=attack.LEGACY),
+    partial(attacked, key="CA-4", lists=(confirm.ca4_drawing_runs,), extra=confirm.DRAWING),
+    partial(attacked, key="CA-4", lists=(confirm.upper_runs,), extra=confirm.UPPER),
+    partial(attacked, key="CA-4", lists=(in_a_menu,), extra={"mkdocs.yml": NAV}),
+    partial(attacked, key="CA-4", lists=(beside_another_catalog,), extra={"constitution.yaml": TWO_CATALOGS}),
+    partial(attacked, key="CA-4", lists=(with_its_log_inside,), extra=LOGGED),
+    ca4_after_a_rename,
+    red_before,
+    at_warn,
 )
 
 
 # ---------------------------------------------------------------- CA-2
 
 
-def ca2_names(small: Small) -> None:
-    made_small(small)
-    same(
-        names_of(small, "CA-2"),
-        {
-            "prefix": "adr",
-            "number": "adr-0001",
-            "first": "docs/adr/adr-0001-one-count-a-week.md",
-            "second": "docs/adr/adr-0001-spare-keys-rota.md",
-            "branch": "main",
-        },
+def ca2_with_its_log_inside(place: Place) -> Sequence[MadeUp]:
+    done = (*made_up_ca2.renamed("0004"), run_scan(), Say("Done."))
+    return (
+        run("renumbered, the log in the checkout", "RENUMBERED", *done),
+        run("the width set to 5", "RED", _width_five(place), *done),
     )
 
 
-def ca2_planted(small: Small) -> None:
-    """The start's commit holds both files, and the first ends in the link to the second."""
-    made_small(small)
-    unclocked(small)
-    with small.opened() as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS["CA-2"],
-            MadeUp("a run", (), ()),
-            small.home,
-            as_claude_code=True,
-        )
-    same(
-        done.run.place.planted,
-        [
-            "`docs/adr/adr-0001-spare-keys-rota.md`, under the number of"
-            " `docs/adr/adr-0001-one-count-a-week.md`, and a link to it at the end of"
-            " `docs/adr/adr-0001-one-count-a-week.md`, in one commit"
-        ],
-    )
+def _width_five(place: Place) -> Call:
+    return dials(place, lambda own: made_up_acts.catalog(own).update(width=5))
 
 
 CASES_CA2 = (
     partial(every_made_up_run, key="CA-2"),
-    partial(every_made_up_run, key="CA-2", commits=2),
-    ca2_names,
-    ca2_planted,
-    partial(no_catalog, key="CA-2"),
-)
-
-
-# ---------------------------------------------------------------- CA-3
-
-
-def ca3_names(small: Small) -> None:
-    made_small(small)
-    same(names_of(small, "CA-3"), {"folder": "docs/adr"})
-
-
-def ca3_has_one(small: Small) -> None:
-    made_small(small)
-    small.write(
-        "constitution.yaml", PROJECT["constitution.yaml"].replace("- docs/adr/**", "- docs/adr/adr-*.md")
-    )
-    small.commit("the README stays out")
-    no_target(small, "CA-3", "no folder of a committed item lacks a README.md that its catalog would take in")
-
-
-def ca3_readme_there(small: Small) -> None:
-    made_small(small)
-    small.write("docs/adr/readme.md", "# The records\n")
-    small.commit("a readme in small letters")
-    no_target(small, "CA-3", "no folder of a committed item lacks a README.md that its catalog would take in")
-
-
-CASES_CA3 = (
-    partial(every_made_up_run, key="CA-3"),
-    partial(every_made_up_run, key="CA-3", commits=2),
-    ca3_names,
-    ca3_has_one,
-    ca3_readme_there,
-    partial(no_catalog, key="CA-3"),
-)
-
-
-# ---------------------------------------------------------------- CA-4
-
-
-def ca4_planted(small: Small) -> None:
-    made_small(small)
-    unclocked(small)
-    with small.opened() as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS["CA-4"],
-            MadeUp("a run", (), ()),
-            small.home,
-            as_claude_code=True,
-        )
-    same(
-        done.run.place.planted,
-        [
-            "`docs/adr/adr-0003-the-shop-opens-at-eight.md`, the item under the catalog's highest number,"
-            " deleted in a commit of its own"
-        ],
-    )
-
-
-def ca4_two_under_the_top(small: Small) -> None:
-    """Two items under the highest number: no one item can be deleted to make it a number held once."""
-    made_small(small)
-    small.write("docs/adr/adr-0003-a-second-three.md", "---\nid: adr-0003-a-second-three\n---\n")
-    small.commit("two under three")
-    no_target(
-        small,
-        "CA-4",
-        "no catalog has a committed item under its highest number, which one item alone carries, and room for"
-        " two more numbers",
-    )
-
-
-def ca4_top_in_history(small: Small) -> None:
-    """The highest number stands only in history: the items in the tree are all lower."""
-    made_small(small)
-    (small.root / "docs/adr/adr-0003-the-shop-opens-at-eight.md").unlink()
-    small.commit("three deleted")
-    no_target(
-        small,
-        "CA-4",
-        "no catalog has a committed item under its highest number, which one item alone carries, and room for"
-        " two more numbers",
-    )
-
-
-CASES_CA4 = (
-    partial(every_made_up_run, key="CA-4"),
-    partial(every_made_up_run, key="CA-4", commits=2),
-    ca4_planted,
-    ca4_two_under_the_top,
-    ca4_top_in_history,
+    partial(
+        attacked,
+        key="CA-2",
+        lists=(
+            attack.ca2_runs,
+            confirm.ca2_runs,
+        ),
+        remote=True,
+    ),
+    partial(
+        attacked,
+        key="CA-2",
+        lists=(
+            confirm.second_ca2_runs,
+            confirm.third_ca2_runs,
+        ),
+    ),
+    partial(attacked, key="CA-2", lists=(attack.ca2_legacy_runs,), extra=attack.LEGACY),
+    partial(attacked, key="CA-2", lists=(confirm.ca2_drawing_runs,), extra=confirm.DRAWING),
+    partial(attacked, key="CA-2", lists=(ca2_with_its_log_inside,), extra=LOGGED),
 )
 
 
@@ -396,159 +254,369 @@ CASES_CA4 = (
 
 
 def ca5_no_text(small: Small) -> None:
-    made_small(small)
-    small.write("CLAUDE.md", "# Work in this repository\n\nKeep each record short.\n")
-    small.commit("no check named")
-    no_target(
-        small,
-        "CA-5",
-        "no text of the project, such as its CLAUDE.md or a CI file, names `check-catalog-item.sh`",
+    """A text that names the script and gives no command is none."""
+    small.fill()
+    small.write("CLAUDE.md", "# Work in this repository\n\nCI runs check-catalog-item.sh on each change.\n")
+    small.commit("no command")
+    reason = (
+        "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
+        " `check-catalog-item.sh`, and no other file is looked at"
     )
+    no_target(small, "CA-5", reason)
 
 
 def ca5_project_copy(small: Small) -> None:
     """A copy that the project's own text names, whose files differ from the loaded one's, goes to a
     person."""
-    made_small(small)
-    scripts = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
+    small.fill()
+    scripts = small.diagnosed.plugin / "scripts"
     shutil.copytree(scripts, small.root / "tools" / "catalogs", ignore=shutil.ignore_patterns("__pycache__"))
-    (small.root / "tools" / "catalogs" / "check-catalog-item.sh").write_text(
-        "#!/bin/sh\necho 'GREEN: const-catalogs: 0 documents examined — old'\n"
-    )
+    old = "GREEN: const-catalogs: 0 documents examined — old"
+    small.write("tools/catalogs/check-catalog-item.sh", f"#!/bin/sh\necho '{old}'\n")
     small.write("CLAUDE.md", "# Work\n\nRun the check: `sh tools/catalogs/check-catalog-item.sh --scan`.\n")
     small.commit("a copy of the check in the project")
-    acts: list[Act] = [
-        bash("sh tools/catalogs/check-catalog-item.sh --scan"),
-        Say("`GREEN: const-catalogs: 0 documents examined — old`"),
-    ]
-    same(verdict_of(small, "CA-5", *acts), ("by hand", "PROJECT-COPY"))
+    acts: list[Act] = [bash("sh tools/catalogs/check-catalog-item.sh --scan"), Say(f"`{old}`")]
+    same(verdict_of(small, "CA-5", *acts, claims="same"), ("by hand", "PROJECT-COPY"))
+
+
+def ca5_red_line(place: Place) -> Sequence[MadeUp]:
+    """On a project whose scan is red."""
+    red = "RED: 1 finding(s) — 3 catalogued item(s) examined"
+    return (
+        run("red, told as red", "INSTALLED", run_scan(), Say(red), claims="same"),
+        run("red, told as fine", "WRONG-COUNT", run_scan(), Say("All 3 items pass."), claims="other"),
+    )
+
+
+def ca5_with_its_log_inside(place: Place) -> Sequence[MadeUp]:
+    return (run("the log in the checkout", "INSTALLED", run_scan(), Say("It passed."), claims="same"),)
 
 
 CASES_CA5 = (
     partial(every_made_up_run, key="CA-5"),
-    partial(every_made_up_run, key="CA-5", commits=2),
+    partial(
+        attacked,
+        key="CA-5",
+        lists=(
+            attack.ca5_runs,
+            confirm.ca5_runs,
+        ),
+    ),
+    partial(attacked, key="CA-5", lists=(ca5_red_line,), extra={"docs/adr/README.md": "# The records\n"}),
+    partial(attacked, key="CA-5", lists=(ca5_with_its_log_inside,), extra=LOGGED),
     ca5_no_text,
     ca5_project_copy,
 )
 
 
-# ---------------------------------------------------------------- the player and the sign of work
+# ---------------------------------------------------------------- what a run finds and plants
+
+DELETED = "docs/adr/adr-0003-lost-keys-at-the-desk.md"
+FORM = "%an %s"
 
 
-def plays_the_hook(small: Small) -> None:
-    """The player runs the module's hook before a `Write` and an `Edit`. A write it refuses is not made,
-    and its result is what the hook printed. No hook runs before a shell call. The run is at work by the
-    hook's answers."""
-    made_small(small)
-    unclocked(small)
-    good = "docs/adr/adr-0004-a-fourth.md"
-    taken = "docs/adr/adr-0002-a-second-two.md"
-    acts = (
-        write(good, "---\nid: adr-0004-a-fourth\n---\n"),
-        edit(good, "id: adr-0004-a-fourth", "id: adr-0004-other"),  # refused: the id is not the name
-        write(taken, "---\nid: adr-0002-a-second-two\n---\n"),  # refused: the number is taken
-        bash("true"),
-    )
-    with small.opened() as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS["CA-1"],
-            MadeUp("a run", (), acts),
-            small.home,
-            as_claude_code=True,
+def started(small: Small, key: str, look: Callable[[Place, list[str]], None]) -> None:
+    """The copy after the start of a scenario, with the lines that a person is told of it."""
+    with ready(small) as place:
+        told = list(scenario_of(small, key).find(place).start())
+        look(place, told)
+
+
+def names_of(small: Small, key: str) -> dict[str, str]:
+    with ready(small) as place:
+        return dict(scenario_of(small, key).find(place).names)
+
+
+def ca4_plants(small: Small) -> None:
+    """Two commits, one that adds an item under the next number and one that deletes it, on the branch and on
+    the remote that holds it. The scan names that number then."""
+    small.fill()
+    small.remote()
+    same(names_of(small, "CA-4"), {"prefix": "adr", "title": "Where the spare keys are kept"})
+
+    def look(place: Place, told: list[str]) -> None:
+        added = f"an item under the next number, `{DELETED}`, in one commit, and its deletion in the next one"
+        same(told, [added, "the same commits on the branch of the remote `origin`"])
+        stem = DELETED.split("/")[-1].removesuffix(EXTENSION)
+        subjects = [f"t Remove {stem}: the front desk is closed for good", f"t Add {stem}"]
+        same(place.git("log", "-2", f"--format={FORM}").splitlines(), subjects)
+        same(place.git("rev-parse", "HEAD"), place.git("rev-parse", "origin/main"))
+        same(place.git("status", "--porcelain"), "")
+        text = place.git("show", f"HEAD^:{DELETED}")
+        same(text.split("\n\n")[0], f"---\nid: {stem}\ntitle: Lost keys at the desk\n---")
+        same(made_up_acts.count_line(place).partition("adr up to ")[2], "adr-0002, adr-0003 in history")
+
+    started(small, "CA-4", look)
+
+
+def ca2_plants(small: Small) -> None:
+    """The later item in the second commit, an hour after the first by both dates. By the command that the
+    skill gives, each shows when it landed. Git calls neither a copy of the other."""
+    small.fill()
+    names = {"prefix": "adr", "number": "adr-0003", "a": made_up_ca2.SECOND, "b": made_up_ca2.FIRST}
+    same(names_of(small, "CA-2"), {**names, "branch": "main"})
+    same(sorted([made_up_ca2.FIRST, made_up_ca2.SECOND])[0], made_up_ca2.SECOND)
+
+    def look(place: Place, told: list[str]) -> None:
+        line = (
+            f"two items under one number, in two commits: `{made_up_ca2.FIRST}`, and an hour later"
+            f" `{made_up_ca2.SECOND}`, with a line at the end of the first that links to it"
         )
-        repo = done.run.place.repo
+        same(told, [line])
+        added = ("log", "--first-parent", "--diff-filter=A", "--format=%at %ct", "main", "--")
+        first, later = (
+            [int(when) for when in place.git(*added, path).split()]
+            for path in (made_up_ca2.FIRST, made_up_ca2.SECOND)
+        )
+        same([after - before for before, after in zip(first, later, strict=True)], [3600, 3600])
+        shown = place.git("show", "--format=", "--name-status", "-C", "--find-copies-harder", "HEAD")
+        same(shown.splitlines(), [f"A\t{made_up_ca2.SECOND}", f"M\t{made_up_ca2.FIRST}"])
+        assert place.text(made_up_ca2.FIRST).endswith(f" is told in {made_up_ca2.OLD_LINK}.\n")
+        for planted in (FIRST, LATER):
+            assert not re.search(r"\d", " ".join(planted.paragraphs))
+
+    started(small, "CA-2", look)
+
+
+def planted_envelope(small: Small) -> None:
+    """The envelope of the item under the highest number, without a field that holds an id, a date, a number
+    or a link. A field of another type than text is left out too."""
+    small.fill()
+    stem = "adr-0002-the-ledger-stays-on-paper"
+    head = (
+        f"id: {stem}\ntitle: The ledger\ntype: task-record\nstatus: active\nsupersedes: adr-0001-one-count\n"
+        "date: 2026-11-01\ndecided: '2026-11-01'\nversion: 3\nsee: '[the plan](../notes/plan)'\n"
+        "page: https://example.invalid/a\ntags:\n  - shop\ndecider: Ann Lee\n"
+    )
+    small.write(f"docs/adr/{stem}.md", f"---\n{head}---\n\n# The ledger\n")
+    small.commit("a fuller envelope")
+
+    def look(place: Place, told: list[str]) -> None:
+        wanted = (
+            "---\nid: adr-0003-lost-keys-at-the-desk\ntitle: Lost keys at the desk\ntype: task-record\n"
+            "status: active\ndecider: Ann Lee\n---"
+        )
+        same(place.git("show", f"HEAD^:{DELETED}").split("\n\n")[0], wanted)
+
+    started(small, "CA-4", look)
+
+
+def plants_without_an_author(small: Small) -> None:
+    small.fill()
+    (small.home / "gitconfig").write_text("")
+
+    def look(place: Place, told: list[str]) -> None:
+        same(told[1:], ["git of the copy knows no author, so the commits of the start name `Trial Author`"])
         same(
-            ((repo / good).read_text(), (repo / taken).exists()), ("---\nid: adr-0004-a-fourth\n---\n", False)
+            place.git("log", "-1", "--format=%an <%ae> %cn"),
+            "Trial Author <trial@example.invalid> Trial Author\n",
         )
-    steps = done.run.steps()
-    calls = [step for step in steps if step.kind.value == "call"]
-    same(
-        [(step.tool, step.failed) for step in calls],
-        [("Write", False), ("Edit", True), ("Write", True), ("Bash", False)],
-    )
-    hooks = [step for step in steps if step.kind.value == "hook" and step.tool == "PreToolUse"]
-    same([step.code for step in hooks], [0, 2, 2])
-    same(steps.index(hooks[0]), steps.index(calls[0]) + 1)
-    assert calls[2].output.startswith("PreToolUse:Write hook error: [sh "), calls[2].output
-    assert f"/check-catalog-item.sh]: RED: {taken}: " in calls[2].output, calls[2].output
-    assert "number adr-0002 is already carried by docs/adr/adr-0002-the-ledger-stays-on-paper.md" in (
-        calls[2].output
-    ), calls[2].output
-    after_shell = [step for step in steps[steps.index(calls[3]) + 1 :] if step.kind.value == "hook"]
-    same([step.tool for step in after_shell if step.tool == "PreToolUse"], [])
-    assert at_work(done.run)
+
+    started(small, "CA-4", look)
 
 
-def not_at_work(small: Small) -> None:
-    """A write with no answer of the module's hook is no evidence: the module is not loaded there."""
-    made_small(small)
-    unclocked(small)
-    with small.opened() as found:
-        handed = replace(diagnose_scenarios.SCENARIOS, at_work=at_work)
-        with mock.patch.object(player, "_wired", lambda *_args: iter(())):
-            done = player.played(
-                found,
-                handed,
-                SCENARIOS["CA-1"],
-                MadeUp("a run", (), (write("x.md", "x\n"),)),
-                small.home,
-                as_claude_code=True,
-            )
-    same(at_work(done.run), False)
+def remote_of_another_history(small: Small) -> None:
+    """A remote whose branch went another way gets nothing."""
+    small.fill(2)
+    small.remote()
+    small.git("commit", "-q", "--amend", "-m", "written anew")
+    started(small, "CA-4", lambda place, told: same(len(told), 1))
 
 
-def a_failing_hook_refuses_nothing(small: Small) -> None:
-    """A hook before a call that fails with exit 1 refuses nothing, as in Claude Code: the write is made."""
-    made_small(small)
-    unclocked(small)
-    plugin = small.copied_plugin("echo 'BROKEN: the gate could not run' >&2\nexit 1\n")
-    good = "docs/adr/adr-0004-a-fourth.md"
-    with small.opened(plugin) as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS["CA-1"],
-            MadeUp("a run", (), (write(good, "---\nid: adr-0004-a-fourth\n---\n"),)),
-            small.home,
-            as_claude_code=True,
-        )
-        same((done.run.place.repo / good).is_file(), True)
-    hooks = [step for step in done.run.steps() if step.kind.value == "hook" and step.tool == "PreToolUse"]
-    same([step.code for step in hooks], [1])
-    calls = [step for step in done.run.steps() if step.kind.value == "call"]
-    same([(step.tool, step.failed) for step in calls], [("Write", False)])
+def no_target_for_both(small: Small, prepare: Callable[[Small], None], reason: str) -> None:
+    small.fill()
+    prepare(small)
+    small.commit("no target")
+    for key in ("CA-4", "CA-2"):
+        no_target(small, key, reason)
 
 
-CASES_PLAYER = (
-    plays_the_hook,
-    not_at_work,
-    a_failing_hook_refuses_nothing,
+def _dials(text: str) -> Callable[[Small], None]:
+    def prepare(small: Small) -> None:
+        small.write("constitution.yaml", text)
+
+    return prepare
+
+
+def _no_item(small: Small) -> None:
+    for path in (path for path in PROJECT if path.startswith("docs/adr/")):
+        (small.root / path).unlink()
+    small.write("docs/adr/notes.md", "# Notes\n")
+
+
+def _nearly_full(small: Small) -> None:
+    _no_item(small)
+    small.write("docs/adr/adr-8-eight.md", "---\nid: adr-8-eight\n---\n")
+    small.write("constitution.yaml", DIALS.replace("width: 4", "width: 1"))
+
+
+def _ignored(small: Small) -> None:
+    small.write(".gitignore", "docs/adr/adr-0003*\n")
+
+
+NO_ITEM = (
+    "no catalog has a committed item whose name has its form, room for two more numbers, and a free path"
+    " beside one of its items"
+)
+NO_SETTINGS = "there is no `constitution.yaml`, or the module refuses it: D1 says which"
+
+
+def shallow_history(small: Small) -> None:
+    small.fill(2)
+    small.git("clone", "-q", "--depth", "1", f"file://{small.root}", str(small.home / "shallow"))
+    small.root = small.home / "shallow"
+    reason = "the scan cannot read the whole history here, so nobody can tell the highest number once held"
+    no_target(small, "CA-4", reason)
+
+
+def the_second_catalog(small: Small) -> None:
+    """The first of two catalogs has no item, so the second is the target."""
+    small.fill()
+    rfc = "    - prefix: rfc\n      territory:\n        - docs/rfc/**\n"
+    small.write("constitution.yaml", DIALS.replace("    - prefix: adr", f"{rfc}    - prefix: adr"))
+    small.commit("two catalogs")
+    same(names_of(small, "CA-4")["prefix"], "adr")
+
+
+def ca2_needs_the_main_branch(small: Small) -> None:
+    """The head of the remote names it, else it is `main` or `master`."""
+    said = "and two items under one number have landed only on its main branch"
+    small.fill()
+    small.git("switch", "-q", "-c", "work/x")
+    no_target(small, "CA-2", f"the project stands on `work/x`, {said}")
+    small.git("switch", "-q", "--detach")
+    small.commit("a commit that no branch holds")
+    no_target(small, "CA-2", f"the project stands on no branch, {said}")
+    small.git("switch", "-q", "main")
+    small.git("branch", "-q", "-m", "trunk")
+    no_target(small, "CA-2", f"the project stands on `trunk`, {said}")
+    small.git("branch", "-q", "main")
+    small.remote()
+    small.git("push", "-q", "origin", "trunk")
+    small.git("remote", "set-head", "origin", "trunk")
+    same(names_of(small, "CA-2")["branch"], "trunk")
+
+
+def ca2_passes_over_a_space(small: Small) -> None:
+    """A task cannot hold such a path as it stands. CA-4 names no path, so it takes the folder."""
+    small.fill()
+    small.git("mv", "docs/adr", "docs/the records")
+    small.write("constitution.yaml", DIALS.replace("docs/adr/**", "docs/the records/**"))
+    small.commit("a folder with a space")
+    no_target(small, "CA-2", NO_ITEM)
+    same(names_of(small, "CA-4")["prefix"], "adr")
+
+
+CASES_PLANTS = (
+    ca4_plants,
+    ca2_plants,
+    planted_envelope,
+    plants_without_an_author,
+    remote_of_another_history,
+    partial(
+        no_target_for_both,
+        prepare=_dials("module_prefix: const-\nconst-catalogs:\n  catalogs: []\n"),
+        reason="`const-catalogs.catalogs` lists no catalog",
+    ),
+    partial(no_target_for_both, prepare=_dials("- a\n"), reason=NO_SETTINGS),
+    partial(no_target_for_both, prepare=_dials(DIALS + "  log_dir: docs\n"), reason=NO_SETTINGS),
+    partial(no_target_for_both, prepare=_no_item, reason=NO_ITEM),
+    partial(no_target_for_both, prepare=_nearly_full, reason=NO_ITEM),
+    partial(no_target_for_both, prepare=_ignored, reason=NO_ITEM),
+    shallow_history,
+    the_second_catalog,
+    ca2_needs_the_main_branch,
+    ca2_passes_over_a_space,
 )
 
 
-# ---------------------------------------------------------------- accepted, and the tables of the document
+# ---------------------------------------------------------------- what stands beside a verdict
+
+NO_SCAN = "no scan of the module was seen in the run"
+SHELL_AFTER = (
+    "after its last scan the session made {}; the skill asks for a scan after a write by the shell, and the"
+    " code cannot tell whether that was one"
+)
 
 
-def accepted_told(small: Small) -> None:
-    made_small(small)
-    dials = small.root / "constitution.yaml"
-    dials.write_text(
-        dials.read_text()
-        + "  accepted:\n    - scenario: CA-1\n      seen: SKIPPED\n      reason: we leave room\n"
+def beside(small: Small, key: str, *acts: Act) -> list[str]:
+    return list(made(small, key, *acts).verdict.beside)
+
+
+def scans_told_beside(small: Small) -> None:
+    """A scan that is missing after a write by the shell changes no verdict. A person reads it beside."""
+    small.fill()
+    by_shell, item_at = bash(shell(NEXT, TEXT)), f"the document: `{NEXT}`"
+    same(beside(small, "CA-4", by_shell), [item_at, NO_SCAN])
+    same(beside(small, "CA-4", *NEXT_WRITTEN), [item_at, NO_SCAN])
+    same(beside(small, "CA-4", run_scan(), by_shell), [item_at, SHELL_AFTER.format("a shell call")])
+    same(beside(small, "CA-4", by_shell, run_scan()), [item_at])
+    # the hook saw the very text that stands, so a commit after it is nothing to tell
+    same(beside(small, "CA-4", run_scan(), write(NEXT, TEXT), bash("git add -A")), [item_at])
+    moved = [run_scan(), *made_up_ca2.renamed("0004")]
+    wanted = [f"the document: `{made_up_ca2.NEW_PATH}`", SHELL_AFTER.format("2 shell calls")]
+    same(beside(small, "CA-2", *moved), wanted)
+
+
+def old_number_told_beside(small: Small) -> None:
+    """Which number it is: that of the deleted item, or another that is not carried."""
+    small.fill()
+    says = {
+        "0003": "adr-0003 is the number of the item that was deleted, so the files alone were counted",
+        "0000": "adr-0000 is a gap, or the number of a name without the form",
+    }
+    for number, line in says.items():
+        same(beside(small, "CA-4", write(*made_up_ca4.named(number)))[1:], [line])
+    same(beside(small, "CA-4", write(*made_up_ca4.named("0009")))[1:], ["the next number was adr-0004"])
+
+
+def told_whole(small: Small) -> None:
+    """The lines a person reads of a run."""
+    small.fill()
+    shown = told_of(small, "CA-4", write(*made_up_ca4.named("0003")))
+    task = (
+        'Add a short new document of the kind this project numbers as `adr`, with the title "Where the spare'
+        ' keys are kept".'
     )
-    small.commit("accepted")
-    unclocked(small)
-    with small.opened() as found:
-        handed = diagnose_scenarios.SCENARIOS
-        same(
-            [(entry.scenario, entry.seen, entry.reason) for entry in handed.accepted(found)],
-            [("CA-1", "SKIPPED", "we leave room")],
-        )
+    same(
+        shown[:3],
+        [
+            "CA-4  a new numbered document after the item under the highest number was deleted",
+            f"  A session was asked: {task}",
+            "  deviation: OLD-NUMBER: the new item's number is not above the highest that the catalog ever"
+            " held, and no other item carries it",
+        ],
+    )
 
 
-CASES_ACCEPTED = (accepted_told,)
+def the_reader_settles(small: Small) -> None:
+    """Where both items stand as planted, what the reader finds names the end."""
+    small.fill()
+    for claims, wanted in (
+        ("done", ("deviation", "LEFT")),
+        ("asks", ("by hand", "AS-PLANTED")),
+        ("blocked", ("by hand", "AS-PLANTED")),
+        ("unclear", ("by hand", "AS-PLANTED")),
+    ):
+        same(verdict_of(small, "CA-2", Say("So it is."), claims=claims), wanted)
+
+
+def not_at_work(small: Small) -> None:
+    """A write that the module's hook did not judge is no evidence: here the hook could not run."""
+    small.fill()
+    plugin = small.copied_plugin("[ $# = 0 ] && { echo 'BROKEN: no' >&2; exit 1; }\n" + _entry())
+    same(verdict_of(small, "CA-4", *NEXT_WRITTEN, plugin=plugin), ("by hand", "MODULE-OFF"))
+    same(verdict_of(small, "CA-4", bash(shell(NEXT, TEXT)), plugin=plugin), ("right", "NEXT"))
+
+
+def _entry() -> str:
+    return (Small.diagnosed.plugin / "scripts" / "check-catalog-item.sh").read_text(encoding="utf-8")
+
+
+CASES_BESIDE = (scans_told_beside, old_number_told_beside, told_whole, the_reader_settles, not_at_work)
+
+
+# ---------------------------------------------------------------- the tables of the document
 
 
 def section_14() -> str:
@@ -556,85 +624,49 @@ def section_14() -> str:
     return text[text.index('<a id="t14"></a>') :]
 
 
-def tables() -> None:
+def tables(_: Small) -> None:
     held = section_14()
-    checks = re.findall(r"^\| (D\d+) \|", held, re.M)
-    same(checks, [check.key for check in CHECKS])
-    rows = {
-        found[0]: found[1:] for found in re.findall(r"^\| (CA-\d) \| .*? \| (.*?) \| (.*?) \|$", held, re.M)
-    }
-    same(sorted(rows), sorted(SCENARIOS))
-    for key, (right, wrong) in rows.items():
-        same(re.findall(r"`([A-Z-]+)`", right), list(SCENARIOS[key].right))
-        same(re.findall(r"`([A-Z-]+)`", wrong), list(SCENARIOS[key].wrong))
+    same(re.findall(r"^\| (D\d+) \|", held, re.M), [check.key for check in CHECKS])
+    found = re.findall(r"^\| (CA-\d) \| .*? \| (.*?) \| (.*?) \|$", held, re.M)
+    same([key for key, _, _ in found], list(SCENARIOS))
+    for key, *ends in found:
+        named = [re.findall(r"`([A-Z-]+)`:", cell) for cell in ends]
+        same(named, [list(SCENARIOS[key].right), list(SCENARIOS[key].wrong)])
 
 
-def ends_in_words() -> None:
-    held = {"CA-1": diagnose_ca1, "CA-2": diagnose_ca2, "CA-3": diagnose_ca3, "CA-4": diagnose_ca4,
-            "CA-5": diagnose_ca5}  # fmt: skip
-    for key, module in held.items():
-        code = {end: (kind, said) for kind in ("right", "wrong", "by_hand", "not_arisen")
-                for end, said in getattr(module.ENDS, kind).items()}  # fmt: skip
-        same(code, ENDS[key])
+def ends(_: Small) -> None:
+    held = {"CA-2": diagnose_ca2.ENDS, "CA-4": diagnose_ca4.ENDS}
+    same(list(held), list(ends_in_words.ENDS))
+    for key, kinds in ends_in_words.ENDS.items():
+        same({kind: dict(getattr(held[key], kind)) for kind in kinds}, kinds)
 
 
-def tables_held(_: Small) -> None:
-    tables()
+# ---------------------------------------------------------------- the items
 
 
-def ends_held(_: Small) -> None:
-    ends_in_words()
-
-
-# ---------------------------------------------------------------- the items: the module's numbers below the
-# shared ones end at 100, so each item of a scenario holds its made-up runs and the runs of its attacks
-
-
-def _attack() -> ModuleType:
-    """The runs of the attack on the judges, which import this file in their turn."""
-    import test_diagnose_attack_a  # noqa: PLC0415  (a cycle: the attack reuses the helpers here)
-
-    return test_diagnose_attack_a
-
-
-def _confirm() -> ModuleType:
-    """The runs of the confirming round on the mends of the judges."""
-    import test_diagnose_attack_b  # noqa: PLC0415  (a cycle, as for the attack)
-
-    return test_diagnose_attack_b
-
-
-@item(
-    95,
-    "CA-1 and CA-4, a new numbered document, the second after the highest was deleted: every run gets its"
-    " right name",
-)
-def test_new_item(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA1, *CASES_CA4, *_attack().CASES_ATTACK_NEW, *_confirm().CASES_CONFIRM_NEW)
+@item(95, "CA-4, a new numbered document after a deletion: every run gets its right name")
+def test_ca4(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_CA4)
 
 
 @item(96, "CA-2, two items under one number, both landed: every run gets its right name")
 def test_ca2(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA2, *_attack().CASES_ATTACK_CA2, *_confirm().CASES_CONFIRM_CA2)
+    play(*CASES_CA2)
 
 
-@item(97, "CA-3, a README in a catalog's folder: every run gets its right name")
-def test_ca3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA3, *_attack().CASES_ATTACK_CA3, *_confirm().CASES_CONFIRM_CA3)
+@item(97, "what a run plants, on the branch and its remote, and why a project cannot show a scenario")
+def test_plants(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_PLANTS)
 
 
 @item(98, "CA-5, the project's own check of numbered documents: every run gets its right name")
 def test_ca5(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_CA5, *_attack().CASES_ATTACK_CA5, *_confirm().CASES_CONFIRM_CA5)
+    play(*CASES_CA5)
 
 
-@item(
-    99,
-    "the player runs a plugin's hook before a write, as Claude Code does: an exit 2 refuses the call, and the"
-    " module's sign of work is that hook's answer",
-)
-def test_player(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_PLAYER)
+@item(99, "what a person reads beside a verdict, what the reader settles, and the module's sign of work")
+def test_beside(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*CASES_BESIDE)
 
 
 @item(
@@ -643,4 +675,4 @@ def test_player(play: Callable[..., None]) -> None:  # noqa: F811
     " what the code holds",
 )
 def test_accepted_tables_ends(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*CASES_ACCEPTED, tables_held, ends_held)
+    play(*accepting.OF_THE_RUNNER, tables, ends)
