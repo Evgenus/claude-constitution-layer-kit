@@ -15,6 +15,7 @@ MAX_WIDTH = 9  # a billion items; past it a fix line would outgrow what the plat
 PREFIX_RE = re.compile(r"[a-z0-9]+")  # used with fullmatch: '$' would let a trailing line break through
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"  # ASCII on purpose, like the digits: \d would take any script's
 EXTENSION = ".md"
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Key(StrEnum):

@@ -13,6 +13,8 @@ from constitution_layer_kit.testing.items import Subject
 # imported inside a scope of the gate's identity. The fixture below opens the scope that the tests run in.
 with identity.declared(start.GATE):
     import test_catalogs
+    import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
+    import test_diagnose_attack_a  # noqa: F401  (the runs of the attack on CA-1 to CA-5)
 
 
 def pytest_configure(config: pytest.Config) -> None:

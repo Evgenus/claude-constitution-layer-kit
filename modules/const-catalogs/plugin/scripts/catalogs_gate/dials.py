@@ -11,9 +11,9 @@ from constitution_layer_kit.dials import GATE_KEYS, refuse_unknown_keys, refuse_
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
-from .model import DEFAULT_WIDTH, MAX_WIDTH, PREFIX_RE, Catalog, CatalogDials
+from .model import ACCEPTED, DEFAULT_WIDTH, MAX_WIDTH, PREFIX_RE, Catalog, CatalogDials
 
-NAMESPACE_KEYS = (*GATE_KEYS, "catalogs")
+NAMESPACE_KEYS = (*GATE_KEYS, "catalogs", ACCEPTED)  # any value of `accepted` is taken here
 KEYS = {"prefix", "territory", "width"}
 
 
