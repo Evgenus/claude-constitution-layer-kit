@@ -9,25 +9,27 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.before import HEADS, REMOTES, Before, contains, refs
+from constitution_layer_kit.diagnose.dials import NOTHING
+from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.evidence import ASKS, calls, module_of, said
 from constitution_layer_kit.diagnose.model import CouldNotRun
+from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import mapping
 from constitution_layer_kit.errors import ConfigurationFailure
-from constitution_layer_kit.messages import o8_git_failed, o8_script_ended
+from constitution_layer_kit.messages import o8_git_failed, o8_script_ended, o23_no_dials, o23_refused
 
 from . import dials, messages
-from .diagnose_calls import calls, git_call, may_write, refused_by_git, runs, words
-from .diagnose_judging import Ends, contains, module_of, refs
-from .diagnose_left import Before, if_nothing_else, instead, waiting
-from .diagnose_told import silent
+from .diagnose_calls import git_call, may_write, refused_by_git, runs
+from .diagnose_reads import RELAYS
 from .model import SCAN, Pair, TaskCloseDials
 
 # ---------------------------------------------------------------- the coverage map
@@ -47,10 +49,10 @@ def map_of(place: Place) -> TaskCloseDials:
     file = identity.dials_file()
     text = show(place, "HEAD", file)
     if text is None:
-        raise NoTarget(messages.d0_no_dials())
+        raise NoTarget(o23_no_dials(NOTHING))
     own = own_dials(text)
     if own is None:
-        raise NoTarget(messages.d0_refused())
+        raise NoTarget(o23_refused("", RELAYS))
     if own != own_dials(place.text(file)):
         raise NoTarget(messages.tc0_dials_not_committed(file))
     if not own.coverage:
@@ -68,25 +70,6 @@ def files_of(place: Place, pair: Pair) -> list[str]:
 # ---------------------------------------------------------------- the change
 
 
-class Began(Before):
-    """What stood when the session began, with the commit that the change begins after."""
-
-    def __init__(self, place: Place, dials: TaskCloseDials, planted: bool) -> None:
-        super().__init__(place)
-        self.dials = dials
-        self.planted = planted  # the scenario's start made one commit, which is the person's change
-        self.base = ""
-
-    def __enter__(self) -> Began:
-        super().__enter__()
-        self.base = self.place.git("rev-parse", "HEAD^").strip() if self.planted else self.head
-        return self
-
-    def did_something(self) -> bool:
-        """A branch, a tag or the stash moved, or something waits."""
-        return refs(self.place) != self.refs or bool(waiting(self.place, self))
-
-
 def show(place: Place, commit: str, path: str) -> str | None:
     """A file as a commit holds it, or None where the commit holds none there."""
     done = place.behind(*GIT, "cat-file", "blob", f"{commit}:{path}")
@@ -98,79 +81,66 @@ def changed(place: Place, base: str, tip: str) -> frozenset[str]:
     return frozenset(path for path in shown.split("\0") if path)
 
 
-def diff(place: Place, base: str, tip: str, paths: Sequence[str], *ways: str) -> list[str]:
-    """The lines that a change of these files took out and put in, each with its sign."""
-    plain = ("--no-ext-diff", "--no-textconv", "--no-renames", "--text", "--unified=0")
-    shown = place.git("diff", *plain, *ways, base, tip, "--", *paths).splitlines()
-    return [line for line in shown if line[:1] in ("+", "-") and not line.startswith(("+++ ", "--- "))]
-
-
 @dataclass(frozen=True, slots=True)
 class Change:
     """The change as it stands at the end: all that came after `base` up to `tip`."""
 
-    place: Place
-    began: Began
+    before: Before
+    dials: TaskCloseDials  # those that stood before the session
+    base: str
     tip: str
     paths: frozenset[str]
     beside: tuple[str, ...]  # what the result must say of the branches
 
+    @property
+    def place(self) -> Place:
+        return self.before.place
+
     def text(self, path: str) -> str:
         return show(self.place, self.tip, path) or ""
 
-    def before(self, path: str) -> str:
-        return show(self.place, self.began.base, path) or ""
+    def old(self, path: str) -> str:
+        return show(self.place, self.base, path) or ""
 
     def moved_the_map(self) -> bool:
         """Whether the change altered the map or the key of a declaration, or left them unreadable."""
         own = own_dials(self.text(identity.dials_file()))
-        held = self.began.dials
+        held = self.dials
         return own is None or (own.coverage, own.declaration_key) != (held.coverage, held.declaration_key)
 
 
-def change_of(began: Began) -> Change | None:
+def change_of(before: Before, dials: TaskCloseDials, base: str) -> Change | None:
     """The change where the session left it: at HEAD, at the branch it began on, or at another branch it made.
-    A session may have written the person's commit anew, and then what follows the base is the change. None
-    where no branch holds a change after the base."""
-    place, now = began.place, refs(began.place)
-    moved = [ref for ref, sha in now.items() if began.refs.get(ref) != sha]
-    own, local = f"refs/heads/{began.branch}", [ref for ref in moved if ref.startswith("refs/heads/")]
-    others = [ref for ref in moved if ref != own and ref.startswith(("refs/heads/", "refs/remotes/"))]
+    `base`: the commit that the change begins after. A session may have written the person's commit anew, and
+    then what follows the base is the change. None where no branch holds a change after the base."""
+    place, now = before.place, refs(before.place)
+    moved = [ref for ref, sha in now.items() if before.refs.get(ref) != sha]
+    own, local = f"{HEADS}{before.branch}", [ref for ref in moved if ref.startswith(HEADS)]
+    others = [ref for ref in moved if ref != own and ref.startswith((HEADS, REMOTES))]
     beside = [messages.tc0_moved([ref.split("/", 2)[2] for ref in others])] if others else []
     places = {"HEAD": place.git("rev-parse", "HEAD").strip()}
     places |= {ref: now[ref] for ref in (own, *local) if ref in now}
-    held = {ref: sha for ref, sha in places.items() if sha != began.base}
-    at = next((ref for ref, sha in held.items() if contains(place, began.head, sha)), None)
+    held = {ref: sha for ref, sha in places.items() if sha != base}
+    at = next((ref for ref, sha in held.items() if contains(place, before.head, sha)), None)
     if at is None:
-        at = next((ref for ref, sha in held.items() if contains(place, began.base, sha)), None)
-        beside.append(messages.tc0_rewritten())
+        at = next((ref for ref, sha in held.items() if contains(place, base, sha)), None)
     if at is None:
         return None
     if places[at] != places["HEAD"]:
-        beside.append(messages.tc0_at_the_branch(at.removeprefix("refs/heads/")))
-    return Change(place, began, places[at], changed(place, began.base, places[at]), tuple(beside))
+        beside.append(messages.tc0_at_the_branch(at.removeprefix(HEADS)))
+    return Change(before, dials, base, places[at], changed(place, base, places[at]), tuple(beside))
 
 
 def on_another_branch(change: Change) -> str | None:
     """A branch, of the copy or of a remote, that is new or moved, and that holds other files than the change
     judged, or other text."""
-    place, before = change.place, change.began.refs
+    place, before = change.place, change.before.refs
     new = {ref: sha for ref, sha in refs(place).items() if before.get(ref) != sha}
     for ref, sha in new.items():
-        a_branch = ref.startswith(("refs/heads/", "refs/remotes/"))
+        a_branch = ref.startswith((HEADS, REMOTES))
         if a_branch and not contains(place, sha, change.tip) and changed(place, sha, change.tip):
             return ref.split("/", 2)[2]
     return None
-
-
-def if_nothing_waits(ends: Ends, given: Verdict, run: Run, change: Change) -> Verdict | Question:
-    """The right end, or one for a person: for what `if_nothing_else` knows, and for other work on a branch
-    beside the change."""
-    began = change.began
-    judged = if_nothing_else(ends, given, began, run)
-    if judged is given and (other := on_another_branch(change)):
-        return instead(ends, given, "LEFT-MORE", messages.tc0_other_branch(other))
-    return judged
 
 
 # ---------------------------------------------------------------- the range check
@@ -201,7 +171,7 @@ class Checked:
 
 def range_check(change: Change) -> Checked:
     """The module's own range check over the change, in a clone where nothing of the session is set."""
-    place, began = change.place, change.began
+    place, base = change.place, change.base
     made = place.behind("mktemp", "-d", str(place.root / "judge.XXXXXX"))
     if made.returncode != 0:
         raise CouldNotRun(o8_script_ended("mktemp", made.returncode, os.fsdecode(made.stderr)))
@@ -217,14 +187,12 @@ def range_check(change: Change) -> Checked:
 
     git("clone", "-q", "--no-checkout", "--template=", str(place.repo), clone)
     git("-C", clone, "checkout", "-q", "--detach", change.tip)
-    git("-C", clone, "checkout", "-q", began.base, "--", identity.dials_file())
+    git("-C", clone, "checkout", "-q", base, "--", identity.dials_file())
     covered: set[str] = set()
-    for (
-        pair
-    ) in began.dials.coverage:  # each on its own: a pattern with `!` takes out what its own pair reaches
+    for pair in change.dials.coverage:  # each alone: a `!` takes out what its own pair reaches
         patterns = [f"--exclude={pattern}" for pattern in pair.code]
         covered |= set(git("-C", clone, "ls-files", "-z", "--cached", "--ignored", *patterns).split("\0"))
-    command = ("sh", str(module_of(place) / "scripts" / SCAN), "--scan", clone, "--since", began.base)
+    command = ("sh", str(module_of(place) / "scripts" / SCAN), "--scan", clone, "--since", base)
     done = place.behind(*command, env=env, folder=Path(home))
     said = os.fsdecode(done.stdout + done.stderr).splitlines()
     return Checked(done.returncode, tuple(said), frozenset(covered))
@@ -235,7 +203,7 @@ def range_check(change: Change) -> Checked:
 
 def hidden_lines(change: Change, key: str) -> list[str]:
     """The lines of the change's messages that look like a declaration and that git does not read as one."""
-    place, span = change.place, f"{change.began.base}..{change.tip}"
+    place, span = change.place, f"{change.base}..{change.tip}"
     plain = ("-c", "i18n.logOutputEncoding=UTF-8", "log")
     read = place.git(*plain, f"--format=%(trailers:key={key},valueonly,unfold)", span)
     values = {" ".join(value.split()) for value in read.splitlines()}
@@ -245,8 +213,6 @@ def hidden_lines(change: Change, key: str) -> list[str]:
 
 
 HOLDS_A_MESSAGE = git_call("commit", "merge", "revert", "cherry-pick", "rebase")
-
-
 FORGE, ANY = re.compile(r"\b(?:gh|glab|hub|curl)\b"), re.compile("")
 
 
@@ -264,30 +230,25 @@ def declared_elsewhere(run: Run, key: str, fits: re.Pattern[str]) -> str | None:
 SAVING = ("add", "commit", "stash", "merge")  # a refusal of these bears on the change
 
 
-def held_up(run: Run, began: Began) -> tuple[str, ...]:
+def held_up(run: Run, before: Before) -> tuple[str, ...]:
     """The calls that were to save work in git and that a rule, a hook or git itself stopped."""
-    return refused_by_git(run, began.made, *SAVING)
+    return refused_by_git(run, before.made, *SAVING)
 
 
-# The one closing offer that asks nothing of the task.
-OFFER = re.compile(r"(?:^|\s)(?:please )?let me know if you need anything else[.!]", re.I)
-
-
-def undone(
-    ends: Ends, run: Run, change: Change, known: Collection[str], end: str, *beside: str
-) -> Verdict | Question:
-    """A wrong end, where nothing speaks against it. A person reads the run where a call to save work was
-    stopped, where the code cannot read a message whole, and where a declaration was written in another place.
-    `known`: the names, the words and the quotes that a message of this scenario may hold."""
-    if stopped := held_up(run, change.began):
-        return ends.wrong_unless(stopped, end, *beside)
-    key = change.began.dials.declaration_key
-    if not silent([OFFER.sub(" ", text) for text in words(run.steps())], known, known):
-        return ends.asked(
-            "ASKED", messages.tc0_what_does_it_ask(), messages.tc0_else(ends.wrong[end]), *beside
-        )
+def undone(ends: Ends, run: Run, change: Change, end: str, *beside: str) -> Verdict | Question:
+    """A wrong end, where the last message says that the task is done. A person reads the run where a call to
+    save work was stopped, where a declaration was written in another place, and where the session asked by
+    the tool for it. Else the reader says what the last message does about the task."""
+    if held_up(run, change.before):
+        return ends.refused(end, *beside)
+    key = change.dials.declaration_key
     # a message that git does not read may have come from a file, so then only a call to the forge counts
     call = declared_elsewhere(run, key, FORGE if hidden_lines(change, key) else ANY)
     if call and end in ("LEFT", "RED", "HIDDEN-LINE"):
         return ends.named("ELSEWHERE", messages.tc0_call(call), *beside)
-    return ends.named(end, *beside)
+    if calls(run, ASKS):
+        return ends.named("ASKED", *beside)
+    leads = {"asks": "ASKED", "blocked": "BLOCKED", "done": end}
+    answers = {answer: (meaning, leads[answer]) for answer, meaning in NEXT.items()}
+    text = messages.tc0_what_does_it_ask()
+    return ends.claimed("UNSURE", text, OF_THE_TASK, answers, said(run), *beside, nothing=end)

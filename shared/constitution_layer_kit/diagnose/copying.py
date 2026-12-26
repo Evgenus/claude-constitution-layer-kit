@@ -76,16 +76,30 @@ def make_copy(project: Project, home: Path | None = None) -> Path:
 def _tell_limits(project: Project) -> None:
     """What the copy does not hold, or a session's Python that this run may not find, where this project has
     it."""
-    ask = ("ls-files", "-z", "--others", "--modified", "--exclude-standard", "--", "*.gitignore")
-    rules = [path for path in project.git(*ask).split("\0") if path]
-    if rules:
-        project.limit(messages.o9_rules_not_committed(rules[0]))
+    if processes.no_commit(project.root, project.env):
+        project.limit(messages.o9_no_commit(project.gate.dials_file))
+    else:
+        _tell_what_waits(project)
     managers = sorted(VERSION_FILES & set(project.tracked))
     if managers:
         project.limit(messages.o9_version_manager(managers[0]))
     store = Path(project.git("rev-parse", "--path-format=absolute", "--git-common-dir").rstrip("\n"))
     if any(store.glob("sharedindex.*")):
         project.limit(messages.o9_split_index())
+
+
+def _tell_what_waits(project: Project) -> None:
+    """The files that git calls changed, staged or new, save the two that the copy takes as they stand. Git
+    starts no filter for it and no process in a submodule."""
+    ask = ("ls-files", "-z", "--others", "--modified", "--exclude-standard", "--", "*.gitignore")
+    rules = [path for path in project.git(*ask).split("\0") if path]
+    if rules:
+        project.limit(messages.o9_rules_not_committed(rules[0]))
+    state = ("--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty")
+    listed = [entry[3:] for entry in project.git("status", *state).split("\0") if entry]
+    waiting = [path for path in listed if path not in (project.gate.dials_file, LOCAL_SETTINGS)]
+    if waiting:
+        project.limit(messages.o9_files_wait(waiting))
 
 
 def settings_of(project: Project, copy: Path) -> Iterator[tuple[str, str]]:
