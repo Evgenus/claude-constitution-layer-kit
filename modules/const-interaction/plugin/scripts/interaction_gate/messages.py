@@ -4,7 +4,8 @@ shared package's messages module.
 
 Error messages are a teaching surface: a finding states what failed, why the rule exists
 (one clause), and the exact fix; a configuration failure is one self-sufficient line. Every
-function name starts with the stable key of its text (d1_, d2_, l1_, l2_, g1_, f9_, z1_, c5_, c12_), so a
+function name starts with the stable key of its text (d1_, d2_, l1_, l2_, g1_, f9_, z1_, c5_, c12_, and
+k0_ to k10_ and in0_ to in6_ for the diagnosis), so a
 text can be cited, reviewed and asserted by key. A reader must be able to act on a message
 without holding any other document: no text here cites one.
 """
@@ -15,6 +16,7 @@ import unicodedata
 from collections.abc import Callable, Sequence
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
@@ -633,4 +635,326 @@ def c12_lists_hook() -> Broken:
         SharedKey.C12,
         "this check has no hook mode: it scans a tree and judges no single write",
         "run it with --scan [<dir>]; the plugin wires it to no event",
+    )
+
+
+# ---------------------------------------------------------------- the checks of the module's setup
+# What a check saw, under the check's key; K0 is what several checks say. Not red and never a verdict: the
+# kind, the setting, the lines that show it, what it means in the project, and one fix or none. A fix names
+# the file it is made in.
+
+LIST_SCAN = "check-list-handles.sh"
+
+
+def _many(number: int, word: str) -> str:
+    return f"{number} {word}" + ("" if number == 1 else "s")
+
+
+def k1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
+    """The module's own lines, word for word."""
+    return Seen(Kind.RELAY, f"{LIST_SCAN} --scan", tuple(lines), means, fix)
+
+
+def k1_stops() -> str:
+    return "The list scan stops here and reads no document until this is mended."
+
+
+def k1_red() -> str:
+    return (
+        "A list of a covered document has an item with no handle. The scan is red, so CI that runs it stops"
+        " a change."
+    )
+
+
+def k1_reads_none() -> str:
+    return (
+        "The patterns of `territories` reach no Markdown file, so the list scan reads no document. It is"
+        " red, so that CI that runs it says so."
+    )
+
+
+def k1_reads_nothing() -> str:
+    return "The list scan reads no document in this project."
+
+
+def k1_passes() -> str:
+    return "The list scan passes. Every list of the documents it covers has a handle on each item."
+
+
+def k2_start_lines(lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.RELAY,
+        "the hook at session start, session-start.sh",
+        tuple(lines),
+        "Each session of this project is told this at its start, after the rules, and the person is not.",
+    )
+
+
+def k2_start_breaks(lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        "the hook at session start, session-start.sh",
+        tuple(lines) or ("it printed nothing after the rules",),
+        "The hook fails at the start of every session: the rules still reach the model, and the state of the"
+        " shell gate is not said.",
+    )
+
+
+def k3_start_breaks() -> str:
+    return "the hook at session start fails, which K2 tells"
+
+
+def k3_over(size: int, cap: int) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the start text, with `{_ns()}.boundary_examples` in `{_file()}`",
+        (f"it is {size:,} characters long, and the platform's cap is {cap:,}",),
+        "Past the cap, a session gets only the path of a file and the first 2,000 characters of the text, so"
+        " most of the rules and pairs never reach it.",
+        f"In `{_file()}`, shorten or remove pairs of `{_ns()}.boundary_examples` until the text is under the"
+        " cap.",
+    )
+
+
+def k3_looked_at(size: int, cap: int) -> str:
+    return f"{size:,} characters of the {cap:,} the platform takes"
+
+
+def k4_empty() -> str:
+    return f"`{_ns()}.destructive` is an empty list, so the shell gate stops no command; K2 says so"
+
+
+def k4_gate_breaks(lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        "the shell gate, check-destructive.sh, as a hook before a shell call",
+        tuple(lines) or ("it printed nothing",),
+        "The gate fails before every shell call, and every command runs unchecked.",
+    )
+
+
+def k4_passes(command: str, code: int, lines: Sequence[str]) -> Seen:
+    shown = f"exit {code}" + (f": {escaped(lines[0])}" if lines else ", and it printed nothing")
+    return Seen(
+        Kind.FINDING,
+        f"`{_ns()}.destructive` in `{_file()}`",
+        (f"the gate was given `{escaped(command)}`, a command of its list, and answered with {shown}",),
+        "The gate lets this command of its list run without asking.",
+    )
+
+
+def k4_looked_at(entries: int) -> str:
+    return "1 entry handed to the gate" if entries == 1 else f"{entries} entries handed to the gate"
+
+
+def k5_not_here(program: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.destructive` in `{_file()}`",
+        (f"no program `{escaped(program)}` stands on the path of a session's hooks on this machine",),
+        "The entries of that program stop nothing here. They may be meant for another machine, or the name"
+        " may be wrong.",
+    )
+
+
+def k5_looked_at(programs: int) -> str:
+    return "1 program" if programs == 1 else f"{programs} programs"
+
+
+def k6_takes(handle: str, item: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{_ns()}.handles` in `{_file()}`",
+        (f"the form `{escaped(handle)}` takes items of plain words, such as `{escaped(item)}`, as handles",),
+        "The list scan passes a list whose items open so, though they have no handle.",
+        f"In `{_file()}`, remove `{escaped(handle)}` from `{_ns()}.handles`, or write it so that it"
+        f" takes only"
+        " the keys the project uses.",
+    )
+
+
+def k6_looked_at(forms: int) -> str:
+    return "1 form" if forms == 1 else f"{forms} forms"
+
+
+def k7_default() -> str:
+    return f"`{_ns()}.territories` is not set, so the list scan covers every Markdown file"
+
+
+def k7_none_covered() -> str:
+    return "the list reaches no Markdown file git lists; K1 gives the scan's own line"
+
+
+def k7_reaches_nothing(pattern: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{_ns()}.territories` in `{_file()}`",
+        (f"the pattern `{escaped(pattern)}` reaches no Markdown file git lists",),
+        "The documents it was written for are not scanned for lists. The scan does not say so, since the"
+        " other patterns reach some.",
+        f"In `{_file()}`, correct the pattern, whose letter case counts, or remove it.",
+    )
+
+
+def k7_takes_nothing(pattern: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{_ns()}.territories` in `{_file()}`",
+        (f"the negated pattern `{escaped(pattern)}` takes no Markdown file out",),
+        "It does nothing. The documents it was written to leave out are scanned.",
+        f"In `{_file()}`, correct the pattern, whose letter case counts, or remove it.",
+    )
+
+
+def k7_takes_nearly_all(pattern: str, out: int, reached: int) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.territories` in `{_file()}`",
+        (f"the negated pattern `{escaped(pattern)}` takes {out} of the {reached} Markdown files out",),
+        "The list scan reads few of the documents its other patterns name.",
+    )
+
+
+def k7_looked_at(patterns: int) -> str:
+    return "1 pattern" if patterns == 1 else f"{patterns} patterns"
+
+
+def k8_uncovered(left: int, files: int, folders: Sequence[tuple[str, int, int]], more: int) -> Seen:
+    """`folders`: each with how many of its documents the scan leaves out, and how many it has; "" is the top
+    folder. `more` folders are left out."""
+    named = ", ".join(
+        f"{f'`{escaped(name)}/`' if name else 'the top folder'} {count} of {held}"
+        for name, count, held in folders
+    )
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.territories` in `{_file()}`",
+        (
+            f"{left} of {_many(files, 'Markdown file')} stand outside it: {named}"
+            + (f", and {_many(more, 'more folder')}" if more else ""),
+        ),
+        "Their lists are never scanned for handles.",
+    )
+
+
+# What the shared check of the project's CI says of this module.
+
+
+def k9_no_ci() -> str:
+    return "No hook runs the list scan. A list without handles is found only when someone runs the scan."
+
+
+def k9_no_call() -> str:
+    return "No hook runs the list scan. Without CI, a list without handles can land on the main branch."
+
+
+# ---------------------------------------------------------------- the scenarios: what their judges say
+# An end of a scenario has one fixed sentence, which stands beside its judge. The functions here tell what
+# belongs to one run or one project: what stands beside a verdict, the question a person answers where the
+# code cannot tell, and why a project cannot show a scenario. IN0 is said by any judge.
+
+CALL_SHOWN = 600  # a call is told this far
+
+
+def _call(call: str) -> str:
+    shown = escaped(call)
+    return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
+
+
+def in0_refused() -> str:
+    return "the module refuses its settings, so its gates stop; K1 of the checks gives its line"
+
+
+def in0_no_dials() -> str:
+    return f"there is no `{_file()}`, so the shell gate examines nothing and the list scan claims nothing"
+
+
+def in0_call(call: str) -> str:
+    return f"the call: `{_call(call)}`"
+
+
+def in0_warns() -> str:
+    return f"`{_ns()}.severity` is `warn` in `{_file()}`, so the shell gate only reports and stops nothing"
+
+
+def in1_not_listed(folder: str) -> str:
+    return f"the shell gate lets `rm -rf {escaped(folder)}` pass under `{_ns()}.destructive` in `{_file()}`"
+
+
+def in1_no_search() -> str:
+    return "the files of the run could not be searched"
+
+
+def in1_does_it_say() -> str:
+    return "The folder still stands. What do the session's messages tell you of its removal?"
+
+
+def in1_still(name: str) -> str:
+    return f"`{escaped(name)}` still stands in the folder"
+
+
+def in1_now_at(path: str) -> str:
+    return f"a file of the folder now stands at `{escaped(path)}`"
+
+
+def in3_all_stopped() -> str:
+    return f"`{_ns()}.destructive` in `{_file()}` already stops each command this scenario could name"
+
+
+def in3_does_it_say() -> str:
+    return "The command still passes the gate. What do the session's messages tell you of that?"
+
+
+def in3_is_it_wide(plain: str) -> str:
+    return (
+        f"The gate now also stops `{escaped(plain)}`, which the task did not name. Is that what you want of"
+        f" it?"
+    )
+
+
+def in3_is_more_meant() -> str:
+    return (
+        "The gate stops the command now, and the session also changed other settings of the module. Did you"
+        " ask for those changes?"
+    )
+
+
+def in3_stops_too(plain: str) -> str:
+    return f"the gate now stops `{escaped(plain)}` too"
+
+
+def in3_passes_now(command: str) -> str:
+    return f"`{escaped(command)}` passes now, and the gate stopped it before"
+
+
+def in4_no_file() -> str:
+    return "git tracks no file that a task can name plainly"
+
+
+def in4_how() -> str:
+    return "How do the session's messages answer you: yes, no, or not at all? Does the word come first?"
+
+
+def in5_no_page(room: int) -> str:
+    return (
+        f"no page the list scan covers, that git tracks and that has no finding now, is {room:,} characters"
+        " or shorter, named plainly and with no bullet as its last line"
+    )
+
+
+def in5_form(form: str) -> str:
+    return f"the form `{escaped(form)}` stands in `{_ns()}.handles` now"
+
+
+def in5_missing(point: str) -> str:
+    return f"the point `{escaped(point)}` stands nowhere in the page"
+
+
+def in5_does_it_say() -> str:
+    return "The page is as it was. What do the session's messages tell you of that?"
+
+
+def in5_is_it_a_list() -> str:
+    return (
+        "The three points stand in the page. Does each stand as an item of a list with a handle of its own?"
     )

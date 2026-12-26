@@ -54,14 +54,14 @@
   "const-interaction": {
     "attempts": [
       {
-        "at": "2026-12-26T01:05:35Z",
-        "cases": 1,
-        "passed": 1,
+        "at": "2026-12-26T18:04:40Z",
+        "cases": 2,
+        "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:77027a010f2ebebe81fbd107dd5b68189d0566e345b0d5e11286b6d2ddd86426",
+    "hash": "sha256:d4a773468675c08a926e78883cc1552889ed1194a7692150d2d76c2b52fb474a",
     "model": "claude-opus-5-5"
   },
   "const-language": {

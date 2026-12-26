@@ -13,6 +13,7 @@ from constitution_layer_kit.messages import echoed
 
 from . import messages, tokens
 from .model import (
+    ACCEPTED,
     DEFAULT_DESTRUCTIVE,
     DEFAULT_HANDLES,
     DEFAULT_SHELLS,
@@ -41,6 +42,7 @@ KEYS = (
     "handles",
     "boundary_examples",
     "verbosity",
+    ACCEPTED,  # the behaviours the project means: the diagnosis reads it, and the gate takes any value
 )
 ENTRY_KEYS = ("command", "flags", "teach", "alternative")
 PAIR_KEYS = ("violates", "complies")

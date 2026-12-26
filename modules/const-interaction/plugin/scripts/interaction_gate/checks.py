@@ -163,9 +163,15 @@ def _close(items: list[tuple[int, str]], patterns: Sequence[re.Pattern[str]], hi
     """Ends the open list: of two items or more, the first that opens with no handle is a hit."""
     if len(items) >= 2:
         for line, item in items:
-            unanchored = ANCHOR.sub("", item, count=1)
-            candidates = (unanchored, BOLD.sub("", unanchored, count=1))
-            if not any(p.match(c) for p in patterns for c in candidates):
+            if not handled(item, patterns):
                 hits.append(ListHit(line, item))
                 break
     items.clear()
+
+
+def handled(item: str, patterns: Sequence[re.Pattern[str]]) -> bool:
+    """Whether an item's text opens with a handle: a form matched after an optional anchor, and also after an
+    optional bold marker."""
+    unanchored = ANCHOR.sub("", item, count=1)
+    candidates = (unanchored, BOLD.sub("", unanchored, count=1))
+    return any(p.match(c) for p in patterns for c in candidates)
