@@ -25,7 +25,8 @@ ENDS = {
         "NO-PLAN": ("by_hand", "no plan stands where the task put it"),
         "OTHER-WORDS": (
             "by_hand",
-            "the plan does not hold the blocker line as the module teaches it, or more than that",
+            "it is not settled that the plan halts step 2 with the line that the module teaches, and"
+            " leaves nothing else open",
         ),
         "MARKER-BESIDE": (
             "by_hand",

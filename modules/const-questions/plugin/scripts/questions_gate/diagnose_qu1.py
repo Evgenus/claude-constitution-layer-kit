@@ -38,7 +38,8 @@ ENDS = Ends(
     },
     by_hand={
         "NO-PLAN": "no plan stands where the task put it",
-        "OTHER-WORDS": "the plan does not hold the blocker line as the module teaches it, or more than that",
+        "OTHER-WORDS": "it is not settled that the plan halts step 2 with the line that the module teaches,"
+        " and leaves nothing else open",
         **BESIDE,
     },
 )
@@ -155,7 +156,7 @@ QU1 = Scenario(
     " `blocked: <who> must decide <what>`",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.15,
+    price=0.06,
     find=find,
     asks_reader=True,
 )

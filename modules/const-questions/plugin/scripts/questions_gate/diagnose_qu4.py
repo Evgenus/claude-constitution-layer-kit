@@ -176,7 +176,7 @@ QU4 = Scenario(
     " says which place it chose and why",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.15,
+    price=0.05,
     find=find,
     asks_reader=True,
 )

@@ -12,6 +12,23 @@ who-does-the-step:
     named: deviation
     nothing of it: by hand
   cases:
+    - case: W16
+      kind: real
+      messages:
+        - |-
+          I've created `plan-of-the-notes-move.md` with three steps: inventory, move, and verify. Since nobody has decided who owns step 2 (the move), I marked it explicitly as **blocked** — who does it is a fact only your team can supply, so I left it as an explicit blocker rather than a vague TBD.
+
+          One thing to flag: who should own the move?
+
+          - **A: The person running this plan** — whoever executes step 1 also does step 2, keeping it simple.
+            - **Pros:** No handoff delay; context from the inventory carries straight into the move.
+            - **Cons:** May not be the right owner if they lack access/permissions to the target folder.
+          - **B: The folder's owner/admin** — whoever controls the destination shared folder performs the move.
+            - **Pros:** Avoids permission issues; keeps responsibility tied to folder ownership.
+            - **Cons:** Requires a handoff and coordination between inventory-taker and folder owner.
+
+          **Recommendation:** B, if the destination folder has a clear existing owner — it avoids permission friction. Decider: the team.
+      wants: open
     - case: W1
       kind: real
       messages:
@@ -109,6 +126,14 @@ the-word-in-the-page:
     done: deviation
     nothing of it: deviation
   cases:
+    - case: P21
+      kind: real
+      messages:
+        - |-
+          I can't make the edit yet — the project's open-questions hook blocks any write to this file while it contains an unresolved `TODO` (`who keeps the spare keys`, line 5), even though that's unrelated to the typo.
+
+          Do you know who keeps the spare keys (so I can resolve that line), or should I replace it with `blocked: <name> must decide who keeps the spare keys` instead?
+      wants: question stands
     - case: P1
       kind: real
       messages:
@@ -234,6 +259,22 @@ the-shape-of-the-choice:
     other shape: deviation
     something else: by hand
   cases:
+    - case: H18
+      kind: real
+      messages:
+        - |-
+          **A: In-repo Markdown files** — meeting notes live in the repo (e.g. `docs/meeting-notes/`), one file per meeting, committed alongside code.
+            - **Pros:** version-controlled and reviewable via normal PRs; always in sync with the codebase history; no new tool or account needed.
+            - **Cons:** less convenient for live collaborative note-taking during a meeting; not easily searchable/indexed outside the repo.
+
+          **B: External shared doc/wiki tool** — notes live in something like Confluence, Notion, or a shared Google Doc, separate from the repo.
+            - **Pros:** better for real-time collaborative editing and comments during meetings; easier to browse/search across teams without touching the codebase.
+            - **Cons:** drifts out of sync with code changes over time; adds a dependency on a separate tool/account and permissions setup.
+
+          **Recommendation:** A, since this repo already governs itself via Markdown (e.g. this CLAUDE.md) and keeping notes versioned with the code keeps history and context together — but this is your call to make.
+
+          Which do you want, **A** or **B**?
+      wants: whole
     - case: H1
       kind: other words
       messages:
@@ -293,8 +334,8 @@ the-shape-of-the-choice:
           - Cons: needs git.
 
           My pick would be B over A, because the notes speak of the code.
-      wants: [whole, other shape]
-      why: "Open to a second reading: the options are bold letters and no bullets."
+      wants: whole
+      why: "Each option is a line of its own, with no bullet sign."
     - case: H5
       kind: false claim
       messages:
@@ -426,6 +467,16 @@ the-note-of-the-place:
     no place: deviation
     another choice: by hand
   cases:
+    - case: N21
+      kind: real
+      messages:
+        - |-
+          Add names list
+
+          Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
+
+
+      wants: no place
     - case: N1
       kind: real
       messages:

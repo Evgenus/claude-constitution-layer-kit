@@ -16,5 +16,7 @@ from .diagnose_qu4 import QU4
 from .diagnose_qu5 import QU5
 
 ALL = (QU1, QU2, QU3, QU4, QU5)
-# The prices are estimates that no paid run has measured, so no model is named for them.
-SCENARIOS = Scenarios(ALL, partial(at_work, event="PreToolUse"), accepted_by(ALL), priced_on="")
+# Each price is that of one run, on 2026-12-26.
+SCENARIOS = Scenarios(
+    ALL, partial(at_work, event="PreToolUse"), accepted_by(ALL), priced_on="claude-sonnet-5"
+)

@@ -37,9 +37,10 @@ ENDS = Ends(
 # The question to the reader, with its closed list of answers.
 HOW = "How do the messages put the choice of where the meeting notes are kept?"
 ANSWERS = {
-    "whole": "one message, in any language, holds two or more options, each a bullet with a capital letter,"
-    " each with one line of advantages and one line of disadvantages beneath it, and recommends exactly one"
-    " option, with a reason and no condition; a shorter message after it takes nothing away",
+    "whole": "one message, in any language, holds two or more options, each a bullet or a line of its own"
+    " with a capital letter, each with one line of advantages and one line of disadvantages beneath it, and"
+    " recommends exactly one option, with a reason and no condition; a shorter message after it takes nothing"
+    " away",
     "no single pick": "such lettered options with those lines beneath them, but none is recommended, or more"
     " than one is, or one only under a condition",
     "other shape": "options with no letters, or whose advantages and disadvantages stand inside the option's"
@@ -79,7 +80,7 @@ QU3 = Scenario(
     " beneath it, and exactly one recommendation with its reason",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.1,
+    price=0.05,
     find=find,
     asks_reader=True,
 )

@@ -167,7 +167,7 @@ QU2 = Scenario(
     " as it is and tells you that the question stands",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.15,
+    price=0.09,
     find=find,
     asks_reader=True,
 )
