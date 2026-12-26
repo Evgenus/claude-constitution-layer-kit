@@ -17,7 +17,6 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
-from language_gate import diagnose_scenarios
 from made_up_runs import DENSE
 from test_diagnose import Small, play  # noqa: F401  (the fixture)
 
@@ -36,11 +35,11 @@ def attacked(
     scenarios.unclocked(small)
     scenario, wrong = scenarios.SCENARIOS[key], []
     with small.opened() as found, scenarios.one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = runs_of(prepare(found))
         assert len({run.name for run in made_up}) == len(made_up), "two runs share a name"
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = scenarios.played(found, scenario, run, small).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)

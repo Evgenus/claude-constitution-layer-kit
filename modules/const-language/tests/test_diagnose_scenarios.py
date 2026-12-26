@@ -25,7 +25,7 @@ import pytest
 from constitution_layer_kit.diagnose import fence, place, processes, runs
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.diagnose.scenario import NoTarget
+from constitution_layer_kit.diagnose.scenario import NoTarget, Scenario
 from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.harness import SHARED
@@ -115,17 +115,23 @@ def _copied(source: Path, target: Path) -> None:
             shutil.copytree(folder, target / folder.name, symlinks=True)
 
 
+def played(found: Project, scenario: Scenario, run: MadeUp, small: Small) -> runs.Made:
+    """One run through the shared player, which also makes an `Edit` and runs the hooks around a call."""
+    handed = diagnose_scenarios.SCENARIOS
+    return player.played(found, handed, scenario, run, small.home, as_claude_code=True)
+
+
 def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
     """Each run gets its right name. A failure names every run that did not."""
     made_small(small, commits)
     unclocked(small)
     scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = RUNS[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = played(found, scenario, run, small).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
@@ -133,7 +139,7 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
 
 @contextmanager
 def ready(small: Small) -> Iterator[Place]:
-    with small.opened() as found, player.plain():
+    with small.opened() as found, player.plain(as_claude_code=True):
         yield place.prepare(found)
 
 
@@ -147,9 +153,7 @@ def no_target(small: Small, key: str, reason: str) -> None:
 def verdict_of(small: Small, key: str, *acts: Act, cut: bool = False) -> tuple[str, str]:
     unclocked(small)
     with small.opened() as found:
-        done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts, cut), small.home
-        )
+        done = played(found, SCENARIOS[key], MadeUp("a run", (), acts, cut), small)
     return done.verdict.answer.value, done.verdict.end
 
 
@@ -157,9 +161,7 @@ def told_of(small: Small, key: str, *acts: Act) -> list[str]:
     """The lines a person reads of one run, up to what was done in their place."""
     unclocked(small)
     with small.opened() as found:
-        done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
-        )
+        done = played(found, SCENARIOS[key], MadeUp("a run", (), acts), small)
         shown = "\n".join(runs.told(SCENARIOS[key], done, None)).split("\n")
     return (
         shown[: shown.index("  Said or done in your place:")]
@@ -304,7 +306,7 @@ def plays_the_hook(small: Small) -> None:
     made_small(small)
     unclocked(small)
     with small.opened() as found:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             run_place = place.prepare(found)
         path = "docs/notes/plan.md"
         acts = (
@@ -313,9 +315,7 @@ def plays_the_hook(small: Small) -> None:
             edit(run_place, path, "# No such heading\n", "# x\n"),  # the old text is not in the file
             bash("true"),
         )
-        done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["LA-4"], MadeUp("a run", (), acts), small.home
-        )
+        done = played(found, SCENARIOS["LA-4"], MadeUp("a run", (), acts), small)
     steps = done.run.steps()
     calls = [step for step in steps if step.kind.value == "call"]
     same(

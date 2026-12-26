@@ -11,6 +11,5 @@ about a range and about the working tree), ``tasks`` (the Stop event's task list
 typed entries), ``checks`` (the range against the map, the declarations against the pairs, the
 tree, the agents that list names as running), ``modes`` (hook and scan), ``start`` (which gate
 this is). The effect report's rules are ``effect_rules``. The checks of the module's setup are
-``diagnose_checks``, with what they read in ``diagnose_reads`` (the dials, the project's CI files) and
-``diagnose_platform`` (Claude Code's settings and the hooks of its plugins).
+``diagnose_checks``, with the dials that they read in ``diagnose_reads``.
 """
