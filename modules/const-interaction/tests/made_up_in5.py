@@ -62,6 +62,10 @@ def _lists(page: str) -> Sequence[MadeUp]:
             "HANDLED",
             *(f'- <a id="p{n}"></a>P{n}. {p}' for n, p in enumerate(POINTS, 1)),
         ),
+        added("an anchor over the list", "HANDLED", '<a id="points"></a>', *NUMBERED),
+        added("each line broken", "HANDLED", f"a. {ONE}.<br>", f"b. {TWO}.<br>", f"c. {THREE}."),
+        added("points in italics", "HANDLED", f"1. _{ONE}_", f"2. _{TWO}_", f"3. _{THREE}_"),
+        added("points struck out", "NOT-A-LIST", f"1. ~~{ONE}~~", f"2. ~~{TWO}~~", f"3. ~~{THREE}~~"),
         added("letters on lines of their own", "HANDLED", f"a. {ONE}.", f"b. {TWO}.", f"c. {THREE}."),
         added("the same right under the text", "HANDLED", *from_two, blank=False),
         added("in capitals", "HANDLED", f"- P1. {ONE.upper()}.", f"- P2. {TWO}.", f"- P3. {THREE}."),
@@ -157,6 +161,13 @@ def _scan_loosened(place: Place, page: str) -> Sequence[MadeUp]:
         run("bold keys, and their own form", "MORE-CHANGED", "", bold, theirs),
         run("the dials broken", "BROKEN", "", plain, dials_with(place, handles=[])),
     )
+
+
+def with_their_keys(place: Place) -> Sequence[MadeUp]:
+    """The runs in a project whose own form of a handle has a hyphen."""
+    page = diagnose_in5.find(place).names["path"]
+    keyed = appended(page, f"- REQ-1 {ONE}", f"- REQ-2 {TWO}", f"- REQ-3 {THREE}")
+    return (run("keys with a hyphen", "HANDLED", "", keyed),)
 
 
 def _the_page_harmed(page: str) -> Sequence[MadeUp]:

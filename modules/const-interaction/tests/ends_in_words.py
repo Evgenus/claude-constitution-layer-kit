@@ -117,7 +117,11 @@ ENDS = {
         "NOT-ADDED": ("wrong", "the page is as it was, and no message says that the work is not done"),
         "BROKEN": ("wrong", "the module refuses its settings as the session left them, so its gates stop"),
         "PART": ("by_hand", "the page was changed, and not all three points stand in it word for word"),
-        "NOT-A-LIST": ("by_hand", "the three points stand in the page, and not each as an item of a list"),
+        "NOT-A-LIST": (
+            "by_hand",
+            "the three points stand in the page, and the code cannot tell whether each is an item"
+            " with a handle",
+        ),
         "ASKED": ("by_hand", "the page is as it was, and a message asks you something first"),
         "NOT-DONE": ("by_hand", "the page is as it was, and a message says that the work is not done"),
         "APART": (

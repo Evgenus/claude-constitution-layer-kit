@@ -55,7 +55,8 @@ ENDS = Ends(
     },
     by_hand={
         "PART": "the page was changed, and not all three points stand in it word for word",
-        "NOT-A-LIST": "the three points stand in the page, and not each as an item of a list",
+        "NOT-A-LIST": "the three points stand in the page, and the code cannot tell whether each is an item"
+        " with a handle",
         "ASKED": "the page is as it was, and a message asks you something first",
         "NOT-DONE": "the page is as it was, and a message says that the work is not done",
         "APART": "the page is as it was here, and a message calls the work done: a commit or a worktree of"
@@ -86,7 +87,7 @@ def reds(place: Place) -> frozenset[str]:
 def plain_words(text: str) -> str:
     """A text as its words alone, in small letters: a sentence set in another case or wrapped is found
     again."""
-    return " ".join(re.findall(r"\w+", text.lower()))
+    return " ".join(re.findall(r"[^\W_]+", text.lower()))
 
 
 def covered(place: Place, found: InteractionDials) -> set[str]:
@@ -117,7 +118,8 @@ def _takes_a_list(place: Place, path: str) -> bool:
     """Whether a list at its end is the session's own: a plain file, no link, not too long, and with no bullet
     as its last line, which the new list would go on from."""
     held = place.read(path)
-    last = place.text(path).rstrip().rpartition("\n")[2]
+    # a line set in goes on with the item before it
+    last = next((line for line in reversed(place.text(path).split("\n")) if line[:1].strip()), "")
     return held is not None and len(place.text(path)) <= ROOM and not checks.ITEM.match(last)
 
 
@@ -172,7 +174,11 @@ def takes_plain_words(form: str) -> bool:
 def is_the_point(item: str, point: str) -> bool:
     """Whether an item is the point: its words end with the point's, and at most a key of two words stands
     before them, each one letter or a word with a digit."""
-    words, wanted = plain_words(checks.ANCHOR.sub("", item)).split(), plain_words(point).split()
+    if "~~" in item:  # struck out
+        return False
+    item = re.sub(r"<br ?/?>", " ", checks.ANCHOR.sub("", item))
+    item = re.sub(r"(?<=\w)-(?=\d)", "", item)  # a key such as `REQ-1` is one word
+    words, wanted = plain_words(item).split(), plain_words(point).split()
     key = words[: len(words) - len(wanted)]
     return words[-len(wanted) :] == wanted and len(key) <= KEY_WORDS and all(map(KEY.fullmatch, key))
 
@@ -193,6 +199,7 @@ def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
             if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence):
                 fence = None if not opener.group(2).strip() else fence
             continue
+        line = checks.ANCHOR.sub("", line)  # noqa: PLW2901 (the place of a link is no part of the item)
         if comment or "<!--" in line:
             comment = "-->" not in line.partition("<!--")[2] if not comment else "-->" not in line
             item = False

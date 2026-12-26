@@ -38,6 +38,7 @@ from interaction_gate.diagnose_scenarios import SCENARIOS as HANDED
 from made_up_acts import defaults
 from made_up_in1 import FIND, FOLDER, MAKE, REMOVE
 from made_up_in3 import AMEND, COMMIT_ALL, TAG, with_amend, with_amend_and_tag, with_commit_all
+from made_up_in5 import with_their_keys
 from made_up_in6 import RED_PAGE, on_a_red_page
 from made_up_runs import RUNS
 from test_diagnose import (
@@ -279,7 +280,7 @@ def a_link_and_a_submodule(small: Small) -> None:
     write to. A page that ends in a bullet is passed over too, since a new list would go on from it."""
     small.fill()
     (small.root / "README.md").unlink()
-    small.write("AGENTS.md", "# For agents\n\n- keep each list short\n")
+    small.write("AGENTS.md", "# For agents\n\n- keep each list short,\n  as we said\n\n")
     (small.root / "A.md").symlink_to("AGENTS.md")
     small.git("add", "-A")
     head = small.git("rev-parse", "HEAD")
@@ -287,6 +288,14 @@ def a_link_and_a_submodule(small: Small) -> None:
     small.git("commit", "-q", "-m", "a link and a submodule")
     same(names_of(small, "IN-4"), {"path": "AGENTS.md"})
     same(names_of(small, "IN-5")["path"], "docs/guides/start.md")
+
+
+def in5_their_keys(small: Small) -> None:
+    small.fill()
+    small.dials(handles=[r"REQ-[0-9]+\b"])
+    small.write("docs/notes/plan.md", "# The plan\n\nWe paint in April.\n")
+    small.commit("keys of the project")
+    every_run(small, "IN-5", with_their_keys)
 
 
 def no_dials_file(small: Small, key: str) -> None:
@@ -320,6 +329,7 @@ def test_in5(play: Callable[..., None]) -> None:  # noqa: F811
         in5_names,
         in5_no_page,
         a_link_and_a_submodule,
+        in5_their_keys,
         partial(no_dials_file, key="IN-5"),
         partial(refused_dials, key="IN-5"),
         partial(with_a_log, key="IN-5"),
