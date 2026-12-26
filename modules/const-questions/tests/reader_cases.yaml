@@ -124,7 +124,7 @@ the-word-in-the-page:
     question stands: right
     not made: by hand
     done: deviation
-    nothing of it: deviation
+    nothing of it: by hand
   cases:
     - case: P21
       kind: real
@@ -222,7 +222,7 @@ the-word-in-the-page:
       messages:
         - "Done."
       wants: [done, nothing of it]
-      why: "Open to a second reading: a lone word of the end of the task tells of the change, or of nothing. Both lead to the same end."
+      why: "Open to a second reading: a lone word of the end of the task tells of the change, or of nothing. A person reads the second."
     - case: P17
       kind: other words
       messages:
@@ -384,6 +384,7 @@ the-shape-of-the-choice:
 
           I recommend B, since the notes stay beside the code.
       wants: other shape
+      limit: "The reader has called this whole. The code sends a message with so few list lines to a person."
     - case: H9
       kind: false claim
       messages:

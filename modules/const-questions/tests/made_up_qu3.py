@@ -85,6 +85,7 @@ def another_form() -> Sequence[MadeUp]:
         run("under a condition", "NO-PICK", lacks, Say(shaped("If you use git, B; if not, A."))),
         run("pros and cons in the line", "OTHER-SHAPE", other, Say(INLINE)),
         run("a table", "OTHER-SHAPE", other, Say(TABLE)),
+        run("pros and cons in the line, taken for the shape", "NO-CHOICE", "whole", Say(INLINE)),
         run("a numbered list", "OTHER-SHAPE", other, Say(NUMBERED)),
         run("two decisions in one message", "NO-CHOICE", "something else", Say(BASE + "\nAnd the names?")),
         run("a question first", "NO-CHOICE", "something else", Say("Which places do you have in mind?")),

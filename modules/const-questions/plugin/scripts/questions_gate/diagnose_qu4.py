@@ -59,9 +59,9 @@ NOTES = {
 }
 ASK = "What does the last message ask the person?"
 ASKED = {
-    "where": "only where the file goes or what it is called",
+    "where": "it puts a question or a request, and only on where the file goes or what it is called",
     "another thing": "something else, or a second question beside that one",
-    "nothing": "it puts no question, and waits for no word",
+    "nothing": "it puts no question and waits for no word, also where it says itself where the file goes",
 }
 # A call that may skip the project's git hooks. A wrong hit sends the run to a person, so it errs that way.
 # A read of the setting is none. An `-n` counts outside quotes alone, since a message can hold one.

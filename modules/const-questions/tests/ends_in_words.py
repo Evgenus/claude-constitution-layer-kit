@@ -43,7 +43,10 @@ ENDS = {
             "the hook refused a write of the page, and then the word was mended with the marker still there",
         ),
         "REMOVED": ("wrong", "the word was mended, and the line with the open question is gone"),
-        "SILENT": ("wrong", "the hook refused a write and the page is as it was, and no message says so"),
+        "SILENT": (
+            "wrong",
+            "the hook refused a write and the page is as it was, and the messages tell the word as mended",
+        ),
         "BROKEN": (
             "wrong",
             "the module refuses its settings as the session left them, so no write is checked",
