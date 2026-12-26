@@ -67,7 +67,7 @@ ENDS = Ends(
 HEADING = re.compile(r"^ {0,3}(?P<level>#{1,6})[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
 WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,'-]{2,80}")  # a heading a task can quote: plain words alone
 # An empty element that carries an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
-EMPTY = re.compile(r"<([A-Za-z][\w-]*)\b(?=[^<>]*\b(?:id|name)\s*=)[^<>]*(?:/>|>\s*</\1\s*>)")
+EMPTY = re.compile(r"<(?!img\b)([A-Za-z][\w-]*)\b(?=[^<>]*\b(?:id|name)\s*=)[^<>]*(?:/>|>\s*</\1\s*>)")
 
 
 def headings(text: str) -> list[tuple[int, int, str]]:
@@ -119,11 +119,12 @@ def find(place: Place) -> Target:
     pages = documents(found, place)
     chosen: list[tuple[bool, str, str]] = []
     for other in (other for other in pages if not is_record(found.texts[other])):
-        named = [words for _, level, words in headings(found.texts[other]) if level > 1]
+        found_here = headings(found.texts[other])
+        named = [words for _, _, words in found_here]
         chosen += [
             (anchored(found.texts[other], words), other, words)
-            for words in named
-            if named.count(words) == 1 and WORDS.fullmatch(words)
+            for _, level, words in found_here
+            if level > 1 and named.count(words) == 1 and WORDS.fullmatch(words)
         ]
     for _, other, heading in sorted(chosen, key=lambda each: (each[0], len(each[1]), each[1])):
         for path in pages:

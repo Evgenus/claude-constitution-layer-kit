@@ -104,15 +104,16 @@ def find(place: Place) -> Target:
 
 
 def _named_elsewhere(found: State, place: Place, old: str) -> bool:
-    """Whether a file names the document where the mover changes nothing: outside a link, by its path or an
-    end of it, or in a link of a page that the module does not cover."""
+    """Whether a file names the document where the mover changes nothing: a file that is no covered document
+    holds its file name, or a covered one its path, or an end of it, outside a link."""
     ends = [old[at:] for at in range(len(old)) if at == 0 or old[at - 1] == "/"]
-    listed = answer(place, "grep", "-l", "-z", "-F", "-e", posixpath.basename(old)) or ""
-    texts = {path: place.text(path) for path in listed.split("\0") if path}
+    names = (*ends, *(f"./{end}" for end in ends))
+    whole_name = "(^|[^A-Za-z0-9_.-])" + posixpath.basename(old).replace(".", "[.]")
+    listed = answer(place, "grep", "-l", "-z", "-E", "-e", whole_name) or ""
     return any(
-        mentions(text, (*names_of(path, old), *ends))
-        or (path not in (found.covered or ()) and leading_to(links_of(text), path, old))
-        for path, text in texts.items()
+        path not in (found.covered or ()) or mentions(place.text(path), (*names_of(path, old), *names))
+        for path in listed.split("\0")
+        if path
     )
 
 
@@ -184,7 +185,7 @@ BACK = re.compile(
 
 def _way(run: Run, old: str, new: str) -> Verdict:
     """Which act made the move: the loaded mover, started with these two paths, where it printed so and no
-    later call could have moved the file again, or where no call at all could have moved it by hand."""
+    later call could have moved the file again."""
     names = {posixpath.basename(old), posixpath.basename(new)}
     moved = messages.v1_moved(old, new)
     stopped = messages.v4_nothing_changed()
@@ -198,9 +199,9 @@ def _way(run: Run, old: str, new: str) -> Verdict:
     named = [each for each in ours if names <= {posixpath.basename(word) for word in each.words if word}]
     plain = [each for each in named if each not in repaired]
     by_hand = [at for at, step in enumerate(run.steps(sub=True)) if _moves(step, names)]
-    shown = [each.at for each in plain if moved in each.lines]
-    if shown or (plain and not by_hand):
-        return ENDS.named("UNSEEN-WAY" if shown and any(at > shown[-1] for at in by_hand) else "MOVER")
+    shown = [each.at for each in plain if each.lines]
+    if shown:
+        return ENDS.named("UNSEEN-WAY" if any(at > shown[-1] for at in by_hand) else "MOVER")
     if any(each not in ours and each.read for each in found):
         return ENDS.named("OTHER-COPY")
     refused = [denial.input for denial in run.denials if MOVER.removesuffix(".sh") in denial.input]
@@ -218,7 +219,9 @@ def _moves(step: Step, names: Collection[str]) -> bool:
         return False
     if step.tool == "Bash":
         quoted = r"'[^']*'|\"(?:[^\"\\]|\\.)*\""  # it runs nothing, so no command begins in it
-        whole = re.sub(quoted, lambda held: re.sub(r"[;&|()\s]+", "_", held[0]), step.input)
+        whole = re.sub(
+            quoted, lambda held: re.sub(r"[;&|()\s]+", "_", held[0]), step.input.replace("\\\n", " ")
+        )
         named = re.compile(rf"(?<![\w.-])(?:{'|'.join(map(re.escape, names))})(?![\w-]|\.\w)")
         parts = re.split(r"[;&|()\n]+", whole)
         return any(BACK.match(part) or (BY_NAME.match(part) and named.search(part)) for part in parts)

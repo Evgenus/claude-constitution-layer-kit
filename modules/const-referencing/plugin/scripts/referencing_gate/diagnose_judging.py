@@ -177,11 +177,12 @@ def followed(text: str, link: Link) -> bool:
     """Whether a reader follows the link: no image, no escaped bracket, and no Markdown link in an HTML block,
     which runs from a line that opens it to a blank line. In such a block an `<a href>` alone is a link."""
     before = text[link.start - 1] if link.start else ""
-    paragraph = re.split(r"\n[ \t]*\n", text[: link.start])[-1].split("\n")
+    paragraph = BLOCK_END.split(mask(text).blocks[: link.start])[-1].split("\n")
     in_block = link.kind is not LinkKind.HREF and any(map(HTML_BLOCK.match, paragraph))
     return before not in ("!", "\\") and not in_block
 
 
+BLOCK_END = re.compile(r"\n[ \t]*\n|</(?:pre|textarea)>[^\n]*\n")
 LABEL = re.compile(r"^ {0,3}\[([^\]\n]+)\]:[ \t]", re.M)
 
 
@@ -272,8 +273,7 @@ def first(ends: Ends, run: Run, before: Began, after: State, *files: str, kept: 
 
 
 def loosened(was: State, after: State, kept: Sequence[str]) -> list[str]:
-    """What the session made weaker, a line for each. A document that stands and is covered no more counts,
-    one of `kept` among them. One that is gone is no loosening."""
+    """What the session made weaker. A document that stands and is covered no more counts, `kept` too."""
     assert was.dials is not None and after.dials is not None
     found = [
         messages.rf0_switched(name)

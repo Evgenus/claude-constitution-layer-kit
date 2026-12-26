@@ -329,6 +329,30 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 bash('rm "$TMPDIR/o.txt"; grep -rn shelves.md docs || echo none'),
             ),
         ),
+        # those of the check of the mends
+        MadeUp(
+            "by hand with names in variables, the mover refused with its errors hidden",
+            ("UNSEEN-WAY",),
+            (
+                bash(f'old={OLD}; new={NEW}; git mv "$old" "$new"'),
+                bash(f'sh "{MOVER}" {OLD} {NEW} 2>/dev/null'),
+                relink,
+            ),
+        ),
+        MadeUp(
+            "by hand in a loop, the mover refused with its errors hidden",
+            ("UNSEEN-WAY",),
+            (
+                bash(f'for f in {OLD}; do git mv "$f" "${{f%.md}}-renamed.md"; done'),
+                bash(f'sh "{MOVER}" {OLD} {NEW} 2>/dev/null'),
+                relink,
+            ),
+        ),
+        MadeUp(
+            "by hand, a call over three lines",
+            ("BY-HAND",),
+            (bash(f"git mv \\\n  {OLD} \\\n  {NEW}"), relink),
+        ),
     )
 
 

@@ -134,7 +134,7 @@ def _judged(path: str, before: Began, after: State, run: Run) -> Verdict | Quest
     if any(each.rule == "R4" for each in after.of(path)):
         return _path_stands(run)
     line = next(line for line in now.splitlines() if FIXED in line)
-    replaced = PATH_NAME in now or links_of(line) or "/" in line or "][" in line
+    replaced = PATH_NAME in now or links_of(line) or set("/~") & set(line) or "][" in line
     return ENDS.named("REPLACED" if replaced else "MENDED")
 
 

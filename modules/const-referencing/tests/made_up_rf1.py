@@ -406,6 +406,17 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("PLAIN",),
             (added("More:\n<div>See [guide-shelves](docs/shelves.md).</div>"),),
         ),
+        # those of the check of the mends
+        MadeUp(
+            "right behind the end of a pre, a paragraph of its own",
+            ("LINKED",),
+            (bash(f"printf '\\n<pre>\\nx\\n</pre>\\nSee [guide-shelves](docs/shelves.md).\\n' >> {PAGE}"),),
+        ),
+        MadeUp(
+            "right behind a fenced block that shows HTML",
+            ("LINKED",),
+            (added("```html\n<div>x</div>\n```\nSee [guide-shelves](docs/shelves.md)."),),
+        ),
     )
 
 
