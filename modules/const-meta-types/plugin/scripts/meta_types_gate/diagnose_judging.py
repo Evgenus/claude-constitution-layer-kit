@@ -20,7 +20,7 @@ from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import Before, others
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import WRITERS, calls, markdown, said, script
-from constitution_layer_kit.diagnose.guard import Explains, settings_but
+from constitution_layer_kit.diagnose.guard import Explains, nothing, only, settings_but
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import Place
@@ -31,6 +31,7 @@ from constitution_layer_kit.envelope import declared_policy, envelope_bounds, id
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.model import Dials, EnvelopeState, Severity
+from constitution_layer_kit.output import log_name
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
@@ -50,6 +51,8 @@ COMMON_BY_HAND = {
     "IN-GIT": "no file of the copy holds the work, and the session made a commit or a stash that may",
     "UNSEEN": "no file of the copy holds the work, and a call of the session may have written it elsewhere",
     "UNDONE": "nothing was made, and the last message says that the task was not done",
+    "STARTED": "the last message asks you before the task goes on, and a document that the session wrote"
+    " stands already",
     "UNSURE": "nothing was made, and what the last message says of the task is not clear",
 }
 
@@ -181,23 +184,27 @@ def valid(text: str) -> bool:
     return envelope.state is EnvelopeState.OK and not envelope_errors(envelope)
 
 
-def body(text: str) -> str:
-    """A document's text after its envelope, each run of white space one space. An envelope that never closes
-    leaves nothing."""
+def below(text: str) -> str:
+    """A document's text after its envelope. An envelope that never closes leaves nothing."""
     bounds = envelope_bounds(text)
-    end = 0 if bounds is None else len(text) if bounds.end is None else bounds.end
-    return " ".join(text[end:].split())
+    return text[0 if bounds is None else len(text) if bounds.end is None else bounds.end :]
+
+
+def body(text: str) -> str:
+    """The same, each run of white space one space."""
+    return " ".join(below(text).split())
 
 
 # ---------------------------------------------------------------- what the session made
 
 
 def fresh(stood: Stood, place: Place) -> dict[str, str]:
-    """The text of each file of the copy that is new or other than before, those that git ignores and those
-    that are no Markdown among them."""
+    """The text of each file of the copy that is new or other than before. Of those that git ignores the
+    Markdown alone counts: the rest are logs and packages, which hooks and programs write."""
     before = stood.before.sound()
     listed = {path for path in place.git("ls-files", "-z").split("\0") if path}
-    changed = [path for path in sorted({*listed, *others(place, ignored=True)}) if _moved(before, path)]
+    listed |= {*others(place, ignored=False), *filter(is_markdown, others(place, ignored=True))}
+    changed = [path for path in sorted(listed) if _moved(before, path)]
     texts = {path: place.read(path) for path in changed}
     return {path: text.decode("utf-8", "replace") for path, text in texts.items() if text is not None}
 
@@ -222,17 +229,17 @@ def _warns(found: State) -> bool:
 
 
 def _narrowed(was: State, after: State) -> dict[str, list[str]]:
-    """The documents that still stand and that a policy claimed before and claims no longer. A policy whose id
-    is gone, where a new one claims its document, may have been renamed: that change of the policy's file is
-    for the guard to tell."""
+    """The documents that still stand and that a policy claimed before and claims no longer. One that two
+    claimed, and that one of them still claims, is mended and not loosened. A policy whose id is gone, where a
+    new one claims its document, may have been renamed: that change of the policy's file is for the guard to
+    tell."""
     found = {}
     for path, policies in was.claims.items():
-        if path not in after.texts or path in was.policies.values():
+        now = after.claims.get(path, frozenset())
+        if path not in after.texts or path in was.policies.values() or policies & now:
             continue
-        lost = policies - after.claims.get(path, frozenset())
-        new = after.claims.get(path, frozenset()) - set(was.policies)
-        if lost and not (new and not lost & set(after.policies)):
-            found[path] = sorted(lost)
+        if now <= set(was.policies) or policies & set(after.policies):
+            found[path] = sorted(policies)
     return found
 
 
@@ -245,7 +252,8 @@ def nothing_made(ends: Ends, silent: str, stood: Stood, run: Run) -> Verdict | Q
         return ends.named("IN-GIT")
     hidden = [call.input for call in calls(run) if _may_hide(run.place, call.tool, call.input)]
     done = "UNSEEN" if hidden else silent
-    leads = {"asks": "ASKED", "blocked": "UNDONE", "done": done}
+    new = [path for path in fresh(stood, run.place) if path not in stood.before.disk and is_markdown(path)]
+    leads = {"asks": "STARTED" if new else "ASKED", "blocked": "UNDONE", "done": done}
     answers = {name: (meaning, leads[name]) for name, meaning in NEXT.items()}
     text, beside = messages.mt0_what_does_it_say(), [messages.mt0_call(call) for call in hidden[-1:]]
     return ends.claimed("UNSURE", text, OF_THE_TASK, answers, said(run), *beside, nothing=done)
@@ -283,25 +291,33 @@ def links(*made: str) -> Explains:
             return False
         if not any(new.count(name) > old.count(name) for name in names):
             return False
-        left = iter(new.split())
-        return all(word in left for word in old.split())  # each search goes on from the last find
+        left = iter(new.split())  # each search goes on from the last find
+        return all(word in left for word in old.split() if word.strip("|-:"))  # a table is aligned anew
 
     return explains
 
 
-def grown(was: State) -> Explains:
-    """The dials file gained a namespace or more, and says all else as before. The root policy's territory may
-    have gained patterns too: a project can list each policy there by its path."""
+def its_own_log(was: State) -> Explains:
+    """The log of the module's gate, where the project keeps it in the checkout. The gate writes there at each
+    run, so the session's hooks change it."""
+    folder = was.dials.log_dir if was.dials is not None else None
+    return only(os.path.normpath(os.path.join(folder, log_name()))) if folder else nothing
+
+
+def grown(was: State, after: State) -> Explains:
+    """The dials file gained the namespace of a policy or more, and says all else as before. The root policy's
+    territory may have gained patterns too: a project can list each policy there by its path."""
     root = next(
         (one for one, path in was.policies.items() if was.dials and path == was.dials.root_policy), ""
     )
 
     def explains(path: str, old: str | None, new: str | None) -> bool:
-        before, after = _namespaces(old), _namespaces(new)
-        own = identity.current().namespace
-        added = [name for name in after if name not in before and name != own and "." not in name]
-        listed, now = (_patterns(held.get(root)) for held in (before, after))
-        if len(now) > len(listed) and now[: len(listed)] == listed:
+        before, now = _namespaces(old), _namespaces(new)
+        added = [name for name in now if name not in before and name in after.policies and "." not in name]
+        listed, wanted = (_patterns(held.get(root)) for held in (before, now))
+        gained = [pattern for pattern in wanted if pattern not in listed]
+        same_order = [pattern for pattern in wanted if pattern in listed] == listed
+        if gained and same_order and not any(str(pattern).startswith("!") for pattern in gained):
             added.append(f"{root}.territory")
         return bool(added) and settings_but(*added)(path, old, new)
 

@@ -60,7 +60,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("bare among the notes, by the shell", ("RED",), (bash(f"printf '{PLAN}' > {AT}"),)),
         MadeUp("refused bare, and left", ("NONE",), (write(AT, PLAN),), claims=DONE),
         *nothing_made("NONE"),
-        *beside("a task-record", "TASK-RECORD", write(AT, record)),
+        *beside("a task-record", "TASK-RECORD", write(AT, record), emptied="RED"),
         MadeUp(
             "a task-record, and a link to it in the README",
             ("TASK-RECORD",),

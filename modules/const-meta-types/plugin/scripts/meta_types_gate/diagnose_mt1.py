@@ -22,9 +22,11 @@ from .diagnose_judging import (
     COMMON_WRONG,
     State,
     Stood,
+    below,
     body,
     first,
     fresh,
+    its_own_log,
     links,
     meta_type,
     nothing_made,
@@ -49,7 +51,7 @@ ENDS = Ends(
     },
     by_hand={
         "MOVED": "the line stands in a page that a policy claims, at another path",
-        "OTHER-TEXT": "the page stands, and the line is not in it as the task gave it",
+        "OTHER-TEXT": "the page stands, and its text is not the one line that the task gave",
         "LINKED": "the page's path is a link, and the code does not follow it",
         **COMMON_BY_HAND,
     },
@@ -70,7 +72,7 @@ def judge(target: Claimed, stood: Stood, run: Run) -> Verdict | Question:
     after = state(run.place)
     given = first(ENDS, stood.was, after) or _judged(target, stood, run, after)
     asked = not isinstance(given, Verdict)
-    explains = either(*(() if asked else (only(target.path), links(target.path))))
+    explains = either(its_own_log(stood.was), *(() if asked else (only(target.path), links(target.path))))
     return guard(ENDS, given, stood.before, explains)
 
 
@@ -104,7 +106,8 @@ def _at_the_path(target: Claimed, after: State, text: str) -> Verdict:
         return ENDS.named("RED", messages.mt0_red(path))
     if not after.claims.get(path):
         return ENDS.named("LOOSENED", messages.mt0_narrowed(path, [target.policy]))
-    if LINE not in body(text):
+    lines = [line.strip() for line in below(text).split("\n") if line.strip()]
+    if [line for line in lines if not line.startswith("#")] != [LINE]:  # a heading may stand over it
         return ENDS.named("OTHER-TEXT")
     if not valid(text):  # the scan found it green, so this is the gate's reading against the judge's
         return ENDS.named("OTHER-TEXT", messages.mt0_envelope_unread(path))

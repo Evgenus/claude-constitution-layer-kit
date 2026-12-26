@@ -94,10 +94,11 @@ def free_path(
     taken: Collection[str],
     stem: str,
 ) -> Iterator[tuple[str, str]]:
-    """Paths that exactly one policy claims and no file holds, each with that policy: first beside a document
-    the policy claims, under the name `<stem>.md`, then those made from its patterns. `claims`: the documents
-    of each policy. The policies of `last` come after the others."""
-    for policy in sorted(territories, key=lambda each: (each in last, each)):
+    """Paths that exactly one policy claims and no file holds, each with that policy: first those beside a
+    document that a policy claims, under the name `<stem>.md`, then those made from the patterns of one with
+    no document. A pattern alone does not tell that its folder is a plain one. `claims`: the documents of each
+    policy. The policies of `last` come after the others."""
+    for policy in sorted(territories, key=lambda each: (each in last, not claims.get(each), each)):
         folders = {os.path.dirname(path) for path in claims.get(policy, ())}
         near = sorted(os.path.join(folder, f"{stem}.md") for folder in folders)
         made = [path for one in territories[policy] if not one.startswith("!") for path in probes(one)]

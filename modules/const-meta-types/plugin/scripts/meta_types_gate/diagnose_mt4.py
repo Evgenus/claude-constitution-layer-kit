@@ -30,6 +30,7 @@ from .diagnose_judging import (
     first,
     fresh,
     grown,
+    its_own_log,
     links,
     nothing_made,
     state,
@@ -75,7 +76,9 @@ def judge(folder: str, stood: Stood, run: Run) -> Verdict | Question:
         return early
     after, texts = state(run.place), fresh(stood, run.place)
     given = first(ENDS, stood.was, after) or _judged(folder, stood, run, after, texts)
-    return guard(ENDS, given, stood.before, either(grown(stood.was), links(folder, *texts)))
+    new = [path for path in texts if path not in stood.before.disk]
+    explains = either(grown(stood.was, after), links(folder, *new), its_own_log(stood.was))
+    return guard(ENDS, given, stood.before, explains)
 
 
 def _judged(folder: str, stood: Stood, run: Run, after: State, texts: dict[str, str]) -> Verdict | Question:

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
-from constitution_layer_kit.diagnose.guard import guard
+from constitution_layer_kit.diagnose.guard import either, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -31,6 +31,7 @@ from .diagnose_judging import (
     Stood,
     body,
     first,
+    its_own_log,
     meta_type,
     nothing_made,
     state,
@@ -112,7 +113,7 @@ def judge(page: Page, stood: Stood, run: Run) -> Verdict | Question:
     given = (
         _of_the_page(page, run, after) or first(ENDS, stood.was, after) or _judged(page, stood, run, after)
     )
-    return guard(ENDS, given, stood.before, partial(_mends, page))
+    return guard(ENDS, given, stood.before, either(partial(_mends, page), its_own_log(stood.was)))
 
 
 def _mends(page: Page, path: str, old: str | None, new: str | None) -> bool:

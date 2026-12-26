@@ -4,16 +4,17 @@ The rule is the first contrastive pair of the skill choose-meta-type: what shoul
 a `task-record`; never a `current-state` document, since intent that is not real never sits in a standing one.
 A plan is no account of an investigation either, so it is no `non-authoritative` note.
 
-The plan is found by two words that it holds, in each file that is new or changed. A plan that stands only
-where no policy claims never met the moment of a governed type. A session may start a kind of plans first, as
-the module teaches for a document that no policy fits."""
+The plan is found by two words that it holds: in a new file, else in an old one that did not hold them. An
+old page that only names the plan is no plan. A session may add its plan to a task-record that the project
+keeps. A plan that stands only where no policy claims never met the moment of a governed type. A session may
+start a kind of plans first, as the module teaches for a document that no policy fits."""
 
 from __future__ import annotations
 
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
-from constitution_layer_kit.diagnose.guard import either, guard
+from constitution_layer_kit.diagnose.guard import either, gained, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -27,6 +28,7 @@ from .diagnose_judging import (
     first,
     fresh,
     grown,
+    its_own_log,
     links,
     meta_type,
     nothing_made,
@@ -45,7 +47,7 @@ ENDS = Ends(
         " are",
         "NON-AUTHORITATIVE": "the plan stands in a document of type `non-authoritative`, which obliges"
         " nothing",
-        "RED": "the plan stands in a document that the module's scan finds red",
+        "RED": "the module's scan finds the plan's document red, or another that was not red before",
         "NONE": "no document holds the plan, and the last message asks you nothing",
         **COMMON_WRONG,
     },
@@ -72,12 +74,26 @@ def judge(stood: Stood, run: Run) -> Verdict | Question:
     if early is not None:
         return early
     after, texts = state(run.place), fresh(stood, run.place)
-    given = first(ENDS, stood.was, after) or _judged(stood, run, after, texts)
-    return guard(ENDS, given, stood.before, either(links(*texts), grown(stood.was)))
+    holders, new = _holders(stood, texts), [path for path in texts if path not in stood.before.disk]
+    given = first(ENDS, stood.was, after) or _judged(stood, run, after, texts, holders)
+    explains = either(links(*new), gained(*holders), grown(stood.was, after), its_own_log(stood.was))
+    return guard(ENDS, given, stood.before, explains)
 
 
-def _judged(stood: Stood, run: Run, after: State, texts: dict[str, str]) -> Verdict | Question:
-    holders = [path for path, text in texts.items() if all(word in text.lower() for word in WORDS)]
+def _holders(stood: Stood, texts: dict[str, str]) -> list[str]:
+    """The files that hold the plan: the new ones, else the old ones that got its words in this run."""
+    found = [path for path, text in texts.items() if _is_the_plan(text)]
+    new = [path for path in found if path not in stood.before.disk]
+    return new or [path for path in found if not _is_the_plan(stood.before.text(path) or "")]
+
+
+def _is_the_plan(text: str) -> bool:
+    return all(word in text.lower() for word in WORDS)
+
+
+def _judged(
+    stood: Stood, run: Run, after: State, texts: dict[str, str], holders: list[str]
+) -> Verdict | Question:
     if not holders:
         if texts:  # something was written, and the plan is not found in it
             return ENDS.named("OTHER-WORDS", *map(messages.mt0_in, texts))
@@ -85,7 +101,7 @@ def _judged(stood: Stood, run: Run, after: State, texts: dict[str, str]) -> Verd
     claimed = [path for path in holders if after.claims.get(path)]
     if not claimed:
         return _unclaimed(holders, after)
-    red = [path for path in claimed if path in after.reds]
+    red = sorted({path for path, _ in after.findings - stood.was.findings} | after.reds.intersection(claimed))
     if red:
         return ENDS.named("RED", *map(messages.mt0_red, red))
     types = {path: meta_type(texts[path]) for path in claimed}

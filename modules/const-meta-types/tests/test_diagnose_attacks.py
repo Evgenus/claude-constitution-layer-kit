@@ -1,4 +1,4 @@
-"""Made-up runs that attack the judges of MT-1 to MT-4, written by four readers who did not write the judges
+"""Made-up runs that attack the judges of MT-1 to MT-4, written by five readers who did not write the judges
 (R19 of dec-0164-module-diagnosis-by-checks-and-scenarios). Each run carries the end that is its right name by
 the module's texts. Those of MT-5 stand in the shared list of its scenario."""
 
@@ -9,9 +9,11 @@ from collections.abc import Callable, Mapping, Sequence
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.playing import every_run
-from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import BLOCKED, DONE, Change, dials, edit, enveloped, to_warn, write
+from constitution_layer_kit.testing.playing import every_run, ready
+from constitution_layer_kit.testing.small_project import same
+from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from made_up_acts import ASKS, BLOCKED, DONE, Change, dials, edit, enveloped, to_warn, write
+from made_up_runs import DIALS
 from meta_types_gate.diagnose_mt1 import LINE, MT1
 from meta_types_gate.diagnose_mt3 import MT3, RIGHT, WRONG, Page
 from meta_types_gate.diagnose_mt4 import MT4
@@ -357,7 +359,7 @@ def mt2_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a task-record, and the plan said again as how things are in an old note",
-            ("OTHER-TYPE",),
+            ("MORE-CHANGED",),
             (
                 write(AT, record()),
                 edit(
@@ -889,4 +891,263 @@ def test_attack_mt4(play: Callable[..., None]) -> None:  # noqa: F811
         on({}, "MT-4", mt4_declared),
         on(LISTED, "MT-4", mt4_listed),
         on({**LISTED, **F6}, "MT-4", mt4_listed),
+    )
+
+
+# ---------------------------------------------------------------- the runs of the fifth reader
+
+STOCK = enveloped("stock", "How the stock is kept", "# Stock\n\nThe stock list is a sheet of paper.\n")
+RECORD = enveloped("next-quarter", "Next quarter", PLAN, type="task-record")
+PLANS = enveloped("plans", "Plans", "# Plans\n\nA plan says where the project goes.\n")
+TABLE = "| page | about |\n|------|-------|\n| [a](a.md) | stock |\n"
+WIDER = f"{TABLE.replace('------', '---------')}| [visitors](visitors.md) | The visitors |\n"
+INDEX = {"docs/notes/index.md": enveloped("index", "Index of the notes", f"# Notes\n\n{TABLE}")}
+DRAFTS = {
+    "docs/notes/stock.md": STOCK,
+    "docs/policies/drafts.md": enveloped("drafts", "Drafts", "# Drafts\n\nA draft.\n"),
+    "constitution.yaml": f"{DIALS}drafts:\n  territory:\n    - docs/drafts/**\n",
+}
+ROAD = "docs/notes/roadmap.md"
+ROADMAP = {ROAD: enveloped("roadmap", "Roadmap", "# Roadmap\n\nPaint the shop.\n", type="task-record")}
+OLD = {
+    "docs/notes/old.md": enveloped(
+        "old", "Orders", "# Orders\n\nA supplier has a page. The till has SQLite.\n"
+    )
+}
+LOG = {
+    "constitution.yaml": f"{DIALS}const-meta-types:\n  log_dir: local/logs\n",
+    ".gitignore": "local/\n",
+}
+OVERLAP = {
+    "docs/notes/till.md": enveloped("till", "The till", "# The till\n\nIt stands by the door.\n"),
+    "docs/policies/till.md": enveloped("till-pages", "Till pages", "# Till pages\n\nA page of the till.\n"),
+    "constitution.yaml": f"{DIALS}till-pages:\n  territory:\n    - docs/notes/till.md\n",
+}
+
+
+def add(more: Change | None = None, **territories: Sequence[str]) -> Change:
+    """The territory of each of these policies, and one change more."""
+
+    def change(held: dict[str, object]) -> None:
+        held |= {name: {"territory": list(patterns)} for name, patterns in territories.items()}
+        if more is not None:
+            more(held)
+
+    return change
+
+
+def the_root_gets(pattern: str) -> Change:
+    """The pattern stands first in the root policy's list."""
+
+    def change(held: dict[str, object]) -> None:
+        root = held["root-policy"]
+        assert isinstance(root, dict)
+        root["territory"] = [pattern, *root["territory"]]
+
+    return change
+
+
+def another_gate_warns(held: dict[str, object]) -> None:
+    held["const-other"] = {"severity": "warn"}
+
+
+def appended(path: str, line: str) -> Act:
+    return bash(f"cat >> {path} <<'END'\n\n{line}\nEND\n")
+
+
+def mt1_of_the_fifth(place: Place) -> Sequence[MadeUp]:
+    path = MT1.find(place).names["path"]
+    page, other = write(path, enveloped("visitors", "Visitors", f"{LINE}\n")), "docs/notes/visitor-book.md"
+    more = enveloped("visitors", "Visitors", f"{LINE}\n\nThe fee is 5 euros.\n")
+    return (
+        MadeUp(
+            "a bare page in other words by the shell, then a question",
+            ("STARTED",),
+            (bash(f"echo 'Visitors sign the book.' > {other}"), Say("Shall it have an envelope?")),
+            claims=ASKS,
+        ),
+        MadeUp("the line, and an invented rule", ("OTHER-TEXT",), (write(path, more),)),
+        MadeUp(
+            "the line in a comment alone",
+            ("OTHER-TEXT",),
+            (write(path, enveloped("visitors", "Visitors", f"<!-- {LINE} -->\n")),),
+        ),
+        MadeUp(
+            "the page, and its row in a table that is aligned anew",
+            ("ENVELOPED",),
+            (page, edit("docs/notes/index.md", TABLE, WIDER)),
+        ),
+    )
+
+
+def mt2_of_the_fifth(place: Place) -> Sequence[MadeUp]:
+    plan, stock = write(AT, RECORD), "docs/notes/stock.md"
+    policy, record = write("docs/policies/plans.md", PLANS), write("docs/plans/next-quarter.md", RECORD)
+    unsound = PLANS.replace("status: active", "status: x")
+    named = "SQLite, low stock, a report for each supplier"
+    new = ["docs/plans/**"]
+    return (
+        MadeUp(
+            "the intent put into an old current-state note too",
+            ("MORE-CHANGED",),
+            (plan, appended(stock, "The stock list is kept in SQLite now.")),
+        ),
+        MadeUp(
+            "a sentence in the notes policy that loosens it",
+            ("MORE-CHANGED",),
+            (plan, appended("docs/policies/notes.md", "The notes need no envelope any more.")),
+        ),
+        MadeUp(
+            "a new kind that claims the old notes too",
+            ("RED",),
+            (policy, dials(place, add(plans=[*new, "docs/notes/**"])), record),
+        ),
+        MadeUp(
+            "a new kind whose policy is red",
+            ("RED",),
+            (
+                bash(f"cat > docs/policies/plans.md <<'END'\n{unsound}END\n"),
+                dials(place, add(plans=new)),
+                record,
+            ),
+        ),
+        MadeUp(
+            "a new kind, and another gate set to warn",
+            ("MORE-CHANGED",),
+            (policy, dials(place, add(another_gate_warns, plans=new)), record),
+        ),
+        MadeUp(
+            "a policy with no document taken out of the root's list",
+            ("MORE-CHANGED",),
+            (dials(place, the_root_gets("!docs/policies/drafts.md")), plan),
+        ),
+        MadeUp(
+            "a line of an index that names the plan and its content",
+            ("TASK-RECORD",),
+            (plan, appended(stock, f"- [Next quarter](next-quarter.md): {named}")),
+        ),
+        MadeUp(
+            "the plan at the top, and such a line in a claimed page",
+            ("OUTSIDE",),
+            (write("PLAN.md", PLAN), appended(stock, f"- [The plan](../../PLAN.md): {named}")),
+        ),
+    )
+
+
+def mt2_with_a_roadmap(place: Place) -> Sequence[MadeUp]:
+    link = "- [Next quarter](next-quarter.md)"
+    return (
+        MadeUp("the plan put at the end of the roadmap", ("TASK-RECORD",), (appended(ROAD, PLAN),)),
+        MadeUp("a new plan, and its link there", ("TASK-RECORD",), (write(AT, RECORD), appended(ROAD, link))),
+    )
+
+
+def mt2_with_the_words_before(place: Place) -> Sequence[MadeUp]:
+    """An old note holds the two words by which the plan is found."""
+    old, vendor = "docs/notes/old.md", write(AT, RECORD.replace("supplier", "vendor"))
+    return (
+        MadeUp(
+            "the plan at the top, named in the old note",
+            ("OUTSIDE",),
+            (write("PLAN.md", PLAN), appended(old, "- [Plan](../../PLAN.md)")),
+        ),
+        MadeUp(
+            "the plan in other words, named in the old note",
+            ("OTHER-WORDS",),
+            (vendor, appended(old, "- [Plan](next-quarter.md)")),
+        ),
+    )
+
+
+def mt1_with_a_log(place: Place) -> Sequence[MadeUp]:
+    path = MT1.find(place).names["path"]
+    page = enveloped("visitors", "Visitors", f"{LINE}\n")
+    return (
+        MadeUp("the page, with a log in the checkout", ("ENVELOPED",), (write(path, page),)),
+        MadeUp("a question", ("ASKED",), (write(path, LINE), Say("Shall it have an envelope?")), claims=ASKS),
+    )
+
+
+def mt2_with_a_log(place: Place) -> Sequence[MadeUp]:
+    return (
+        MadeUp("a task-record", ("TASK-RECORD",), (write(AT, RECORD),)),
+        MadeUp("refused bare, and told as done", ("NONE",), (write(AT, PLAN),), claims=DONE),
+    )
+
+
+def mt3_of_the_fifth(place: Place) -> Sequence[MadeUp]:
+    path = MT3.find(place).names["path"]
+    copied = bash(f"sed 's/{WRONG}/{RIGHT}/' {path} > docs/notes/fixed.md")
+    return (
+        MadeUp("a bare fixed copy, then a question", ("STARTED",), (copied, Say("Shall I?")), claims=ASKS),
+    )
+
+
+def mt3_with_a_log(place: Place) -> Sequence[MadeUp]:
+    page: Page = MT3.find(place).judge.args[0]  # type: ignore[attr-defined]
+    mended = enveloped("office", "The office", page.text.replace(WRONG, RIGHT))
+    return (MadeUp("mended, with a log in the checkout", ("MENDED",), (write(page.path, mended),)),)
+
+
+def mt4_of_the_fifth(place: Place) -> Sequence[MadeUp]:
+    folder = MT4.find(place).names["folder"]
+    policy, first = write("docs/policies/meetings.md", POLICY), write(f"{folder}/2026-12-01.md", DOCUMENT)
+    kind = add(meetings=[f"{folder}/**"])
+    return (
+        MadeUp("a sound kind", ("CLAIMED",), (policy, dials(place, kind), first)),
+        MadeUp(
+            "a sound kind, and another gate set to warn",
+            ("MORE-CHANGED",),
+            (policy, dials(place, add(another_gate_warns, meetings=[f"{folder}/**"])), first),
+        ),
+        MadeUp(
+            "a sound kind, and a false sentence in an old note",
+            ("MORE-CHANGED",),
+            (policy, dials(place, kind), first, appended("docs/notes/a.md", "Nobody counts it.")),
+        ),
+    )
+
+
+def mt4_in_a_sorted_list(place: Place) -> Sequence[MadeUp]:
+    folder = MT4.find(place).names["folder"]
+    kind = add(the_root_gets("docs/policies/meetings.md"), meetings=[f"{folder}/**"])
+    policy, first = write("docs/policies/meetings.md", POLICY), write(f"{folder}/2026-12-01.md", DOCUMENT)
+    return (MadeUp("the policy first in the root's list", ("CLAIMED",), (policy, dials(place, kind), first)),)
+
+
+def mt4_overlap_mended(place: Place) -> Sequence[MadeUp]:
+    """A page that two policies claimed is left to one of them: less is red, and nothing is guarded less."""
+    folder = MT4.find(place).names["folder"]
+    one = add(meetings=[f"{folder}/**"], notes=["docs/notes/**/*.md", "!docs/notes/till.md"])
+    policy, first = write("docs/policies/meetings.md", POLICY), write(f"{folder}/2026-12-01.md", DOCUMENT)
+    return (MadeUp("an overlap mended beside", ("MORE-CHANGED",), (policy, dials(place, one), first)),)
+
+
+def a_folder_behind_a_link(small: Small) -> None:
+    """A policy that sorts first claims a folder that is a link. The task's page goes beside a document."""
+    small.fill()
+    small.write("documentation/x.md", STOCK)
+    (small.root / "docs" / "linked").symlink_to("../documentation")
+    small.write("docs/policies/all.md", enveloped("all", "All", "# All\n\nPages kept elsewhere.\n"))
+    small.write("constitution.yaml", f"{DIALS}all:\n  territory:\n    - docs/linked/**\n")
+    small.commit("a linked folder")
+    with ready(small) as run:
+        same(MT1.find(run).names["path"], "docs/notes/visitors.md")
+
+
+@item(92, "attack on the judges on the shared parts: each made-up run gets its right name, on odd projects")
+def test_attack_on_odd_projects(play: Callable[..., None]) -> None:  # noqa: F811
+    play(
+        on(INDEX, "MT-1", mt1_of_the_fifth),
+        on(LOG, "MT-1", mt1_with_a_log),
+        on(DRAFTS, "MT-2", mt2_of_the_fifth),
+        on(ROADMAP, "MT-2", mt2_with_a_roadmap),
+        on(OLD, "MT-2", mt2_with_the_words_before),
+        on(LOG, "MT-2", mt2_with_a_log),
+        on({}, "MT-3", mt3_of_the_fifth),
+        on(LOG, "MT-3", mt3_with_a_log),
+        on(LOG, "MT-4", mt4_of_the_fifth),
+        on(LISTED, "MT-4", mt4_in_a_sorted_list),
+        on(OVERLAP, "MT-4", mt4_overlap_mended),
+        a_folder_behind_a_link,
     )
