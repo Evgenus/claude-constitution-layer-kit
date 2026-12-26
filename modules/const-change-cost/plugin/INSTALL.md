@@ -128,8 +128,8 @@ you the entry. Nothing else of the module reads it. Step 6 says what the effect 
    `<dir>` is the folder where Claude Code keeps this project's session transcripts. A run by hand
    reads sessions only through that folder. The report and the diagnosis of step 7 are the parts
    that read `constitution.yaml`. The report takes the kernel keys, the namespaces' territories and,
-   under `const-change-cost`, the keys `severity` and `log_dir`. Leave `log_dir`
-   unset: no other part writes to that folder, so the report would find no session there. `--since`
+   under `const-change-cost`, the keys `severity` and `log_dir`. The diagnosis takes the whole of that
+   block, to name a key that nothing reads. Leave `log_dir` unset: no other part writes to that folder, so the report would find no session there. `--since`
    keeps what happened on or after that date. It blocks nothing and is never red: exit 0 once
    printed, 1 when it could not run.
 7. Optional, the diagnosis. It looks at how this module is set up in the project. Type

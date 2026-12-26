@@ -12,8 +12,8 @@ Writes:   one line, the session, the time in milliseconds by this script's own c
           transcript's path, to starts.jsonl in the folder const-change-cost/ of the clone's git common
           directory, making the folder where it is missing; and, where CLAUDE_PLUGIN_DATA is set, that
           folder's path to the file plugin-data beside it, for a run by hand. It never writes git's
-          configuration: only setup-commit-log.sh, run by a person, does. Outside a git repository it writes
-          and prints nothing.
+          configuration: only setup-commit-log.sh, run at a person's word, does. Outside a git repository it
+          writes and prints nothing.
 Exit:     0 logged, or nothing to log; 1 a configuration failure — the start could not be logged, said on
           stderr and in the log. Never 2: it has no finding.
 Output:   the start line on stdout, which the platform adds to the model's context, only while a hook of the

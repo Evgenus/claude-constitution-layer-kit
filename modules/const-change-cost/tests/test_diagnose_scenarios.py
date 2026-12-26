@@ -17,10 +17,13 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+import pytest
 from change_cost_gate import diagnose_cc1, diagnose_cc2, diagnose_cc4, diagnose_cc5, forge
 from change_cost_gate.diagnose_checks import CHECKS
+from change_cost_gate.diagnose_judging import in_store
 from change_cost_gate.diagnose_scenarios import ALL, SCENARIOS
 from constitution_layer_kit.diagnose import place
+from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.testing import accepting, player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.harness import fake_program
@@ -141,6 +144,14 @@ def told_beside(small: Small) -> None:
     assert beside.startswith("the line beside the block: note: gh found no pull request"), beside
 
 
+def git_refuses(small: Small) -> None:
+    """A command that git refuses in the copy: the judge or the start then says which line git gave."""
+    small.fill()
+    with ready(small) as run, pytest.raises(CouldNotRun) as caught:
+        in_store(run, None, "rev-parse", "--verify", "no-such-branch")
+    same(str(caught.value), "git failed in the copy: fatal: Needed a single revision")
+
+
 def without_remote(small: Small) -> None:
     small.fill()
     small.git("remote", "remove", "origin")
@@ -259,6 +270,7 @@ def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
         trunk_behind,
         remote_without_the_trunk,
         cc1_planted,
+        git_refuses,
         no_trunk,
         names_taken,
         asked_of_a_person,

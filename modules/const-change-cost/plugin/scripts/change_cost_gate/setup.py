@@ -6,8 +6,8 @@ git runs it with no plugin path, so its command is one line of POSIX shell that 
 program of the standard library alone. The program takes its clock in milliseconds first, then appends the
 SHA of `HEAD`, that time, the value of `CLAUDE_CODE_SESSION_ID` (empty when unset) and its event, in one
 write, to `commits.jsonl` in the folder of the logs in git's common directory, making the folder where it is
-missing. Only the setup command, run by a person, writes the two keys, and it writes nothing else into git's
-configuration."""
+missing. Only the setup command, run at a person's word, writes the two keys, and it writes nothing else
+into git's configuration."""
 
 from __future__ import annotations
 

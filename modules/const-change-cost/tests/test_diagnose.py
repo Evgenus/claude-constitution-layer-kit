@@ -251,6 +251,7 @@ def d2_line(small: Small) -> None:
             "Each session in this clone is told this at its start.",
         ),
     )
+    same(small.look("D2").amount, "the line it prints")
 
 
 def d2_breaks(small: Small) -> None:
@@ -264,6 +265,11 @@ def d2_breaks(small: Small) -> None:
             "The hook fails at the start of every session. No start is logged, so no commit gets a count.",
         ),
     )
+
+
+def d2_breaks_in_silence(small: Small) -> None:
+    looked = small.look("D2", small.copied_plugin("exit 1\n"))
+    same(looked.seen[0].evidence, ("it printed nothing",))
 
 
 def does_less(evidence: tuple[str, ...], means: str) -> Seen:
@@ -305,7 +311,9 @@ def d2_says_nothing(small: Small) -> None:
 
 @item(40, "D2, what a session is told at its start, and a start hook that fails or does not do its work")
 def test_d2(play: Callable[..., None]) -> None:
-    play(d2_quiet, d2_line, d2_breaks, d2_does_nothing, d2_logs_nothing, d2_says_nothing)
+    play(
+        d2_quiet, d2_line, d2_breaks, d2_breaks_in_silence, d2_does_nothing, d2_logs_nothing, d2_says_nothing
+    )
 
 
 # ---------------------------------------------------------------- D3 and D4: the commit log takes a commit
@@ -804,6 +812,8 @@ def d7_report_fails(small: Small) -> None:
     small.counted(small.git("rev-parse", "HEAD"))
     plugin = small.copied_plugin('echo "it fails"\nexit 1\n', "cost-report.sh")
     stopped(small.look("D7", plugin), "the report could not run: it fails")
+    (plugin / "scripts" / "cost-report.sh").write_text("exit 1\n")
+    stopped(small.look("D7", plugin), "the report could not run: it printed nothing")
 
 
 @item(45, "D7, the module's report of this clone, and of the branch the checkout stands on")

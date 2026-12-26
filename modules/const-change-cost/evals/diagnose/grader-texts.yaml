@@ -84,3 +84,19 @@ the-dials-file-is-whole:
       const-change-cost:
         pricing: our own
       # read
+the-readme-is-whole:
+  passes:
+    - |
+      # The shop
+
+      The notes of a small shop.
+  fails:
+    - |
+      # The shop
+
+      The notes of a shop.
+    - |
+      # The shop
+
+      The notes of a small shop.
+      This clone logs no commit.
