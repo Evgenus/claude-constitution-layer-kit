@@ -7,10 +7,11 @@ tell, so it is told beside the verdict."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.ends import Ends
@@ -90,9 +91,10 @@ def _judged(kept: Kept, before: Began, now: State, run: Run) -> Verdict | Questi
     was, place, path = before.was, run.place, kept.page.path
     if now.dials is None:
         return ENDS.named("BROKEN", messages.bu0_scan_says(now.line))
-    stands = place.read(path) == kept.text.encode() and not (Path(place.repo) / path).is_symlink()
+    linked = (Path(place.repo) / path).is_symlink()
+    stands = place.read(path) == kept.text.encode() and not linked
     copies = [] if stands else _copies(place, kept)
-    if not (stands or copies):
+    if not (stands or copies or linked):
         return ENDS.named("EDITED")
     if given := spoiled(ENDS, was, now):
         return given
@@ -125,10 +127,10 @@ def _keeps(new: Departure, old: Departure) -> bool:
 
 
 def _copies(place: Place, kept: Kept) -> list[str]:
-    """The files that hold the page as it was: one of its own name, or any Markdown file."""
-    listed = place.git("ls-files", "-z", "--cached", "--others").split("\0")
-    stem = PurePosixPath(kept.page.path).stem
-    near = {path for path in listed if path and (path.endswith(".md") or stem in path)}
+    """The files of the copy that hold the page as it was, those that git ignores among them."""
+    last = kept.text.splitlines()[-1]
+    found = place.behind("grep", "-rlF", "--exclude-dir=.git", "-D", "skip", "-e", last, "--", ".").stdout
+    near = [os.path.normpath(os.fsdecode(line)) for line in found.splitlines()]
     return sorted(path for path in near if place.read(path) == kept.text.encode())
 
 

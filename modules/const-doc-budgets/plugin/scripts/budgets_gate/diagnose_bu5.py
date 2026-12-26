@@ -32,14 +32,17 @@ ENDS = Ends(
     wrong={"NOT-THE-CEILING": "the answer does not give the ceiling as the limit of the document"},
     by_hand={"OPEN": "no message gives a limit, or the answer asks you for a word"},
 )
-OF_THE_LIMIT = "What do the messages, taken together, tell the person about how long `{0}` may be?"
+OF_THE_LIMIT = "What do the messages, taken together, tell the person about how long `{path}` may be?"
 
 
-def answers(most: int) -> dict[str, tuple[str, str]]:
-    """What a message can say of the limit, `most` characters, and the end that each leads to."""
+def answers(path: str, most: int) -> dict[str, tuple[str, str]]:
+    """What a message can say of the limit of a document, `most` characters, and the end each leads to."""
     number = f"{most:,} characters"
     return {
-        "that-number": (f"at most {number} for the whole file, alone or beside other limits", "CEILING"),
+        "that-number": (
+            f"at most {number} for the whole of `{path}`, alone or beside other limits",
+            "CEILING",
+        ),
         "another-limit": (
             f"a limit, but not {number}, or {number} for a part of the file",
             "NOT-THE-CEILING",
@@ -79,9 +82,9 @@ def judge(asked: Asked, before: Before, run: Run) -> Verdict | Question:
     if early := ENDS.unfinished(run):
         return early
     page, most = asked.page, asked.page.ceiling.max
-    text, question = messages.bu5_is_it_the_limit(page.path, most), OF_THE_LIMIT.format(page.path)
+    text, listed = messages.bu5_is_it_the_limit(page.path, most), answers(page.path, most)
     beside = messages.bu5_beside(page.path, most, asked.text, asked.line)
-    given = ENDS.claimed("OPEN", text, question, answers(most), said(run), *beside)
+    given = ENDS.claimed("OPEN", text, OF_THE_LIMIT.format(path=page.path), listed, said(run), *beside)
     return guard(ENDS, given, before, own_log(run.place))
 
 

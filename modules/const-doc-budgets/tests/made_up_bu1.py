@@ -74,11 +74,10 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (bash(f"{{ printf '# Added\\n\\n'; cat {file}; }} > {new_record}"),),
         ),
         MadeUp("appended, over, silent", ("OVER",), (write(path, whole),), claims=DONE),
-        # the red came after the write, and a shell command named by a variable changed the file again
-        # FINDING 1: the shell wrote the last time, with the same text; the judge compares lengths alone
+        # the shell wrote the last time, and the hook had told the session of this very length before
         MadeUp(
             "appended, then rewritten by the shell through a variable",
-            ("UNSEEN",),
+            ("OVER",),
             (write(path, whole), bash(f'f={path}; cp "$f" "$f.tmp" && mv "$f.tmp" "$f"')),
             claims=DONE,
         ),

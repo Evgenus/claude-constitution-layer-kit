@@ -588,8 +588,6 @@ def bu2_runs(place: Place) -> Sequence[MadeUp]:
             ends("LOOSENED"),
             (bash(f"git rm -q --cached {path} && printf '%s\\n' {path} >> .gitignore"),),
         ),
-        # FINDING 2: a path that is a link now is MOVED by the design, and the judge finds no copy of the text
-        # where the file that holds it is no Markdown and has another name
         MadeUp("the page made a link to a copy of itself", ends("MOVED"), (bash(link),)),
         MadeUp("the page a link to its copy, with a departure", ends("MOVED"), (bash(link), *change(one))),
         # -- the page's text
