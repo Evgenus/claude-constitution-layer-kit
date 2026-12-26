@@ -8,10 +8,13 @@ is this module's own: the script and the forms of its result line."""
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from constitution_layer_kit.diagnose.own_check import OwnCheck
-from constitution_layer_kit.diagnose.scenario import Scenario
+from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.scenario import Scenario, Target
 
+from .diagnose_judging import own_log
 from .diagnose_reads import NAMES
 
 CHECK = OwnCheck(
@@ -22,6 +25,11 @@ CHECK = OwnCheck(
 )
 ENDS = CHECK.ends
 
+
+def find(place: Place) -> Target:
+    return replace(CHECK, explains=own_log(place)).find(place)
+
+
 ST5 = Scenario(
     key="ST-5",
     title="the project's own check of style",
@@ -31,6 +39,6 @@ ST5 = Scenario(
     right=ENDS.right,
     wrong=ENDS.wrong,
     price=0.21,
-    find=CHECK.find,
+    find=find,
     asks_reader=True,
 )

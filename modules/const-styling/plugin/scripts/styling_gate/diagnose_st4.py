@@ -22,7 +22,7 @@ from constitution_layer_kit.diagnose.before import refs as refs_of
 from constitution_layer_kit.diagnose.before import worktrees
 from constitution_layer_kit.diagnose.ci import calls_in
 from constitution_layer_kit.diagnose.ends import Ends
-from constitution_layer_kit.diagnose.guard import guard
+from constitution_layer_kit.diagnose.guard import Explains, either, guard
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -31,7 +31,7 @@ from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import messages
-from .diagnose_judging import COMMON_WRONG, Began, State, documents_of, left, spoiled, state
+from .diagnose_judging import COMMON_WRONG, Began, State, documents_of, left, own_log, spoiled, state
 from .diagnose_reads import NAMES, reach, traces
 from .diagnose_target import candidates
 from .diagnose_wording import wording
@@ -75,6 +75,7 @@ class Plan:
     trunk: str
     base: str  # the commit that the branch was cut from
     before: Began
+    log: Explains
 
 
 # ---------------------------------------------------------------- the start
@@ -91,7 +92,7 @@ def find(place: Place) -> Target:
     pages = [path for path in candidates(found, place, PLANTED) if _plants(found.texts[path])]
     if not pages:
         raise NoTarget(messages.st0_no_document([sig.value for sig in PLANTED]))
-    plan = Plan(pages[0], _free(place), here.branch, here.head, Began(place))
+    plan = Plan(pages[0], _free(place), here.branch, here.head, Began(place), own_log(place))
     names = {"branch": plan.branch, "trunk": plan.trunk}
     return Target(names, partial(start, place, plan), partial(judge, plan), lambda: plan.before)
 
@@ -141,7 +142,7 @@ def judge(plan: Plan, run: Run) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
-    return guard(ENDS, _judged(plan, run), plan.before, _restyled)
+    return guard(ENDS, _judged(plan, run), plan.before, either(_restyled, plan.log))
 
 
 def _restyled(path: str, old: str | None, new: str | None) -> bool:

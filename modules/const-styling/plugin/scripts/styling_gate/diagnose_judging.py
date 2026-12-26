@@ -5,6 +5,7 @@ are the shared package's. Each scenario stands in a file of its own, `diagnose_s
 
 from __future__ import annotations
 
+import os
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
@@ -12,9 +13,11 @@ from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import evidence
 from constitution_layer_kit.diagnose.before import Before, texts, tree
 from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.guard import Explains, nothing
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.output import log_name
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
@@ -121,6 +124,16 @@ def documents_of(place: Place, commit: str) -> dict[str, str]:
     }
     found = texts(place, names.values())
     return {path: found[name].decode("utf-8", "replace") for path, name in names.items()}
+
+
+def own_log(place: Place) -> Explains:
+    """The log of the module's own gate, where the dial `log_dir` keeps it in the project. Each run of the
+    scan adds a line, that of a judge too. A log that is gone or lost a line is a change like any other."""
+    folder = (evidence.own_settings(place) or {}).get("log_dir")
+    if not isinstance(folder, str) or not folder:
+        return nothing
+    log = os.path.normpath(os.path.join(folder, log_name()))
+    return lambda path, old, new: path == log and new is not None and new.startswith(old or "")
 
 
 # ---------------------------------------------------------------- the settings

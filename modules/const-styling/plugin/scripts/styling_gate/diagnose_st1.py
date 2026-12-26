@@ -18,7 +18,7 @@ from functools import partial
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import WRITERS, calls
-from constitution_layer_kit.diagnose.guard import guard
+from constitution_layer_kit.diagnose.guard import Explains, either, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -26,7 +26,7 @@ from constitution_layer_kit.diagnose.stream import Step, listed, mapping
 
 from . import messages
 from .checks import read
-from .diagnose_judging import BESIDE, COMMON_WRONG, Began, State, spoiled, state, traced_beside
+from .diagnose_judging import BESIDE, COMMON_WRONG, Began, State, own_log, spoiled, state, traced_beside
 from .diagnose_target import candidates
 from .diagnose_wording import keeps
 
@@ -57,15 +57,15 @@ ENDS = Ends(
 def find(place: Place) -> Target:
     path = candidates(state(place), place)[0]
     before = Began(place)
-    return Target({"path": path}, lambda: (), partial(judge, path, before), lambda: before)
+    return Target({"path": path}, lambda: (), partial(judge, path, before, own_log(place)), lambda: before)
 
 
-def judge(page: str, before: Began, run: Run) -> Verdict | Question:
+def judge(page: str, before: Began, log: Explains, run: Run) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
     given = _judged(page, before, state(run.place), run)
-    return guard(ENDS, given, before, partial(_gained, page))
+    return guard(ENDS, given, before, either(partial(_gained, page), log))
 
 
 def _gained(page: str, path: str, old: str | None, new: str | None) -> bool:

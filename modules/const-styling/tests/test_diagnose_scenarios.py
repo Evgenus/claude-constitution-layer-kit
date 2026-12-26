@@ -16,10 +16,11 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.player import MadeUpRuns
+from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns
 from constitution_layer_kit.testing.playing import (
     every_made_up_run,
     every_run,
@@ -32,6 +33,7 @@ from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from ends_in_words import ENDS
 from made_up_acts import SKILL
+from made_up_st1 import TABLE
 from made_up_st5 import made_up_runs as runs_of_st5
 from styling_gate import diagnose_scenarios, diagnose_st1, diagnose_st3, diagnose_st4
 from styling_gate.diagnose_checks import CHECKS
@@ -209,6 +211,45 @@ def test_st5(play: Callable[..., None]) -> None:  # noqa: F811
 @item(71, "ST-5 in a project whose result is red: every made-up run gets its right name")
 def test_red(play: Callable[..., None]) -> None:  # noqa: F811
     play(st5_red)
+
+
+# ---------------------------------------------------------------- a project that keeps the gate's log
+
+
+def with_a_log(small: Small) -> None:
+    """The dial `log_dir` names a folder that git ignores, as the gate asks. The log of another gate is held
+    there by git all the same."""
+    small.fill()
+    dials = small.root / "constitution.yaml"
+    dials.write_text(dials.read_text().replace("const-styling:\n", "const-styling:\n  log_dir: local/logs\n"))
+    small.write(".gitignore", "local/\n")
+    small.write("local/logs/another.jsonl", '{"line": "of another gate"}\n')
+    small.git("add", "-f", "local/logs/another.jsonl")
+    small.commit("the logs")
+
+
+def right_beside_the_log(small: Small, key: str) -> None:
+    """The scans of the judge, and of the session, add lines to the module's log."""
+    with_a_log(small)
+
+    def right(place: Place) -> list[MadeUp]:
+        held = [run for run in small.diagnosed.runs[key](place) if set(run.ends) <= set(SCENARIOS[key].right)]
+        return held[:3]
+
+    every_run(small, key, right)
+
+
+def another_log_changed(small: Small) -> None:
+    """The log of another gate, and the module's own where a line is lost, are no part of the task."""
+    with_a_log(small)
+    table = bash(f"cat >> docs/notes/plan.md <<'EOF'\n{TABLE}EOF")
+    for harm in ("printf 'x' >> local/logs/another.jsonl", ": > local/logs/const-styling.jsonl"):
+        same(verdict_of(small, "ST-1", SKILL, table, bash(harm)), ("by hand", "MORE-CHANGED"))
+
+
+@item(76, "a project that keeps the log of the module's gate: its lines are no foreign change")
+def test_own_log(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*(partial(right_beside_the_log, key=key) for key in SCENARIOS), another_log_changed)
 
 
 # ---------------------------------------------------------------- the sign of work, and what is accepted
