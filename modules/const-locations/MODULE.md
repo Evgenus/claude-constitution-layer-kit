@@ -62,6 +62,7 @@ Aspect A2 rows homed elsewhere: [A2.1](../../docs/requirements.md#a2-1) and [A2.
 18. [dec-0152-one-order-where-two-texts-disagreed](../../docs/decisions/dec-0152-one-order-where-two-texts-disagreed.md) — the created document's `status`. The command writes `active`, or what `--status` says. The session asks for another one only where the conventions page, or the kind's policy or procedure, says so. A `--type` equal to the template's is taken.
 19. [dec-0161-a-name-that-is-not-utf-8-is-named-and-stops-the-checks](../../docs/decisions/dec-0161-a-name-that-is-not-utf-8-is-named-and-stops-the-checks.md) — what hides a moment of W1 and W2 in [§13](#t13).
 20. [dec-0164-module-diagnosis-by-checks-and-scenarios](../../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md) — the diagnosis of [§14](#t14): its checks, its scenarios, the skill `diagnose` and the dial `accepted`. The module is one of the wave after the pilot, by the decider's word in chat on 2026-12-22.
+21. [dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses](../../docs/decisions/dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses.md) — the parts of the diagnosis that the shared package holds, and the guard that each right end passes. No scenario of this module asks the clean reader.
 
 <a id="t5"></a>
 ## 5. Invariant
