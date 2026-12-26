@@ -75,7 +75,8 @@ Read its whole report before you speak.
 - **deviation that the project accepts:** the report says so. One line, and no question.
 - **by hand:** the code could not tell. Give the user what was seen and the step list of the report,
   and ask them to judge. Never turn it into right or deviation yourself. Where they call it wrong and meant,
-  tell them that `accepted` takes a wrong end alone, and note their answer for the report.
+  tell them that `accepted` takes a wrong end alone, and note their answer for the report. With the
+  end `MODULE-OFF` the run is no evidence: say why, and ask nothing.
 - **not arisen:** the session never came to the moment. Say why. It is no evidence.
 
 With each, say what was put there before the session and what was done in the user's place. Say what
