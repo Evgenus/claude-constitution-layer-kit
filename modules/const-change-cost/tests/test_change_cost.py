@@ -2248,7 +2248,7 @@ SKILL_ADVISORY = "Advisory: it shapes what is shared and when; no gate holds it,
 
 @item(
     26,
-    "the always-on texts, shipped and read as written: the skill's description at 685 characters, opening"
+    "the always-on texts, shipped and read as written: the skill's description at 742 characters, opening"
     " with its order and closing with its advisory line, J1 and its line for a key set otherwise at the"
     " sizes the document states",
 )
@@ -2260,7 +2260,7 @@ def test_always_on_texts() -> None:
     assert sorted(front) == ["description", "name"], "no when_to_use and no other key"
     assert front["name"] == "share-costs"
     description = front["description"]
-    assert len(description) == 685
+    assert len(description) == 742
     assert description.startswith(
         SKILL_ORDER + "a pull request is opened or merged, or a work branch is merged into the main branch"
         " with git merge, in a clone where "

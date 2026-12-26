@@ -24,7 +24,7 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from . import messages
 from .model import Estimate, Kept
 
-SHIPPED = Path(__file__).parent / "model-prices.json"  # the shipped list
+SHIPPED = Path(__file__).resolve().parent / "model-prices.json"  # the shipped list
 DIAL = "pricing_overrides"  # the project's list, in the module's block of the dials file
 NEEDED = (
     "inputCostPerToken",

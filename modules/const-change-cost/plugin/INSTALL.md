@@ -80,7 +80,24 @@ This module has no dials of its own, and step 6 says what its effect report read
    A model's name can be a path, so the trailers, the block and the notes show only its last part.
    `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
    The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
-   publishes every count and cost. Every cost is the list price of ccusage's table at the pinned version, not what anyone paid.
+   publishes every count and cost. Every cost is a list price, not what anyone paid.
+   A model that the pinned ccusage does not know gets the official price the plugin ships, or the one the
+   project saved. Else it gets the price of the newest known model of its family. Such a cost reads
+   "about $…", and the line names both models.
+   To save an official price, write it in `constitution.yaml`, in dollars per single token. That is the
+   number of the [price page](https://platform.claude.com/docs/en/about-claude/pricing) divided by 1,000,000:
+   ```yaml
+   const-change-cost:
+     pricing_overrides:
+       claude-example-9-1:
+         inputCostPerToken: 0.000004
+         outputCostPerToken: 0.00002
+         cacheCreationInputTokenCost: 0.000005
+         cacheReadInputTokenCost: 0.0000002
+   ```
+   The cache write is the price for 5 minutes. A fifth key, `fastMultiplier`, says how many times the price a
+   reply in fast mode costs. The next pass counts again each commit that lacked the price, while its
+   transcript stands. The skill `share-costs` tells a session how to do this.
    The skill `share-costs` runs `--pr` and `--trailer` for a pull request or a merge that the person asks for.
    A session that cannot ask, such as `claude -p` or mode `dontAsk`, is refused them unless rules or its
    permission mode allow them. These three rules do, in `permissions.allow` or after `--allowedTools`:
@@ -119,8 +136,7 @@ This module has no dials of its own, and step 6 says what its effect report read
    sh <plugin root>/scripts/effect-report.sh --transcripts <dir> --since <YYYY-MM-DD>
    ```
    `<dir>` is the folder where Claude Code keeps this project's session transcripts. A run by hand
-   reads sessions only through that folder. This module has no dials of its own, and the report is
-   its only part that reads `constitution.yaml`. It takes the kernel keys, the namespaces'
+   reads sessions only through that folder. The report reads `constitution.yaml` too. It takes the kernel keys, the namespaces'
    territories and, under `const-change-cost`, the keys `severity` and `log_dir`. Leave `log_dir`
    unset: no other part writes to that folder, so the report would find no session there. `--since`
    keeps what happened on or after that date. It blocks nothing and is never red: exit 0 once

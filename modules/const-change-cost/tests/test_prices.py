@@ -423,6 +423,7 @@ def test_start_line(clone: Clone) -> None:
     counted(B, [NEW], estimated={NEW: "claude-opus-5-6"})
     counted(C, [NEW_FAMILY])
     assert said() == [j20(f"{NEW_FAMILY}, {NEW}")]
+    assert len(j20("")) == 309  # the size the module's document states
     dials(clone, saved(NEW, OWN))
     assert said() == [j20(NEW_FAMILY)]
     # a setting that cannot be read is the count's to say: the start is logged all the same
