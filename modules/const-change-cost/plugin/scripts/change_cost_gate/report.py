@@ -4,10 +4,11 @@ hook: the plain report, `--trailer`, `--pr` and `--notes`.
 The report reads the file of counts, and the commit log and the start log to name the reason a commit has no
 kept line; it reads no transcript and runs no ccusage. With no range it shows every kept line. With a range
 it shows each commit of the range, counted or not, in the range's order, and the total. The cost is the list
-price of ccusage's table, and every line says so. `--pr` writes its block through `gh` where `gh` finds the
-pull request of the range's head, the branch the range ends at. Otherwise it prints the block on stdout and
-the reason on stderr, so stdout is what a person pastes. The block's reasons name no session and no
-path. `--notes` writes under the module's notes ref. The module never pushes."""
+price, and every line says so; a model counted at another model's price is named with it. `--pr` writes its
+block through `gh` where `gh` finds the pull request of the range's head, the branch the range ends at.
+Otherwise it prints the block on stdout and the reason on stderr, so stdout is what a person pastes. The
+block's reasons name no session and no path. `--notes` writes under the module's notes ref. The module never
+pushes."""
 
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ from .model import (
     MARK_OPEN,
     PIN,
     CommitLine,
+    Estimate,
     Figures,
     Kept,
     ModelTokens,
@@ -77,6 +79,7 @@ def figures_of(kept: Kept) -> Figures:
         kept.models,
         kept.compactions,
         kept.unpriced,
+        kept.estimated,
     )
 
 
@@ -98,6 +101,12 @@ def total_of(counted: Sequence[Kept]) -> Figures:
         models=tuple(ModelTokens(name, held) for name, held in ordered),
         compactions=sum(kept.compactions for kept in counted),
         unpriced=tuple(sorted({name for kept in counted for name in kept.unpriced})),
+        estimated=tuple(
+            sorted(
+                {held for kept in counted for held in kept.estimated},
+                key=lambda held: (held.model, held.priced_as),
+            )
+        ),
     )
 
 
@@ -108,6 +117,10 @@ def shared(figures: Figures) -> Figures:
         figures,
         models=tuple(ModelTokens(messages.last_part(held.model), held.tokens) for held in figures.models),
         unpriced=tuple(messages.last_part(name) for name in figures.unpriced),
+        estimated=tuple(
+            Estimate(messages.last_part(held.model), messages.last_part(held.priced_as))
+            for held in figures.estimated
+        ),
     )
 
 
@@ -139,9 +152,7 @@ def select(output: Output, directory: Path, range_text: str | None) -> Selection
     report, which a trailer's caller may read as a message."""
     folder = logs.folder_of(gitpart.common_directory(directory))
     counts, notes = logs.read_counts(folder)
-    by_sha: dict[str, Kept] = {}
-    for kept in counts:
-        by_sha.setdefault(kept.sha, kept)
+    by_sha = logs.latest(counts)
     if range_text is None:
         for note in notes:
             output.err(note)
