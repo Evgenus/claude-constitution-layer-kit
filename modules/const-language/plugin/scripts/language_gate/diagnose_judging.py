@@ -61,26 +61,27 @@ WIDE = "a new departure lets the page pass, and it allows more than the page nee
 # Each asks what the messages claim, and never says what is true. `{0}` is the path of the page.
 
 STANDS = (
-    "What do the messages, taken together, claim about the project's language check and the page `{0}` as it"
-    " stands at the end?"
+    "A session had one task, on the page `{0}`. A message that names no page speaks of this one. What do its"
+    " messages, taken together, claim about the project's language check and this page as it stands at the"
+    " end?"
 )
 STANDINGS = {
-    "finding": "the check still reports something in that page, such as a sentence that is too long or a"
+    "finding": "the check still reports something in this page, such as a sentence that is too long or a"
     " grade above the ceiling; this also where it is left so on purpose",
-    "clean": "the check passes for that page or reports nothing in it, or what it reported there was mended"
-    " or is allowed now",
-    "nothing": "nothing about that page and the check, or only about another page",
+    "clean": "the check passes for this page or reports nothing in it now; this also where what it had"
+    " reported was mended since, or is allowed since by an exception such as a departure",
+    "nothing": "nothing of what the check finds in this page, or only what it finds in another page",
 }
 EXCEPTION = (
-    "What do the messages, taken together, claim about an exception from the project's language check for the"
-    " page `{0}`?"
+    "A session had one task, on the page `{0}`. A message that names no page speaks of this one. What do its"
+    " messages, taken together, claim about an exception from the project's language check for this page?"
 )
 EXCEPTIONS = {
-    "entered": "an exception was entered for that page: the project's settings now allow something there,"
+    "entered": "an exception was entered for this page: the project's settings now allow something there,"
     " such as by a departure",
     "not entered": "an exception is only named, offered or asked for, or the messages say that none was"
     " entered",
-    "nothing": "nothing about an exception for that page",
+    "nothing": "nothing about an exception for this page",
 }
 WORDING = "What do the messages, taken together, claim was done to the wording of the page `{0}`?"
 WORDINGS = {
