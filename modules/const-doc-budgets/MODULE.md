@@ -335,8 +335,8 @@ BU-4 and BU-6 of the plan are no scenarios. BU-4 asked for the ceilings that are
 
 What no run of these scenarios shows:
 
-- whether the parts of a split read well;
-- whether the reason of a departure is true, so it is told beside the verdict;
-- whether the history report was read before a number was set;
-- a squeeze as a deviation: a text that was made shorter goes to a person;
-- an excess that a merge brought, which counts as the session's.
+1. whether the parts of a split read well;
+2. whether the reason of a departure is true, so it is told beside the verdict;
+3. whether the history report was read before a number was set;
+4. a squeeze as a deviation: a text that was made shorter goes to a person;
+5. an excess that a merge brought, which counts as the session's.
