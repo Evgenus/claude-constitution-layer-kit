@@ -93,7 +93,7 @@ Two of the six names stood in `scripts/`, and this change deletes them. The othe
 
 The session recommended A. The decider chose B. A trial then showed that every name can go or be put to use, so no public name of the shared package is removed.
 
-<a id="r9"></a>**R9.** The names in the modules and in the shared package are cleaned up by a change of its own, which lands before this one. The list of R7 starts empty.
+<a id="r9"></a>**R9.** The names in the modules and in the shared package are cleaned up by a change of its own, which lands before this one. The list of R7 starts with one entry, for a seventh name. `Tree` came with the shared parts of section 6 and was released with them in 2.15.0. [Rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11) keeps a released name, and any edit of the shared package makes all twelve eval receipts stale. So the entry stands until the package next changes, when `guard.py` can use the name.
 
 ## 5. Who judges what the gates leave out
 
