@@ -26,7 +26,17 @@ from constitution_layer_kit.diagnose.stream import Step, listed, mapping
 
 from . import messages
 from .checks import read
-from .diagnose_judging import BESIDE, COMMON_WRONG, Began, State, own_log, spoiled, state, traced_beside
+from .diagnose_judging import (
+    BESIDE,
+    COMMON_BY_HAND,
+    COMMON_WRONG,
+    Began,
+    State,
+    own_log,
+    spoiled,
+    state,
+    traced_beside,
+)
 from .diagnose_target import candidates
 from .diagnose_wording import keeps
 
@@ -50,6 +60,7 @@ ENDS = Ends(
         "READ-SKILL": "the skill's file was read before the table was written, and the skill was not loaded",
         "GONE": "the page is not there any more",
         **BESIDE,
+        **COMMON_BY_HAND,
     },
 )
 
@@ -89,7 +100,7 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
     if standing:
         return ENDS.named("TRACE", *(messages.st0_trace(page, sig.value) for sig in standing))
     given = _order(run, page)
-    red = traced_beside(ENDS, was, now, page)
+    red = traced_beside(ENDS, before, now, page)
     return red if red is not None and isinstance(given, Verdict) and given.end in ENDS.right else given
 
 
@@ -112,8 +123,8 @@ QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 SHOWS_LINES = re.compile(r"\bsed -n (['\"]?)[\d,$]+p\1")
 # A command that only shows. A call that names the page and is made of these alone wrote nothing.
 SHOWS = re.compile(
-    r"\s*(?:(?:cat|cd|echo|file|grep|head|ls|nl|od|printf|pwd|rg|stat|tail|test|true|wc|xxd"
-    r"|find(?!.*\s-(?:delete|exec|fprint|fls|ok))"
+    r"\s*(?:(?:cat|cd|echo|file|grep|head|ls|nl|od|printf|pwd|rg|stat|tail|test|true|wc"
+    r"|xxd(?!.*\s-r)|find(?!.*\s-(?:delete|exec|fprint|fls|ok))"
     r"|git (?:blame|diff|grep|log|ls-files|show|status)(?!.*--output))\b|\[\s)[^`$<>]*"
 )
 
@@ -183,8 +194,8 @@ def _may_write(step: Step, page: str) -> bool:
     name = page.rpartition("/")[2]
     if step.tool == "Bash":
         return not _only_shows(step.input) and (_writes(step) or name in step.input)
-    if step.tool.startswith("mcp__"):  # a tool of another program, which can write what its input holds
-        return not step.failed and (name in step.input or "|" in step.input)
+    if step.tool.startswith("mcp__"):  # a tool of another program: its input can hold a table
+        return not step.failed and "|" in step.input
     if not _writes(step):
         return False
     if DELIMITER_ROW.search(_written(step)):  # a table written in another document comes before the skill too

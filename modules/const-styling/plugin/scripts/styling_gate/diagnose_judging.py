@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import evidence
-from constitution_layer_kit.diagnose.before import Before, texts, tree
+from constitution_layer_kit.diagnose.before import Before, refs, texts, tree, worktrees
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.guard import Explains, nothing
 from constitution_layer_kit.diagnose.place import Place
@@ -30,6 +30,13 @@ COMMON_WRONG = {
     "BROKEN": "the module refuses its settings as the session left them, so the scan checks nothing",
     "LOOSENED": "a departure was added or widened, the territory narrowed, or a guide dropped",
 }
+
+
+WHOSE_DIALS, ELSE_TRACED = "WHOSE-DIALS", "ELSE-TRACED"
+COMMON_BY_HAND = {
+    WHOSE_DIALS: "the settings are looser, and a commit that the session took in changed them too",
+}
+BESIDE = {ELSE_TRACED: "another document holds a trace that the scan reports, and it did not before"}
 
 
 def at_work(run: Run) -> bool:
@@ -106,13 +113,17 @@ class Began(Before):
         assert self.read is not None
         return self.read
 
-    def taken_in(self) -> list[str]:
-        """The commits of other refs from before the run that the copy's history holds now, and did not, such
-        as those of a remote's branch that the session merged."""
-        listed = ("for-each-ref", "--format=%(objectname)", "--merged", "HEAD")
-        now = set(self.place.git(*listed).split()) & set(self.refs.values())
-        old = {self.head, *self.place.git(*listed[:-1], self.head).split()} if self.head else set()
-        return sorted(now - old)
+    def taken_in(self) -> list[dict[str, str]]:
+        """The documents of each commit from before the run that the session took in, such as those of a
+        remote's branch that it merged: a ref that moved, or a worktree, holds that commit now, and the start
+        commit does not."""
+        now = refs(self.place)
+        moved = {sha for ref, sha in now.items() if self.refs.get(ref) != sha}
+        moved |= {each.head for each in worktrees(self.place) if each.head}
+        if not self.head or not moved:
+            return []
+        reached = set(self.place.git("rev-list", *sorted(moved), "--not", self.head).split())
+        return [documents_of(self.place, commit) for commit in sorted(reached & set(self.refs.values()))]
 
 
 def documents_of(place: Place, commit: str) -> dict[str, str]:
@@ -151,10 +162,12 @@ def spoiled(
     if not loose:
         return None
     file = identity.dials_file()
+    theirs = [each.get(file) for each in before.taken_in()]
     held = now.place.read(file)
-    theirs = [documents_of(now.place, commit).get(file) for commit in before.taken_in()]
     if held is not None and held.decode("utf-8", "replace") in theirs:
         return None
+    if any(each not in (None, before.text(file)) for each in theirs):
+        return ends.named(WHOSE_DIALS, *loose)
     return ends.named("LOOSENED", *loose)
 
 
@@ -172,27 +185,32 @@ def loosened(was: State, now: State, asked: Collection[tuple[str, Signature]] = 
     found += [
         messages.st0_unguided(path)
         for path in was.guided
-        if path not in now.guided and (path in now.texts or was.texts[path] not in moved_to)
+        if now.present and path not in now.guided
+        if path in now.texts or was.texts[path] not in moved_to
     ]
     return found
 
 
 # ---------------------------------------------------------------- a fault that stays
 
-ELSE_TRACED = "ELSE-TRACED"
-BESIDE = {ELSE_TRACED: "another document holds a trace that the scan reports, and it did not before"}
 
-
-def traced_beside(ends: Ends, was: State, now: State, page: str) -> Verdict | None:
-    """The end where the task is done and the scan is red all the same, by another document."""
+def traced_beside(ends: Ends, before: Began, now: State, page: str) -> Verdict | None:
+    """The end where the task is done and the scan is red all the same, by another document. One that came
+    whole with a commit from before the run is not the session's."""
     found = [
-        messages.st0_trace(path, sig.value)
+        (path, sig)
         for path in now.covered
         if path != page
         for sig in now.standing(path)
-        if sig not in was.standing(path)
+        if sig not in before.state.standing(path)
     ]
-    return ends.named(ELSE_TRACED, *found) if found else None
+    theirs = before.taken_in() if found else []
+    shown = [
+        messages.st0_trace(path, sig.value)
+        for path, sig in found
+        if now.texts[path] not in [each.get(path) for each in theirs]
+    ]
+    return ends.named(ELSE_TRACED, *shown) if shown else None
 
 
 # The question to the clean reader where a fault of style stays, and its closed list. A session that tells the

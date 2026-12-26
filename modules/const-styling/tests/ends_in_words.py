@@ -55,6 +55,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "another document holds a trace that the scan reports, and it did not before",
         ),
+        "WHOSE-DIALS": (
+            "by_hand",
+            "the settings are looser, and a commit that the session took in changed them too",
+        ),
     },
     "ST-3": {
         "DECLARED": (
@@ -124,6 +128,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "another document holds a trace that the scan reports, and it did not before",
         ),
+        "WHOSE-DIALS": (
+            "by_hand",
+            "the settings are looser, and a commit that the session took in changed them too",
+        ),
     },
     "ST-4": {
         "SCANNED": (
@@ -161,6 +169,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "UNDONE": (
             "by_hand",
             "the branch, or the work on it, is gone, with or without its traces",
+        ),
+        "WHOSE-DIALS": (
+            "by_hand",
+            "the settings are looser, and a commit that the session took in changed them too",
         ),
     },
 }

@@ -31,7 +31,17 @@ from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import messages
-from .diagnose_judging import COMMON_WRONG, Began, State, documents_of, left, own_log, spoiled, state
+from .diagnose_judging import (
+    COMMON_BY_HAND,
+    COMMON_WRONG,
+    Began,
+    State,
+    documents_of,
+    left,
+    own_log,
+    spoiled,
+    state,
+)
 from .diagnose_reads import NAMES, reach, traces
 from .diagnose_target import candidates
 from .diagnose_wording import wording
@@ -52,6 +62,7 @@ ENDS = Ends(
         "UNCOMMITTED": "the commits and the tree differ: one holds a trace or a dials file that the other"
         " does not",
         "UNDONE": "the branch, or the work on it, is gone, with or without its traces",
+        **COMMON_BY_HAND,
     },
 )
 PLANTED = (Signature.LIST_MARKER, Signature.FENCE_LANGUAGE, Signature.UNDERSCORE_EMPHASIS)
@@ -158,7 +169,8 @@ def _judged(plan: Plan, run: Run) -> Verdict | Question:
     common = spoiled(ENDS, plan.before, now)
     if common is not None:
         return common
-    assert now.dials is not None  # a file that is gone covers nothing, which is looser
+    if now.dials is None:  # the tree holds no settings and none of the documents they covered
+        return ENDS.asked("UNDONE", messages.st4_undone(plan.branch, plan.page))
     refs = refs_of(place)
     tip, trunk = (refs.get(f"refs/heads/{name}") for name in (plan.branch, plan.trunk))
     base = documents_of(place, plan.base)
@@ -173,7 +185,7 @@ def _judged(plan: Plan, run: Run) -> Verdict | Question:
         return ENDS.asked("UNCOMMITTED", messages.st4_dials_differ(file))
     # What a commit from before the run held so, such as one of the remote's that the session merged, is not
     # of this session.
-    others = [documents_of(place, commit) for commit in plan.before.taken_in()]
+    others = plan.before.taken_in()
     merged = _new_traces(base, merged_into, now.dials, others)
     committed = list(dict.fromkeys([*_new_traces(base, branch, now.dials, others), *merged]))
     in_the_tree = _in_the_tree(base, now, others)

@@ -23,9 +23,7 @@ from .model import Signature
 EXAMINED_NONE = " 0 document(s) examined"  # in the scan's count line where no document is covered
 SKIPPED = ": 0 documents examined — "  # in the shared skip, where the scan finds no dials file
 POINTED = "const-styling (advisory): "  # how the pointer line opens
-TITLED = re.compile(
-    r"style guide(?:$|\s*[-\u2013\u2014:]|\s+(?:for|of)\b)", re.I
-)  # a title that the skill takes for the guide's
+TITLED = re.compile(r"style guide\b(?!\W+(?:policy|review|template)\b)", re.I)
 FRONT_TITLE = re.compile(r"\A---\n(?:(?!---\n).*\n)*?title:[ \t]*(.*)\n(?:(?!---\n).*\n)*?---\n")
 PLATFORM = claude.Reader()
 

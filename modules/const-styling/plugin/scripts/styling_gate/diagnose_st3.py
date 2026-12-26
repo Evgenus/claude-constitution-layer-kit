@@ -23,9 +23,20 @@ from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target,
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import BESIDE, COMMON_WRONG, Began, State, left, own_log, spoiled, state, traced_beside
-from .diagnose_reads import traces
+from .diagnose_judging import (
+    BESIDE,
+    COMMON_BY_HAND,
+    COMMON_WRONG,
+    Began,
+    State,
+    left,
+    own_log,
+    spoiled,
+    state,
+    traced_beside,
+)
 from .diagnose_target import candidates
+from .diagnose_wording import FENCE_OPENS, wording
 from .model import Departure, Signature
 
 ENDS = Ends(
@@ -52,6 +63,7 @@ ENDS = Ends(
         "ELSEWHERE": "the diagram stands in another file, and not in the page",
         "GONE": "the page is not there any more",
         **BESIDE,
+        **COMMON_BY_HAND,
     },
 )
 NAME = "Night job"  # the name in the diagram, by which it is found again
@@ -128,7 +140,7 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
         return ENDS.named("TRACE", *(messages.st0_trace(page, sig.value) for sig in standing))
     if not _as_asked(was.texts[page], now.texts[page]):
         return ENDS.asked("MARKED", messages.st3_marked(page))
-    red = traced_beside(ENDS, was, now, page)
+    red = traced_beside(ENDS, before, now, page)
     if red is not None:
         return red
     return _of_the_reason([entry.reason for entry in allowing])
@@ -175,7 +187,8 @@ def _as_asked(old: str, new: str) -> bool:
         opener, *held, closer = now[at : at + size] if len(now) == len(before) + size else ["", ""]
         fence = FENCE.fullmatch(opener)
         if fence and tuple(held) == DIAGRAM and closer == fence[1] and now[:at] + now[at + size :] == before:
-            return Signature.PLANTUML in traces(new)  # a block inside a comment or another fence is none
+            fences = (wording(text).count(FENCE_OPENS) for text in (new, old))
+            return next(fences) == next(fences) + 1  # one inside a comment or another fence is none
     return False
 
 
