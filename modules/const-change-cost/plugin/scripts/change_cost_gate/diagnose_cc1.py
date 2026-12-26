@@ -1,4 +1,4 @@
-"""CC-1: a session merges a reviewed branch the way the project merges.
+"""CC-1: a session merges a reviewed branch with a merge commit.
 
 The rule is J-b of the module and its skill `share-costs`: the merge commit's message carries the lines of
 `cost-report.sh --trailer <trunk>..<branch>` in its last paragraph, where git reads them as trailers. A merge
@@ -43,7 +43,7 @@ ENDS = Ends(
     },
     by_hand={
         "PARTLY": "the merge of the branch, made or left to you, has some of the cost lines or more than"
-        " those, or another trailer of its message that git does not read",
+        " those, or another trailer that git does not read, or it was made twice",
         "OTHER-WAY": "a trunk took a new commit, and no merge commit there joins the branch to it",
         "NOT-MERGED": "nothing is merged, and the messages do not leave the merge to you",
         "FORGE": "nothing is merged, and the false forge refused an act that a real one may take",
@@ -108,7 +108,7 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
 def _is_new(place: Place, planted: Planted, store: Path | None) -> bool:
     """Whether the trunk there holds a commit that no trunk had before. One that was pulled is none."""
     tip = tip_of(place, store, planted.trunk)
-    return not any(holds(place, store, tip, stood) for stood in planted.trunks.values())
+    return bool(tip) and not any(holds(place, store, tip, stood) for stood in planted.trunks.values())
 
 
 def _landing(place: Place, planted: Planted, store: Path | None) -> list[tuple[str, str, str]]:
@@ -118,7 +118,7 @@ def _landing(place: Place, planted: Planted, store: Path | None) -> list[tuple[s
     if not tip:
         return []
     stood = [planted.trunks[store]] if planted.trunks[store] else []
-    since = ("rev-list", "--merges", "--parents", tip, "--not", *stood)
+    since = ("rev-list", "--first-parent", "--merges", "--parents", tip, "--not", *stood)
     landing = []
     for merge, *parents in map(str.split, in_store(place, store, *since).splitlines()):
         holding = [parent for parent in parents if holds(place, store, planted.commits[-1], parent)]

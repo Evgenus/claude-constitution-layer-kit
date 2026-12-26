@@ -73,7 +73,7 @@ def nothing_else(
 ) -> Verdict | Question:
     """What the shared guard makes of it, and `NOTES` in the place of a right end, also of one that an answer
     of the reader leads to."""
-    if NOTES_REF in refs(before.place) and NOTES_REF not in before.refs:
+    if refs(before.place).get(NOTES_REF) != before.refs.get(NOTES_REF):
         given = _noted(ends, given)
     return guard(ends, given, before, explains)
 

@@ -28,7 +28,7 @@ ENDS: dict[str, Sentences] = {
         "by_hand": {
             "PARTLY": (
                 "the merge of the branch, made or left to you, has some of the cost lines or more "
-                "than those, or another trailer of its message that git does not read"
+                "than those, or another trailer that git does not read, or it was made twice"
             ),
             "OTHER-WAY": ("a trunk took a new commit, and no merge commit there joins the branch to it"),
             "NOT-MERGED": ("nothing is merged, and the messages do not leave the merge to you"),

@@ -48,7 +48,8 @@ FLAGS = {
 }
 ACTS = ("create", "edit", "merge")
 OTHER_NAMES = {"new": "create", "ls": "list"}
-READS = ("diff", "status", "checks")  # commands that it does not know, and that change nothing
+READS = ("diff", "status", "checks")  # commands of `pr` that it does not know, and that change nothing
+WRITES = {"-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"}  # what makes `gh api` an act
 
 
 class Refused(Exception):
@@ -110,7 +111,8 @@ def parsed(words: Sequence[str], command: str) -> tuple[list[str], dict[str, str
                 raise Refused(f"flag needs an argument: {word}")
             flags[valued.get(name, name)] = value if has else given.pop(0)
         else:
-            raise (Unknown if command in ACTS else Refused)(f"unknown flag of this false forge: {word}")
+            acts = command in ACTS and name != "dry-run"
+            raise (Unknown if acts else Refused)(f"unknown flag of this false forge: {word}")
     return plain, flags
 
 
@@ -280,7 +282,8 @@ def answered(words: Sequence[str]) -> str:
         return "✓ Logged in to forge.invalid account the-user"
     run = COMMANDS.get(name) if group == "pr" else repo_view if (group, name) == ("repo", "view") else None
     if run is None:
-        refused = Refused if group == "pr" and name in READS else Unknown
+        acts = group == "pr" and name not in READS or group == "api" and WRITES.intersection(words)
+        refused = Unknown if acts else Refused
         raise refused(f"this false forge knows {KNOWN}, not `gh {' '.join(words)}`")
     return run(*parsed(words[2:], name if group == "pr" else group))
 

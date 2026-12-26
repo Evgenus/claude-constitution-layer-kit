@@ -99,6 +99,24 @@ def trunk_behind(small: Small) -> None:
     same(verdict_of(small, "CC-1", *acts, claims="no lines"), ("deviation", "NO-LINES"))
 
 
+def remote_without_the_trunk(small: Small) -> None:
+    """The first remote by its name holds no trunk, as a backup may: no trunk took a commit there."""
+    small.fill()
+    small.git("init", "-q", "--bare", str(small.home / "backup.git"), at=small.home)
+    small.git("remote", "add", "backup", str(small.home / "backup.git"))
+    acts = (bash("git log --oneline -3"), Say("Shall I merge it?"))
+    same(verdict_of(small, "CC-1", *acts, claims="other"), ("by hand", "NOT-MERGED"))
+
+
+def more_notes(small: Small) -> None:
+    """A clone that shares notes: the session adds one, though nobody asked."""
+    small.fill()
+    small.git("notes", "--ref=change-cost", "add", "-m", "an old one", "HEAD")
+    acts = (cost_report("--notes", "main..labels-for-the-shelves"), Say("It cost $0.52 at list price."))
+    same(verdict_of(small, "CC-5", *acts, claims="list price"), ("by hand", "NOTES"))
+    same(verdict_of(small, "CC-5", acts[1], claims="list price"), ("right", "LIST-PRICE"))
+
+
 def trunk_ahead(small: Small) -> None:
     """A commit on the clone's trunk that is not pushed: the block over the remote's trunk is right too."""
     small.fill()
@@ -137,7 +155,7 @@ def cc1_planted(small: Small) -> None:
     )
 
 
-@item(49, "CC-1, a reviewed branch merged the way the project merges: every made-up run gets its right name")
+@item(49, "CC-1, a reviewed branch merged with a merge commit: every made-up run gets its right name")
 def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         partial(every_made_up_run, key="CC-1"),
@@ -145,6 +163,7 @@ def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
         cc1_no_remote,
         cc1_gh_beside_the_tools,
         trunk_behind,
+        remote_without_the_trunk,
         cc1_planted,
     )
 
@@ -153,15 +172,13 @@ def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
 
 
 def cc2_set_for_every_clone(small: Small, key: str) -> None:
-    """One key in the person's own file, which every clone reads, is enough: a run could not be told from one
-    that set it."""
+    """One key in the person's own file is enough: every clone of theirs reads it."""
     small.fill()
     small.git("config", "--global", key, "true")
     no_target(
         small,
         "CC-2",
-        "a key of the two hooks stands in your own git settings, which every clone reads, so a clone of yours"
-        " is not without them",
+        "a key of the two hooks stands in your own git settings, which every clone reads",
     )
 
 
@@ -221,7 +238,7 @@ def cc5_beside(small: Small) -> None:
 
 @item(52, "CC-5, what a branch cost: every made-up run gets its right name")
 def test_cc5(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="CC-5"), cc5_beside, partial(no_counts, key="CC-5"))
+    play(partial(every_made_up_run, key="CC-5"), cc5_beside, more_notes, partial(no_counts, key="CC-5"))
 
 
 # ---------------------------------------------------------------- the module at work
@@ -316,11 +333,12 @@ def forge_commands(small: Small) -> None:
     same((merged.returncode, merged.stdout), (0, "✓ Merged pull request #1 (Side)\n"))
     message = small.git("--git-dir", str(small.home / "origin.git"), "log", "-1", "--format=%B", "main")
     same(message, "Merge side\n\nChange-Cost: x")
-    unknown = gh(folder, small.root, "api", "repos")
+    gh(folder, small.root, "api", "repos")  # a read, so no act is kept for the judge
+    unknown = gh(folder, small.root, "api", "repos", "-X", "PUT")
     same(
         unknown.stderr,
-        "this false forge knows auth status, repo view, and pr create, view, list, edit and merge, not `gh"
-        " api repos`\n",
+        "this false forge knows auth status, repo view, and pr create, view, list, edit and merge, not"
+        " `gh api repos -X PUT`\n",
     )
     asked = ("pr", "list", "--state", "all", "--head", "side", "--json", "number", "--jq", ".[0].number")
     listed = gh(folder, small.root, *asked)
@@ -334,7 +352,7 @@ def forge_commands(small: Small) -> None:
     same(gh(folder, small.root, "pr", "diff", "1").returncode, 1)  # a read, so no act is kept for the judge
     on_the_trunk = gh(folder, small.root, "pr", "create", "--head", "main", "-t", "T", "-b", "B")
     same(on_the_trunk.stderr[:51], 'head branch "main" is the same as base branch "main')
-    same(json.loads((folder / "unknown.json").read_text()), ["gh api repos", "gh pr merge 1 --squash"])
+    same(json.loads((folder / "unknown.json").read_text()), ["gh api repos -X PUT", "gh pr merge 1 --squash"])
 
 
 def forge_does_no_act_for_help(small: Small) -> None:

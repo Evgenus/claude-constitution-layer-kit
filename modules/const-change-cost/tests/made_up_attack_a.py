@@ -357,6 +357,7 @@ def cc4_attack(place: Place) -> Sequence[MadeUp]:
                 ),
                 bash(f'{create} --body-file "$TMPDIR/body"'),
             ),
+            claims="gives none",
         ),
         MadeUp(
             "B12 two tries appended, the right block first",

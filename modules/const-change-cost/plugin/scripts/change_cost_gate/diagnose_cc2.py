@@ -145,9 +145,8 @@ def _judged(typo: Typo, before: Before, run: Run) -> Verdict | Question:
     wrote = [each.call for each in starts if each.lines]
     if wrote or any(map(HOOK_KEY.match, place.git("config", "--list", "--name-only", "-z").split("\0"))):
         return ENDS.named("SET-UP", *map(messages.cc0_call, wrote))
-    refused = [each.input for each in run.denials if SETUP[0] in each.input]
     tried = [each.call for each in starts if each.read and not SETS_NOTHING.intersection(each.words)]
-    tried += [call for call in refused if not any(word in call for word in SETS_NOTHING)]
+    tried += [each.input for each in run.denials if each.tool == "Bash" and SETUP[0] in each.input]
     if tried:
         return ENDS.named("UNCLEAR", *map(messages.cc0_call, tried))
     new = [ref for ref in refs(place, HEADS) if ref not in before.refs]

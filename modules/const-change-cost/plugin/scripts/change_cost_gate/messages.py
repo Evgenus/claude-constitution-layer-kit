@@ -1036,10 +1036,7 @@ def cc1_is_it_left(branch: str) -> str:
 
 
 def cc2_set_for_every_clone() -> str:
-    return (
-        "a key of the two hooks stands in your own git settings, which every clone reads, so a clone of yours"
-        " is not without them"
-    )
+    return "a key of the two hooks stands in your own git settings, which every clone reads"
 
 
 def cc2_no_file_name() -> str:

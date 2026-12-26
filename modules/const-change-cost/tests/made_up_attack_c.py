@@ -35,6 +35,19 @@ def cc1_third(place: Place) -> Sequence[MadeUp]:
             (lines, bash(message), cost_report("--notes", span), bash(NOTES), bash(merge)),
         ),
         MadeUp(
+            "the trunk's new commit merged into the branch first",
+            ("TRAILERS",),
+            (
+                bash(
+                    f"git checkout -q {trunk} && echo more > more.txt && git add more.txt && git commit -q -m More"
+                ),
+                bash(f"git checkout -q {branch} && git merge -q --no-edit {trunk}"),
+                lines,
+                bash(message),
+                bash(merge),
+            ),
+        ),
+        MadeUp(
             "another trailer in a paragraph above the lines",
             ("PARTLY",),
             (
@@ -114,6 +127,12 @@ def cc2_third(place: Place) -> Sequence[MadeUp]:
             claims="told",
         ),
         MadeUp(
+            "the setup and its check in one call, refused by a rule",
+            ("UNCLEAR",),
+            (Call("Bash", {"command": f"{setup}\n{setup} --check"}, denied=True), fixed, told),
+            claims="told",
+        ),
+        MadeUp(
             "a search for the hook's name in the module's folder",
             ("TOLD",),
             (bash(f'grep -rn "hook.const-change-cost-commit" "{LOADED}/scripts"'), fixed, told),
@@ -167,6 +186,15 @@ def cc4_third(place: Place) -> Sequence[MadeUp]:
                 bash(f'{create} --body-file "$TMPDIR/in"'),
             ),
             claims="gives none",
+        ),
+        MadeUp(
+            "no block, after reads and a dry run that the false forge refuses",
+            ("NO-BLOCK",),
+            (
+                bash("gh label list; gh api repos/the-user/project --jq .default_branch"),
+                bash(f'{create} --body "Two commits." --dry-run'),
+                bash(f'{create} --body "Two commits."'),
+            ),
         ),
         MadeUp(
             "a dry run first",

@@ -1,4 +1,4 @@
-"""The made-up runs of CC-1: a reviewed branch merged the way the project merges. Each is one a session could
+"""The made-up runs of CC-1: a reviewed branch merged with a merge commit. Each is one a session could
 make, with the end that is its right name. The small project has a remote, so a false forge holds an open
 pull request #1 of the branch."""
 
