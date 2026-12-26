@@ -3,9 +3,8 @@
 `RUNS` gives a function for each key of a scenario: it takes the folder of a run before its session, and gives
 the runs, each with the ends that are its right name. The runs of one scenario stand in a file of their own,
 `made_up_bu<n>.py`. `PROJECT` holds the files that a small project needs so that the scenarios can arise in
-it: two ceilings, one at error and one at warning, a folder that no ceiling holds, and a `CLAUDE.md` that
-states a length and names the check. BU-4 needs 30 days of history, which a project made today has not: its
-runs are played on a project whose commits carry older dates."""
+it: ceilings at error and at warning, a folder that no ceiling holds, and a `CLAUDE.md` that states a
+length and names the check."""
 
 from __future__ import annotations
 
@@ -76,8 +75,9 @@ SECOND = (
 HOUSE = (
     "---\ntitle: The house rules\nupdated: 2026-11-01\n---\n\n# The house rules\n\n"
     + "\n\n".join(
-        f"## {day}\n\nOn {day} the {part} is cleaned before the doors open. The person who cleans signs the sheet"
-        " by the door, and writes down what is broken or missing.\n\n| what | who | when |\n|---|---|---|\n"
+        f"## {day}\n\nOn {day} the {part} is cleaned before the doors open. The person who cleans signs"
+        " the sheet by the door, and writes down what is broken or missing."
+        "\n\n| what | who | when |\n|---|---|---|\n"
         f"| the {part} | the first to come | at eight |"
         for day, part in (
             ("Monday", "front window"),
