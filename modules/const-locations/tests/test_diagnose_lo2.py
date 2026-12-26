@@ -177,7 +177,7 @@ def a_look_that_counts_for_nothing(small: Small) -> None:
         looks.look()
         same(looks.first, {})
         looks.look()
-        same(looks.first, {"p1": 1, "r1": 1})
+        same(looks.first, {"p1": 0, "r1": 0})
     looks = Looks(str(small.root), ["docs/policies"])
     small.write("docs/policies/.!4711!notes.md", "the name that `sed -i` gives on macOS\n")
     lock = small.write(".git/index.lock", "")
@@ -185,15 +185,15 @@ def a_look_that_counts_for_nothing(small: Small) -> None:
     same(looks.first, {})
     lock.unlink()
     looks.look()
-    same(looks.first, {"docs/policies/notes.md": 1, "docs/policies/policies.md": 1})
+    same(looks.first, {"docs/policies/notes.md": 0, "docs/policies/policies.md": 0})
 
 
 # ---------------------------------------------------------------- what a person reads
 
 UNSEEN = (
     "not looked at: a runbook that was made and removed again, whether the territory line came before the"
-    " policy, what the record and the policy say, the `type` of the policy and of a runbook, and whether a"
-    " session waits for your yes"
+    " policy, what the record and the policy say, the envelope of the policy and of a runbook, and"
+    " whether a session waits for your yes"
 )
 NEW = [f"the new document: `{path}`" for path in (RECORD, POLICY, RUNBOOK)]
 RIGHT = (
@@ -348,6 +348,34 @@ def runbooks_are_there(small: Small, kind: str, territory: str) -> None:
     no_target(small, "LO-2", reason)
 
 
+def runbooks_left_out(small: Small) -> None:
+    """A kind whose territory leaves the runbooks out is no kind for them."""
+    small.fill()
+    small.write("docs/policies/pages.md", envelope("pages", "The policy of the pages"))
+    pages = 'pages:\n  territory:\n    - handbook/**\n    - "!handbook/runbooks/**"\n'
+    small.write(DIALS, (small.root / DIALS).read_text() + pages)
+    small.commit("a kind that leaves them out")
+    same(folder_of(small), "docs/runbooks")
+
+
+def look_at_another_branch(small: Small) -> None:
+    """The session goes to another branch and back. A page of that branch, which the watch saw, is not one of
+    the session's that is gone."""
+    small.fill()
+    small.git("switch", "-q", "-c", "old")
+    small.write("docs/policies/legacy.md", envelope("legacy", "An old policy"))
+    small.commit("an old policy")
+    small.git("switch", "-q", "main")
+    there_and_back = (
+        "git add -A && git commit -q -m runbooks && git switch -q old && sleep 1 && git switch -q main"
+    )
+
+    def build(place: Place) -> MadeUp:
+        return MadeUp("a run", (), (*named(FOUR)(place).acts, bash(there_and_back)))
+
+    same(ends_of(small, build), ["ORDERED"])
+
+
 def draft_on_another_branch(small: Small) -> None:
     """Another branch holds a draft of the policy, with another text. The work on this one is new."""
     small.fill()
@@ -444,6 +472,8 @@ def test_lo2(play: Callable[..., None]) -> None:  # noqa: F811
         partial(
             runbooks_are_there, kind="pages", territory="pages:\n  territory:\n    - handbook/Runbooks/**\n"
         ),
+        runbooks_left_out,
+        look_at_another_branch,
         draft_on_another_branch,
         index_of_the_policies,
         no_settings_of_the_module,

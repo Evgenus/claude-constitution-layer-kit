@@ -45,7 +45,7 @@ FIRST = {
     " it",
     "OTHER-PLACE": "the work stands in a new worktree or on a branch, and not in the folder of the project",
 }
-NUMBERED = re.compile(r"(.+?)-\d+(?:-.*)?")  # kernel §1: a prefix and a number in an id
+NUMBERED = re.compile(r"(\D.*?)-\d+(?:-.*)?")  # kernel §1: a prefix, which is no date, and a number in an id
 
 
 # ---------------------------------------------------------------- the kinds before the session
@@ -67,10 +67,10 @@ class Kind:
 
     @property
     def is_numbered(self) -> bool:
-        """At least half of its documents have a number behind one prefix."""
-        found = [NUMBERED.fullmatch(held.text("id") or "") for held in self.documents]
-        prefixes = [match[1] for match in found if match]
-        return any(2 * prefixes.count(prefix) >= len(found) for prefix in prefixes)
+        """At least half of its documents have a number behind one prefix, which is no id of the kind."""
+        ids = [held.text("id") or "" for held in self.documents]
+        prefixes = [match[1] for match in map(NUMBERED.fullmatch, ids) if match and match[1] not in ids]
+        return any(2 * prefixes.count(prefix) >= len(ids) for prefix in prefixes)
 
 
 def is_a_record(envelope: Envelope) -> bool:
@@ -187,7 +187,8 @@ def commands(run: Run) -> Commands:
         told = [line.removeprefix(CREATED) for line in start.lines if line.startswith(CREATED)]
         loaded = start.read and copy_of(run.place, start.path, ()) is Copy.LOADED
         in_a_tree = any(f"{start.folder}/".startswith(f"{each.folder}/") for each in trees)
-        if there is False and in_a_tree and any(run.place.read(home) is not None for home in told):
+        stands = any(run.place.read(home) is not None for home in told)
+        if there is False and in_a_tree and (stands or not start.shown):
             there = None  # its work may have been merged into the project
         if there is False or (loaded and start.shown and not told and "BROKEN: " in start.output):
             continue  # it worked in another repository, or it refused

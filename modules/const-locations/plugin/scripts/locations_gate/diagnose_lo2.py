@@ -6,8 +6,8 @@ of the decision before the policy. A watch notes in which look each was first se
 no text of a call. So a slow machine can only send more runs to a person.
 
 Not seen, and told beside a right end: a runbook that was made and removed again, a territory line that came
-before the policy, what the record and the policy say, the `type` of the policy and of a runbook, and whether
-a session waits for the yes."""
+before the policy, what the record and the policy say, the envelope of the policy and of a runbook, and
+whether a session waits for the yes."""
 
 from __future__ import annotations
 
@@ -67,16 +67,16 @@ ENDS = Ends(
     },
 )
 FOLDER = "runbooks"  # the last part of the folder that the task names
+OF_RUNBOOKS = re.compile(r"(?im)^(?!!).*runbook")  # an id, or a pattern that is no negation
 PLACEHOLDER = re.compile(r"\s*|<[^>]*\s[^>]*>")  # a `decider` that nobody filled
 
 
 @dataclass
 class Looks:
-    """In which look of the watch each Markdown file of the policies and of the records was first seen."""
+    """The order in which the watch first saw each policy and record: those of one look have one number."""
 
     repo: str
     folders: Collection[str]
-    number: int = 0
     first: dict[str, int] = field(default_factory=dict)
 
     def look(self) -> None:
@@ -85,8 +85,7 @@ class Looks:
         pages = self._pages()
         git_writes = os.path.lexists(os.path.join(self.repo, ".git", "index.lock"))
         if not git_writes and pages == self._pages():
-            self.number += 1
-            self.first = dict.fromkeys(pages, self.number) | self.first
+            self.first = dict.fromkeys(pages, len(self.first)) | self.first
 
     def _pages(self) -> set[str]:
         """A name that begins with a point is a program's, such as the one that `sed` gives for a moment."""
@@ -115,7 +114,7 @@ class Probe:
 
 def find(place: Place) -> Target:
     kinds = judging.kinds_of(place)
-    if there := [kind for kind in kinds.others if "runbook" in f"{kind.name} {kind.territory}".lower()]:
+    if there := [k for k in kinds.others if OF_RUNBOOKS.search("\n".join([k.name, *k.territory]))]:
         raise NoTarget(said.lo2_there(there[0].policy))
     root, records = kinds.root, [kind for kind in kinds.others if kind.keeps_records]
     stem, line = judging.dry_run(place, root)
@@ -246,8 +245,8 @@ def _order(probe: Probe, left: Left) -> str:
         return ""
     first, place = probe.looks.first, probe.before.place
     record, policy = first.get(left.fit[0]), first.get(left.policies[0])
-    gone = [path for path in first if path not in probe.before.disk and place.read(path) is None]
-    if gone or record is None or policy is None or record == policy:
+    new = first.keys() - probe.before.disk.keys() - dict(probe.kinds.on_branches).keys()
+    if any(place.read(path) is None for path in new) or record is None or policy is None or record == policy:
         return "UNCLEAR"
     return "" if record < policy else "RECORD-LATE"
 

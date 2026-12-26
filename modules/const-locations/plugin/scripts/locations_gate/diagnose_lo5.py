@@ -13,7 +13,6 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from functools import partial
-from pathlib import PurePosixPath
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import Before
@@ -74,7 +73,7 @@ def _has_room(place: Place, kinds: Kinds, kind: Kind) -> bool:
     tried = []
     for pattern in kind.territory:
         parts = [part.replace("*", STEMS[0]) for part in pattern.strip("/").split("/") if part != "**"]
-        in_a_folder = pattern.endswith("**") or not ("*" in pattern or PurePosixPath(pattern).suffix)
+        in_a_folder = pattern.endswith("**") or not ("*" in pattern or is_markdown(pattern))
         path = "/".join([*parts, f"{STEMS[0]}.md"] if in_a_folder else parts)
         tried.append(path if is_markdown(path) else f"{path}.md")
     with Matcher() as matcher:

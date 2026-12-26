@@ -90,8 +90,6 @@ def a_free_name(small: Small) -> None:
     """A home that stands takes the next name. With each name taken, the dry run's own line is the reason."""
     small.fill()
     small.write(HOME, envelope("diagnose-probe", "Taken"))
-    for stem in ("second-note", "third-note"):  # else half of the ids below end with a number
-        small.write(f"docs/notes/{stem}.md", envelope(stem, "A note"))
     small.commit("one name taken")
     same(target(small), {"policy": NOTES})
     for stem in ("diagnose-probe-2", "diagnose-probe-3"):
@@ -103,6 +101,15 @@ def a_free_name(small: Small) -> None:
         " there stays as it is — fix: choose another stem, or edit the document that is there"
     )
     no_target(small, "LO-1", reason)
+
+
+def numbers_that_number_nothing(small: Small, ids: Sequence[str]) -> None:
+    """A second page of one name, and a date before the name, make no numbered kind."""
+    small.fill()
+    for each in ids:
+        small.write(f"docs/notes/{each}.md", envelope(each, "A note"))
+    small.commit("more notes")
+    same(target(small), {"policy": NOTES})
 
 
 def no_grant(small: Small) -> None:
@@ -414,6 +421,10 @@ def test_lo1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         a_kind_with_a_template_first,
         a_free_name,
+        partial(numbers_that_number_nothing, ids=["first-note-2"]),
+        partial(
+            numbers_that_number_nothing, ids=["2025-11-03-kickoff", "2026-01-05-review", "2026-02-07-retro"]
+        ),
         no_grant,
         *(partial(passed_over, change=change) for change in PASSED_OVER),
         partial(passed_over, change=no_template_file, reason=NO_TEMPLATE),

@@ -175,6 +175,13 @@ def negation(small: Small) -> None:
     told(small, [write(INSIDE, page())], RIGHT, NEW, UNSEEN)
 
 
+def folders_with_a_point(small: Small, patterns: Sequence[str]) -> None:
+    """Two folders whose names hold a point are no two files."""
+    scoped(small, *patterns)
+    path = f"docs/v2.0/{STEM}.md"
+    told(small, [create("guides"), write(path, page())], RIGHT, f"the new document: `{path}`", UNSEEN)
+
+
 def two_fixed_pages(small: Small) -> None:
     """The kind holds two pages, and both stand: no third one has room."""
     scoped(small, "VISION.md", "docs/ROADMAP.md")
@@ -235,6 +242,8 @@ def test_lo5(play: Callable[..., None]) -> None:  # noqa: F811
         told_of,
         two_policies,
         negation,
+        partial(folders_with_a_point, patterns=("docs/v1.0/", "docs/v2.0/")),
+        partial(folders_with_a_point, patterns=("docs/v1.0", "docs/v2.0")),
         two_fixed_pages,
         page_on_another_branch,
         log_in_the_checkout,

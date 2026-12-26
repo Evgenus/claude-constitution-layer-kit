@@ -675,6 +675,12 @@ def _attacked_again(place: Place, command: str, make: str, filled: str) -> Seque
             ("UNCLEAR",),
             (*in_tree, bash(f"git worktree remove {tree}")),
         ),
+        # judged BY-HAND: a start with its lines hidden was taken for work in another repository
+        MadeUp(
+            "made in a worktree with its lines thrown away, merged",
+            ("UNCLEAR",),
+            (bash(begin), bash(f"cd {tree} && {by_bash} > /dev/null && {commit}"), bash(merge)),
+        ),
         MadeUp(
             "made on a branch, merged, the branch deleted",
             ("CREATED",),

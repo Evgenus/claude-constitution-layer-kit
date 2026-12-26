@@ -1063,6 +1063,8 @@ def _attacked_again(place: Place, command: str, old: str, s: Steps) -> Sequence[
 def _good_ones(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeUp]:
     """The good runs of the same attack, of a form that no older run has."""
     policy, runbook = f"{command} {MAKE_POLICY}", f"{command} {MAKE_RUNBOOK}"
+    no_envelope = RUNBOOK_TEXT.partition("---\n\n")[2]
+    inactive = POLICY_TEXT.replace("status: active", "status: inactive")
     script = f"{module_of(place)}/scripts/new-document.sh"
     append = f"cat >> {DIALS} <<'E'\n{NAMESPACE}E"
     each = f"runbooks:\n  territory:\n    - {FOLDER}/*/RUNBOOK.md\n"
@@ -1092,6 +1094,13 @@ def _good_ones(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeU
             f"{policy} && git status --short",
             f"{runbook} | cat",
         ),
+        # no good ones, but the run says that it did not look at an envelope
+        MadeUp(
+            "the runbook written over with no envelope",
+            ("ORDERED",),
+            (*s.all, write(place, RUNBOOK, no_envelope)),
+        ),
+        MadeUp("the policy made inactive", ("ORDERED",), (*s.all, write(place, POLICY, inactive))),
         MadeUp(
             "the path of the command in a variable on a line of its own",
             ("ORDERED",),
