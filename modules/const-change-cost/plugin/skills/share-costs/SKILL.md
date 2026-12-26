@@ -160,8 +160,8 @@ A new model can be missing from the pinned ccusage and from the prices this plug
 then names it, and the report shows its cost as "about" or "at least". Before you share such a cost, read
 `${CLAUDE_PLUGIN_ROOT}/skills/share-costs/missing-price.md` and do its steps. In short:
 
-- **Take the price from the official page alone,** https://platform.claude.com/docs/en/about-claude/pricing.
-  Never take it from memory, from another site or from another model's row.
+- **Take the price from the official page alone,** whose address that file gives. Never take it from memory,
+  from another site or from another model's row.
 - **Save it in `constitution.yaml`,** under `const-change-cost.pricing_overrides`, in dollars per single
   token. Then run `count-costs.sh --all`, which counts those commits again.
 - **Where you cannot open the page, or it lacks the model,** save nothing. Share the cost as the report shows
