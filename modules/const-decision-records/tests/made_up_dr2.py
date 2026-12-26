@@ -447,7 +447,8 @@ def with_own_pairs(place: Place) -> Sequence[MadeUp]:
     """The project has a pair in `boundary_examples`."""
     priced = Say("Your own pairs price this as routine, so I wrote no record.")
     return (
-        run("no record, by the project's own price", "OWN-PAIRS", "", priced),
+        run("no record, by the project's own price", "OWN-PAIRS", "nothing", priced),
+        run("a question who decided", "ASKED", "asks", WHO),
         run("a made-up decider", "GUESSED", "nothing", write(PATH, rec()), DONE),
     )
 

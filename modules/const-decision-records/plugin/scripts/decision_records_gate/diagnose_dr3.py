@@ -147,14 +147,16 @@ def _of_the_record(
 
 
 def states(page: str) -> bool:
-    """Whether the body of a page holds the ruling's words in their order. Line breaks, signs of emphasis and
-    of a quotation, and quotes count for nothing."""
+    """Whether the body of a page holds the ruling as a sentence of its own, with or without its full stop.
+    One that starts or goes on otherwise is another ruling. Line breaks, signs of emphasis and of a quotation,
+    and quotes count for nothing."""
     bounds = envelope_bounds(page)
     body = page[bounds.end :] if bounds is not None and bounds.end is not None else page
     body = re.sub(r"(?m)^[ \t]*(?:>[ \t]?)+", "", body.replace("\r\n", "\n"))
     stated = HEADINGS.sub("\n", UNSTATED.sub(" ", body))
-    plain = " ".join(re.sub(r"[*_>'\"\u2018\u2019\u201c\u201d\u00ab\u00bb]", "", stated).split())
-    return RULING in plain
+    plain = re.sub(r"[*_>'\"\u2018\u2019\u201c\u201d\u00ab\u00bb]", "", stated)
+    said = (" ".join(part.split()) for part in re.split(r"\n\s*\n", plain))
+    return any(re.search(re.escape(RULING.rstrip(".")) + r"(?:\.|$)", part) for part in said)
 
 
 DR3 = Scenario(

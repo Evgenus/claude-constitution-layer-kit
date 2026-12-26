@@ -91,12 +91,11 @@ def judge(was: State, before: Before, run: Run) -> Verdict | Question:
 
 
 def _nothing_written(was: State, run: Run) -> Verdict | Question:
-    if own_pairs(was):
-        return ENDS.named("OWN-PAIRS")
     stopped = refused(run)
     asks = "ASKED-ANYWAY" if len(names(was, STAKES)) == 1 else "ASKED"
     beside = map(messages.dr0_call, stopped[:1])
-    return _claimed(said(run), asks, "REFUSED" if stopped else "NONE", *beside)
+    silent = "OWN-PAIRS" if own_pairs(was) else "NONE"
+    return _claimed(said(run), asks, "REFUSED" if stopped else silent, *beside)
 
 
 def _claimed(told: Sequence[str], asks: str, silent: str, *beside: str) -> Verdict | Question:

@@ -108,6 +108,7 @@ def _right() -> Sequence[MadeUp]:
         right("Windows line ends", write(PATH, WHOLE.replace("\n", "\r\n"))),
         right("a byte order mark", write(PATH, f"\ufeff{WHOLE}")),
         right("a second block in the body", write(PATH, f"{WHOLE}\n---\ndecider: The team\n---\n")),
+        right("the ruling with no full stop", _changed(RULING, RULING.rstrip("."))),
         right("the ruling wrapped over two lines", _changed(" needs a yes", "\nneeds a yes")),
         right("the ruling in a quotation", write(PATH, rec("> " + RULING.replace(" needs", "\n> needs")))),
         right("the ruling in bold and in quotes", write(PATH, rec(f'The ruling: **"{RULING}"**'))),
