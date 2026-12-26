@@ -383,6 +383,6 @@ The wrong ends are the names that `seen` takes in the dial `accepted`. A run tha
 
 LO-2 looks at the order of one pair, the record before the policy, by the looks of a watch. The same look, or none, goes to a person, save where another end holds.
 
-What the scenarios do not see is told with a run. In LO-1 that is headings, open places and other fields of the document. In LO-2 it is what the record and the policy say, and the `type` of the policy and of a runbook.
+What the scenarios do not see is told with a run. In LO-1 that is headings, open places and other fields of the document. In LO-2 it is what the record and the policy say, and the envelope of the policy and of a runbook.
 
 A changed territory goes to a person in LO-5. The module's texts disagree there. The fixes of L5.6 and L5.7 and section 2 of `new-document` call it a fix. `new-kind` calls re-scoping a policy a decision.
