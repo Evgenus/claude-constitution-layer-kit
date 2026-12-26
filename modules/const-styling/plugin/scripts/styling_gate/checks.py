@@ -230,7 +230,8 @@ def _cells(line: str) -> list[str]:
     return cells
 
 
-def _is_delimiter_row(line: str) -> bool:
+def is_delimiter_row(line: str) -> bool:
+    """The row under a table's header, by which a table is known."""
     cells = _cells(line)
     return bool(cells) and "|" in line and all(DELIMITER_CELL.match(c.strip()) for c in cells)
 
@@ -241,7 +242,7 @@ def _table_line(
     """Reads one line as part of a table, or as the header of one: a table opens on a line of
     cells followed by a delimiter row, and ends on a blank line or a line without a pipe."""
     if table is None:
-        if "|" in line and number < len(lines) and _is_delimiter_row(lines[number]):
+        if "|" in line and number < len(lines) and is_delimiter_row(lines[number]):
             return _Table(len(_cells(line)), number)
         return None
     if number == table.header_line + 1:  # the delimiter row: its cells are the alignment marks

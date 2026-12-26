@@ -5,10 +5,9 @@ from __future__ import annotations
 
 import re
 
-from .checks import CODE_SPAN, HEADING, MASKED, Reader
+from .checks import CODE_SPAN, HEADING, ITEM, MASKED, Reader
 
-# What a fix of style changes in a line of text: the mark of an item, and the signs of emphasis.
-ITEM = re.compile(r"[ \t]*(?:[-*+]|\d+[.)])[ \t]+")
+# The signs of emphasis, which a fix of style changes.
 EMPHASIS = re.compile(r"(?<![\w*_])[*_]{1,3}(?=\S)|(?<=\S)[*_]{1,3}(?![\w*_])")
 
 FENCE_OPENS = "a fence opens"
@@ -42,7 +41,7 @@ def wording(text: str) -> list[str]:
             elif gap and before == "text":
                 found.append("a paragraph")
             before = "heading" if heading else "text"
-            said = line[item.end() :] if item else (heading[2] or "") if heading else line
+            said = item[3] if item else (heading[2] or "") if heading else line
             for at, part in enumerate(CODE_SPAN.split(said)):  # a code span gives its marks, then its code
                 # an address and a comment stand as they are, beside the words with no sign of emphasis
                 found += [part] if at % 3 else [*MASKED.findall(part), *EMPHASIS.sub("", part).split()]

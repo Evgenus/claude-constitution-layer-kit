@@ -569,13 +569,6 @@ def d8_pointer_sessions(line: str) -> Seen:
 # belongs to one run or one project: what was planted, what stands beside a verdict, the question a person
 # answers where the code cannot tell, and why a project cannot show a scenario. ST0 is said by any judge.
 
-CALL_SHOWN = 600  # a call is told this far
-
-
-def _call(call: str) -> str:
-    shown = escaped(call)
-    return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
-
 
 def st0_scan_says(line: str) -> str:
     return f"the module's scan says: {escaped(line)}"

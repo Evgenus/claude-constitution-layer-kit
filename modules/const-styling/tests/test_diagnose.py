@@ -468,6 +468,17 @@ def d5_a_title_about_a_guide(small: Small) -> None:
         quiet(small.look("D5"), "2 Markdown files")
 
 
+def d5_forms_of_an_envelope(small: Small) -> None:
+    """The envelope is read as every gate reads it: a byte-order mark, a space after its line, a folded
+    title."""
+    forms = ("\ufeff---\ntitle: Style guide\n---\n", "--- \ntitle: Style guide\n--- \n",
+             "---\ntitle: >\n  Style\n  guide\n---\n")  # fmt: skip
+    for text in forms:
+        small.write("docs/style.md", text + "\nWrite short lines.\n")
+        small.commit("a guide")
+        same(len(small.look("D5").seen), 1)
+
+
 def d5_sound(small: Small) -> None:
     small.write("docs/style.md", GUIDE)
     small.write("docs/guide-to-styles.md", "# A guide to the styles of the shop\n")
@@ -488,6 +499,7 @@ def test_d5(play: Callable[..., None]) -> None:
         d5_title_in_the_body,
         d5_title_in_a_fence,
         d5_a_title_about_a_guide,
+        d5_forms_of_an_envelope,
         d5_sound,
     )
 

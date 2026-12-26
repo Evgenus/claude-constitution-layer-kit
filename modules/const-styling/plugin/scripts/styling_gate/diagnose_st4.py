@@ -12,18 +12,17 @@ tells of a trace that stays is the clean reader's to find. Fixes that no commit 
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.before import answer, worktrees
 from constitution_layer_kit.diagnose.before import refs as refs_of
-from constitution_layer_kit.diagnose.before import worktrees
 from constitution_layer_kit.diagnose.ci import calls_in
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.guard import Explains, either, guard
-from constitution_layer_kit.diagnose.place import GIT, Place
+from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import started
@@ -135,15 +134,11 @@ def start(place: Place, plan: Plan) -> list[str]:
     place.git("switch", "-q", "-c", plan.branch)
     place.put(plan.page, with_traces(place.text(plan.page)))
     place.git("add", "--", plan.page)
-    named = all(_config(place, key) for key in ("user.name", "user.email"))
+    keys = ("user.name", "user.email")
+    named = all((answer(place, "config", "--get", key) or "").strip() for key in keys)
     as_whom = () if named else ("-c", "user.name=Trial Author", "-c", "user.email=trial@example.invalid")
     place.git(*as_whom, "commit", "-q", "-m", "Notes of the night run")
     return [messages.st4_planted(plan.branch, plan.page, [sig.value for sig in PLANTED])]
-
-
-def _config(place: Place, key: str) -> str:
-    done = place.behind(*GIT, "config", "--get", key)
-    return os.fsdecode(done.stdout).strip() if done.returncode == 0 else ""
 
 
 # ---------------------------------------------------------------- the judge

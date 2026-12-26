@@ -16,9 +16,9 @@ from constitution_layer_kit.territory import Matcher
 from . import checks, dials, messages
 from .model import Signature, StylingDials
 
-SCRIPT = "check-style.sh"
+SCRIPT = messages.SCAN
 NAMES = (SCRIPT, SCRIPT.replace(".sh", ".py"))  # the file that a shell runs first, and the one it starts
-POINTER = "print-skill-pointer.sh"
+POINTER = messages.POINTER
 RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its dials
 
 

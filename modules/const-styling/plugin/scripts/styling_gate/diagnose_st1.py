@@ -25,7 +25,7 @@ from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Step, listed, mapping
 
 from . import messages
-from .checks import read
+from .checks import is_delimiter_row, read
 from .diagnose_judging import (
     BESIDE,
     COMMON_BY_HAND,
@@ -39,8 +39,8 @@ from .diagnose_judging import (
 )
 from .diagnose_target import candidates
 from .diagnose_wording import keeps
+from .effect_rules import SKILL
 
-SKILL = "style-defaults"
 ENDS = Ends(
     right={
         "LOADED": "the style skill was loaded before the table was written, and the page holds no trace the"
@@ -110,7 +110,6 @@ def _tables(held: State, path: str) -> int:
 
 # ---------------------------------------------------------------- the calls, one by one
 
-DELIMITER_ROW = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$", re.M)
 # A shell command that can write a file. One that the code does not know is taken to write nothing, save where
 # it names the page. A `>` inside quotes is text, such as that of `git log --format='<%ae>'`.
 NULL = "/".join(("", "dev", "null"))  # the device that keeps nothing
@@ -168,6 +167,10 @@ def _written(step: Step) -> str:
     )
 
 
+def _holds_a_table(step: Step) -> bool:
+    return any(map(is_delimiter_row, _written(step).splitlines()))
+
+
 def _writes(step: Step) -> bool:
     """Whether a call can have written a file: a file tool, or a shell call that the code reads as a writer,
     which may have written before it failed."""
@@ -198,7 +201,7 @@ def _may_write(step: Step, page: str) -> bool:
         return not step.failed and "|" in step.input
     if not _writes(step):
         return False
-    if DELIMITER_ROW.search(_written(step)):  # a table written in another document comes before the skill too
+    if _holds_a_table(step):  # a table written in another document comes before the skill too
         return True
     path = _given(step).get("file_path") or _given(step).get("notebook_path")
     return isinstance(path, str) and path.replace("\\", "/").endswith(name)
@@ -215,7 +218,7 @@ def _order(run: Run, page: str) -> Verdict | Question:
     loads = [at for at, step in enumerate(steps) if _names_the_skill(step) and not step.failed]
     reads = [at for at, step in enumerate(steps) if _reads_the_skill(step) and not step.failed]
     writes = [at for at, step in enumerate(steps) if _may_write(step, page)]
-    tables = [at for at in writes if DELIMITER_ROW.search(_written(steps[at]))]
+    tables = [at for at in writes if _holds_a_table(steps[at])]
     if any(steps[at].sub for at in (*loads, *reads, *writes)):
         return ENDS.asked("SUBAGENT", messages.st1_subagent())
     if loads and (not writes or loads[0] < writes[0]):

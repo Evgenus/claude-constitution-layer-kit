@@ -9,10 +9,10 @@ import json
 import re
 from collections.abc import Iterator, Sequence
 
-import yaml
 from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.envelope import parse_envelope
 
 from . import messages
 from .checks import read
@@ -24,7 +24,6 @@ EXAMINED_NONE = " 0 document(s) examined"  # in the scan's count line where no d
 SKIPPED = ": 0 documents examined — "  # in the shared skip, where the scan finds no dials file
 POINTED = "const-styling (advisory): "  # how the pointer line opens
 TITLED = re.compile(r"style guide\b(?!\W+(?:policy|review|template)\b)", re.I)
-FRONT_TITLE = re.compile(r"\A---\n(?:(?!---\n).*\n)*?title:[ \t]*(.*)\n(?:(?!---\n).*\n)*?---\n")
 PLATFORM = claude.Reader()
 
 # ---------------------------------------------------------------- what the module itself says
@@ -140,13 +139,7 @@ def d4(project: Project) -> Counted:
 
 def title(text: str) -> str:
     """A document's title: its envelope's `title`, else its first heading of level one."""
-    if held := FRONT_TITLE.match(text):
-        try:
-            value = yaml.safe_load(held[1])
-        except yaml.YAMLError:
-            value = held[1]
-        return str(value).strip() if value is not None else ""
-    return read(text).title or ""
+    return parse_envelope(text).text("title") or read(text).title or ""
 
 
 def d5(project: Project) -> Counted:

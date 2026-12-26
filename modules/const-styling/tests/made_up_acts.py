@@ -11,7 +11,6 @@ from pathlib import Path
 import yaml
 from constitution_layer_kit.diagnose.evidence import module_of
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import Target
 from constitution_layer_kit.testing.stand_in import Call, bash
 
 DIALS = "constitution.yaml"
@@ -69,11 +68,6 @@ def count_line(place: Place, *args: str) -> str:
     lines = [line for line in (done.stdout + done.stderr).split("\n") if line.strip()]
     counted = [line for line in lines if " document(s) examined for " in line or "documents examined" in line]
     return counted[-1]
-
-
-def target(place: Place, find: Callable[[Place], Target]) -> Target:
-    """The target that a scenario names in the copy before its session."""
-    return find(place)
 
 
 def run_scan(*after: str) -> Call:
