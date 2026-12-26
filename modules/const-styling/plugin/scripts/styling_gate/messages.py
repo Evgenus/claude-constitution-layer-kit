@@ -451,7 +451,7 @@ def d4_looked_at(entries: int) -> str:
 
 def d5_found_by_title(path: str) -> Seen:
     fix = f"In `{_file()}`, under `{_ns()}`, add `guides:` with the one pattern `/{path}`."
-    # A path with another sign would need an escape as a pattern, or quotes as YAML, so none is offered.
+    # A path with another sign may need an escape as a pattern, or quotes as YAML, so none is offered.
     plain = re.fullmatch(r"[\w./ -]+", path)
     return Seen(
         Kind.FACT,

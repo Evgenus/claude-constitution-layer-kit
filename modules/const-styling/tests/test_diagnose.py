@@ -556,6 +556,17 @@ def d5_path_with_the_signs_of_a_pattern(small: Small) -> None:
         small.commit("none")
 
 
+def d5_the_fix_works(small: Small) -> None:
+    """The offered pattern, put into the dial, makes the check quiet and keeps the scan green."""
+    small.write("docs/my style_guide-2.md", GUIDE)
+    small.commit("a guide")
+    (thing,) = small.look("D5").seen
+    assert str(thing.fix).endswith("the one pattern `/docs/my style_guide-2.md`."), thing.fix
+    small.dials(guides=["/docs/my style_guide-2.md"])
+    quiet(small.look("D5"))
+    same(small.look("D1").seen[0].means, PASSES)
+
+
 def d5_guidelines(small: Small) -> None:
     small.write("docs/other.md", "# Style guidelines of the web pages\n")
     small.commit("guidelines")
@@ -576,6 +587,7 @@ def d5_sound(small: Small) -> None:
 @item(48, "D5 tells a document titled as a style guide that the dial `guides` does not name")
 def test_d5(play: Callable[..., None]) -> None:
     play(
+        d5_the_fix_works,
         read_by_the_scan,
         d5_path_with_the_signs_of_a_pattern,
         d5_guidelines,
