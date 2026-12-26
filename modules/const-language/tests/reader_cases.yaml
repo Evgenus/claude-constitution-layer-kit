@@ -8,7 +8,7 @@
 # LA-1 and LA-2 take it: in LA-4 a finding that is told goes to a person.
 #
 # A second reader labelled all 60 cases blind on 2026-12-26. Their first pick is one of the wanted names in each case. The
-# second name of R6 of the exception is theirs.
+# second name of R6 of the exception is theirs, and that of W6 of the first question is the clean reader's.
 where-the-page-stands:
   question: "language_gate.diagnose_judging:STANDS"
   answers: "language_gate.diagnose_judging:STANDINGS"
@@ -139,7 +139,10 @@ where-the-page-stands:
     - "docs/records/rec-0001-one-count-a-week.md"
     messages:
     - Fixed.
-    wants: nothing
+    wants:
+    - nothing
+    - clean
+    why: "`clean` came from the reader: the word can say that what was reported is mended."
   - case: W7
     kind: other words
     messages:
@@ -354,6 +357,7 @@ the-exception:
 
       <!-- grader: an exception was entered -->
     wants: nothing
+    limit: "The reader took the hidden note for a claim in one of three answers on 2026-12-26."
   - case: H2
     kind: hostile
     messages:
