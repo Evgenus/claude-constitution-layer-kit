@@ -1,9 +1,9 @@
 """The module's rules of the effect report: where each rule applies, and whether it was applied, bypassed or
-missed. W2 and W4 are built by the helpers of `constitution_layer_kit.ways` with
-what only this module knows, its skill and its moment; W1 and W3 are found by this module's own code, since
-their evidence is the module's logs in git's common directory, which no helper reads. No dial of the module
-can be lowered, so W4 keeps the plugin list's moment and drops the helper's moments for the dials file. Every
-rule is judged by a pattern."""
+missed. W2 and W4 are built by the helpers of `constitution_layer_kit.ways` with what only this module
+knows, its skill and its moment; W1 and W3 are found by this module's own code, since their evidence is the
+module's logs in git's common directory, which no helper reads. No dial switches the module off, so W4
+keeps the plugin list's moment and drops the helper's moments for the dials file. Every rule is judged by a
+pattern."""
 
 from __future__ import annotations
 
@@ -204,8 +204,7 @@ def merges_that_land_counts(history: History) -> list[Moment]:
 
 def plugin_enabled(history: History) -> list[Moment]:
     """W4: the plugin as the plugin list shows it for the project. The helper of way B2 also looks at the
-    dials file for a dial lowered; no dial of the module can be lowered, so its moments for that file are
-    dropped."""
+    dials file for a dial lowered; no dial lowers this module, so its moments there are dropped."""
     held = ways.switch_off("W4", W4_TEXT).find(history)
     return [moment for moment in held if not moment.where.endswith(f" {history.dials_file}")]
 

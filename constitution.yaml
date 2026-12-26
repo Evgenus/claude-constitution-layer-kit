@@ -965,13 +965,16 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 2026-12-25: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
     # modules/const-task-close/MODULE.md at 113,256 characters, plus 10 %, rounded up to 1,000. The changes that tell the
     # diagnoses of the eleven other modules need the room (item 9.46 of the rollout plan), so the number moves once, here.
+    # 2026-12-26: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # modules/const-change-cost/MODULE.md at 121,439 characters, plus 10 %, rounded up to 1,000. This change adds that
+    # module's diagnosis to the same document, beside the price of new models that landed the same day.
     - name: module-documents
       paths: *module_documents
-      max: 125000
+      max: 134000
       level: error
       window:
-        from: 2026-11-25
-        to: 2026-12-25
+        from: 2026-11-26
+        to: 2026-12-26
     - name: kernel
       paths: *kernel
       max: 16000
@@ -1106,15 +1109,18 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # const-interaction at 12,539 characters, plus 10 %, rounded up to 1,000. The change of
     # decision dec-0147-install-pages-give-dial-guidance-under-headings put every install note under headings and gave each a
     # list of what to set, which took three notes over the 11,000 the ceiling stood at (R6 of that record).
+    # 2026-12-26: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # that of const-task-close at 13,621 characters, plus 10 %, rounded up to 1,000. This change adds the diagnosis to the
+    # note of const-change-cost, which gained its first setting the same day.
     - name: install-notes
       paths:
         - "modules/*/plugin/INSTALL.md"
         - "/scripts/layered-fixture/plugin/INSTALL.md"   # the install note the fixture gate's failure lines name, the same role
-      max: 14000
+      max: 15000
       level: error
       window:
-        from: 2026-11-15
-        to: 2026-12-15
+        from: 2026-11-26
+        to: 2026-12-26
     # module-readmes, first set 2026-10-09 on the pages' second day, at 8,000; 2026-11-08: re-set by the rule at the key
     # `ceilings` from the 30 days of its window, and moved to error.
     # By decision dec-0118-two-ceilings-follow-the-dials-file, the number, the level and the window of this ceiling are

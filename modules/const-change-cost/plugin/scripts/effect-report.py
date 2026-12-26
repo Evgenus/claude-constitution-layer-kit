@@ -23,13 +23,13 @@ Output:   the report on stdout; BROKEN lines on stderr. Every print is also appe
           output log, in the folder the dial `log_dir` of the namespace const-change-cost names, when the
           dials file sets one and git ignores that folder (else the run fails with the shared C13), else under
           CLAUDE_PLUGIN_DATA, else nowhere.
-The dials: the module's one dial, `accepted`, is the diagnosis's. This entry reads the dials file
-          through `gather` of the shared effect.py, which calls `load_dials` of dials.py and `route_log`
-          of pipeline.py. The reader parses the kernel keys, the territory of every namespace and, in the
-          namespace const-change-cost, `severity` (a bad value stops the report with the shared C5 line)
-          and `log_dir`. A malformed file stops the report. Leave `log_dir` unset: no other entry of the
-          module writes to that folder, so the report would find no session through its log. Only the
-          diagnosis reads the file too, and this report takes `accepted` whatever it holds.
+The dials: this entry uses none of the module's own: `pricing_overrides`, which count-costs.py and session-
+          start.py read, and `accepted`, which the diagnosis reads. It reads the dials file through `gather`
+          of the shared effect.py, which calls `load_dials` of dials.py and `route_log` of pipeline.py. The
+          reader parses the kernel keys, the territory of every namespace and, in the namespace const-
+          change-cost, `severity` (a bad value stops the report with the shared C5 line) and `log_dir`. A
+          malformed file stops the report. Leave `log_dir` unset: no other entry of the module writes to
+          that folder, so the report would find no session through its log.
 
 This file stays parseable by any Python 3, as the gate's entry does.
 """

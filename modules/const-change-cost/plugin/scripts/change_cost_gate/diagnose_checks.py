@@ -15,6 +15,7 @@ from constitution_layer_kit.diagnose import accepted, claude, copying, processes
 from constitution_layer_kit.diagnose.dials import as_written
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Seen
 from constitution_layer_kit.diagnose.project import Project, plain_text
+from constitution_layer_kit.dials import GATE_KEYS
 
 from . import logs, messages, setup
 from .diagnose_reads import (
@@ -37,11 +38,6 @@ from .git import is_older
 from .model import COMMITS, COUNTS, FOLDER, PIN, STARTS
 
 WITHOUT = "the module runs with its defaults"  # what it does in a project with no dials file
-KNOWN = (
-    "severity",
-    "log_dir",
-    accepted.ACCEPTED,
-)  # what a block of a namespace may hold that something reads
 SHOWN = 12  # how many lines of the report D7 passes on
 PROBE_NAME, PROBE_EMAIL = "diagnose", "diagnose@example.invalid"
 
@@ -65,21 +61,22 @@ def d1(project: Project) -> Iterator[Seen]:
 
 
 def d2(project: Project) -> Counted:
-    """The start hook, run in a copy as a session's would run it: whether it logs the start, and whether it
-    prints the line that the setup's judge asks for there. Then the line that it prints in this clone."""
+    """The start hook, run in a copy with the clone's logs as a session's would run it: whether it logs the
+    start, and whether it prints the line that the setup's judge asks for there. Then what it says in this
+    clone: that line, and the one on a missing price or on prices that cannot be read."""
     event = {"hook_event_name": "SessionStart", "source": "startup", "transcript_path": ""}
-    event |= {"session_id": PROBE_NAME, "cwd": str(project.copy)}
+    event |= {"session_id": PROBE_NAME, "cwd": str(copy_with_logs(project))}
     ran = project.script(SESSION_START, stdin=json.dumps(event))
     if ran.code != 0:
         yield messages.d2_start_breaks(ran.lines)
         return ""
     root = str(project.gate.plugin_root)
     log = plain_text(project.copy / ".git" / FOLDER / STARTS) or ""
-    unsaid = set(setup.start_lines(*setup.judge_hooks(project.copy), root)) - set(ran.lines)
-    if unsaid or f'"session":"{PROBE_NAME}"' not in log:
-        yield messages.d2_does_less(f'"session":"{PROBE_NAME}"' in log, not unsaid)
+    due = setup.start_lines(*setup.judge_hooks(project.copy), root)
+    if set(due) - set(ran.lines) or f'"session":"{PROBE_NAME}"' not in log:
+        yield messages.d2_does_less(f'"session":"{PROBE_NAME}"' in log, not set(due) - set(ran.lines))
         return ""
-    said = setup.start_lines(*judged(project), root)
+    said = setup.start_lines(*judged(project), root) + [line for line in ran.lines if line not in due]
     if said:
         yield messages.d2_start_line(said)
     return messages.d2_looked_at(bool(said))
@@ -176,11 +173,12 @@ def d5(project: Project) -> Counted:
 
 
 def d6(project: Project) -> Counted:
-    """The module's block of the dials file. The module has one dial, `accepted`; `severity` and `log_dir`
-    are every namespace's. Any other key is read by nothing."""
-    own = as_written(project, without=WITHOUT)
+    """The two keys of the module's block that every namespace may hold: `log_dir` and `severity`. A key that
+    nothing reads, and prices of another form, are refused by the count: D2 passes on what a session is told
+    of that."""
+    own = {key: value for key, value in as_written(project, without=WITHOUT).items() if key in GATE_KEYS}
     if not own:
-        raise NothingToLookAt(messages.d6_no_block())
+        raise NothingToLookAt(messages.d6_neither_key())
     if "log_dir" in own:
         ran = project.script(EFFECT, "--since", datetime.date.today().isoformat())
         stops = ran.code == 1 and any("log_dir" in line for line in ran.lines)
@@ -191,9 +189,6 @@ def d6(project: Project) -> Counted:
         )
     if "severity" in own:
         yield messages.d6_severity(own["severity"])
-    for key in own:
-        if key not in KNOWN:
-            yield messages.d6_read_by_nothing(str(key))
     return messages.d6_looked_at(len(own))
 
 
@@ -255,7 +250,7 @@ CHECKS = (
     Check("D3", "the commit log takes a commit and a merge", d3),
     Check("D4", "the git a session finds runs the hooks of the commit log", d4),
     Check("D5", "the count finds Node, and npm or the pinned ccusage", d5),
-    Check("D6", "each key of the module's block is read", d6),
+    Check("D6", "`log_dir` and `severity` do what they say", d6),
     Check("D7", "what the module's report says of this clone", d7),
     Check("D8", "Claude Code runs the module's hooks", d8),
     accepted.check("D9", SCENARIOS.scenarios, without=WITHOUT),

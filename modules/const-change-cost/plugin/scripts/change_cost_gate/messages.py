@@ -82,6 +82,11 @@ def j4_not_counted() -> str:
     return "BROKEN: the count could not run — no commit was counted"
 
 
+def j4_no_project_prices() -> str:
+    """The closing line of a pass that counted without the project's prices, after its own line."""
+    return "BROKEN: the count ran without the project's own prices — its line COUNTED says what was counted"
+
+
 # ---------------------------------------------------------------- the notes
 
 
@@ -105,6 +110,13 @@ def j5_4_install_lock_held(data: str) -> str:
         f"note: another pass kept the lock on the folder {escaped(data)} for"
         f" {_seconds(INSTALL_LOCK_SECONDS)} s while it installed or ran ccusage — this pass counts nothing,"
         " and the next pass counts what is left"
+    )
+
+
+def j5_5_counted_again(again: int) -> str:
+    return (
+        f"note: {again} commit(s) counted before were counted again: a model that had no official price has a"
+        " better one now"
     )
 
 
@@ -305,6 +317,48 @@ def j6_16_no_install_lock(data: str, detail: str) -> Broken:
     )
 
 
+def detail_no_mapping(model: str) -> str:
+    return f"{echoed(model)} holds no keys" if model else "it holds no models"
+
+
+def detail_unknown_key(model: str, key: str, known: Sequence[str]) -> str:
+    return f"{echoed(model)} holds the key {echoed(key)}, and a price takes {', '.join(known)}"
+
+
+def detail_absent(model: str, keys: Sequence[str]) -> str:
+    return f"{echoed(model)} lacks {', '.join(keys)}"
+
+
+def detail_no_number(model: str, key: str) -> str:
+    return f"{key} of {echoed(model)} is no number"
+
+
+def detail_negative(model: str, key: str) -> str:
+    return f"{key} of {echoed(model)} is below zero"
+
+
+def detail_too_large(model: str, key: str, value: float) -> str:
+    return (
+        f"{key} of {echoed(model)} is {echoed(str(value))}, too large for one token: the price page gives"
+        " dollars per million tokens"
+    )
+
+
+def detail_no_times(model: str, key: str) -> str:
+    return f"{key} of {echoed(model)} says how many times the plain price a fast reply costs, 1 to 100"
+
+
+def j6_17_bad_price(detail: str) -> Broken:
+    """The project's prices. The fix takes no clause: the count goes on without them."""
+    return Broken(
+        Key.J6_17,
+        f"{_ns()}.pricing_overrides in {identity.dials_file()} cannot be read: {detail}",
+        "write each model with its prices in dollars per single token, the number of the price page"
+        f" (https://platform.claude.com/docs/en/about-claude/pricing) divided by 1,000,000; the skill"
+        f" {_ns()}:share-costs shows the form",
+    )
+
+
 # ---------------------------------------------------------------- the start hook and the setup
 
 
@@ -338,6 +392,24 @@ def j1_wrong_line(wrong: Sequence[tuple[str, str | None]], root: str) -> str:
         f" configuration sets {_wrong_keys(wrong)} otherwise than setup-commit-log.sh does. Load"
         f" the skill {_ns()}:share-costs, tell the person, and run"
         f' sh "{escaped(root)}/scripts/setup-commit-log.sh" only when they ask.'
+    )
+
+
+def j20_no_price(models: Sequence[str]) -> str:
+    named = ", ".join(echoed(name) for name in models)
+    return (
+        f"{_ns()} (advisory): commits of this clone used {named}, and the project knows no official price of"
+        " it, so their cost is an estimate or falls short. Before you share a cost, load the skill"
+        f" {_ns()}:share-costs and do its step 7: read the price on the official page and save it in"
+        f" {identity.dials_file()}."
+    )
+
+
+def j21_unread_prices(broken: Broken) -> str:
+    """The failure as the count says it, for the session: no session sees the count's own output."""
+    return (
+        f"{_ns()} (advisory): no commit is counted at the project's own prices — {broken.headline}. Tell the"
+        f" person before a cost is shared. The fix: {broken.fix}."
     )
 
 
@@ -461,8 +533,11 @@ def j7_report_broken() -> str:
 
 
 def _money(figures: Figures) -> str:
-    """The cost with two decimals; a lower bound, said so, where a model has no price."""
+    """The cost with two decimals; said as an estimate where a model is counted at another model's price, and
+    as a lower bound where a model has no price."""
     shown = f"${figures.cost:.2f}"
+    if figures.estimated:
+        shown = f"about {shown}"
     return f"at least {shown}" if figures.unpriced else shown
 
 
@@ -471,7 +546,11 @@ def _models(figures: Figures) -> str:
 
 
 def _unpriced(figures: Figures) -> str:
-    return ", ".join(escaped(name) for name in figures.unpriced) or "none"
+    named = [escaped(name) for name in figures.unpriced]
+    named += [
+        f"{escaped(held.model)} at the price of {escaped(held.priced_as)}" for held in figures.estimated
+    ]
+    return ", ".join(named) or "none"
 
 
 def last_part(name: str) -> str:
@@ -493,7 +572,7 @@ def figures(shown: Figures) -> str:
 
 def _counted_by(versions: Sequence[str]) -> str:
     named = ", ".join(escaped(version) for version in versions)
-    return f"tokens counted by ccusage {named}, cost at its list price"
+    return f"tokens counted by ccusage {named}, cost at list price"
 
 
 def j9_head(shown: int, counted: int, range_text: str, versions: Sequence[str]) -> str:
@@ -713,11 +792,7 @@ def d2_does_less(logs: bool, says: bool) -> Seen:
 
 
 def d2_looked_at(printed: bool) -> str:
-    return (
-        "the line it prints"
-        if printed
-        else "a start that it logs, with no line on the hooks while both stand"
-    )
+    return "the line it prints" if printed else "a start that it logs, with nothing to say"
 
 
 def d3_not_set() -> str:
@@ -848,8 +923,8 @@ def d5_looked_at(ccusage: str | None) -> str:
     return f"node, npm, and ccusage {escaped(ccusage)} in the data folder" if ccusage else "node and npm"
 
 
-def d6_no_block() -> str:
-    return f"`{_dials()}` has no block `{_ns()}`, and the module needs none"
+def d6_neither_key() -> str:
+    return f"`{_dials()}` holds neither `log_dir` nor `severity` under `{_ns()}`"
 
 
 def d6_log_dir(value: object) -> Seen:
@@ -880,16 +955,6 @@ def d6_severity(value: object) -> Seen:
         (f"it is set to `{echoed(str(value))}`",),
         "The module has no gate, so its severity changes nothing. Only a bad value matters: it stops the"
         " effect report.",
-    )
-
-
-def d6_read_by_nothing(key: str) -> Seen:
-    return Seen(
-        Kind.FACT,
-        f"`{_ns()}.{echoed(key)}` in `{_dials()}`",
-        ("no part of the module reads this key",),
-        "It changes nothing. The module has one dial, `accepted`; `severity` and `log_dir` are every"
-        " namespace's.",
     )
 
 

@@ -22,7 +22,7 @@ from constitution_layer_kit.identity import HOOK_SECONDS, Identity
 from constitution_layer_kit.model import KERNEL_KEYS, Mode, ToolEvent
 from constitution_layer_kit.output import Output
 
-from . import counting, logs, messages, report, setup
+from . import counting, logs, messages, prices, report, setup
 from . import git as gitpart
 from .model import StartLine
 
@@ -184,8 +184,9 @@ def _event(text: str) -> dict[object, object]:
 
 
 def _start(argv: Sequence[str], output: Output) -> int:
-    """Logs this session's start, and names each hook of the commit log that is missing and each key of one
-    that is set otherwise. The clock is taken first, so that the start is the moment the hook ran."""
+    """Logs this session's start, and names each hook of the commit log that is missing, each key of one that
+    is set otherwise, and each model of the kept counts with no official price. The clock
+    is taken first, so that the start is the moment the hook ran."""
     started = int(time.time() * 1000)
     if argv:
         raise ConfigurationFailure(
@@ -210,7 +211,25 @@ def _start(argv: Sequence[str], output: Output) -> int:
     logs.append_start(logs.folder_of(common), StartLine(session, started, source, transcript))
     for line in setup.start_lines(*setup.judge_hooks(directory), str(SESSION.plugin_root)):
         output.out(line)
+    _say_prices(output, directory, logs.folder_of(common))
     return 0
+
+
+def _say_prices(output: Output, directory: Path, folder: Path) -> None:
+    """The line about the project's prices where they cannot be read, else that about a counted model with no
+    official price. The start is logged by now, so nothing here may fail the hook: what cannot be read of the
+    counts is the report's to say."""
+    known, failure = prices.load(directory)
+    if failure is not None:
+        output.out(messages.j21_unread_prices(failure.broken))
+        return
+    try:
+        counts, _ = logs.read_counts(folder)
+    except OSError:
+        return
+    lacking = prices.lacking(logs.latest(counts).values(), known)
+    if lacking:
+        output.out(messages.j20_no_price(lacking))
 
 
 def start_main(argv: Sequence[str]) -> int:

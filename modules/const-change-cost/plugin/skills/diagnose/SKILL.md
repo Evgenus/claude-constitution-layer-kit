@@ -108,7 +108,7 @@ After the answer to a deviation:
    - The copy holds none of this clone's own hook settings and none of its logs, since the runner
      leaves them behind. So run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/setup-commit-log.sh"` there first,
      for every edit where this clone has its hooks, and where the edit is the setup itself. This
-     writes the copy's configuration alone: the clone's own still waits for the yes of step 4. D5 and
+     writes the copy's configuration alone: the clone's own still waits for the yes of step 3. D5 and
      D7 still say other things there, as the copy has no logs. That is no work of the edit.
    - Where the edit is a key of the clone's own configuration, write it in the copy's own.
    - A key in another file, such as the user's global one, is read by the copy too. Such an edit

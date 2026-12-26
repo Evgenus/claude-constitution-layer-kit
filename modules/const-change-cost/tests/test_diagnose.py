@@ -111,14 +111,15 @@ class Small(small_project.Small):
             for line in lines:
                 file.write(json.dumps(line, separators=(",", ":")) + "\n")
 
-    def counted(self, sha: str, total: int = 1000) -> None:
+    def counted(self, sha: str, total: int = 1000, model: str = "claude-sonnet-4-5") -> None:
         """A commit of the clone, logged and counted."""
         self.log("starts.jsonl", {"session": SESSION, "ms": 1, "source": "startup", "transcript_path": ""})
         self.log("commits.jsonl", {"sha": sha, "ms": 2, "session": SESSION, "event": "commit"})
         kept = {
             "sha": sha, "session": SESSION, "input": total, "output": 0, "cache_write": 0, "cache_read": 0,
-            "total": total, "cost": 0.01, "replies": 1, "models": {"claude-sonnet-4-5": total},
-            "compactions": 0, "unpriced": [], "ccusage": PIN, "counted_ms": 3,
+            "total": total, "cost": 0.01, "replies": 1, "models": {model: total},
+            "compactions": 0, "ccusage": PIN, "counted_ms": 3,
+            "unpriced": [] if model == "claude-sonnet-4-5" else [model],
         }  # fmt: skip
         self.log("counts.jsonl", kept)
 
@@ -231,7 +232,7 @@ START_RELAY = "the hook at session start, session-start.sh"
 
 
 def d2_quiet(small: Small) -> None:
-    quiet(small.look("D2"), "a start that it logs, with no line on the hooks while both stand")
+    quiet(small.look("D2"), "a start that it logs, with nothing to say")
 
 
 def d2_line(small: Small) -> None:
@@ -252,6 +253,31 @@ def d2_line(small: Small) -> None:
         ),
     )
     same(small.look("D2").amount, "the line it prints")
+
+
+def d2_prices(small: Small) -> None:
+    """The start hook's line on a model with no price, and the one on a block that the count refuses."""
+    small.counted(small.git("rev-parse", "HEAD"), model="claude-madeup-9-9")
+    (seen,) = small.look("D2").seen
+    same(
+        seen.evidence,
+        (
+            "const-change-cost (advisory): commits of this clone used claude-madeup-9-9, and the project"
+            " knows no official price of it, so their cost is an estimate or falls short. Before you share a"
+            " cost, load the skill const-change-cost:share-costs and do its step 7: read the price on the"
+            " official page and save it in constitution.yaml.",
+        ),
+    )
+    small.dials(pricing="mine")
+    small.commit("a key that nothing reads")
+    (seen,) = small.look("D2").seen
+    assert seen.evidence[0].startswith(
+        "const-change-cost (advisory): no commit is counted at the project's own prices — "
+    ), seen
+    small.dials(accepted=[])
+    small.commit("the diagnosis's own dial, which the count takes")
+    (seen,) = small.look("D2").seen
+    assert "claude-madeup-9-9" in seen.evidence[0], seen
 
 
 def d2_breaks(small: Small) -> None:
@@ -312,7 +338,14 @@ def d2_says_nothing(small: Small) -> None:
 @item(40, "D2, what a session is told at its start, and a start hook that fails or does not do its work")
 def test_d2(play: Callable[..., None]) -> None:
     play(
-        d2_quiet, d2_line, d2_breaks, d2_breaks_in_silence, d2_does_nothing, d2_logs_nothing, d2_says_nothing
+        d2_quiet,
+        d2_line,
+        d2_prices,
+        d2_breaks,
+        d2_breaks_in_silence,
+        d2_does_nothing,
+        d2_logs_nothing,
+        d2_says_nothing,
     )
 
 
@@ -640,15 +673,18 @@ def d6_no_file(small: Small) -> None:
     idle(small.look("D6"), "there is no `constitution.yaml`, so the module runs with its defaults")
 
 
-def d6_no_block(small: Small) -> None:
+def d6_neither_key(small: Small) -> None:
+    reason = "`constitution.yaml` holds neither `log_dir` nor `severity` under `const-change-cost`"
     small.write("constitution.yaml", "module_prefix: const-\n")
-    idle(small.look("D6"), "`constitution.yaml` has no block `const-change-cost`, and the module needs none")
+    idle(small.look("D6"), reason)
+    small.dials(accepted=[])
+    idle(small.look("D6"), reason)
 
 
 def d6_keys(small: Small) -> None:
     small.write(".gitignore", ".logs/\n")
     small.commit("the logs ignored")  # the copy the effect report runs in is a clone of the last commit
-    small.dials(log_dir=".logs", severity="warn", accepted=[], pricing="mine")
+    small.dials(log_dir=".logs", severity="warn", accepted=[])
     saw(
         small.look("D6"),
         Seen(
@@ -666,13 +702,6 @@ def d6_keys(small: Small) -> None:
             ("it is set to `warn`",),
             "The module has no gate, so its severity changes nothing. Only a bad value matters: it stops the"
             " effect report.",
-        ),
-        Seen(
-            Kind.FACT,
-            "`const-change-cost.pricing` in `constitution.yaml`",
-            ("no part of the module reads this key",),
-            "It changes nothing. The module has one dial, `accepted`; `severity` and `log_dir` are every"
-            " namespace's.",
         ),
     )
 
@@ -694,11 +723,6 @@ def d6_log_dir_not_ignored(small: Small) -> None:
     assert any("log_dir" in line and "ignored" in line for line in seen.evidence[1:]), seen.evidence
 
 
-def d6_only_accepted(small: Small) -> None:
-    small.dials(accepted=[])
-    quiet(small.look("D6"), "1 key")
-
-
 def d6_refused(small: Small) -> None:
     small.dials(severity="loud")
     looked = small.look("D6")
@@ -708,9 +732,9 @@ def d6_refused(small: Small) -> None:
     ), looked.stopped
 
 
-@item(44, "D6, the module's block of the dials file: `log_dir`, `severity` and keys that nothing reads")
+@item(44, "D6, the two keys of the module's block that every namespace may hold: `log_dir` and `severity`")
 def test_d6(play: Callable[..., None]) -> None:
-    play(d6_no_file, d6_no_block, d6_keys, d6_log_dir_not_ignored, d6_only_accepted, d6_refused)
+    play(d6_no_file, d6_neither_key, d6_keys, d6_log_dir_not_ignored, d6_refused)
 
 
 # ---------------------------------------------------------------- D7: what the clone has counted
@@ -737,7 +761,7 @@ def d7_counted(small: Small) -> None:
     saw(
         small.look("D7"),
         head_relay(
-            f"CHANGE-COST: 1 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at its"
+            f"CHANGE-COST: 1 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at"
             " list price",
             COUNTED_MEANS,
         ),
@@ -751,7 +775,7 @@ def d7_none_counted(small: Small) -> None:
     saw(
         small.look("D7"),
         head_relay(
-            f"CHANGE-COST: 0 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at its"
+            f"CHANGE-COST: 0 commit(s) counted in this clone — tokens counted by ccusage {PIN}, cost at"
             " list price",
             "No commit of this clone has a count yet. Commits may be logged and their counts not made: D5"
             " says"
@@ -776,7 +800,7 @@ def d7_branch(small: Small) -> None:
             (
                 "CHANGE-COST: 2 commit(s) of main..HEAD, 0 counted, 2 not counted — tokens counted by"
                 f" ccusage {PIN},"
-                " cost at its list price",
+                " cost at list price",
                 f"{first[:12]}: not counted — the commit log names no session: made outside Claude Code",
                 f"{second[:12]}: not counted — no line in the commit log: made before setup-commit-log.sh"
                 " ran, by a"

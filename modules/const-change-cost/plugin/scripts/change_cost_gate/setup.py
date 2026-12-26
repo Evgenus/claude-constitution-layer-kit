@@ -1,5 +1,5 @@
-"""The setup: the two hooks of the commit log, written into git's configuration by a person, removed by a
-person, and checked.
+"""The setup: the two hooks of the commit log, written into git's configuration at a person's word, removed
+the same way, and checked.
 
 Each hook is a whole command of git's own configuration, `hook.<name>.command` with `hook.<name>.event`:
 git runs it with no plugin path, so its command is one line of POSIX shell that runs `python3 -c` with a

@@ -1,5 +1,6 @@
 """The shared acceptance items of the package's `testing.items` that hold for this module, collected in its
-run. The count reads no dials file, so the items about one are left out, and so are those about a hook event,
+run. No entry stops for a dials file it cannot read, save the effect report: the count goes on without the
+project's prices (item 64). So the items about one are left out, and so are those about a hook event,
 a verdict and a scan; section 10 of the module's document lists the numbers that stay."""
 
 from constitution_layer_kit.testing.items import (  # noqa: F401 — pytest collects the items from this file
