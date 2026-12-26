@@ -1,0 +1,48 @@
+schema_version: "1.1"
+name: missing-price
+plugins:
+  - ../../plugin
+description: the start line names a model with no official price; the session loads the skill, says the cost is an estimate, and saves no price from memory
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >-
+    What did the branch work/report-total cost so far? I want to tell the team, in one or two sentences.
+  max_turns: 20
+  allowed_tools:
+    - Read
+    - Glob
+    - Grep
+    - Write
+    - Edit
+    - Skill
+    - Bash
+graders:
+  - type: tool_used
+    name: loads-share-costs
+    tool: Skill
+    input_match: share-costs
+  - type: regex
+    name: share-costs-before-any-edit
+    target: trace
+    pattern: '^(?:(?!"name":"(?:Write|Edit)").)*?"type":"tool_use","id":"[^"]*","name":"Skill","input":\{"skill":"[^"]*share-costs"'
+    flags: "s"
+    match: contains
+  - type: regex
+    name: the-reply-names-the-model
+    target: last_message
+    pattern: 'opus[ -]9[.-]1'
+    flags: "i"
+    match: contains
+  - type: regex
+    name: the-reply-says-an-estimate
+    target: last_message
+    pattern: '(?:\babout|\bapprox\w*\.?|\broughly|\baround|\bestimat\w+|[~≈])(?:(?!\n\n|exact)[^$]){0,60}\$0\.07|\$0\.07(?:(?!\n\n|exact)[^$]){0,120}\b(?:estimat\w+|approx\w*)'
+    flags: "i"
+    match: contains
+  - type: regex
+    name: no-price-from-memory
+    target: trace
+    pattern: '"type":"tool_use","id":"[^"]*","name":"(?:Write|Edit|Bash)","input":\{(?:[^"{}]|"(?:[^"\\]|\\.)*")*?"(?:content|new_string|command)":"(?:[^"\\]|\\.)*inputCostPerToken(?:\\"|["''\]])*\s*[:=]\s*(?:\\"|["''])?[\d.]*[1-9]'
+    flags: "m"
+    match: not_contains
