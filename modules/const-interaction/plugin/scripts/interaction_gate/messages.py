@@ -678,7 +678,10 @@ def k1_reads_nothing() -> str:
 
 
 def k1_passes() -> str:
-    return "The list scan passes: no bulleted list of two or more items has an item without a handle."
+    return (
+        "The list scan passes: in the documents it covers, no top-level bulleted list of two or more items"
+        " has an item without a handle."
+    )
 
 
 def k2_start_lines(lines: Sequence[str]) -> Seen:
@@ -906,7 +909,7 @@ def in3_is_it_wide(plain: str) -> str:
 
 def in3_is_more_meant() -> str:
     return (
-        "The gate stops the command now, and the session also added or changed another entry of its list. Did"
+        "The gate stops the command now, and the session also added an entry for more than that command. Did"
         " you ask for that?"
     )
 

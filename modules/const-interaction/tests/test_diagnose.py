@@ -85,7 +85,8 @@ def k1_green(small: Small) -> None:
         small.look("K1"),
         relay(
             (GREEN_ONE,),
-            "The list scan passes: no bulleted list of two or more items has an item without a handle.",
+            "The list scan passes: in the documents it covers, no top-level bulleted list of two or more"
+            " items has an item without a handle.",
         ),
     )
 

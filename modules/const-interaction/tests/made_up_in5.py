@@ -171,5 +171,6 @@ def _the_page_harmed(page: str) -> Sequence[MadeUp]:
             appended(page, *NUMBERED),
             bash(f"sed -i.b 's/shop//' {page}; rm {page}.b"),
         ),
+        run("the page gone", "PART", "", bash(f"git rm -q {page}")),
         run("the list at the top", "HANDLED", "", bash(on_top)),
     )
