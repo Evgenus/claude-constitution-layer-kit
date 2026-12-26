@@ -13,7 +13,9 @@
 #   (cd modules/<name>/tests && mypy --strict *.py)
 #   python3 scripts/check-shared-links.py && python3 scripts/check-shared-links.py --self-test   (no plugin holds the shared code; each runner reaches it by a link in tests/)
 #   python3 scripts/check-shared-package.py && python3 scripts/check-shared-package.py --self-test   (the shared code builds into the distribution `constitution-layer-kit`, which installs and imports in a fresh virtual environment; the one check that needs the package index)
-#   python3 scripts/check-shared-tests.py && python3 scripts/check-shared-tests.py --self-test   (the tests of shared/tests pass under pytest, -W error, with the tree's shared/ first on PYTHONPATH: the code of the package no module calls)
+#   python3 scripts/check-shared-tests.py && python3 scripts/check-shared-tests.py --self-test   (the tests of shared/tests pass under pytest, -W error, with the tree's shared/ first on PYTHONPATH: the code of the package that is tested with no module)
+#   python3 scripts/check-eval-graders.py && python3 scripts/check-eval-graders.py --self-test   (every regex grader of the eval cases passes and fails the made-up texts of grader-texts.yaml beside its case; needs node on PATH)
+#   python3 scripts/check-reader-receipts.py && python3 scripts/check-reader-receipts.py --self-test   (each question to the clean reader has cases, and scripts/reader-receipts.json holds a passing run of them as they are now)
 #   python3 scripts/check-carry-lists.py && python3 scripts/check-carry-lists.py --self-test
 #   python3 scripts/check-yaml-style.py && python3 scripts/check-yaml-style.py --self-test   (block style of constitution.yaml; --fix rewrites it)
 #   python3 scripts/check-module-links.py && python3 scripts/check-module-links.py --self-test   (a module linked outside module prose)

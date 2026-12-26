@@ -124,7 +124,9 @@ def opened(folder: Path, scratch: Path | None = None) -> Iterator[Project]:
         shut = (*tops, store, *_superprojects(top, env))
         env |= processes.filters_off(top, env)
     except CouldNotRun as exc:
-        raise ConfigurationFailure(messages.o10_project(str(folder), str(exc))) from exc
+        held = any(os.path.exists(up / ".git") for up in (folder, *folder.parents))
+        reason = str(exc) if held else messages.o8_no_checkout()
+        raise ConfigurationFailure(messages.o10_project(str(folder), reason)) from exc
     except OSError as exc:
         reason = exc.strerror or type(exc).__name__
         raise ConfigurationFailure(messages.o10_project(str(folder), reason)) from exc

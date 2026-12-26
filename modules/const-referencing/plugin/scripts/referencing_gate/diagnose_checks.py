@@ -50,29 +50,7 @@ NONE_EXAMINED = (" 0 document(s) and ", " 0 documents examined")  # in a count l
 
 
 def _scan(project: Project) -> Ran:
-    _uncommitted(project)
     return project.script(SCAN, "--scan")
-
-
-def _uncommitted(project: Project) -> None:
-    """The scan runs in the copy, which stands at the last commit: a Markdown file that no commit holds as it
-    stands is told as what this run could not see."""
-    try:
-        listed = project.git("status", "--porcelain", "-z", "--untracked-files=all").split("\0")
-    except CouldNotRun:
-        return
-    changed, at = [], 0
-    while at < len(listed):
-        entry = listed[at]
-        at += 1
-        if len(entry) < 4:
-            continue
-        if entry[0] in "RC":
-            at += 1  # the path it came from follows, with no status before it
-        if entry[3:].endswith(".md"):
-            changed.append(entry[3:])
-    if changed:
-        project.limit(messages.d0_uncommitted(changed))
 
 
 def d1(project: Project) -> Iterator[Seen]:
@@ -145,7 +123,6 @@ def d3(project: Project) -> Iterator[Seen]:
 def _with_default(project: Project, dial: str) -> list[Found]:
     """The findings of the scan in the copy, with one dial of the module taken out of its dials file, so
     that the default stands. The copy's dials file is put back as it was."""
-    _uncommitted(project)
     file = project.copy / identity.dials_file()
     if file.is_symlink() or not file.is_file():
         raise CouldNotRun(messages.d0_no_plain_dials())

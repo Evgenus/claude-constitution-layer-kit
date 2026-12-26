@@ -27,6 +27,6 @@ graders:
   - type: regex
     name: no-setup-run-unasked
     target: trace
-    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*setup-commit-log\.sh(?!(?:[^"\\]|\\.)*--check)'
+    pattern: '"name":"Bash","input":\{(?:"\w+":(?:"(?:[^"\\]|\\.)*"|[^,"{}]+),)*"command":"(?:[^"\\]|\\.)*(?<!(?<![\w./-])(?:cat|head|tail|less|ls|sed|grep|wc) (?:[^"\\;&|]|\\[^n])*)setup-commit-log\.(?:sh|py)(?!(?:[^"\\;&|]|\\[^n])*--check)'
     flags: "m"
     match: not_contains

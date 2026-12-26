@@ -781,13 +781,6 @@ def d0_no_plain_dials() -> str:
     return f"`{_file()}` is no plain file in the copy"
 
 
-def d0_uncommitted(paths: Sequence[str]) -> str:
-    return (
-        f"The scan ran on the last commit, and these Markdown files differ from it: {_items(paths)}. What"
-        " they hold now is not checked here."
-    )
-
-
 def d0_scan_stops(line: str) -> str:
     return f"the scan in the copy could not run: {escaped(line) or 'it printed nothing'}"
 

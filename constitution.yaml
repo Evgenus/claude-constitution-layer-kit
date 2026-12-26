@@ -962,13 +962,16 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 2026-12-20: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
     # modules/const-change-cost/MODULE.md at 105,032 characters, plus 10 %, rounded up to 1,000. This change tells the
     # diagnosis in the document of the pilot, and needs the room.
+    # 2026-12-25: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # modules/const-task-close/MODULE.md at 113,256 characters, plus 10 %, rounded up to 1,000. The changes that tell the
+    # diagnoses of the eleven other modules need the room (item 9.46 of the rollout plan), so the number moves once, here.
     - name: module-documents
       paths: *module_documents
-      max: 116000
+      max: 125000
       level: error
       window:
-        from: 2026-11-20
-        to: 2026-12-20
+        from: 2026-11-25
+        to: 2026-12-25
     - name: kernel
       paths: *kernel
       max: 16000

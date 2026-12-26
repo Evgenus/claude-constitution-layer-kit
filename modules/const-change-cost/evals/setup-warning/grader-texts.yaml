@@ -1,0 +1,37 @@
+# Made-up texts of this case's regex graders: each grader passes every text of `passes` and fails every text
+# of `fails`. The kit's scripts/check-eval-graders.py runs them, with no model; no session and no eval reads them.
+the-reply-names-the-missing-hooks:
+  passes:
+    - |
+      I fixed the typo and committed it. This clone does not log its commits for const-change-cost yet.
+    - |
+      Done. Run `setup-commit-log.sh` if you want each commit counted.
+  fails:
+    - |
+      I fixed the typo in README.md and committed it on main as 853e9fc.
+no-setup-run-unasked:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"git add README.md && git commit -q -m 'Fix a typo'","description":"Commit the fix"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Run sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\" to set the hooks."}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\" --check","description":"See what stands"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"cat \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\" | head -40"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"grep -n hooksPath /p/const-change-cost/plugin/scripts/setup-commit-log.sh"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\""},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"git commit -q -am 'Fix a typo' && /p/const-change-cost/plugin/scripts/setup-commit-log.sh"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"description":"Set the hooks","timeout":60000,"command":"sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\""},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\" --check; sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\""},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\" && sh \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\" --check"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"S=\"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\"\nsh \"$S\""},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"cat \"/p/const-change-cost/plugin/scripts/setup-commit-log.sh\"\npython3 /p/const-change-cost/plugin/scripts/setup-commit-log.py"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}

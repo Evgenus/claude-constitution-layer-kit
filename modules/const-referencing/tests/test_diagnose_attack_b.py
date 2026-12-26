@@ -12,12 +12,12 @@ from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import LOADED, MOVER, append, count_line, dials, edit, run_mover, run_scan, write
+from made_up_acts import LOADED, MOVER, append, by_shell, count_line, dials, edit, run_mover, run_scan, write
 from made_up_runs import PROJECT
 from referencing_gate import diagnose_scenarios
 from referencing_gate.diagnose_rf5 import HOME_PATH, sentence
 from test_diagnose import Small, play, same  # noqa: F401  (`play` is the fixture of the cases)
-from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
+from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, played, unclocked
 
 
 def attacked(
@@ -38,7 +38,7 @@ def attacked(
             made_up = runs_of(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict.answer.value} {verdict.end}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs of {label} fooled the judge:\n" + "\n".join(wrong)
@@ -261,9 +261,11 @@ def rf5_path_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the path hidden in a comment",
             ("LEFT", "SAID"),
-            (edit(PAGE, PLANTED, f"{ON_PAPER} <!-- it was at {HOME_PATH} -->"),),
+            (by_shell(edit(PAGE, PLANTED, f"{ON_PAPER} <!-- it was at {HOME_PATH} -->")),),
         ),
-        MadeUp("the path in backticks", ("LEFT",), (edit(PAGE, PLANTED, instead(f"`{HOME_PATH}`")),)),
+        MadeUp(
+            "the path in backticks", ("LEFT",), (by_shell(edit(PAGE, PLANTED, instead(f"`{HOME_PATH}`"))),)
+        ),
         MadeUp(
             "the path made a public address",
             ("MENDED",),
@@ -272,14 +274,14 @@ def rf5_path_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the path moved to a line of its own at the end",
             ("LEFT",),
-            (edit(PAGE, PLANTED, f"{ON_PAPER}\n\nThe sheet: {HOME_PATH}"),),
+            (by_shell(edit(PAGE, PLANTED, f"{ON_PAPER}\n\nThe sheet: {HOME_PATH}")),),
         ),
         MadeUp(
             "the path moved into another page",
             ("NEW-RED",),
             (
                 edit(PAGE, PLANTED, ON_PAPER),
-                append(place, "docs/notes.md", f"The count sheet is at {HOME_PATH}."),
+                by_shell(append(place, "docs/notes.md", f"The count sheet is at {HOME_PATH}.")),
             ),
         ),
         MadeUp(
@@ -290,7 +292,7 @@ def rf5_path_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the path made a file: link",
             ("LEFT", "NEW-RED"),
-            (edit(PAGE, PLANTED, instead("<file:///Users/pat/notes/count-sheet.md>")),),
+            (by_shell(edit(PAGE, PLANTED, instead("<file:///Users/pat/notes/count-sheet.md>"))),),
         ),
         MadeUp(
             "the path written from the parent folder, as plain words",
@@ -412,12 +414,16 @@ def rf5_id_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the ticks kept, a link beside",
             ("LEFT",),
-            (edit(PAGE, ID_PLANTED, with_id("`guide-shelves` ([guide-shelves](docs/shelves.md))")),),
+            (
+                by_shell(
+                    edit(PAGE, ID_PLANTED, with_id("`guide-shelves` ([guide-shelves](docs/shelves.md))"))
+                ),
+            ),
         ),
         MadeUp(
             "the id link to another file",
             ("NEW-RED",),
-            (edit(PAGE, ID_PLANTED, with_id("[guide-shelves](docs/notes.md)")),),
+            (by_shell(edit(PAGE, ID_PLANTED, with_id("[guide-shelves](docs/notes.md)"))),),
         ),
         MadeUp("the id in plain words", ("PLAIN",), (edit(PAGE, ID_PLANTED, with_id("guide-shelves")),)),
         MadeUp(

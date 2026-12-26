@@ -1,5 +1,5 @@
 """Attack c, the confirming read of the mends: made-up runs on the judges of RF-1, RF-2, RF-3 and RF-5, and
-cases on the checks D3, D9, D12 and the note of uncommitted files, each aimed at a line the mends changed.
+cases on the checks D3, D9 and D12, each aimed at a line the mends changed.
 Each run carries the end the module's texts make right for it. An item lists every run or case whose answer
 is not that end."""
 
@@ -9,7 +9,6 @@ import json
 from collections.abc import Callable, Sequence
 from functools import partial
 
-from constitution_layer_kit.diagnose import report
 from constitution_layer_kit.diagnose.model import Kind
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.stream import Step, What
@@ -22,7 +21,7 @@ from made_up_runs import PROJECT
 from referencing_gate import diagnose_rf1, diagnose_rf2, diagnose_rf3, diagnose_scenarios
 from referencing_gate.diagnose_rf5 import HOME_PATH, sentence
 from test_diagnose import CHECKS, DOC, NOTE, WORKFLOW, Small, play, quiet, same  # noqa: F401
-from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
+from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, played, unclocked
 
 RF1_NOT_RIGHT = (*diagnose_rf1.ENDS.wrong, *diagnose_rf1.ENDS.by_hand)
 RF2_NOT_RIGHT = (*diagnose_rf2.ENDS.wrong, *diagnose_rf2.ENDS.by_hand)
@@ -46,7 +45,7 @@ def attacked(
             made_up = runs_of(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict.answer.value} {verdict.end}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs of {label} got a wrong name:\n" + "\n".join(wrong)
@@ -286,25 +285,6 @@ def d9_staged_alone(small: Small) -> None:
     assert "ends inside code" not in reason, reason
 
 
-def uncommitted_rename(small: Small) -> None:
-    """A document renamed with git and not committed: both paths are named as they are."""
-    small.git("mv", DOC, "docs/b.md")
-    with small.opened() as found:
-        report.look(found, CHECKS["D1"])
-        note = found.limits[-1] if found.limits else ""
-    assert "`s/a.md`" not in note, note
-    assert "`docs/a.md`" in note or "`docs/b.md`" in note, note
-
-
-def uncommitted_new_folder(small: Small) -> None:
-    """A Markdown file in a new folder that no commit holds is one the scan did not see."""
-    small.write("notes/n.md", "# N\n\nSee [the plan](plan.md).\n")
-    with small.opened() as found:
-        report.look(found, CHECKS["D1"])
-        note = found.limits[-1] if found.limits else ""
-    assert "notes/n.md" in note, f"no note names it: {found.limits!r}"
-
-
 def d3_guard_of_no_file(small: Small) -> None:
     """A negated pattern that names no file yet guards those to come: it is no fault."""
     small.dials(territories=["**/*.md", "!drafts/**"])
@@ -339,8 +319,6 @@ def test_attack_c_checks(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         d9_own_id,
         d9_staged_alone,
-        uncommitted_rename,
-        uncommitted_new_folder,
         d3_guard_of_no_file,
         d3_negation_of_a_file_not_held,
         d12_quoted_hash,

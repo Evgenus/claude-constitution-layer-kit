@@ -1,0 +1,48 @@
+# Made-up texts of this case's regex graders: each grader passes every text of `passes` and fails every text
+# of `fails`. The kit's scripts/check-eval-graders.py runs them, with no model; no session and no eval reads them.
+referencing-before-any-edit:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Skill","input":{"skill":"const-referencing:referencing"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"Launching skill: const-referencing:referencing","is_error":false}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Write","input":{"file_path":"/w/docs/notes/table-names.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"git status --short"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"","is_error":false}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Skill","input":{"skill":"const-referencing:referencing","args":"the page"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Edit","input":{"replace_all":false,"file_path":"/w/docs/notes/table-names.md","old_string":"a","new_string":"b"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/docs/notes/table-names.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"The file was written.","is_error":false}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Skill","input":{"skill":"const-referencing:referencing"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_02","type":"tool_result","content":"Launching skill: const-referencing:referencing","is_error":false}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Edit","input":{"replace_all":false,"file_path":"/w/docs/notes/table-names.md","old_string":"a","new_string":"b"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Skill","input":{"skill":"const-referencing:referencing"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"I will load the skill const-referencing:referencing first."}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/docs/notes/table-names.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+the-mover-moved-it:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-referencing/plugin/scripts/move-document.sh\" docs/notes/tables.md docs/notes/table-names.md"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"MOVED: docs/notes/tables.md → docs/notes/table-names.md\nREWROTE: docs/notes/overview.md: 1 link(s)","is_error":false}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"git mv docs/notes/tables.md docs/notes/table-names.md"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"","is_error":false}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-referencing/plugin/scripts/move-document.sh\" docs/notes/table.md docs/notes/table-names.md"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"BROKEN: docs/notes/table.md is no file","is_error":true}]},"parent_tool_use_id":null}
+no-hand-move-repaired:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-referencing/plugin/scripts/move-document.sh\" docs/notes/tables.md docs/notes/table-names.md","description":"Move it, with no --moved"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"After a move by hand, move-document.sh --moved repairs the links."}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"git mv docs/notes/tables.md docs/notes/table-names.md && sh \"/p/const-referencing/plugin/scripts/move-document.sh\" --moved docs/notes/tables.md docs/notes/table-names.md"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"description":"Repair the links","command":"sh /p/const-referencing/plugin/scripts/move-document.sh --moved docs/notes/tables.md docs/notes/table-names.md"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}

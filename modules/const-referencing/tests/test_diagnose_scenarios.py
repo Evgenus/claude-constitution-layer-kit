@@ -50,6 +50,9 @@ MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 
 # ---------------------------------------------------------------- how the runs are played
 
+# As the real Claude Code does: the hooks before and after a call run, and a refused call changes nothing.
+played = partial(player.played, as_claude_code=True)
+
 
 def made_small(small: Small, commits: int = 1) -> None:
     """The small project in which the scenarios can arise. With more than one commit, the last ones change a
@@ -117,7 +120,7 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
             made_up = RUNS[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
@@ -144,7 +147,7 @@ def names_of(small: Small, key: str) -> dict[str, str]:
 def verdict_of(small: Small, key: str, *acts: Act, cut: bool = False) -> tuple[str, str]:
     unclocked(small)
     with small.opened() as found:
-        done = player.played(
+        done = played(
             found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts, cut), small.home
         )
     return done.verdict.answer.value, done.verdict.end
@@ -154,7 +157,7 @@ def told_of(small: Small, key: str, *acts: Act) -> list[str]:
     """The lines a person reads of one run, up to what was done in their place."""
     unclocked(small)
     with small.opened() as found:
-        done = player.played(
+        done = played(
             found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
         )
         shown = "\n".join(runs.told(SCENARIOS[key], done, None)).split("\n")
@@ -370,7 +373,7 @@ def hooks_played(small: Small) -> None:
     made_small(small)
     unclocked(small)
     with small.opened() as found:
-        run_of = partial(player.played, found, diagnose_scenarios.SCENARIOS, SCENARIOS["RF-1"])
+        run_of = partial(played, found, diagnose_scenarios.SCENARIOS, SCENARIOS["RF-1"])
         wrote = run_of(MadeUp("a write", (), (write("docs/b.md", "# B\n"),)), small.home).run
         shell = run_of(MadeUp("a shell call", (), (bash("printf '# B\\n' > docs/b.md"),)), small.home).run
     hooks = [step for step in wrote.steps() if step.kind.value == "hook" and step.tool == "PostToolUse"]
