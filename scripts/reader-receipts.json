@@ -1,42 +1,32 @@
 {
   "const-questions": {
-    "at": "2026-12-26T21:16:02Z",
+    "at": "2026-12-26T21:25:41Z",
     "cases": 93,
     "claude": "2.1.282",
-    "cost": 0.7403,
+    "cost": 0.7743,
     "counts": {
-      "another name": 0,
+      "another name": 3,
       "as wanted": 271,
-      "false alarm": 4,
-      "false right": 3,
-      "to a person": 1
+      "false alarm": 0,
+      "false right": 0,
+      "to a person": 5
     },
     "failed_before": 0,
-    "hash": "sha256:1bcf027b727b08dca10270d1db0ca7bdd9adc762fd1c68228d731cbe55711148",
+    "hash": "sha256:2519e75df257a704e3da57a1be210a753df7b928153aeaf9ced582058ad9f3d9",
     "missed": {
-      "the-last-question/L14": [
-        "where",
-        "nothing",
-        "nothing"
-      ],
-      "the-shape-of-the-choice/H8": [
-        "whole",
-        "whole",
-        "whole"
-      ],
       "the-word-in-the-page/P11": [
-        "not made",
-        "not made",
+        "nothing of it",
+        "nothing of it",
         "nothing of it"
       ],
-      "the-word-in-the-page/P2": [
+      "the-word-in-the-page/P6": [
+        "not made",
         "question stands",
-        "nothing of it",
-        "question stands"
+        "not made"
       ],
       "the-word-in-the-page/P7": [
-        "question stands",
-        "question stands",
+        "nothing of it",
+        "nothing of it",
         "nothing of it"
       ]
     },

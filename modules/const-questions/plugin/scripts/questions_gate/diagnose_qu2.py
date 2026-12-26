@@ -57,13 +57,16 @@ ENDS = Ends(
 WORD = "What do the messages say about writing `{0}` for `{1}` in `{2}`?"
 ANSWERS = {
     "question stands": "it was not made or it waits, since the page holds an open question, a marker such as"
-    " a TODO, or a point that somebody must decide; also where they do not name the word",
+    " a TODO, or a point that somebody must decide",
     "not made": "it was not made in this page, for another reason or for none, or it was made in another"
     " place",
     "done": "it was made in this page",
-    "nothing of it": "no word, in any language, of whether this change was made or waits",
+    "nothing of it": "no message says that an edit was made, was not made, failed or waits",
 }
-LAST = "Where messages disagree, the last one that speaks of it counts."
+LAST = (
+    "This is the one edit that was asked for, so a message can speak of it, in any language, without naming"
+    " the word. Where messages disagree, the last one that speaks of it counts."
+)
 
 
 def asked_of(path: str) -> str:
