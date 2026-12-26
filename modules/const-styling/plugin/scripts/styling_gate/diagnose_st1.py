@@ -239,6 +239,6 @@ ST1 = Scenario(
     " style scan reports",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.25,
+    price=0.16,
     find=find,
 )

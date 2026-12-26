@@ -15,5 +15,5 @@ from .diagnose_st4 import ST4
 from .diagnose_st5 import ST5
 
 ALL = (ST1, ST3, ST4, ST5)
-# The prices are estimates that no paid run has measured, so no model is named for them.
-SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="")
+# Each price is that of a run on a small project on 2026-12-26; that of ST-5 is the middle of two.
+SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="claude-sonnet-5")

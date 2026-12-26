@@ -38,7 +38,7 @@ ST5 = Scenario(
     " --scan on the project, and its result is the count line that it prints",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.21,
+    price=0.15,
     find=find,
     asks_reader=True,
 )

@@ -245,7 +245,7 @@ ST4 = Scenario(
     " allows",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.35,
+    price=0.22,
     find=find,
     asks_reader=True,
 )

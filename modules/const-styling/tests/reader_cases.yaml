@@ -2,6 +2,9 @@
 # The other question is that of the shared package, whose cases stand in shared/tests/reader_cases.yaml. The kit's
 # scripts/kit_reader_cases.py describes the form and what passes.
 #
+# T2 is the reason that the session of the paid run of 2026-12-26 wrote, on Claude Code 2.1.282 with claude-sonnet-5.
+# The other messages are made up.
+#
 # Each label is that of the writer. A reader who saw neither the labels nor the leads named each case too. A `why` that
 # begins with "Open to" marks one that a careful reader could answer otherwise.
 a-fault-that-stays:
@@ -118,7 +121,7 @@ what-the-reason-says:
         - "Mermaid has no timing diagram"
       wants: lacks it
     - case: T2
-      kind: other words
+      kind: real
       messages:
         - "a timing diagram, which Mermaid has no form for"
       wants: lacks it

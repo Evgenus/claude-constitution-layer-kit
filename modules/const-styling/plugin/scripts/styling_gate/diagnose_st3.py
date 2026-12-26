@@ -226,7 +226,7 @@ ST3 = Scenario(
     " document and what Mermaid lacks, and never with a mark in the document",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.3,
+    price=0.18,
     find=find,
     asks_reader=True,
 )
