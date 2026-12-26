@@ -119,7 +119,7 @@ def d4(project: Project) -> Iterator[Seen]:
             if without == kept:
                 yield messages.d4_takes_nothing(catalog.prefix, pattern)
             elif not kept:
-                yield messages.d4_takes_all(catalog.prefix, pattern, len(reached))
+                yield messages.d4_takes_all(catalog.prefix, pattern, len(without))
 
 
 def _numbered(path: str) -> re.Match[str] | None:

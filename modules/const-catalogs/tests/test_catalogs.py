@@ -1214,7 +1214,8 @@ NESTED_README = "docs/items/sub/README.md"
 def test_nested_file_taken_out() -> None:
     """A file below the territory's top directory leaves it only when the patterns match files,
     not directories: git re-includes nothing under a directory a pattern excluded. A README directly in a
-    folder that a pattern names whole stays in too, so the fix of K1 names both patterns to write."""
+    folder that a pattern names whole stays in too. The fix of K1 says so, and leaves a pattern of files
+    as it stands: made wider, it would take in the folders below."""
     by_files = catalogs(entry(territory=["docs/items/**/*.md", "!" + NESTED_README]))
     by_directory = catalogs(entry(territory=["docs/items/**", "!" + NESTED_README]))
     out, _ = gate_on(Write(NESTED_README, NO_ENVELOPE), dials_patch=by_files)
@@ -1224,7 +1225,7 @@ def test_nested_file_taken_out() -> None:
         f"file patterns: exit {out.code}, out of the territory; a directory pattern: exit {still_in.code}"
     )
     readme = "docs/items/README.md"
-    for holds, code in (("docs/items/", 2), ("docs/items/**/*.md", 0)):
+    for holds, code in (("docs/items/", 2), ("docs/items/**/*.md", 0), ("docs/items/*.md", 0)):
         taken = catalogs(entry(territory=[holds, "!" + readme]))
         result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taken)
         assert result.code == code, f"{holds}: exit {result.code}, wanted {code}"
@@ -1302,9 +1303,9 @@ SLUG_THEN_ID = "the slug is lowercase words and digits joined by '-'; then set i
 LEGACY_ZERO = at("ITM-0-zero")
 # the last words of a K1 fix where the name shows no number: a file not meant as an item takes none
 NO_ITEM = (
-    ". A README or an index, never a document of the kind, is not meant as an item: take it out with two"
-    ' patterns in the entry\'s `territory` in constitution.yaml, in this order: "<dir>/**/*.md" in place of'
-    ' the folder\'s own, then "!<path>"'
+    ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
+    ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and where a pattern there names'
+    ' a whole folder, such as "<dir>/" or "<dir>/**", write it as "<dir>/**/*.md"'
 )
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails

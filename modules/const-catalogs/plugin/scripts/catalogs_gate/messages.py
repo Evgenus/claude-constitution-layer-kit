@@ -107,11 +107,11 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
 
 def _or_no_item() -> str:
     """The way out for a file not meant as an item. A name that shows a number is never such a file. Git takes
-    no file out of a folder that a pattern names whole, so the way names both patterns."""
+    no file out of a folder that a pattern names whole, so such a pattern gives way to one of files."""
     return (
-        ". A README or an index, never a document of the kind, is not meant as an item: take it out with two"
-        f' patterns in the entry\'s `territory` in {_file()}, in this order: "<dir>/**/*.md" in place of the'
-        ' folder\'s own, then "!<path>"'
+        ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
+        f' "!<path>" at the end of the entry\'s `territory` in {_file()}, and where a pattern there names a'
+        ' whole folder, such as "<dir>/" or "<dir>/**", write it as "<dir>/**/*.md"'
     )
 
 
@@ -415,9 +415,10 @@ def d4_takes_nothing(prefix: str, pattern: str) -> Seen:
         Kind.FACT,
         f"the pattern `{echoed(pattern)}` of the catalog '{prefix}' in `{_ns()}.catalogs`",
         (f"the catalog takes in the same documents with `{echoed(pattern)}` and without it",),
-        "It takes nothing out. A negated pattern takes a file out only where the gate's matching lets it:"
-        " directly under the top folder of a territory written `<dir>/**` or `<dir>/*`, and anywhere in a"
-        " territory of file patterns.",
+        "It takes nothing out that the other patterns leave in. Where no other '!' pattern takes the same"
+        " files out, the cause is the gate's matching. That lets a file out only directly under the top"
+        " folder of a territory written `<dir>/**` or `<dir>/*`, and anywhere in a territory of file"
+        " patterns.",
         None,
     )
 
@@ -473,7 +474,7 @@ def d6_outside(catalog: Catalog, paths: Sequence[str], count: int, pattern: str 
         _entry_of(catalog),
         (f"{count} file(s) named {_form(catalog)} lie outside its territory:", *_listed(paths, count)),
         "This catalog judges none of these files. A new item under a number that one of them carries is let"
-        " through.",
+        " through, unless this catalog holds that number too.",
         fix,
     )
 

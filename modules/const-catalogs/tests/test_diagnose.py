@@ -423,9 +423,9 @@ CASES_D3 = (
 
 
 NEGATION_MEANS_NOTHING = (
-    "It takes nothing out. A negated pattern takes a file out only where the gate's matching lets it:"
-    " directly under the top folder of a territory written `<dir>/**` or `<dir>/*`, and anywhere in a"
-    " territory of file patterns."
+    "It takes nothing out that the other patterns leave in. Where no other '!' pattern takes the same files"
+    " out, the cause is the gate's matching. That lets a file out only directly under the top folder of a"
+    " territory written `<dir>/**` or `<dir>/*`, and anywhere in a territory of file patterns."
 )
 
 
@@ -457,6 +457,14 @@ def d4_takes_everything(small: Small) -> None:
             "The catalog takes in no document, so the gate judges no name or number of it.",
         ),
     )
+
+
+def d4_each_takes_the_last(small: Small) -> None:
+    """Each of the two takes out the one document that the other leaves in."""
+    apart = ["docs/adr/**", f"!{FIRST}", f"!{SECOND}"]
+    small.dials(catalogs=[{**ADR, "territory": apart}])
+    line = "the other patterns take in 1 document(s), and with it the catalog takes in none"
+    same([seen.evidence for seen in small.look("D4").seen], [(line,), (line,)])
 
 
 def d4_two_take_everything(small: Small) -> None:
@@ -493,6 +501,7 @@ def d4_no_catalog(small: Small) -> None:
 
 CASES_D4 = (
     d4_takes_nothing,
+    d4_each_takes_the_last,
     d4_two_take_everything,
     d4_takes_everything,
     d4_quiet,
@@ -628,7 +637,7 @@ CASES_D5 = (
 
 OUTSIDE_MEANS = (
     "This catalog judges none of these files. A new item under a number that one of them carries is let"
-    " through."
+    " through, unless this catalog holds that number too."
 )
 
 
