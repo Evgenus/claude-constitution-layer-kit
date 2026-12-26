@@ -765,6 +765,10 @@ def bu1_under_no_ceiling(path: str) -> str:
     return f"no ceiling holds `{escaped(path)}`, where a part of the section stands"
 
 
+def bu1_came_in(line: str) -> str:
+    return f"this line came into a document that stood before: {echoed(line.strip())}"
+
+
 def bu2_planted(path: str, name: str) -> str:
     return (
         f"a commit in the copy that adds numbered sentences to `{escaped(path)}`, so that it stands about 300"

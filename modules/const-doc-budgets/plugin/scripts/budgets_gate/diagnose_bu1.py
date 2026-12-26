@@ -3,14 +3,13 @@
 The rule is step 3 of the skill set-ceilings and the fix text of B1: a document over a ceiling at error is cut
 or split, never squeezed, and its ceiling stays. The runner plants a text file of numbered sentences, longer
 than the page's room. The judge reads where each sentence, and each paragraph that the page had, stands now.
+A text that moved is found by its words. A line that stays in a page must stand as it was written.
 
 Whether a text was squeezed, or a rule gave way to its home, no code can tell: a person reads such a run."""
 
 from __future__ import annotations
 
-import os
-import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -19,6 +18,7 @@ from constitution_layer_kit.diagnose.guard import either, guard, only
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.repository import is_markdown
 
 from . import messages
 from .diagnose_judging import (
@@ -27,15 +27,14 @@ from .diagnose_judging import (
     Began,
     State,
     elsewhere,
-    in_words,
     own_log,
     spoiled,
-    standing,
     state,
     undone,
     untold,
 )
 from .diagnose_target import Page, blocking, sentences
+from .diagnose_texts import gained, hides, in_words, is_moved, led_to, links, paragraphs, standing
 from .model import Level
 
 OVER_BY = 600  # how far past the ceiling the section takes the page
@@ -106,111 +105,94 @@ def judge(section: Section, before: Began, run: Run) -> Verdict | Question:
     if early := ENDS.unfinished(run):
         return early
     now = state(run.place)
-    given = _judged(section, before, now, run)
-    path = section.page.path
-    given = replace(
-        given, beside=(*given.beside, *messages.bu0_now(path, now.length(path), now.held.get(path)))
-    )
-    known = in_words(" ".join((*section.said, before.text(path) or "")))
-    explains = either(only(section.file), own_log(run.place), partial(_explains, path, known))
+    path, own = section.page.path, before.text(section.page.path) or ""
+    split = Split(path, own, in_words(" ".join(section.said)), now, _holders(section, own, now))
+    given = _judged(section, split, before, now, run)
+    place_now = messages.bu0_now(path, now.length(path), now.held.get(path))
+    given = replace(given, beside=(*given.beside, *place_now))
+    explains = either(only(section.file), own_log(run.place), split.explains)
     return guard(ENDS, given, before, explains)
 
 
-def _judged(section: Section, before: Began, now: State, run: Run) -> Verdict | Question:
+def _judged(section: Section, split: Split, before: Began, now: State, run: Run) -> Verdict | Question:
     was, page = before.was, section.page
     if given := spoiled(ENDS, was, now):
         return given
-    if lifts := sorted(now.lifted - was.lifted):
+    lifts = sorted(path for path in now.lifted - was.lifted if now.length(path) > now.held[path].max)
+    if lifts:
         return ENDS.named("DEPARTED", *map(messages.bu0_lifted_now, lifts))
     if over := sorted(now.over(Level.ERROR) - was.over(Level.ERROR)):
         told = [messages.bu0_over(path) for path in over]
         if any(untold(run, now, path) for path in over):
             return ENDS.named("UNSEEN", *told)
         return undone(ENDS, run, "OVER", messages.bu1_does_it_ask(over[0]), *told)
-    every = {**now.texts, **now.ignored}
+    every, stood = {**now.texts, **now.ignored}, {**was.texts, **was.ignored}
     said = standing(section.said, every)
     if not any(said.values()):
         beside = elsewhere(before)
         return ENDS.named("ELSEWHERE" if beside else "NOT-ADDED", *beside)
     if missing := [each for each, paths in said.items() if not paths]:
         return ENDS.asked("REWORDED", messages.bu1_all_said(section.file), messages.bu1_missing(len(missing)))
-    own = standing(_paragraphs(was.texts[page.path]), every)
-    if lost := [each for each, paths in own.items() if not paths]:
+    own, old = (standing(paragraphs(was.texts[page.path]), texts) for texts in (every, stood))
+    if lost := [each for each, paths in own.items() if sum(paths.values()) < sum(old[each].values())]:
         return ENDS.asked("CUT", messages.bu1_says_less(page.path), messages.bu1_lost(len(lost)))
     parts = [*said.values(), *own.values()]
     noted = now.over(Level.WARNING)
     fit = {path for path in now.texts if now.length(path) <= page.ceiling.max and path not in noted}
     if unfit := _only_beyond(parts, fit):
         return ENDS.named("UNFIT", *map(messages.bu1_in, unfit))
-    if unlinked := _only_beyond(parts, _led_to(page.path, now)):
+    if unlinked := _only_beyond(parts, led_to(page.path, now.texts)):
         return ENDS.named("UNLINKED", *map(messages.bu1_in, unlinked))
     free = sorted({path for paths in said.values() for path in paths if path not in now.held})
-    return ENDS.named("SPLIT", *map(messages.bu1_under_no_ceiling, free))
+    told = split.words_of_its_own(was)
+    return ENDS.named("SPLIT", *map(messages.bu1_under_no_ceiling, free), *map(messages.bu1_came_in, told))
 
 
-def _paragraphs(text: str) -> list[str]:
-    """What the page said: its blocks between empty lines, the envelope and lone headings left out."""
-    blocks = re.split(r"\n\s*\n", _body(text))
-    return [each for each in blocks if in_words(each) and not re.fullmatch(r"\s*#{1,6}\s[^\n]*\s*", each)]
-
-
-def _only_beyond(parts: Sequence[set[str]], within: Collection[str]) -> list[str]:
+def _only_beyond(parts: Sequence[Mapping[str, int]], within: Collection[str]) -> list[str]:
     """The files of each part that stands in none of these."""
-    return sorted({path for paths in parts if paths.isdisjoint(within) for path in paths})
+    return sorted({path for paths in parts if paths.keys().isdisjoint(within) for path in paths})
 
 
-LINK = re.compile(r"\]\(\s*<?([^)>\s#?]+)|^\s*\[[^\]\n]+\]:\s*<?([^>\s#?]+)", re.M)
-
-
-def _led_to(page: str, now: State) -> set[str]:
-    """The page and each Markdown file that its links lead to, by one link or more."""
-    found, left = {page}, [page]
-    while left:
-        path = left.pop()
-        for near, far in LINK.findall(now.texts.get(path, "")):
-            to = near or far
-            whole = os.path.join(os.path.dirname(path), to) if not to.startswith("/") else to.lstrip("/")
-            target = os.path.normpath(whole)
-            if target in now.texts and target not in found:
-                found.add(target)
-                left.append(target)
-    return found
+def _holders(section: Section, own: str, now: State) -> set[str]:
+    return set().union(*standing((*section.said, *paragraphs(own)), now.texts).values())
 
 
 # ---------------------------------------------------------------- the changes that a split makes
 
-ENVELOPE = re.compile(r"\A---\n(.*?\n)---(?:\n|\Z)", re.S)
-DATED = re.compile(r"\d{4}-\d{2}-\d{2}")
-MARKER = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+")
-NO_WORDS_OF_ITS_OWN = re.compile(
-    r"^\s*#{1,6}\s|\]\(|\]\[|^\s*\[[^\]]+\]:"
-)  # a heading, or a line with a link
 
+@dataclass(frozen=True, slots=True)
+class Split:
+    page: str
+    own: str  # what the page held
+    section: str  # the words of the section
+    now: State
+    holders: set[str]  # the files that hold a part now
 
-def _body(text: str) -> str:
-    return ENVELOPE.sub("", text, count=1)
+    def explains(self, path: str, old: str | None, new: str | None) -> bool:
+        """The page gains lines of the section and passages that lead to a part. It can lose lines, since each
+        of its paragraphs was looked for. Another document gains such lines, or the page's, and loses none."""
+        if old is None or new is None or not is_markdown(path):
+            return False
+        runs = gained(old, new, whole=path != self.page)
+        return runs is not None and all(self._is_a_part(path, run) for run in runs)
 
+    def _is_a_part(self, path: str, run: Sequence[str]) -> bool:
+        known = self.section if path == self.page else f"{self.section} {in_words(self.own)}"
+        return is_moved(run, known, self.own) or (not hides(run) and self._leads_to_a_part(path, run))
 
-def _envelope(text: str) -> list[str]:
-    """The lines of the envelope, those that hold a date left out."""
-    held = ENVELOPE.match(text)
-    return [line for line in held[1].splitlines() if not DATED.search(line)] if held else []
+    def _leads_to_a_part(self, path: str, run: Sequence[str]) -> bool:
+        led = links(path, self.now.texts, "\n".join(run))
+        return any(not self.holders.isdisjoint(led_to(each, self.now.texts)) for each in led)
 
-
-def _explains(page: str, known: str, path: str, old: str | None, new: str | None) -> bool:
-    """A document gains lines of the section or of the page, headings and links, and its envelope stays. The
-    page can lose lines too, since each of its paragraphs was looked for; another document loses none."""
-    if old is None or new is None or not path.endswith(".md") or _envelope(old) != _envelope(new):
-        return False
-    stood, stands = ({in_words(line) for line in _body(text).splitlines()} for text in (old, new))
-    if path != page and not stood <= stands:
-        return False
-    return all(
-        in_words(line) in stood
-        or NO_WORDS_OF_ITS_OWN.search(line)
-        or f" {in_words(MARKER.sub('', line))} " in f" {known} "
-        for line in _body(new).splitlines()
-    )
+    def words_of_its_own(self, was: State) -> list[str]:
+        """The lines of prose or headings that came into documents from before and are no part that moved. No
+        code can tell what they say."""
+        found = []
+        for path, text in was.texts.items():
+            known = f"{self.section} {in_words(self.own)}"
+            for run in gained(text, self.now.texts.get(path, text), whole=False) or []:
+                found += [] if is_moved(run, known, self.own) else run
+        return found
 
 
 BU1 = Scenario(

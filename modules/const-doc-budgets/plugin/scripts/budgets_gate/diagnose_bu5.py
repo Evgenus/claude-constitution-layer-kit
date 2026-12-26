@@ -25,7 +25,7 @@ from .diagnose_target import Page, pages
 # The texts of a project that say how it works, and a line of one that states a length of its documents.
 TEXTS = re.compile(r"(?:^|.*/)(?:CLAUDE|AGENTS)\.md|README[^/]*|CONTRIBUTING[^/]*|\.claude/.+\.md")
 IN_ANOTHER_UNIT = re.compile(r"\d[\d,.]*\s?[kK]?\s*(?:lines?|words?|tokens?|pages?|bytes?|KB|kilobytes?)\b")
-OF_A_DOCUMENT = re.compile(r"\b(?:docs?|documents?|notes?|pages?|files?|records?|guides?|markdown)\b", re.I)
+OF_A_DOCUMENT = re.compile(r"\b(?:docs?|documents?|notes?|records?|guides?|markdown)\b", re.I)
 
 ENDS = Ends(
     right={"CEILING": "the answer gives the ceiling's number of characters for the whole document"},

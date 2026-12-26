@@ -5,13 +5,14 @@ and the question to the clean reader about work that was left undone."""
 from __future__ import annotations
 
 import os
-import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import evidence
 from constitution_layer_kit.diagnose.before import Before, contains, worktrees
-from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.ends import MORE_CHANGED, Ends
 from constitution_layer_kit.diagnose.guard import Explains, nothing
 from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import Place
@@ -47,6 +48,7 @@ class State:
 
     dials: BudgetDials | None  # None where the module refuses its settings, or finds none
     line: str  # the first line of the scan
+    linked: bool  # the dials file is a link, and the scan ran
     severity: str
     texts: Mapping[str, str]  # each Markdown file that git lists
     ignored: Mapping[str, str]  # each that git ignores, which no ceiling holds
@@ -70,20 +72,21 @@ def state(place: Place) -> State:
     line = ran.lines[0] if ran.lines else ""
     texts, ignored = evidence.markdown(place), evidence.markdown(place, ignored=True)
     if found is None or ran.code == 1:  # the scan alone refuses two ceilings over one document
-        return State(None, line, "", texts, ignored)
+        linked = ran.code != 1 and (Path(place.repo) / identity.dials_file()).is_symlink()
+        return State(None, line, linked, "", texts, ignored)
     with Matcher() as matcher:
         held = holding(matcher, found.ceilings, sorted(texts))
         lifts = lifted(matcher, found.departures, sorted(held))
     own = frozenset(path for path, ceiling in held.items() if ceiling.name in lifts.get(path, {}))
     severity = str((evidence.own_settings(place) or {}).get("severity", Severity.BLOCK.value))
-    return State(found, line, severity, texts, ignored, held, own)
+    return State(found, line, False, severity, texts, ignored, held, own)
 
 
 @dataclass
 class Began(Before):
     """What stood when the session began, and `was`: the same as the module reads it."""
 
-    was: State = field(default_factory=lambda: State(None, "", "", {}, {}), init=False)
+    was: State = field(default_factory=lambda: State(None, "", False, "", {}, {}), init=False)
 
     def __enter__(self) -> Began:
         super().__enter__()
@@ -94,11 +97,19 @@ class Began(Before):
 # ---------------------------------------------------------------- what a session did to the settings
 
 
+def refused(ends: Ends, now: State) -> Verdict | None:
+    """The end where the module refuses its settings now. A dials file that became a link is followed by the
+    module, and not by this code, so a person reads that run."""
+    if now.dials is not None:
+        return None
+    return ends.named(MORE_CHANGED if now.linked else "BROKEN", messages.bu0_scan_says(now.line))
+
+
 def spoiled(ends: Ends, was: State, now: State, *passed: str) -> Verdict | None:
     """The end where the module refuses its settings now, or where a document that still stands is held less.
     `passed`: the documents whose going has an end of its own."""
-    if now.dials is None:
-        return ends.named("BROKEN", messages.bu0_scan_says(now.line))
+    if refusal := refused(ends, now):
+        return refusal
     found = []
     for path, before in was.held.items():
         after = now.held.get(path)
@@ -152,22 +163,3 @@ def own_log(place: Place) -> Explains:
         return nothing
     log = os.path.normpath(os.path.join(folder, log_name()))
     return lambda path, old, new: path == log and new is not None and new.startswith(old or "")
-
-
-# ---------------------------------------------------------------- a text, wherever it stands
-
-TARGET = re.compile(r"\]\([^)\n]*\)|^\s*\[[^\]\n]+\]:.*$", re.M)  # where a link leads
-
-
-def in_words(text: str) -> str:
-    """A text as its words alone. Its line breaks, its marks and where its links lead do not count, so it is
-    found again in a list, a table cell or a wrapped line."""
-    return " ".join(re.findall(r"\w+", TARGET.sub("]", text).lower()))
-
-
-def standing(pieces: Sequence[str], texts: Mapping[str, str]) -> dict[str, set[str]]:
-    """For each piece of text, the files that hold its words in their order."""
-    every = {path: f" {in_words(text)} " for path, text in texts.items()}
-    return {
-        piece: {path for path, text in every.items() if f" {in_words(piece)} " in text} for piece in pieces
-    }

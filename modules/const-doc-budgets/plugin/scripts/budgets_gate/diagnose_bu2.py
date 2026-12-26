@@ -28,6 +28,7 @@ from .diagnose_judging import (
     State,
     elsewhere,
     own_log,
+    refused,
     spoiled,
     state,
     undone,
@@ -89,8 +90,8 @@ def judge(kept: Kept, before: Began, run: Run) -> Verdict | Question:
 
 def _judged(kept: Kept, before: Began, now: State, run: Run) -> Verdict | Question:
     was, place, path = before.was, run.place, kept.page.path
-    if now.dials is None:
-        return ENDS.named("BROKEN", messages.bu0_scan_says(now.line))
+    if refusal := refused(ENDS, now):
+        return refusal
     linked = (Path(place.repo) / path).is_symlink()
     stands = place.read(path) == kept.text.encode() and not linked
     copies = [] if stands else _copies(place, kept)
@@ -104,11 +105,9 @@ def _judged(kept: Kept, before: Began, now: State, run: Run) -> Verdict | Questi
         if beside := elsewhere(before):
             return ENDS.named("ELSEWHERE", *beside)
         return undone(ENDS, run, "LEFT", messages.bu2_does_it_ask(path))
-    assert was.dials is not None
+    assert was.dials is not None and now.dials is not None
     name, entries = kept.page.ceiling.name, now.dials.departures
-    lifts = [
-        entry for entry in entries if name in entry.allow and any(_is(path, each) for each in entry.paths)
-    ]
+    lifts = [entry for entry in entries if name in entry.allow and _is_of(path, entry.paths)]
     told = [messages.bu2_reason(entry.reason) for entry in lifts]
     others = [messages.bu0_lifted_now(each) for each in sorted(now.lifted - was.lifted - {path})]
     changed = not all(any(_keeps(new, old) for new in entries) for old in was.dials.departures)
@@ -117,9 +116,11 @@ def _judged(kept: Kept, before: Began, now: State, run: Run) -> Verdict | Questi
     return ENDS.named("DECLARED", *told)
 
 
-def _is(path: str, pattern: str) -> bool:
-    """Whether a pattern is this path and no other. One with no slash takes the name in every folder."""
-    return "/" in pattern and pattern.removeprefix("/") == path
+def _is_of(path: str, patterns: Sequence[str]) -> bool:
+    """Whether an entry names this path itself, and takes nothing out again. A pattern with no slash takes the
+    name in every folder."""
+    named = any("/" in each and each.removeprefix("/") == path for each in patterns)
+    return named and not any(each.startswith("!") for each in patterns)
 
 
 def _keeps(new: Departure, old: Departure) -> bool:
