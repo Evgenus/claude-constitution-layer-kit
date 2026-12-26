@@ -306,7 +306,7 @@ def test_a_misspelt_dial() -> None:
     result, _ = gate_on(VALID, dials_patch=own(severty="warn"))
     line = (
         "BROKEN: constitution.yaml: const-meta-types.severty is no dial of this module — fix: a misspelt"
-        " dial would be ignored in silence, so none is: write one of severity, log_dir"
+        " dial would be ignored in silence, so none is: write one of severity, log_dir, accepted"
     )
     broken_first_line(result, line)
     # the scan refuses it too, the same line, then the scan's closing line
@@ -1760,7 +1760,10 @@ def test_t64() -> None:
 
 # The module's other entry files, beside the harness's, each with its clause and closing line typed by hand:
 # the shared items about the interpreter's floor and the shared package run each.
-ENTRY_FILES = (EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),)
+ENTRY_FILES = (
+    EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
+)
 
 SUBJECT = Subject(
     harness=H,

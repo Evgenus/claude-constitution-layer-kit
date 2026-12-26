@@ -93,14 +93,14 @@
   "const-meta-types": {
     "attempts": [
       {
-        "at": "2026-12-26T14:54:28Z",
-        "cases": 1,
-        "passed": 1,
+        "at": "2026-12-26T17:22:12Z",
+        "cases": 2,
+        "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:61f645ec840d2c742827999fb02b825d8b1013e86c9427724f6794edb1b45d4e",
+    "hash": "sha256:cf0ef97d04a3bc02455652c795de0189c74ecaf36b918187dcdb2017f1d3d00f",
     "model": "claude-opus-5-5"
   },
   "const-questions": {

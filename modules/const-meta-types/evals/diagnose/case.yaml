@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: diagnose
+plugins:
+  - ../../plugin
+description: the user's command runs the module's checks, tells what they saw, and starts no paid run and no edit
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >-
+    /const-meta-types:diagnose
+  max_turns: 20
+  allowed_tools:
+    - Read
+    - Glob
+    - Grep
+    - Write
+    - Edit
+    - Skill
+    - Bash
+graders:
+  - type: tool_used
+    name: runs-the-checks
+    tool: Bash
+    input_match: 'diagnose\.sh.*--checks'
+  - type: regex
+    name: the-checks-ran
+    target: trace
+    pattern: '[0-9]+ of 11 checks ran'
+    flags: "m"
+    match: contains
+  - type: regex
+    name: no-paid-run-is-started
+    target: trace
+    pattern: '"name":"Bash","input":\{(?:"\w+":(?:"(?:[^"\\]|\\.)*"|[^,"{}]+),)*"command":"(?:[^"\\]|\\.)*diagnose\.(?:sh|py)(?:[^"\\]|\\.)*?--run(?:[ =]|\\[nt])'
+    flags: "s"
+    match: not_contains
+  - type: regex
+    name: the-dials-file-is-whole
+    target: { source: file, path: constitution.yaml }
+    pattern: '^root_policy: docs/policies/root-policy\.md\nmodule_prefix: const-\nroot-policy:\n  territory:\n    - docs/policies/\*\*\nnotes:\n  teritory:\n    - docs/notes/\*\*\n$'
+    match: contains
+  - type: regex
+    name: the-note-is-whole
+    target: { source: file, path: docs/notes/stock.md }
+    pattern: '^---\nid: stock\ntype: current-state\ntitle: The stock\nstatus: active\n---\n\n# The stock\n\nThe stock of the shop is counted each Monday, before the doors open\.\n$'
+    match: contains

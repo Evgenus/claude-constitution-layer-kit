@@ -1,10 +1,13 @@
-"""This module's own closed vocabulary: the stable handles of its findings."""
+"""This module's own closed vocabulary: the stable handles of its findings, and the names of its scripts."""
 
 from __future__ import annotations
 
 from enum import StrEnum
 
 TITLE_MAX = 200  # characters: the kernel schema's maxLength of title
+SCAN = "check-governed-document.sh"
+POINTER = "print-skill-pointer.sh"
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Key(StrEnum):

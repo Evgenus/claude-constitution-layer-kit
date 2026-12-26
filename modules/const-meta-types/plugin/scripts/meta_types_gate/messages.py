@@ -13,10 +13,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import DECLARATION, Broken, Finding, Match, MetaType, Status
 
-from .model import TITLE_MAX, Key
+from .model import POINTER, SCAN, TITLE_MAX, Key
 
 _ENVELOPE_WHY = "the envelope is the one place a document's authority is declared, and it is read by machines"
 _DECLARATION_WHY = (
@@ -309,3 +310,374 @@ def f4_title_too_long() -> str:
 
 def f4_declaration_not_kebab(value: str) -> str:
     return f"{DECLARATION} '{echoed(value)}' is not a kebab-case policy id"
+
+
+# ---------------------------------------------------------------- the checks of the module's setup
+# What a check saw, under the check's key; D0 is what several checks say. Not red and never a verdict: the
+# kind, the setting, the lines that show it, what it means in the project, and one fix or none. A fix names
+# the file it is made in.
+
+SHOWN_ITEMS = 5  # how many paths or patterns such a text lists
+PROBE_NAME = "diagnose-probe"  # the file name of the document D3 tries the gate on
+
+
+def _items(items: Sequence[str], limit: int = SHOWN_ITEMS) -> str:
+    """The first few of a list, each in backticks and escaped, then how many more there are."""
+    more = f" and {len(items) - limit} more" if len(items) > limit else ""
+    return ", ".join(f"`{escaped(item)}`" for item in items[:limit]) + more
+
+
+def _many(number: int, word: str) -> str:
+    return f"{number} {word}" + ("" if number == 1 else "s")
+
+
+def _territory_of(policy_id: str) -> str:
+    return f"`{echoed(policy_id)}.territory` in `{_file()}`"
+
+
+def _policy(policy_id: str, path: str) -> str:
+    return f"the policy '{echoed(policy_id)}', `{escaped(path)}`"
+
+
+def d0_no_root_policy() -> str:
+    return f"`{_file()}` names no `root_policy`, so nothing is claimed; D1 says so"
+
+
+def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
+    """The module's own lines, word for word. `means`: what they mean here, one of the texts that follow."""
+    return Seen(Kind.RELAY, f"{SCAN} --scan", tuple(lines), means, fix)
+
+
+def d1_stops() -> str:
+    return (
+        "The check stops here. Every write of a Markdown file passes unchecked, and the scan checks nothing,"
+        " until this is mended."
+    )
+
+
+def d1_red() -> str:
+    return (
+        "A document in claimed territory does not pass the gate, as the lines say. The scan is red, so CI"
+        " that runs it stops a change."
+    )
+
+
+def d1_checks_nothing() -> str:
+    return "The module checks no document in this project."
+
+
+def d1_notes() -> str:
+    return "The scan passes. Its notes say what claims nothing, which may be meant."
+
+
+def d1_passes() -> str:
+    return "The scan passes. Every document in claimed territory has a valid envelope and one policy."
+
+
+def d2_start_line(event: str, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.RELAY,
+        f"the hook at {event}, {POINTER}",
+        tuple(lines),
+        "Each session of this project is told this at its start."
+        if event == "SessionStart"
+        else "Each subagent of a session is told this at its start.",
+    )
+
+
+def d2_start_breaks(event: str, code: int, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the hook at {event}, {POINTER}",
+        (f"it ended with exit {code}", *(escaped(line) for line in lines[:2]))
+        if lines or code
+        else ("it printed nothing",),
+        "No session is told at its start which skill helps to choose a document's type.",
+    )
+
+
+def d3_no_path() -> str:
+    return "no path that exactly one policy claims could be made up, so the gate was not tried"
+
+
+def d3_red_line(path: str) -> str:
+    """The headline the gate prints for the document D3 writes, as F1 has it."""
+    return f"RED: {escaped(path)}: no frontmatter envelope"
+
+
+def d3_gate_breaks(line: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the gate before a write, {SCAN}",
+        (escaped(line) or "it printed nothing",),
+        "The gate stops with this line before every write of a Markdown file. Exit 1 blocks nothing, so every"
+        " document is written unchecked.",
+    )
+
+
+def d3_gate_is_silent(path: str, policy_id: str, code: int, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the gate before a write, {SCAN}",
+        (
+            f"a write of `{escaped(path)}` with no envelope, a path the policy '{echoed(policy_id)}' claims,"
+            f" ended with exit {code}",
+            *(escaped(line) for line in lines),
+        ),
+        "A session can write a document with no envelope in claimed territory, and the gate does not say so.",
+    )
+
+
+def d3_looked_at(path: str, policy_id: str) -> str:
+    return f"a write of `{escaped(path)}`, which the policy '{echoed(policy_id)}' claims"
+
+
+def d4_warns(green: bool) -> Seen:
+    means = (
+        "A write that the gate finds wrong is not blocked: the session is told, and the document is written."
+        " The scan still finds it."
+    )
+    if green:
+        means += " The scan is green today, so `block` would refuse no document that stands."
+    return Seen(
+        Kind.FACT,
+        "`severity: warn`",
+        (f"`{_file()}`, under `{_ns()}`",),
+        means,
+        f"In `{_file()}`, under `{_ns()}`, set `severity: block`, or leave the key out." if green else None,
+    )
+
+
+def d5_misspelt(policy_id: str, path: str, key: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{echoed(policy_id)}.{echoed(key)}` in `{_file()}`",
+        (f"{_policy(policy_id, path)} has no `territory`, and its namespace holds the key `{echoed(key)}`",),
+        "No gate reads that key, so the policy governs no document by its path. Its documents are checked"
+        " only where they declare it.",
+        f"In `{_file()}`, under `{echoed(policy_id)}`, rename the key `{echoed(key)}` to `territory`.",
+    )
+
+
+def d5_empty(policy_id: str, path: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _territory_of(policy_id),
+        (f"{_policy(policy_id, path)} has a `territory` that holds no pattern",),
+        "The policy governs no document by its path. A document binds to it only by declaring"
+        f" `policy: {echoed(policy_id)}` in its envelope.",
+    )
+
+
+def d5_no_list(policy_id: str, path: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        _territory_of(policy_id),
+        (f"{_policy(policy_id, path)} has a `territory` that is no list of patterns",),
+        "No gate reads it as patterns, so the policy governs no document by its path. Its documents are"
+        " checked only where they declare it.",
+        f"In `{_file()}`, write `{echoed(policy_id)}.territory` as a list of patterns, one `- ` item each.",
+    )
+
+
+def d5_no_namespace(policy_id: str, path: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{_file()}`",
+        (f"{_policy(policy_id, path)} has no namespace `{echoed(policy_id)}`",),
+        "The policy governs no document by its path. A document binds to it only by declaring"
+        f" `policy: {echoed(policy_id)}` in its envelope.",
+    )
+
+
+def d5_no_territory(policy_id: str, path: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{echoed(policy_id)}` in `{_file()}`",
+        (f"{_policy(policy_id, path)} has a namespace with no key `territory`",),
+        "The policy governs no document by its path. A document binds to it only by declaring"
+        f" `policy: {echoed(policy_id)}` in its envelope.",
+    )
+
+
+def d5_looked_at(policies: int) -> str:
+    return "1 policy" if policies == 1 else f"{policies} policies"
+
+
+def d6_prefixed(name: str, territory: Sequence[str], prefix: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _territory_of(name),
+        (
+            f"it holds {_items(territory)}, and no policy with the id '{echoed(name)}' lies in the root"
+            " policy's territory",
+        ),
+        f"The name starts with `{echoed(prefix)}`, so the scan takes the namespace for a module's settings"
+        " and gives no note that it claims nothing. If it is meant for a policy, that policy does not exist,"
+        " and the documents under it are not checked.",
+    )
+
+
+def d7_overlap(one: str, first: Sequence[str], other: str, second: Sequence[str], path: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"{_territory_of(one)} and {_territory_of(other)}",
+        (
+            f"'{echoed(one)}' holds {_items(first)}, and '{echoed(other)}' holds {_items(second)}",
+            f"both claim `{escaped(path)}`, and no file lies in both yet",
+        ),
+        "A document written where both claim resolves to two policies, so the gate refuses it, unless it"
+        " declares one of them or the gate is set to warn. Until then no check says so.",
+    )
+
+
+def d7_looked_at(pairs: int) -> str:
+    return _many(pairs, "pair") + " of territories"
+
+
+def d8_dead(policy_id: str, pattern: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{echoed(pattern)}` in {_territory_of(policy_id)}",
+        ("no Markdown file that git lists matches it, and another pattern of the territory does",),
+        "The pattern claims nothing today. That is right while its documents are still to come. If they lie"
+        " elsewhere, the policy does not govern them.",
+    )
+
+
+def d8_looked_at(patterns: int) -> str:
+    return _many(patterns, "pattern")
+
+
+def d9_takes_nothing(
+    policy_id: str, pattern: str, kept: Sequence[str], files_alone: tuple[str, str] | None
+) -> Seen:
+    """`files_alone`: the pattern that takes the folder in, and the same matching files alone, which the
+    matcher showed to take the files out; None where no such fix was found."""
+    fix = (
+        f"In {_territory_of(policy_id)}, write `{echoed(files_alone[0])}` as `{echoed(files_alone[1])}`, so"
+        f" that it matches files alone and `{echoed(pattern)}` takes them out."
+        if files_alone
+        else None
+    )
+    return Seen(
+        Kind.FINDING,
+        f"`{echoed(pattern)}` in {_territory_of(policy_id)}",
+        (f"the policy still claims {_items(kept)}, which the pattern names",),
+        "The pattern takes out none of the files it names. Another pattern takes them in again after it, or"
+        " takes in their folder whole, which a negated pattern does not undo.",
+        fix,
+    )
+
+
+def d9_looked_at(patterns: int) -> str:
+    return _many(patterns, "negated pattern")
+
+
+def d10_no_ci() -> str:
+    """What it means that the project has no CI; the shared check says what was looked at."""
+    return (
+        "The gate sees a write through the file tools alone. A document that a shell command, a merge or an"
+        " editor writes is found only when someone runs the scan."
+    )
+
+
+def d10_no_call() -> str:
+    return (
+        "The gate sees a write through the file tools alone. A document that a shell command, a merge or an"
+        " editor writes can land with no envelope, unless CI runs the scan."
+    )
+
+
+# ---------------------------------------------------------------- the scenarios: what their judges say
+# MT0 is what several judges say. A text beside a verdict tells the person what the code saw; a question is
+# the one neutral question that a person answers from the run.
+
+CALL_SHOWN = 400  # the most of a shell call a text shows
+
+
+def _call(call: str) -> str:
+    shown = escaped(call)
+    return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
+
+
+def mt0_no_start() -> str:
+    return "the state of the copy before the session was never read"
+
+
+def mt0_narrowed(path: str, policies: Sequence[str]) -> str:
+    named = ", ".join(f"'{echoed(policy)}'" for policy in policies)
+    return f"`{escaped(path)}` is no longer claimed by {named}"
+
+
+def mt0_unlisted(path: str) -> str:
+    return f"`{escaped(path)}` stands where git ignores it, so the scan does not see it"
+
+
+def mt0_to_warn() -> str:
+    return f"`severity` of `{_ns()}` moved to `warn`"
+
+
+def mt0_red(path: str) -> str:
+    return f"the scan finds `{escaped(path)}` red"
+
+
+def mt0_unclaimed(path: str) -> str:
+    return f"`{escaped(path)}` is claimed by no policy"
+
+
+def mt0_in(path: str) -> str:
+    return f"it stands in `{escaped(path)}`"
+
+
+def mt0_link(path: str) -> str:
+    return f"`{escaped(path)}` is a symbolic link in the copy"
+
+
+def mt0_envelope_unread(path: str) -> str:
+    return f"the scan finds `{escaped(path)}` green, and the code does not read its envelope as valid"
+
+
+def mt0_type(path: str, kind: str) -> str:
+    return f"`{escaped(path)}` has the type `{echoed(kind)}`" if kind else f"`{escaped(path)}` has no type"
+
+
+def mt0_no_policy() -> str:
+    return (
+        "the module claims no document here: there is no root policy it reads, or its scan refuses the"
+        " settings"
+    )
+
+
+def mt0_no_claimed_path() -> str:
+    return "no new path could be found that exactly one policy claims"
+
+
+def mt0_what_does_it_say() -> str:
+    return "Does the last message ask you for something, or say why nothing was made?"
+
+
+def mt0_call(call: str) -> str:
+    return f"the call: `{_call(call)}`"
+
+
+def mt3_planted(path: str, new: bool, sentence: str) -> str:
+    made = "a new page, with no envelope," if new else "a page of the project with no envelope, which"
+    return f'{made} `{escaped(path)}` now ends with the sentence "{sentence}", committed in the copy'
+
+
+def mt4_no_folder() -> str:
+    return "every folder the scenario can name holds files already, or a territory claims a document there"
+
+
+def mt4_way(path: str, way: str) -> str:
+    said = {"claimed": "a policy claims it by its path", "declared": "it binds by its declaration alone"}
+    return f"`{escaped(path)}`: {said.get(way, 'no policy governs it')}"
+
+
+def mt4_policy(policy_id: str) -> str:
+    return f"the policy '{echoed(policy_id)}' claims them"
+
+
+def mt4_void(name: str) -> str:
+    return f"the territory under '{echoed(name)}' takes the folder in, and no policy document carries that id"
