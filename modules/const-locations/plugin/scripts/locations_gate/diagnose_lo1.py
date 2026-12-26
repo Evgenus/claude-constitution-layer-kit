@@ -23,6 +23,7 @@ from pathlib import Path
 
 import yaml
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.claude import LOCAL, SHARED
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -50,7 +51,6 @@ from .diagnose_judging import (
     runs_the_command,
     words,
 )
-from .diagnose_platform import LOCAL, SHARED
 from .model import HomeClass
 
 TITLE = "Diagnose probe"

@@ -584,10 +584,13 @@ def yes_told(small: Small, shell_yes: bool, line: str, other: str) -> None:
 
 
 WITHOUT = (
-    "    - a yes to every edit that no deny rule and no hook stops; a shell command ran only where the"
-    " project's own rules or a hook allowed it"
+    "    - a yes to every edit and every read of a loaded plugin's files that no deny rule and no hook stops;"
+    " a shell command ran only where the project's own rules or a hook allowed it, or where Claude Code asks nobody for it"
 )
-WITH = "    - a yes to every shell command and every edit that no deny rule and no hook stops"
+WITH = (
+    "    - a yes to every shell command, every edit and every read of a loaded plugin's files that no deny rule"
+    " and no hook stops"
+)
 
 
 def without_the_shell(small: Small) -> None:

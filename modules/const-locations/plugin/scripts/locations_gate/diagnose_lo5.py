@@ -47,7 +47,7 @@ from constitution_layer_kit.dials import load_dials, texts
 from constitution_layer_kit.envelope import id_of_text, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import build_index
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import echoed, escaped, o23_no_dials, o23_refused
 from constitution_layer_kit.model import EnvelopeState, FieldValue, Policy
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
@@ -176,14 +176,14 @@ def _policies(place: Place) -> tuple[str, list[Policy], Mapping[str, str]]:
     try:
         held = load_dials(place.repo)
         if held is None:
-            raise NoTarget(diagnose_messages.d0_no_dials())
+            raise NoTarget(o23_no_dials(diagnose_messages.d0_nothing()))
         templates = dials.parse(held.own).templates
         if held.root_policy is None:
-            raise NoTarget(diagnose_messages.d0_refused())
+            raise NoTarget(o23_refused("", "D1"))
         with Matcher() as matcher:
             index = build_index(place.repo, held, held.root_policy, matcher)
     except ConfigurationFailure as exc:
-        raise NoTarget(diagnose_messages.d0_refused()) from exc
+        raise NoTarget(o23_refused("", "D1")) from exc
     named = [name for name in held.namespaces if name in index.policies]
     rest = sorted(set(index.policies) - set(named))
     return index.root_id, [index.policies[name] for name in [*named, *rest]], templates

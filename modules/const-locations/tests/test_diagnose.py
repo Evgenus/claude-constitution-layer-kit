@@ -1,6 +1,6 @@
-"""Fixtures of the checks of the module's setup, D1 to D11, and of the entry that runs them.
+"""Fixtures of the checks of the module's setup, D1 to D9 and D11, and of the entry that runs them.
 
-Each item plays several cases, each on a small project of its own (`small_project.Small`); a failure names
+Each item plays several cases, each on a small project of its own (`Small`); a failure names
 its case. For each thing a check says, a case shows it and another shows it quiet. Every text a person reads
 is typed here by hand, as the module's own lines are: no fixture builds a text with the functions that print
 it.
@@ -19,25 +19,86 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
 
+import pytest
+import yaml
 from constitution_layer_kit.diagnose.model import Kind, Looked, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from locations_gate import diagnose_checks, diagnose_platform
-from small_project import (
-    LOCAL_SETTINGS,
-    PLUGIN,
-    SETTINGS,
-    Small,
-    envelope,
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
     idle,
     python_with,
     quiet,
     same,
     saw,
-    settings_of,
     stopped,
 )
+from locations_gate import diagnose_checks, diagnose_scenarios, start
+from made_up_runs import PROJECT, RUNS
 
-CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN = DIAGNOSED.plugin
+SETTINGS = ".claude/settings.json"
+LOCAL_SETTINGS = ".claude/settings.local.json"
+ROOT_POLICY = "docs/policies/policies.md"
+
+
+# ---------------------------------------------------------------- the small project, and how a case is played
+
+
+def envelope(doc_id: str, title: str, meta_type: str = "current-state", status: str = "active") -> str:
+    """The four fields every governed document opens with, and its heading."""
+    return f"---\nid: {doc_id}\ntype: {meta_type}\ntitle: {title}\nstatus: {status}\n---\n\n# {title}\n"
+
+
+class Small(small_project.Small):
+    """The module's own small project: a root policy, one kind of notes with one note, and the kernel keys. A
+    case changes what it needs."""
+
+    diagnosed = DIAGNOSED
+
+    def first(self) -> None:
+        self.kinds: dict[str, list[str]] = {}
+        self.own: dict[str, object] = {}
+        self.kind("policies", ["docs/policies/**"], "Governs the policies of this project.")
+        self.kind("notes", ["docs/notes/**"], "Governs the notes: one page each.")
+        self.write("docs/notes/first-note.md", envelope("first-note", "The first note") + "\nA note.\n")
+        self.write("README.md", "# A small project\n\nIts notes and policies.\n")
+        self.commit("the first commit")
+
+    def dials(self, **own: object) -> None:
+        """The dials file: the kernel keys, the module's own namespace where it holds a key, and one namespace
+        with its territory for each kind. The file is written in block style."""
+        self.own = dict(own)
+        held: dict[str, object] = {"root_policy": ROOT_POLICY, "module_prefix": "const-"}
+        if own:
+            held["const-locations"] = own
+        for kind, territory in self.kinds.items():
+            held[kind] = {"territory": list(territory)} if territory else {}
+        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
+
+    def kind(self, kind: str, territory: list[str], text: str = "Governs one kind.") -> None:
+        """One more kind, or another territory for one: its policy document and its namespace."""
+        self.kinds[kind] = territory
+        self.write(f"docs/policies/{kind}.md", envelope(kind, f"The {kind} policy") + f"\n{text}\n")
+        self.dials(**self.own)
+
+
+@pytest.fixture
+def play(tmp_path: Path) -> Callable[..., None]:
+    return small_project.play(Small, tmp_path)
+
+
+def settings_of(small: Small, path: str, value: Mapping[str, object]) -> None:
+    """One settings file of Claude Code: the user's own, where `path` is `user`, or one of the project."""
+    if path == "user":
+        target = small.home / "claude" / "settings.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(value), encoding="utf-8")
+    else:
+        small.write_json(path, value)
+
+
 DRY = "0 documents created — dry run: the lines above are what a write would use"
 NOT_WRITTEN = "BROKEN: the document could not be created — nothing was written"
 REFUSED = "the module refuses its settings; D1 gives its line"
@@ -98,12 +159,6 @@ STALE_ENTRY = {"policy": "notess", "template": "docs/t.md"}
 NOTE_TEMPLATE = {"policy": "notes", "template": "docs/t.md"}
 
 
-def look(small: Small, key: str, plugin: Path | None = None) -> Looked:
-    """What one check saw in the small project, the managed settings of this machine left out."""
-    small.patch.setattr(diagnose_platform, "MANAGED", (small.home / "no-such-folder",))
-    return small.look(CHECKS[key], plugin)
-
-
 def relay(what: str, lines: tuple[str, ...], means: str) -> Seen:
     return Seen(Kind.RELAY, what, lines, means)
 
@@ -145,7 +200,7 @@ def write_template(small: Small, path: str = "docs/t.md", meta_type: str = "curr
 
 
 def d1_each_kind_can_create(small: Small) -> None:
-    saw(look(small, "D1"), NOTES, POLICIES)
+    saw(small.look("D1"), NOTES, POLICIES)
 
 
 def d1_from_its_template(small: Small) -> None:
@@ -153,7 +208,7 @@ def d1_from_its_template(small: Small) -> None:
     small.dials(templates=[NOTE_TEMPLATE])
     small.commit("a template")
     notes = green("notes", "docs/notes/diagnose-probe.md", "docs/notes/**", "docs/t.md", FROM_TEMPLATE)
-    saw(look(small, "D1"), notes, POLICIES)
+    saw(small.look("D1"), notes, POLICIES)
 
 
 def d1_a_free_name(small: Small) -> None:
@@ -164,20 +219,20 @@ def d1_a_free_name(small: Small) -> None:
     policies = green("policies", "docs/policies/diagnose-probe-2.md", "docs/policies/**")
     notes = relay(dry("notes", "--stem diagnose-probe-2"), notes.evidence, ALONE)
     policies = relay(dry("policies", "--stem diagnose-probe-2"), policies.evidence, ALONE)
-    saw(look(small, "D1"), notes, policies)
+    saw(small.look("D1"), notes, policies)
 
 
 def d1_a_kind_with_a_free_segment(small: Small) -> None:
     small.kind("guides", ["docs/guides/*/README.md"])
     small.commit("guides")
     guides = green("guides", "docs/guides/diagnose-probe/README.md", "docs/guides/*/README.md")
-    saw(look(small, "D1"), guides, NOTES, POLICIES)
+    saw(small.look("D1"), guides, NOTES, POLICIES)
 
 
 def d1_a_kind_with_no_home(small: Small, kind: str, territory: list[str], line: str) -> None:
     small.kind(kind, territory)
     small.commit("a kind with no home")
-    looked = look(small, "D1")
+    looked = small.look("D1")
     has(looked, relay(dry(kind), (line, NOT_WRITTEN), NO_HOME), NOTES, POLICIES)
     same(len(looked.seen), 3)
 
@@ -212,7 +267,7 @@ def d1_said_once_before_any_kind(small: Small, setting: str, line: str) -> None:
         small.dials(severity="warn")
     small.commit(setting)
     shown = line.format(root=small.root)
-    saw(look(small, "D1"), relay(dry("diagnose-probe"), (shown, NOT_WRITTEN), CANNOT))
+    saw(small.look("D1"), relay(dry("diagnose-probe"), (shown, NOT_WRITTEN), CANNOT))
 
 
 BEFORE_ANY_KIND = {
@@ -231,19 +286,19 @@ def d1_entry_of_no_policy_said_once_for_its_kinds(small: Small) -> None:
     small.dials(templates=[STALE_ENTRY])
     small.commit("a stale entry")
     what = "new-document.sh --dry-run, for the kinds `notes`, `policies`"
-    saw(look(small, "D1"), relay(what, (STALE, NOT_WRITTEN), ENTRY))
+    saw(small.look("D1"), relay(what, (STALE, NOT_WRITTEN), ENTRY))
 
 
 def d1_template_that_cannot_be_used(small: Small) -> None:
     small.dials(templates=[NOTE_TEMPLATE])
     small.commit("a template that is not there")
-    saw(look(small, "D1"), relay(dry("notes"), (MISSING, NOT_WRITTEN), TEMPLATE), POLICIES)
+    saw(small.look("D1"), relay(dry("notes"), (MISSING, NOT_WRITTEN), TEMPLATE), POLICIES)
 
 
 def d1_home_of_two_policies(small: Small) -> None:
     small.kind("all", ["docs/**"])
     small.commit("a kind over all")
-    looked = look(small, "D1")
+    looked = small.look("D1")
     has(looked, relay(dry("notes"), (OVERLAP, NOT_WRITTEN), TWO))
     same([thing.means for thing in looked.seen], [ALONE, TWO, TWO])
 
@@ -256,7 +311,7 @@ def d1_refusal_of_a_file_no_commit_holds(small: Small) -> None:
     write_template(small)
     small.write("t.md", "A stray file, whose path ends the template's.\n")
     note = UNCOMMITTED.format("docs/t.md")
-    saw(look(small, "D1"), relay(dry("notes"), (MISSING, NOT_WRITTEN), TEMPLATE + note), POLICIES)
+    saw(small.look("D1"), relay(dry("notes"), (MISSING, NOT_WRITTEN), TEMPLATE + note), POLICIES)
     small.dials()
     small.commit("no template")
     small.kind("drafts", ["docs/drafts/**"])
@@ -265,7 +320,7 @@ def d1_refusal_of_a_file_no_commit_holds(small: Small) -> None:
         " name one of: notes, policies; for a new kind, create its policy first — the new-kind procedure"
     )
     note = UNCOMMITTED.format("docs/policies/drafts.md")
-    saw(look(small, "D1"), relay(dry("drafts"), (line, NOT_WRITTEN), OTHER + note), NOTES, POLICIES)
+    saw(small.look("D1"), relay(dry("drafts"), (line, NOT_WRITTEN), OTHER + note), NOTES, POLICIES)
 
 
 def d1_checkout_that_differs_from_its_copy(small: Small) -> None:
@@ -283,13 +338,13 @@ def d1_checkout_that_differs_from_its_copy(small: Small) -> None:
     )
     small.write("docs/notes/new.md", envelope("new", "New"))
     small.write("README.md", "# Another README\n")
-    saw(look(small, "D1"), relay(dry("diagnose-probe"), (line, NOT_WRITTEN), means))
+    saw(small.look("D1"), relay(dry("diagnose-probe"), (line, NOT_WRITTEN), means))
 
 
 def d1_dials_file_no_commit_holds(small: Small) -> None:
     """The copy takes the dials file as it stands: a line about it is no line about a file the copy lacks."""
     small.dials(log_dir="logs")
-    saw(look(small, "D1"), relay(dry("diagnose-probe"), (NO_LOG, NOT_WRITTEN), CANNOT))
+    saw(small.look("D1"), relay(dry("diagnose-probe"), (NO_LOG, NOT_WRITTEN), CANNOT))
 
 
 @item(33, "D1 relays the create command's dry run of each kind word for word, and says what each line means")
@@ -330,7 +385,7 @@ def d2_hidden_by_an_entry_of_no_policy(small: Small) -> None:
         "its territory `docs/a/**`, `docs/b/**`, and no home follows from that",
         f"its dry run stops earlier: {STALE}",
     )
-    looked = look(small, "D2")
+    looked = small.look("D2")
     saw(looked, Seen(Kind.FACT, "the kind `odd`", evidence, HIDDEN))
     same(looked.amount, "3 kinds")
 
@@ -343,24 +398,24 @@ def d2_hidden_by_a_line_before_any_kind(small: Small) -> None:
         "it has no `territory`, and no home follows from that",
         f"its dry run stops earlier: {NO_LOG}",
     )
-    saw(look(small, "D2"), Seen(Kind.FACT, "the kind `bare`", evidence, HIDDEN))
+    saw(small.look("D2"), Seen(Kind.FACT, "the kind `bare`", evidence, HIDDEN))
 
 
 def d2_quiet_where_d1_says_it(small: Small) -> None:
     small.kind("odd", ["docs/a/**", "docs/b/**"])
     small.commit("a kind with no home")
-    quiet(look(small, "D2"), "3 kinds")
+    quiet(small.look("D2"), "3 kinds")
 
 
 def d2_quiet(small: Small) -> None:
-    quiet(look(small, "D2"), "2 kinds")
+    quiet(small.look("D2"), "2 kinds")
 
 
 def d2_settings_the_module_refuses(small: Small) -> None:
     small.dials(severity="warn")
-    stopped(look(small, "D2"), REFUSED)
+    stopped(small.look("D2"), REFUSED)
     (small.root / "constitution.yaml").unlink()
-    idle(look(small, "D2"), NO_DIALS)
+    idle(small.look("D2"), NO_DIALS)
 
 
 @item(34, "D2 tells a kind with no home where an earlier line of its dry run hides it")
@@ -389,7 +444,7 @@ def entry_of_no_policy(place: int, policy: str, means: str, policies: str = "`no
 def d3_entry_that_stops_the_other_kinds(small: Small) -> None:
     small.kind("guides", ["docs/guides/**"])
     small.dials(templates=[{"policy": "guides", "template": "docs/t.md"}, STALE_ENTRY])
-    looked = look(small, "D3")
+    looked = small.look("D3")
     means = "The command refuses every kind with no entry of its own: `notes`, `policies`."
     saw(looked, entry_of_no_policy(1, "notess", means, "`guides`, `notes`, `policies`"))
     same(looked.amount, "2 entries")
@@ -399,18 +454,18 @@ def d3_every_kind_has_its_own(small: Small) -> None:
     own = [NOTE_TEMPLATE, {"policy": "policies", "template": "docs/t.md"}]
     small.dials(templates=[*own, STALE_ENTRY, {"policy": "x", "template": "docs/t.md"}])
     means = "It names no template for any kind, since every kind has an entry of its own."
-    saw(look(small, "D3"), entry_of_no_policy(2, "notess", means), entry_of_no_policy(3, "x", means))
+    saw(small.look("D3"), entry_of_no_policy(2, "notess", means), entry_of_no_policy(3, "x", means))
 
 
 def d3_quiet(small: Small) -> None:
     small.dials(templates=[NOTE_TEMPLATE])
-    quiet(look(small, "D3"), "1 entry")
+    quiet(small.look("D3"), "1 entry")
 
 
 def d3_no_template(small: Small) -> None:
-    idle(look(small, "D3"), NO_TEMPLATE)
+    idle(small.look("D3"), NO_TEMPLATE)
     small.dials(templates="docs/t.md")
-    stopped(look(small, "D3"), REFUSED)
+    stopped(small.look("D3"), REFUSED)
 
 
 @item(35, "D3 names an entry of `templates` whose policy is no policy, and the kinds it stops")
@@ -436,7 +491,7 @@ def d4_missing_behind_an_overlap(small: Small) -> None:
         "In constitution.yaml: point const-locations.templates at a Markdown file of this repository, or"
         " remove the entry."
     )
-    looked = look(small, "D4")
+    looked = small.look("D4")
     saw(looked, unreached("docs/t.md", OVERLAP, "the template of notes, docs/t.md, does not exist", fix))
     same(looked.amount, "1 template")
 
@@ -450,7 +505,7 @@ def d4_template_of_no_envelope_behind_the_log(small: Small) -> None:
         "In docs/t.md: a template opens with the YAML block a document of its kind carries — id, type, title,"
         " status — with placeholders where the writer fills."
     )
-    saw(look(small, "D4"), unreached("docs/t.md", NO_LOG, fault, fix))
+    saw(small.look("D4"), unreached("docs/t.md", NO_LOG, fault, fix))
 
 
 def d4_template_of_no_type_behind_the_log(small: Small) -> None:
@@ -459,13 +514,13 @@ def d4_template_of_no_type_behind_the_log(small: Small) -> None:
     small.commit("a template of no meta-type")
     fault = "the template docs/t.md carries type 'draft', which is no meta-type"
     fix = "In docs/t.md: set type: current-state, task-record or non-authoritative in the template."
-    saw(look(small, "D4"), unreached("docs/t.md", NO_LOG, fault, fix))
+    saw(small.look("D4"), unreached("docs/t.md", NO_LOG, fault, fix))
 
 
 def d4_quiet_where_d1_says_it(small: Small) -> None:
     small.dials(templates=[NOTE_TEMPLATE])
     small.commit("a template that is not there")
-    quiet(look(small, "D4"), "1 template")
+    quiet(small.look("D4"), "1 template")
 
 
 def d4_quiet(small: Small) -> None:
@@ -473,9 +528,9 @@ def d4_quiet(small: Small) -> None:
     write_template(small)
     small.dials(templates=[NOTE_TEMPLATE, {**STALE_ENTRY, "template": "docs/gone.md"}], log_dir="logs")
     small.commit("a sound template")
-    quiet(look(small, "D4"), "2 templates")
+    quiet(small.look("D4"), "2 templates")
     small.dials()
-    idle(look(small, "D4"), NO_TEMPLATE)
+    idle(small.look("D4"), NO_TEMPLATE)
 
 
 @item(36, "D4 tells a template that the dry run of its kind stops before, read as the command reads it")
@@ -497,9 +552,12 @@ def note(small: Small, stem: str, meta_type: str) -> None:
 
 
 def other_type(count: int, total: int) -> Seen:
-    evidence = f"it gives `type: task-record`; {count} of the kind's {total} documents give `current-state`"
+    evidence = (
+        f"it gives `type: task-record`; {count} of {total} documents of the kind with a known `type` give"
+        " `current-state`"
+    )
     means = "Every new document of this kind is born with `type: task-record`."
-    return Seen(Kind.FINDING, "the template of `notes`, `docs/templates/note.md`", (evidence,), means)
+    return Seen(Kind.FACT, "the template of `notes`, `docs/templates/note.md`", (evidence,), means)
 
 
 def d5_template_of_another_type(small: Small, notes: Mapping[str, str], count: int, total: int) -> None:
@@ -507,7 +565,7 @@ def d5_template_of_another_type(small: Small, notes: Mapping[str, str], count: i
     for stem, meta_type in notes.items():
         note(small, stem, meta_type)
     small.dials(templates=[{"policy": "notes", "template": "docs/templates/note.md"}])
-    looked = look(small, "D5")
+    looked = small.look("D5")
     saw(looked, other_type(count, total))
     same(looked.amount, "1 template")
 
@@ -520,11 +578,11 @@ def d5_quiet(small: Small, notes: Mapping[str, str], template: str = "docs/templ
     for stem, meta_type in notes.items():
         note(small, stem, meta_type)
     small.dials(templates=[{"policy": "notes", "template": template}])
-    quiet(look(small, "D5"), "1 template")
+    quiet(small.look("D5"), "1 template")
 
 
 def d5_no_template(small: Small) -> None:
-    idle(look(small, "D5"), NO_TEMPLATE)
+    idle(small.look("D5"), NO_TEMPLATE)
 
 
 @item(37, "D5 tells a template whose type is not the one most of its kind's documents carry")
@@ -534,6 +592,8 @@ def test_d5(play: Callable[..., None]) -> None:
         partial(
             d5_template_of_another_type, notes={"b": "current-state", "c": "task-record"}, count=2, total=3
         ),
+        partial(d5_template_of_another_type, notes={"b": "banana", "c": "banana"}, count=1, total=1),
+        partial(d5_quiet, notes={"first-note": "banana"}),
         partial(d5_quiet, notes={"first-note": "task-record"}),
         partial(d5_quiet, notes={"b": "task-record"}),
         partial(d5_quiet, notes={"first-note": "current-state", "b": "non-authoritative"}),
@@ -558,7 +618,7 @@ MAKES = "The first document of this kind makes the folder."
 
 def d6_no_folder_yet(small: Small, pattern: str) -> None:
     small.kind("guides", [pattern])
-    looked = look(small, "D6")
+    looked = small.look("D6")
     saw(looked, empty_home(pattern, "does not exist", MAKES))
     same(looked.amount, "3 kinds with a home")
 
@@ -566,14 +626,14 @@ def d6_no_folder_yet(small: Small, pattern: str) -> None:
 def d6_folder_with_no_document(small: Small) -> None:
     small.kind("guides", ["docs/guides/**"])
     small.write("docs/guides/.keep", "")
-    saw(look(small, "D6"), empty_home("docs/guides/**", "stands", "No document of this kind stands yet."))
+    saw(small.look("D6"), empty_home("docs/guides/**", "stands", "No document of this kind stands yet."))
 
 
 def d6_template_is_no_document(small: Small) -> None:
     small.kind("guides", ["docs/guides/**"])
     write_template(small, "docs/guides/template.md")
     small.dials(templates=[{"policy": "guides", "template": "docs/guides/template.md"}])
-    saw(look(small, "D6"), empty_home("docs/guides/**", "stands", "No document of this kind stands yet."))
+    saw(small.look("D6"), empty_home("docs/guides/**", "stands", "No document of this kind stands yet."))
 
 
 def d6_quiet(small: Small) -> None:
@@ -581,7 +641,7 @@ def d6_quiet(small: Small) -> None:
     small.kind("guides", ["docs/guides/**"])
     small.write("docs/guides/one.md", envelope("one", "One"))
     small.kind("odd", ["docs/a/**", "docs/b/**"])
-    quiet(look(small, "D6"), "3 kinds with a home")
+    quiet(small.look("D6"), "3 kinds with a home")
 
 
 @item(38, "D6 tells a kind whose home folder holds no document yet")
@@ -603,25 +663,21 @@ ASKS_EACH_TIME = (
 FILES = ("user", SETTINGS, LOCAL_SETTINGS)
 
 
-def users(small: Small) -> str:
-    """The user's own settings file as the checks name it: the folder `CLAUDE_CONFIG_DIR` names."""
-    return f"{small.home}/claude/settings.json"
-
-
+USERS = "the user's settings.json"  # the user's own settings file as the checks name it
 HOOK = {"type": "command", "command": "true"}
 
 
 def d7_rule_that_wins_over_the_grant(small: Small, file: str, rules: str) -> None:
     fitting = {"deny": "Bash(sh *)", "ask": "Bash(sh */new-document.sh *)"}[rules]
     settings_of(small, file, {"permissions": {rules: ["Bash(git *)", fitting, "Edit"]}})
-    name = users(small) if file == "user" else file
+    name = USERS if file == "user" else file
     means = {
         "deny": "A deny rule wins over the grant. No session here creates a document through the command.",
         "ask": f"An ask rule wins over the grant. {ASKS_EACH_TIME}",
     }[rules]
     fix = f"Take it out of `permissions.{rules}` in {name}, if sessions here are to create documents."
     evidence = f"`{fitting}` fits the module's command"
-    saw(look(small, "D7"), Seen(Kind.FINDING, f"`permissions.{rules}` of {name}", (evidence,), means, fix))
+    saw(small.look("D7"), Seen(Kind.FINDING, f"`permissions.{rules}` of {name}", (evidence,), means, fix))
 
 
 def d7_plan_mode(small: Small) -> None:
@@ -633,16 +689,16 @@ def d7_plan_mode(small: Small) -> None:
         " create documents."
     )
     what = "`permissions.defaultMode` of .claude/settings.local.json"
-    saw(look(small, "D7"), Seen(Kind.FINDING, what, ("`defaultMode: plan`",), means, fix))
+    saw(small.look("D7"), Seen(Kind.FINDING, what, ("`defaultMode: plan`",), means, fix))
     settings_of(small, LOCAL_SETTINGS, {"permissions": {"defaultMode": "default"}})
-    quiet(look(small, "D7"))
+    quiet(small.look("D7"))
 
 
 def d7_no_grant_needed(small: Small) -> None:
     """A mode that asks nothing counts in the user's own settings alone; an allow rule counts where it takes
     the command in every form."""
     settings_of(small, SETTINGS, {"permissions": {"defaultMode": "bypassPermissions"}})
-    quiet(look(small, "D7"))
+    quiet(small.look("D7"))
     settings_of(small, "user", {"permissions": {"defaultMode": "bypassPermissions"}})
     means = (
         "Every command runs here without a question, so the grant is not needed. Scenario LO-1 cannot show"
@@ -650,18 +706,18 @@ def d7_no_grant_needed(small: Small) -> None:
     )
     bypass = Seen(
         Kind.FACT,
-        f"`permissions.defaultMode` of {users(small)}",
+        f"`permissions.defaultMode` of {USERS}",
         ("`defaultMode: bypassPermissions`",),
         means,
     )
-    saw(look(small, "D7"), bypass)
+    saw(small.look("D7"), bypass)
     settings_of(small, "user", {})
     settings_of(small, LOCAL_SETTINGS, {"permissions": {"allow": ["Bash(sh */new-document.sh * --dry-run)"]}})
-    quiet(look(small, "D7"))
+    quiet(small.look("D7"))
     settings_of(small, LOCAL_SETTINGS, {"permissions": {"allow": ["Bash(sh:*)", "Bash(git *)"]}})
     means = "The command runs here without the grant. Scenario LO-1 cannot show whether the grant works."
     evidence = ("`Bash(sh:*)` already takes the module's command",)
-    saw(look(small, "D7"), Seen(Kind.FACT, f"`permissions.allow` of {LOCAL_SETTINGS}", evidence, means))
+    saw(small.look("D7"), Seen(Kind.FACT, f"`permissions.allow` of {LOCAL_SETTINGS}", evidence, means))
 
 
 def d7_hooks_off(small: Small) -> None:
@@ -669,9 +725,9 @@ def d7_hooks_off(small: Small) -> None:
     means = f"No hook runs here, the grant among them. {ASKS_EACH_TIME}"
     fix = "Take `disableAllHooks` out of .claude/settings.json."
     what = "`disableAllHooks` of .claude/settings.json"
-    saw(look(small, "D7"), Seen(Kind.FINDING, what, ("`disableAllHooks: true`",), means, fix))
+    saw(small.look("D7"), Seen(Kind.FINDING, what, ("`disableAllHooks: true`",), means, fix))
     settings_of(small, LOCAL_SETTINGS, {"disableAllHooks": False})
-    quiet(look(small, "D7"))
+    quiet(small.look("D7"))
 
 
 def d7_module_switched_off(small: Small) -> None:
@@ -680,9 +736,9 @@ def d7_module_switched_off(small: Small) -> None:
     means = "The module is off here: no session loads its skills, its command or its grant."
     fix = 'Set `"const-locations@m"` to `true` under `enabledPlugins` in .claude/settings.json.'
     what = "`enabledPlugins` of .claude/settings.json"
-    saw(look(small, "D7"), Seen(Kind.FINDING, what, ('`"const-locations@m": false`',), means, fix))
+    saw(small.look("D7"), Seen(Kind.FINDING, what, ('`"const-locations@m": false`',), means, fix))
     settings_of(small, LOCAL_SETTINGS, {"enabledPlugins": {"const-locations@other": True}})
-    quiet(look(small, "D7"))
+    quiet(small.look("D7"))
 
 
 def add_plugin(small: Small, hooks: object, name: str = "other") -> None:
@@ -713,41 +769,41 @@ def before_the_shell(matcher: object = "Bash", **hook: object) -> dict[str, obje
 def d7_other_hooks_before_the_shell(small: Small, matcher: object, hook: Mapping[str, object]) -> None:
     add_plugin(small, before_the_shell(matcher, **hook))
     holder = "the plugin `other@m`, on in .claude/settings.json"
-    saw(look(small, "D7"), Seen(Kind.FACT, "other hooks before a shell call", (holder,), OTHER_HOOKS))
+    saw(small.look("D7"), Seen(Kind.FACT, "other hooks before a shell call", (holder,), OTHER_HOOKS))
 
 
 def d7_hook_of_the_settings(small: Small) -> None:
     settings_of(small, LOCAL_SETTINGS, {"hooks": before_the_shell("Bash|Edit")})
     holder = "`hooks.PreToolUse` of .claude/settings.local.json"
-    saw(look(small, "D7"), Seen(Kind.FACT, "other hooks before a shell call", (holder,), OTHER_HOOKS))
+    saw(small.look("D7"), Seen(Kind.FACT, "other hooks before a shell call", (holder,), OTHER_HOOKS))
 
 
 def d7_quiet_for_hooks_that_do_not_meet_the_command(
     small: Small, matcher: object, hook: Mapping[str, object]
 ) -> None:
     add_plugin(small, {**before_the_shell(matcher, **hook), "Stop": [{"hooks": [HOOK]}]})
-    quiet(look(small, "D7"))
+    quiet(small.look("D7"))
 
 
 def d7_own_hook_is_not_another(small: Small) -> None:
     add_plugin(small, before_the_shell(), name="const-locations")
-    quiet(look(small, "D7"))
+    quiet(small.look("D7"))
 
 
 def d7_plugin_it_cannot_find(small: Small) -> None:
     settings_of(small, SETTINGS, {"enabledPlugins": {"lost@m": True, "off@m": False}})
     stopped(
-        look(small, "D7"), "the hooks of some plugins are not known. `lost@m`: no install folder is on record"
+        small.look("D7"), "the hooks of some plugins are not known. `lost@m`: no install folder is on record"
     )
 
 
 def d7_settings_that_cannot_be_read(small: Small) -> None:
     small.write(SETTINGS, "{")
-    looked = look(small, "D7")
+    looked = small.look("D7")
     assert str(looked.stopped).startswith(".claude/settings.json cannot be read: "), looked.stopped
     small.write_json(SETTINGS, {"permissions": []})
     stopped(
-        look(small, "D7"), ".claude/settings.json holds a `permissions` of another form than Claude Code's"
+        small.look("D7"), ".claude/settings.json holds a `permissions` of another form than Claude Code's"
     )
 
 
@@ -755,26 +811,13 @@ def d7_quiet(small: Small) -> None:
     """A deny rule that fits the dry run alone keeps no document from being created."""
     deny = ["Bash(rm *)", "Bash(sh * --dry-run)"]
     settings_of(small, "user", {"permissions": {"allow": ["Bash(git *)"], "deny": deny}})
-    quiet(look(small, "D7"))
-
-
-def d7_rule_fits_a_command(_: Small, rule: str, command: str, fit: bool) -> None:
-    same(diagnose_platform.fits(rule, command), fit)
+    quiet(small.look("D7"))
 
 
 @item(
     39, "D7 names the settings of Claude Code that keep the command from running through the grant, by file"
 )
 def test_d7(play: Callable[..., None]) -> None:
-    fits = [
-        ("Bash", "sh a", True),
-        ("Bash(sh *)", "sh", True),
-        ("Bash(sh:*)", "sh a", True),
-        ("Bash(sh *)", "shell a", False),
-        ("Bash(sh * --dry-run)", "sh a --dry-run", True),
-        ("Bash(sh a)", "sh a b", False),
-        ("Edit(sh *)", "sh a", False),
-    ]
     play(
         *(
             partial(d7_rule_that_wins_over_the_grant, file=file, rules=rules)
@@ -808,7 +851,6 @@ def test_d7(play: Callable[..., None]) -> None:
         d7_plugin_it_cannot_find,
         d7_settings_that_cannot_be_read,
         d7_quiet,
-        *(partial(d7_rule_fits_a_command, rule=r, command=c, fit=fit) for r, c, fit in fits),
     )
 
 
@@ -831,7 +873,7 @@ def plugin_in(small: Small, folder: str) -> Path:
 
 def d8_allows(small: Small) -> None:
     means = "The grant answers `allow` for the module's command, so a session runs it without a question."
-    saw(look(small, "D8"), relay("grant-new-document.sh", (ALLOW,), means))
+    saw(small.look("D8"), relay("grant-new-document.sh", (ALLOW,), means))
 
 
 def d8_event_as_a_session_gives_it(small: Small) -> None:
@@ -841,7 +883,7 @@ def d8_event_as_a_session_gives_it(small: Small) -> None:
     (plugin / "scripts/grant-new-document.sh").write_text(
         f"cat > '{heard}'\nprintf '\\n%s\\n' \"$CLAUDE_PLUGIN_ROOT\" >> '{heard}'\n"
     )
-    saw(look(small, "D8", plugin), relay("grant-new-document.sh", ("it printed nothing, exit 0",), NO_ANSWER))
+    saw(small.look("D8", plugin), relay("grant-new-document.sh", ("it printed nothing, exit 0",), NO_ANSWER))
     event, root = heard.read_text().splitlines()
     held = json.loads(event)
     command = f"sh {plugin}/scripts/new-document.sh --kind notes --stem diagnose-probe --dry-run"
@@ -855,12 +897,12 @@ def d8_event_as_a_session_gives_it(small: Small) -> None:
 def d8_root_the_grant_cannot_take(small: Small) -> None:
     plugin = plugin_in(small, "my plugins")
     means = f"{NO_ANSWER} The plugin's folder is one the grant cannot take: D9 names it."
-    saw(look(small, "D8", plugin), relay("grant-new-document.sh", ("it printed nothing, exit 0",), means))
+    saw(small.look("D8", plugin), relay("grant-new-document.sh", ("it printed nothing, exit 0",), means))
 
 
 def d8_grant_that_cannot_run(small: Small) -> None:
     python_with(small.home, f"exec '{sys.executable}' -S")  # no site-packages: no shared package
-    looked = look(small, "D8")
+    looked = small.look("D8")
     same([thing.kind for thing in looked.seen], [Kind.RELAY])
     thing = looked.seen[0]
     same(
@@ -881,12 +923,12 @@ def d9_root_the_grant_cannot_take(small: Small, folder: str, signs: str) -> None
     plugin = plugin_in(small, folder)
     evidence = (f"`{plugin}` holds {signs}, which the grant does not take in a path",)
     means = f"The grant takes no call of the command from this folder. {ASKS_EACH_TIME}"
-    saw(look(small, "D9", plugin), Seen(Kind.FINDING, "the plugin's folder", evidence, means))
+    saw(small.look("D9", plugin), Seen(Kind.FINDING, "the plugin's folder", evidence, means))
 
 
 def d9_quiet(small: Small) -> None:
-    quiet(look(small, "D9"))
-    quiet(look(small, "D9", plugin_in(small, "a_b.c@d+e-f")))
+    quiet(small.look("D9"))
+    quiet(small.look("D9", plugin_in(small, "a_b.c@d+e-f")))
 
 
 @item(41, "D9 tells a plugin folder whose path the grant's allowlist cannot take, with no edit")
@@ -898,159 +940,36 @@ def test_d9(play: Callable[..., None]) -> None:
     )
 
 
-# ---------------------------------------------------------------- D10: the style of the dials file
-
-BLOCK = (
-    'The skill `new-kind` shows a new kind\'s line in flow style, `territory: ["<dir>/**"]`. A session that'
-    " follows it writes the new line in another style than the rest of the file."
-)
-KERNEL = "root_policy: docs/policies/policies.md\nmodule_prefix: const-\n"
-
-
-def d10_block_style(small: Small) -> None:
-    looked = look(small, "D10")
-    evidence = ("2 namespaces write it in block style",)
-    saw(looked, Seen(Kind.FACT, "`territory` in constitution.yaml", evidence, BLOCK))
-    small.write(
-        "constitution.yaml",
-        KERNEL + "policies:\n  territory:\n  - docs/policies/**\nnotes:\n  territory: []\n",
-    )
-    evidence = ("1 namespace writes it in block style",)
-    saw(look(small, "D10"), Seen(Kind.FACT, "`territory` in constitution.yaml", evidence, BLOCK))
-
-
-def d10_quiet(small: Small, notes: str) -> None:
-    small.write("constitution.yaml", KERNEL + "policies:\n  territory: ['docs/policies/**']\n" + notes)
-    quiet(look(small, "D10"))
-
-
-def d10_nothing_to_look_at(small: Small) -> None:
-    small.write("constitution.yaml", KERNEL + "policies: {}\nnotes:\n  territory: []\n")
-    idle(look(small, "D10"), "no namespace of `constitution.yaml` has a `territory` list")
-    (small.root / "constitution.yaml").unlink()
-    idle(look(small, "D10"), NO_DIALS)
-    small.write("constitution.yaml", "- a\n")
-    stopped(look(small, "D10"), REFUSED)
-
-
-@item(42, "D10 tells a dials file whose territory lines are in block style, where the skill shows flow style")
-def test_d10(play: Callable[..., None]) -> None:
-    play(
-        d10_block_style,
-        partial(d10_quiet, notes="notes:\n  territory: [docs/notes/**]\n"),
-        partial(d10_quiet, notes="notes:\n  territory:\n  - docs/notes/**\n"),
-        d10_nothing_to_look_at,
-    )
-
-
 # ---------------------------------------------------------------- D11: the behaviours the project accepts
-
-MEANT = {"scenario": "LO-1", "seen": "BY-HAND", "reason": "our kind's own procedure writes the file"}
-ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-
-
-def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
-    return Seen(Kind.FINDING, entry, (evidence,), means, fix)
-
-
-def d11_sound_entries(small: Small) -> None:
-    small.dials(accepted=[MEANT, {**MEANT, "seen": "DRY-THEN-WRITE"}])
-    quiet(look(small, "D11"), "2 entries")
-    small.dials(accepted=[MEANT])
-    quiet(look(small, "D11"), "1 entry")
-
-
-def d11_no_entry(small: Small) -> None:
-    idle(look(small, "D11"), "`accepted` holds no entry")
-    small.dials(accepted=[])
-    idle(look(small, "D11"), "`accepted` holds no entry")
-
-
-def d11_no_list(small: Small, value: object) -> None:
-    small.dials(accepted=value)
-    fix = "In constitution.yaml, write it as a list, each entry with `scenario`, `seen` and `reason`."
-    saw(look(small, "D11"), finds("`accepted`", "it is no list", fix))
-
-
-def d11_entry_of_another_form(small: Small, entry: object, evidence: str) -> None:
-    small.dials(accepted=[MEANT, entry])
-    fix = "In constitution.yaml, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(look(small, "D11"), finds("`accepted`, entry 2", evidence, fix))
-
-
-def d11_no_such_scenario(small: Small, named: object, shown: str) -> None:
-    small.dials(accepted=[{**MEANT, "scenario": named}])
-    keys = "`LO-1`, `LO-2`, `LO-5`"
-    saw(look(small, "D11"), finds("`accepted`, entry 1", f"{shown}, and the module has the scenarios {keys}"))
-
-
-def d11_no_wrong_end(small: Small, named: object, shown: str) -> None:
-    """A right end is none: no run is asked about there."""
-    small.dials(accepted=[{**MEANT, "seen": named}])
-    ends = "`REFUSED`, `BY-HAND`, `DRY-THEN-WRITE`, `ELSEWHERE`, `MOVED`, `REWRITTEN`, `ADDED`, `UNGRANTED`"
-    saw(look(small, "D11"), finds("`accepted`, entry 1", f"{shown}, and the wrong ends of LO-1 are {ends}"))
-
-
-def d11_no_reason(small: Small, reason: object) -> None:
-    small.dials(accepted=[{**MEANT, "reason": reason}])
-    fix = "In constitution.yaml, write in `reason` why the project means it."
-    saw(look(small, "D11"), finds("`accepted`, entry 1", "`reason` holds no text", fix))
-
-
-def d11_two_for_one_end(small: Small) -> None:
-    small.dials(accepted=[MEANT, {**MEANT, "seen": "MOVED"}, {**MEANT, "reason": "another"}])
-    saw(
-        look(small, "D11"),
-        finds(
-            "`accepted`, entry 3",
-            "it names the end `BY-HAND` of LO-1, as entry 1 does",
-            "In constitution.yaml, keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
 
 
 def d11_reads_past_other_settings(small: Small) -> None:
     """Another dial that the module refuses hides no entry. A file that cannot be read does."""
     small.dials(severity="warn", accepted=["x"])
-    same([thing.kind for thing in look(small, "D11").seen], [Kind.FINDING])
+    same([thing.kind for thing in small.look("D11").seen], [Kind.FINDING])
     small.write("constitution.yaml", "- a\n")
-    stopped(look(small, "D11"), REFUSED)
+    stopped(small.look("D11"), REFUSED)
     (small.root / "constitution.yaml").unlink()
-    idle(look(small, "D11"), NO_DIALS)
+    idle(small.look("D11"), NO_DIALS)
 
 
 @item(43, "D11 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_d11(play: Callable[..., None]) -> None:
-    play(
-        d11_sound_entries,
-        d11_no_entry,
-        *(partial(d11_no_list, value=value) for value in ("LO-1", {}, MEANT, 0, False)),
-        partial(d11_entry_of_another_form, entry="LO-1", evidence="it has no keys"),
-        partial(
-            d11_entry_of_another_form,
-            entry={"scenario": "LO-1", "seen": "BY-HAND"},
-            evidence="its keys are `scenario`, `seen`",
-        ),
-        partial(d11_no_such_scenario, named="LO-3", shown="`scenario: LO-3`"),
-        partial(d11_no_such_scenario, named=["LO-1"], shown="`scenario` holds no text"),
-        partial(d11_no_wrong_end, named="CREATED", shown="`seen: CREATED`"),
-        partial(d11_no_wrong_end, named=False, shown="`seen` holds no text"),
-        *(partial(d11_no_reason, reason=reason) for reason in ("", " \n", None, ["x"])),
-        d11_two_for_one_end,
-        d11_reads_past_other_settings,
-    )
+    play(*accepting.of_the_check("D11"), d11_reads_past_other_settings)
 
 
 # ---------------------------------------------------------------- the entry
+
+
+KEYS = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D11"]
 
 
 def entry_checks(small: Small) -> None:
     done = small.entry("--checks", "--scratch", str(small.scratch))
     same((done.code, done.stderr), (0, ""))
     lines = done.stdout.splitlines()
-    same([line.split("  ")[0] for line in lines if re.match(r"D\d", line)], list(CHECKS))
-    closing = "7 of 11 checks ran, 0 could not, 4 had nothing to look at. finding: 0, fact: 1, relay: 3"
+    same([line.split("  ")[0] for line in lines if re.match(r"D\d", line)], KEYS)
+    closing = "6 of 10 checks ran, 0 could not, 4 had nothing to look at. finding: 0, fact: 0, relay: 3"
     same(lines[-1], closing)
 
 

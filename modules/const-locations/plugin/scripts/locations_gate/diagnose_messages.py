@@ -44,56 +44,13 @@ def _many(number: int, word: str) -> str:
 # ---------------------------------------------------------------- what several checks say
 
 
-def d0_no_dials() -> str:
-    return f"there is no `{_file()}`, so no kind is declared and the module creates nothing"
-
-
-def d0_refused() -> str:
-    return "the module refuses its settings; D1 gives its line"
+def d0_nothing() -> str:
+    """What the module does in a project with no dials file."""
+    return "no kind is declared and the module creates nothing"
 
 
 def d0_no_template() -> str:
     return "`templates` names no template"
-
-
-# the files and lists of Claude Code that are no path of the project: the {name} of the reasons below
-
-
-def d0_users_settings(place: str | None) -> str:
-    """The user's own settings file, by where it stands: in the folder `CLAUDE_CONFIG_DIR` names, else in the
-    platform's folder of the home, named in words (no module names a path under a home)."""
-    if place is None:
-        return "`settings.json` in the folder `.claude` of your home"
-    return f"{escaped(place)}/settings.json"
-
-
-def d0_its(part: str) -> str:
-    """A file of a plugin, or its marketplace, where the plugin was named before."""
-    return f"its {part}"
-
-
-def d0_marketplaces() -> str:
-    return "the list of marketplaces"
-
-
-def d0_installed_plugins() -> str:
-    return "the list of plugins"
-
-
-def d0_not_json(name: str, error: str) -> str:
-    return f"{escaped(name)} cannot be read: {escaped(error)}"
-
-
-def d0_no_object(name: str) -> str:
-    return f"{escaped(name)} holds no JSON object"
-
-
-def d0_other_form(name: str, key: str) -> str:
-    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
-
-
-def d0_managed() -> str:
-    return "Managed settings stand on this machine. They are not read, and they can change D7."
 
 
 # ---------------------------------------------------------------- D1: the dry run of each kind
@@ -225,10 +182,14 @@ def d4_looked_at(templates: int) -> str:
 
 
 def d5_other_type(kind: str, template: str, given: str, most: str, count: int, total: int) -> Seen:
+    """`total`: the documents of the kind whose `type` the kernel knows."""
     return Seen(
-        Kind.FINDING,
+        Kind.FACT,
         f"the template of `{escaped(kind)}`, `{escaped(template)}`",
-        (f"it gives `type: {echoed(given)}`; {count} of the kind's {total} documents give `{echoed(most)}`",),
+        (
+            f"it gives `type: {echoed(given)}`; {count} of {total} documents of the kind with a known `type`"
+            f" give `{echoed(most)}`",
+        ),
         f"Every new document of this kind is born with `type: {echoed(given)}`.",
     )
 
@@ -359,10 +320,6 @@ def d7_unknown(plugins: Sequence[tuple[str, str]]) -> str:
     return f"the hooks of some plugins are not known. {why}"
 
 
-def d7_no_folder() -> str:
-    return "no install folder is on record"
-
-
 # ---------------------------------------------------------------- D8 and D9: the grant
 
 
@@ -392,83 +349,3 @@ def d9_root(root: str, signs: Sequence[str]) -> Seen:
         (f"`{escaped(root)}` holds {shown}, which the grant does not take in a path",),
         f"The grant takes no call of the command from this folder. {_no_grant()}",
     )
-
-
-# ---------------------------------------------------------------- D10: the style of the dials file
-
-
-def d10_block_style(namespaces: int) -> Seen:
-    return Seen(
-        Kind.FACT,
-        f"`territory` in {_file()}",
-        (f"{_many(namespaces, 'namespace')} {'writes' if namespaces == 1 else 'write'} it in block style",),
-        'The skill `new-kind` shows a new kind\'s line in flow style, `territory: ["<dir>/**"]`. A session'
-        " that follows it writes the new line in another style than the rest of the file.",
-    )
-
-
-def d10_no_territory() -> str:
-    return f"no namespace of `{_file()}` has a `territory` list"
-
-
-def d10_unreadable(error: str) -> str:
-    return f"`{_file()}` cannot be read as YAML: {escaped(error)}"
-
-
-# ---------------------------------------------------------------- D11: the dial `accepted`
-
-
-def d11_no_entry() -> str:
-    return "`accepted` holds no entry"
-
-
-def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    """`number`: the place of the entry, or None for the whole dial."""
-    what = "`accepted`" if number is None else f"`accepted`, entry {number}"
-    means = "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), means, fix)
-
-
-def d11_no_list() -> Seen:
-    fix = f"In {_file()}, write it as a list, each entry with `scenario`, `seen` and `reason`."
-    return _accepts_nothing(None, "it is no list", fix)
-
-
-def _given(key: str, value: object) -> str:
-    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
-    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
-
-
-def d11_other_form(number: int, keys: Sequence[str]) -> Seen:
-    evidence = f"its keys are {_items(keys, show=echoed)}" if keys else "it has no keys"
-    fix = f"In {_file()}, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    return _accepts_nothing(number, evidence, fix)
-
-
-def d11_no_reason(number: int) -> Seen:
-    fix = f"In {_file()}, write in `reason` why the project means it."
-    return _accepts_nothing(number, "`reason` holds no text", fix)
-
-
-def d11_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
-    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {_items(keys, len(keys))}"
-    return _accepts_nothing(number, evidence)
-
-
-def d11_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
-    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {_items(ends, len(ends))}"
-    return _accepts_nothing(number, evidence)
-
-
-def d11_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
-    return Seen(
-        Kind.FINDING,
-        f"`accepted`, entry {number}",
-        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
-        "One reason alone is told: that of the first entry that has one.",
-        f"In {_file()}, keep one of the two.",
-    )
-
-
-def d11_looked_at(entries: int) -> str:
-    return "1 entry" if entries == 1 else f"{entries} entries"

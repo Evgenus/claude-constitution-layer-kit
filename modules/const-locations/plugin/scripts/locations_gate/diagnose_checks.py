@@ -1,10 +1,11 @@
-"""The checks of the module's setup, D1 to D11: settings that the module takes and that do not do what they
-say, and facts of the project that the module's rules meet. They call no model and know no other module.
+"""The checks of the module's setup, D1 to D9 and D11: settings that the module takes and that do not do what
+they say, and facts of the project that the module's rules meet. They call no model and know no other module.
+The key D10 was a check that is gone, and it is not used again.
 
 What the module's own command says is passed on first: D1 runs it as a dry run for each kind, in the copy,
 and relays its lines word for word. A check of its own looks only at what those lines leave unsaid: a fault
 that an earlier refusal hides (D2, D4), what a refusal does not name (D3), and what the command never reads —
-the types of the documents, the folders, Claude Code's settings, the grant, the style of the dials file."""
+the types of the documents, the folders, Claude Code's settings and the grant."""
 
 from __future__ import annotations
 
@@ -16,31 +17,20 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
 from constitution_layer_kit import messages as shared_messages
-from constitution_layer_kit.diagnose import processes
+from constitution_layer_kit.diagnose import accepted, claude, processes
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.diagnose.rules import SHELL, fits
 from constitution_layer_kit.envelope import id_of_text, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index
 from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.model import Broken, EnvelopeState, MetaType, Status
 
-from . import diagnose_accepted, filling, granting, homes, messages
 from . import diagnose_messages as said
-from .diagnose_platform import (
-    LOCAL,
-    Settings,
-    enabled,
-    fits,
-    hooks_off,
-    mode_of,
-    on_the_shell,
-    plugin_on_the_shell,
-    settings,
-)
-from .diagnose_reads import as_written, index, own, refusal
+from . import filling, granting, homes, messages
+from .diagnose_reads import NOTHING, RELAYS, index, own, refusal
 from .diagnose_scenarios import SCENARIOS
 from .model import HomeClass, HomeRule
 
@@ -49,6 +39,7 @@ GRANT = "grant-new-document.sh"
 PROBE = "diagnose-probe"  # the stem of every dry run, made free with a number where it is taken
 TITLE = "'Diagnose probe'"  # the title of the command as a session writes it, for the rules of D7
 FREE_TRIES = 20
+PLATFORM = claude.Reader("change D7", (granting.PRE_TOOL_USE,))
 
 # ---------------------------------------------------------------- the dry runs, shared by D1, D2, D4, D7, D8
 
@@ -189,7 +180,7 @@ def _uncommitted(project: Project) -> set[str]:
         listed = project.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
     except CouldNotRun:
         return set()
-    taken_whole = {project.gate.dials_file, LOCAL}
+    taken_whole = {project.gate.dials_file, claude.LOCAL}
     return {entry[3:] for entry in listed.split("\0") if len(entry) > 3} - taken_whole
 
 
@@ -333,21 +324,23 @@ def _type_of(found: Index, path: str) -> str | None:
 
 
 def d5(project: Project) -> Counted:
-    """The type of the documents of a kind that more than half of them carry, against its template's."""
+    """The type that more than half of a kind's documents carry, against its template's. A document with no
+    type of the kernel's counts for nothing here."""
     templates = own(project).templates
     if not templates:
         raise NothingToLookAt(said.d0_no_template())
     found = index(project)
+    known = {meta.value for meta in MetaType}
     for kind, template in templates.items():
         policy = found.policies.get(kind)
         given = _type_of(found, template) if policy is not None else None
-        if policy is None or given not in {meta.value for meta in MetaType}:
+        if policy is None or given not in known:
             continue  # D1, D3 or D4 tells it
-        documents = [path for path in policy.claims if path != template]
-        types = Counter(kind_of for path in documents if (kind_of := _type_of(found, path)) is not None)
-        most = types.most_common(1)
-        if most and most[0][1] * 2 > len(documents) and most[0][0] != given:
-            yield said.d5_other_type(kind, template, given or "", most[0][0], most[0][1], len(documents))
+        types = Counter(_type_of(found, path) for path in policy.claims if path != template)
+        counted = {meta: number for meta, number in types.items() if meta in known}
+        most = max(counted, key=counted.__getitem__, default=given)
+        if most != given and counted[most] * 2 > sum(counted.values()):
+            yield said.d5_other_type(kind, template, given, most, counted[most], sum(counted.values()))
     return said.d5_looked_at(len(templates))
 
 
@@ -383,20 +376,18 @@ def d7(project: Project) -> Iterator[Seen]:
     """A deny or ask rule that fits the command that creates a document wins over the grant's `allow`; plan
     mode, hooks off and the module off leave no grant; a mode or a rule that already lets the command run in
     both its forms leaves the grant nothing to do."""
-    held = settings(project)
+    held = PLATFORM.settings(project)
     commands = _commands(project)
-    if (off := hooks_off(held)) is not None:
+    if (off := claude.hooks_off(held)) is not None:
         yield said.d7_hooks_off(off)
-    switches = {p: v for p, v in enabled(held).items() if p.partition("@")[0] == project.gate.namespace}
-    if switches and not any(on for on, _ in switches.values()):
-        plugin, (_, name) = list(switches.items())[-1]
-        yield said.d7_switched_off(plugin, name)
+    if (switch := claude.switched_off(held, project.gate.namespace)) is not None:
+        yield said.d7_switched_off(*switch)
     for one in held:
-        if refused := sorted({r for r in one.permissions.deny if fits(r, commands[0])}):
+        if refused := sorted({r for r in one.permissions.deny if fits(r, commands[0], stops=True)}):
             yield said.d7_denied(refused, one.name)
-        if asked := sorted({r for r in one.permissions.ask if fits(r, commands[0])}):
+        if asked := sorted({r for r in one.permissions.ask if fits(r, commands[0], stops=True)}):
             yield said.d7_asked(asked, one.name)
-    mode = mode_of(held)
+    mode = claude.mode_of(held)
     if mode is not None and mode[0] == "plan":
         yield said.d7_plan(mode[1])
     if mode is not None and mode[0] == "bypassPermissions":
@@ -407,15 +398,20 @@ def d7(project: Project) -> Iterator[Seen]:
     yield from _other_hooks(project, held, commands)
 
 
-def _other_hooks(project: Project, found: Sequence[Settings], commands: Sequence[str]) -> Iterator[Seen]:
+def _other_hooks(
+    project: Project, found: Sequence[claude.Settings], commands: Sequence[str]
+) -> Iterator[Seen]:
     """The hooks of the settings files and of the other plugins that are on, that run before the command."""
-    holders = [said.d7_of_settings(one.name) for one in found if on_the_shell(one.hooks, one.name, commands)]
+    asked = (granting.PRE_TOOL_USE, SHELL, commands)
+    holders = [
+        said.d7_of_settings(one.name) for one in found if claude.can_answer(one.hooks, one.name, *asked)
+    ]
     unknown: list[tuple[str, str]] = []
-    for plugin, (on, name) in enabled(found).items():
+    for plugin, (on, name) in claude.enabled(found).items():
         if not on or plugin.partition("@")[0] == project.gate.namespace:
             continue
         try:
-            if plugin_on_the_shell(project, plugin, commands):
+            if claude.plugin_can_answer(project, plugin, *asked)[0]:
                 holders.append(said.d7_of_plugin(plugin, name))
         except CouldNotRun as exc:
             unknown.append((plugin, str(exc)))
@@ -481,42 +477,6 @@ def d9(project: Project) -> Iterator[Seen]:
         yield said.d9_root(root, signs)
 
 
-# ---------------------------------------------------------------- the dials file
-
-
-def d10(project: Project) -> Iterator[Seen]:
-    """Read with YAML's own composer, which keeps how each list is written. An empty list can be written in
-    flow style alone, so it is left out."""
-    as_written(project)
-    text = project.text(project.gate.dials_file) or ""
-    try:
-        top = yaml.compose(text, Loader=yaml.SafeLoader)
-    except yaml.YAMLError as exc:
-        raise CouldNotRun(said.d10_unreadable(str(exc).replace("\n", " "))) from exc
-    lists = [
-        value
-        for _, space in (top.value if isinstance(top, yaml.MappingNode) else [])
-        if isinstance(space, yaml.MappingNode)
-        for key, value in space.value
-        if isinstance(key, yaml.ScalarNode) and key.value == "territory"
-        if isinstance(value, yaml.SequenceNode) and value.value
-    ]
-    if not lists:
-        raise NothingToLookAt(said.d10_no_territory())
-    if not any(value.flow_style for value in lists):
-        yield said.d10_block_style(len(lists))
-
-
-def d11(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(said.d11_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return said.d11_looked_at(len(value)) if isinstance(value, list) else ""
-
-
 CHECKS = (
     Check("D1", "what the create command says in a dry run of each kind", d1),
     Check("D2", "each kind has a home, where D1's line does not say it", d2),
@@ -527,6 +487,5 @@ CHECKS = (
     Check("D7", "Claude Code's settings let the command run through the grant", d7),
     Check("D8", "the grant's answer for the module's command", d8),
     Check("D9", "the grant can take the plugin's folder", d9),
-    Check("D10", "the style of the territory lines in the dials file", d10),
-    Check("D11", "each entry of `accepted` names a wrong end of a scenario", d11),
+    accepted.check("D11", SCENARIOS.scenarios, RELAYS, NOTHING),
 )
