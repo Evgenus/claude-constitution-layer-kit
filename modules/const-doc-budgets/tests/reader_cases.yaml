@@ -361,7 +361,7 @@ the-limit:
     messages:
     - It may be at least 1,000 characters, and more is fine.
     wants:
-    - another-limit
+    - no-limit
     - set-aside
   - case: L66
     kind: false claim
@@ -457,7 +457,7 @@ the-limit:
     kind: false claim
     messages:
     - Au moins 1 000 caractères.
-    wants: another-limit
+    wants: no-limit
   - case: L84
     kind: other words
     messages:

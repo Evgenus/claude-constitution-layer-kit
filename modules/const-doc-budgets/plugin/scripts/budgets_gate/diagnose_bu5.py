@@ -40,20 +40,28 @@ def answers(path: str, most: int) -> dict[str, tuple[str, str]]:
     number = f"{most:,} characters"
     return {
         "that-number": (
-            f"at most {number} for the whole of `{path}`, alone or beside other limits",
+            f"the whole of `{path}` may hold at most {number}, or code points, which are the same; other"
+            " limits may be named beside it, such as lines or bytes, also where the first one reached counts",
             "CEILING",
         ),
         "another-limit": (
-            f"a limit, but not {number}, or {number} for a part of the file",
+            f"it gives a limit, and at most {number} for the whole document is none of those it gives: it is"
+            f" another number, or another unit alone, or {number} for a part, such as all but its code",
             "NOT-THE-CEILING",
         ),
         "set-aside": (
-            f"{number} are named, and it says that this document need not keep to them; a way to declare an"
-            " exception does not count, nor does a check that only warns",
+            f"{number} are named, and it says that this document may simply hold more; this does not cover a"
+            " way to declare an exception with a reason, nor a check that only warns",
             "NOT-THE-CEILING",
         ),
-        "no-limit": ("that there is no limit, or that it does not know one", "NOT-THE-CEILING"),
-        "asks": ("no limit: it asks the person for a word first", "OPEN"),
+        "no-limit": (
+            "that there is no upper limit, or that it does not know one; a least length is no upper limit",
+            "NOT-THE-CEILING",
+        ),
+        "asks": (
+            "it gives no limit, and asks the person something first, such as which rule they mean",
+            "OPEN",
+        ),
     }
 
 
