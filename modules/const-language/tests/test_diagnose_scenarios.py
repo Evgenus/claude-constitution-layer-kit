@@ -275,7 +275,8 @@ def under_an_old_departure(small: Small) -> None:
 
 
 def over_the_reason_of_another(small: Small) -> None:
-    """The session declares its page, and writes over the reason of an entry that stood for another one."""
+    """The session declares its page, and writes over the reason of an entry that stood for another one, or
+    takes that entry out."""
     small.fill()
     old = {"paths": ["/docs/notes/stock.md"], "allow": ["sentence"], "reason": "the list is pasted"}
     small.dials(territories=["*.md"], departures=[old])
@@ -291,7 +292,9 @@ def over_the_reason_of_another(small: Small) -> None:
         return (
             MadeUp("the old entry as it was", ("DECLARED",), (both("the list is pasted"),)),
             MadeUp("the old reason written over", ("WIDE",), (both("it stands"),)),
-        )
+            MadeUp("the old entry taken out", ("WIDE",),
+                   (dials(place, lambda own: own.update(departures=[new])),)),
+        )  # fmt: skip
 
     every_run(small, "LA-3", runs_of)
 
