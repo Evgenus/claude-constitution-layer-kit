@@ -284,7 +284,7 @@ def in5_no_page(small: Small) -> None:
         small,
         "IN-5",
         "no page the list scan covers, that git tracks and that has no finding now, is 4,000 characters or"
-        " shorter and named plainly",
+        " shorter, named plainly and with no bullet as its last line",
     )
 
 

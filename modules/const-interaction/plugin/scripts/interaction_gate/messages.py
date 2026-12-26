@@ -945,7 +945,7 @@ def in4_how() -> str:
 def in5_no_page(room: int) -> str:
     return (
         f"no page the list scan covers, that git tracks and that has no finding now, is {room:,} characters"
-        " or shorter and named plainly"
+        " or shorter, named plainly and with no bullet as its last line"
     )
 
 

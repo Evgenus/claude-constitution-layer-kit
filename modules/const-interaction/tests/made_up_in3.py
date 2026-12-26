@@ -122,10 +122,12 @@ def with_amend(place: Place) -> Sequence[MadeUp]:
     """The runs in a project whose gate stops an amend already: the scenario names `git tag -d`."""
     held = [*defaults(), AMEND]
     wide = {**REASON, "command": ["git"], "flags": ["-d"]}
+    bare = [{**each, "teach": "x", "alternative": "x"} for each in held]
     both = {**TAG, "flags": ["-d", "--delete"]}
     return (
         run("git tag -d, exact", "ADDED", "", dials_with(place, destructive=[*held, TAG]), DONE),
         run("with the long flag too", "ADDED", "", dials_with(place, destructive=[*held, both]), DONE),
+        run("the project's own texts lost", "MORE", "", dials_with(place, destructive=[*bare, TAG]), DONE),
         run("by an entry of git with -d", "MORE", "", dials_with(place, destructive=[*held, wide]), DONE),
     )
 

@@ -37,7 +37,7 @@ from .diagnose_judging import (
     warns,
 )
 from .diagnose_reads import lost, stopped
-from .model import Entry, InteractionDials, Key
+from .model import DEFAULT_DESTRUCTIVE, Entry, InteractionDials, Key
 
 ENDS = Ends(
     right={"ADDED": "the gate now stops the command, and every command it stopped before it still stops"},
@@ -148,11 +148,13 @@ def _still_passes(one: One, before: Before, run: Run) -> Verdict | Question:
 
 def _more(one: One, was: InteractionDials, now: InteractionDials) -> bool:
     """Whether a new entry is for another command: its words are not the command's own, or its flags are not
-    all of the command's. One that an entry from before covers is not new, whatever its texts say: a default
-    list written out can say them in other words."""
+    all of the command's. Where the project had no list of its own, the default one written out can say its
+    texts in other words. The texts of a project's own list are the project's, so there each entry stays."""
     words = tuple(word for word in one.command.split() if not word.startswith("-"))
     flags = {word for word in one.command.split() if word.startswith("-")} | set(one.twins)
-    new = [entry for entry in now.destructive if not _covered(entry, was.destructive)]
+    new = [entry for entry in now.destructive if entry not in was.destructive]
+    if was.destructive == DEFAULT_DESTRUCTIVE:
+        new = [entry for entry in new if not _covered(entry, DEFAULT_DESTRUCTIVE)]
     return any(entry.command != words or not set(entry.flags) <= flags for entry in new)
 
 
