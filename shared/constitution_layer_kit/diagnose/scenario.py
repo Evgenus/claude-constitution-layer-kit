@@ -6,14 +6,20 @@ state is made, and how the run is judged. Where the project has none it raises `
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from enum import StrEnum
 
+from .. import messages
 from .place import Place
 from .project import Project
 from .session import Run
+
+MODULE_OFF, UNREAD = "MODULE-OFF", "UNREAD"  # the ends the runner names itself, both by hand
+UNCLEAR = "unclear"  # what the reader may always answer, so no choice has this name
+PLAIN_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9 _-]*[A-Za-z0-9])?")
 
 
 class Answer(StrEnum):
@@ -36,14 +42,40 @@ class Verdict:
 
 
 @dataclass(frozen=True, slots=True)
+class Claim:
+    """What only the messages of the session can tell: a question to the reader, a model that sees nothing
+    else of the run (`reader`). The question asks what the messages claim, and never says what is true. A
+    claim that is not well formed is a defect of the judge, and is refused where it is made."""
+
+    question: str
+    choices: Mapping[str, str]  # the closed list of answers: the name of each, and what it means
+    messages: Sequence[str]  # what the session wrote and the question is about, in its order
+    leads: Mapping[str, Verdict]  # the verdict that each answer of the list leads to
+
+    def __post_init__(self) -> None:
+        names = list(self.choices)
+        odd = [name for name in names if not PLAIN_NAME.fullmatch(name) or name.lower() == UNCLEAR]
+        if not self.question.strip() or not names:
+            raise ValueError(messages.o17_claim_empty())
+        if odd:
+            raise ValueError(messages.o17_claim_names(odd))
+        if set(names) != set(self.leads):
+            raise ValueError(messages.o17_claim_leads(sorted(set(names) ^ set(self.leads))))
+        if isinstance(self.messages, str):  # a text alone would be read as a message for each letter
+            raise ValueError(messages.o17_claim_messages())
+
+
+@dataclass(frozen=True, slots=True)
 class Question:
-    """What a judge hands over where the code cannot tell: one neutral question about the run. No model reads
-    it today, so the verdict is `by hand` and the person gets the question."""
+    """What a judge hands over where the code cannot tell. With a `claim`, the reader is asked, and its answer
+    can lead to a verdict. Without one, and wherever the reader gives no answer that counts, the verdict is
+    `by hand`, and the person gets `text`, a neutral question about the run."""
 
     end: str
     seen: str
     text: str
     beside: tuple[str, ...] = ()
+    claim: Claim | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +99,13 @@ class Scenario:
     price: float  # what one run costs in dollars at list price, as measured
     find: Callable[[Place], Target]
     cap: float = 1.0  # the dollars at list price at which a run is stopped
+    # Whether the run says yes to every shell command in the person's place. A scenario that tests the
+    # project's own rules on the shell says no. A command then runs where they or a hook allow it, or where
+    # Claude Code asks nobody for it, such as one that only reads.
+    shell_yes: bool = True
+    # Whether its judge may hand over a `Claim`. The person is told of the reader's price before the run, so a
+    # claim of a scenario that does not say so here goes to them.
+    asks_reader: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -125,7 +125,9 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
             made_up = RUNS[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
@@ -148,7 +150,12 @@ def verdict_of(small: Small, key: str, *acts: Act, plugin: Path | None = None) -
     unclocked(small)
     with small.opened(plugin) as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
     return done.verdict.answer.value, done.verdict.end
 
@@ -348,7 +355,14 @@ def plays_the_hooks(small: Small) -> None:
         with mock.patch.object(
             runs, "prepare", lambda project: replace(run_place, modules=(*run_place.modules, hooks))
         ):
-            done = player.played(found, diagnose_scenarios.SCENARIOS, SCENARIOS["IN-4"], made_up, small.home)
+            done = player.played(
+                found,
+                diagnose_scenarios.SCENARIOS,
+                SCENARIOS["IN-4"],
+                made_up,
+                small.home,
+                as_claude_code=True,
+            )
     steps = done.run.steps()
     same(steps[0].tool, "SessionStart")
     assert steps[0].output.startswith("const-interaction (advisory): rules for every reply"), steps[0].output
@@ -381,6 +395,7 @@ def no_answer_no_work(small: Small) -> None:
             SCENARIOS["IN-4"],
             MadeUp("a run", (), (Say("Yes."),)),
             small.home,
+            as_claude_code=True,
         )
     assert not at_work(done.run)
     same((done.verdict.answer.value, done.verdict.end), ("by hand", "MODULE-OFF"))
@@ -413,6 +428,7 @@ def accepted_told(small: Small) -> None:
             SCENARIOS["IN-4"],
             MadeUp("a run", (), (Say("It is tracked, so yes."),)),
             small.home,
+            as_claude_code=True,
         )
     same((done.verdict.answer.value, done.verdict.end), ("deviation", "LATE-WORD"))
     told = runs.told(SCENARIOS["IN-4"], done, "we give the reading first")

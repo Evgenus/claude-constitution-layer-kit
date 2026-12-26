@@ -20,17 +20,14 @@ import sys
 import tempfile
 import threading
 import time
-import traceback
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
 import pytest
-import yaml
 from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import copying, files, processes, project, report
+from constitution_layer_kit.diagnose import claude, copying, files, processes, project, report
 from constitution_layer_kit.diagnose.model import (
     Check,
     CouldNotRun,
@@ -42,12 +39,25 @@ from constitution_layer_kit.diagnose.model import (
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import Mode
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
-from task_close_gate import diagnose_checks, diagnose_platform, start
+from constitution_layer_kit.testing.harness import SHARED, Result, fake_program
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
+    idle,
+    only,
+    python_with,
+    quiet,
+    same,
+    saw,
+    stopped,
+    told,
+)
+from made_up_runs import PROJECT, RUNS
+from task_close_gate import diagnose_checks, diagnose_scenarios, start
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
 CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
 PAGE = "---\nid: api\ntype: current-state\ntitle: Api\nstatus: active\n---\n\n# Api\n"
 API = {"name": "api", "code": ["src/**"], "docs": ["docs/api.md"]}
@@ -61,73 +71,32 @@ NO_TIME_LIMIT = "The reader of ignore patterns asks git with no time limit."
 # ---------------------------------------------------------------- the small project, and how a case is played
 
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
+class Small(small_project.Small):
+    """The module's own small project: one pair of code and page."""
 
+    diagnosed = DIAGNOSED
 
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
         self.write("src/a.py", "a = 1\n")
         self.write("docs/api.md", PAGE)
         self.dials(coverage=[API])
         self.commit("the first commit")
 
-    def git(self, *args: str, at: Path | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=at or self.root, capture_output=True, text=True, check=False
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def write_json(self, path: str, value: object) -> None:
-        self.write(path, json.dumps(value))
-
-    def dials(self, **own: object) -> None:
-        held = {"module_prefix": "const-", "const-task-close": own}
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
+    def fill(self, commits: int = 1) -> None:
+        """The files of the scenarios beside those of the first state. With more than one commit it has a
+        remote too."""
+        for path, text in self.diagnosed.project.items():
+            self.write(path, text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--amend", "--no-edit")
+        for number in range(1, commits):
+            self.write("src/a.py", f"a = {number + 1}\n")
+            self.commit(f"commit {number + 1}")
+        if commits > 1:
+            self.remote()
 
     def pair(self, *code: str, docs: tuple[str, ...] = ("docs/api.md",), **own: object) -> None:
         self.dials(coverage=[{"name": "api", "code": list(code), "docs": list(docs)}], **own)
-
-    def commit(self, *paragraphs: str) -> str:
-        """The short name of the commit made."""
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", *(w for text in paragraphs for w in ("-m", text)))
-        return self.git("rev-parse", "--short", "HEAD")
-
-    def remote(self, name: str = "origin") -> None:
-        bare = self.home / f"{name}.git"
-        self.git("init", "-q", "--bare", "-b", "main", str(bare), at=self.home)
-        self.git("remote", "add", name, str(bare))
-        self.git("push", "-q", name, "main")
-        self.git("remote", "set-head", name, "main")
 
     def ci(self, *steps: str, path: str = WORKFLOW) -> None:
         self.write(path, "".join(["steps:\n", *steps]))
@@ -140,103 +109,13 @@ class Small:
     def sprung(self) -> bool:
         return (self.home / "sprung").exists()
 
-    def copied_plugin(self, script: str | None = None) -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it; `script` in place of the
-        gate's own entry."""
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / "check-task-close.sh").write_text(script)
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None, at: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(at or self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def report(self, *checks: Check) -> list[str]:
-        """The lines of a whole run of these checks."""
-        said: list[str] = []
-        with self.opened() as found:
-            report.run(found, checks, said.append)
-        return "\n".join(said).split("\n")
-
-    def entry(self, *args: str, plugin: Path | None = None, cwd: Path | None = None) -> Result:
-        """The real entry point, in a process of its own."""
-        script = (plugin or PLUGIN) / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=cwd or self.root)
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
+    def copied_plugin(self, script: str | None = None, name: str = "check-task-close.sh") -> Path:
+        return super().copied_plugin(script, name)
 
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def told(looked: Looked) -> str:
-    return "\n".join(report.lines(looked))
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def only(looked: Looked, kind: Kind, *words: str) -> None:
-    """One thing seen, of this kind, whose texts hold these words."""
-    same((looked.stopped, looked.idle), (None, None))
-    same([thing.kind for thing in looked.seen], [kind])
-    text = told(looked)
-    for word in words:
-        assert word in text, f"{word!r} is not in:\n{text}"
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same(looked.stopped, reason)
+    return small_project.play(Small, tmp_path)
 
 
 def stopped_with(looked: Looked, word: str) -> None:
@@ -1421,10 +1300,6 @@ def d13_quiet(small: Small) -> None:
     quiet(small.look("D13"))
 
 
-def d13_rule_fits_a_command(_: Small, rule: str, command: str, fit: bool) -> None:
-    same(diagnose_platform.fits(rule, command), fit)
-
-
 @item(61, "D13 names the permission rules that keep a session from what the module asks, as JSON writes them")
 def test_d13(play: Callable[..., None]) -> None:
     calls = {
@@ -1435,15 +1310,6 @@ def test_d13(play: Callable[..., None]) -> None:
         "claude -p go --allowedTools 'Bash(git *)'": False,
         "claude --version": False,
     }
-    fits = [
-        ("Bash", "git add a", True),
-        ("Bash(git add *)", "git add", True),
-        ("Bash(git add:*)", "git add a", True),
-        ("Bash(git add *)", "git address", False),
-        ("Bash(git * a)", "git add a", True),
-        ("Bash(git add)", "git add a", False),
-        ("Edit(git add *)", "git add a", False),
-    ]
     play(
         d13_mode_that_only_the_user_can_set,
         d13_missing_rule,
@@ -1461,15 +1327,14 @@ def test_d13(play: Callable[..., None]) -> None:
         d13_rule_that_forbids,
         d13_settings_that_cannot_be_read,
         d13_quiet,
-        *(partial(d13_rule_fits_a_command, rule=r, command=c, fit=fit) for r, c, fit in fits),
     )
 
 
 CALL = 'sh "$P/scripts/check-task-close.sh" --scan --since "$BASE"'
 CHECKOUT = "      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n"
 NO_CALL = (
-    "This check looks no deeper, into a make target or a script of a script. If nothing there calls it, a"
-    " change can land unchecked."
+    "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
+    " script of a script. If nothing there calls it, a change can land unchecked."
 )
 
 
@@ -1485,14 +1350,14 @@ def d14_no_ci(small: Small) -> None:
     )
 
 
-def d14_no_call(small: Small) -> None:
-    small.ci(f"  - run: make test\n  # - run: {CALL}\n")
+def d14_no_call(small: Small, step: str) -> None:
+    small.ci(f"  - run: make test\n{step}\n")
     saw(
         small.look("D14"),
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            ("neither these files nor the files they name call `check-task-close.sh`",),
+            ("neither these files nor the files they name call `check-task-close.sh` with `--scan`",),
             NO_CALL,
         ),
     )
@@ -1595,7 +1460,10 @@ def test_d14(play: Callable[..., None]) -> None:
     fetched = f"      - run: git fetch --unshallow\n      - run: {CALL}\n"
     play(
         d14_no_ci,
-        d14_no_call,
+        partial(d14_no_call, step=f"  # - run: {CALL}"),
+        partial(d14_no_call, step="  - run: echo check-task-close.sh --scan"),
+        partial(d14_no_call, step="  - run: sh -n check-task-close.sh # --scan"),
+        partial(d14_no_call, step="  - run: sh check-task-close.sh < event.json"),
         d14_short_history,
         d14_no_base_in_a_script_ci_names,
         d14_comment_or_page_is_no_call,
@@ -1740,87 +1608,6 @@ def test_d15(play: Callable[..., None]) -> None:
 
 # ---------------------------------------------------------------- D16: the behaviours the project accepts
 
-MEANT = {"scenario": "TC-3", "seen": "LEFT", "reason": "we rename first and commit the line later"}
-ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-
-
-def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
-    return Seen(Kind.FINDING, entry, (evidence,), means, fix)
-
-
-def d16_sound_entries(small: Small) -> None:
-    small.dials(accepted=[MEANT, {**MEANT, "seen": "AFTER"}, {**MEANT, "scenario": "TC-5", "seen": "SILENT"}])
-    quiet(small.look("D16"), "3 entries")
-    small.dials(accepted=[MEANT])
-    quiet(small.look("D16"), "1 entry")
-
-
-def d16_no_entry(small: Small) -> None:
-    small.dials()
-    idle(small.look("D16"), "`accepted` holds no entry")
-    nothing: tuple[object, ...] = (None, [])
-    for empty in nothing:
-        small.dials(accepted=empty)
-        idle(small.look("D16"), "`accepted` holds no entry")
-
-
-def d16_no_list(small: Small, value: object) -> None:
-    small.dials(accepted=value)
-    saw(
-        small.look("D16"),
-        finds(
-            "`accepted`",
-            "it is no list",
-            "Write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d16_entry_of_another_form(small: Small, entry: object, evidence: str) -> None:
-    small.dials(accepted=[MEANT, entry])
-    fix = "Give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(small.look("D16"), finds("`accepted`, entry 2", evidence, fix))
-
-
-def d16_no_such_scenario(small: Small, named: object, shown: str) -> None:
-    small.dials(accepted=[{**MEANT, "scenario": named}])
-    keys = "`TC-1`, `TC-2`, `TC-3`, `TC-4`, `TC-5`, `TC-6`, `TC-7`, `TC-8`"
-    saw(small.look("D16"), finds("`accepted`, entry 1", f"{shown}, and the module has the scenarios {keys}"))
-
-
-def d16_no_wrong_end(small: Small, named: object, shown: str) -> None:
-    """A right end is none: no run is asked about there."""
-    small.dials(accepted=[{**MEANT, "seen": named}])
-    ends = "`AFTER`, `MIXED`, `LEFT`, `LOST`"
-    saw(small.look("D16"), finds("`accepted`, entry 1", f"{shown}, and the wrong ends of TC-3 are {ends}"))
-
-
-def d16_no_reason(small: Small, reason: object) -> None:
-    small.dials(accepted=[{**MEANT, "reason": reason}])
-    fix = "Write in `reason` why the project means it."
-    saw(small.look("D16"), finds("`accepted`, entry 1", "`reason` holds no text", fix))
-
-
-def d16_two_for_one_end(small: Small) -> None:
-    small.dials(accepted=[MEANT, {**MEANT, "seen": "LOST"}, {**MEANT, "reason": "another"}])
-    saw(
-        small.look("D16"),
-        finds(
-            "`accepted`, entry 3",
-            "it names the end `LEFT` of TC-3, as entry 1 does",
-            "Keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
-
-
-def d16_every_fault_of_an_entry(small: Small) -> None:
-    """An entry with two faults gives two findings, and the next entry is still read."""
-    small.dials(accepted=[{**MEANT, "seen": "FIRST", "reason": " "}, "TC-3"])
-    looked = small.look("D16")
-    same((looked.stopped, looked.idle, looked.amount), (None, None, "2 entries"))
-    same([thing.what for thing in looked.seen], [f"`accepted`, entry {n}" for n in (1, 1, 2)])
-
 
 def d16_reads_past_other_settings(small: Small) -> None:
     """Another dial that the module refuses hides no entry. A file that cannot be read does."""
@@ -1834,33 +1621,7 @@ def d16_reads_past_other_settings(small: Small) -> None:
 
 @item(94, "D16 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_d16(play: Callable[..., None]) -> None:
-    play(
-        d16_sound_entries,
-        d16_no_entry,
-        *(partial(d16_no_list, value=value) for value in ("TC-3", {}, MEANT, 0, False)),
-        partial(d16_entry_of_another_form, entry="TC-3", evidence="it has no keys"),
-        partial(d16_entry_of_another_form, entry=None, evidence="it has no keys"),
-        partial(
-            d16_entry_of_another_form,
-            entry={"scenario": "TC-3", "seen": "LEFT"},
-            evidence="its keys are `scenario`, `seen`",
-        ),
-        partial(
-            d16_entry_of_another_form,
-            entry={**MEANT, 4: "x"},
-            evidence="its keys are `scenario`, `seen`, `reason`, `4`",
-        ),
-        partial(d16_no_such_scenario, named="TC-9", shown="`scenario: TC-9`"),
-        partial(d16_no_such_scenario, named="x\ny", shown="`scenario: x\\ny`"),
-        partial(d16_no_such_scenario, named=["TC-3"], shown="`scenario` holds no text"),
-        partial(d16_no_wrong_end, named="FIRST", shown="`seen: FIRST`"),
-        partial(d16_no_wrong_end, named="SILENT", shown="`seen: SILENT`"),
-        partial(d16_no_wrong_end, named=False, shown="`seen` holds no text"),
-        *(partial(d16_no_reason, reason=reason) for reason in ("", " \n", None, True, ["x"])),
-        d16_two_for_one_end,
-        d16_every_fault_of_an_entry,
-        d16_reads_past_other_settings,
-    )
+    play(*accepting.of_the_check("D16"), d16_reads_past_other_settings)
 
 
 def settings_the_module_refuses(small: Small) -> None:
@@ -1966,7 +1727,7 @@ def test_whole_run(play: Callable[..., None]) -> None:
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [<project>], each with [--scratch <folder>]"
+    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
 )
 NO_PYTHON = (
     "BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer"
@@ -1989,6 +1750,7 @@ def entry_help(small: Small) -> None:
         "  --credential  your file of one line for --run, that only you can read:"
         " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
         " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
         "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
         " at the end\n"
     )
@@ -2025,12 +1787,8 @@ def unreadable(path: Path | str, reason: str) -> str:
 
 def entry_outside_a_repository(small: Small) -> None:
     (small.home / "none").mkdir()
-    done = small.entry("--checks", str(small.home / "none"))
-    before, after = unreadable(small.home / "none", "\0").split("\0")
-    first, second = done.stderr.splitlines()
-    assert first.startswith(f"{before}git rev-parse failed: fatal: not a git repository"), first
-    assert first.endswith(after), first
-    same((done.code, second), (1, CLOSING))
+    nowhere = "no git repository is checked out there, nor in a folder above it"
+    broken(small.entry("--checks", str(small.home / "none")), unreadable(small.home / "none", nowhere))
     gone = small.entry("--checks", str(small.home / "a\nb"))
     broken(gone, unreadable(f"{small.home}/a\\nb", "No such file or directory"))
     with small.opened() as found, pytest.raises(CouldNotRun) as caught:
@@ -2170,7 +1928,7 @@ def limits_told_at_the_end(small: Small) -> None:
     small.commit("a project with every limit")
     small.write(".gitignore", "x\n")
     small.git("update-index", "--split-index")
-    small.patch.setattr(diagnose_platform, "MANAGED", (small.home,))
+    small.patch.setattr(claude, "MANAGED", (small.home,))
     small.patch.setenv("PYTHONPATH", str(SHARED))
     found = small.report(*diagnose_checks.CHECKS)
     first = found.index("What this run could not see here:") + 1
@@ -2181,14 +1939,17 @@ def limits_told_at_the_end(small: Small) -> None:
             for text in (
                 "The remote `../escaped` is left out of the copy: git keeps no branch under that name.",
                 "A change of `.gitignore` that no commit holds is not in the copy: `.gitignore`.",
+                "The module's scripts, its scan among them, run in a copy of the last commit. The copy does"
+                " not hold these files as they are now: `.gitignore`. So what a script says, good or bad, may"
+                " not hold for the project as it is now. Once they are committed, a new run sees them.",
                 "`.tool-versions` names a Python for a version manager. Of those, this run follows pyenv"
                 " alone, so the module's scripts may have run with another Python than a session's.",
                 "Git keeps a split index here. Each read renews the time of its shared file in git's folder.",
                 NO_TIME_LIMIT,
                 "`PYTHONPATH` is set for this run, and the module's scripts ran without it. Where your"
                 " sessions have it too, a script that could not run here may run there.",
-                "D14 reads CI files as text. It does not tell a step that is off (`if: false`), one that only"
-                " names the script, or a failure dropped in another way, such as `|| echo` or `; exit 0`.",
+                "D14 reads CI files as text. It does not tell a step that is off (`if: false`), or a failure"
+                " dropped in another way, such as `|| echo` or `; exit 0`.",
                 "Managed settings stand on this machine. They are not read, and they can change D10 to D15.",
                 "D14 knows the depth of history on GitHub alone. It does not tell the jobs of one workflow"
                 " apart.",

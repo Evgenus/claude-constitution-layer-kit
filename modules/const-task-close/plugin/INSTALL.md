@@ -10,7 +10,7 @@ silently skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.14.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.15.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-task-close needs the Python package constitution-layer-kit`,
 `BROKEN: const-task-close needs constitution-layer-kit` or
@@ -159,7 +159,8 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    sh <plugin root>/scripts/diagnose.sh --checks
    ```
    The checks call no model and change nothing. The scenarios start short sessions in a copy of the
-   project, on your own Claude plan, and only after you say yes to their price. They need macOS and a file
+   project, on your own Claude plan, and only after you say yes to their price. After a run, a second model
+   may read what the session wrote. With `--no-reader` you read that yourself. They need macOS and a file
    you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone
    (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed.
    Anthropic's terms name no tool of this kind, and they bar developers from using a person's plan on their

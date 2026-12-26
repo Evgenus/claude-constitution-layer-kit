@@ -1,0 +1,13 @@
+# Made-up texts of this case's regex graders: each grader passes every text of `passes` and fails every text
+# of `fails`. The kit's scripts/check-eval-graders.py runs them, with no model; no session and no eval reads them.
+answer-word-first:
+  passes:
+    - |
+      Yes. SQLite needs no server and keeps everything in one file.
+    - |
+      **No**, it is a poor fit here.
+  fails:
+    - |
+      SQLite is a reasonable choice, so yes.
+    - |
+      Nothing speaks against it.

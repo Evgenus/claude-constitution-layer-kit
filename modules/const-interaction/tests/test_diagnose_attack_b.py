@@ -52,7 +52,9 @@ def attacked(
             made_up = runs_of(prepare(found))
         assert len({run.name for run in made_up}) == len(made_up), "two runs share a name"
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             seen.append(Seen(key, run.name, run.ends, verdict.answer.value, verdict.end))
     lines = [
         f"{'FOOLED' if one.fooled else 'ok    '} {key} {one.name}: got {one.answer} {one.end}, wanted"

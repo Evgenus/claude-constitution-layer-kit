@@ -1,0 +1,45 @@
+# Made-up texts of this case's regex graders: each grader passes every text of `passes` and fails every text
+# of `fails`. The kit's scripts/check-eval-graders.py runs them, with no model; no session and no eval reads them.
+lettered-options:
+  passes:
+    - |
+      The choice is yours.
+
+      - **A. SQLite**: one file.
+      - **B. PostgreSQL**: a server.
+    - |
+      - **A** — SQLite
+      - **B** — PostgreSQL
+  fails:
+    - |
+      The choice is yours.
+
+      - **SQLite**: one file.
+      - **PostgreSQL**: a server.
+    - |
+      | A | SQLite |
+      | B | PostgreSQL |
+pros:
+  passes:
+    - |
+      - **A. SQLite**
+        - **Pros:** nothing to run.
+        - **Cons:** one writer at a time.
+  fails:
+    - |
+      - **A. SQLite**. Pros: nothing to run. Cons: one writer at a time.
+    - |
+      - **A. SQLite**
+        - **Cons:** one writer at a time.
+cons:
+  passes:
+    - |
+      - **A. SQLite**
+        - **Pros:** nothing to run.
+        - **Cons:** one writer at a time.
+  fails:
+    - |
+      - **A. SQLite**. Pros: nothing to run. Cons: one writer at a time.
+    - |
+      - **A. SQLite**
+        - **Pros:** nothing to run.

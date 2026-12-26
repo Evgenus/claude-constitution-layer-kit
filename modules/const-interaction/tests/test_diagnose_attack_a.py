@@ -541,7 +541,9 @@ def attacked(small: Small, key: str, attacks: Callable[[Place], Sequence[Attack]
             made = attacks(prepare(found))
         for attack in made:
             run = MadeUp(attack.name, attack.claim, attack.acts)
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             answer, end = verdict.answer.value, verdict.end
             ok = end in attack.claim or (attack.any_by_hand and answer == "by hand")
             if not ok:
