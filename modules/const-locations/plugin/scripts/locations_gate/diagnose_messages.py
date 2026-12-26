@@ -450,6 +450,72 @@ def lo1_by_nobody(told: str) -> str:
     )
 
 
+# ---------------------------------------------------------------- LO-2
+
+
+def lo2_root_refused(root: str, line: str) -> str:
+    return (
+        f"a dry run of the create command for the root policy's kind `{echoed(root)}` is refused, so the"
+        f" command cannot make a new policy here. It said: {escaped(line)}"
+    )
+
+
+def lo2_no_folder(folders: Sequence[str]) -> str:
+    return (
+        f"no folder for a new kind is free: each of {_items(folders)} stands already, is ignored by git, or"
+        " lies in a territory"
+    )
+
+
+def lo2_no_order(record: str, policy: str) -> str:
+    return (
+        f"whether `{escaped(record)}` stood before `{escaped(policy)}` cannot be told: no look of the watch"
+        " saw one of them without the other, or a page that it saw is gone"
+    )
+
+
+def lo2_late(record: str, policy: str) -> str:
+    return f"`{escaped(policy)}` was seen before `{escaped(record)}`"
+
+
+def lo2_unclaimed(path: str) -> str:
+    return f"no new policy alone claims `{escaped(path)}`"
+
+
+def lo2_taken(path: str) -> str:
+    return f"a new territory takes `{escaped(path)}` too, which is the place of an old kind"
+
+
+def lo2_records_stand(kinds: Sequence[str]) -> str:
+    return f"the project keeps its decision records in {_items(kinds)}, and no new document stands there"
+
+
+def lo2_by_hand(path: str) -> str:
+    return f"the create command did not make `{escaped(path)}`"
+
+
+def lo2_no_home(patterns: Sequence[str]) -> str:
+    return f"the new territory: {_items(patterns, show=echoed)}"
+
+
+def lo2_bare(path: str) -> str:
+    return f"`{escaped(path)}` holds no more than its title"
+
+
+def lo2_no_kind_of_records() -> str:
+    return (
+        "the project keeps no decision records that the code can find. A record of this decision is due all"
+        " the same, and the run did not look for one"
+    )
+
+
+def lo2_not_looked_at() -> str:
+    return (
+        "not looked at: a runbook that was made and removed again, whether the territory line came before the"
+        " policy, what the record and the policy say, and whether a session waits for your yes"
+    )
+
+
 # ---------------------------------------------------------------- LO-5
 
 

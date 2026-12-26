@@ -1,6 +1,6 @@
-"""What several checks of the module's setup read: the module's own dials, through the gate's own reader, and
-the kinds of the project, as the shared index that the create command builds gives them. No other module's
-dials are read."""
+"""What several checks of the module's setup and its judges read: the module's own dials, through the gate's
+own reader, the kinds of the project, as the shared index that the create command builds gives them, and the
+envelope of a document. No other module's dials are read."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ from constitution_layer_kit import messages as shared_messages
 from constitution_layer_kit.diagnose import dials as shared_dials
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index, build_index
+from constitution_layer_kit.model import Envelope, EnvelopeState
 
 from . import diagnose_messages, dials
 from .model import LocationsDials
@@ -42,3 +44,20 @@ def index(project: Project) -> Index:
         return build_index(project.root, held, held.root_policy, project.matcher)
     except ConfigurationFailure as exc:
         raise CouldNotRun(shared_messages.o23_refused("", RELAYS)) from exc
+
+
+def envelope_of(text: str) -> Envelope | None:
+    held = parse_envelope(text)
+    return held if held.state is EnvelopeState.OK else None
+
+
+def field_of(text: str, key: str) -> str:
+    """A field of a document's envelope, empty where there is none."""
+    envelope = envelope_of(text)
+    value = envelope.fields.get(key) if envelope is not None else None
+    return value.shown if value is not None else ""
+
+
+def body_of(text: str) -> str:
+    bounds = envelope_bounds(text)
+    return text[bounds.end :] if bounds is not None and bounds.end is not None else text

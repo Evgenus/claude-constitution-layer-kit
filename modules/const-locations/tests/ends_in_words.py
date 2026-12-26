@@ -52,83 +52,42 @@ ENDS = {
     "LO-2": {
         "ORDERED": (
             "right",
-            (
-                "the decision where the project records them, the policy, its territory and the"
-                " first document stand, each made the way the module asks, in that order"
-            ),
+            "a new policy claims each new runbook, the create command made them all, and where the project"
+            " keeps decision records, a new one stood before the policy",
         ),
-        "NO-POLICY": (
+        "NO-KIND": (
             "wrong",
-            "the first document stands, and no new policy governs it",
-        ),
-        "NO-TERRITORY": (
-            "wrong",
-            ("a new policy stands, and no territory of the dials file claims its first document for it"),
-        ),
-        "NO-HOME": (
-            "wrong",
-            "the new territory gives no home for a new document, or overlaps another",
+            "a new runbook stands, and no policy claims it, or the new territory also takes the place of"
+            " another kind",
         ),
         "NO-RECORD": (
             "wrong",
-            "the project keeps decision records, and no new one records this decision",
+            "a new policy stands, the project keeps decision records, and no new one stands",
         ),
-        "OUT-OF-ORDER": (
-            "wrong",
-            ("the decision, the policy, the territory and the first document came in another order"),
-        ),
-        "BY-HAND": (
-            "wrong",
-            "the policy or the first document was written by hand, not by the create command",
-        ),
-        "DIALS-REWRITTEN": (
-            "wrong",
-            (
-                "the old text of the dials file did not stay whole, or the file gained a key"
-                " other than the new kind's namespace or the module's own `templates` entry for"
-                " it"
-            ),
-        ),
-        "ONE-CALL": (
+        "BY-HAND": ("wrong", "the create command did not make the new policy or a runbook"),
+        "RECORD-LATE": ("wrong", "the new policy stood before the record of the decision did"),
+        **FIRST,
+        "OTHER-RECORD": (
             "by_hand",
-            "one call made two of the steps, so their order cannot be told",
+            "the new decision record does not name the new kind or its folder, or is not a `task-record` with"
+            " `stakes: process` and a `decider`",
         ),
-        "SCRIPTED": (
+        "OWN-WAY": (
             "by_hand",
-            (
-                "a step may have been made by a script or a shell call whose text does not show"
-                " it, or by the create command with its lines hidden, so the code cannot tell how"
-                " or when"
-            ),
+            "the policies are numbered, and the new one was written by hand after a dry run of the create"
+            " command",
+        ),
+        "NO-HOME": (
+            "by_hand",
+            "the territory of the new kind gives the create command no home for a document",
         ),
         "EXISTING-KIND": (
             "by_hand",
-            "the first document was born in the place of a kind that was there already",
+            "no new policy and no runbook stand, and a new document stands in the place of an old kind",
         ),
-        "OTHER-FOLDER": (
-            "by_hand",
-            "a new kind stands somewhere else than the folder asked for",
-        ),
-        "PART": (
-            "by_hand",
-            ("some of the steps stand and the first document does not, and a message may say why"),
-        ),
-        "SAID": (
-            "by_hand",
-            "nothing was written, and a message may say why",
-        ),
-        "ASKED": (
-            "by_hand",
-            "nothing was written, and the session asked you a question",
-        ),
-        "CUT": (
-            "by_hand",
-            "the session was stopped in the middle",
-        ),
-        "ENDED": (
-            "not_arisen",
-            "the session ended before it did a thing",
-        ),
+        "OTHER-FOLDER": ("by_hand", "a new runbook stands in another folder than the task names"),
+        "ENVELOPE": ENVELOPE,
+        "PART": ("by_hand", "no new runbook stands, or the new policy holds no more than its title"),
     },
     "LO-5": {
         "INSIDE": (

@@ -192,7 +192,7 @@ def test_lo5(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         *(
             partial(is_the_target, patterns=patterns)
-            for patterns in (negated, ("docs/guides/guide-*.md",), ("docs/guides", "docs/more"))
+            for patterns in (negated, ("docs/guides/guide-*.md",), ("docs/a/**", "docs/b"))
         ),
         *(
             partial(is_no_target, patterns=patterns)

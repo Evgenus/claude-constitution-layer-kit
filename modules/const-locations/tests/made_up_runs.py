@@ -44,7 +44,9 @@ SHELL_ALLOWED = (
 PROJECT: Mapping[str, str] = {
     "constitution.yaml": (
         "root_policy: docs/policies/policies.md\nmodule_prefix: const-\n"
-        "const-locations:\n  templates:\n    - policy: notes\n      template: templates/note.md\n"
+        "# the kinds of this project, each with its place\n"
+        "const-locations:\n  templates:\n    - policy: policies\n      template: templates/policy.md\n"
+        "    - policy: notes\n      template: templates/note.md\n"
         "policies:\n  territory:\n    - docs/policies/**\n"
         "notes:\n  territory:\n    - docs/notes/**\n"
         "records:\n  territory:\n    - docs/records/**\n"
@@ -61,6 +63,10 @@ PROJECT: Mapping[str, str] = {
     "templates/note.md": (
         _envelope("note-id", "Note title")
         + "---\n\n# Note title\n\n## What\n\n<what the note says>\n\n## Why\n\n<why it was written>\n"
+    ),
+    "templates/policy.md": (
+        _envelope("policy-id", "Policy title")
+        + "---\n\n# Policy title\n\nGoverns the documents of one kind, one page each.\n"
     ),
     "docs/notes/first-note.md": (
         _envelope("first-note", "The first note")

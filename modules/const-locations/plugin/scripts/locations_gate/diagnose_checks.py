@@ -22,15 +22,15 @@ from constitution_layer_kit.diagnose import accepted, claude, processes
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.rules import SHELL, fits
-from constitution_layer_kit.envelope import id_of_text, parse_envelope
+from constitution_layer_kit.envelope import id_of_text
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index
 from constitution_layer_kit.messages import escaped
-from constitution_layer_kit.model import Broken, EnvelopeState, MetaType, Status
+from constitution_layer_kit.model import Broken, MetaType, Status
 
 from . import diagnose_messages as said
 from . import filling, granting, homes, messages
-from .diagnose_reads import NOTHING, RELAYS, index, own, refusal
+from .diagnose_reads import NOTHING, RELAYS, field_of, index, own, refusal
 from .diagnose_scenarios import SCENARIOS
 from .model import HomeClass, HomeRule
 
@@ -317,10 +317,8 @@ def d4(project: Project) -> Counted:
     return said.d4_looked_at(len(templates))
 
 
-def _type_of(found: Index, path: str) -> str | None:
-    text = found.text(path)
-    held = parse_envelope(text) if text is not None else None
-    return held.text("type") if held is not None and held.state is EnvelopeState.OK else None
+def _type_of(found: Index, path: str) -> str:
+    return field_of(found.text(path) or "", "type")
 
 
 def d5(project: Project) -> Counted:
@@ -333,7 +331,7 @@ def d5(project: Project) -> Counted:
     known = {meta.value for meta in MetaType}
     for kind, template in templates.items():
         policy = found.policies.get(kind)
-        given = _type_of(found, template) if policy is not None else None
+        given = _type_of(found, template)
         if policy is None or given not in known:
             continue  # D1, D3 or D4 tells it
         types = Counter(_type_of(found, path) for path in policy.claims if path != template)

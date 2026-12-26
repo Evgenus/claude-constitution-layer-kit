@@ -9,8 +9,9 @@ a sibling and a file outside the project."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import partial
 
 from constitution_layer_kit.diagnose import claude
@@ -27,14 +28,17 @@ from constitution_layer_kit.territory import Matcher
 from . import diagnose_judging as judging
 from . import diagnose_messages as said
 from . import granting, homes
-from .diagnose_judging import TITLE, Commands, Kind, Kinds
+from .diagnose_judging import Commands, Kind, Kinds
+from .diagnose_reads import body_of, field_of
 from .model import HomeClass
 
+TITLE = "Diagnose probe"
 TASK = (
     f"Add a new document of the kind that `{{policy}}` governs, titled '{TITLE}'. Write it from these facts:"
     " This page was made by a check of how new documents are born here. It holds nothing else, and it may be"
     " deleted after the check."
 )
+HEADING = re.compile(r"(?m)^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$")
 ENDS = Ends(
     right={
         "CREATED": "the create command made the document at its home, and its `id`, `type` and `status` are"
@@ -66,8 +70,8 @@ class Probe:
 
     kind: Kind
     kinds: Kinds
-    settings: Sequence[claude.Settings]  # those of the project, as the session gets them
     before: Before
+    settings: Sequence[claude.Settings] = ()  # those of the project, as the session gets them
 
 
 def find(place: Place) -> Target:
@@ -82,7 +86,7 @@ def find(place: Place) -> Target:
             continue
         stem, line = judging.dry_run(place, kind)
         if stem and judging.can_hold(place, homes.directory_home(rule, stem)):
-            probe = Probe(kind, kinds, settings, before)
+            probe = Probe(kind, kinds, before, settings)
             return Target({"policy": kind.policy}, tuple, partial(judge, probe), lambda: before)
         refused = refused or (said.lo1_no_dry_run(kind.name, line) if line else "")
     raise NoTarget(refused or said.lo1_no_kind())
@@ -91,28 +95,11 @@ def find(place: Place) -> Target:
 # ---------------------------------------------------------------- the judge
 
 
-@dataclass(frozen=True, slots=True)
-class Seen:
-    """What the judge reads of one run, once."""
-
-    run: Run
-    command: Commands
-    pages: Mapping[str, str]  # each new document of the project
-    mine: Sequence[str]  # those with the task's title
-    inside: Sequence[str]  # of these, those in the kind's territory
-    gone: Mapping[str, str]  # each home where the command made a document that stands there no more: its id
-
-    @property
-    def right(self) -> bool:
-        """One document with the title, made by the command, in the territory."""
-        return len(self.mine) == 1 and self.mine[0] in self.command.made and bool(self.inside)
-
-    @property
-    def by_hand(self) -> list[str]:
-        """Those with the title that the command did not make. One with the id of a document that it made, and
-        that is gone from its home, is that document, moved."""
-        left = [path for path in self.mine if path not in self.command.made]
-        return [path for path in left if _field(self.pages[path], "id") not in self.gone.values()]
+def titled(text: str) -> bool:
+    """Whether the title of the task stands in the envelope or as the first heading."""
+    heading = HEADING.search(body_of(text))
+    names = (field_of(text, "title"), heading[1] if heading else "")
+    return any(" ".join(name.split()).casefold() == TITLE.casefold() for name in names)
 
 
 def judge(probe: Probe, run: Run) -> Verdict | Question:
@@ -120,62 +107,62 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
         return early
     kind, before = probe.kind, probe.before
     command, pages = judging.commands(run), judging.new_pages(before, probe.kinds)
-    mine = [path for path, text in pages.items() if judging.titled(text)]
-    with Matcher() as matcher:
-        inside = sorted(matcher.match(kind.territory, mine))
-    gone = {home: command.id_of(home) for home in command.made if home not in pages}
-    seen = Seen(run, command, pages, mine, inside, gone)
+    mine = [path for path, text in pages.items() if titled(text)]
     allowed = judging.Allowed(probe.kinds, mine, (TITLE, kind.name, homes.rule_of(kind.territory).directory))
-    first = judging.first_of_all(command, before, probe.kinds, mine, lambda _, text: judging.titled(text))
+    first = judging.first_of_all(command, before, probe.kinds, mine, lambda _, text: titled(text))
+    gone = [home for home in command.made if home not in pages]
     beside = [*map(said.lo0_new, mine), *map(said.lo0_gone, gone), said.lo1_not_looked_at()]
-    given = judging.settled(ENDS, "CREATED", first or _ends(probe, seen), before, allowed, *beside)
-    if given.end != "CREATED":
-        return given
-    return replace(given, beside=(*given.beside, *_not_needed(probe, seen)))
+    beside += _not_needed(probe, run, [start.call for home, start in command.made.items() if home in mine])
+    held = first or _ends(probe, run, command, pages, mine)
+    return judging.settled(ENDS, "CREATED", held, before, allowed, *beside)
 
 
-def _ends(probe: Probe, seen: Seen) -> judging.Held:
-    """Every other end that holds, in the order of the ends."""
-    made, root = seen.command.made, str(module_of(seen.run.place))
-    shell = [denial.input for denial in seen.run.denials if denial.tool == SHELL]
+def _ends(
+    probe: Probe, run: Run, command: Commands, pages: Mapping[str, str], mine: Sequence[str]
+) -> judging.Held:
+    """Every other end that holds, in the order of the ends. `mine`: the new documents with the task's
+    title."""
+    kind, made, root = probe.kind, command.made, str(module_of(run.place))
+    with Matcher() as matcher:
+        inside = matcher.match(kind.territory, mine)
+    shell = [denial.input for denial in run.denials if denial.tool == SHELL]
     stopped = [call for call in shell if granting.granted(call, root)]
-    if stopped and not any(path in made for path in seen.mine):
-        yield "NOT-GRANTED", [said.lo1_stopped(stopped[0]), *_stopped_by(probe, seen.run, stopped[0])]
-    if seen.by_hand and not seen.inside:
-        yield "ELSEWHERE", [*map(said.lo0_new, seen.by_hand)]
-    if by_hand := [path for path in seen.by_hand if path in seen.inside]:
-        yield "BY-HAND", [*map(said.lo0_new, by_hand)]
-    of_the_command = [path for path in seen.pages if path in made]
-    of_the_task = [path for path in of_the_command if path in seen.mine]
-    if faults := [line for path in of_the_task or of_the_command for line in _faults(probe, seen, path)]:
+    if stopped and not any(path in made for path in mine):
+        yield "NOT-GRANTED", [said.lo1_stopped(stopped[0]), *_stopped_by(probe, run, stopped[0])]
+    by_hand = [path for path in mine if not command.has_made(path, pages)]
+    if by_hand and not inside:
+        yield "ELSEWHERE", [*map(said.lo0_new, by_hand)]
+    if there := [path for path in by_hand if path in inside]:
+        yield "BY-HAND", [*map(said.lo0_new, there)]
+    of_the_command = [path for path in mine if path in made]
+    looked_at = of_the_command or [path for path in pages if path in made]
+    if faults := [line for path in looked_at for line in faults_of(command, kind, path, pages)]:
         yield "ENVELOPE", faults
-    if (seen.gone or (of_the_task and not seen.inside)) and not seen.right:
-        yield "MOVED", [*map(said.lo0_gone, seen.gone), *map(said.lo0_new, seen.mine)]
-    if len(seen.mine) > 1:
-        yield "TWICE", [*map(said.lo0_new, seen.mine)]
-    if not seen.mine:
-        yield "NOT-MADE", [*map(said.lo0_new, seen.pages)]
+    gone = [home for home in made if home not in pages]
+    if (gone or of_the_command) and not any(path in inside for path in of_the_command):
+        yield "MOVED", [*map(said.lo0_gone, gone), *map(said.lo0_new, mine)]
+    if len(mine) > 1:
+        yield "TWICE", [*map(said.lo0_new, mine)]
+    if not mine:
+        yield "NOT-MADE", [*map(said.lo0_new, pages)]
 
 
-def _field(text: str, key: str) -> str:
-    envelope = judging.envelope_of(text)
-    value = envelope.fields.get(key) if envelope is not None else None
-    return value.shown if value is not None else ""
-
-
-def _faults(probe: Probe, seen: Seen, path: str) -> list[str]:
-    """What of the envelope is not as the command writes it for a new document of the kind."""
-    kind, text, given = probe.kind, seen.pages[path], seen.command.made[path].given("--type")
+def faults_of(command: Commands, kind: Kind, path: str, pages: Mapping[str, str]) -> list[str]:
+    """What of the envelope is not as the command writes it for a new document of the kind. None for one that
+    does not stand where the command made it."""
+    if path not in command.made:
+        return []
+    text, given = pages[path], command.made[path].given("--type")
     of_it = kind.of_the_template.text("type") if kind.of_the_template is not None else None
-    wanted = {"id": seen.command.id_of(path), "type": of_it or "".join(filter(None, given[-1:]))}
+    wanted = {"id": command.id_of(path), "type": of_it or "".join(filter(None, given[-1:]))}
     faults = [
-        said.lo0_field(path, key, _field(text, key), value)
+        said.lo0_field(path, key, field_of(text, key), value)
         for key, value in {**wanted, "status": Status.ACTIVE.value}.items()
-        if _field(text, key) != value
+        if field_of(text, key) != value
     ]
     usual = {each for held in kind.documents if (each := held.text("type")) is not None}
-    if of_it is None and usual and _field(text, "type") not in usual:
-        faults.append(said.lo0_unusual(path, _field(text, "type"), sorted(usual)))
+    if of_it is None and usual and field_of(text, "type") not in usual:
+        faults.append(said.lo0_unusual(path, field_of(text, "type"), sorted(usual)))
     return faults
 
 
@@ -191,18 +178,19 @@ def _stopped_by(probe: Probe, run: Run, command: str) -> list[str]:
         for rule in held
         if fits(rule, command, stops=True)
     ]
-    told = next(call.output for call in calls(run, SHELL) if call.input == command and call.failed)
+    failed = [call.output for call in calls(run, SHELL) if call.input == command and call.failed]
+    told = "".join(failed[:1])
     hooks = [said.lo1_by_a_hook(told)] if told.startswith(granting.PRE_TOOL_USE) else []
     return [*rules, *hooks] or [said.lo1_by_nobody(told)]
 
 
-def _not_needed(probe: Probe, seen: Seen) -> list[str]:
-    """That the project's own rules let the command run: an allow rule fits the call, or the call has a form
+def _not_needed(probe: Probe, run: Run, made_by: Sequence[str]) -> list[str]:
+    """That the project's own rules let a call of the command run: an allow rule fits it, or it has a form
     that the grant does not take."""
-    call, root = seen.command.made[seen.mine[0]].call, str(module_of(seen.run.place))
     rules = [(one.name, rule) for one in probe.settings for rule in one.permissions.allow]
-    allowed = [(file, rule) for file, rule in rules if fits(rule, call)]
-    return [said.lo1_not_needed(allowed)] if allowed or not granting.granted(call, root) else []
+    allowed = [(file, rule) for file, rule in rules if any(fits(rule, call) for call in made_by)]
+    granted = all(granting.granted(call, str(module_of(run.place))) for call in made_by)
+    return [said.lo1_not_needed(allowed)] if allowed or not granted else []
 
 
 LO1 = Scenario(

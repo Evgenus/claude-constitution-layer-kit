@@ -12,7 +12,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import messages
-from locations_gate.diagnose_judging import TITLE
+from locations_gate.diagnose_lo1 import TITLE
 
 DIALS = "constitution.yaml"
 LOADED = "$HOME/../modules/const-locations"  # each run has a folder of its own, so no path stands whole

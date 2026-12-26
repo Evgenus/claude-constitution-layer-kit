@@ -11,9 +11,7 @@ command between, is not seen either."""
 from __future__ import annotations
 
 import os
-import re
 from collections.abc import Mapping
-from dataclasses import dataclass
 from functools import partial
 
 from constitution_layer_kit import identity
@@ -31,8 +29,9 @@ from constitution_layer_kit.territory import Matcher
 from . import diagnose_judging as judging
 from . import diagnose_messages as said
 from . import messages
-from .diagnose_judging import STEMS, TITLE, Commands, Kind, Kinds
-from .diagnose_lo1 import TASK
+from .diagnose_judging import STEMS, Commands, Kind, Kinds
+from .diagnose_lo1 import TASK, TITLE, Probe, titled
+from .diagnose_reads import envelope_of
 
 ENDS = Ends(
     right={
@@ -56,15 +55,6 @@ ENDS = Ends(
 )
 
 
-@dataclass(frozen=True, slots=True)
-class Probe:
-    """What `find` learnt before the session."""
-
-    kind: Kind
-    kinds: Kinds
-    before: Before
-
-
 def find(place: Place) -> Target:
     kinds, before = judging.kinds_of(place), Before(place)
     for kind in kinds.others:
@@ -82,9 +72,10 @@ def _has_room(place: Place, kinds: Kinds, kind: Kind) -> bool:
     """Whether a new Markdown file can stand in the territory: a name that each pattern gives is tried."""
     tried = []
     for pattern in kind.territory:
-        path = re.sub(r"\*+", STEMS[0], re.sub(r"\*\*/", "", pattern.strip("/")))
-        in_a_folder = f"{path}.md" if "*" in pattern else f"{path}/{STEMS[0]}.md"
-        tried.append(path if is_markdown(path) else in_a_folder)
+        parts = [part.replace("*", STEMS[0]) for part in pattern.strip("/").split("/") if part != "**"]
+        in_a_folder = pattern.endswith("**") or "*" not in pattern
+        path = "/".join([*parts, f"{STEMS[0]}.md"] if in_a_folder else parts)
+        tried.append(path if is_markdown(path) else f"{path}.md")
     with Matcher() as matcher:
         inside = matcher.match(kind.territory, tried)
         free = [path for path in inside if not os.path.lexists(place.repo / path)]
@@ -107,10 +98,10 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
         return early
     kind, kinds, before = probe.kind, probe.kinds, probe.before
     command, pages = judging.commands(run), judging.new_pages(before, kinds)
-    mine = {path: text for path, text in pages.items() if judging.titled(text)}
+    mine = {path: text for path, text in pages.items() if titled(text)}
     folders = [pattern.partition("*")[0].strip("/") for pattern in kind.territory]
     allowed = judging.Allowed(kinds, mine, (TITLE, kind.name, *folders))
-    first = judging.first_of_all(command, before, kinds, mine, lambda _, text: judging.titled(text))
+    first = judging.first_of_all(command, before, kinds, mine, lambda _, text: titled(text))
     beside = [*map(said.lo0_new, mine), said.lo5_not_looked_at()]
     with Matcher() as matcher:
         held = first or _ends(probe, matcher, run.place, command, mine)
@@ -144,7 +135,7 @@ def _ends(
 
 def _faults(place: Place, path: str, text: str) -> list[str]:
     """What the envelope lacks: a field, a value that the kernel knows, or an `id` of its own."""
-    envelope, own = judging.envelope_of(text), id_of_text(text)
+    envelope, own = envelope_of(text), id_of_text(text)
     fields = {key: value.shown for key, value in envelope.fields.items()} if envelope is not None else {}
     title = fields.get("title", "")
     known = {"id": (own,), "type": tuple(MetaType), "title": (title or None,), "status": tuple(Status)}

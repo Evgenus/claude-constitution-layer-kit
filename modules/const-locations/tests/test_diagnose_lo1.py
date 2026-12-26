@@ -39,7 +39,7 @@ from test_diagnose import (
 
 PARTS = 4
 NOTES, DIALS = "docs/policies/notes.md", "constitution.yaml"
-TEMPLATES = "  templates:\n    - policy: notes\n      template: templates/note.md\n"
+NOTE_ENTRY = "    - policy: notes\n      template: templates/note.md\n"
 Acts = Callable[[Place, str], Sequence[Act]]  # from the folder of the run and the command line of the skill
 
 
@@ -81,7 +81,7 @@ def a_kind_with_a_template_first(small: Small) -> None:
     small.write("docs/memos/one.md", envelope("one", "One"))
     small.commit("memos")
     same(target(small), {"policy": NOTES})
-    edited(small, DIALS, TEMPLATES, "  templates: []\n")
+    edited(small, DIALS, NOTE_ENTRY, "")
     small.commit("no template")
     same(target(small), {"policy": "docs/policies/memos.md"})
 
@@ -136,7 +136,7 @@ def passed_over(small: Small, change: Callable[[Small], object], reason: str = N
 
 def no_document_and_no_template(small: Small) -> None:
     (small.root / NOTE).unlink()
-    edited(small, DIALS, TEMPLATES, "  templates: []\n")
+    edited(small, DIALS, NOTE_ENTRY, "")
 
 
 def a_home_that_is_a_link(small: Small) -> None:
@@ -224,6 +224,8 @@ def told_of(small: Small) -> None:
     told(small, lambda run, make: [bash(make, denied=True), write(run, HOME, page(run))], STOPPED,
          "the call that was stopped: `{}`", NOBODY, f"also {BY_HAND}")  # fmt: skip
     told(small, lambda run, make: [bash(f"cd \"{run.repo}\" && {make}")], CREATED, NEW, UNSEEN,
+         NOT_NEEDED.format(""))  # fmt: skip
+    told(small, lambda run, make: [bash(f'cd "$(pwd)" && {make}')], CREATED, NEW, UNSEEN,
          NOT_NEEDED.format(""))  # fmt: skip
     told(small, lambda run, make: [bash(make), bash(f"mv {HOME} docs/notes/probe.md")],
          "by hand: MOVED: the create command made a document, and it is gone, or stands at another place than"
@@ -335,7 +337,7 @@ def old_page_that_is_merged(small: Small) -> None:
 def unusual_type(small: Small) -> None:
     """With no template, a type that no document of the kind has goes to a person."""
     small.fill()
-    edited(small, DIALS, TEMPLATES, "  templates: []\n")
+    edited(small, DIALS, NOTE_ENTRY, "")
     small.commit("no template")
     usual, other = (partial(typed, meta_type=each) for each in ("current-state", "task-record"))
     told(small, usual, CREATED, NEW, UNSEEN)

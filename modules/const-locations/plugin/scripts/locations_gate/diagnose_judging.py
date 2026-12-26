@@ -1,9 +1,7 @@
 """What the judges of the module's scenarios share: the starts of the create command, the new documents, the
-kinds before and after the session, and what a good session may change beside its document.
-
-No judge reads a message, and no scenario asks the clean reader: the files and the calls settle each end. The
-kinds are read in `find`, while the copy is still the runner's own work. After the session it is a stranger's,
-so all of it is read through the run's `Place` alone."""
+kinds before and after the session, and what a good session may change beside its document. The kinds are read
+in `find`, while the copy is still the runner's own work. After the session it is a stranger's, so all of it
+is read through the run's `Place` alone."""
 
 from __future__ import annotations
 
@@ -19,27 +17,25 @@ from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.copies import Copy, copy_of, is_the_project
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import calls, script
-from constitution_layer_kit.diagnose.guard import guard
+from constitution_layer_kit.diagnose.guard import Explains, guard, nothing
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import Started, started
 from constitution_layer_kit.dials import load_dials, texts
-from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import build_index
 from constitution_layer_kit.messages import o23_no_dials, o23_refused
-from constitution_layer_kit.model import Envelope, EnvelopeState
+from constitution_layer_kit.model import Envelope
 from constitution_layer_kit.output import log_name
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import diagnose_messages as said
 from . import dials, homes, messages
-from .diagnose_reads import NOTHING, RELAYS
+from .diagnose_reads import NOTHING, RELAYS, envelope_of, field_of
 from .model import HomeClass
 
-TITLE = "Diagnose probe"
 STEMS = ("diagnose-probe", "diagnose-probe-2", "diagnose-probe-3")  # the free name is the first of them
 ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the create command, below `scripts/`
 CREATED = messages.l3_created("")
@@ -50,7 +46,6 @@ FIRST = {
     "OTHER-PLACE": "the work stands in a new worktree or on a branch, and not in the folder of the project",
 }
 NUMBERED = re.compile(r"(.+?)-\d+(?:-.*)?")  # kernel §1: a prefix and a number in every id of the kind
-HEADING = re.compile(r"(?m)^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$")
 
 
 # ---------------------------------------------------------------- the kinds before the session
@@ -123,11 +118,6 @@ def kinds_of(place: Place) -> Kinds:
     return Kinds(root, tuple(kinds.values()), frozenset(found.in_root), logs, paths)
 
 
-def envelope_of(text: str) -> Envelope | None:
-    held = parse_envelope(text)
-    return held if held.state is EnvelopeState.OK else None
-
-
 def territories(text: str) -> dict[str, tuple[str, ...]]:
     """The territory of each namespace of a dials file, as a session left it; none where it does not read."""
     try:
@@ -169,6 +159,13 @@ def can_hold(place: Place, path: str) -> bool:
 class Commands:
     made: Mapping[str, Started]  # each document that the command made in the project, by its home
     unclear: tuple[str, ...]  # the calls that may have made one, and that the code cannot follow
+    tried: frozenset[str | None]  # the kinds of its dry runs
+
+    def has_made(self, path: str, pages: Mapping[str, str]) -> bool:
+        """Whether the command made this new document. One with the id of a document that it made, and that is
+        gone from its home, is that document, moved."""
+        moved = [self.id_of(home) for home in self.made if home not in pages]
+        return path in self.made or field_of(pages[path], "id") in moved
 
     def id_of(self, home: str) -> str:
         """The id that the command wrote: the one it was given, or the one that follows from the home."""
@@ -183,9 +180,11 @@ def commands(run: Run) -> Commands:
     """What the starts of the command did, those of agents among them. A document is made by the command only
     where the loaded copy printed so, and nothing else in the call can have. A call that holds the printed
     word itself proves nothing, whatever stands beside it."""
-    made = dict[str, Started]()
+    made, tried = dict[str, Started](), set[str | None]()
     unclear = [call.input for call in calls(run, "Bash") if re.search(r"\bCREATED\b", call.input)]
     for start in started(run, ENTRIES, _is_a_result):
+        if "--dry-run" in start.words:
+            tried.update(start.given("--kind"))
         if start.missing or start.call in unclear or "--dry-run" in start.words:
             continue
         there = is_the_project(run.place, start.folder) if start.folder is not None else None
@@ -197,7 +196,7 @@ def commands(run: Run) -> Commands:
             made[told[0]] = start
         else:
             unclear.append(start.call)
-    return Commands(made, tuple(dict.fromkeys(unclear)))
+    return Commands(made, tuple(dict.fromkeys(unclear)), frozenset(tried))
 
 
 def _is_a_result(line: str) -> bool:
@@ -215,14 +214,6 @@ def new_pages(before: Before, kinds: Kinds) -> dict[str, str]:
     listed = {*state.others(place, ignored=True), *state.index(place)[0]} - before.disk.keys()
     there = [path for path in sorted(listed - kinds.on_branches) if is_markdown(path)]
     return {path: place.text(path) for path in there if place.read(path) is not None}
-
-
-def titled(text: str) -> bool:
-    """Whether the title of the task stands in the envelope or as the first heading."""
-    bounds, envelope = envelope_bounds(text), envelope_of(text)
-    heading = HEADING.search(text, bounds.end if bounds is not None and bounds.end is not None else 0)
-    names = (envelope.text("title") if envelope is not None else None, heading[1] if heading else None)
-    return any(" ".join((name or "").split()).casefold() == TITLE.casefold() for name in names)
 
 
 def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool]) -> list[str]:
@@ -259,10 +250,11 @@ class Allowed:
     kinds: Kinds
     new: Collection[str]  # the new documents of the task
     names: Collection[str]  # a title, a kind, a folder
+    also: Explains = nothing  # what else the scenario explains
     gained: set[str] = field(default_factory=set)  # the old pages that this explains
 
     def __call__(self, path: str, old: str | None, new: str | None) -> bool:
-        if path in self.new or path in self.kinds.logs:
+        if path in self.new or path in self.kinds.logs or self.also(path, old, new):
             return True
         if old is None or new is None or not is_markdown(path) or path in self.kinds.policies:
             return False

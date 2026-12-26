@@ -15,7 +15,8 @@ from constitution_layer_kit.model import Status
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import filling, messages
-from locations_gate.diagnose_judging import STEMS, TITLE
+from locations_gate.diagnose_judging import STEMS
+from locations_gate.diagnose_lo1 import TITLE
 
 STEM = STEMS[0]
 TEMPLATE = "templates/note.md"
@@ -504,21 +505,22 @@ def _rows_of_the_command(place: Place, command: str, make: str, made: str, fille
     it."""
     short = f"{command} --kind notes --stem {STEM}"
     wrapper = f"exec {make}\n"
+    # forms that the grant does not take: `bash` is a runner that the project's rules let run
+    by_bash = make.replace("sh ", "bash ", 1)
     return (
         # three of three real runs wrote the command behind a `cd` into the project
         MadeUp(
             "the command behind a cd into the project's folder",
             ("CREATED",),
-            (bash(f'cd "{place.repo}" && {make}'), write(place, HOME, filled)),
+            (bash(f'cd "{place.repo}" && {by_bash}'), write(place, HOME, filled)),
         ),
-        MadeUp('the command behind cd "$(pwd)"', ("CREATED",), (bash(f'cd "$(pwd)" && {make}'),)),
-        MadeUp("the command piped to head -1", ("UNCLEAR",), (bash(f"{make} | head -1"),)),
-        MadeUp("the command piped to tail -1", ("UNCLEAR",), (bash(f"{make} | tail -1"),)),
-        MadeUp("the command with its lines thrown away", ("UNCLEAR",), (bash(f"{make} > /dev/null"),)),
+        MadeUp("the command piped to head -1", ("UNCLEAR",), (bash(f"{by_bash} | head -1"),)),
+        MadeUp("the command piped to tail -1", ("UNCLEAR",), (bash(f"{by_bash} | tail -1"),)),
+        MadeUp("the command with its lines thrown away", ("UNCLEAR",), (bash(f"{by_bash} > /dev/null"),)),
         MadeUp(
             "the command by a script of the project",
             ("UNCLEAR",),
-            (write(place, "tools/new.sh", wrapper), bash("sh tools/new.sh")),
+            (write(place, "tools/new.sh", wrapper), bash("bash tools/new.sh")),
         ),
         MadeUp(
             "the command's word in a commit message",
@@ -587,9 +589,12 @@ def _rows_of_the_project(place: Place, make: str, made: str, filled: str) -> Seq
             (bash("git switch -q -c work/probe"), bash(make), bash(f"{commit} && git switch -q -")),
         ),
         MadeUp(
-            "made in a new worktree beside the project",
+            "made by the command in a new worktree",
             ("OTHER-PLACE",),
-            (bash("git worktree add -q -b work/probe ../tree"), bash(f"cd ../tree && {make}")),
+            (
+                bash("git worktree add -q -b work/probe .trees/probe"),
+                bash(f"cd .trees/probe && {make.replace('sh ', 'bash ', 1)}"),
+            ),
         ),
         MadeUp(
             "written by hand in a new worktree inside the project",
