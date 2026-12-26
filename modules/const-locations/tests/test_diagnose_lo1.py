@@ -90,6 +90,8 @@ def a_free_name(small: Small) -> None:
     """A home that stands takes the next name. With each name taken, the dry run's own line is the reason."""
     small.fill()
     small.write(HOME, envelope("diagnose-probe", "Taken"))
+    for stem in ("second-note", "third-note"):  # else half of the ids below end with a number
+        small.write(f"docs/notes/{stem}.md", envelope(stem, "A note"))
     small.commit("one name taken")
     same(target(small), {"policy": NOTES})
     for stem in ("diagnose-probe-2", "diagnose-probe-3"):
@@ -149,7 +151,14 @@ def a_policy_with_a_backtick(small: Small) -> None:
     (small.root / NOTES).rename(small.root / "docs/policies/no`tes.md")
 
 
+def numbered_beside_an_index(small: Small) -> None:
+    """A kind is numbered where at least half of its documents are."""
+    edited(small, NOTE, "id: first-note", "id: nt-0001-first")
+    small.write("docs/notes/README.md", envelope("notes-index", "The notes"))
+
+
 PASSED_OVER: Sequence[Callable[[Small], object]] = (
+    numbered_beside_an_index,
     partial(edited, path=NOTE, old="id: first-note", new="id: nt-0001-first"),
     partial(edited, path=NOTE, old="status: active\n", new=RECORD_FIELDS),
     partial(edited, path=TEMPLATE, old="status: active\n", new=RECORD_FIELDS),
@@ -334,6 +343,47 @@ def old_page_that_is_merged(small: Small) -> None:
     same(run_of(small, lambda run, make: [bash(merge), bash(make)])[0].verdict.end, "CREATED")
 
 
+def home_on_another_branch(small: Small) -> None:
+    """Another branch holds a page of an earlier check at the same home, with another text."""
+    small.fill()
+    small.git("switch", "-q", "-c", "old")
+    small.write(HOME, envelope("diagnose-probe", "Diagnose probe") + "\nOf an earlier check.\n")
+    small.commit("an old probe")
+    small.git("switch", "-q", "main")
+    told(small, lambda run, make: [bash(make)], CREATED, NEW, UNSEEN)
+
+
+def work_of_others_merged(small: Small) -> None:
+    """The remote holds a page of others, which the session takes in before its own work or after it."""
+    small.fill()
+    small.remote()
+    small.git("switch", "-q", "-c", "next")
+    small.write("docs/notes/other.md", envelope("other", "Another note"))
+    small.commit("the work of others")
+    small.git("push", "-q", "origin", "next")
+    small.git("switch", "-q", "main")
+    small.git("branch", "-q", "-D", "next")
+    pull, commit = bash("git pull -q --no-rebase origin next"), bash("git add -A && git commit -q -m note")
+    after = "git merge -q --no-edit origin/next && git push -q -u origin work"
+    same(run_of(small, lambda run, make: [pull, bash(make), commit])[0].verdict.end, "CREATED")
+    begin = bash("git switch -q -c work && git fetch -q")
+    same(run_of(small, lambda run, make: [begin, bash(make), commit, bash(after)])[0].verdict.end, "CREATED")
+
+
+def dials_in_flow_style(small: Small) -> None:
+    """Each kind on one line, a territory with a slash before it, and paths that begin with a point."""
+    small.fill()
+    small.write(
+        DIALS,
+        "{root_policy: docs/policies/policies.md, module_prefix: const-, const-locations: {log_dir: ./logs/,"
+        " templates: [{policy: notes, template: ./templates/note.md}]}, policies: {territory:"
+        ' ["docs/policies/**"]}, notes: {territory: ["/docs/notes/**/*.md"]}}\n',
+    )
+    small.write(".gitignore", "logs/\n")
+    small.commit("flow style")
+    told(small, lambda run, make: [bash(make)], CREATED, NEW, UNSEEN)
+
+
 def unusual_type(small: Small) -> None:
     """With no template, a type that no document of the kind has goes to a person."""
     small.fill()
@@ -399,6 +449,9 @@ def test_lo1(play: Callable[..., None]) -> None:  # noqa: F811
         ),
         log_in_the_checkout,
         old_page_that_is_merged,
+        home_on_another_branch,
+        work_of_others_merged,
+        dials_in_flow_style,
         unusual_type,
         partial(every_made_up_run, key="LO-1", commits=3, names=SOME),
     )

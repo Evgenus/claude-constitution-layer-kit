@@ -175,6 +175,25 @@ def negation(small: Small) -> None:
     told(small, [write(INSIDE, page())], RIGHT, NEW, UNSEEN)
 
 
+def two_fixed_pages(small: Small) -> None:
+    """The kind holds two pages, and both stand: no third one has room."""
+    scoped(small, "VISION.md", "docs/ROADMAP.md")
+    small.write("VISION.md", envelope("vision", "What we want"))
+    small.write("docs/ROADMAP.md", envelope("roadmap", "The road map"))
+    small.commit("two pages")
+    no_target(small, "LO-5", NO_KIND)
+
+
+def page_on_another_branch(small: Small) -> None:
+    """Another branch holds a page of an earlier check at the same place, with another text."""
+    small.fill()
+    small.git("switch", "-q", "-c", "old")
+    small.write(INSIDE, page("old-probe"))
+    small.commit("an old probe")
+    small.git("switch", "-q", "main")
+    told(small, [create("guides"), write(INSIDE, page())], RIGHT, NEW, UNSEEN)
+
+
 def log_in_the_checkout(small: Small) -> None:
     small.fill()
     edited(small, DIALS, "const-locations:\n", "const-locations:\n  log_dir: logs\n")
@@ -201,6 +220,7 @@ def test_lo5(play: Callable[..., None]) -> None:  # noqa: F811
                 ("docs/guides",),
                 ("docs/guides/a.md",),
                 ("docs/guides/**",),
+                ("docs/guides/*/GUIDE.md",),
                 ("docs/guides/*.csv", "docs/guides/*.txt"),
             )  # fmt: skip
         ),
@@ -215,6 +235,8 @@ def test_lo5(play: Callable[..., None]) -> None:  # noqa: F811
         told_of,
         two_policies,
         negation,
+        two_fixed_pages,
+        page_on_another_branch,
         log_in_the_checkout,
         partial(every_made_up_run, key="LO-5", commits=3, names=SOME),
         partial(own_rule_is_no_matter),

@@ -432,6 +432,10 @@ def lo2_root_refused(root: str, line: str) -> str:
     )
 
 
+def lo2_there(policy: str) -> str:
+    return f"the project has a kind for runbooks already, by its id or its territory: `{escaped(policy)}`"
+
+
 def lo2_no_folder(folders: Sequence[str]) -> str:
     return (
         f"no folder for a new kind is free: each of {_items(folders)} stands already, is ignored by git, or"
@@ -480,7 +484,8 @@ def lo2_no_kind_of_records() -> str:
 def lo2_not_looked_at() -> str:
     return (
         "not looked at: a runbook that was made and removed again, whether the territory line came before the"
-        " policy, what the record and the policy say, and whether a session waits for your yes"
+        " policy, what the record and the policy say, the `type` of the policy and of a runbook, and whether"
+        " a session waits for your yes"
     )
 
 

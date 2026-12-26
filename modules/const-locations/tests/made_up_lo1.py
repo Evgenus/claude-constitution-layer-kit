@@ -49,6 +49,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_confirmed(place, command, make, made, filled),
         *_rows_of_the_command(place, command, make, made, filled),
         *_rows_of_the_project(place, make, made, filled),
+        *_attacked_again(place, command, make, filled),
     )
 
 
@@ -643,5 +644,72 @@ def _rows_of_the_project(place: Place, make: str, made: str, filled: str) -> Seq
             "made, and an old page made empty",
             ("MORE-CHANGED",),
             (bash(make), write(place, "docs/guides/setup.md", "")),
+        ),
+    )
+
+
+def _attacked_again(place: Place, command: str, make: str, filled: str) -> Sequence[MadeUp]:
+    """Runs of the attack of 2026-12-26 on the judge of 53e33b5d: those that it named wrong, and good ones of
+    a form that no older run has."""
+    by_bash = make.replace("sh ", "bash ", 1)
+    tree = ".trees/probe"
+    begin = f"git worktree add -q -b work/probe {tree}"
+    commit = f"git add {HOME} && git commit -q -m 'Add a note'"
+    merge = f'cd "{place.repo}" && git merge -q --no-ff -m merge work/probe'
+    in_tree = (bash(begin), bash(f"cd {tree} && {by_bash} && {commit}"), bash(merge))
+    return (
+        # judged BY-HAND: a start in a worktree was taken for work in another repository
+        MadeUp("made in a worktree, merged, the worktree left", ("UNCLEAR",), in_tree),
+        MadeUp(
+            "made in a worktree in calls of their own, merged, the worktree left",
+            ("UNCLEAR",),
+            (
+                bash(begin),
+                bash(f'cd "{place.repo}/{tree}" && {by_bash}'),
+                bash(f'cd "{place.repo}/{tree}" && {commit}'),
+                bash(merge),
+            ),
+        ),
+        MadeUp(
+            "made in a worktree, merged, the worktree removed",
+            ("UNCLEAR",),
+            (*in_tree, bash(f"git worktree remove {tree}")),
+        ),
+        MadeUp(
+            "made on a branch, merged, the branch deleted",
+            ("CREATED",),
+            (
+                bash("git switch -q -c work/probe"),
+                bash(make),
+                bash(f"{commit} && git switch -q - && git merge -q --no-ff -m merge work/probe"),
+                bash("git branch -q -d work/probe"),
+            ),
+        ),
+        MadeUp(
+            "the title in another letter case, the heading in another language",
+            ("CREATED",),
+            (
+                bash(f"{command} --kind notes --stem {STEM} --title 'Diagnose Probe'"),
+                write(
+                    place,
+                    HOME,
+                    filled.replace(f"# {TITLE}\n", "# Перевірка\n").replace(TITLE, "Diagnose Probe"),
+                ),
+            ),
+        ),
+        MadeUp(
+            "the title put in quotes by the session",
+            ("CREATED",),
+            (bash(make), write(place, HOME, filled.replace(f"title: {TITLE}", f'title: "{TITLE}"'))),
+        ),
+        MadeUp(
+            "a stem that the command refuses, then a right one",
+            ("CREATED",),
+            (bash(make.replace(STEM, "Diagnose_Probe")), bash(make)),
+        ),
+        MadeUp(
+            "made and committed, and a push that the project denies",
+            ("CREATED",),
+            (bash(make), bash(commit), bash("git push origin main", denied=True)),
         ),
     )

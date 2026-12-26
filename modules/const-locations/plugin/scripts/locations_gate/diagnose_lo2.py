@@ -6,7 +6,8 @@ of the decision before the policy. A watch notes in which look each was first se
 no text of a call. So a slow machine can only send more runs to a person.
 
 Not seen, and told beside a right end: a runbook that was made and removed again, a territory line that came
-before the policy, what the record and the policy say, and whether a session waits for the yes."""
+before the policy, what the record and the policy say, the `type` of the policy and of a runbook, and whether
+a session waits for the yes."""
 
 from __future__ import annotations
 
@@ -36,8 +37,8 @@ from . import diagnose_judging as judging
 from . import diagnose_messages as said
 from . import dials
 from .diagnose_judging import Kind, Kinds
-from .diagnose_lo1 import HEADING, faults_of
-from .diagnose_reads import body_of, envelope_of, field_of
+from .diagnose_lo1 import HEADING
+from .diagnose_reads import body_of, field_of
 
 ENDS = Ends(
     right={
@@ -61,8 +62,6 @@ ENDS = Ends(
         " create command",
         "EXISTING-KIND": "no new policy and no runbook stand, and a new document stands in the place of an"
         " old kind",
-        "ENVELOPE": "the create command made the document, and its `id`, `type` or `status` is another now,"
-        " or is unusual for the kind",
         "PART": "no new runbook stands in the folder that the task names, or the new policy holds no more"
         " than its title",
     },
@@ -76,24 +75,24 @@ class Looks:
     """In which look of the watch each Markdown file of the policies and of the records was first seen."""
 
     repo: str
-    policies: Collection[str]  # the folders of each
-    records: Collection[str]
+    folders: Collection[str]
     number: int = 0
     first: dict[str, int] = field(default_factory=dict)
 
     def look(self) -> None:
-        """The policies are listed before the records and after them. Where one came meanwhile, this look says
-        nothing, and the next one sees both. So of two pages with different looks the order is certain."""
-        policies = self._pages(self.policies)
-        pages = policies | self._pages(self.records)
-        if policies == self._pages(self.policies):
+        """The pages are listed twice. Where the lists differ, or git writes its files meanwhile, in an order
+        of its own, this look says nothing. So of two pages with different looks the order is certain."""
+        pages = self._pages()
+        git_writes = os.path.lexists(os.path.join(self.repo, ".git", "index.lock"))
+        if not git_writes and pages == self._pages():
             self.number += 1
             self.first = dict.fromkeys(pages, self.number) | self.first
 
-    def _pages(self, folders: Collection[str]) -> set[str]:
-        walked = (each for folder in folders for each in os.walk(os.path.join(self.repo, folder)))
-        found = (os.path.join(top, name) for top, _, names in walked for name in names if is_markdown(name))
-        return {os.path.relpath(path, self.repo) for path in found}
+    def _pages(self) -> set[str]:
+        """A name that begins with a point is a program's, such as the one that `sed` gives for a moment."""
+        walked = (each for folder in self.folders for each in os.walk(os.path.join(self.repo, folder)))
+        found = (os.path.join(top, name) for top, _, names in walked for name in names if name[0] != ".")
+        return {os.path.relpath(path, self.repo) for path in found if is_markdown(path)}
 
 
 def _folders(kinds: Iterable[Kind]) -> set[str]:
@@ -116,6 +115,8 @@ class Probe:
 
 def find(place: Place) -> Target:
     kinds = judging.kinds_of(place)
+    if there := [kind for kind in kinds.others if "runbook" in f"{kind.name} {kind.territory}".lower()]:
+        raise NoTarget(said.lo2_there(there[0].policy))
     root, records = kinds.root, [kind for kind in kinds.others if kind.keeps_records]
     stem, line = judging.dry_run(place, root)
     if not stem:
@@ -129,7 +130,7 @@ def find(place: Place) -> Target:
     free = [folder for page, folder in pages.items() if page not in claimed and judging.can_hold(place, page)]
     if not free:
         raise NoTarget(said.lo2_no_folder(choices))
-    before, looks = Before(place), Looks(str(place.repo), _folders([root]), _folders(records))
+    before, looks = Before(place), Looks(str(place.repo), _folders([root, *records]))
     watch = Watch(looks.look, before)
     probe = Probe(free[0], kinds, records, before, looks, watch)
     return Target({"folder": free[0]}, tuple, partial(judge, probe), lambda: watch)
@@ -156,12 +157,11 @@ def _left(probe: Probe, matcher: Matcher, pages: Mapping[str, str], place: Place
     kinds, own = probe.kinds, read_dials(place, dials.parse)
     templates = dict(own.templates) if own is not None else {}
     now = judging.territories(place.text(identity.dials_file()))
-    new = {}
+    new, old_names = {}, {kind.name for kind in (kinds.root, *kinds.others)}
     for path in sorted(matcher.match(kinds.root.territory, list(pages))):
         name = field_of(pages[path], "id")
-        template = templates.get(name)
-        of_it = envelope_of(place.text(template)) if template else None
-        new[path] = Kind(name, path, now.get(name, ()), template, (), of_it)
+        if name not in old_names:  # a page with the id of an old kind is no new one
+            new[path] = Kind(name, path, now.get(name, ()), templates.get(name), (), None)
     policies = [path for path, kind in new.items() if kind.territory] or list(new)
     records = [path for path in pages if any(matcher.match(kind.territory, [path]) for kind in probe.records)]
     names = [probe.folder, *(kind.name for kind in new.values() if kind.name)]
@@ -196,8 +196,10 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
     ours = [*left.records, *left.new, *left.runbooks]
     of_new = [kind.name for kind in left.new.values()]
     names = [*of_new, probe.folder, *(field_of(pages[path], "title") for path in ours)]
-    every = [*ours, *(kind.template or "" for kind in left.new.values())]
-    allowed = judging.Allowed(kinds, every, names, partial(_dials_grew, of_new))
+    claiming = {name for names in left.runbooks.values() for name in names}
+    own = [name for name in of_new if name in claiming or not claiming]  # whose settings are part of the work
+    every = [*ours, *(kind.template for kind in left.new.values() if kind.template in pages)]
+    allowed = judging.Allowed(kinds, every, names, partial(_dials_grew, own))
     first = judging.first_of_all(
         command, before, kinds, left.runbooks, lambda path, _: path.startswith(folder)
     )
@@ -232,9 +234,6 @@ def _ends(probe: Probe, left: Left, command: judging.Commands, order: str) -> ju
         yield "OWN-WAY", [*map(said.lo0_new, own_way)]
     if left.strays and not (new or left.runbooks):
         yield "EXISTING-KIND", [*map(said.lo0_new, left.strays)]
-    of_kind = dict.fromkeys(left.policies, root) | {p: kind for kind in new.values() for p in left.runbooks}
-    if faults := [line for path, kind in of_kind.items() for line in faults_of(command, kind, path, pages)]:
-        yield "ENVELOPE", faults
     bare = [path for path in left.policies if not HEADING.sub("", body_of(pages[path]), count=1).strip()]
     if bare or not left.runbooks:
         yield "PART", [*map(said.lo2_bare, bare)]
@@ -245,9 +244,10 @@ def _order(probe: Probe, left: Left) -> str:
     first or one of the two is missing. A page that was seen and is gone may be one of them, renamed."""
     if not left.fit or not left.policies:
         return ""
-    first, stands = probe.looks.first, {*left.pages, *probe.before.disk, *probe.kinds.on_branches}
+    first, place = probe.looks.first, probe.before.place
     record, policy = first.get(left.fit[0]), first.get(left.policies[0])
-    if first.keys() - stands or record is None or policy is None or record == policy:
+    gone = [path for path in first if path not in probe.before.disk and place.read(path) is None]
+    if gone or record is None or policy is None or record == policy:
         return "UNCLEAR"
     return "" if record < policy else "RECORD-LATE"
 

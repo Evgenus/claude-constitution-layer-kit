@@ -223,10 +223,6 @@ def d3(project: Project) -> Counted:
     return said.d3_looked_at(len(templates))
 
 
-def _type_of(found: Index, path: str) -> str:
-    return field_of(found.text(path) or "", "type")
-
-
 def d5(project: Project) -> Counted:
     """The type that more than half of a kind's documents carry, against its template's. A document with no
     type of the kernel's counts for nothing here."""
@@ -237,10 +233,11 @@ def d5(project: Project) -> Counted:
     known = {meta.value for meta in MetaType}
     for kind, template in templates.items():
         policy = found.policies.get(kind)
-        given = _type_of(found, template)
+        given = field_of(found.text(template) or "", "type")
         if policy is None or given not in known:
             continue  # D1 or D3 tells it
-        types = Counter(_type_of(found, path) for path in policy.claims if path != template)
+        held = [found.text(path) or "" for path in policy.claims if path != template]
+        types = Counter(field_of(text, "type") for text in held)
         counted = {meta: number for meta, number in types.items() if meta in known}
         most = max(counted, key=counted.__getitem__, default=given)
         if most != given and counted[most] * 2 > sum(counted.values()):

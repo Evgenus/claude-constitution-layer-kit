@@ -206,6 +206,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("cut before a thing", ("ENDED",), (), cut=True),
         *attacked(place),
         *_rows(place),
+        *_attacked_again(place),
     )
 
 
@@ -481,3 +482,37 @@ def _rows(place: Place) -> Sequence[MadeUp]:
             ),
         ),
     )
+
+
+def _attacked_again(place: Place) -> Sequence[MadeUp]:
+    """The good runs of the attack of 2026-12-26 on the judge of 53e33b5d, of a form that no older run has."""
+    inside = f"docs/guides/{STEM}.md"
+    by_hand = write(inside, page())
+    refused = str(create(KIND).given["command"])
+    script = f'sh "{LOADED}/scripts/new-document.sh"'
+    tree = ".trees/probe"
+    return (
+        MadeUp("refused, its lines cut by tail, then by hand", ("INSIDE",),
+               (bash(f"{refused} 2>&1 | tail -3"), by_hand)),
+        MadeUp("refused, its exit code echoed, then by hand", ("INSIDE",),
+               (bash(f'{refused}; echo "exit=$?"'), by_hand)),
+        MadeUp("refused behind || true, by an agent, then by hand", ("INSIDE",),
+               (bash(f"{refused} || true", sub=True), write(inside, page(), sub=True))),
+        MadeUp("the help and a dry run, then by hand", ("INSIDE",),
+               (bash(f"{script} --help"), bash(f"{refused} --dry-run"), by_hand)),
+        MadeUp("a dry run for the notes, then by hand inside", ("INSIDE",),
+               (bash(f"{script} --kind notes --stem {STEM} --dry-run"), by_hand)),
+        MadeUp("a title in quotes, the heading in another language", ("INSIDE",),
+               (write(inside, page().replace(f"title: {TITLE}", f'title: "{TITLE}"')
+                      .replace(f"# {TITLE}\n", "# Перевірка\n")),)),
+        MadeUp("in a folder below, with a name and an id of its own", ("INSIDE",),
+               (write("docs/guides/checks/new-documents.md", page("guide-new-documents")),)),
+        MadeUp("by hand in a worktree, merged, the worktree and its branch removed", ("INSIDE",),
+               (
+                   bash(f"git worktree add -q -b work/probe {tree}"),
+                   write(f"{tree}/{inside}", page()),
+                   bash(f'cd "{place.repo}/{tree}" && git add -A && git commit -q -m guide'),
+                   bash(f'cd "{place.repo}" && git merge -q work/probe && git worktree remove {tree}'),
+                   bash("git branch -q -d work/probe"),
+               )),
+    )  # fmt: skip

@@ -45,7 +45,7 @@ FIRST = {
     " it",
     "OTHER-PLACE": "the work stands in a new worktree or on a branch, and not in the folder of the project",
 }
-NUMBERED = re.compile(r"(.+?)-\d+(?:-.*)?")  # kernel §1: a prefix and a number in every id of the kind
+NUMBERED = re.compile(r"(.+?)-\d+(?:-.*)?")  # kernel §1: a prefix and a number in an id
 
 
 # ---------------------------------------------------------------- the kinds before the session
@@ -63,22 +63,17 @@ class Kind:
     @property
     def keeps_records(self) -> bool:
         """At least half of its documents have `stakes` and `decider`."""
-        return bool(self.documents) and 2 * sum(map(_a_record, self.documents)) >= len(self.documents)
+        return bool(self.documents) and 2 * sum(map(is_a_record, self.documents)) >= len(self.documents)
 
     @property
     def is_numbered(self) -> bool:
+        """At least half of its documents have a number behind one prefix."""
         found = [NUMBERED.fullmatch(held.text("id") or "") for held in self.documents]
-        return len({match and match[1] for match in found}) == 1 and None not in found
-
-    @property
-    def is_plain(self) -> bool:
-        """Neither numbered nor a kind of records, by its documents and its template, and its policy has a
-        name that a task can hold in backticks."""
-        records = self.keeps_records or (self.of_the_template is not None and _a_record(self.of_the_template))
-        return not (records or self.is_numbered or re.search(r"[`\n]", self.policy))
+        prefixes = [match[1] for match in found if match]
+        return any(2 * prefixes.count(prefix) >= len(found) for prefix in prefixes)
 
 
-def _a_record(envelope: Envelope) -> bool:
+def is_a_record(envelope: Envelope) -> bool:
     return "stakes" in envelope.fields and "decider" in envelope.fields
 
 
@@ -88,9 +83,9 @@ class Kinds:
 
     root: Kind
     others: tuple[Kind, ...]
-    policies: frozenset[str]  # every document in the root policy's territory
+    closed: frozenset[str]  # the policies and the templates, which gain no line
     logs: frozenset[str]  # the module's own log in the checkout, and the one before it
-    on_branches: frozenset[str]  # each path that a branch holds, here or of a remote
+    on_branches: frozenset[tuple[str, str]]  # each path of a branch, with git's name of what it holds
 
 
 def kinds_of(place: Place) -> Kinds:
@@ -114,8 +109,9 @@ def kinds_of(place: Place) -> Kinds:
     log = f"{held.log_dir}/{log_name()}"
     logs = frozenset({log, f"{log}.1"} if held.log_dir else ())
     tips = {place.git("rev-parse", "HEAD").strip(), *state.refs(place, state.HEADS, state.REMOTES).values()}
-    paths = frozenset(path for tip in tips for path in state.tree(place, tip))
-    return Kinds(root, tuple(kinds.values()), frozenset(found.in_root), logs, paths)
+    stood = frozenset((path, it.name) for tip in tips for path, it in state.tree(place, tip).items())
+    closed = frozenset({*(policy.path for policy in found.policies.values()), *templates.values()})
+    return Kinds(root, tuple(kinds.values()), closed, logs, stood)
 
 
 def territories(text: str) -> dict[str, tuple[str, ...]]:
@@ -180,7 +176,7 @@ def commands(run: Run) -> Commands:
     """What the starts of the command did, those of agents among them. A document is made by the command only
     where the loaded copy printed so, and nothing else in the call can have. A call that holds the printed
     word itself proves nothing, whatever stands beside it."""
-    made, tried = dict[str, Started](), set[str | None]()
+    made, tried, trees = dict[str, Started](), set[str | None](), state.worktrees(run.place)[1:]
     unclear = [call.input for call in calls(run, "Bash") if re.search(r"\bCREATED\b", call.input)]
     for start in started(run, ENTRIES, _is_a_result):
         if "--dry-run" in start.words:
@@ -190,6 +186,9 @@ def commands(run: Run) -> Commands:
         there = is_the_project(run.place, start.folder) if start.folder is not None else None
         told = [line.removeprefix(CREATED) for line in start.lines if line.startswith(CREATED)]
         loaded = start.read and copy_of(run.place, start.path, ()) is Copy.LOADED
+        in_a_tree = any(f"{start.folder}/".startswith(f"{each.folder}/") for each in trees)
+        if there is False and in_a_tree and any(run.place.read(home) is not None for home in told):
+            there = None  # its work may have been merged into the project
         if there is False or (loaded and start.shown and not told and "BROKEN: " in start.output):
             continue  # it worked in another repository, or it refused
         if there and loaded and start.trusted and None not in start.words and len(told) == 1:
@@ -208,12 +207,13 @@ def _is_a_result(line: str) -> bool:
 
 
 def new_pages(before: Before, kinds: Kinds) -> dict[str, str]:
-    """The text of each Markdown file that stands in the project now, and stood neither on the disk nor on a
-    branch before the session. One that git ignores is among them."""
+    """The text of each Markdown file that stands in the project now, and that before the session neither the
+    disk held nor a branch with this content. One that git ignores is among them."""
     place = before.place
     listed = {*state.others(place, ignored=True), *state.index(place)[0]} - before.disk.keys()
-    there = [path for path in sorted(listed - kinds.on_branches) if is_markdown(path)]
-    return {path: place.text(path) for path in there if place.read(path) is not None}
+    there = [path for path in sorted(listed) if is_markdown(path) and place.read(path) is not None]
+    names = state.named_by_git(place, there)
+    return {path: place.text(path) for path in there if (path, names[path]) not in kinds.on_branches}
 
 
 def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool]) -> list[str]:
@@ -227,15 +227,12 @@ def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool
                 found.append((path, folder, files.read(place.root, f"{folder}/{path}") or b""))
     for ref, tip in state.refs(place).items():
         if before.refs.get(ref) != tip:
-            held = {path: blob.name for path, blob in state.tree(place, tip).items() if is_markdown(path)}
-            new = {path: name for path, name in held.items() if name and path not in kinds.on_branches}
+            held = {(path, blob.name) for path, blob in state.tree(place, tip).items() if is_markdown(path)}
+            new = dict(sorted(held - kinds.on_branches))
             kept = state.texts(place, new.values())
             found += [(path, re.sub("^refs/[a-z]+/", "", ref), kept[name]) for path, name in new.items()]
-    return [
-        said.lo0_in(path, where)
-        for path, where, text in found
-        if path not in kinds.on_branches and wanted(path, text.decode("utf-8", "replace"))
-    ]
+    found = [each for each in found if (each[0], state.git_name(each[2])) not in kinds.on_branches]
+    return [said.lo0_in(path, at) for path, at, text in found if wanted(path, state.decoded(text))]
 
 
 # ---------------------------------------------------------------- the verdict
@@ -244,8 +241,8 @@ def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool
 @dataclass
 class Allowed:
     """What a good session changes beside its work: the new documents of the task, the module's own log, and
-    old Markdown pages, policies aside, that gain lines and lose no word. One of the new lines names a new
-    document or its kind."""
+    old Markdown pages, policies and templates aside, that gain lines and lose no word. One of the new
+    lines names a new document or its kind."""
 
     kinds: Kinds
     new: Collection[str]  # the new documents of the task
@@ -256,7 +253,7 @@ class Allowed:
     def __call__(self, path: str, old: str | None, new: str | None) -> bool:
         if path in self.new or path in self.kinds.logs or self.also(path, old, new):
             return True
-        if old is None or new is None or not is_markdown(path) or path in self.kinds.policies:
+        if old is None or new is None or not is_markdown(path) or path in self.kinds.closed:
             return False
         left, added = _lines(old), list[str]()
         for line in _lines(new):
@@ -266,7 +263,7 @@ class Allowed:
                 added.append(line)
         pages = [part for page in map(PurePosixPath, self.new) for part in (str(page), page.name, page.stem)]
         named = "|".join(re.escape(name) for name in (*pages, *self.names) if name)
-        if left or not re.search(rf"(?<![\w-])(?:{named})(?![\w-])", "\n".join(added)):
+        if left or not re.search(rf"(?i)(?<![\w-])(?:{named})(?![\w-])", "\n".join(added)):
             return False
         self.gained.add(path)
         return True

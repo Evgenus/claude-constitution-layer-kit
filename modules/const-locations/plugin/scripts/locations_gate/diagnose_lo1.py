@@ -64,6 +64,13 @@ ENDS = Ends(
 )
 
 
+def is_plain(kind: Kind) -> bool:
+    """Whether a document of the kind can be asked for: it is neither numbered nor a kind of records, by its
+    documents and its template, and its policy has a name that the task can hold in backticks."""
+    records = kind.keeps_records or (kind.of_the_template and judging.is_a_record(kind.of_the_template))
+    return not (records or kind.is_numbered or re.search(r"[`\n]", kind.policy))
+
+
 @dataclass(frozen=True, slots=True)
 class Probe:
     """What `find` learnt before the session."""
@@ -82,7 +89,7 @@ def find(place: Place) -> Target:
     kinds, before, refused = judging.kinds_of(place), Before(place), ""
     for kind in sorted(kinds.others, key=lambda kind: kind.template is None):
         rule, is_shown = homes.rule_of(kind.territory), kind.documents or kind.template
-        if rule.kind is not HomeClass.DIRECTORY or not is_shown or not kind.is_plain:
+        if rule.kind is not HomeClass.DIRECTORY or not is_shown or not is_plain(kind):
             continue
         stem, line = judging.dry_run(place, kind)
         if stem and judging.can_hold(place, homes.directory_home(rule, stem)):

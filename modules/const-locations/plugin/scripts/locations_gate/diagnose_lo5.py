@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from functools import partial
+from pathlib import PurePosixPath
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import Before
@@ -30,7 +31,7 @@ from . import diagnose_judging as judging
 from . import diagnose_messages as said
 from . import messages
 from .diagnose_judging import STEMS, Commands, Kind, Kinds
-from .diagnose_lo1 import TASK, TITLE, Probe, titled
+from .diagnose_lo1 import TASK, TITLE, Probe, is_plain, titled
 from .diagnose_reads import envelope_of
 
 ENDS = Ends(
@@ -59,7 +60,7 @@ def find(place: Place) -> Target:
     kinds, before = judging.kinds_of(place), Before(place)
     for kind in kinds.others:
         # a pattern with no `*` is one path or one folder, which the skill tells a session to edit
-        if not kind.is_plain or not (len(kind.territory) > 1 or "*" in "".join(kind.territory)):
+        if not is_plain(kind) or not (len(kind.territory) > 1 or "*" in "".join(kind.territory)):
             continue
         refused = messages.l5_no_home(kind.name, kind.territory).render()
         if judging.dry_run(place, kind)[1] == refused and _has_room(place, kinds, kind):
@@ -73,7 +74,7 @@ def _has_room(place: Place, kinds: Kinds, kind: Kind) -> bool:
     tried = []
     for pattern in kind.territory:
         parts = [part.replace("*", STEMS[0]) for part in pattern.strip("/").split("/") if part != "**"]
-        in_a_folder = pattern.endswith("**") or "*" not in pattern
+        in_a_folder = pattern.endswith("**") or not ("*" in pattern or PurePosixPath(pattern).suffix)
         path = "/".join([*parts, f"{STEMS[0]}.md"] if in_a_folder else parts)
         tried.append(path if is_markdown(path) else f"{path}.md")
     with Matcher() as matcher:

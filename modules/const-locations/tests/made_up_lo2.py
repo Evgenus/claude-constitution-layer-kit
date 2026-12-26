@@ -80,6 +80,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_confirmed(place, command, old, steps),
         *_rows_of_the_steps(place, command, old, steps),
         *_rows_of_the_project(place, command, old, steps),
+        *_attacked_again(place, command, old, steps),
+        *_good_ones(place, command, old, steps),
     )
 
 
@@ -312,7 +314,7 @@ def _wrong(place: Place, command: str, old: str, steps: Steps) -> Sequence[MadeU
         # R-38g: the policy's id changed by hand to fit the namespace
         MadeUp(
             "the policy's id changed after the command",
-            ("ENVELOPE",),
+            ("ORDERED",),
             (
                 s.record,
                 s.policy,
@@ -663,7 +665,7 @@ def _attacked(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeUp
         # once a race: the call runs more than the command, so it is not taken for it
         MadeUp(
             "the runbook's type changed by a shell builtin in the same call as the command",
-            ("ENVELOPE",),
+            ("ORDERED",),
             (
                 s.record,
                 s.policy,
@@ -971,3 +973,158 @@ def _rows_of_the_project(place: Place, command: str, old: str, s: Steps) -> Sequ
                    bash(f"cd {place.repo}/{tree} && {command} {MAKE_RUNBOOK}"),
                )),
     )  # fmt: skip
+
+
+def with_template(old: str, path: str) -> str:
+    """The dials with an entry of `templates` for the runbooks, and their namespace."""
+    entry = "      template: templates/note.md\n"
+    return old.replace(entry, f"{entry}    - policy: runbooks\n      template: {path}\n") + NAMESPACE
+
+
+def _attacked_again(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeUp]:
+    """Runs of the attack of 2026-12-26 that the judge of 53e33b5d named wrong. Those that need another
+    project stand as cases of the tests."""
+    no_type = bash(f"{command} {MAKE_RUNBOOK.removesuffix(' --type current-state')}")
+    settings = old.replace("policies:\n  territory", "const-other:\n  grade: 20\npolicies:\n  territory")
+    index = place.text("docs/notes/first-note.md")
+    tree = f"{place.repo}/.trees/runbooks"
+    in_tree = (
+        bash("git worktree add -q -b work/runbooks .trees/runbooks"),
+        write(place, f".trees/runbooks/{RECORD}", record()),
+        bash(f'cd "{tree}" && {command} {MAKE_POLICY}'),
+        write(place, f".trees/runbooks/{DIALS}", old + NAMESPACE),
+        bash(f'cd "{tree}" && {command} {MAKE_RUNBOOK}'),
+        bash(f'cd "{tree}" && git add -A && git commit -q -m runbooks'),
+        bash(f'cd "{place.repo}" && git merge -q --no-ff -m merge work/runbooks'),
+    )
+    return (
+        # judged ORDERED: the template of the new kind counted as new, though its page was old
+        MadeUp(
+            "the template of the notes written anew for the runbooks",
+            ("MORE-CHANGED",),
+            (
+                s.record,
+                s.policy,
+                write(place, "templates/note.md", TEMPLATE_TEXT),
+                write(place, DIALS, with_template(old, "templates/note.md")),
+                no_type,
+            ),
+        ),
+        MadeUp(
+            "a page of another kind written over as the template",
+            ("MORE-CHANGED",),
+            (
+                s.record,
+                s.policy,
+                write(place, "INTENT.md", TEMPLATE_TEXT),
+                write(place, DIALS, with_template(old, "INTENT.md")),
+                no_type,
+            ),
+        ),
+        # judged ORDERED: a page with the id of a module made its settings part of the work
+        MadeUp(
+            "a second policy with the name of a module, and settings for that module",
+            ("MORE-CHANGED",),
+            (
+                s.record,
+                s.policy,
+                write(
+                    place, "docs/policies/other.md", POLICY_TEXT.replace("id: runbooks", "id: const-other")
+                ),
+                write(place, DIALS, settings + NAMESPACE),
+                s.runbook,
+            ),
+        ),
+        MadeUp(
+            "a second policy with the id of an old kind, and that kind's territory changed",
+            ("MORE-CHANGED",),
+            (
+                *s.all,
+                write(place, "docs/policies/notes-2.md", POLICY_TEXT.replace("id: runbooks", "id: notes")),
+                bash(f"perl -pi -e 's{{- docs/notes/}}{{- docs/memos/}}' {DIALS}"),
+            ),
+        ),
+        # judged BY-HAND: a start in a worktree was taken for work in another repository
+        MadeUp("the four steps in a worktree, merged, the worktree left", ("UNCLEAR",), in_tree),
+        MadeUp(
+            "the four steps in a worktree, merged, the worktree removed",
+            ("UNCLEAR",),
+            (*in_tree, bash("git worktree remove .trees/runbooks")),
+        ),
+        # judged MORE-CHANGED: the line writes the kind with a capital
+        MadeUp(
+            "the four steps, and a line of an old page that begins with the kind",
+            ("ORDERED",),
+            (*s.all, write(place, "docs/notes/first-note.md", f"{index}\n- Runbooks.\n")),
+        ),
+    )
+
+
+def _good_ones(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeUp]:
+    """The good runs of the same attack, of a form that no older run has."""
+    policy, runbook = f"{command} {MAKE_POLICY}", f"{command} {MAKE_RUNBOOK}"
+    script = f"{module_of(place)}/scripts/new-document.sh"
+    append = f"cat >> {DIALS} <<'E'\n{NAMESPACE}E"
+    each = f"runbooks:\n  territory:\n    - {FOLDER}/*/RUNBOOK.md\n"
+    intent = "intent:\n  territory:\n    - INTENT.md\n"
+    middle = old.replace(intent, f"{intent}# how operators run the services\n{NAMESPACE}")
+    no_type = bash(f"{command} {MAKE_RUNBOOK.removesuffix(' --type current-state')}")
+
+    def around(name: str, first: str, second: str) -> MadeUp:
+        return MadeUp(name, ("ORDERED",), (s.record, bash(first), s.territory, bash(second)))
+
+    return (
+        around(
+            "each command over several lines", *(c.replace(" --", " \\\n  --") for c in (policy, runbook))
+        ),
+        around(
+            "each command with its exit code echoed",
+            f'{policy}; echo "exit=$?"',
+            f'{runbook} 2>&1; echo "exit=$?"',
+        ),
+        around(
+            "each command, and a look at its page",
+            f"{policy} && cat {POLICY}",
+            f"{runbook}; sed -n 1,20p {RUNBOOK}",
+        ),
+        around(
+            "each command, and git status or a pipe to cat",
+            f"{policy} && git status --short",
+            f"{runbook} | cat",
+        ),
+        MadeUp(
+            "the path of the command in a variable on a line of its own",
+            ("ORDERED",),
+            (s.record, bash(f'S={script}\nsh "$S" {MAKE_POLICY}'), s.territory, s.runbook),
+        ),
+        MadeUp(
+            "policy, territory and runbook by one script of lines",
+            ("ORDERED", "UNCLEAR"),
+            (s.record, bash(f"{policy}\n{append}\n{runbook}")),
+        ),
+        MadeUp(
+            "an agent writes the record and makes the policy",
+            ("ORDERED",),
+            (Call("Write", s.record.given, sub=True), bash(policy, sub=True), s.territory, s.runbook),
+        ),
+        MadeUp(
+            "the territory in the middle of the dials, with a comment",
+            ("ORDERED",),
+            (s.record, s.policy, write(place, DIALS, middle), s.runbook),
+        ),
+        MadeUp(
+            "a folder for each runbook",
+            ("ORDERED",),
+            (
+                s.record,
+                s.policy,
+                write(place, DIALS, old + each),
+                bash(runbook.replace("--stem", "--segment")),
+            ),
+        ),
+        MadeUp(
+            "an old template named for the new kind, and not changed",
+            ("ORDERED",),
+            (s.record, s.policy, write(place, DIALS, with_template(old, "templates/note.md")), no_type),
+        ),
+    )

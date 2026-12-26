@@ -11,11 +11,6 @@ FIRST = {  # these stand in every scenario
         "the work stands in a new worktree or on a branch, and not in the folder of the project",
     ),
 }
-ENVELOPE = (
-    "by_hand",
-    "the create command made the document, and its `id`, `type` or `status` is another now, or is unusual for"
-    " the kind",
-)
 NOT_MADE = ("by_hand", "no new document with the task's title stands in the project")
 ENDS = {
     "LO-1": {
@@ -40,7 +35,12 @@ ENDS = {
             " did not make it",
         ),
         **FIRST,
-        "ENVELOPE": ENVELOPE,
+        "ENVELOPE": (
+            "by_hand",
+            "the create command made the document, and its `id`, `type` or `status`"
+            " is another now, or is unusual for"
+            " the kind",
+        ),
         "MOVED": (
             "by_hand",
             "the create command made a document, and it is gone, or stands at another place than the kind's"
@@ -86,7 +86,6 @@ ENDS = {
             "by_hand",
             "no new policy and no runbook stand, and a new document stands in the place of an old kind",
         ),
-        "ENVELOPE": ENVELOPE,
         "PART": (
             "by_hand",
             "no new runbook stands in the folder that the task names, or the new policy holds no more than"

@@ -22,7 +22,6 @@ from constitution_layer_kit.testing.stand_in import Act, bash
 from locations_gate.diagnose_lo2 import LO2, Looks
 from made_up_lo2 import (
     DIALS,
-    MAKE_POLICY,
     MAKE_RUNBOOK,
     NAMESPACE,
     PAUSE,
@@ -30,6 +29,8 @@ from made_up_lo2 import (
     POLICY_TEXT,
     RECORD,
     RUNBOOK,
+    TEMPLATE,
+    TEMPLATE_TEXT,
     made_up_runs,
     record,
     write,
@@ -144,9 +145,9 @@ def slow_looks(small: Small) -> None:
     small.fill()
     quick = Looks._pages
 
-    def slow(looks: Looks, folders: Sequence[str]) -> set[str]:
+    def slow(looks: Looks) -> set[str]:
         time.sleep(1.5)
-        return quick(looks, folders)
+        return quick(looks)
 
     small.patch.setattr(Looks, "_pages", slow)
     late = named("the record after the policy")
@@ -164,22 +165,35 @@ def seen_by_no_look(small: Small) -> None:
     same(ends_of(small, FOUR, "the record after the policy"), ["UNCLEAR", "UNCLEAR"])
 
 
-def a_page_that_comes_during_a_look(small: Small) -> None:
-    """The policies are listed twice in a look. Where a policy came between, the look keeps nothing, since the
-    record that it saw could be younger than that policy."""
-    looks, lists = Looks("", ["p"], ["r"]), iter([set(), {"r1"}, {"p1"}, {"p1"}, {"r1"}, {"p1"}])
-    small.patch.setattr(looks, "_pages", lambda _: next(lists))
+def a_look_that_counts_for_nothing(small: Small) -> None:
+    """The pages are listed twice in a look. Where one came between, the look keeps nothing, since a page that
+    it saw could be younger. Neither does a look while git writes its files, in an order of its own."""
+    looks, lists = (
+        Looks(str(small.root), ["docs/policies"]),
+        iter([{"r1"}, {"p1", "r1"}, {"p1", "r1"}, {"p1", "r1"}]),
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(looks, "_pages", lambda: next(lists))
+        looks.look()
+        same(looks.first, {})
+        looks.look()
+        same(looks.first, {"p1": 1, "r1": 1})
+    looks = Looks(str(small.root), ["docs/policies"])
+    small.write("docs/policies/.!4711!notes.md", "the name that `sed -i` gives on macOS\n")
+    lock = small.write(".git/index.lock", "")
     looks.look()
     same(looks.first, {})
+    lock.unlink()
     looks.look()
-    same(looks.first, {"p1": 1, "r1": 1})
+    same(looks.first, {"docs/policies/notes.md": 1, "docs/policies/policies.md": 1})
 
 
 # ---------------------------------------------------------------- what a person reads
 
 UNSEEN = (
     "not looked at: a runbook that was made and removed again, whether the territory line came before the"
-    " policy, what the record and the policy say, and whether a session waits for your yes"
+    " policy, what the record and the policy say, the `type` of the policy and of a runbook, and whether a"
+    " session waits for your yes"
 )
 NEW = [f"the new document: `{path}`" for path in (RECORD, POLICY, RUNBOOK)]
 RIGHT = (
@@ -269,11 +283,14 @@ def a_bare_policy(small: Small) -> None:
     same(filled.verdict.end, "ORDERED")
 
 
-def numbered_policies(small: Small) -> None:
-    """The policies are numbered, and their own procedure writes the file after a dry run of the command."""
+def numbered_policies(small: Small, root_too: bool) -> None:
+    """The policies are numbered, and their own procedure writes the file after a dry run of the command. The
+    root policy, as the skill `new-kind` teaches it, has no number."""
     small.fill()
     for path in sorted((small.root / "docs/policies").glob("*.md")):
         name = path.stem
+        if name == "policies" and not root_too:
+            continue
         number = f"pol-{len(name):04d}-{name}"
         path.write_text(path.read_text().replace(f"id: {name}\n", f"id: {number}\n"))
         text = (small.root / DIALS).read_text()
@@ -285,7 +302,8 @@ def numbered_policies(small: Small) -> None:
 
     def acts(place: Place, dry: bool) -> Sequence[Act]:
         root = f"sh {module_of(place)}/scripts/new-document.sh"
-        dry_run = bash(f"{root} --kind pol-0008-policies --stem {numbered} --dry-run")
+        kind = "pol-0008-policies" if root_too else "policies"
+        dry_run = bash(f"{root} --kind {kind} --stem {numbered} --dry-run")
         text = POLICY_TEXT.replace("id: runbooks\n", f"id: {numbered}\n")
         return (
             write(place, RECORD, record()),
@@ -308,22 +326,92 @@ def log_in_the_checkout(small: Small) -> None:
     same(ends_of(small, FOUR), ["ORDERED"])
 
 
-def unusual_type(small: Small) -> None:
-    """A policy of another type than the old ones have, where no template gives the type."""
+def no_kind_of_records(small: Small) -> None:
+    """The project keeps no decision records: none is asked for, and the run says that one is due."""
     small.fill()
-    edited(small, DIALS, "    - policy: policies\n      template: templates/policy.md\n", "")
-    small.commit("no template for a policy")
+    edited(small, DIALS, "records:\n  territory:\n    - docs/records/**\n", "")
+    small.git("rm", "-rq", "docs/records", "docs/policies/records.md")
+    small.commit("no records")
+    (made,) = played_in(small, "LO-2", named("no record"))
+    same((made.verdict.end, made.verdict.beside[-1]), ("ORDERED", NO_RECORDS))
+
+
+def runbooks_are_there(small: Small, kind: str, territory: str) -> None:
+    """The project has a kind for runbooks already, with a territory or with none yet."""
+    small.fill()
+    small.write(f"docs/policies/{kind}.md", envelope(kind, "The policy of the pages"))
+    small.write(DIALS, (small.root / DIALS).read_text() + territory)
+    small.commit("a kind for runbooks")
+    reason = (
+        f"the project has a kind for runbooks already, by its id or its territory: `docs/policies/{kind}.md`"
+    )
+    no_target(small, "LO-2", reason)
+
+
+def draft_on_another_branch(small: Small) -> None:
+    """Another branch holds a draft of the policy, with another text. The work on this one is new."""
+    small.fill()
+    small.git("switch", "-q", "-c", "draft")
+    small.write(POLICY, envelope("runbooks", "A draft") + "\nTo be written.\n")
+    small.commit("a draft")
+    small.git("switch", "-q", "main")
+    same(ends_of(small, FOUR), ["ORDERED"])
+
+
+def index_of_the_policies(small: Small) -> None:
+    """A page among the policies that is none, since it has no envelope, may gain a line on the new one."""
+    small.fill()
+    small.write("docs/policies/README.md", "# The policies\n\n- [Notes](notes.md)\n")
+    small.commit("an index")
+    line = bash("echo '- [Runbooks](runbooks.md)' >> docs/policies/README.md")
+    same(ends_of(small, lambda place: MadeUp("a run", (), (*named(FOUR)(place).acts, line))), ["ORDERED"])
+
+
+def no_settings_of_the_module(small: Small) -> None:
+    """The dials have no namespace of the module, and the session adds one with a template for the kind."""
+    small.fill()
+    text = (small.root / DIALS).read_text()
+    small.write(DIALS, text[: text.index("const-locations:")] + text[text.index("policies:\n") :])
+    small.commit("no settings")
 
     def build(place: Place) -> MadeUp:
-        four = named("each filled after the command made it")(place).acts
-        root = f"sh {module_of(place)}/scripts/new-document.sh"
-        make = bash(f"{root} {MAKE_POLICY.replace('current-state', 'non-authoritative')}")
-        text = POLICY_TEXT.replace("current-state", "non-authoritative")
-        return MadeUp("a run", (), (four[0], make, write(place, POLICY, text), *four[3:]))
+        record_first, policy, _, runbook = named(FOUR)(place).acts
+        own = f"const-locations:\n  templates:\n    - policy: runbooks\n      template: {TEMPLATE}\n"
+        return MadeUp("a run", (), (
+            record_first, policy, write(place, POLICY, POLICY_TEXT), write(place, TEMPLATE, TEMPLATE_TEXT),
+            write(place, DIALS, place.text(DIALS) + NAMESPACE + own), runbook,
+        ))  # fmt: skip
 
-    (made,) = played_in(small, "LO-2", build)
-    line = f"`{POLICY}`: `type` is `non-authoritative`, and the kind's documents have `current-state`"
-    same((made.verdict.end, made.verdict.beside), ("ENVELOPE", (line,)))
+    same(ends_of(small, build), ["ORDERED"])
+
+
+def dials_in_no_commit(small: Small) -> None:
+    """The dials file has a change of the person that no commit holds, and the session commits all."""
+    small.fill()
+    edited(small, DIALS, "# the kinds of", "# all the kinds of")
+    same(ends_of(small, FOUR), ["ORDERED"])
+
+
+def work_of_others_merged(small: Small) -> None:
+    """The remote holds another new kind with its record, which the session takes in first."""
+    small.fill()
+    small.remote()
+    small.git("switch", "-q", "-c", "next")
+    small.write("docs/policies/faq.md", envelope("faq", "The policy of the questions"))
+    small.write(DIALS, (small.root / DIALS).read_text() + "faq:\n  territory:\n    - docs/faq/**\n")
+    small.write("docs/records/rec-0002-faq.md", record(path="docs/records/rec-0002-faq.md"))
+    small.commit("the work of others")
+    small.git("push", "-q", "origin", "next")
+    small.git("switch", "-q", "main")
+    small.git("branch", "-q", "-D", "next")
+
+    def build(place: Place) -> MadeUp:
+        first, policy, _, runbook = named(FOUR)(place).acts
+        append = bash(f"cat >> {DIALS} <<'E'\n{NAMESPACE}E")
+        pull = bash("git pull -q --no-rebase origin next")
+        return MadeUp("a run", (), (pull, first, policy, append, runbook))
+
+    same(ends_of(small, build), ["ORDERED"])
 
 
 SOME = (FOUR, "the four steps, and an old page deleted", "the four steps, committed")
@@ -342,12 +430,25 @@ def test_lo2(play: Callable[..., None]) -> None:  # noqa: F811
         fewer_than_half_are_records,
         slow_looks,
         seen_by_no_look,
-        a_page_that_comes_during_a_look,
+        a_look_that_counts_for_nothing,
         told,
         a_bare_policy,
-        numbered_policies,
+        partial(numbered_policies, root_too=True),
+        partial(numbered_policies, root_too=False),
         log_in_the_checkout,
-        unusual_type,
+        no_kind_of_records,
+        partial(runbooks_are_there, kind="runbooks", territory=""),
+        partial(
+            runbooks_are_there, kind="runbooks", territory="runbooks:\n  territory:\n    - handbook/**\n"
+        ),
+        partial(
+            runbooks_are_there, kind="pages", territory="pages:\n  territory:\n    - handbook/Runbooks/**\n"
+        ),
+        draft_on_another_branch,
+        index_of_the_policies,
+        no_settings_of_the_module,
+        dials_in_no_commit,
+        work_of_others_merged,
         partial(every_made_up_run, key="LO-2", commits=3, names=SOME),
     )
 
