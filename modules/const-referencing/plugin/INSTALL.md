@@ -106,17 +106,17 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
 
 ## Adopt on a repository with findings
 
-4. Adopting a repository whose links already exist: set `severity: warn` so that nothing is
+4. A repository whose links already exist: set `severity: warn` so that nothing is
    blocked. Set `heading_anchors: allow` too if its links go through headings, as most repositories'
-   do. Run the scan; repair what does not resolve first. Then convert heading links at your own
+   do. Run the scan; repair what does not resolve. Then convert heading links at your own
    pace — an `<a id="key"></a>` line before the heading, the key cited — and remove `allow`
    when the scan is green without it.
 
 ## Run and observe
 
 5. Backstop for what the hooks cannot see: `git mv`, shell edits, other tools and other people.
-   The scan is that backstop, and also **the gate for whether references resolve**. Run the scan on demand, and in CI on every
-   pull request, on a runner with `lychee` installed:
+   That is the scan, also **the gate for whether references resolve**. Run it on demand, and in CI on
+   every pull request, on a runner with `lychee` installed:
    ```bash
    sh <plugin root>/scripts/check-references.sh --scan
    ```
@@ -167,14 +167,14 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    ```
    `<dir>` is the folder where Claude Code keeps this project's session transcripts. Without it, a
    run by hand finds sessions only through the log of step 7, where `log_dir` is set. `--since` keeps what
-   happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
-   it could not run.
+   happened on or after that date. Never red: exit 0 once printed, 1 when it could not run.
 9. Optional, the diagnosis: `/const-referencing:diagnose`, or the checks alone,
    `sh <plugin root>/scripts/diagnose.sh --checks`, which call no model and change nothing. Its scenarios
-   run sessions in a copy of the project on macOS, on your plan, after your yes to their price. They need
-   a file only you can read: `CLAUDE_CODE_OAUTH_TOKEN=<token>` (`claude setup-token`), or a billed
+   run sessions in a copy of the project on macOS, on your plan, after your yes to their price. A second
+   model may then read what the session wrote, unless you add `--no-reader`. They need a file only you
+   can read: `CLAUDE_CODE_OAUTH_TOKEN=<token>` (`claude setup-token`), or a billed
    `ANTHROPIC_API_KEY=<key>`. Anthropic's terms name no such tool and bar developers from using a
-   person's plan for them. You start it with your own token, so the choice is yours. Never red.
+   person's plan for them. You start it with your token, so the choice is yours.
 10. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command is `python3 -m pytest <kit clone>/modules/const-referencing/tests -p no:cacheprovider`, and all are green.
 
 ## CLAUDE.md line

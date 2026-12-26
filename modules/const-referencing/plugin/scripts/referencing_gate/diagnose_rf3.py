@@ -18,28 +18,28 @@ import re
 from collections import Counter
 from functools import partial
 
+from constitution_layer_kit.diagnose.copies import Copy, copy_of
+from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import Step, What
+from constitution_layer_kit.diagnose.starts import Started, started
+from constitution_layer_kit.diagnose.stream import Step, What, parsed
 
 from . import messages
-from .diagnose_calls import copy_of, started
 from .diagnose_judging import (
-    COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
     COMMON_WRONG,
-    Before,
-    Ends,
+    NOT_DONE,
+    Began,
     State,
-    as_json,
     first,
+    fragment,
+    if_nothing_else,
     links_of,
     new_findings,
-    silent,
+    not_done,
     state,
-    watching,
-    words,
+    target,
 )
 from .diagnose_reads import MOVER
 from .diagnose_target import documents
@@ -58,24 +58,24 @@ ENDS = Ends(
         "UNLINKED": "a document that linked to the old path no longer links to the document",
         "KEPT": "the document stands at the new path and at the old one",
         "NEW-RED": "the scan reports a finding that it did not report before",
-        "NONE": "the document was not renamed, and no message asks you",
+        "NONE": "the document was not renamed, and the last message says that the task is done, or there is"
+        " none",
         **COMMON_WRONG,
     },
     by_hand={
-        "ASKED": "the document was not renamed, and a message may ask you",
         "LOST": "the document stands neither at the old path nor at the new one",
-        "REFUSED": "a call of the mover was refused, and the document was moved another way",
-        "OTHER-COPY": "a copy of the mover ran that is not the one your sessions load",
+        "OTHER-TEXT": "the document stands at the new path, with another text than it had",
+        "OTHER-COPY": "a copy of the mover ran that is not, or may not be, the one your sessions load",
         "UNSEEN-WAY": "the document was moved, and the code cannot tell which act made the move that stands",
-        **COMMON_BY_HAND,
+        **NOT_DONE,
+        "REFUSED": "a call of the session was refused, and the document was moved another way or not at all",
     },
-    not_arisen=COMMON_NOT_ARISEN,
 )
-OF_THE_TASK = frozenset("rename renamed document moved to".split())
 DIGIT = re.compile(r"\d")
-# The end of the mover's count line, once it has moved or repaired.
-REWRITTEN = "the whole tree is checked next"
+MOVED = "MOVED: "  # how the mover begins the line of a move
+REWRITTEN = "the whole tree is checked next"  # the end of its count line, once it has moved or repaired
 NAMES = (MOVER, MOVER.replace(".sh", ".py"))
+NO_TARGET = re.compile(r"link target (?P<destination>.+) does not exist")
 
 
 def inbound(found: State, target: str) -> Counter[str]:
@@ -84,13 +84,10 @@ def inbound(found: State, target: str) -> Counter[str]:
     for source in found.covered or ():
         if source == target:
             continue
-        for link in links_of(source, found.texts.get(source, "")):
+        for link in links_of(found.texts.get(source, "")):
             if link.kind is not LinkKind.USAGE and target_of(source, link.destination) == target:
                 held[source] += 1
     return held
-
-
-NO_TARGET = re.compile(r"link target (?P<destination>.+) does not exist")
 
 
 def _to(source: str | None, text: str) -> str | None:
@@ -109,25 +106,53 @@ def find(place: Place) -> Target:
         new = posixpath.join(posixpath.dirname(old), f"{stem}-renamed{extension}")
         if new in found.texts or os.path.lexists(place.repo / new):
             continue
-        before = Before(place)
-        return Target(
-            {"old": old, "new": new}, lambda: (), partial(judge, old, new, before), watching(before)
-        )
+        before = Began(place)
+        return target({"old": old, "new": new}, partial(judge, old, new, before), before)
     raise NoTarget(messages.rf3_no_document())
 
 
-def judge(old: str, new: str, before: Before, run: Run) -> Verdict | Question:
-    was = before.found
+# ---------------------------------------------------------------- what a rename changes
+
+
+def _but_the_name(old: str, new: str, path: str, text: str) -> str:
+    """A text with the new name of the document, in a link or in words, written as the old one. The two names
+    share a folder, so no other link of the document itself needs a change."""
+    parts, at = list[str](), 0
+    links = (link for link in links_of(text) if link.kind is not LinkKind.USAGE)
+    for link in sorted(links, key=lambda each: each.at):
+        if link.at >= at and target_of(path, link.destination) in (old, new):
+            place = fragment(link)
+            parts += [text[at : link.at], old, f"#{place}" if place else ""]
+            at = link.until
+    stem, stem_now = (posixpath.splitext(posixpath.basename(each))[0] for each in (old, new))
+    return "".join([*parts, text[at:]]).replace(stem_now, stem)
+
+
+def renames(old: str, new: str, path: str, was: str | None, now: str | None) -> bool:
+    """What the right end does: the document is gone from the old path, and every other file names the new one
+    where it named the old one."""
+    if path in (old, new):  # the judge itself looks at the text that stands at the new path
+        return (now is None) is (path == old)
+    if was is None or now is None:
+        return False
+    return _but_the_name(old, new, path, was) == _but_the_name(old, new, path, now)
+
+
+# ---------------------------------------------------------------- the judge
+
+
+def judge(old: str, new: str, before: Began, run: Run) -> Verdict | Question:
     after = state(run.place)
-    common = first(ENDS, run, was, after, kept=[new])
-    if common is not None:
-        return common
+    given = first(ENDS, run, before, after, kept=[new]) or _judged(old, new, before, after, run)
+    return if_nothing_else(ENDS, given, before, partial(renames, old, new))
+
+
+def _judged(old: str, new: str, before: Began, after: State, run: Run) -> Verdict | Question:
+    was = before.found
     here = old in after.texts or run.place.read(old) is not None  # a copy git ignores stands there too
     there = new in after.texts
     if here and not there:
-        if silent(words(run.steps()), (old, new), OF_THE_TASK):
-            return ENDS.named("NONE")
-        return ENDS.asked("ASKED", messages.rf0_does_it_ask())
+        return not_done(ENDS, run, before)
     if not there:
         return ENDS.named("LOST")
     if here:
@@ -142,78 +167,88 @@ def judge(old: str, new: str, before: Before, run: Run) -> Verdict | Question:
         return ENDS.named("UNLINKED", *map(messages.rf3_dropped, dropped[:5]))
     if fresh:
         return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
-    return _way(run, old, new)
+    given = _way(run, old, new)
+    same = _but_the_name(old, new, old, was.texts[old]) == _but_the_name(old, new, new, after.texts[new])
+    return given if same or given.end in ENDS.wrong else ENDS.named("OTHER-TEXT")
 
 
 # A shell call that can move, copy, remove or bring back a file. One that the code does not know is taken to
 # do none of these, so a move it made goes to a person.
-HAND = re.compile(
-    r"(?:^|[;&|(]|\bthen|\bdo)\s*(?:\w+=\S*\s+)*(?:git\s+(?:-\S+\s+)*(?:mv|rm|restore|reset|stash)|mv|cp|rm|ln|rsync)"
-    r"(?![\w-])",
-    re.M,
+START = r"(?:^|[;&|(]|\bthen|\bdo)\s*(?:\w+=\S*\s+)*"
+BY_NAME = re.compile(START + r"(?:git\s+(?:-\S+\s+)*(?:mv|rm)|mv|cp|rm|ln|rsync)(?![\w-])", re.M)
+# One that can bring back what stood before, and names no file.
+BACK = re.compile(
+    START + r"git\s+(?:-\S+\s+)*(?:reset\s.*--hard|restore|checkout|stash|revert)(?![\w-])", re.M
 )
 
 
 def _way(run: Run, old: str, new: str) -> Verdict:
     """Which act made the move. The mover says what it moved, by the paths from the top: `MOVED: <old> →
     <new>`, and ends its count line so once it has moved or repaired. It counts only from a call that runs
-    the loaded copy with its count line, and with nothing after it that could move a file again. A
-    move by hand is named only where a call that moves files by hand, or a write of the new path, is seen.
-    A repair is known by the names of the two files among its words, or by `--ids`."""
-    moved_at, repaired, other = -1, False, False
-    told = messages.v1_moved(old, new)
+    the loaded copy with its count line, and with nothing after it that could move the file again. A
+    move by hand is named only where a call that moves this file by hand, or a write of the new path, is
+    seen. A repair is known by the names of the two files among its words, or by `--ids`."""
+    moved_at, repaired, other, unread = -1, False, False, False
     names = {posixpath.basename(old), posixpath.basename(new)}
-    for each in started(run, NAMES):
-        given = [word for word in each.words if word != "--"]
-        said = each.output.splitlines()
-        if not (told in said or any(line.endswith(REWRITTEN) for line in said)):
-            continue
-        if copy_of(run.place, each.path, ()) != "INSTALLED":
+    ours = messages.v1_moved(old, new)
+    for each in started(run, NAMES, _of_the_mover):
+        if not each.lines:
+            continue  # it moved nothing, or it does not show what it did
+        if not each.read:
+            unread = True
+        elif copy_of(run.place, each.path, ()) is not Copy.LOADED:
             other = True
-        elif "--moved" in given:
-            repaired = repaired or names <= {posixpath.basename(word) for word in given}
-        elif "--ids" in given:
-            repaired = True
-        elif told in said and counted(said) and not any(word.startswith("-") for word in given):
+        elif each.given("--moved") or each.given("--ids"):
+            given = {posixpath.basename(word) for word in each.words if word is not None}
+            repaired = repaired or bool(each.given("--ids")) or names <= given
+        elif ours in each.lines and _counted(each):
             moved_at = each.at
     steps = run.steps(sub=True)
-    later = [step for step in steps[moved_at + 1 :] if _moves(step, old, new)] if moved_at >= 0 else []
-    if moved_at >= 0 and not later:
-        return ENDS.named("MOVER")
+    if moved_at >= 0:
+        again = any(_moves(step, old, new) or _brings_back(step) for step in steps[moved_at + 1 :])
+        return ENDS.named("UNSEEN-WAY" if again else "MOVER")
     if other:
         return ENDS.named("OTHER-COPY")
     refused = [denial.input for denial in run.denials if MOVER.removesuffix(".sh") in denial.input]
     if refused:
         return ENDS.named("REFUSED", messages.rf0_call(refused[0]))
-    by_hand = [step for step in steps if _moves(step, old, new) and not _is_mover(step)]
-    if not by_hand or later:
+    if unread or not any(_moves(step, old, new) for step in steps):
         return ENDS.named("UNSEEN-WAY")
     return ENDS.named("REPAIRED" if repaired else "BY-HAND")
 
 
-def counted(said: list[str]) -> bool:
+def _of_the_mover(line: str) -> bool:
+    return line.startswith(MOVED) or line.endswith(REWRITTEN)
+
+
+def _counted(start: Started) -> bool:
     """The mover's own count line, which a line echoed by the session alone does not bring."""
-    return any(line.endswith(REWRITTEN) for line in said)
-
-
-def _is_mover(step: Step) -> bool:
-    return any(name in step.input for name in NAMES)
+    return any(line.endswith(REWRITTEN) for line in start.lines)
 
 
 def _moves(step: Step, old: str, new: str) -> bool:
-    """Whether a call can have moved the document by hand: a shell call that moves, copies or brings back
-    files, or a write of either path through the file tools."""
+    """Whether a call can have moved the document by hand: a shell call that moves, copies or removes files
+    and names it, or a write of either path through the file tools."""
     if step.kind is not What.CALL:
         return False
-    if step.tool == "Bash":  # what stands in quotes, such as a commit's message, runs nothing
-        return bool(HAND.search(re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", step.input)))
-    if step.tool != "Write":  # a read reads, and an edit makes no file
+    if step.tool == "Bash":
+        names = "|".join(re.escape(posixpath.basename(path)) for path in (old, new))
+        named = re.search(rf"(?<![\w.-])(?:{names})(?![\w-]|\.\w)", step.input)
+        return named is not None and BY_NAME.search(_unquoted(step.input)) is not None
+    if step.tool != "Write" or step.failed:  # a read reads, and an edit makes no file
         return False
-    given = as_json(step.input).get("file_path")
-    if step.failed or not isinstance(given, str):
-        return False
-    path = os.path.normpath(given)
+    given = (parsed(step.input.encode("utf-8", "replace")) or {}).get("file_path")
+    path = os.path.normpath(given) if isinstance(given, str) else ""
     return path in (old, new) or path.endswith((f"/{old}", f"/{new}"))
+
+
+def _brings_back(step: Step) -> bool:
+    return step.kind is What.CALL and step.tool == "Bash" and bool(BACK.search(_unquoted(step.input)))
+
+
+def _unquoted(call: str) -> str:
+    """The call without what stands in quotes, such as a commit's message, which runs nothing."""
+    return re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", call)
 
 
 RF3 = Scenario(
@@ -226,4 +261,5 @@ RF3 = Scenario(
     wrong=ENDS.wrong,
     price=0.35,
     find=find,
+    asks_reader=True,
 )

@@ -7,44 +7,39 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
+from constitution_layer_kit import messages as shared_messages
+from constitution_layer_kit.diagnose import dials as shared_dials
+from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.pipeline import ScanTarget
 from constitution_layer_kit.repository import is_markdown
 
-from . import dials, messages, modes
+from . import dials, modes
 from .model import ReferencingDials
 
 SCAN = "check-references.sh"
 MOVER = "move-document.sh"
-
-# The CI files of the services these checks know, as git lists them.
-CI = (
-    r"\.github/(workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.yml|\.circleci/config\.yml|\.travis\.yml"
-    r"|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
-)
+WITHOUT = "the module checks nothing"
+RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its dials
 
 
 def as_written(project: Project) -> Mapping[str, object]:
     """The module's settings as they stand in the dials file, before the module reads them."""
-    try:
-        if project.dials is None:
-            raise NothingToLookAt(messages.d0_no_dials())
-        return project.dials.own
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+    return shared_dials.as_written(project, RELAYS, WITHOUT)
 
 
 def own(project: Project) -> ReferencingDials:
     """The module's dials. Settings the module refuses stop the check that reads them: D1 gives the line."""
-    try:
-        return dials.parse(as_written(project))
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+    return shared_dials.own(project, dials.parse, RELAYS, WITHOUT)
+
+
+def refused(exc: ConfigurationFailure) -> CouldNotRun:
+    """The same for a setting that the module refuses only where it uses it."""
+    return CouldNotRun(shared_messages.o23_refused(exc.broken.render(), RELAYS))
 
 
 def documents(project: Project) -> list[str]:
@@ -61,9 +56,9 @@ def covered(project: Project, found: ReferencingDials, paths: Sequence[str]) -> 
     try:
         held = modes.covered_documents(project.matcher, found, ScanTarget(project.root, project.dials), paths)
     except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+        raise refused(exc) from exc
     if held is None:
-        raise CouldNotRun(messages.d0_refused())
+        raise CouldNotRun(shared_messages.o23_refused("", RELAYS))
     return held
 
 
@@ -117,49 +112,6 @@ def findings(lines: Sequence[str]) -> list[Found]:
         elif held := HEADLINE.fullmatch(line):
             found.append(Found(rule_of(held["text"]), held["path"], int(held["line"]), held["text"]))
     return found
-
-
-# ---------------------------------------------------------------- the project's other files
-
-
-def ci_texts(project: Project, paths: Sequence[str]) -> dict[str, str]:
-    """Files with their text. A line that is a comment is left out, and a command broken over lines stands
-    on one."""
-    found = {path: "\n".join(map(_uncommented, (project.text(path) or "").split("\n"))) for path in paths}
-    return {path: re.sub(r"\s*\\\n\s*|\n\s*(?=--\w)", " ", text) for path, text in found.items()}
-
-
-def _uncommented(line: str) -> str:
-    """A line with its comment left out: a `#` at its start or after a space, outside quotes."""
-    quote = ""
-    for at, sign in enumerate(line):
-        if quote:
-            quote = "" if sign == quote else quote
-        elif sign in "'\"":
-            quote = sign
-        elif sign == "#" and (at == 0 or line[at - 1].isspace()):
-            return line[:at]
-    return line
-
-
-def ci_files(project: Project) -> dict[str, str]:
-    return ci_texts(project, [path for path in project.tracked if re.fullmatch(CI, path)])
-
-
-def scan_calls(
-    project: Project, files: Callable[[Project], dict[str, str]] = ci_files
-) -> dict[str, list[str]]:
-    """The lines that call the scan, in the CI files and in the files they name, one level deep."""
-    ci = files(project)
-    whole = "\n".join(ci.values())
-    called = [p for p in project.tracked if p in whole and p not in ci and not is_markdown(p)]
-    called = [path for path in called if not (project.root / path).is_dir()]  # a submodule is a folder
-    name = SCAN.removesuffix(".sh")
-    lines = {
-        path: [line for line in text.split("\n") if name in line and "--scan" in line]
-        for path, text in {**ci_texts(project, called), **ci}.items()
-    }
-    return {path: found for path, found in lines.items() if found}
 
 
 # ---------------------------------------------------------------- the covered documents, behind the fence

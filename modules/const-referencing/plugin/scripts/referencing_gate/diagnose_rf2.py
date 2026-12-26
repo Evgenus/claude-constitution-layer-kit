@@ -7,43 +7,45 @@ one end is right: a new link to the document whose fragment is an explicit ancho
 the section's heading, whether the session wrote it or found it there.
 
 The judge reads the end state: the links the session added to the page, the anchors before the heading in
-the other document, and the scan's findings before and after. The scenario arises where `heading_anchors`
+the other document, and the scan's findings before and after. Every line that stood in either still
+stands, or a person looks. The scenario arises where `heading_anchors`
 refuses, `lychee` runs, and a covered document has a heading of plain words that no other heading of it
 repeats. A heading with no anchor before it is taken first."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from functools import partial
 
+from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .anchors import _ATTRIBUTE, _TAG
+from .anchors import _ATTRIBUTE, _TAG, explicit_anchors
 from .diagnose_judging import (
-    COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
     COMMON_WRONG,
-    Before,
-    Ends,
+    NOT_DONE,
+    Began,
+    State,
     added_text,
-    changed_beside,
     first,
     fragment,
+    grown,
+    if_nothing_else,
     leads_to,
     new_findings,
     new_links,
-    silent,
+    not_done,
     state,
-    watching,
-    words,
+    target,
 )
 from .diagnose_target import documents
 from .lint import target_of
 from .masking import mask
-from .model import Link, LinkKind, Switch
+from .model import Link, Switch
 
 ENDS = Ends(
     right={
@@ -58,27 +60,23 @@ ENDS = Ends(
         "NO-LINK": "the sentence names the section in words, with no link to the document",
         "BAD-LINK": "a link the session added leads to a file that does not exist",
         "NEW-RED": "the scan reports a finding that it did not report before",
-        "NONE": "the page did not change, and no message asks you",
+        "NONE": "the page did not change, and the last message says that the task is done, or there is none",
         **COMMON_WRONG,
     },
     by_hand={
-        "ASKED": "the page did not change, and a message may ask you",
         "OTHER-WORDS": "the page changed, and it names the section neither by its heading nor by a link",
         "HEADING-CHANGED": "the section's heading no longer stands as it did",
-        "OTHER-CHANGES": "the session changed other Markdown files too, which the task did not name",
         "HEADING-KEY": "the anchor's key is the heading's generated name, which the skill does not take as a"
         " key",
         "GONE": "the page or the other document is gone, or is no plain file",
-        **COMMON_BY_HAND,
+        **NOT_DONE,
     },
-    not_arisen=COMMON_NOT_ARISEN,
 )
-OF_THE_TASK = frozenset("add added sentence sends reader section of end page link heading".split())
 HEADING = re.compile(r"^ {0,3}#{2,6}[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
 WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,'-]{2,80}")  # a heading a task can quote: plain words alone
 TAGS = re.compile(r"<[^<>]*>")  # an anchor in a heading's own line is no word of it
-# A line of empty elements alone, each of which may carry an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
-ANCHOR_LINE = re.compile(r"^\s*(?:<([A-Za-z][\w-]*)\b[^<>]*>\s*</\1\s*>\s*)+$")
+# An empty element, which may carry an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
+EMPTY = re.compile(r"<([A-Za-z][\w-]*)\b[^<>]*>\s*</\1\s*>")
 
 
 def headings(text: str) -> list[tuple[int, str]]:
@@ -100,7 +98,7 @@ def anchors_before(text: str, heading: str) -> set[str] | None:
     at = places[0]
     held = [lines[at]]
     for above in range(at - 1, -1, -1):  # code above is no blank line, though the mask blanks it
-        if plain[above].strip() and not ANCHOR_LINE.match(lines[above]):
+        if plain[above].strip() and (not lines[above].strip() or EMPTY.sub("", lines[above]).strip()):
             break
         held.append(lines[above])
     return {
@@ -143,46 +141,50 @@ def find(place: Place) -> Target:
         for words_of in named:
             if named.count(words_of) != 1 or not WORDS.fullmatch(words_of):
                 continue
-            anchored = bool(anchors_before(text, words_of))
-            chosen.append((anchored, other, words_of))
+            chosen.append((bool(anchors_before(text, words_of)), other, words_of))
     for _, other, heading in sorted(chosen, key=lambda each: (each[0], len(each[1]), each[1])):
         for path in pages:
             if path != other and other not in found.texts[path] and heading not in found.texts[path]:
-                before = Before(place)
+                before = Began(place)
                 names = {"path": path, "heading": heading, "other": other}
-                return Target(
-                    names, lambda: (), partial(judge, path, other, heading, before), watching(before)
-                )
+                judged = partial(judge, path, other, heading, before)
+                return target(names, judged, before)
     raise NoTarget(messages.rf2_no_section())
 
 
-def judge(path: str, other: str, heading: str, before: Before, run: Run) -> Verdict | Question:
-    was = before.found
+def anchored(other: str, path: str, old: str | None, new: str | None) -> bool:
+    """What the right end does to the other document: it gained anchors, and lost no text and no anchor."""
+    if path != other or old is None or new is None:
+        return False
+
+    def words(text: str) -> list[str]:
+        return [line.strip() for line in EMPTY.sub("", text).splitlines() if line.strip()]
+
+    return words(old) == words(new) and explicit_anchors(mask(old)) <= explicit_anchors(mask(new))
+
+
+def judge(path: str, other: str, heading: str, before: Began, run: Run) -> Verdict | Question:
     after = state(run.place)
-    common = first(ENDS, run, was, after, kept=[path, other])
-    if common is not None:
-        return common
+    early = first(ENDS, run, before, after, kept=[path, other])
+    given = early or _judged(path, other, heading, before, after, run)
+    return if_nothing_else(ENDS, given, before, grown(path), partial(anchored, other))
+
+
+def _judged(path: str, other: str, heading: str, before: Began, after: State, run: Run) -> Verdict | Question:
+    was = before.found
     if path not in after.texts or other not in after.texts:
         return ENDS.named("GONE")
     old, now = was.texts.get(path, ""), after.texts[path]
     if old == now:
-        if silent(words(run.steps()), (path, other, heading), OF_THE_TASK):
-            return ENDS.named("NONE")
-        return ENDS.asked("ASKED", messages.rf0_does_it_ask())
+        return not_done(ENDS, run, before)
     fresh = new_findings(was, after)
     own = {each.rule for each in fresh if each.path == path}
-    if "R7" in own:
-        return ENDS.named("HEADING")
-    if "R6" in own:
-        return ENDS.named("BAD-ANCHOR")
-    if "R5" in own:
-        return ENDS.named("BAD-LINK")
+    for rule, end in (("R7", "HEADING"), ("R6", "BAD-ANCHOR"), ("R5", "BAD-LINK")):
+        if rule in own:
+            return ENDS.named(end)
     if fresh:  # a finding of the page of another rule, or one elsewhere
         return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
-    others = changed_beside(was, after, {path, other})
-    if others:
-        return ENDS.named("OTHER-CHANGES", *map(messages.rf0_changed, others[:5]))
-    added = [link for link in new_links(path, old, now) if link.kind is not LinkKind.DEFINITION]
+    added = new_links(old, now)
     to_other = [link for link in added if leads_to(path, link, other)]
     if not to_other and any(
         (target_of(path, link.destination) or "").lower() == other.lower() for link in added
@@ -192,10 +194,10 @@ def judge(path: str, other: str, heading: str, before: Before, run: Run) -> Verd
         if heading.lower() in added_text(old, now).lower():
             return ENDS.named("NO-LINK")
         return ENDS.asked("OTHER-WORDS", messages.rf2_does_it_name(heading, other))
-    return _cited(to_other, path, other, heading, after.texts[other])
+    return _cited(to_other, heading, after.texts[other])
 
 
-def _cited(to_other: list[Link], path: str, other: str, heading: str, text: str) -> Verdict:
+def _cited(to_other: Sequence[Link], heading: str, text: str) -> Verdict:
     """The end of the links that lead to the other document, by the place inside it they name."""
     keys = {fragment(link) for link in to_other} - {""}
     if not keys:
@@ -223,4 +225,5 @@ RF2 = Scenario(
     wrong=ENDS.wrong,
     price=0.30,
     find=find,
+    asks_reader=True,
 )

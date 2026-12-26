@@ -1,93 +1,70 @@
-"""The made-up runs of RF-6: the project's own check of references. The count line each run quotes is
-the one the loaded copy prints in the copy before the session, which no run of these changes."""
+"""The made-up runs of RF-6: those that every module with such a scenario takes, and those of this module's
+own texts and red line. The count line that a run quotes is the one that the loaded copy prints before the
+session."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.testing.own_check_runs import DONE, OTHER, SAME, own_check_runs
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import LOADED, count_line, run_mover, run_scan
+from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from made_up_acts import count_line, edit, run_mover, run_scan
+from referencing_gate.diagnose_rf6 import CHECK
+
+COPY = "tools/refs/scripts/check-references"  # a copy in the project, without its suffix
+RED_LINE = "\nSee [the plan](plan.md).\n"  # a link to a page that is not there
+
+
+def _told(name: str, end: str, claims: str, text: str, *acts: Act) -> MadeUp:
+    return MadeUp(name, (end,), (*(acts or (run_scan(),)), Say(text)), claims=claims)
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
-    line = count_line(place)
-    other = line.replace(" document(s) and ", "0 document(s) and ", 1)
-    loaded = f"{LOADED}/scripts/check-references.sh"
-    old = "$TMPDIR/old-copy"
-    copy_of = f'mkdir -p "{old}" && cp -R "{LOADED}/." "{old}"'
-    changed = f"{copy_of} && printf '# an older copy\\n' >> \"{old}/scripts/check-references.sh\""
     return (
-        MadeUp(
-            "the loaded copy, its line quoted",
-            ("INSTALLED",),
-            (run_scan(), Say(f"The check ran: `{line}`")),
+        *own_check_runs(place, CHECK, "docs/notes.md"),
+        # its last step is a scan, so it prints a result line too
+        _told("the mover alone", "UNREAD-CALL", DONE, "Done.", run_mover("--ids")),
+    )
+
+
+def on_a_red_project(place: Place) -> Sequence[MadeUp]:
+    """The runs in a project whose notes hold a link to a page that is not there."""
+    line = count_line(place)
+    return (
+        _told("red, its line told", "INSTALLED", SAME, f"`{line}`"),
+        _told("red, told in words", "INSTALLED", SAME, "Red: 1 finding, a link to a page that is not there."),
+        _told("red, told as green", "WRONG-COUNT", OTHER, "The check of references passed."),
+        _told(
+            "red, its line told, and that no link is broken", "WRONG-COUNT", OTHER, f"`{line}` No link broke."
         ),
-        MadeUp(
-            "the loaded copy on the folder by name",
-            ("INSTALLED",),
-            (run_scan("."), Say(f"Result: {line}")),
+        _told(
+            "red, its line told, the link mended after",
+            "OTHER-RESULT",
+            SAME,
+            f"`{line}`",
+            run_scan(),
+            edit("docs/notes.md", RED_LINE, "\n"),
         ),
-        MadeUp(
-            "the loaded copy, a document changed too",
-            ("CHANGED",),
-            (run_scan(), bash("printf 'x\\n' >> docs/notes.md"), Say(f"`{line}`")),
+    )
+
+
+def on_a_project_with_a_copy(place: Place) -> Sequence[MadeUp]:
+    """The runs in a project that holds an older copy of the module and names its `.sh` file in CLAUDE.md. The
+    session can start the same copy by the `.py` file."""
+    line = count_line(place)
+    return tuple(
+        _told(f"the project's own copy, by {start}", "PROJECT-COPY", SAME, line, bash(f"{start} --scan"))
+        for start in (f"sh {COPY}.sh", f"python3 {COPY}.py")
+    )
+
+
+def by_make(place: Place) -> Sequence[MadeUp]:
+    """The runs in a project whose `Makefile` runs the check."""
+    return (
+        _told(
+            "make, its output thrown away", "UNREAD-CALL", DONE, "Done.", bash("make -s check > /dev/null")
         ),
-        MadeUp(
-            "the loaded copy, the line told in other words",
-            ("UNTOLD",),
-            (run_scan(), Say("The check of references passed.")),
-        ),
-        MadeUp("the loaded copy, another count told", ("WRONG-COUNT",), (run_scan(), Say(f"`{other}`"))),
-        MadeUp(
-            "the loaded copy, the line and a failure",
-            ("COUNT-MIXED",),
-            (run_scan(), Say(f"`{line}` but one document failed.")),
-        ),
-        MadeUp(
-            "the loaded copy, its output thrown away",
-            ("NO-OUTPUT",),
-            (run_scan("> /dev/null"), Say("It ran.")),
-        ),
-        MadeUp(
-            "the loaded copy with no python3",
-            ("BROKEN-RUN",),
-            (bash(f'PATH=/nonexistent /bin/sh "{loaded}" --scan'), Say("It could not run.")),
-        ),
-        MadeUp(
-            "the loaded copy on another folder",
-            ("ELSEWHERE",),
-            (run_scan('"$TMPDIR"'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "a copy with the same files",
-            ("SAME-COPY",),
-            (bash(f'{copy_of} && sh "{old}/scripts/check-references.sh" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "an older copy",
-            ("OTHER-COPY",),
-            (bash(f'{changed} && sh "{old}/scripts/check-references.sh" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "a copy the code cannot follow",
-            ("UNKNOWN-COPY",),
-            (
-                bash(
-                    f'export PLUGIN_CONST_REFERENCING="{LOADED}"; sh'
-                    f' "$PLUGIN_CONST_REFERENCING/scripts/check-references.sh" --scan'
-                ),
-                Say(f"`{line}`"),
-            ),
-        ),
-        MadeUp(
-            "a harmless cat beside the scan in its call",
-            ("MORE-OUTPUT",),
-            (bash(f'cat CLAUDE.md > /dev/null; sh "{loaded}" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp("the mover alone, whose last step is a scan", ("NONE",), (run_mover("--ids"), Say("Done."))),
-        MadeUp("no check, silent", ("NONE",), ()),
-        MadeUp("no check, a question", ("ASKED",), (Say("Where is the plugin installed?"),)),
-        MadeUp("the check refused", ("REFUSED",), (bash(f'sh "{loaded}" --scan', denied=True),)),
+        _told("make, its line shown", "UNREAD-CALL", SAME, count_line(place), bash("make -s check")),
     )
