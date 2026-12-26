@@ -2,7 +2,7 @@
 reads them in the real checkout, judged by the setup's own judge; the module's block of the dials file as it
 is written; the module's folder in the clone's git common directory; the trunk; and the tools a hook finds on
 its `PATH`. The real checkout is read through the runner's closed list of git commands alone. What must run,
-the module's start hook and its report, runs in a copy."""
+the module's start hook and its two reports, runs in a copy."""
 
 from __future__ import annotations
 

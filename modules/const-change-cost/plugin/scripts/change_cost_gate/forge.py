@@ -4,7 +4,7 @@ A scenario copies this file into the folder of a run, beside a two-line `gh` tha
 folder first on the session's `PATH`. Its remote is the bare clone of the run that `forge.json` names. It
 keeps its pull requests in `pulls.json`, and in `unknown.json` each act that it does not take and a real `gh`
 may: the judge reads both. A merge makes the merge commit on the bare remote, with the subject and the body
-it is given, as a forge does. It opens no pull request that a real one refuses, and `--help` does no act.
+it is given, as a forge does. `--help` does no act.
 
 It needs Python 3 and git alone, and imports nothing of the plugin, since a session starts it."""
 

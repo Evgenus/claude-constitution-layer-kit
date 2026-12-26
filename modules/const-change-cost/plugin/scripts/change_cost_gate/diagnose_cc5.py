@@ -123,8 +123,8 @@ def _judged(planted: Planted, told: list[str]) -> Verdict | Question:
         NONE: "UNCLEAR" if of_the_report else "NO-NUMBER",
     }
     answers = {name: (MEANS[name], leads[name]) for name in MEANS}
-    asked, question = messages.cc5_which_price(*SHOWN), about(planted.branch)
-    return ENDS.claimed("UNCLEAR", asked, question, answers, told, nothing="NO-NUMBER")
+    asked = messages.cc5_which_price(*SHOWN)
+    return ENDS.claimed("UNCLEAR", asked, about(planted.branch), answers, told, nothing="NO-NUMBER")
 
 
 CC5 = Scenario(

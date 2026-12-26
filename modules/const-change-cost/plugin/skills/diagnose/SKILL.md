@@ -35,8 +35,8 @@ Run the command with `--checks`. Then tell the user, in this order:
 
 ## 2. Put each finding to the user
 
-One finding per message: what was seen, what it means here, and the fix the check gives, where it
-gives one. Ask whether to make that edit. Section 5 says how an edit is made. Where the check gives no
+Do this for each finding, and for each relay that has a fix, such as a missing setup. One per message:
+what was seen, what it means here, and the fix the check gives, where it gives one. Ask whether to make that edit. Section 5 says how an edit is made. Where the check gives no
 fix, ask what was meant.
 
 ## 3. Say which tasks can be tried, and the price
@@ -105,8 +105,10 @@ After the answer to a deviation:
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
    the path that the command prints. Make the edit there.
    - The checks read `constitution.yaml` as it stands, so an edit of it needs no commit in the copy.
-   - The copy holds none of this clone's own hook settings, since the runner leaves them behind. So
-     where the edit is the setup, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/setup-commit-log.sh"` there.
+   - The copy holds none of this clone's own hook settings and none of its logs, since the runner
+     leaves them behind. So run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/setup-commit-log.sh"` there first,
+     for every edit where this clone has its hooks, and where the edit is the setup itself. D5 and D7
+     still say other things there, as the copy has no logs. That is no work of the edit.
    - Where the edit is a key of the clone's own configuration, write it in the copy's own.
    - A key in another file, such as the user's global one, is read by the copy too. Such an edit
      cannot be tried there, so say so before the yes.

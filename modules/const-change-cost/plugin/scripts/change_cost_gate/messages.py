@@ -668,9 +668,9 @@ def d1_logs_part() -> str:
     return "Some commits of this clone may go unlogged, and an unlogged commit never gets a count."
 
 
-def d1_fix() -> str:
+def d1_fix(root: str) -> str:
     return (
-        'Run sh "<plugin root>/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
+        f'Run sh "{escaped(root)}/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
         " clone's own git configuration, the file `config` of its git common directory, which its line SET"
         " names. Where the line still comes after that, take the key out of the file it names."
     )
@@ -713,7 +713,11 @@ def d2_does_less(logs: bool, says: bool) -> Seen:
 
 
 def d2_looked_at(printed: bool) -> str:
-    return "the line it prints" if printed else "it logs the start and prints nothing while both hooks stand"
+    return (
+        "the line it prints"
+        if printed
+        else "a start that it logs, with no line on the hooks while both stand"
+    )
 
 
 def d3_not_set() -> str:
@@ -761,7 +765,11 @@ def d3_no_python() -> str:
 
 
 def d3_looked_at() -> str:
-    return "one commit and one merge in a copy, each logged with its session"
+    return "one commit and one merge in a copy"
+
+
+def d3_other_program(key: str, program: str) -> str:
+    return f"{key} starts {escaped(program)}, and the setup's command starts python3"
 
 
 def d4_old_git(version: str, path: str, stands: bool) -> Seen:

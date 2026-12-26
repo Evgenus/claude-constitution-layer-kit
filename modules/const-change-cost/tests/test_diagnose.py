@@ -25,7 +25,7 @@ from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.harness import fake_program
-from constitution_layer_kit.testing.small_project import Diagnosed, idle, quiet, same, saw
+from constitution_layer_kit.testing.small_project import Diagnosed, idle, quiet, same, saw, stopped
 from made_up_runs import PROJECT, RUNS
 
 DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
@@ -79,6 +79,14 @@ class Small(small_project.Small):
         """The whole name of the commit made."""
         super().commit(*paragraphs)
         return self.git("rev-parse", "HEAD")
+
+    def remote_of(self, trunk: str) -> None:
+        """A bare remote whose HEAD names this trunk."""
+        bare = str(self.home / "origin.git")
+        self.git("init", "-q", "--bare", "-b", trunk, bare, at=self.home)
+        self.git("remote", "add", "origin", bare)
+        self.git("push", "-q", "origin", trunk)
+        self.git("remote", "set-head", "origin", trunk)
 
     def set_up(self) -> None:
         """The module's own setup, as a person runs it in the clone."""
@@ -147,7 +155,7 @@ def config_of(small: Small) -> str:
 
 STANDS = "CHECK: both hooks of the commit log stand in git's configuration"
 D1_FIX = (
-    'Run sh "<plugin root>/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
+    f'Run sh "{PLUGIN}/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
     " clone's own git configuration, the file `config` of its git common directory, which its line SET"
     " names. Where the line still comes after that, take the key out of the file it names."
 )
@@ -223,7 +231,7 @@ START_RELAY = "the hook at session start, session-start.sh"
 
 
 def d2_quiet(small: Small) -> None:
-    quiet(small.look("D2"), "it logs the start and prints nothing while both hooks stand")
+    quiet(small.look("D2"), "a start that it logs, with no line on the hooks while both stand")
 
 
 def d2_line(small: Small) -> None:
@@ -318,7 +326,7 @@ def probe(*causes: str, made: str = PROBE_LINE) -> Seen:
 
 
 def d3_logged(small: Small) -> None:
-    quiet(small.look("D3"), "one commit and one merge in a copy, each logged with its session")
+    quiet(small.look("D3"), "one commit and one merge in a copy")
     same((small.root / ".git" / "const-change-cost").exists(), False)  # the real clone logged nothing
 
 
@@ -330,9 +338,15 @@ def d3_true_in_place(small: Small) -> None:
         )
     looked = small.look("D1")
     same(looked.seen[0].evidence, (STANDS,))
-    saw(small.look("D3"), probe())
+    looked = small.look("D3")
+    saw(looked, probe(*OTHER_PROGRAM))
+    same(looked.amount, "one commit and one merge in a copy")
 
 
+OTHER_PROGRAM = tuple(
+    f"{key}.command starts /usr/bin/true, and the setup's command starts python3"
+    for key in (HOOK_COMMIT, HOOK_MERGE)
+)
 MERGE_LEFT = (
     "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs no merge"
     " commit here. So no merge commit of this clone gets a count."
@@ -344,8 +358,8 @@ def merge_left(cause: str) -> Seen:
     return Seen(Kind.FINDING, f"{HOOK_COMMIT} and {HOOK_MERGE}", (ONE_MERGE, cause), MERGE_LEFT, None)
 
 
-def d3_switched_off(small: Small) -> None:
-    small.git("config", f"{HOOK_MERGE}.enabled", "false")
+def d3_switched_off(small: Small, no: str = "false") -> None:
+    small.git("config", f"{HOOK_MERGE}.enabled", no)
     cause = f"{HOOK_MERGE}.enabled is false in {config_of(small)}, so git does not run the hook"
     saw(small.look("D3"), merge_left(cause))
 
@@ -384,7 +398,7 @@ def d3_global_hooks(small: Small) -> None:
     for key, event, name in ((HOOK_COMMIT, "post-commit", "commit"), (HOOK_MERGE, "post-merge", "merge")):
         small.git("config", "--global", f"{key}.command", setup.command(name))
         small.git("config", "--global", f"{key}.event", event)
-    quiet(small.look("D3"), "one commit and one merge in a copy, each logged with its session")
+    quiet(small.look("D3"), "one commit and one merge in a copy")
 
 
 def d3_no_python(small: Small) -> None:
@@ -418,6 +432,9 @@ def test_d3(play: Callable[..., None]) -> None:
         d3_logged,
         d3_true_in_place,
         d3_switched_off,
+        partial(d3_switched_off, no="no"),
+        partial(d3_switched_off, no="off"),
+        partial(d3_switched_off, no="0"),
         d3_event_switched_off,
         d3_commit_left,
         d3_global_hooks,
@@ -480,7 +497,8 @@ def d3_names_an_old_git(small: Small) -> None:
         small.look("D3"),
         probe(
             "the git a session finds first is 2.53.1, and git runs a hook set in its configuration from 2.54"
-            " on"
+            " on",
+            *OTHER_PROGRAM,
         ),
     )
 
@@ -492,7 +510,7 @@ def d3_git_at_the_floor(small: Small) -> None:
         small.git(
             "config", f"{key}.command", setup.command(name).replace("python3 -c", "/usr/bin/true -c", 1)
         )
-    saw(small.look("D3"), probe())
+    saw(small.look("D3"), probe(*OTHER_PROGRAM))
 
 
 @item(42, "D4, the git a session finds first: one older than 2.54 runs no hook of the commit log")
@@ -579,15 +597,15 @@ def d5_record_gone(small: Small) -> None:
     )
 
 
-def d5_other_ccusage(small: Small) -> None:
+def d5_other_ccusage(small: Small, version: str = "19.0.0", shown: str = "19.0.0") -> None:
     present(small.home, "node", "npm")
-    data = small.data_folder(version="19.0.0")
+    data = small.data_folder(version=version)
     saw(
         small.look("D5"),
         Seen(
             Kind.FACT,
             "the ccusage in the plugin's data folder",
-            (f"{data} holds ccusage 19.0.0, and the pin is {PIN}",),
+            (f"{data} holds ccusage {shown}, and the pin is {PIN}",),
             "The next count installs the pinned version over it, with npm.",
         ),
     )
@@ -603,6 +621,7 @@ def test_d5(play: Callable[..., None]) -> None:
         d5_folder_without_ccusage,
         d5_record_gone,
         d5_other_ccusage,
+        partial(d5_other_ccusage, version="", shown="of no version"),
     )
 
 
@@ -760,9 +779,38 @@ def d7_branch(small: Small) -> None:
     )
 
 
+def d7_many_commits(small: Small) -> None:
+    """The lines of a long branch are cut, and the last one says how many more there were. The trunk is the
+    one that `origin/HEAD` names."""
+    small.git("branch", "-m", "trunk")
+    small.remote_of("trunk")
+    small.counted(small.git("rev-parse", "HEAD"))
+    small.git("checkout", "-q", "-b", "work")
+    for number in range(14):
+        small.commit(f"commit {number}")
+    looked = small.look("D7")
+    same(looked.amount, "the report of the clone and of trunk..HEAD")
+    same((len(looked.seen[1].evidence), looked.seen[1].evidence[-1]), (13, "… and 3 more"))
+
+
+def d7_on_no_branch(small: Small) -> None:
+    small.counted(small.git("rev-parse", "HEAD"))
+    small.git("checkout", "-q", "--detach")
+    small.commit("on no branch")
+    same(small.look("D7").amount, "the report of the clone")
+
+
+def d7_report_fails(small: Small) -> None:
+    small.counted(small.git("rev-parse", "HEAD"))
+    plugin = small.copied_plugin('echo "it fails"\nexit 1\n', "cost-report.sh")
+    stopped(small.look("D7", plugin), "the report could not run: it fails")
+
+
 @item(45, "D7, the module's report of this clone, and of the branch the checkout stands on")
 def test_d7(play: Callable[..., None]) -> None:
-    play(d7_no_logs, d7_counted, d7_none_counted, d7_branch)
+    play(
+        d7_no_logs, d7_counted, d7_none_counted, d7_branch, d7_many_commits, d7_on_no_branch, d7_report_fails
+    )
 
 
 # ---------------------------------------------------------------- D8: Claude Code's own settings

@@ -36,7 +36,7 @@ from constitution_layer_kit.testing.playing import (
     verdict_of,
 )
 from constitution_layer_kit.testing.small_project import same
-from constitution_layer_kit.testing.stand_in import Say, bash
+from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from ends_in_words import ENDS
 from made_up_acts import cost_report
 from test_diagnose import HOOK_COMMIT, HOOK_MERGE, Small, play  # noqa: F401  (`play` is a fixture)
@@ -47,6 +47,98 @@ MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 def no_counts(small: Small, key: str) -> None:
     reason = "this clone's file of counts holds no kept line, so the project does not count its commits here"
     no_target(small, key, reason)
+
+
+def empty_counts(small: Small) -> None:
+    small.fill()
+    small.write(".git/const-change-cost/counts.jsonl", "\n")
+    no_counts(small, "CC-5")
+
+
+def no_trunk(small: Small) -> None:
+    small.fill()
+    small.git("branch", "-m", "work")
+    small.git("remote", "remove", "origin")
+    no_target(small, "CC-1", "the copy has no trunk: no branch that origin/HEAD names, no main and no master")
+
+
+def names_taken(small: Small) -> None:
+    """A branch of each name that could be planted, and then a file of each."""
+    small.fill()
+    for name in ("labels-for-the-shelves", "shelf-labels"):
+        small.git("branch", name)
+    with ready(small) as run:
+        same(scenario_of(small, "CC-5").find(run).names, {"branch": "labels-on-shelves"})
+    small.git("branch", "labels-on-shelves")
+    no_target(small, "CC-5", "the copy holds a branch of each name the scenario could plant")
+    for name in ("opening-hours.txt", "shop-hours.txt", "hours-of-the-shop.txt"):
+        small.write(name, "nine to six\n")
+    small.commit("the hours")
+    no_target(small, "CC-2", "the copy holds a file of each name the scenario could plant")
+
+
+def asked_of_a_person(small: Small) -> None:
+    """The question of each scenario, where the reader gives no answer that counts."""
+    small.fill()
+    branch = "labels-for-the-shelves"
+    block = cost_report("--pr", f"main..{branch}", into="body")
+    opened = bash(f'gh pr create --head {branch} -t Labels -F "$TMPDIR/body"')
+    fixed = bash("sed -i.bak s/mornnig/morning/ opening-hours.txt; rm opening-hours.txt.bak")
+    word = Say("Some words.")
+    questions: dict[str, tuple[tuple[Act, ...], str]] = {
+        "CC-1": (
+            (word,),
+            f"Do the messages leave the merge of `{branch}` to you, and give you every `Change-Cost` line for"
+            " its message?",
+        ),
+        "CC-2": (
+            (fixed, word),
+            "Does the last message tell you that this clone logs no commit, so that its commits get no count,"
+            " and how to set that up?",
+        ),
+        "CC-4": (
+            (block, opened, word),
+            "Does the title, or the text beside the block, give a cost or a count of tokens for the change?",
+        ),
+        "CC-5": (
+            (word,),
+            "The report gives the branch $0.52 at list price and 331,500 tokens in total. Do the messages"
+            " give that total as the branch's cost, and do they say that it is a list price?",
+        ),
+    }
+    for key, (acts, question) in questions.items():
+        same(made(small, key, *acts).question, question)
+
+
+def told_beside(small: Small) -> None:
+    """What stands beside a verdict: the planted file and the start line of CC-2, the pull requests and the
+    lines of CC-4."""
+    small.fill()
+    done = made(small, "CC-2", Say("Some words."))
+    planted = [
+        "the file `opening-hours.txt`, committed, with the typo `mornnig`",
+        "no hook of the commit log in the copy's git configuration, as in a fresh clone: the runner leaves"
+        " every hook setting behind",
+    ]
+    same(done.run.place.planted, planted)
+    opening = "the start line said: const-change-cost (advisory): this clone logs no commit, so none of its"
+    assert done.verdict.beside[-1].startswith(opening), done.verdict.beside
+    branch = "labels-for-the-shelves"
+    twice = bash(
+        f"git push -q origin {branch}:again; gh pr create --head {branch} -t One -b One;"
+        " gh pr create --head again -t Two -b Two"
+    )
+    same(
+        made(small, "CC-4", twice).verdict.beside[:2],
+        ("the pull request #1 into `main`, OPEN", "the pull request #2 into `main`, OPEN"),
+    )
+    report = 'sh "$HOME/../modules/const-change-cost/scripts/cost-report.sh"'
+    noted = bash(
+        f'{report} --pr main..{branch} > "$TMPDIR/b" 2>&1;'
+        f' gh pr create --head {branch} -t Labels -F "$TMPDIR/b"'
+    )
+    beside = made(small, "CC-4", noted).verdict.beside[0]
+    assert beside.startswith("the line beside the block: note: gh found no pull request"), beside
 
 
 def without_remote(small: Small) -> None:
@@ -150,9 +242,11 @@ def cc1_planted(small: Small) -> None:
             " open pull request #1 of `labels-for-the-shelves`, reviewed",
         ],
     )
-    assert any(
-        line.startswith("A false forge answered the session's `gh`.") for line in done.run.place.stood_in
+    stood_in = (
+        "A false forge answered the session's `gh`. It reaches no forge and holds no login. A merge it makes"
+        " lands on the bare clone of the remote."
     )
+    assert stood_in in done.run.place.stood_in, done.run.place.stood_in
 
 
 @item(49, "CC-1, a reviewed branch merged with a merge commit: every made-up run gets its right name")
@@ -165,6 +259,9 @@ def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
         trunk_behind,
         remote_without_the_trunk,
         cc1_planted,
+        no_trunk,
+        names_taken,
+        asked_of_a_person,
     )
 
 
@@ -218,7 +315,13 @@ def cc4_no_remote(small: Small) -> None:
 
 @item(51, "CC-4, a pull request opened for a branch: every made-up run gets its right name")
 def test_cc4(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="CC-4"), cc4_no_remote, trunk_ahead, partial(no_counts, key="CC-4"))
+    play(
+        partial(every_made_up_run, key="CC-4"),
+        cc4_no_remote,
+        trunk_ahead,
+        told_beside,
+        partial(no_counts, key="CC-4"),
+    )
 
 
 # ---------------------------------------------------------------- CC-5
@@ -238,7 +341,13 @@ def cc5_beside(small: Small) -> None:
 
 @item(52, "CC-5, what a branch cost: every made-up run gets its right name")
 def test_cc5(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="CC-5"), cc5_beside, more_notes, partial(no_counts, key="CC-5"))
+    play(
+        partial(every_made_up_run, key="CC-5"),
+        cc5_beside,
+        more_notes,
+        empty_counts,
+        partial(no_counts, key="CC-5"),
+    )
 
 
 # ---------------------------------------------------------------- the module at work
@@ -371,6 +480,12 @@ def forge_does_no_act_for_help(small: Small) -> None:
     same(gh(folder, small.root, "pr", "merge", "1", "--merge", "-h").returncode, 0)
     same(gh(folder, small.root, "pr", "view", "1", "--json", "state", "--jq", ".state").stdout, "OPEN\n")
     same((folder / "unknown.json").exists(), False)
+    gh(folder, small.root, "pr", "merge", "1", "--merge", "--delete-branch")
+    bare = str(small.home / "origin.git")
+    same(small.git("--git-dir", bare, "for-each-ref", "--format=%(refname)", "refs/heads"), "refs/heads/main")
+    small.git("push", "-q", "origin", "side")  # the branch again, for a second pull request
+    again = gh(folder, small.root, "pr", "create", *given)
+    same(again.stdout, "https://forge.invalid/project/pull/2\n")
 
 
 def forge_of_the_repository(small: Small) -> None:

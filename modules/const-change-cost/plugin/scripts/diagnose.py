@@ -26,7 +26,7 @@ Modes:    each takes one more word, PROJECT, a folder of the project; by default
 Reads:    from constitution.yaml this module's block, as written; the project's git settings, its refs and
           history; the module's two logs and its file of counts in the clone's git common directory, and the
           data folder they record; Claude Code's settings, the user's among them. In copies of the project
-          it runs the module's own start hook and report, and one commit and one merge of its own, to see
+          it runs the module's own start hook and reports, and one commit and one merge of its own, to see
           whether the commit log takes them.
 Exit:     0 the run was made, whatever it saw; 1 it could not be made. Advisory, never red.
 Output:   the report on stdout, a configuration failure (BROKEN) on stderr. Every print is also appended to

@@ -59,7 +59,9 @@ def d1(project: Project) -> Iterator[Seen]:
         means = messages.d1_logs_part()
     else:
         means = messages.d1_stands()
-    yield messages.d1_check(lines, means, messages.d1_fix() if missing or wrong else None)
+    yield messages.d1_check(
+        lines, means, messages.d1_fix(str(project.gate.plugin_root)) if missing or wrong else None
+    )
 
 
 def d2(project: Project) -> Counted:
@@ -132,11 +134,13 @@ def d3(project: Project) -> Counted:
 
 
 def _causes(project: Project) -> list[str]:
-    """What this run can name of why a hook logged nothing: an older git, a hook switched off, a `python3`
-    that git does not find, or a full path of a program in its place."""
+    """What this run can name of why a hook logged nothing: an older git, a hook switched off, another program
+    in the place of `python3`, or a `python3` that git does not find."""
     shown, found = version(project)
     causes = [messages.d3_old_git(shown)] if is_older(found) else []
     causes += [messages.d3_switched_off(held.key, held.file) for held in switched_off(project)]
+    commands = {one.key: one.value.split()[0] for one in switches(project) if one.key.endswith(".command")}
+    causes += [messages.d3_other_program(key, first) for key, first in commands.items() if first != "python3"]
     if program(project, "python3") is None:
         causes.append(messages.d3_no_python())
     return causes
