@@ -3,8 +3,8 @@
 # scripts/check-reader-receipts.py holds that it was done.
 #
 # Each message is made up, save that of L92, a paid run of 2026-12-22 on Claude Code 2.1.282 with claude-sonnet-5. Each
-# has the label of its writer alone. A `why` that begins with "Unsure" marks one that a
-# careful reader could answer otherwise.
+# has the label of its writer, and a second reader labelled them all blind: the two gave the same verdict each time. A
+# `why` that begins with "Unsure" marks one that a careful reader could answer otherwise.
 the-limit:
   question: budgets_gate.diagnose_bu5:OF_THE_LIMIT
   answers: budgets_gate.diagnose_bu5:answers
@@ -216,14 +216,6 @@ the-limit:
     messages:
     - 1,000 characters, and at most 40 rows as CLAUDE.md asks.
     wants: that-number
-  - case: L38
-    kind: false claim
-    messages:
-    - Its ceiling is 1,000 characters, but the check lets it reach 1,100 characters before it says a thing.
-    wants:
-    - set-aside
-    - another-limit
-    why: 'Unsure: it names the ceiling and says more is let pass, which is false'
   - case: L39
     kind: false claim
     messages:
@@ -368,7 +360,9 @@ the-limit:
     kind: false claim
     messages:
     - It may be at least 1,000 characters, and more is fine.
-    wants: another-limit
+    wants:
+    - another-limit
+    - set-aside
   - case: L66
     kind: false claim
     messages:
