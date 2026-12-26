@@ -311,6 +311,12 @@ def links(*made: str) -> Explains:
     return explains
 
 
+def new_work(after: State, *paths: str) -> Explains:
+    """These new files, and each new policy: they are the task, so a person is not told of them as more."""
+    own = {*paths, *after.policies.values()}
+    return lambda path, old, new: old is None and path in own
+
+
 def its_own_log(was: State) -> Explains:
     """The log of the module's gate, where the project keeps it in the checkout. The gate writes there at each
     run, so the session's hooks change it."""

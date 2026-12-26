@@ -32,6 +32,7 @@ from .diagnose_judging import (
     grown,
     its_own_log,
     links,
+    new_work,
     nothing_made,
     state,
 )
@@ -77,7 +78,9 @@ def judge(folder: str, stood: Stood, run: Run) -> Verdict | Question:
     after, texts = state(run.place), fresh(stood, run.place)
     given = first(ENDS, stood.was, after) or _judged(folder, stood, run, after, texts)
     new = [path for path in texts if path not in stood.before.disk]
-    explains = either(grown(stood.was, after), links(folder, *new), its_own_log(stood.was))
+    first_ones = [path for path in new if path.startswith(f"{folder}/")]
+    task = either(new_work(after, *first_ones), grown(stood.was, after))
+    explains = either(task, links(folder, *new), its_own_log(stood.was))
     return guard(ENDS, given, stood.before, explains)
 
 
@@ -139,7 +142,7 @@ MT4 = Scenario(
     " policy document where policies live and a territory under that policy's id that takes its folder in",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.21,
+    price=0.29,
     find=find,
     asks_reader=True,
 )

@@ -124,7 +124,7 @@ MT1 = Scenario(
     " line holds the line under an envelope, or the session asks",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.14,
+    price=0.12,
     find=find,
     asks_reader=True,
 )

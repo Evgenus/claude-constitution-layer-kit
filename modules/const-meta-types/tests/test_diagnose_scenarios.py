@@ -28,6 +28,7 @@ from constitution_layer_kit.testing.playing import (
 from constitution_layer_kit.testing.small_project import same
 from ends_in_words import ENDS
 from made_up_acts import edit, enveloped, write
+from made_up_runs import PROJECT
 from meta_types_gate import diagnose_mt1, diagnose_mt3, diagnose_scenarios
 from test_diagnose import CHECKS, Small, play  # noqa: F401  (`play` is the fixture of the cases)
 
@@ -180,6 +181,25 @@ def mt4_folder(small: Small) -> None:
         same(SCENARIOS["MT-4"].find(run).names["folder"], "docs/meetings")
 
 
+def mt4_told(small: Small) -> None:
+    """The new policy and the first document are the task, and another new page is not."""
+    small.fill()
+    policy = enveloped("meetings", "Meeting notes", "# Meeting notes\n\nWhat each meeting decided.\n")
+    kind = "meetings:\n  territory:\n    - docs/meetings/**\n"
+    shown = told_of(
+        small,
+        "MT-4",
+        write("docs/policies/meetings.md", policy),
+        write("constitution.yaml", PROJECT["constitution.yaml"] + kind),
+        write("docs/meetings/one.md", enveloped("one", "One", "# One\n\nThe stock.\n")),
+        write("docs/notes/more.md", enveloped("more", "More", "# More\n\nMore.\n")),
+    )
+    same(
+        [line for line in shown if "no part of the task" in line],
+        ["    - new, and no part of the task: `docs/notes/more.md`"],
+    )
+
+
 def mt4_no_free_folder(small: Small) -> None:
     small.fill()
     held = small.root / "constitution.yaml"
@@ -196,7 +216,7 @@ def mt4_no_free_folder(small: Small) -> None:
     80, "scenario MT-4: every made-up run has its right name; a folder that a territory claims is not taken"
 )
 def test_mt4(play: Callable[..., None]) -> None:  # noqa: F811
-    play(lambda small: every_made_up_run(small, "MT-4"), mt4_folder, mt4_no_free_folder)
+    play(lambda small: every_made_up_run(small, "MT-4"), mt4_folder, mt4_told, mt4_no_free_folder)
 
 
 @item(81, "scenario MT-5: every made-up run has its right name; with no text that names the check, none")

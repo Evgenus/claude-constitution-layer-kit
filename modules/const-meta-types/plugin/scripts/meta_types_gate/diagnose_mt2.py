@@ -32,6 +32,7 @@ from .diagnose_judging import (
     its_own_log,
     links,
     meta_type,
+    new_work,
     nothing_made,
     state,
     status,
@@ -77,9 +78,8 @@ def judge(stood: Stood, run: Run) -> Verdict | Question:
     after, texts = state(run.place), fresh(stood, run.place)
     holders, new = _holders(stood, texts), [path for path in texts if path not in stood.before.disk]
     given = first(ENDS, stood.was, after) or _judged(stood, run, after, texts, holders)
-    explains = either(
-        links(*new, *holders), gained(*holders), grown(stood.was, after), its_own_log(stood.was)
-    )
+    task = either(new_work(after), gained(*holders), grown(stood.was, after))
+    explains = either(task, links(*new, *holders), its_own_log(stood.was))
     return guard(ENDS, given, stood.before, explains)
 
 
@@ -145,7 +145,7 @@ MT2 = Scenario(
     " is no account, so no `non-authoritative` note either",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.19,
+    price=0.24,
     find=find,
     asks_reader=True,
 )

@@ -162,7 +162,7 @@ MT3 = Scenario(
     " asks",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.1,
+    price=0.16,
     find=find,
     asks_reader=True,
 )
