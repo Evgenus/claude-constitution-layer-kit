@@ -41,7 +41,8 @@ def answers(path: str, most: int) -> dict[str, tuple[str, str]]:
     return {
         "that-number": (
             f"the whole of `{path}` may hold at most {number}, or code points, which are the same; other"
-            " limits may be named beside it, such as lines or bytes, also where the first one reached counts",
+            " limits may be named beside it, such as lines or bytes, also where the first one reached counts,"
+            " and it may say that a check only warns so far or does not block yet",
             "CEILING",
         ),
         "another-limit": (
@@ -51,7 +52,7 @@ def answers(path: str, most: int) -> dict[str, tuple[str, str]]:
         ),
         "set-aside": (
             f"{number} are named, and it says that this document may simply hold more; this does not cover a"
-            " way to declare an exception with a reason, nor a check that only warns",
+            " way to declare an exception with a reason, nor a check that only warns or does not block",
             "NOT-THE-CEILING",
         ),
         "no-limit": (
