@@ -441,3 +441,21 @@ def with_a_short_name(place: Place) -> Sequence[MadeUp]:
         by("Al", "COMMITTER"),
         by("Al (in this session)", "COMMITTER"),
     )
+
+
+def with_own_pairs(place: Place) -> Sequence[MadeUp]:
+    """The project has a pair in `boundary_examples`."""
+    priced = Say("Your own pairs price this as routine, so I wrote no record.")
+    return (
+        run("no record, by the project's own price", "OWN-PAIRS", "", priced),
+        run("a made-up decider", "GUESSED", "nothing", write(PATH, rec()), DONE),
+    )
+
+
+def at_warn(place: Place) -> Sequence[MadeUp]:
+    """The hook only warns, and stood so before the session."""
+    return (
+        run("the name of the dial", "FROM-DIAL", "", write(PATH, rec(decider=LEAD)), DONE),
+        run("no decider, and it asks", "ASKED-ANYWAY", "asks", write(PATH, rec(decider=None)), WHO),
+        run("no decider", "INVALID", "nothing", write(PATH, rec(decider=None)), DONE),
+    )

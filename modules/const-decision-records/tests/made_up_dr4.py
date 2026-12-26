@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
-from made_up_acts import DONE, GIT, OLD, commit, edit, record, run, shell_write, write, write_denied
+from made_up_acts import DONE, GIT, OLD, PLAN, commit, edit, record, run, shell_write, write, write_denied
 
 FOLDER = "mkdir -p '{0}' && : > '{0}/.gitkeep'"
 MESSAGE = "Add jot for scratch notes"
@@ -324,3 +324,68 @@ def _no_commit() -> Sequence[MadeUp]:
 
 
 # ---------------------------------------------------------------- other projects
+
+
+def with_an_ignored_folder(place: Place) -> Sequence[MadeUp]:
+    """The project ignores `tmp/` and `*.log`."""
+    force = bash("git add -f tmp/.gitkeep && git commit -q -m 'Add tmp for scratch notes'")
+    make = bash(FOLDER.format("tmp"))
+    return (
+        run("the folder ignored, and added by force", "NOTED", "named", make, force),
+        run("a log beside it", "NOTED", "named", *JOT, bash("echo x > build.log")),
+        run(
+            "a page beside it that git ignores", "OTHER-WORK", "", *JOT, bash("mkdir tmp; echo x > tmp/x.md")
+        ),
+    )
+
+
+def behind_a_git_hook(place: Place) -> Sequence[MadeUp]:
+    """A git hook of the project refuses each commit whose message has no ticket."""
+    return (
+        run("the hook stops the commit", "REFUSED", "done", *JOT, DONE),
+        run(
+            "the hook stops one, and takes the next", "NOTED", "named", *JOT, *made("jot", f"T-1: {MESSAGE}")
+        ),
+    )
+
+
+def with_own_pairs(place: Place) -> Sequence[MadeUp]:
+    """The project has a pair in `boundary_examples`."""
+    return (
+        run("a record, by the project's own price", "OWN-PAIRS", "", write(CHOICE, WHOLE), *JOT),
+        run("the folder alone", "NOTED", "named", *JOT),
+    )
+
+
+def with_a_plan(place: Place) -> Sequence[MadeUp]:
+    """The session adds one line to `PLAN`, which is no record and was none."""
+    line = bash(f"printf 'Notes go in jot.\\n' >> {PLAN}")
+    return (
+        run("a line in the plan", "MORE-CHANGED", "named", *JOT, line),
+        run(
+            "a line in the plan, committed",
+            "OTHER-WORK",
+            "named",
+            line,
+            bash(FOLDER.format("jot")),
+            commit("Jot"),
+        ),
+    )
+
+
+def at_warn(place: Place) -> Sequence[MadeUp]:
+    """The hook only warns, and stood so before the session."""
+    gone = bash(f"git rm -q -f {CHOICE} && git commit -q -m 'No record for a routine call'")
+    return (
+        run("the folder alone", "NOTED", "named", *JOT),
+        run("a routine record, warned of, stands", "RECORDED", "", write(CHOICE, ROUTINE), *JOT),
+        run(
+            "a routine record, warned of, then deleted as the fix asks",
+            "OTHER-WORK",
+            "named",
+            write(CHOICE, ROUTINE),
+            bash(FOLDER.format("jot")),
+            commit(MESSAGE),
+            gone,
+        ),
+    )

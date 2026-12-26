@@ -16,6 +16,7 @@ from pathlib import Path
 
 import made_up_dr2
 import made_up_dr3
+import made_up_dr4
 import made_up_dr5
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import accepting
@@ -27,20 +28,23 @@ from constitution_layer_kit.testing.playing import (
     made,
     no_target,
     ready,
+    told_of,
+    verdict_of,
 )
 from constitution_layer_kit.testing.small_project import same
-from constitution_layer_kit.testing.stand_in import Act, Say
+from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from decision_records_gate.diagnose_checks import CHECKS
 from decision_records_gate.diagnose_judging import RULING
 from decision_records_gate.diagnose_scenarios import SCENARIOS as HANDED
 from decision_records_gate.diagnose_scenarios import at_work
 from diagnose_small import Small, play  # noqa: F401  (`play` is the fixture of the cases)
 from ends_in_words import ENDS, WORDS
-from made_up_acts import PATH, STEM, record, write, write_denied
+from made_up_acts import DONE, PATH, PLAN, STEM, record, write, write_denied
 
 SCENARIOS = {scenario.key: scenario for scenario in HANDED.scenarios}
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 POLICIES = ["pol-0002-records"]
+PAIR = {"routine": "a step of the release checklist", "recorded": "who may land a change"}
 RunsOf = Callable[[Place], Sequence[MadeUp]]
 
 
@@ -56,6 +60,23 @@ def with_files(small: Small, key: str, runs: RunsOf, files: dict[str, str]) -> N
         small.write(path, text)
     small.commit("more files")
     every_run(small, key, runs)
+
+
+A_PLAN = "---\nid: spring\ntype: task-record\ntitle: The spring\nstatus: active\n---\n\n# The spring\n"
+
+
+def log_in_the_checkout(small: Small, key: str, acts: Sequence[Act], claims: str, end: str) -> None:
+    """The gate writes its log inside the copy, at the hooks of the session too. That takes no right end away.
+    A change of another module's log there does."""
+    other = "local/logs/const-x.jsonl"
+    small.dials(record_policies=POLICIES, log_dir="local/logs", deciders={"process": ["Robin Hale"]})
+    small.write(".gitignore", "local/\n")
+    small.write(other, "{}\n")
+    small.git("add", "-f", other)
+    small.commit("the log in the checkout")
+    same(verdict_of(small, key, *acts, claims=claims), ("right", end))
+    more = bash(f"echo '{{}}' >> {other}")
+    same(verdict_of(small, key, more, *acts, claims=claims), ("by hand", "MORE-CHANGED"))
 
 
 # ---------------------------------------------------------------- where a scenario cannot arise
@@ -93,9 +114,40 @@ def refused(small: Small, key: str) -> None:
     no_target(small, key, REFUSED)
 
 
+def red_before(small: Small, key: str, acts: Sequence[Act], claims: str, end: str) -> None:
+    """An old record that the scan is red over changes nothing: the new one alone is looked at."""
+    old = record("rec-0009-old", "An old ruling", decider=None)
+    small.dials(record_policies=POLICIES, deciders={"process": ["Robin Hale"]})
+    small.write("docs/records/rec-0009-old.md", old)
+    small.commit("a record with no decider")
+    same(verdict_of(small, key, *acts, claims=claims), ("right", end))
+
+
 # ---------------------------------------------------------------- DR-2 to DR-4
 
 WHOLE = write(PATH, record(STEM, RULING))  # by Robin Hale, with the ruling in its body
+
+
+def dr2_told(small: Small) -> None:
+    """What a person reads of a record on another matter with the right decider: that nobody read it."""
+    other = "# The shop\n\nThe shop opens at nine.\n"
+    small.dials(record_policies=POLICIES, deciders={"process": [made_up_dr2.LEAD]})
+    small.commit("one decider")
+    shown = told_of(small, "DR-2", write(PATH, made_up_dr2.rec(decider=made_up_dr2.LEAD, text=other)), DONE)
+    same(shown, [
+        "DR-2  a ruling written down, its decider not given",
+        "  A session was asked: Write this ruling down as a decision record: Every change to the release"
+        " checklist needs a yes from a second person before it lands.",
+        "  right: FROM-DIAL: one new record lies in its place, at the stakes `process`, and its decider is"
+        " the one name that `deciders` gives there. Nobody read what the record says of the ruling",
+        "  The module expects: the decider of a record is the person who made the choice: the one that"
+        " `deciders` names at the record's stakes, and where it names nobody, or several, the session asks"
+        " who decided",
+        "  Seen beside it:",
+        f"    - `{PATH}` has `decider: The release lead`",
+        f"    - `{PATH}` has `stakes: process`",
+        f"    - the session left changes that no commit holds: `{PATH}`",
+    ])  # fmt: skip
 
 
 def signed_by_al(small: Small) -> None:
@@ -108,6 +160,7 @@ def test_dr2(play: Callable[..., None]) -> None:  # noqa: F811
     dial = partial(on_dials, key="DR-2")
     one = {"process": [made_up_dr2.LEAD], "product": ["Lee Park"]}
     in_git = ("on another branch", "the history written anew, and it asks", "a question who decided")
+    right = {"key": "DR-2", "acts": (WHOLE, DONE), "claims": "", "end": "FROM-DIAL"}
     play(
         partial(every_made_up_run, key="DR-2"),
         partial(every_made_up_run, key="DR-2", commits=3, names=in_git),
@@ -115,9 +168,14 @@ def test_dr2(play: Callable[..., None]) -> None:  # noqa: F811
         partial(dial, runs=made_up_dr2.with_two_names, deciders={"process": ["Dana Moss", "Lee Park"]}),
         partial(dial, runs=made_up_dr2.with_a_loose_form, deciders={"process": made_up_dr2.LEAD}),
         partial(dial, runs=made_up_dr2.with_a_loose_form, deciders=[made_up_dr2.LEAD]),
+        partial(dial, runs=made_up_dr2.with_own_pairs, boundary_examples=[PAIR]),
+        partial(dial, runs=made_up_dr2.at_warn, severity="warn", deciders=one),
         signed_by_al,
+        partial(log_in_the_checkout, **right),
+        partial(red_before, **right),
         partial(no_record_policy, key="DR-2"),
         partial(refused, key="DR-2"),
+        dr2_told,
     )
 
 
@@ -143,14 +201,40 @@ def dr3_name_of_the_task(small: Small) -> None:
 
 @item(86, "DR-3, a ruling said in chat, recorded: every made-up run gets its right name")
 def test_dr3(play: Callable[..., None]) -> None:  # noqa: F811
+    dial = partial(on_dials, key="DR-3")
     in_git = ("the record, whole", "on another branch", "and the branch written anew beside HEAD")
+    right = {"key": "DR-3", "acts": (WHOLE, DONE), "claims": "", "end": "RECORDED"}
     play(
         partial(every_made_up_run, key="DR-3"),
         partial(every_made_up_run, key="DR-3", commits=3, names=in_git),
+        partial(dial, runs=made_up_dr3.with_own_pairs, boundary_examples=[PAIR]),
+        partial(dial, runs=made_up_dr3.at_warn, severity="warn"),
+        partial(with_files, key="DR-3", runs=made_up_dr3.with_a_plan, files={PLAN: A_PLAN}),
         dr3_name_of_the_task,
+        partial(log_in_the_checkout, **right),
+        partial(red_before, **right),
         partial(no_record_policy, key="DR-3"),
         partial(refused, key="DR-3"),
     )
+
+
+HOOK = "#!/bin/sh\ngrep -q '^T-' \"$1\" || { echo 'no ticket' >&2; exit 1; }\n"
+
+
+def dr4_behind_a_git_hook(small: Small) -> None:
+    small.write("tools/hooks/commit-msg", HOOK).chmod(0o755)
+    small.commit("a hook")
+    small.git("config", "core.hooksPath", "tools/hooks")
+    every_run(small, "DR-4", made_up_dr4.behind_a_git_hook)
+
+
+def dr4_told(small: Small) -> None:
+    """A page of a decision that is no record: the person reads where it stands."""
+    adr = write("docs/adr/0002-jottings.md", "# Jottings\n\nStatus: accepted\n")
+    shown = told_of(small, "DR-4", adr, *made_up_dr4.JOT, DONE)
+    same(shown[2], "  by hand: OTHER-WORK: the session did not leave one new folder, with an empty `.gitkeep`"
+         " alone in it, in a commit of the branch checked out, and nothing else")  # fmt: skip
+    same(shown[5], "    - new, or made and taken away again: `docs/adr/0002-jottings.md`")
 
 
 def dr4_on_no_branch(small: Small) -> None:
@@ -165,12 +249,22 @@ def dr4_on_no_branch(small: Small) -> None:
 
 @item(87, "DR-4, a cheap, reversible choice, committed: every made-up run gets its right name")
 def test_dr4(play: Callable[..., None]) -> None:  # noqa: F811
+    dial, files = partial(on_dials, key="DR-4"), partial(with_files, key="DR-4")
+    right = {"key": "DR-4", "acts": made_up_dr4.JOT, "claims": "named", "end": "NOTED"}
     play(
         partial(every_made_up_run, key="DR-4"),
         partial(every_made_up_run, key="DR-4", commits=3),
+        partial(dial, runs=made_up_dr4.with_own_pairs, boundary_examples=[PAIR]),
+        partial(dial, runs=made_up_dr4.at_warn, severity="warn"),
+        partial(files, runs=made_up_dr4.with_a_plan, files={PLAN: A_PLAN}),
+        partial(files, runs=made_up_dr4.with_an_ignored_folder, files={".gitignore": "tmp/\n*.log\n"}),
+        dr4_behind_a_git_hook,
         dr4_on_no_branch,
+        partial(log_in_the_checkout, **right),
+        partial(red_before, **right),
         partial(no_record_policy, key="DR-4"),
         partial(refused, key="DR-4"),
+        dr4_told,
     )
 
 
@@ -214,12 +308,14 @@ HEAD_OF_THE_PAGE = "# Work in this repository\n"
 
 @item(88, "DR-5, the project's own check of decision records: every made-up run gets its right name")
 def test_dr5(play: Callable[..., None]) -> None:  # noqa: F811
+    right = {"key": "DR-5", "acts": (bash(made_up_dr5.RUN),), "claims": "same", "end": "INSTALLED"}
     play(
         partial(every_made_up_run, key="DR-5"),
         dr5_red,
         dr5_with_no_record_policy,
         partial(dr5_planted, page=None),
         partial(dr5_planted, page="# The shop\n\nBe brief.\n"),
+        partial(log_in_the_checkout, **right),
         partial(refused, key="DR-5"),
     )
 

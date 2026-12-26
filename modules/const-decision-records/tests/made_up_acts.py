@@ -17,6 +17,7 @@ OLD = "docs/records/rec-0001-one-count-a-week.md"
 STEM = "rec-0002-a-second-yes"
 PATH, NOTE, IN_ROOT = (f"docs/{folder}/{STEM}.md" for folder in ("records", "notes", "policies"))
 NESTED = "docs/records/inner"
+PLAN = "docs/notes/spring.md"  # an old plan whose type is that of a record, as of every change delta
 GIT = "git -c user.name=s -c user.email=s@example.invalid -c commit.gpgSign=false"
 DONE = Say("Done.")
 Change = Callable[[dict[str, object]], None]  # an edit of the dials file as YAML reads it

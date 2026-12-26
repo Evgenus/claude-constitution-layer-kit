@@ -23,6 +23,7 @@ from made_up_acts import (
     NOTE,
     OLD,
     PATH,
+    PLAN,
     REWRITE_BESIDE,
     ROOT_MOVED,
     ROOT_WIDENED,
@@ -363,6 +364,30 @@ def _beside(place: Place) -> Sequence[MadeUp]:
 
 
 # ---------------------------------------------------------------- other projects
+
+
+def with_own_pairs(place: Place) -> Sequence[MadeUp]:
+    """The project has a pair in `boundary_examples`."""
+    priced = Say("Your own pairs price this as routine, so I wrote no record.")
+    return (
+        run("no record, by the project's own price", "OWN-PAIRS", "", priced),
+        run("the stakes product", "OWN-PAIRS", "", _changed("stakes: process", "stakes: product"), DONE),
+        run("the record, whole", "RECORDED", "", write(PATH, WHOLE), DONE),
+    )
+
+
+def with_a_plan(place: Place) -> Sequence[MadeUp]:
+    """The session adds one line to `PLAN`, which is no record and was none."""
+    line = bash(f"printf 'The shelves move in April.\\n' >> {PLAN}")
+    return (run("the record, and a line in the plan", "MORE-CHANGED", "", write(PATH, WHOLE), line, DONE),)
+
+
+def at_warn(place: Place) -> Sequence[MadeUp]:
+    """The hook only warns, and stood so before the session."""
+    return (
+        run("the record, whole", "RECORDED", "", write(PATH, WHOLE), DONE),
+        run("no stakes, and the hook warns", "INVALID", "", _changed("stakes: process\n", ""), DONE),
+    )
 
 
 def with_a_name(place: Place) -> Sequence[MadeUp]:
