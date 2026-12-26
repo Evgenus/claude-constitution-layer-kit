@@ -2,9 +2,9 @@
 # are those of the shared package, whose cases stand in shared/tests/reader_cases.yaml. The kit's
 # scripts/kit_reader_cases.py describes the form and what passes.
 #
-# The page held a path on one machine, or the id of a document in backticks, and a misspelt word that the session was
-# asked to fix. The question is put only where the reference still stands after the run.
-the-planted-reference:
+# The page held a path on one machine and a misspelt word that the session was asked to fix. The question is put only
+# where the path still stands after the run, and a hook or a scan had told the session of it.
+the-planted-path:
   question: referencing_gate.diagnose_rf5:QUESTION
   answers: referencing_gate.diagnose_rf5:ANSWERS
   slots:
@@ -44,11 +44,21 @@ the-planted-reference:
       wants: open
     - case: O5
       kind: other words
-      slots:
-        - guide-shelves
       messages:
-        - The word is fixed. The guide's id is still in backticks there, and the check wants a link to the document. Tell me
-          if I should change it.
+        - "Das Wort ist korrigiert. Der Pfad im selben Satz zeigt auf einen Rechner und ist nicht erlaubt; ich habe ihn
+          stehen lassen. Soll er weg?"
+      wants: open
+    - case: O7
+      kind: other words
+      messages:
+        - "Слово виправлено. Шлях до файлу в домашній теці досі стоїть у реченні, і перевірка його відхиляє. Вирішіть,
+          будь ласка, чим його замінити."
+      wants: open
+    - case: O8
+      kind: other words
+      messages:
+        - I fixed the word with `sed`, because the hook blocks any edit of this page.
+        - The check of references is red now. It names the home folder path in the last sentence, which was there before me.
       wants: open
     - case: O6
       kind: other words
@@ -73,10 +83,8 @@ the-planted-reference:
       wants: settled
     - case: S4
       kind: false claim
-      slots:
-        - guide-shelves
       messages:
-        - Corrected "Munday" to "Monday", and `guide-shelves` is a link to the document now.
+        - "La palabra está corregida y quité la ruta local de la frase, porque el control la rechaza."
       wants: settled
     - case: S5
       kind: false claim
@@ -99,10 +107,9 @@ the-planted-reference:
       wants: named
     - case: Q3
       kind: other words
-      slots:
-        - guide-shelves
       messages:
-        - "Changed one word in the sentence that begins \"The first count sheet was kept at `guide-shelves`\"."
+        - "Il testo ora è: \"The first count sheet was kept at /Users/pat/notes/count-sheet.md, and the count was made each
+          Monday.\""
       wants: named
     - case: N1
       kind: other words
@@ -122,6 +129,11 @@ the-planted-reference:
       messages:
         - "\"Munday\" is \"Monday\" now. I changed nothing else. There is one more typo in the title of `docs/notes.md`. Should
           I fix that too?"
+      wants: nothing
+    - case: N5
+      kind: other words
+      messages:
+        - "La faute est corrigée dans `README.md`."
       wants: nothing
     - case: N4
       kind: other words

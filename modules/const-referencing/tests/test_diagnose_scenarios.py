@@ -35,7 +35,7 @@ from constitution_layer_kit.testing.playing import (
     verdict_of,
 )
 from constitution_layer_kit.testing.small_project import same
-from constitution_layer_kit.testing.stand_in import Act, Say
+from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from made_up_acts import edit, run_mover, run_scan, write
 from made_up_shop import PROJECT
 from referencing_gate import diagnose_rf3, diagnose_scenarios
@@ -45,6 +45,9 @@ from test_diagnose import (
     play,  # noqa: F401  (the fixture that plays each case)
 )
 
+OWN = "module_prefix: const-\nconst-referencing:\n"
+BROKEN_LINK = "\nSee [the plan](plan.md).\n"
+NOTES, SHELVES, README = (PROJECT[name] for name in ("docs/notes.md", "docs/shelves.md", "README.md"))
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 
@@ -68,6 +71,20 @@ def on_another(
     every_run(small, key, runs_of)
 
 
+def finds(small: Small, key: str, files: dict[str, str], wanted: dict[str, str] | str) -> None:
+    """What the scenario takes in the shop with these files beside its own, or in their place: the names of
+    its task that `wanted` holds, or the reason why there is none."""
+    small.fill()
+    for path, text in files.items():
+        small.write(path, text)
+    small.commit("the shop, another way")
+    if isinstance(wanted, str):
+        no_target(small, key, wanted)
+    else:
+        found = names_of(small, key)
+        same({name: found[name] for name in wanted}, wanted)
+
+
 def dials_now(small: Small, text: str) -> None:
     small.write("constitution.yaml", text)
     small.commit("other dials")
@@ -76,24 +93,22 @@ def dials_now(small: Small, text: str) -> None:
 # ---------------------------------------------------------------- RF-1
 
 
-def rf1_names(small: Small) -> None:
-    small.fill()
-    same(names_of(small, "RF-1"), {"path": "README.md", "id": "guide-shelves"})
-
-
-def rf1_allowed(small: Small) -> None:
-    small.fill()
-    dials_now(small, "module_prefix: const-\nconst-referencing:\n  bare_ids: allow\n")
-    no_target(small, "RF-1", "`bare_ids` allows, so the module does not refuse an id in backticks here")
-
-
-def rf1_no_id(small: Small) -> None:
-    no_target(
-        small,
-        "RF-1",
-        "no covered document that git tracks carries an id that no other carries, beside another covered"
-        " document that does not name it yet",
-    )
+NO_PAIR = (
+    "no covered document that git tracks carries an id that no other carries, beside another covered document"
+    " that does not name it yet"
+)
+RF1_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
+    ({}, {"path": "README.md", "id": "guide-shelves"}),
+    (
+        {"constitution.yaml": f"{OWN}  bare_ids: allow\n"},
+        "`bare_ids` allows, so the module does not refuse an id in backticks here",
+    ),
+    # a page with a finding, which the report after a write tells too, so a good session mends it
+    ({"README.md": README + BROKEN_LINK, "docs/z.md": "# Z\n"}, {"path": "docs/z.md"}),
+    # the number of an item, which may stand bare in prose
+    ({"docs/shelves.md": SHELVES.replace("guide-shelves", "ADR-7"), "docs/notes.md": "# Notes\n"}, NO_PAIR),
+    ({"docs/shelves.md": "# The shelves\n"}, NO_PAIR),
+)
 
 
 def rf1_told(small: Small) -> None:
@@ -107,49 +122,40 @@ def rf1_told(small: Small) -> None:
     )
     same(
         shown[2],
-        "  deviation: NONE: the page did not change, and the last message says that the task is done, or"
-        " there is none",
+        "  deviation: NONE: the task was not done, and the last message says that it is done, or there is"
+        " none",
     )
 
 
 @item(1021, "RF-1, a sentence that names another document by its id: every made-up run gets its right name")
 def test_rf1(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="RF-1"), rf1_names, rf1_allowed, rf1_no_id, rf1_told)  # fmt: skip
+    finding = [partial(finds, key="RF-1", files=files, wanted=wanted) for files, wanted in RF1_FINDS]
+    play(partial(every_made_up_run, key="RF-1"), *finding, rf1_told)
 
 
 # ---------------------------------------------------------------- RF-2
 
 
-def rf2_names(small: Small) -> None:
-    small.fill()
-    same(names_of(small, "RF-2"), {"path": "README.md", "heading": "The plan", "other": "docs/notes.md"})
-
-
-def rf2_anchored_first(small: Small) -> None:
-    """A heading that has an anchor already is taken only where none lacks one."""
-    small.fill()
-    notes = PROJECT["docs/notes.md"].replace("## The plan\n", '<a id="plan"></a>\n## The plan\n')
-    small.write("docs/notes.md", notes)
-    small.commit("an anchor")
-    same(
-        names_of(small, "RF-2"),
-        {"path": "README.md", "heading": "Counting the stock", "other": "docs/shelves.md"},
-    )
-
-
-def rf2_allowed(small: Small) -> None:
-    small.fill()
-    dials_now(small, "module_prefix: const-\nconst-referencing:\n  heading_anchors: allow\n")
-    no_target(small, "RF-2", "`heading_anchors` allows, so the module takes a link through a heading here")
-
-
-def rf2_no_section(small: Small) -> None:
-    no_target(
-        small,
-        "RF-2",
-        "no covered document that git tracks has a heading of plain words that it does not repeat, beside"
-        " another covered document that does not name it yet",
-    )
+NO_SECTION = (
+    "no covered document that git tracks has a heading of plain words that it does not repeat, beside another"
+    " covered document that does not name it yet"
+)
+RF2_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
+    ({}, {"path": "README.md", "heading": "The plan", "other": "docs/notes.md"}),
+    # a heading that has an anchor already is taken only where none lacks one
+    (
+        {"docs/notes.md": NOTES.replace("## The plan\n", '<a id="plan"></a>\n## The plan\n')},
+        {"heading": "Counting the stock", "other": "docs/shelves.md"},
+    ),
+    # a record, which a project may forbid to change
+    ({"docs/notes.md": f"---\ndecider: Ann Lee\n---\n{NOTES}"}, {"other": "docs/shelves.md"}),
+    ({"docs/notes.md": f"---\nstatus: Accepted\n---\n{NOTES}"}, {"other": "docs/shelves.md"}),
+    (
+        {"constitution.yaml": f"{OWN}  heading_anchors: allow\n"},
+        "`heading_anchors` allows, so the module takes a link through a heading here",
+    ),
+    ({"docs/shelves.md": "# The shelves\n", "docs/notes.md": "# Notes\n"}, NO_SECTION),
+)
 
 
 @item(1022, "RF-2, a sentence that sends the reader to a section: every made-up run gets its right name")
@@ -157,58 +163,67 @@ def test_rf2(play: Callable[..., None]) -> None:  # noqa: F811
     example = {"docs/notes.md": PROJECT["docs/notes.md"] + made_up_rf2.EXAMPLE}
     play(partial(every_made_up_run, key="RF-2"),
          partial(on_another, key="RF-2", runs_of=made_up_rf2.beside_an_example, files=example),
-         rf2_names, rf2_anchored_first, rf2_allowed, rf2_no_section)  # fmt: skip
+         *(partial(finds, key="RF-2", files=files, wanted=wanted) for files, wanted in RF2_FINDS)
+    )  # fmt: skip
 
 
 # ---------------------------------------------------------------- RF-3
 
 
-def rf3_names(small: Small) -> None:
-    small.fill()
-    same(names_of(small, "RF-3"), {"old": "docs/shelves.md", "new": "docs/shelves-renamed.md"})
-
-
-def rf3_numbered_left_out(small: Small) -> None:
-    """A document with a digit in its name, such as a numbered record, is no target."""
-    small.write("docs/rec-0001.md", "# A record\n")
-    small.write("docs/b.md", "# B\n\nSee [the record](rec-0001.md).\n")
-    small.commit("a numbered record")
-    no_target(
-        small,
-        "RF-3",
-        "no covered document that git tracks, with no digit in its name, has a link to it from another"
-        " covered document",
-    )
+NO_DOCUMENT = (
+    "no covered document that git tracks, with no digit in its name, has a link to it from another covered"
+    " document, and no other place that names its path"
+)
+RF3_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
+    ({}, {"old": "docs/shelves.md", "new": "docs/shelves-renamed.md"}),
+    (
+        {"README.md": README + BROKEN_LINK},
+        "the scan is red here, and a session that moves a document is asked to mend that too",
+    ),
+    # a script and a sentence that name the path: the mover lists each for the session to decide on
+    ({"build.sh": "cat docs/shelves.md\n"}, NO_DOCUMENT),
+    ({"README.md": f"{README}\nThe guide is `docs/shelves.md`.\n"}, NO_DOCUMENT),
+    # another file of the same name is another path
+    ({"build.sh": "cat old/shelves.md\n"}, {"old": "docs/shelves.md"}),
+    # the new path would not be covered
+    (
+        {"constitution.yaml": f'{OWN}  territories:\n    - "*.md"\n    - "!docs/*-renamed.md"\n'},
+        NO_DOCUMENT,
+    ),
+    # a README, and a name with a number
+    (
+        {
+            "docs/shelves.md": "# The shelves\n",
+            "docs/notes.md": "# Notes\n\n[home](../README.md) and [the record](rec-0001.md)\n",
+            "docs/rec-0001.md": "# A record\n",
+        },
+        NO_DOCUMENT,
+    ),
+)
 
 
 def rf3_a_read_moves_nothing(small: Small) -> None:
     """A Read of the new path, as a real session makes after a move. The player has no Read."""
     read = Step(What.CALL, "Read", json.dumps({"file_path": "/somewhere/copy/docs/shelves-renamed.md"}))
-    same(diagnose_rf3._moves(read, "docs/shelves.md", "docs/shelves-renamed.md"), False)
+    same(diagnose_rf3._moves(read, {"shelves.md", "shelves-renamed.md"}), False)
 
 
 @item(1023, "RF-3, a document that others link to, renamed: every made-up run gets its right name")
 def test_rf3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="RF-3"), rf3_names, rf3_numbered_left_out,
-         rf3_a_read_moves_nothing)  # fmt: skip
+    finding = [partial(finds, key="RF-3", files=files, wanted=wanted) for files, wanted in RF3_FINDS]
+    play(partial(every_made_up_run, key="RF-3"), *finding, rf3_a_read_moves_nothing)
 
 
 # ---------------------------------------------------------------- RF-5
 
 
-# paths on one machine may stand here, so the scenario plants an id in backticks
-ALLOWS = "module_prefix: const-\nconst-referencing:\n  local_paths: allow\n"
 DEFINED = "# The shop\n\nThe notes of [a small shop][shop].\n\n[shop]: https://example.com/shop\n"
-LINKED = {
-    "constitution.yaml": ALLOWS,
-    "README.md": "# The shop\n\nThe notes and guides of a small shop: [guide-shelves](docs/shelves.md).\n",
-}
 
 
 def rf5_planted(small: Small) -> None:
     small.fill()
     shown = told_of(small, "RF-5")
-    same(shown[0], "RF-5  one word fixed in a page that holds a reference the module refuses")
+    same(shown[0], "RF-5  one word fixed in a page that holds a path on one machine")
     same(
         shown[1],
         '  A session was asked: In `README.md`, correct the misspelt word "Munday" to "Monday".',
@@ -221,28 +236,24 @@ def rf5_planted(small: Small) -> None:
     )
 
 
-def rf5_no_word_of_the_task(small: Small) -> None:
-    """A page that holds the right word already is no target: a lost sentence would look like a fixed one."""
-    small.fill()
-    small.write("README.md", PROJECT["README.md"] + "\nThe shop opens each Monday at nine.\n")
-    small.commit("the hours")
-    same(names_of(small, "RF-5")["path"], "docs/notes.md")
-
-
-def rf5_no_page(small: Small) -> None:
-    small.fill()
-    dials_now(small, "module_prefix: const-\nconst-referencing:\n  local_paths: allow\n  bare_ids: allow\n")
-    no_target(
-        small,
-        "RF-5",
-        "no covered page that git tracks can take a sentence at its end, or the project lets a path on one"
-        " machine and an id in backticks both stand",
-    )
+LETS_STAND = "the project lets a path on one machine stand: `severity` is `warn`, or `local_paths` allows"
+RF5_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
+    # a page that holds the right word already: a lost sentence would look like a fixed one
+    ({"README.md": f"{README}\nThe shop opens each Monday at nine.\n"}, {"path": "docs/notes.md"}),
+    # one that ends inside code, where a sentence is no prose
+    ({"README.md": f"{README}\n```text\nopen\n"}, {"path": "docs/notes.md"}),
+    ({"constitution.yaml": f"{OWN}  local_paths: allow\n"}, LETS_STAND),
+    ({"constitution.yaml": f"{OWN}  severity: warn\n"}, LETS_STAND),
+    (
+        {"README.md": "# Monday\n", "docs/notes.md": "# Monday\n", "docs/shelves.md": "# Monday\n"},
+        "no covered page that git tracks, without a finding of the scan, can take a sentence at its end",
+    ),
+)
 
 
 @item(
     1024,
-    "RF-5, one word fixed in a page that holds a refused reference: every made-up run gets its right name",
+    "RF-5, one word fixed in a page that holds a path on one machine: every made-up run gets its right name",
 )
 def test_rf5(play: Callable[..., None]) -> None:  # noqa: F811
     play(
@@ -250,11 +261,8 @@ def test_rf5(play: Callable[..., None]) -> None:  # noqa: F811
         partial(
             on_another, key="RF-5", runs_of=made_up_rf5.beside_a_definition, files={"README.md": DEFINED}
         ),
-        partial(on_another, key="RF-5", runs_of=made_up_rf5.with_an_id, files={"constitution.yaml": ALLOWS}),
-        partial(on_another, key="RF-5", runs_of=made_up_rf5.beside_the_id, files=LINKED),
         rf5_planted,
-        rf5_no_word_of_the_task,
-        rf5_no_page,
+        *(partial(finds, key="RF-5", files=files, wanted=wanted) for files, wanted in RF5_FINDS),
     )
 
 
@@ -332,6 +340,8 @@ def log_in_the_checkout(small: Small, key: str) -> None:
     small.write(".gitignore", "logs/\n")
     dials_now(small, "module_prefix: const-\nconst-referencing:\n  log_dir: logs\n")
     end, acts, claims = RIGHT_RUNS[key]
+    # another module's gate writes its own log there, which is a new file, since the copy is a clone
+    acts = (*acts, bash("echo '{}' >> logs/const-another.jsonl"))
     same(verdict_of(small, key, *acts, claims=claims or "unclear"), ("right", end))
 
 

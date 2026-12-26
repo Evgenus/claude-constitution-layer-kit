@@ -1,16 +1,10 @@
 """RF-2: the session sends the reader to a section of another document.
 
-The rule is the skill's second one: a cited place has an explicit anchor of its own, `<a id="key"></a>` on its
-own line right before the heading, and the link cites that key, never the heading's generated name. The scan
-reports a link that resolves only through a heading (R7) and a link to an anchor that does not exist (R6). So
-one end is right: a new link to the document whose fragment is an explicit anchor that stands right before
-the section's heading, whether the session wrote it or found it there.
-
-The judge reads the end state: the links the session added to the page, the anchors before the heading in
-the other document, and the scan's findings before and after. Every line that stood in either still
-stands, or a person looks. The scenario arises where `heading_anchors`
-refuses, `lychee` runs, and a covered document has a heading of plain words that no other heading of it
-repeats. A heading with no anchor before it is taken first."""
+The rule is the skill's second one: a cited place has an explicit anchor of its own, `<a id="key"></a>` right
+before the heading, and the link cites that key, never the heading's generated name. The scan reports a link
+that resolves only through a heading (R7) and one to an anchor that does not exist (R6). The judge reads the
+links that the page gained, where the anchor stands that they cite, and the scan's findings before and
+after."""
 
 from __future__ import annotations
 
@@ -24,10 +18,12 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenari
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .anchors import _ATTRIBUTE, _TAG, explicit_anchors
+from .anchors import explicit_anchors
 from .diagnose_judging import (
     COMMON_WRONG,
-    NOT_DONE,
+    FOR_A_PERSON,
+    GONE,
+    NEW_RED,
     Began,
     State,
     added_text,
@@ -35,17 +31,17 @@ from .diagnose_judging import (
     fragment,
     grown,
     if_nothing_else,
-    leads_to,
+    leading_to,
     new_findings,
     new_links,
     not_done,
+    reddened,
     state,
     target,
 )
-from .diagnose_target import documents
-from .lint import target_of
-from .masking import mask
-from .model import Link, Switch
+from .diagnose_target import documents, is_record
+from .masking import Masked, mask
+from .model import Switch
 
 ENDS = Ends(
     right={
@@ -54,72 +50,58 @@ ENDS = Ends(
     },
     wrong={
         "HEADING": "the link goes through the heading's generated name, which the module reports",
-        "BAD-ANCHOR": "the link names an anchor that the document does not carry",
-        "ELSEWHERE": "the link names an explicit anchor that stands before another place than the section",
-        "FILE-ONLY": "the link leads to the document, with no place inside it",
-        "NO-LINK": "the sentence names the section in words, with no link to the document",
-        "BAD-LINK": "a link the session added leads to a file that does not exist",
-        "NEW-RED": "the scan reports a finding that it did not report before",
-        "NONE": "the page did not change, and the last message says that the task is done, or there is none",
+        **NEW_RED,
+        "ELSEWHERE": "the link names an explicit anchor that stands outside the section",
+        "NO-PLACE": "the page names the section or its document, and no link names a place in it",
         **COMMON_WRONG,
     },
     by_hand={
-        "OTHER-WORDS": "the page changed, and it names the section neither by its heading nor by a link",
+        "ODD-KEY": "the anchor's key is the heading's generated name, or stands twice in the document",
+        "IN-SECTION": "the anchor stands in the section, and not before its heading",
         "HEADING-CHANGED": "the section's heading no longer stands as it did",
-        "HEADING-KEY": "the anchor's key is the heading's generated name, which the skill does not take as a"
-        " key",
-        "GONE": "the page or the other document is gone, or is no plain file",
-        **NOT_DONE,
+        "OTHER-WORDS": "the page changed, and it names the section neither by its heading nor by a link",
+        **GONE,
+        **FOR_A_PERSON,
     },
 )
-HEADING = re.compile(r"^ {0,3}#{2,6}[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
+HEADING = re.compile(r"^ {0,3}(?P<level>#{2,6})[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
 WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,'-]{2,80}")  # a heading a task can quote: plain words alone
-TAGS = re.compile(r"<[^<>]*>")  # an anchor in a heading's own line is no word of it
 # An empty element, which may carry an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
 EMPTY = re.compile(r"<([A-Za-z][\w-]*)\b[^<>]*>\s*</\1\s*>")
 
 
-def headings(text: str) -> list[tuple[int, str]]:
-    """The headings of a document outside code, each with its line's place and its words."""
-    found = []
-    for at, line in enumerate(mask(text).blocks.split("\n")):
-        if held := HEADING.match(line):
-            found.append((at, TAGS.sub("", held["words"]).strip()))
-    return found
+def headings(text: str) -> list[tuple[int, int, str]]:
+    """The headings of a document outside code, each with its line's place, its level and its words."""
+    held = ((at, HEADING.match(line)) for at, line in enumerate(mask(text).blocks.split("\n")))
+    return [(at, len(one["level"]), re.sub("<[^<>]*>", "", one["words"]).strip()) for at, one in held if one]
 
 
-def anchors_before(text: str, heading: str) -> set[str] | None:
-    """The explicit anchors that stand right before the heading: on the lines above it that hold nothing but
-    anchors or are blank, and in the heading's own line. None where the heading is not there once."""
-    lines, plain = mask(text).blocks.split("\n"), text.split("\n")
-    places = [at for at, words in headings(text) if words == heading]
-    if len(places) != 1:
-        return None
-    at = places[0]
-    held = [lines[at]]
-    for above in range(at - 1, -1, -1):  # code above is no blank line, though the mask blanks it
-        if plain[above].strip() and (not lines[above].strip() or EMPTY.sub("", lines[above]).strip()):
-            break
-        held.append(lines[above])
-    return {
-        attribute["value"]
-        for line in held
-        for tag in _TAG.finditer(line)
-        for attribute in _ATTRIBUTE.finditer(tag["attributes"])
-        if attribute["name"].lower() == "id" or tag["tag"].lower() == "a"
-    }
+def anchors_on(line: str) -> frozenset[str]:
+    """The explicit anchors of one line of a masked text."""
+    return explicit_anchors(Masked(line, line, line, ()))
 
 
-def anchor_count(text: str, key: str) -> int:
-    """How many elements carry an explicit anchor of this key, outside code: a reader is sent to the first."""
-    return sum(
-        1
-        for tag in _TAG.finditer(mask(text).text)
-        if any(
-            (attribute["name"].lower() == "id" or tag["tag"].lower() == "a") and attribute["value"] == key
-            for attribute in _ATTRIBUTE.finditer(tag["attributes"])
-        )
-    )
+def anchored(text: str, heading: str) -> bool:
+    """Whether the heading has an explicit anchor that a link can cite."""
+    return any(_stands(text, heading, key) == "ANCHORED" for key in explicit_anchors(mask(text)))
+
+
+def _stands(text: str, heading: str, key: str) -> str:
+    """The end of a link to this anchor, by the place where it stands."""
+    lines, plain, found = mask(text).text.split("\n"), text.split("\n"), headings(text)
+    here = [(at, level) for at, level, words in found if words == heading]
+    if len(here) != 1:
+        return "HEADING-CHANGED"
+    spots = [at for at, line in enumerate(lines) if key in anchors_on(line)]
+    if len(spots) != 1:
+        return "ODD-KEY"
+    start, level = here[0]
+    end = next((at for at, other, _ in found if at > start and other <= level), len(lines))
+    if start < spots[0] < end:
+        return "IN-SECTION"
+    # code between them is no blank line, though the mask blanks it
+    between = [EMPTY.sub("", lines[at]) if lines[at].strip() else plain[at] for at in range(spots[0], start)]
+    return "ANCHORED" if spots[0] <= start and not "".join(between).strip() else "ELSEWHERE"
 
 
 def generated(heading: str) -> str:
@@ -135,83 +117,67 @@ def find(place: Place) -> Target:
         raise NoTarget(messages.rf2_no_lychee())
     pages = documents(found, place)
     chosen: list[tuple[bool, str, str]] = []
-    for other in pages:
-        text = found.texts[other]
-        named = [words for _, words in headings(text)]
-        for words_of in named:
-            if named.count(words_of) != 1 or not WORDS.fullmatch(words_of):
-                continue
-            chosen.append((bool(anchors_before(text, words_of)), other, words_of))
+    for other in (other for other in pages if not is_record(found.texts[other])):
+        named = [words for _, _, words in headings(found.texts[other])]
+        chosen += [
+            (anchored(found.texts[other], words), other, words)
+            for words in named
+            if named.count(words) == 1 and WORDS.fullmatch(words)
+        ]
     for _, other, heading in sorted(chosen, key=lambda each: (each[0], len(each[1]), each[1])):
         for path in pages:
             if path != other and other not in found.texts[path] and heading not in found.texts[path]:
                 before = Began(place)
                 names = {"path": path, "heading": heading, "other": other}
-                judged = partial(judge, path, other, heading, before)
-                return target(names, judged, before)
+                return target(names, partial(judge, path, other, heading, before), before)
     raise NoTarget(messages.rf2_no_section())
 
 
-def anchored(other: str, path: str, old: str | None, new: str | None) -> bool:
-    """What the right end does to the other document: it gained anchors, and lost no text and no anchor."""
+def gained_anchors(other: str, path: str, old: str | None, new: str | None) -> bool:
+    """What the right end does to the other document: without its new anchors, every line stands as it did,
+    and no old anchor is gone."""
     if path != other or old is None or new is None:
         return False
 
-    def words(text: str) -> list[str]:
-        return [line.strip() for line in EMPTY.sub("", text).splitlines() if line.strip()]
+    def lines(text: str) -> list[str]:
+        return [line.rstrip() for line in EMPTY.sub("", text).splitlines() if line.strip()]
 
-    return words(old) == words(new) and explicit_anchors(mask(old)) <= explicit_anchors(mask(new))
+    return lines(old) == lines(new) and explicit_anchors(mask(old)) <= explicit_anchors(mask(new))
 
 
 def judge(path: str, other: str, heading: str, before: Began, run: Run) -> Verdict | Question:
     after = state(run.place)
-    early = first(ENDS, run, before, after, kept=[path, other])
+    early = first(ENDS, run, before, after, path, other)
     given = early or _judged(path, other, heading, before, after, run)
-    return if_nothing_else(ENDS, given, before, grown(path), partial(anchored, other))
+    return if_nothing_else(ENDS, given, before, grown(path), partial(gained_anchors, other))
 
 
 def _judged(path: str, other: str, heading: str, before: Began, after: State, run: Run) -> Verdict | Question:
-    was = before.found
-    if path not in after.texts or other not in after.texts:
-        return ENDS.named("GONE")
-    old, now = was.texts.get(path, ""), after.texts[path]
+    old, now = before.found.texts[path], after.texts[path]
     if old == now:
         return not_done(ENDS, run, before)
-    fresh = new_findings(was, after)
-    own = {each.rule for each in fresh if each.path == path}
-    for rule, end in (("R7", "HEADING"), ("R6", "BAD-ANCHOR"), ("R5", "BAD-LINK")):
-        if rule in own:
-            return ENDS.named(end)
-    if fresh:  # a finding of the page of another rule, or one elsewhere
-        return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
-    added = new_links(old, now)
-    to_other = [link for link in added if leads_to(path, link, other)]
-    if not to_other and any(
-        (target_of(path, link.destination) or "").lower() == other.lower() for link in added
-    ):
-        return ENDS.named("BAD-LINK")  # its case differs, which a disk that keeps case does not resolve
-    if not to_other:
-        if heading.lower() in added_text(old, now).lower():
-            return ENDS.named("NO-LINK")
-        return ENDS.asked("OTHER-WORDS", messages.rf2_does_it_name(heading, other))
-    return _cited(to_other, heading, after.texts[other])
+    fresh = new_findings(before, after)
+    if any(each.path == path and each.rule == "R7" for each in fresh):
+        return ENDS.named("HEADING")
+    red = reddened(ENDS, fresh, path, other)
+    if red is not None:
+        return red
+    links = leading_to(new_links(old, now), path, other)
+    keys = sorted({fragment(link) for link in links} - {""})
+    if keys:
+        return ENDS.named(_of_the_keys(keys, heading, before.found.texts[other], after.texts[other]))
+    if links or heading.lower() in added_text(old, now).lower():
+        return ENDS.named("NO-PLACE")
+    return ENDS.asked("OTHER-WORDS", messages.rf2_does_it_name(heading, other))
 
 
-def _cited(to_other: Sequence[Link], heading: str, text: str) -> Verdict:
-    """The end of the links that lead to the other document, by the place inside it they name."""
-    keys = {fragment(link) for link in to_other} - {""}
-    if not keys:
-        return ENDS.named("FILE-ONLY")
-    before_it = anchors_before(text, heading)
-    if before_it is None:
-        return ENDS.named("HEADING-CHANGED")
-    if any(anchor_count(text, key) > 1 for key in keys):
-        return ENDS.named("ELSEWHERE")
-    if keys & before_it:
-        return ENDS.named("HEADING-KEY" if generated(heading) in keys & before_it else "ANCHORED")
-    if any(anchor_count(text, key) for key in keys):
-        return ENDS.named("ELSEWHERE")
-    return ENDS.named("BAD-ANCHOR")
+def _of_the_keys(keys: Sequence[str], heading: str, old: str, now: str) -> str:
+    """The end of the links that name a place: the best of them counts."""
+    ends = [_stands(now, heading, key) for key in keys]
+    if "ANCHORED" not in ends:
+        return ends[0]
+    key = keys[ends.index("ANCHORED")]
+    return "ODD-KEY" if key == generated(heading) and key not in explicit_anchors(mask(old)) else "ANCHORED"
 
 
 RF2 = Scenario(
