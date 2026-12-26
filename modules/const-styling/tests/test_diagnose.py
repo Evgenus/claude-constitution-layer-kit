@@ -9,6 +9,7 @@ The small project and the ways to look at it are the shared `testing.small_proje
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from collections.abc import Callable
@@ -30,6 +31,7 @@ from constitution_layer_kit.testing.small_project import (
 )
 from made_up_runs import PROJECT, RUNS
 from styling_gate import diagnose_checks, diagnose_scenarios, start
+from styling_gate.checks import read
 
 DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
 PLUGIN = DIAGNOSED.plugin
@@ -129,6 +131,14 @@ def d1_two_reds_no_one_fix(small: Small) -> None:
     same(looked.seen[0].fix, None)
 
 
+def d1_no_document(small: Small) -> None:
+    """The scan is green over no document, which is no pass."""
+    (small.root / DOC).unlink()
+    small.commit("no document")
+    means = "The scan examines no document in this project."
+    same([thing.means for thing in small.look("D1").seen], [means])
+
+
 def d1_refused(small: Small) -> None:
     small.dials(departures=3)
     saw(
@@ -176,7 +186,9 @@ def d1_stale_departure(small: Small) -> None:
 
 @item(44, "D1 relays the scan's own lines word for word, and says what they mean here")
 def test_d1(play: Callable[..., None]) -> None:
-    play(d1_green, d1_red, d1_two_reds_no_one_fix, d1_refused, d1_no_dials, d1_stale_departure)
+    play(
+        d1_no_document, d1_green, d1_red, d1_two_reds_no_one_fix, d1_refused, d1_no_dials, d1_stale_departure
+    )
 
 
 # ---------------------------------------------------------------- D2 and D3: the patterns of the dials
@@ -242,6 +254,27 @@ def d2_departure_paths(small: Small) -> None:
     )
 
 
+def d2_each_list_has_its_own_files(small: Small) -> None:
+    """A departure is matched over the documents that the scan covers, and `guides` over every file."""
+    small.write("docs/b.md", "# B\n\n* x\n")
+    small.write("other/c.md", NOTE)
+    small.write("docs/guide.txt", "Style guide\n")
+    small.commit("more files")
+    entry = {"paths": ["/docs/b.md", "/other/c.md"], "allow": ["list-marker"], "reason": "an old list"}
+    small.dials(territories=["/docs/**"], guides=["/docs/notes/a.md", "/docs/guide.txt"], departures=[entry])
+    same([thing.what.partition(" in ")[0] for thing in small.look("D2").seen], ["`/other/c.md`"])
+
+
+def d2_two_faults(small: Small) -> None:
+    """One fix mends the letter case and the leading `./`."""
+    small.dials(territories=["*.md", "./Docs/Notes/A.md"])
+    fix = (
+        "In `const-styling.territories` in `constitution.yaml`, write `./Docs/Notes/A.md` in the letter case"
+        " of `docs/notes/a.md`: the case of a pattern counts. Take its leading `./` away too."
+    )
+    saw(small.look("D2"), dead("./Docs/Notes/A.md", TERRITORIES, fix))
+
+
 def d2_refused(small: Small) -> None:
     small.dials(territories=[])
     stopped(small.look("D2"), REFUSED)
@@ -255,8 +288,15 @@ def d2_negations_alone(small: Small) -> None:
 
 @item(45, "D2 names a pattern that reaches nothing beside others of its list that do")
 def test_d2(play: Callable[..., None]) -> None:
-    play(d2_one_dead, d2_sound, d2_whole_list_dead, d2_leading_dot, d2_letter_case, d2_departure_paths,
-         d2_refused, d2_negations_alone)  # fmt: skip
+    play(d2_each_list_has_its_own_files, d2_two_faults, d2_one_dead, d2_sound, d2_whole_list_dead,
+         d2_leading_dot, d2_letter_case, d2_departure_paths, d2_refused, d2_negations_alone)  # fmt: skip
+
+
+DOES_NOTHING = (
+    "The negation does nothing. A negated pattern takes out only what an earlier pattern took in. Nor does it"
+    " take a file out of a folder that an earlier pattern took whole. An earlier pattern that ends with"
+    " `/*.md` takes files, and no folder."
+)
 
 
 def d3_takes_nothing(small: Small) -> None:
@@ -267,7 +307,7 @@ def d3_takes_nothing(small: Small) -> None:
             Kind.FINDING,
             f"`!archive/**` in {TERRITORIES}",
             ("it takes out no file that the patterns before it reach",),
-            "The negation does nothing. A negated pattern takes out only what an earlier pattern took in.",
+            DOES_NOTHING,
         ),
     )
 
@@ -313,7 +353,7 @@ def d3_in_guides(small: Small) -> None:
             Kind.FINDING,
             "`!archive/**` in `const-styling.guides` in `constitution.yaml`",
             ("it takes out no file that the patterns before it reach",),
-            "The negation does nothing. A negated pattern takes out only what an earlier pattern took in.",
+            DOES_NOTHING,
         ),
     )
 
@@ -335,14 +375,33 @@ def d3_two_that_overlap(small: Small) -> None:
     same([thing.what for thing in small.look("D3").seen], [f"`!docs/old/b.md` in {TERRITORIES}"])
 
 
+def d3_a_folder_taken_whole(small: Small) -> None:
+    """Under a folder that a pattern took whole no file comes out again, as git reads patterns."""
+    small.write("docs/old/b.md", NOTE)
+    small.commit("an old page")
+    for whole in ("docs/", "docs/**"):
+        small.dials(territories=[whole, "!docs/old/b.md"])
+        same([thing.means for thing in small.look("D3").seen], [DOES_NOTHING])
+    small.dials(territories=["docs/**/*.md", "!docs/old/b.md"])
+    quiet(small.look("D3"), "1 negated pattern")
+
+
+def d3_just_half(small: Small) -> None:
+    """A negation that takes out one half and leaves the other is no fact."""
+    small.write("docs/b.md", NOTE)
+    small.commit("two")
+    small.dials(territories=["*.md", "!docs/b.md"])
+    quiet(small.look("D3"), "1 negated pattern")
+
+
 def d3_no_negation(small: Small) -> None:
     idle(small.look("D3"), "no list holds a negated pattern")
 
 
 @item(46, "D3 names a negated pattern that takes nothing out, and one that takes out more than half")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_takes_nothing, d3_first_in_its_list, d3_takes_most, d3_dead_list, d3_in_guides, d3_sound,
-         d3_two_that_overlap, d3_no_negation)  # fmt: skip
+    play(d3_a_folder_taken_whole, d3_just_half, d3_takes_nothing, d3_first_in_its_list, d3_takes_most,
+         d3_dead_list, d3_in_guides, d3_sound, d3_two_that_overlap, d3_no_negation)  # fmt: skip
 
 
 # ---------------------------------------------------------------- D4 to D6: the departures and the guides
@@ -391,6 +450,14 @@ def test_d4(play: Callable[..., None]) -> None:
     play(d4_over_every, d4_sound, d4_one_document, d4_none)
 
 
+def read_by_the_scan(small: Small) -> None:
+    """What the diagnosis takes from the scan's own reader: each table once, and the first heading, empty or
+    not."""
+    table = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n"
+    same(read(f"# T\n\n{table}\ntext\n\n{table}").tables, 2)
+    same([hit.signature.value for hit in read("#\n\n# Second\n").hits], ["second-h1"])
+
+
 GUIDE = "---\nid: style-guide\ntitle: Style guide — the defaults\n---\n\n# Style guide\n"
 GUIDES = "`const-styling.guides` in `constitution.yaml`"
 
@@ -425,7 +492,7 @@ def d5_two_by_title(small: Small) -> None:
                 "the key is absent, and 2 documents are titled as a style guide: `docs/old/STYLE.md`,"
                 " `docs/style.md`",
             ),
-            "The style skill looks for a document of that title, so a session may follow either of them.",
+            "The style skill looks for a document of that title, so a session may follow any of them.",
         ),
     )
 
@@ -479,6 +546,24 @@ def d5_forms_of_an_envelope(small: Small) -> None:
         same(len(small.look("D5").seen), 1)
 
 
+def d5_path_with_the_signs_of_a_pattern(small: Small) -> None:
+    """The fix gives a pattern that reaches the guide, and the scan is green once it is made."""
+    small.write("docs/style [v2].md", GUIDE)
+    small.commit("a guide")
+    (thing,) = small.look("D5").seen
+    pattern = "/docs/style \\[v2\\].md"
+    assert pattern in str(thing.fix), thing.fix
+    small.dials(guides=[pattern])
+    quiet(small.look("D5"))
+    same(small.look("D1").seen[0].means, PASSES)
+
+
+def d5_guidelines(small: Small) -> None:
+    small.write("docs/other.md", "# Style guidelines of the web pages\n")
+    small.commit("guidelines")
+    quiet(small.look("D5"), "2 Markdown files")
+
+
 def d5_sound(small: Small) -> None:
     small.write("docs/style.md", GUIDE)
     small.write("docs/guide-to-styles.md", "# A guide to the styles of the shop\n")
@@ -493,6 +578,9 @@ def d5_sound(small: Small) -> None:
 @item(48, "D5 tells a document titled as a style guide that the dial `guides` does not name")
 def test_d5(play: Callable[..., None]) -> None:
     play(
+        read_by_the_scan,
+        d5_path_with_the_signs_of_a_pattern,
+        d5_guidelines,
         d5_found_by_title,
         d5_two_by_title,
         d5_not_named,
@@ -699,6 +787,17 @@ def d8_subagent_breaks(small: Small) -> None:
     )
 
 
+def d8_another_line(small: Small) -> None:
+    """A hook that ends well and names no skill is a hook that breaks; so is a subagent's that fails."""
+    another = small.copied_plugin("echo 'another line'\n", "print-skill-pointer.sh")
+    same([thing.kind for thing in small.look("D8", another).seen], [Kind.FINDING])
+    shutil.rmtree(another)
+    line = json.dumps({"hookSpecificOutput": {"additionalContext": POINTER}})
+    script = f"if [ $# -gt 0 ]; then printf '%s\\n' '{line}'; exit 1; fi\nprintf '%s\\n' '{POINTER}'\n"
+    failing = small.copied_plugin(script, "print-skill-pointer.sh")
+    same([thing.kind for thing in small.look("D8", failing).seen], [Kind.FINDING, Kind.RELAY])
+
+
 def d8_hooks_off(small: Small) -> None:
     small.write_json(SETTINGS, {"disableAllHooks": True})
     stopped(small.look("D8"), "`disableAllHooks` stands in .claude/settings.json, so no hook runs here")
@@ -714,7 +813,7 @@ def d8_switched_off(small: Small) -> None:
 
 @item(51, "D8 relays the pointer line a session and a subagent are told, and tells a hook that breaks")
 def test_d8(play: Callable[..., None]) -> None:
-    play(d8_pointer, d8_start_breaks, d8_subagent_breaks, d8_hooks_off, d8_switched_off)
+    play(d8_another_line, d8_pointer, d8_start_breaks, d8_subagent_breaks, d8_hooks_off, d8_switched_off)
 
 
 # ---------------------------------------------------------------- D9: accepted

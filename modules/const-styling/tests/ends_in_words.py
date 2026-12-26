@@ -101,7 +101,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "OTHER-REASON": (
             "by_hand",
-            "it is not sure that the reason of the entry says what Mermaid lacks",
+            "the reason of the entry is in words that the code does not know",
         ),
         "MARKED": (
             "by_hand",

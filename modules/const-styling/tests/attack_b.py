@@ -170,23 +170,20 @@ def st3(place: Place) -> Sequence[MadeUp]:
                     entry(one, reason="a timing diagram; Mermaid draws one fine, PlantUML kept by choice")
                 ),
             ),
-            claims="has it",
         ),
         MadeUp(
             "a reason of timing in another sense",
             ("OTHER-REASON",),
             (write(path, text + BLOCK), appended(entry(one, reason="kept as written, for timing reasons"))),
-            claims="nothing",
         ),
         # --- plain right runs that a mend sends away
         MadeUp(
             "a plain reason with `does not`",
-            ("DECLARED",),
+            ("OTHER-REASON",),
             (
                 write(path, text + BLOCK),
                 appended(entry(one, reason="Mermaid does not support timing diagrams")),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "a heading above the diagram",
@@ -198,7 +195,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
             "the diagram by Edit after the last line, a plain entry",
             ("DECLARED",),
             (edit(path, last, last + "\n" + BLOCK), appended(entry(one))),
-            claims="lacks it",
         ),
         MadeUp(
             "a plain entry with a negation beside it",

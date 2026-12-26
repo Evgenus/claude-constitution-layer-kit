@@ -19,8 +19,9 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
 ## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
-   session). One skill, one scan, and two advisory hooks that name the skill. The skill, `style-defaults`, reads the project's style guide.
-   The model is offered it before a diagram, a table, a formula or a heading below level three is
+   session). Two skills, one scan, and two advisory hooks that name the skill `style-defaults`. That skill reads the
+   project's style guide. The other skill, `diagnose`, only you start (step 8).
+   The model is offered `style-defaults` before a diagram, a table, a formula or a heading below level three is
    written. It is also offered before a callout, a fenced block or a template is written. The scan reads the covered Markdown
    files for twelve traces of the defaults and reports each that no departure allows.
 

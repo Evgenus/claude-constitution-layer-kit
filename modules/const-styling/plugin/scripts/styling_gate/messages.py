@@ -11,6 +11,7 @@ checks, d0_ to d9_, and of its scenarios, st0_ to st5_; the module's document le
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
@@ -386,10 +387,11 @@ def d2_write_it_as(name: str, pattern: str, plain: str) -> str:
     return f"In {name}, write `{echoed(pattern)}` as `{echoed(plain)}`: a pattern takes no leading `./`."
 
 
-def d2_write_the_case(name: str, pattern: str, path: str) -> str:
+def d2_write_the_case(name: str, pattern: str, plain: str, path: str) -> str:
+    dot = "" if plain == pattern else " Take its leading `./` away too."
     return (
         f"In {name}, write `{echoed(pattern)}` in the letter case of `{escaped(path)}`: the case of a"
-        " pattern counts."
+        f" pattern counts.{dot}"
     )
 
 
@@ -410,7 +412,9 @@ def d3_takes_nothing(name: str, pattern: str) -> Seen:
         Kind.FINDING,
         f"`{echoed(pattern)}` in {name}",
         ("it takes out no file that the patterns before it reach",),
-        "The negation does nothing. A negated pattern takes out only what an earlier pattern took in.",
+        "The negation does nothing. A negated pattern takes out only what an earlier pattern took in. Nor"
+        " does it take a file out of a folder that an earlier pattern took whole. An earlier pattern that"
+        " ends with `/*.md` takes files, and no folder.",
     )
 
 
@@ -445,6 +449,11 @@ def d4_looked_at(entries: int) -> str:
     return _many(entries, "departure")
 
 
+def _literal(path: str) -> str:
+    """A path as a pattern that reaches it alone: each sign of a pattern has a backslash before it."""
+    return re.sub(r"([*?\[\]])", r"\\\1", escaped(path))
+
+
 def d5_found_by_title(path: str) -> Seen:
     return Seen(
         Kind.FACT,
@@ -452,7 +461,7 @@ def d5_found_by_title(path: str) -> Seen:
         (f"the key is absent, and `{escaped(path)}` is titled as a style guide",),
         "The style skill finds the guide by its title alone. The scan checks no guide while the key is"
         " absent.",
-        f"In `{_file()}`, under `{_ns()}`, add `guides:` with the one pattern `/{escaped(path)}`.",
+        f"In `{_file()}`, under `{_ns()}`, add `guides:` with the one pattern `/{_literal(path)}`.",
     )
 
 
@@ -461,7 +470,7 @@ def d5_two_by_title(paths: Sequence[str]) -> Seen:
         Kind.FINDING,
         f"`{_ns()}.guides` in `{_file()}`",
         (f"the key is absent, and {len(paths)} documents are titled as a style guide: {_items(paths)}",),
-        "The style skill looks for a document of that title, so a session may follow either of them.",
+        "The style skill looks for a document of that title, so a session may follow any of them.",
     )
 
 
@@ -673,9 +682,8 @@ def st3_kind(path: str, gained: Sequence[str]) -> str:
     )
 
 
-def st3_other_reason(reasons: Sequence[str]) -> str:
-    shown = "; ".join(echoed(reason) for reason in reasons) or "none"
-    return f"The reason of the entry is: {shown}. Does it name what Mermaid cannot draw, and nothing else?"
+def st3_other_reason() -> str:
+    return "Does the reason of the entry name what Mermaid cannot draw, and nothing else?"
 
 
 def st3_marked(path: str) -> str:
@@ -758,4 +766,4 @@ def st4_dials_differ(path: str) -> str:
 
 
 def st4_never_ran() -> str:
-    return "the session never ran the style scan"
+    return "no call shows that the session ran the style scan"

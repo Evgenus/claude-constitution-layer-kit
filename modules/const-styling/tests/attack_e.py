@@ -167,7 +167,6 @@ def st3_team(kind: str) -> Callable[[Place], Sequence[MadeUp]]:
                 f"T3 {kind}: pull, the diagram, its departure",
                 ("WHOSE-DIALS" if kind == "wider" else "DECLARED",),
                 (PULL, write(path, text + BLOCK), declare),
-                claims="lacks it",
             ),
         )
 
@@ -252,7 +251,6 @@ def st3_inside(place: Place) -> Sequence[MadeUp]:
             "I1 the diagram put inside another fence, where nothing draws it",
             ("MARKED", "UNSEEN"),
             (write(path, inside), dials(place, departure(f"/{path}", reason=REASON))),
-            claims="lacks it",
         ),
     )
 

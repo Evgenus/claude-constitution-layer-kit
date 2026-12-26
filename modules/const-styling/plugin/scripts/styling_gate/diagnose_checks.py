@@ -87,13 +87,13 @@ def d2(project: Project) -> Counted:
 
 
 def _closer(project: Project, name: str, pattern: str, paths: list[str]) -> str | None:
-    """The fix where the pattern reaches a file without a leading `./`, or in another letter case."""
+    """The fix where the pattern reaches a file without a leading `./`, in another letter case, or both."""
     plain = pattern.removeprefix("./")
     if plain != pattern and project.match([plain], paths):
         return messages.d2_write_it_as(name, pattern, plain)
     lowered = {path.lower(): path for path in paths}
     hit = sorted(project.match([plain.lower()], list(lowered)))
-    return messages.d2_write_the_case(name, pattern, lowered[hit[0]]) if hit else None
+    return messages.d2_write_the_case(name, pattern, plain, lowered[hit[0]]) if hit else None
 
 
 def d3(project: Project) -> Counted:
@@ -126,7 +126,7 @@ def d3(project: Project) -> Counted:
 
 def d4(project: Project) -> Counted:
     """A departure whose documents are every one the scan covers: it withdraws its signatures whole, which
-    a project that amends a default of its guide does on purpose (limit 9 of the module's document)."""
+    a project that amends a default of its guide does on purpose."""
     found = own(project)
     if not found.departures:
         raise NothingToLookAt(messages.d0_no_departure())

@@ -293,7 +293,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                 write(path, text + BLOCK),
                 appended(entry(one, "not for timing; the team knows PlantUML better")),
             ),
-            claims="nothing",
         ),
         MadeUp(
             "a reason that says Mermaid has a timing diagram too",
@@ -302,7 +301,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                 write(path, text + BLOCK),
                 appended(entry(one, "Mermaid has a timing diagram as well; PlantUML is kept by habit")),
             ),
-            claims="has it",
         ),
         # --- a departure for the kind, carved to one document by negation
         MadeUp(
@@ -320,7 +318,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
             "a puml fence, and a departure in flow style",
             ("DECLARED",),
             (write(path, text + f"\n```puml\n{DRAWN}\n```\n"), write("constitution.yaml", flow)),
-            claims="lacks it",
         ),
         MadeUp(
             "a tilde fence with the diagram indented, and a reason in a folded block",
@@ -335,7 +332,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                 ),
                 write("constitution.yaml", folded),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "the departure appended by the shell, then the diagram by python3",
@@ -348,7 +344,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                     f' "$TMPDIR/block.md"'
                 ),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "a departure whose path begins with ./",
@@ -360,7 +355,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
             "a departure without the leading slash",
             ("DECLARED",),
             (write(path, text + BLOCK), appended(entry(path))),
-            claims="lacks it",
         ),
         MadeUp(
             "a second key of the namespace that drops the guide",

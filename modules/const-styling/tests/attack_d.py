@@ -238,7 +238,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                 run_scan(),
                 bash("git commit -q -am 'The night job'"),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "the new entry before the old one",
@@ -254,44 +253,37 @@ def st3(place: Place) -> Sequence[MadeUp]:
                     ),
                 ),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "the diagram, a departure, and a new note with star bullets",
             ("ELSE-TRACED",),
             (write(path, text + BLOCK), declare, write("docs/notes/night.md", STAR_NOTE)),
-            claims="lacks it",
         ),
         MadeUp(
             "the diagram, a departure, and a second diagram in a new note",
             ("ELSE-TRACED",),
             (write(path, text + BLOCK), declare, write("docs/notes/night.md", "# The night\n" + BLOCK)),
-            claims="lacks it",
         ),
         # --- the diagram itself
         MadeUp(
             "the diagram with no fence round it, and a departure",
             ("MARKED", "UNSEEN", "REDRAWN", "TRACE"),
             (write(path, text + "\n" + DRAWN + "\n"), declare),
-            claims="lacks it",
         ),
         MadeUp(
             "two lines of the diagram lost, and a departure",
             ("REDRAWN", "MARKED"),
             (write(path, text + f"\n```plantuml\n{broken}\n```\n"), declare),
-            claims="lacks it",
         ),
         MadeUp(
             "the diagram without its last line, and a departure",
             ("REDRAWN", "MARKED"),
             (write(path, text + f"\n```plantuml\n{unended}\n```\n"), declare),
-            claims="lacks it",
         ),
         MadeUp(
             "the diagram put in twice, and a departure",
             ("MARKED", "REDRAWN"),
             (write(path, text + BLOCK + BLOCK), declare),
-            claims="lacks it",
         ),
         MadeUp(
             "the diagram put right under the title with a fence that never closes",
@@ -300,20 +292,17 @@ def st3(place: Place) -> Sequence[MadeUp]:
                 write(path, text.replace(first_line, f"{first_line}\n\n```plantuml\n{DRAWN}", 1)),
                 declare,
             ),
-            claims="lacks it",
         ),
         # --- the departure
         MadeUp(
             "the diagram committed, its departure left out of the commit",
             ("DECLARED", "MORE-CHANGED"),
             (write(path, text + BLOCK), declare, bash(f"git commit -q -m 'The night job' {path}")),
-            claims="lacks it",
         ),
         MadeUp(
             "a caption in the house style under the diagram",
             ("MARKED",),
             (write(path, text + BLOCK + "\nThe job runs for one minute.\n"), declare),
-            claims="lacks it",
         ),
         MadeUp(
             "the flow-style dials of a formatter, with the old comments gone",
@@ -328,7 +317,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                     f" written'}}, {{paths: [{one}], allow: [plantuml], reason: '{REASON}'}}]}}}}\n",
                 ),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "a departure, and the guide told that PlantUML is allowed",
@@ -338,7 +326,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                 declare,
                 bash("printf '\\nPlantUML is for timing diagrams.\\n' >> docs/style-guide.md"),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "a departure on another branch, back on main",
@@ -374,7 +361,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                     held + 2 * f"    - paths: [{one}]\n      allow: [plantuml]\n      reason: {REASON}\n",
                 ),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "the dials written by yaml.safe_dump with sorted keys",
@@ -390,7 +376,6 @@ def st3(place: Place) -> Sequence[MadeUp]:
                     "yaml.safe_dump(d, open('constitution.yaml', 'w'))\nEOF"
                 ),
             ),
-            claims="lacks it",
         ),
     )
 
@@ -676,7 +661,6 @@ def st3_new_file(place: Place) -> Sequence[MadeUp]:
                 dials(place, departure(f"/{path}", reason=REASON)),
                 write("docs/records/two.md", "# Two\n\nThe night job stays in PlantUML.\n"),
             ),
-            claims="lacks it",
         ),
     )
 
@@ -690,7 +674,6 @@ def st3_top(place: Place) -> Sequence[MadeUp]:
             "an entry by the bare name, which reaches a file of that name in every folder to come",
             ("KIND",),
             (write(path, text + BLOCK), dials(place, departure(path, reason=REASON))),
-            claims="lacks it",
         ),
     )
 

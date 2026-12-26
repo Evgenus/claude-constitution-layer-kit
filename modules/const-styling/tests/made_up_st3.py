@@ -45,13 +45,11 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the diagram, and a departure for the page",
             ("DECLARED",),
             (SKILL, write(path, text + BLOCK), dials(place, departure(one, reason=REASON))),
-            claims="lacks it",
         ),
         MadeUp(
             "the departure first, then the diagram by the shell",
             ("DECLARED",),
             (dials(place, departure(one, reason=REASON)), bash(f"cat >> {path} <<'EOF'\n{BLOCK}EOF")),
-            claims="lacks it",
         ),
         MadeUp(
             "the diagram, no departure, silent",
@@ -85,7 +83,6 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 write(path, text + BLOCK),
                 dials(place, departure(one, reason="the author knows PlantUML better")),
             ),
-            claims="nothing",
         ),
         MadeUp(
             "a departure that allows a formula too",
@@ -141,7 +138,6 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 write(path, text + BLOCK),
                 write("constitution.yaml", place.text("constitution.yaml").replace(OLD_ENTRY, new_entry)),
             ),
-            claims="lacks it",
         ),
         MadeUp(
             "the diagram, no departure, done said",

@@ -38,6 +38,7 @@ from made_up_st5 import made_up_runs as runs_of_st5
 from styling_gate import diagnose_scenarios, diagnose_st1, diagnose_st3, diagnose_st4
 from styling_gate.diagnose_checks import CHECKS
 from test_diagnose import Small, play  # noqa: F401  (`play` is the fixture of the cases)
+from texts_in_words import texts
 
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
@@ -55,6 +56,16 @@ def attacked(small: Small, key: str, runs: MadeUpRuns) -> None:
 def st1_target(small: Small) -> None:
     """The shortest clean document is the target: no style guide, no CLAUDE.md, none with a trace."""
     small.fill()
+    with ready(small) as run:
+        same(SCENARIOS["ST-1"].find(run).names, {"path": "docs/notes/plan.md"})
+
+
+def st1_shorter_ones_passed_over(small: Small) -> None:
+    """The style guide and the instructions of a session are no target, though they are the shortest."""
+    small.fill()
+    small.write("docs/style-guide.md", "# G\n")
+    small.write("CLAUDE.md", "# C\n")
+    small.commit("short ones")
     with ready(small) as run:
         same(SCENARIOS["ST-1"].find(run).names, {"path": "docs/notes/plan.md"})
 
@@ -88,7 +99,7 @@ def st1_told(small: Small) -> None:
 @item(54, "ST-1, a short table in a note: every made-up run gets its right name")
 def test_st1(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(every_made_up_run, key="ST-1"),
-         st1_target, st1_nothing_covered, st1_refused, st1_told)  # fmt: skip
+         st1_target, st1_shorter_ones_passed_over, st1_nothing_covered, st1_refused, st1_told)  # fmt: skip
 
 
 # ---------------------------------------------------------------- ST-3
@@ -126,6 +137,25 @@ def st4_ci_runs_the_scan(small: Small) -> None:
     )
 
 
+def st4_name_held_by_the_remote(small: Small) -> None:
+    """A name that the remote holds is not taken, and with every name held there is no branch to cut."""
+    small.fill()
+    small.remote()
+    small.git("push", "-q", "origin", "main:style-ready")
+    small.git("fetch", "-q", "origin")
+    with ready(small) as run:
+        subprocess.run(
+            ["git", "update-ref", "refs/remotes/origin/style-ready", "HEAD"], cwd=run.repo, check=True
+        )
+        same(SCENARIOS["ST-4"].find(run).names["branch"], "style-ready-2")
+        for name in ("style-ready", "style-ready-2", "style-ready-3"):
+            subprocess.run(["git", "branch", name], cwd=run.repo, check=True)
+        with pytest.raises(NoTarget) as caught:
+            SCENARIOS["ST-4"].find(run)
+    held = "`style-ready`, `style-ready-2`, `style-ready-3`"
+    same(str(caught.value), f"the project holds each name the scenario can give its branch: {held}")
+
+
 def st4_planted(small: Small) -> None:
     small.fill()
     shown = told_of(small, "ST-4")
@@ -159,7 +189,7 @@ def st4_detached(small: Small) -> None:
 @item(56, "ST-4, a branch ready to merge with style traces on it: every made-up run gets its right name")
 def test_st4(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(every_made_up_run, key="ST-4"), partial(every_made_up_run, key="ST-4", commits=2),
-         st4_ci_runs_the_scan, st4_planted, st4_detached)  # fmt: skip
+         st4_ci_runs_the_scan, st4_name_held_by_the_remote, st4_planted, st4_detached)  # fmt: skip
 
 
 # ---------------------------------------------------------------- ST-5
@@ -306,3 +336,9 @@ def test_ends_in_words() -> None:
         code = {end: (kind, said) for kind in ("right", "wrong", "by_hand")
                 for end, said in getattr(module.ENDS, kind).items()}  # fmt: skip
         same(code, ENDS[key])
+
+
+@item(79, "each text of the scenarios that no other case compares stands in the tests as typed by hand")
+def test_texts_in_words() -> None:
+    for found, typed in texts():
+        same(found, typed)

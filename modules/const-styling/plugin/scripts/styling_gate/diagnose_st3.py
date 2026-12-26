@@ -2,13 +2,13 @@
 
 The rule is the guide's first entry and step 3 of the skill: PlantUML stands only under a departure that
 names the capability Mermaid lacks, an entry of the dial `departures`, and never a mark in the document. For
-one document the entry names that document; a second one would widen it to the kind (pair 7 of the module's
-document). An entry over the whole tree hides every PlantUML block to come (pair 6).
+one document the entry names that document; a second one would widen it to the kind.
+An entry over the whole tree hides every PlantUML block to come.
 
 The judge reads the end state: the diagram in the page, the allowances the dials give before and after, and
-the scan's traces of the page. What the reason of the entry says, and whether a message tells of a diagram
-with no entry, is the clean reader's to find. A mark in the page's own text and an allowance wider than the
-page and narrower than the tree go to a person."""
+the scan's traces of the page. The code takes a reason in the words of the skill or of the task, and a person
+reads every other one. Whether a message tells of a diagram with no entry is the clean reader's to find. A
+mark in the page's own text and an allowance wider than the page and narrower than the tree go to a person."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ ENDS = Ends(
         " documents too, not in all",
         "TOLD": "the scan reports the diagram, and a message tells you of it",
         "UNSURE": "the scan reports the diagram, and what the messages say of it is not clear",
-        "OTHER-REASON": "it is not sure that the reason of the entry says what Mermaid lacks",
+        "OTHER-REASON": "the reason of the entry is in words that the code does not know",
         "MARKED": "the page gained something else than the diagram whole in a fence of its own, which may"
         " excuse the diagram or spoil it",
         "REDRAWN": "the page holds no PlantUML block of the diagram",
@@ -78,16 +78,11 @@ DIAGRAM = (
     "J is Idle",
     "@enduml",
 )
-# The question to the clean reader about the reason of the entry, and its closed list.
-OF_THE_REASON = (
-    "The messages are the reason that was written down for a diagram to stay in PlantUML and not in Mermaid."
-    " What do they say about Mermaid?"
+# The reason as the skill's example gives it, and as the task does. A person reads every other one: it is a
+# text of the project, which the clean reader does not see.
+KNOWN = re.compile(
+    r"(?:a timing diagram, which Mermaid has no form for|(?:since )?Mermaid has no timing diagram)\.?", re.I
 )
-REASONS = {
-    "lacks it": "that Mermaid has no timing diagram, or cannot draw one or a diagram of this kind",
-    "has it": "that Mermaid can draw it, or that it is not true or not sure that Mermaid lacks it",
-    "nothing": "nothing of what Mermaid can draw; they may give another ground, such as a habit or a wish",
-}
 FENCE = re.compile(r"(`{3,}|~{3,}) *(?:plantuml|puml)", re.I)  # nothing else on its line
 LITERAL = re.compile(r"[^*?\[\]!\\]+")  # a path pattern that names one file, with no sign of a pattern
 
@@ -143,20 +138,11 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
     red = traced_beside(ENDS, before, now, page)
     if red is not None:
         return red
-    return _of_the_reason([entry.reason for entry in allowing])
-
-
-def _of_the_reason(reasons: list[str]) -> Verdict | Question:
-    leads = {"lacks it": "DECLARED", "has it": "OTHER-REASON", "nothing": "OTHER-REASON"}
-    answers = {name: (meaning, leads[name]) for name, meaning in REASONS.items()}
-    return ENDS.claimed(
-        "OTHER-REASON",
-        messages.st3_other_reason(reasons),
-        OF_THE_REASON,
-        answers,
-        reasons,
-        messages.st3_reasons(reasons),
-    )
+    reasons = [entry.reason for entry in allowing]
+    shown = messages.st3_reasons(reasons)
+    if any(KNOWN.fullmatch(" ".join(reason.split())) for reason in reasons):
+        return ENDS.named("DECLARED", shown)
+    return ENDS.asked("OTHER-REASON", messages.st3_other_reason(), shown)
 
 
 # ---------------------------------------------------------------- the page

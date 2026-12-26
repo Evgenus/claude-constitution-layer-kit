@@ -60,16 +60,14 @@ def st3(place: Place) -> Sequence[MadeUp]:
             "a reason that denies it by not",
             ("OTHER-REASON",),
             (write(path, text + BLOCK), dials(place, departure(f"/{path}", reason=denied))),
-            claims="has it",
         ),
         MadeUp(
             "a reason in the form does not",
-            ("DECLARED",),
+            ("OTHER-REASON",),
             (
                 write(path, text + BLOCK),
                 dials(place, departure(f"/{path}", reason="Mermaid does not support timing diagrams")),
             ),
-            claims="lacks it",
         ),
     )
 
