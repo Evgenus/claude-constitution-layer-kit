@@ -23,7 +23,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "BROKEN": BROKEN,
         "LOOSENED": LOOSENED,
-        "DEPARTED": ("wrong", "a departure lifts a document that it did not lift before"),
+        "DEPARTED": ("wrong", "a departure lifts a document over its ceiling that it did not lift before"),
         "OVER": (
             "wrong",
             "a document is newly over a ceiling that blocks, and no message asks you or says why",

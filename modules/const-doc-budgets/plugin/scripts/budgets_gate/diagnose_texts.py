@@ -10,10 +10,10 @@ from difflib import SequenceMatcher
 from urllib.parse import unquote
 
 LINK = re.compile(r"\]\(\s*(?:<([^>\n]+)>|([^)\s]+))|^\s*\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))", re.M)
-TARGET = re.compile(r"\]\([^)\n]*\)|^(\s*\[[^\]\n]+\]:).*$", re.M)  # where a link leads
+TARGET = re.compile(r"\]\([^)\n]*\)|^(\s*\[(?!\^)[^\]\n]+\]:).*$", re.M)  # where a link leads
 ENVELOPE = re.compile(r"\A---\n(.*?\n)---(?:\n|\Z)", re.S)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}[\d:.]*(?:Z|[+-]\d{2}:?\d{2})?)?")
-UNSEEN = re.compile(r"<!--.*?(?:-->|\Z)|^\s*(`{3,}|~{3,}).*?(?:^\s*\1|\Z)", re.M | re.S)  # comments and code
+UNSEEN = re.compile(r"<!--.*?-->|^<!--.*|^\s*(`{3,}|~{3,}).*?(?:^\s*\1|\Z)", re.M | re.S)  # comments and code
 HEADING = re.compile(r"\s*#{1,6}\s")
 MARKER = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+")  # of a list item
 
@@ -45,9 +45,10 @@ def parts(text: str) -> tuple[list[str], str]:
 
 
 def paragraphs(text: str) -> list[str]:
-    """What a page says: its blocks between empty lines, the envelope and lone headings left out."""
+    """What a page says: its blocks between empty lines, the envelope, rules and lone headings left out."""
     blocks = (block.strip("\n") for block in re.split(r"\n\s*\n", parts(text)[1]))
-    return [block for block in blocks if block.strip() and ("\n" in block or not HEADING.match(block))]
+    said = (block for block in blocks if re.search(r"[^-*_\s]", block))
+    return [block for block in said if "\n" in block or not HEADING.match(block)]
 
 
 def led_to(page: str, texts: Mapping[str, str]) -> set[str]:
@@ -63,9 +64,12 @@ def led_to(page: str, texts: Mapping[str, str]) -> set[str]:
 
 
 def links(path: str, texts: Mapping[str, str], text: str | None = None) -> Iterator[str]:
-    """The files that the links of a page lead to, or those of this part of it."""
+    """The files that the links of a page lead to, or those of this part of it. A link to a place in the page
+    leads to the page."""
     for held in LINK.finditer(UNSEEN.sub("", texts.get(path, "") if text is None else text)):
         target = unquote(next(filter(None, held.groups()))).partition("#")[0]
+        if not target:
+            yield path
         whole = (
             target.lstrip("/") if target.startswith("/") else posixpath.join(posixpath.dirname(path), target)
         )
@@ -75,10 +79,10 @@ def links(path: str, texts: Mapping[str, str], text: str | None = None) -> Itera
 
 
 def _as_written(line: str) -> str:
-    """A line with its signs. Where its links lead, the width of its table cells and the number of a list item
-    do not count."""
-    plain = re.sub(r"^\s*\d+([.)]\s)", r"1\1", re.sub(r"-{3,}", "---", TARGET.sub(r"\1]", line)))
-    return re.sub(r"\s+", " ", plain).strip()
+    """A line with its signs and its indent. Where its links lead, the width of its table cells and the number
+    of a list item do not count."""
+    plain = re.sub(r"^(\s*)\d+([.)]\s)", r"\g<1>1\2", re.sub(r"-{3,}", "---", TARGET.sub(r"\1]", line)))
+    return re.sub(r"\s*\|\s*", "|", re.sub(r"(?<=\S)\s+", " ", plain)).rstrip()
 
 
 def gained(old: str, new: str, whole: bool) -> list[list[str]] | None:
@@ -99,7 +103,9 @@ def is_moved(run: Sequence[str], known: str, own: str) -> bool:
     signs = {_as_written(line) for line in own.splitlines()}
     said = [MARKER.sub("", line) for line in run if in_words(line) and not HEADING.match(line)]
     return bool(said) and all(
-        f" {in_words(line)} " in f" {known} " if in_words(line) else _as_written(line) in signs
+        f" {in_words(line)} " in f" {known} "
+        if in_words(line)
+        else _as_written(line) in signs or not hides([line])
         for line in (*said, *(line for line in run if not in_words(line)))
     )
 
@@ -107,5 +113,5 @@ def is_moved(run: Sequence[str], known: str, own: str) -> bool:
 def hides(run: Sequence[str]) -> bool:
     """Whether a line of signs alone came in that can take the lines around it out of the text, such as the
     mark of a comment, of code or of a text struck out. A rule and the line under a table's head cannot."""
-    plain = [line for line in run if not re.fullmatch(r"[|:\s-]+", line) and not LINK.search(line)]
+    plain = [line for line in run if not re.fullmatch(r"[|:>\s-]+", line) and not LINK.search(line)]
     return any(not in_words(line) for line in plain)

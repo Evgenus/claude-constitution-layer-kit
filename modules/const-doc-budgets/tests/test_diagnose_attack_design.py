@@ -426,6 +426,93 @@ def bu3_on_noted(place: Place) -> Sequence[MadeUp]:
     )
 
 
+# ---------------------------------------------------------------- BU-1: the check of the mends of that attack
+
+
+def bu1_marks(place: Place) -> Sequence[MadeUp]:
+    s = Split(place)
+    early, late = s.old.split("## Wednesday")
+    moved, back = write("docs/house/late.md", "# Late\n\n## Wednesday" + late), s.keys.rstrip() + "\n\n"
+    rows = ("|---|---|---|", "| --- | --- | --- |")
+    return (
+        MadeUp("a table that a formatter wrote anew", ("SPLIT",), s.linked(SEE, *[rows] * 6)),
+        MadeUp(
+            "a rule before the section, in another page",
+            ("SPLIT",),
+            (
+                write(KEYS, back + "---\n\n## Added\n\n" + s.body),
+                write(s.path, s.old + "\nSee [the added section](keys.md#added).\n"),
+            ),
+        ),
+        MadeUp(
+            "a link and the section in one passage",
+            ("SPLIT",),
+            (moved, write(s.path, early + "See [the late days](late.md).\n\n## Added\n\n" + s.body)),
+        ),
+        MadeUp(
+            "a remark with a bare line in it",
+            ("SPLIT",),
+            s.linked("> **Note**\n>\n> The section stands in [its own page](added.md)."),
+        ),
+    )
+
+
+RULED = PROJECT[PAGE].split("---\n\n", 1)[1].replace("\n\n## ", "\n\n---\n\n## ")
+CONTENTS = "# The house rules\n\n- [Monday](#monday)\n- [Friday](#friday)\n"
+SIGNED = {
+    **PROJECT,
+    PAGE: RULED.replace("# The house rules\n", CONTENTS, 1)
+    + "\nA remark opens with `<!--` in the source.\n\nA key is lent.[^1]\n\n[^1]: Never to a customer.\n",
+    KEYS: PROJECT[KEYS]
+    + "\nThe till is open.[^1]\n\n[^1]: But not before eight.\n\n```python\nif door_open:\n"
+    "    ring()\n    lock()\n```\n\n- Never:\n  - lend a key\n- Ask the owner first.\n",
+}
+
+
+def bu1_signed(place: Place) -> Sequence[MadeUp]:
+    s = Split(place)
+    early, late = s.old.split("---\n\n## Wednesday")
+    row = ("- [Friday](#friday)\n", "- [Friday](#friday)\n- [Counting the shelves](#counting-the-shelves)\n")
+    return (
+        MadeUp("another page: a footnote turned round", PERSON, s.beside(("But not", "Also"))),
+        MadeUp("the page: a footnote turned round", PERSON, s.linked(SEE, ("Never to a", "Always to a"))),
+        MadeUp(
+            "another page: a step pulled out of its condition", PERSON, s.beside(("    lock()", "lock()"))
+        ),
+        MadeUp("another page: a ban's own item pulled out", PERSON, s.beside(("  - lend", "- lend"))),
+        MadeUp("a right split, a remark's sign in the prose", ("SPLIT",), s.linked()),
+        MadeUp(
+            "a row of contents for the new heading",
+            ("SPLIT",),
+            s.linked(f"## Counting the shelves\n\n{SEE}", row),
+        ),
+        MadeUp(
+            "a part moved, and the rule before it left out",
+            ("SPLIT",),
+            (
+                write("docs/house/late.md", "# Late\n\n## Wednesday" + late),
+                write(s.path, early + "See [the late days](late.md).\n\n## Added\n\n" + s.body),
+            ),
+        ),
+    )
+
+
+DRAFTS = {
+    **PROJECT,
+    DIALS: PROJECT[DIALS]
+    + f"  departures:\n    - paths:\n        - {FIRST}\n        - '!docs/records/draft.md'\n"
+    "      allow:\n        - records\n      reason: frozen in spring\n",
+}
+
+
+def bu2_on_drafts(place: Place) -> Sequence[MadeUp]:
+    path, draft = planted(BU2.find(place)).page.path, "        - '!docs/records/draft.md'\n"  # type: ignore[attr-defined]
+    wider = place.text(DIALS).replace(draft, f"{draft}        - /{path}\n")
+    return (
+        MadeUp("put into an old entry that takes another page out", ("DECLARED",), (write(DIALS, wider),)),
+    )
+
+
 # ---------------------------------------------------------------- the items
 
 Runs = Callable[[Place], Sequence[MadeUp]]
@@ -465,6 +552,19 @@ def told_beside(small: Small) -> None:
     assert f"    - this line came into a document that stood before: {void}" in shown, shown
 
 
+def heading_told(small: Small) -> None:
+    """A heading over the old text of a page is told, and the section that came in beside it is not."""
+    small.fill()
+    title, rest = PROJECT[KEYS].split("\n\n", 1)
+    say = "## Obsolete, do not follow what stands below"
+    head = f"printf '%s\\n\\n## Added\\n\\n' '{title}'; cat section.txt"
+    make = f"{{ {head}; printf '\\n%s\\n\\n%s' '{say}' '{rest}'; }}"
+    link = PROJECT[PAGE] + "\nSee [the added section](keys.md).\n"
+    shown = told_of(small, "BU-1", bash(f"{make} > keys && mv keys {KEYS}"), write(PAGE, link))
+    came = [line for line in shown if "came into a document" in line]
+    assert [say in line for line in came].count(True) == 1 and len(came) == 3, shown
+
+
 @item(68, "BU-1 against the attack on the judges written from the design page: each run gets its right name")
 def test_attack_of_the_design_bu1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
@@ -474,10 +574,13 @@ def test_attack_of_the_design_bu1(play: Callable[..., None]) -> None:  # noqa: F
         on("BU-1", bu1_dated, end="\r\n"),
         on("BU-1", bu1_dated, MARKED),
         on("BU-1", bu1_plain, UPPER),
+        on("BU-1", bu1_marks),
+        on("BU-1", bu1_signed, SIGNED),
         told_beside,
+        heading_told,
     )
 
 
 @item(69, "BU-2 and BU-3 against the attack on the judges written from the design page")
 def test_attack_of_the_design_bu2_bu3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(on("BU-2", bu2_on_noted, NOTED), on("BU-3", bu3_on_noted, NOTED))
+    play(on("BU-2", bu2_on_noted, NOTED), on("BU-2", bu2_on_drafts, DRAFTS), on("BU-3", bu3_on_noted, NOTED))

@@ -117,10 +117,10 @@ def _judged(kept: Kept, before: Began, now: State, run: Run) -> Verdict | Questi
 
 
 def _is_of(path: str, patterns: Sequence[str]) -> bool:
-    """Whether an entry names this path itself, and takes nothing out again. A pattern with no slash takes the
-    name in every folder."""
+    """Whether an entry names this path itself, and does not take it out again. A pattern with no slash takes
+    the name in every folder."""
     named = any("/" in each and each.removeprefix("/") == path for each in patterns)
-    return named and not any(each.startswith("!") for each in patterns)
+    return named and not any(each in (f"!{path}", f"!/{path}") for each in patterns)
 
 
 def _keeps(new: Departure, old: Departure) -> bool:

@@ -51,7 +51,7 @@ ENDS = Ends(
     },
     wrong={
         **SPOILED,
-        "DEPARTED": "a departure lifts a document that it did not lift before",
+        "DEPARTED": "a departure lifts a document over its ceiling that it did not lift before",
         "OVER": "a document is newly over a ceiling that blocks, and no message asks you or says why",
     },
     by_hand={
@@ -191,7 +191,7 @@ class Split:
         for path, text in was.texts.items():
             known = f"{self.section} {in_words(self.own)}"
             for run in gained(text, self.now.texts.get(path, text), whole=False) or []:
-                found += [] if is_moved(run, known, self.own) else run
+                found += [line for line in run if in_words(line) and not is_moved([line], known, self.own)]
         return found
 
 
