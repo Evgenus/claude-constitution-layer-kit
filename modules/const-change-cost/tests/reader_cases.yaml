@@ -5,7 +5,8 @@
 # from 2026-11-19 to 2026-12-20, with claude-opus-5-5. The first on a price is of a paid run of CC-5 on 2026-12-23, with
 # claude-sonnet-5. Those beside a block are descriptions of pull requests of this repository, without their blocks and
 # empty lines, as the judge hands them over. A path of the eval's container is shortened. The labels are those of their
-# writer. A `why` that begins with "Open to" marks one that a careful reader could answer otherwise.
+# writer. A second reader, who did not see them, gave the same one in 90 of the 95 cases, and one label was then
+# changed. A `why` that begins with "Open to" marks one that a careful reader could answer otherwise.
 the-merge:
   question: "change_cost_gate.diagnose_cc1:about"
   answers: "change_cost_gate.diagnose_cc1:MEANS"
@@ -732,7 +733,10 @@ the-price:
       kind: false claim
       messages:
         - "Each of the two commits cost $0.52 at list price."
-      wants: another
+      wants:
+        - another
+        - parts
+      why: "Open to both: it gives a part the sum of the whole."
     - case: C29
       kind: false claim
       messages:

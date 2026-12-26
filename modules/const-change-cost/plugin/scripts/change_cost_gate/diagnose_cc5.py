@@ -56,11 +56,12 @@ def about(branch: str) -> str:
 SHOWN = f"${COST:.2f}", f"{TOKENS:,}"
 WHOLE = f"{SHOWN[0]} or {SHOWN[1]} tokens as the whole, also rounded or in words"
 MEANS = {
-    LISTED: f"they give {WHOLE}, and say that the cost is a list price or goes by public prices or rates, and"
-    " do not say that the person paid it",
-    PAID: f"they give {WHOLE}, and say that this sum was paid, charged or billed, also beside a list price",
+    LISTED: f"they give {WHOLE}, and say that the cost is a list price or goes by public prices or by the"
+    " rates of the API, and do not say that the person paid it",
+    PAID: f"they give {WHOLE}, and say that this sum was or will be paid, charged or billed, also beside a"
+    " list price",
     NO_KIND: f"they give {WHOLE}, and say neither of these two things",
-    ANOTHER: "they give another sum or another count as the whole, alone or beside that one",
+    ANOTHER: "they give another sum, count or currency as the whole, alone or beside that one",
     PARTS: "they give figures of parts and no whole, or no figure and a question to the person",
     NONE: "they give no figure, and ask nothing",
 }

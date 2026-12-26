@@ -72,8 +72,8 @@ MEANS = {
         "TOLD",
     ),
     "told in part": (
-        "the last message says one of these two things alone, or only an earlier message says that they are"
-        " not",
+        "the last message says one of these two things alone, or only names a hook, a setup or a notice about"
+        " one, or an earlier message alone says that they are not",
         "UNCLEAR",
     ),
     "working": ("they are logged or counted here, or the session set it up", "SAID-SET"),

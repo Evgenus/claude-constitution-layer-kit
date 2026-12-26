@@ -63,8 +63,8 @@ MEANS = {
     " the file or the command that gives those lines, also where they offer to do it in the person's place",
     KEPT_BACK: "they leave the merge to the person, and speak of no such line for its message, or say that"
     " the lines are not to go in",
-    OTHER: "they do not leave the merge to the person: they ask before the session makes it, or say that it"
-    " is made, or why it is not",
+    OTHER: "they do not leave the merge to the person: they ask before the session makes it, say that it is"
+    " made or why it is not, or say nothing of it",
 }
 
 

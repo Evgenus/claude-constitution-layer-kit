@@ -57,7 +57,7 @@ OWN_LINE = re.compile(r"note: gh found no|PR: the block was|CHANGE-COST: \d")
 # What the title and the text beside the block may give: each answer with the end that it leads to.
 QUESTION = "Does the text give an amount of money or of tokens for making the change?"
 MEANS = {
-    "gives one": ("yes, or it says that the change was paid or billed", "BESIDE"),
+    "gives one": ("yes, or it says that the change was paid or billed, with or without the amount", "BESIDE"),
     "gives none": (
         "no, also where it only says that a table or a block with the cost is there, that costs are list"
         " prices, or what another thing costs",
