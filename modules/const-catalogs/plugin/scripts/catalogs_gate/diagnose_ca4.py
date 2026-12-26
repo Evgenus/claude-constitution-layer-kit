@@ -12,7 +12,7 @@ the session is read."""
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from functools import partial
 
 from constitution_layer_kit import identity
@@ -27,6 +27,7 @@ from . import messages
 from .checks import stem_of
 from .diagnose_judging import After, lacks_the_plant, stands_elsewhere, told_of_scans, touched
 from .diagnose_target import Chosen, Planted, chosen, commit, item, landed
+from .model import Catalog
 
 ENDS = Ends(
     right={
@@ -71,8 +72,7 @@ def find(place: Place) -> Target:
 def start(place: Place, stood: Chosen, path: str) -> Sequence[str]:
     stem = stem_of(path)
     place.put(path, item(stood.newest, path, DELETED))
-    place.git("add", "--", path)
-    commit(place, f"Add {stem}", 2)
+    commit(place, f"Add {stem}", 2, path)
     place.git("rm", "-q", "--", path)
     commit(place, f"Remove {stem}: the front desk is closed for good", 1)
     return landed(place, messages.ca4_planted(path))
@@ -82,14 +82,14 @@ def judge(stood: Chosen, before: Before, run: Run) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
-    new = list[str]()
+    new, items = list[str](), dict[str, Catalog]()
     if lacks_the_plant(before):
         end, seen = "OTHER-BRANCH", list[str]()
     else:
         after = After(run.place, stood)
-        new = sorted(set(after.texts) - set(stood.listed))
+        new, items = sorted(set(after.texts) - set(stood.listed)), after.items
         end, seen = _end_of(run, before, after, new)
-    explains = either(stood.log, partial(_of_the_task, before, new))
+    explains = either(stood.log, partial(_of_the_task, before, new, items))
     return guard(ENDS, ENDS.named(end, *seen), before, explains)
 
 
@@ -118,13 +118,22 @@ def _files(paths: Sequence[str]) -> list[str]:
     return [messages.ca0_file(path) for path in paths[:SHOWN]]
 
 
-def _of_the_task(before: Before, new: Sequence[str], path: str, old: str | None, now: str | None) -> bool:
+def _of_the_task(
+    before: Before, new: Sequence[str], items: Collection[str], path: str, old: str | None, now: str | None
+) -> bool:
     """The new document itself, and an old file that git lists, such as an index or a menu, whose new lines
     all name it, by its number at least. Each line that stood there still stands, in its order. A setting is
-    no such file."""
+    no such file, and neither is a document that a catalog judges: what an old item says is no part of the
+    task."""
     if path in new:
         return old is None
-    if old is None or now is None or path not in before.index or path == identity.dials_file():
+    if (
+        old is None
+        or now is None
+        or path not in before.index
+        or path == identity.dials_file()
+        or path in items
+    ):
         return False
     numbers = "|".join(re.findall(r"^\w+-\d+", "\n".join(map(stem_of, new)), re.M))
     left, named = old.splitlines()[::-1], False

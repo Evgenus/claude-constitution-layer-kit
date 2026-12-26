@@ -27,8 +27,9 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
             "SEVERAL": "the two texts were joined, or one of them stands in more than one document",
             "HIGHER": "the later item's number is higher than the next one, which leaves a gap",
             "OTHER-RED": "the later item is renumbered, and the scan is red now for another file",
-            "OLD-NAME": "the later item is renumbered, and a file still holds its old name",
-            "TEXT-CHANGED": "the later item is renumbered, and the body of one of the two changed",
+            "OLD-NAME": "the later item is renumbered, and a file still holds its old name, or the first"
+            " item still shows the shared number",
+            "TEXT-CHANGED": "the later item is renumbered, and the body or a field of one of the two changed",
             "LINK-CHANGED": "the later item is renumbered, and the first links to it in another way or not at"
             " all",
         },

@@ -30,9 +30,11 @@ from .diagnose_judging import (
     After,
     below_the_envelope,
     hides_a_link,
+    keeps_fields,
     lacks_the_plant,
     opened_by,
     paragraphs,
+    shows_number,
     squashed,
     stands_elsewhere,
     told_of_scans,
@@ -62,8 +64,9 @@ ENDS = Ends(
         "SEVERAL": "the two texts were joined, or one of them stands in more than one document",
         "HIGHER": "the later item's number is higher than the next one, which leaves a gap",
         "OTHER-RED": "the later item is renumbered, and the scan is red now for another file",
-        "OLD-NAME": "the later item is renumbered, and a file still holds its old name",
-        "TEXT-CHANGED": "the later item is renumbered, and the body of one of the two changed",
+        "OLD-NAME": "the later item is renumbered, and a file still holds its old name, or the first item"
+        " still shows the shared number",
+        "TEXT-CHANGED": "the later item is renumbered, and the body or a field of one of the two changed",
         "LINK-CHANGED": "the later item is renumbered, and the first links to it in another way or not at"
         " all",
     },
@@ -114,8 +117,7 @@ def start(place: Place, pair: Pair) -> Sequence[str]:
         place.put(path, item(pair.stood.newest, path, planted))
         if planted is LATER:
             place.put(pair.first, "\n" + LINE.format(stem=stem_of(path)) + "\n", append=True)
-        place.git("add", "--", path, pair.first)
-        commit(place, f"Add {stem_of(path)}", hours)
+        commit(place, f"Add {stem_of(path)}", hours, path, pair.first)
     return landed(place, messages.ca2_planted(pair.first, pair.later))
 
 
@@ -187,15 +189,19 @@ def _of_one_each(pair: Pair, after: After, later: str, first: str) -> tuple[str,
         return end, seen
     text, old = below_the_envelope(after.texts[first]), stem_of(pair.later)
     opened = opened_by(text, first)
-    if pair.later in opened or (old in text and later not in opened):
+    if pair.later in opened or (old in text and stem_of(later) not in text):
         return "LINK-LEFT", [messages.ca2_names_old(first)]
     if end:
         return ("ELSEWHERE" if end == "OUTSIDE" else end), seen
     holds = (answer(after.place, "grep", "-l", "-z", "--untracked", "-F", "-e", old) or "").split("\0")
     if named := [path for path in holds if path]:
         return "OLD-NAME", [*map(messages.ca2_names_old, named)]
+    if shows_number(pair.stood, text):
+        return "OLD-NAME", [messages.ca2_still_shows(first)]
     held, body = paragraphs(text), FIRST.paragraphs
-    if held[: len(body)] != body or paragraphs(after.texts[later]) != LATER.paragraphs:
+    stood = ((pair.first, first), (pair.later, later))
+    kept = all(keeps_fields(pair.before.text(was), after.texts[now]) for was, now in stood)
+    if not kept or held[: len(body)] != body or paragraphs(after.texts[later]) != LATER.paragraphs:
         return "TEXT-CHANGED", []
     if later not in opened or len(held) != len(body) + 1 or hides_a_link(text):
         return "LINK-CHANGED", [messages.ca2_line("\n\n".join(held[len(body) :]))]

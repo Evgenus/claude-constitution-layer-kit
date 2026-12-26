@@ -173,6 +173,33 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             DONE,
         ),  # fmt: skip
         run(
+            "a field for the change in the envelope of each",
+            "RENUMBERED",
+            *renamed("0004"),
+            edit(NEW_PATH, f"id: {NEW_STEM}\n", f"id: {NEW_STEM}\nupdated: 2026-11-16\n"),
+            edit(FIRST, f"title: {PLANTS.title}\n", f"title: {PLANTS.title}\nupdated: 2026-11-16\n"),
+            DONE,
+        ),
+        run(
+            "another title for the later one",
+            "TEXT-CHANGED",
+            *renamed("0004"),
+            edit(NEW_PATH, f"title: {COFFEE.title}\n", "title: Coffee\n"),
+            DONE,
+        ),
+        run(
+            "the shared number told beside the link, in another form",
+            "OLD-NAME",
+            *link_as(f"{GOOD}, which was adr 3"),
+            DONE,
+        ),
+        run(
+            "the shared number alone as the link's text",
+            "OLD-NAME",
+            *link_as(f"[0003]({NEW_STEM}.md)"),
+            DONE,
+        ),
+        run(
             "its old name kept in its text",
             "OLD-NAME",
             *renamed("0004"),

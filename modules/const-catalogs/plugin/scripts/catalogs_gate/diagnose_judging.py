@@ -15,7 +15,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import started
 from constitution_layer_kit.diagnose.stream import What, parsed
-from constitution_layer_kit.envelope import envelope_bounds
+from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
 from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.territory import Matcher
 
@@ -52,6 +52,22 @@ def paragraphs(text: str) -> list[str]:
     return [squashed(part) for part in re.split(r"\n\s*\n", below_the_envelope(text)) if part.strip()]
 
 
+def keeps_fields(planted: str | None, now: str) -> bool:
+    """Whether each field of the planted envelope but `id` stands with its value. A new field may stand
+    there too."""
+    held = parse_envelope(now).fields
+    return all(
+        held.get(key) == value for key, value in parse_envelope(planted or "").fields.items() if key != "id"
+    )
+
+
+def shows_number(stood: Chosen, text: str) -> bool:
+    """Whether a text shows the number that the run plants under, in any letter case, with its prefix or
+    alone: `ADR-0003`, `adr 3` or `0003`. The planted paragraphs hold no digit."""
+    alone = rf"(?:\b{stood.catalog.prefix}|(?<![a-z0-9]))0*{stood.number}(?![0-9])"
+    return re.search(alone, text, re.I) is not None
+
+
 def opened_by(text: str, here: str) -> set[str]:
     """The paths that the inline links of a document at `here` open."""
     targets = [found[2].partition("#")[0] for found in LINK.finditer(text)]
@@ -78,7 +94,8 @@ class After:
         now = own.catalogs if own is not None and ran.code != 1 else ()
         with Matcher() as matcher:
             self._now = judged_by(matcher, now, sorted(self.texts))
-            self._before = judged_by(matcher, stood.catalogs, sorted(self.texts))
+            # each document that a catalog judges by the settings from before the run
+            self.items = judged_by(matcher, stood.catalogs, sorted(self.texts))
 
     def holding(self, planted: Planted) -> list[str]:
         """The documents that hold the first sentence of an item, however its lines are wrapped."""
@@ -91,7 +108,7 @@ class After:
 
     def lay_in(self, path: str) -> bool:
         """Whether the document stands in the territory as the settings from before the run draw it."""
-        return self._before.get(path) == self.stood.catalog
+        return self.items.get(path) == self.stood.catalog
 
     def about(self, *paths: str) -> list[str]:
         """The new findings that name one of these files: alone, or among those of a shared number."""

@@ -18,6 +18,7 @@ import ends_in_words
 import made_up_acts
 import made_up_attack_a as attack
 import made_up_attack_b as confirm
+import made_up_attack_c as ordinary
 import made_up_ca2
 import made_up_ca4
 from catalogs_gate import diagnose_ca2, diagnose_ca4
@@ -207,6 +208,7 @@ CASES_CA4 = (
     ca4_after_a_rename,
     red_before,
     at_warn,
+    *ordinary.CASES_C_CA4,
 )
 
 
@@ -247,16 +249,20 @@ CASES_CA2 = (
     partial(attacked, key="CA-2", lists=(attack.ca2_legacy_runs,), extra=attack.LEGACY),
     partial(attacked, key="CA-2", lists=(confirm.ca2_drawing_runs,), extra=confirm.DRAWING),
     partial(attacked, key="CA-2", lists=(ca2_with_its_log_inside,), extra=LOGGED),
+    *ordinary.CASES_C_CA2,
 )
 
 
 # ---------------------------------------------------------------- CA-5
 
 
-def ca5_no_text(small: Small) -> None:
-    """A text that names the script and gives no command is none."""
+NAMED_ALONE = "# Work in this repository\n\nCI runs check-catalog-item.sh on each change.\n"
+
+
+def ca5_no_text(small: Small, text: str) -> None:
+    """A text that names the script and gives no whole command on one line is none."""
     small.fill()
-    small.write("CLAUDE.md", "# Work in this repository\n\nCI runs check-catalog-item.sh on each change.\n")
+    small.write("CLAUDE.md", text)
     small.commit("no command")
     reason = (
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
@@ -304,8 +310,10 @@ CASES_CA5 = (
     ),
     partial(attacked, key="CA-5", lists=(ca5_red_line,), extra={"docs/adr/README.md": "# The records\n"}),
     partial(attacked, key="CA-5", lists=(ca5_with_its_log_inside,), extra=LOGGED),
-    ca5_no_text,
+    partial(ca5_no_text, text=NAMED_ALONE),
+    partial(ca5_no_text, text=ordinary.BROKEN_OVER_LINES),
     ca5_project_copy,
+    *ordinary.CASES_C_CA5,
 )
 
 
@@ -379,14 +387,16 @@ def ca2_plants(small: Small) -> None:
 
 
 def planted_envelope(small: Small) -> None:
-    """The envelope of the item under the highest number, without a field that holds an id, a date, a number
-    or a link. A field of another type than text is left out too."""
+    """The envelope of the item under the highest number, without a field that holds an id, a date, a bare
+    number or a link. A field of another type than text is left out too. A name with a digit in it stays."""
     small.fill()
     stem = "adr-0002-the-ledger-stays-on-paper"
     head = (
         f"id: {stem}\ntitle: The ledger\ntype: task-record\nstatus: active\nsupersedes: adr-0001-one-count\n"
         "date: 2026-11-01\ndecided: '2026-11-01'\nversion: 3\nsee: '[the plan](../notes/plan)'\n"
-        "page: https://example.invalid/a\ntags:\n  - shop\ndecider: Ann Lee\n"
+        "page: https://example.invalid/a\ntags:\n  - shop\ndecider: Ann Lee (@ann2)\n"
+        "owner: '@name2'\nteam: web3 of the shop\nticket: SHOP-12\nedition: (2)\nmonth: Nov-2026\n"
+        "until: the 3rd of May\nsince: '2026/11/01'\n"
     )
     small.write(f"docs/adr/{stem}.md", f"---\n{head}---\n\n# The ledger\n")
     small.commit("a fuller envelope")
@@ -394,7 +404,7 @@ def planted_envelope(small: Small) -> None:
     def look(place: Place, told: list[str]) -> None:
         wanted = (
             "---\nid: adr-0003-lost-keys-at-the-desk\ntitle: Lost keys at the desk\ntype: task-record\n"
-            "status: active\ndecider: Ann Lee\n---"
+            "status: active\ndecider: Ann Lee (@ann2)\nowner: '@name2'\nteam: web3 of the shop\n---"
         )
         same(place.git("show", f"HEAD^:{DELETED}").split("\n\n")[0], wanted)
 

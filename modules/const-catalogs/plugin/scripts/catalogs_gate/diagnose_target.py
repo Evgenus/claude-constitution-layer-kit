@@ -28,8 +28,9 @@ from .diagnose_reads import SCAN, counted, judged_by
 from .model import Catalog
 
 AUTHOR, MAIL = "Trial Author", "trial@example.invalid"  # of the planted commits, where git knows none
-# A field of an envelope that belongs to one document alone: an id, a date, a number or a link.
-OF_ONE_ALONE = re.compile(r"\d|\]\(|\[\[|://|\.md\b")
+# A field of an envelope that belongs to one document alone: an id, a date, a bare number or a link. A digit
+# in a word that starts with a letter or `@`, such as `@name2`, is part of a name.
+OF_ONE_ALONE = re.compile(r"(?<!\S)[^\w\s@]*\d|-\d|\]\(|\[\[|://|\.md\b")
 PLAIN = re.compile(r"[\w./-]+", re.ASCII)  # a path that a task can hold as it stands
 
 
@@ -120,16 +121,19 @@ def item(like: str, path: str, planted: Planted) -> str:
     return "\n\n".join([f"---\n{head}---", *planted.paragraphs]) + "\n"
 
 
-def commit(place: Place, message: str, hours_ago: int) -> None:
-    """A commit of what is staged. No hook of the project judges it, since it is no work of the session."""
+def commit(place: Place, message: str, hours_ago: int, *paths: str) -> None:
+    """A commit of what is staged and of these files. No hook of the project judges it, since it is no work of
+    the session. The runner writes LF, which a project that lets no line end change would refuse."""
     when = f"{int(time.time()) - hours_ago * 3600} +0000"
     env = {"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
     if not _knows_an_author(place):
         whom = {"NAME": AUTHOR, "EMAIL": MAIL}
         env |= {f"GIT_{who}_{key}": word for who in ("AUTHOR", "COMMITTER") for key, word in whom.items()}
-    done = place.behind(*GIT, "commit", "-q", "--no-verify", "--no-gpg-sign", "-m", message, env=env)
-    if done.returncode != 0:
-        raise CouldNotRun(o8_git_failed("commit", os.fsdecode(done.stderr).strip()))
+    made = ("commit", "-q", "--no-verify", "--no-gpg-sign", "-m", message)
+    for asked in ([("add", "--", *paths)] if paths else []) + [made]:
+        done = place.behind(*GIT, "-c", "core.safecrlf=false", *asked, env=env)
+        if done.returncode != 0:
+            raise CouldNotRun(o8_git_failed(asked[0], os.fsdecode(done.stderr).strip()))
 
 
 def _knows_an_author(place: Place) -> bool:

@@ -34,6 +34,7 @@ from constitution_layer_kit.testing.small_project import (
     stopped,
     told,
 )
+from made_up_attack_c import CASES_C_CHECKS
 from made_up_runs import PROJECT, RUNS
 
 DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
@@ -1491,7 +1492,7 @@ def test_patterns(play: Callable[..., None]) -> None:
     " folder no catalog lists",
 )
 def test_forms_and_folders(play: Callable[..., None]) -> None:
-    play(*CASES_D5, *CASES_D6, *CASES_D7)
+    play(*CASES_D5, *CASES_D6, *CASES_D7, *CASES_C_CHECKS)
 
 
 @item(91, "D8 to D10 tell a README in a territory, items named by a date, and ignored files there")

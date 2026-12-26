@@ -39,7 +39,8 @@ FOLDERS = 8  # how many folders or files a check names
 NUMBERED = re.compile(rf"(?P<prefix>[a-z][a-z0-9]*)-(?P<digits>[0-9]+)-{SLUG}")  # a name of a catalog's form
 AT_LEAST = 3  # how many such names in one folder make a numbered folder
 NOT_ITEMS = re.compile(r"(?:readme|index|_index|contributing|changelog|license|template|_template)", re.I)
-DATED = re.compile(r"[a-z0-9]+-(?:19|20)[0-9]{2}-[01][0-9]-[0-3][0-9](?:-.+)?")  # a name by its day
+# a name by its day, with a hyphen between the parts of the date or without
+DATED = re.compile(r"[a-z0-9]+-(?:19|20)[0-9]{2}(-?)[01][0-9]\1[0-3][0-9](?:-.+)?")
 NEARLY_FULL = 0.9  # the part of what a width can write that a catalog has used, past which D14 says so
 
 # ---------------------------------------------------------------- what the module itself says
@@ -121,27 +122,31 @@ def d4(project: Project) -> Iterator[Seen]:
                 yield messages.d4_takes_all(catalog.prefix, pattern, len(reached))
 
 
+def _numbered(path: str) -> re.Match[str] | None:
+    """The form of a numbered name. A name by its day has none: a day is no number that a citation goes by."""
+    stem = stem_of(path)
+    return None if DATED.fullmatch(stem) else NUMBERED.fullmatch(stem)
+
+
 def d5(project: Project) -> Counted:
     """The prefix or the width of a catalog where most files of its territory carry another, with a number."""
     found = catalogs(project)
     held = judged_by(project.matcher, found, documents(project))
     for catalog in found:
-        stems = [stem_of(path) for path, its in held.items() if its == catalog]
-        if not stems:
-            continue
+        paths = [path for path, its in held.items() if its == catalog]
         forms = Counter(
-            (match["prefix"], len(match["digits"]))
-            for stem in stems
-            if (match := NUMBERED.fullmatch(stem)) is not None
+            (match["prefix"], len(match["digits"])) for match in map(_numbered, paths) if match is not None
         )
-        ours = sum(catalog.number_of(stem) is not None for stem in stems)
+        ours = sum(catalog.number_of(stem_of(path)) is not None for path in paths)
         if not forms:
             continue
         (prefix, width), count = forms.most_common(1)[0]
-        if (prefix, width) != (catalog.prefix, catalog.width) and count * 2 > len(stems) and count > ours:
+        if (prefix, width) != (catalog.prefix, catalog.width) and count * 2 > len(paths) and count > ours:
             free = prefix not in {other.prefix for other in found if other != catalog}
             can_be = free and width <= MAX_WIDTH  # else the gate would refuse the whole file
-            yield messages.d5_other_form(catalog, prefix, width, count, len(stems), ours, can_be)
+            # with another prefix the items that have the entry's form now would be the wrong names
+            fits = can_be and (prefix == catalog.prefix or not ours)
+            yield messages.d5_other_form(catalog, prefix, width, count, len(paths), ours, fits)
     return messages.d5_looked_at(len(found))
 
 
@@ -158,18 +163,20 @@ def d6(project: Project) -> Iterator[Seen]:
             if held.get(path) != catalog and catalog.number_of(stem_of(path)) is not None
         )
         if outside:
-            pattern = _pattern_of(project, catalog.prefix, outside)
+            taken = {catalog.number_of(stem_of(path)) for path, its in held.items() if its == catalog}
+            free = all(catalog.number_of(stem_of(path)) not in taken for path in outside)
+            pattern = _pattern_of(project, catalog.prefix, outside, paths) if free else None
             yield messages.d6_outside(catalog, outside[:FOLDERS], len(outside), pattern)
 
 
-def _pattern_of(project: Project, prefix: str, paths: Sequence[str]) -> str | None:
-    """The pattern that takes these files in and no other name of their folder, such as a README. None where
-    they stand in several folders or in the top one, or where a sign in the folder's name is one of the
-    dialect's own."""
-    folders = {os.path.dirname(path) for path in paths}
+def _pattern_of(project: Project, prefix: str, named: Sequence[str], paths: Sequence[str]) -> str | None:
+    """The pattern that takes in these files of all that git lists, and no other, such as a README or a
+    template. None where they stand in several folders or in the top one, or where a sign in the folder's name
+    is one of the dialect's own."""
+    folders = {os.path.dirname(path) for path in named}
     pattern = f"{folders.pop()}/{prefix}-*.md"
     alone = not folders and not pattern.startswith("/")
-    return pattern if alone and project.match([pattern], paths) == set(paths) else None
+    return pattern if alone and project.match([pattern], paths) == set(named) else None
 
 
 def d7(project: Project) -> Counted:
@@ -180,15 +187,16 @@ def d7(project: Project) -> Counted:
     prefixes = {catalog.prefix for catalog in found}
     by_folder: dict[tuple[str, str], list[tuple[str, int]]] = defaultdict(list)
     for path in paths:
-        match = NUMBERED.fullmatch(stem_of(path))
-        if match is None or DATED.fullmatch(stem_of(path)):  # a day is no number that a citation goes by
-            continue
-        if path not in held and match["prefix"] not in prefixes:
+        match = _numbered(path)
+        if match is not None and path not in held and match["prefix"] not in prefixes:
             by_folder[os.path.dirname(path), match["prefix"]].append((path, len(match["digits"])))
+    folders = Counter(prefix for _, prefix in by_folder)
     for (folder, prefix), named in sorted(by_folder.items()):
         if len(named) >= AT_LEAST:
             width = Counter(width for _, width in named).most_common(1)[0][0]
-            pattern = _pattern_of(project, prefix, [path for path, _ in named])
+            # the gate takes no two entries of one prefix
+            alone = folders[prefix] == 1
+            pattern = _pattern_of(project, prefix, [path for path, _ in named], paths) if alone else None
             yield messages.d7_unlisted(folder, prefix, width, len(named), pattern)
     return messages.d7_looked_at(len(paths))
 
