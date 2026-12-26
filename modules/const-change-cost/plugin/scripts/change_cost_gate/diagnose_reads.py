@@ -10,14 +10,12 @@ import json
 import os
 import re
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from constitution_layer_kit.diagnose import processes
-from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project, plain_text
-from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages, setup
 from .git import HOOKS, HookValue
@@ -31,6 +29,7 @@ SWITCHES = re.compile(
     + "|".join(re.escape(key) for key, _ in HOOKS)
     + r")\.[^.]+|hook\.(?:post-commit|post-merge)\.enabled)$"
 )
+LISTING = ("--list", "-z", "--show-scope", "--show-origin")
 LOGS = (STARTS, COMMITS, COUNTS)
 TRUNKS = ("main", "master")
 
@@ -49,30 +48,23 @@ class Setting:
 def settings(project: Project) -> list[Setting]:
     """Every value git reads in the real checkout, in git's order. A file that git names from the top folder
     is made whole."""
-    fields = project.git("config", "--list", "-z", "--show-scope", "--show-origin").split("\0")
+    return listed(project.git("config", *LISTING), project.root)
+
+
+def listed(printed: str, top: Path) -> list[Setting]:
+    """The values that `git config` prints with the words of `LISTING`."""
+    fields = printed.split("\0")
     found = []
     for scope, origin, entry in zip(fields[0::3], fields[1::3], fields[2::3], strict=False):
         key, _, value = entry.partition("\n")
         file = origin.removeprefix("file:") if origin.startswith("file:") else None
-        if file is not None and not os.path.isabs(file):
-            file = str(project.root / file)
-        found.append(Setting(scope, file, key, value))
-    return found
-
-
-def hook_values(project: Project) -> list[HookValue]:
-    """The `command` and `event` values of the two hooks, as the module's own `hook_values` reads them."""
-    found = []
-    for held in settings(project):
-        matched = OWN_HOOK.fullmatch(held.key)
-        if matched:
-            found.append(HookValue(matched[1], matched[2].lower(), held.value, held.file))
+        found.append(Setting(scope, str(top / file) if file is not None else None, key, value))
     return found
 
 
 def judged(project: Project) -> tuple[list[str], list[tuple[str, str | None]]]:
     """The keys of the hooks that are missing, and those set otherwise, by the setup's own judge."""
-    return setup.judged(hook_values(project))
+    return setup.judged(of_the_hooks(settings(project)))
 
 
 def switches(project: Project) -> list[Setting]:
@@ -87,6 +79,16 @@ def switched_off(project: Project) -> list[Setting]:
         if held.key.endswith(".enabled"):
             last[held.key] = held
     return [held for held in last.values() if held.value.strip().lower() in ("false", "no", "off", "0")]
+
+
+def of_the_hooks(held: Sequence[Setting]) -> list[HookValue]:
+    """The `command` and `event` values of the two hooks, as the module's own `hook_values` reads them."""
+    found = []
+    for one in held:
+        matched = OWN_HOOK.fullmatch(one.key)
+        if matched:
+            found.append(HookValue(matched[1], matched[2].lower(), one.value, one.file))
+    return found
 
 
 def common(project: Project) -> Path:
@@ -106,24 +108,16 @@ def lines_of(project: Project, name: str) -> list[str]:
     return [line for line in (text or "").splitlines() if line.strip()]
 
 
-def as_written(project: Project) -> Mapping[str, object]:
-    """The module's block of the dials file, as it stands. No file, or no block, is nothing to look at."""
-    try:
-        if project.dials is None:
-            raise NothingToLookAt(messages.d0_no_dials())
-        held = project.dials.own
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused(exc.broken.render())) from exc
-    return held
-
-
 def trunk(project: Project) -> str | None:
+    return trunk_by(project.ask)
+
+
+def trunk_by(ask: Callable[..., str]) -> str | None:
     """The trunk as the effect report finds it: the branch `origin/HEAD` names, else `main`, else `master`,
-    where the clone holds it."""
-    named = project.ask("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
-    first = named.removeprefix("refs/remotes/origin/") if named else ""
+    where the clone holds it. `ask` gives what git prints, and nothing where git says no."""
+    first = ask("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").removeprefix("refs/remotes/origin/")
     for branch in (first, *TRUNKS):
-        if branch and project.ask("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
+        if branch and ask("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
             return branch
     return None
 

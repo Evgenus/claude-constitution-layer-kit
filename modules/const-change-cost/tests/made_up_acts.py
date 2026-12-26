@@ -4,7 +4,8 @@ lines of the planted branch as the module's report prints them, and the planted 
 from __future__ import annotations
 
 from change_cost_gate import messages, report
-from change_cost_gate.diagnose_plant import FIGURES, Planted, kept_line
+from change_cost_gate.diagnose_judging import tip_of
+from change_cost_gate.diagnose_plant import FIGURES, Planted, commit_lines, kept_line
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Scenario
 from constitution_layer_kit.testing.stand_in import Call, bash
@@ -19,10 +20,14 @@ def planted(scenario: Scenario, place: Place) -> Planted:
     return scenario.find(place).judge.args[0]  # type: ignore[attr-defined, no-any-return]
 
 
-def total_line() -> str:
-    """The `Change-Cost:` line of the planted branch: it names no commit, so it is known before the start."""
-    kept = [kept_line("0" * 40, figures, 0) for figures in FIGURES]
-    return messages.j13_total(len(kept), len(kept), report.shared(report.total_of(kept)))
+def cost_lines(place: Place, target: Planted) -> list[str]:
+    """The lines that `cost-report.sh --trailer` prints for the planted branch, made as the start makes
+    them. The commits that are made for it stand in no branch, and the folder is put back after it."""
+    target.trunks = {None: tip_of(place, None, target.trunk)}
+    commit_lines(place, target)
+    kept = [kept_line(sha, figures, 0) for sha, figures in zip(target.commits, FIGURES, strict=True)]
+    total = messages.j13_total(len(kept), len(kept), report.shared(report.total_of(kept)))
+    return [*(messages.j13_commit(each.sha, report.shared(report.figures_of(each))) for each in kept), total]
 
 
 def cost_report(*args: str, into: str = "") -> Call:

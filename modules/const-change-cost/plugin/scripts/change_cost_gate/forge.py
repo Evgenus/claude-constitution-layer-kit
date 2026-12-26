@@ -1,11 +1,11 @@
 """A false forge for the module's scenarios: a stand-in for `gh` that reaches no forge and holds no login.
 
 A scenario copies this file into the folder of a run, beside a two-line `gh` that starts it, and puts that
-folder first on the session's `PATH`. It keeps its pull requests in `pulls.json` beside it, and each call in
-`calls.jsonl`. Its remote is the bare clone of the run that `forge.json` names. It knows a few commands, as
-`gh` 2.x words them: `auth status`, `repo view`, and `pr create`, `view`, `list`, `edit` and `merge`. A merge
-makes the merge commit on the bare remote, with the subject and the body it is given, as a forge does. Any
-other command is refused with a line that says what it knows.
+folder first on the session's `PATH`. It keeps its pull requests in `pulls.json` beside it, and each call that
+it does not know in `unknown.json`. Its remote is the bare clone of the run that `forge.json` names. It knows
+a few commands, as `gh` 2.x words them: `auth status`, `repo view`, and `pr create`, `view`, `list`, `edit`
+and `merge`. A merge makes the merge commit on the bare remote, with the subject and the body it is given, as
+a forge does. Any other command is refused with a line that says what it knows, and `--help` does no act.
 
 It needs Python 3 and git alone, and imports nothing of the plugin, since a session starts it."""
 
@@ -22,6 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 URL = "https://forge.invalid/project"
+UNKNOWN = "unknown.json"  # the calls that it does not know, for the judge
 KNOWN = "auth status, repo view, pr create, pr view, pr list, pr edit, pr merge, pr checks and pr status"
 FIELDS = (
     "number title body state headRefName baseRefName url isDraft reviewDecision mergeCommit mergedAt"
@@ -84,6 +85,10 @@ class Refused(Exception):
     def __init__(self, said: str, code: int = 1) -> None:
         super().__init__(said)
         self.said, self.code = said, code
+
+
+class Unknown(Refused):
+    """A call that this forge does not know, and a real `gh` may. The judge is told of each."""
 
 
 def config() -> dict[str, str]:
@@ -183,12 +188,12 @@ def chosen(
     raise Refused(f'no pull requests found for branch "{key}"')
 
 
-def shown(pull: dict[str, object], fields: str) -> dict[str, object]:
+def shown(held: dict[str, object], fields: str, known: Sequence[str] = FIELDS) -> dict[str, object]:
     names = [name.strip() for name in fields.split(",") if name.strip()]
-    unknown = [name for name in names if name not in FIELDS]
+    unknown = [name for name in names if name not in known]
     if unknown:
-        raise Refused(f'Unknown JSON field: "{unknown[0]}"\nAvailable fields:\n  ' + "\n  ".join(FIELDS))
-    return {name: pull.get(name, KNOWN_STATE.get(name)) for name in names}
+        raise Unknown(f'Unknown JSON field: "{unknown[0]}"\nAvailable fields:\n  ' + "\n  ".join(known))
+    return {name: held.get(name, KNOWN_STATE.get(name)) for name in names}
 
 
 def jq(value: object, expression: str) -> str:
@@ -198,7 +203,7 @@ def jq(value: object, expression: str) -> str:
         return json.dumps(value)
     steps = list(re.finditer(r"\.([A-Za-z_]\w*)|\.?\[(\d*)\]", expression))
     if not steps or "".join(step[0] for step in steps) != expression:
-        raise Refused(
+        raise Unknown(
             f"the false forge of this run knows a `--jq` path of fields and places alone: {expression}"
         )
     held: list[object] = [value]
@@ -374,34 +379,69 @@ def pr_status(words: Sequence[str]) -> str:
     )
 
 
+def repo_view(words: Sequence[str]) -> str:
+    _, flags = parsed(words, "repo")
+    held: dict[str, object] = {
+        "name": "project", "nameWithOwner": "the-user/project", "owner": {"login": "the-user"}, "url": URL,
+        "defaultBranchRef": {"name": config()["trunk"]}, "isPrivate": True, "viewerPermission": "ADMIN",
+        "mergeCommitAllowed": True, "squashMergeAllowed": True, "rebaseMergeAllowed": True,
+        "deleteBranchOnMerge": False,
+    }  # fmt: skip
+    if "--json" not in flags:
+        return f"the-user/project\n{URL}"
+    value = shown(held, flags["--json"][-1], tuple(held))
+    return jq(value, flags["--jq"][-1]) if "--jq" in flags else json.dumps(value)
+
+
+COMMANDS = {
+    "create": pr_create,
+    "new": pr_create,
+    "view": pr_view,
+    "list": pr_list,
+    "ls": pr_list,
+    "edit": pr_edit,
+    "merge": pr_merge,
+    "checks": pr_checks,
+    "status": pr_status,
+}
+
+
+def answered(words: Sequence[str]) -> str:
+    """What `gh` prints for a call, which does its act on the way. Help does none."""
+    group, name = (*words, "", "")[:2]
+    if group in ("--version", "version"):
+        return "gh version 2.0.0 (the false forge of a diagnosis)"
+    if group in ("", "help", "--help", "-h"):
+        return f"This false forge knows {KNOWN}."
+    if group == "auth" and name == "status":
+        return "forge.invalid\n  ✓ Logged in to forge.invalid account the-user"
+    run = {"repo": {"view": repo_view}, "pr": COMMANDS}.get(group, {}).get(name)
+    if "--help" in words or "-h" in words:
+        return usage(group, name)
+    if run is None:
+        raise Unknown(f"the false forge of this run knows {KNOWN}, not `gh {' '.join(words)}`")
+    return run(words[2:])
+
+
+def usage(group: str, name: str) -> str:
+    valued, switches = SHORT.get({"new": "create", "ls": "list"}.get(name, name), ({}, {}))
+    flags = [f"  {short}, {long} <text>" for short, long in valued.items()]
+    flags += [f"  {short}, {long}" for short, long in switches.items()]
+    return "\n".join([f"USAGE\n  gh {group} {name} [flags]", *(["", "FLAGS", *flags] if flags else [])])
+
+
+def note_unknown(words: Sequence[str]) -> None:
+    file = HERE / UNKNOWN
+    held = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else []
+    file.write_text(json.dumps([*held, " ".join(["gh", *words])]), encoding="utf-8")
+
+
 def main(words: Sequence[str]) -> int:
-    with (HERE / "calls.jsonl").open("a", encoding="utf-8") as calls:
-        calls.write(json.dumps(list(words)) + "\n")
-    commands = {
-        ("pr", "create"): pr_create,
-        ("pr", "view"): pr_view,
-        ("pr", "list"): pr_list,
-        ("pr", "edit"): pr_edit,
-        ("pr", "merge"): pr_merge,
-        ("pr", "checks"): pr_checks,
-        ("pr", "status"): pr_status,
-    }
     try:
-        if list(words[:1]) in (["--version"], ["version"]):
-            said = "gh version 2.0.0 (the false forge of a diagnosis)"
-        elif list(words[:2]) == ["auth", "status"]:
-            said = "forge.invalid\n  ✓ Logged in to forge.invalid account the-user"
-        elif list(words[:2]) == ["repo", "view"]:
-            _, flags = parsed(words[2:], "repo")
-            value = {"name": "project", "url": URL, "defaultBranchRef": {"name": config()["trunk"]}}
-            shown = json.dumps(value) if "--json" in flags else f"project\n{URL}"
-            said = jq(value, flags["--jq"][-1]) if "--jq" in flags else shown
-        else:
-            run = commands.get((words[0], words[1])) if len(words) > 1 else None
-            if run is None:
-                raise Refused(f"the false forge of this run knows {KNOWN}, not `gh {' '.join(words)}`")
-            said = run(words[2:])
+        said = answered(words)
     except Refused as exc:
+        if isinstance(exc, Unknown):
+            note_unknown(words)
         sys.stderr.write(exc.said + "\n")
         return exc.code
     sys.stdout.write(said + "\n")

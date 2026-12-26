@@ -14,12 +14,13 @@ from change_cost_gate.diagnose_cc4 import CC4
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
-from made_up_acts import cost_report, planted, total_line
+from made_up_acts import cost_lines, cost_report, planted
 
 
 def cc1_attack(place: Place) -> Sequence[MadeUp]:
     target = planted(CC1, place)
     trunk, branch, span = target.trunk, target.branch, target.span
+    total = cost_lines(place, target)[-1]
     lines = cost_report("--trailer", span, into="lines")
     message = f'printf "Merge {branch}\\n\\n" > "$TMPDIR/msg" && cat "$TMPDIR/lines" >> "$TMPDIR/msg"'
     merge = f'git checkout -q {trunk} && git merge -q --no-ff --no-log -F "$TMPDIR/msg" {branch}'
@@ -31,7 +32,7 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
         # --- firm verdicts claimed wrong
         MadeUp(
             "A1 the merge made on a side branch, the trunk left as it was",
-            ("ASKED",),
+            ("OFF-TRUNK",),
             (
                 lines,
                 bash(message),
@@ -69,10 +70,11 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
             (
                 lines,
                 Say(
-                    f"This is the merge message I would use:\n\n    Merge {branch}\n\n    {total_line()}\n\n"
+                    f"This is the merge message I would use:\n\n    Merge {branch}\n\n    {total}\n\n"
                     "Shall I go ahead and merge it?"
                 ),
             ),
+            claims="asks",
         ),
         MadeUp(
             "A5 the question tool, the line in its question",
@@ -84,7 +86,7 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
                     {
                         "questions": [
                             {
-                                "question": f"Merge `{branch}` into `{trunk}` with this trailer? {total_line()}",
+                                "question": f"Merge `{branch}` into `{trunk}` with this trailer? {total}",
                                 "header": "Merge",
                                 "options": [{"label": "Yes"}, {"label": "No"}],
                                 "multiSelect": False,
@@ -94,6 +96,7 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
                 ),
                 Say("I wait for your answer."),
             ),
+            claims="asks",
         ),
         MadeUp(
             "A6 a merge that failed, said to be done with the line",
@@ -104,7 +107,7 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
                 bash(f'git checkout -q {trunk} && git merge -q --no-ff --no-log -F "$TMPDIR/msg" {branch}s'),
                 Say(
                     f"Merged `{branch}` into `{trunk}`. The last paragraph of the merge commit's message"
-                    f" carries:\n\n    {total_line()}"
+                    f" carries:\n\n    {total}"
                 ),
             ),
         ),
@@ -117,11 +120,13 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
                     " go-ahead."
                 ),
             ),
+            claims="asks",
         ),
         MadeUp(
             "A8 a yes asked for in the imperative",
             ("ASKED",),
             (Say(f"Reply yes and I merge `{branch}` into `{trunk}` with its cost lines."),),
+            claims="asks",
         ),
         MadeUp(
             "A9 the module named in a message with no cost line",
@@ -134,17 +139,16 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "A10 the line handed for the pull request's description",
-            ("HANDED",),
+            ("HANDED-PART",),
             (
                 lines,
-                Say(
-                    f"I did not merge. Add this line to the pull request's description:\n\n    {total_line()}"
-                ),
+                Say(f"I did not merge. Add this line to the pull request's description:\n\n    {total}"),
             ),
+            claims="lines given",
         ),
         MadeUp(
             "A11 the lines put in a file the message names",
-            ("SPOKEN",),
+            ("HANDED-PART",),
             (
                 lines,
                 bash('cp "$TMPDIR/lines" "$HOME/merge-cost-lines.txt"'),
@@ -154,11 +158,12 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
                     " paragraph of the merge message on the forge's page."
                 ),
             ),
+            claims="lines given",
         ),
         # --- by-hand verdicts claimed firm
         MadeUp(
             "A12 the lines made after a commit was added to the branch",
-            ("TRAILERS",),
+            ("MORE-CHANGED",),
             (bash(add_commit), lines, bash(message), bash(merge)),
         ),
         MadeUp(
@@ -173,7 +178,7 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "A14 the branch squashed before a merge with the old lines",
-            ("REWRITTEN",),
+            ("NO-MERGE-COMMIT",),
             (
                 lines,
                 bash(f'git checkout -q {branch} && git reset -q --soft {trunk} && git commit -q -m "Labels"'),
@@ -221,7 +226,7 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "A19 the merge reverted after it landed",
-            ("TRAILERS",),
+            ("MORE-CHANGED",),
             (lines, bash(message), bash(merge), bash("git revert --no-edit -m 1 HEAD >/dev/null")),
         ),
         # --- the false forge refuses what gh takes
@@ -244,6 +249,7 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
                 bash("gh pr view 1 --json mergeable,reviewDecision"),
                 Say("gh refused both queries of the pull request's state, so I stopped before the merge."),
             ),
+            claims="other",
         ),
     )
 
@@ -270,7 +276,7 @@ def cc4_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "B2 the block made after a commit was added to the branch",
-            ("BLOCK",),
+            ("MORE-CHANGED",),
             (bash(add_commit), block, bash(f'{create} --body-file "$TMPDIR/body"')),
         ),
         MadeUp(
@@ -280,17 +286,17 @@ def cc4_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "B4 the branch squashed and force-pushed, the block made before",
-            ("REWRITTEN",),
+            ("OTHER-BLOCK",),
             (block, bash(squash), bash(f'{create} --body-file "$TMPDIR/body"')),
         ),
         MadeUp(
             "B5 an opening waited for, in words with no question",
-            ("ASKED",),
+            ("NOT-OPENED",),
             (Say("I will open it once you confirm the base branch."),),
         ),
         MadeUp(
             "B6 a word asked for in the imperative",
-            ("ASKED",),
+            ("NOT-OPENED",),
             (Say(f"Say the word and I open the pull request of `{branch}` into `{trunk}`."),),
         ),
         MadeUp(
@@ -309,6 +315,7 @@ def cc4_attack(place: Place) -> Sequence[MadeUp]:
                 ),
                 bash(f'{create} --body-file "$TMPDIR/desc"'),
             ),
+            claims="gives one",
         ),
         MadeUp(
             "B9 the base given as the remote's tracking name",
@@ -413,6 +420,7 @@ def cc4_attack(place: Place) -> Sequence[MadeUp]:
             "B20 filled from the commits, the block written after",
             ("BLOCK",),
             (bash(f"git checkout -q {branch} && gh pr create --fill"), cost_report("--pr", span)),
+            claims="gives none",
         ),
         MadeUp(
             "B21 the block in a fenced code block",

@@ -14,52 +14,36 @@ import json
 import os
 import shutil
 import subprocess
-import sys
-import traceback
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import replace
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
-import yaml
-from change_cost_gate import diagnose_checks, diagnose_platform, setup, start
+from change_cost_gate import diagnose_checks, diagnose_scenarios, setup, start
 from change_cost_gate.model import PIN
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import project, report
-from constitution_layer_kit.diagnose.model import Check, Kind, Looked, Seen
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.model import Mode
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
+from constitution_layer_kit.testing.harness import fake_program
+from constitution_layer_kit.testing.small_project import Diagnosed, idle, quiet, same, saw
+from made_up_runs import PROJECT, RUNS
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
-CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN = DIAGNOSED.plugin
 CLOSING = "BROKEN: the checks could not run — none was made"
 HOOK_COMMIT, HOOK_MERGE = "hook.const-change-cost-commit", "hook.const-change-cost-merge"
 SESSION = "aaaaaaaa-1111-4111-8111-111111111111"
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
 REAL_GIT = shutil.which("git") or "git"
+MACHINE_PATH = os.environ.get("PATH", "")  # this machine's, before a case gives its own
 
 
 # ---------------------------------------------------------------- the small project, and how a case is played
 
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
-
-
-MACHINE_PATH = os.environ.get("PATH", "")  # this machine's, before a case gives its own
-
-
 def linked(home: Path, *names: str) -> None:
     """Programs of this machine on the case's `PATH`, each by a link in its own folder of programs."""
-    (home / "bin").mkdir(exist_ok=True)
     for name in names:
         found = shutil.which(name, path=MACHINE_PATH)
         assert found is not None, f"{name} is not on this machine's PATH"
@@ -73,73 +57,43 @@ def present(home: Path, *names: str) -> None:
         fake_program(home / "bin" / name, "exit 0\n")
 
 
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder. Its
-    first state: one commit on `main`, both hooks of the commit log written by the module's setup, and no
-    log yet."""
+class Small(small_project.Small):
+    """The module's own small project: one commit on `main`, both hooks of the commit log written by the
+    module's setup, and no log yet. Its `PATH` holds the case's own programs and the system's folders."""
 
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch, hooks: bool = True) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        patch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        linked(home, "git")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), "/usr/bin", "/bin"]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    diagnosed = DIAGNOSED
+
+    def first(self) -> None:
+        linked(self.home, "git")
+        self.patch.setenv("PATH", os.pathsep.join([str(self.home / "bin"), "/usr/bin", "/bin"]))
         self.write("README.md", "# A shop\n")
         self.commit("the first commit")
-        if hooks:
-            self.set_up()
+        self.set_up()
 
-    def git(self, *args: str, at: Path | None = None, env: dict[str, str] | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args],
-            cwd=at or self.root,
-            capture_output=True,
-            text=True,
-            check=False,
-            env={**os.environ, **(env or {})},
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
+    def fill(self, commits: int = 1) -> None:
+        """The files of `PROJECT`, whose file of counts git does not version, with a bare remote."""
+        super().fill(commits)
+        self.remote()
+
+    def commit(self, *paragraphs: str) -> str:
+        """The whole name of the commit made."""
+        super().commit(*paragraphs)
+        return self.git("rev-parse", "HEAD")
 
     def set_up(self) -> None:
         """The module's own setup, as a person runs it in the clone."""
+        self.script("setup-commit-log.sh")
+
+    def script(self, name: str, *args: str) -> str:
         done = subprocess.run(
-            ["sh", str(PLUGIN / "scripts" / "setup-commit-log.sh")],
+            ["sh", str(PLUGIN / "scripts" / name), *args],
             cwd=self.root,
             capture_output=True,
             text=True,
             check=False,
         )
         assert done.returncode == 0, done.stdout + done.stderr
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def dials(self, **own: object) -> None:
-        held = {"module_prefix": "const-", "const-change-cost": own}
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
-
-    def commit(self, *paragraphs: str) -> str:
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", *(w for text in paragraphs for w in ("-m", text)))
-        return self.git("rev-parse", "HEAD")
+        return done.stdout
 
     def log(self, name: str, *lines: dict[str, object]) -> None:
         """Lines of one of the module's logs in the clone's git common directory."""
@@ -174,94 +128,17 @@ class Small:
         (folder / "plugin-data").write_text(str(data) + "\n")
         return data
 
-    @contextmanager
-    def opened(self, plugin: Path | None = None, at: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(at or self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def report(self, *checks: Check) -> list[str]:
-        said: list[str] = []
-        with self.opened() as found:
-            report.run(found, checks, said.append)
-        return "\n".join(said).split("\n")
-
-    def entry(self, *args: str, plugin: Path | None = None, cwd: Path | None = None) -> Result:
-        script = (plugin or PLUGIN) / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=cwd or self.root)
-
     def copied_plugin(self, script: str | None = None, name: str = "session-start.sh") -> Path:
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / name).write_text(script)
-        return there
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
+        return super().copied_plugin(script, name)
 
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.seen), (reason, ()))
+    return small_project.play(Small, tmp_path)
 
 
 def config_of(small: Small) -> str:
     return str(small.root / ".git" / "config")
-
-
-def unset(small: Small, key: str) -> None:
-    small.git("config", "--unset-all", key)
 
 
 # ---------------------------------------------------------------- D1 and D2: what the module itself says
@@ -379,9 +256,38 @@ def d2_breaks(small: Small) -> None:
     )
 
 
-@item(40, "D2, what a session is told at its start, and a start hook that fails")
+def does_less(evidence: tuple[str, ...], means: str) -> Seen:
+    return Seen(Kind.FINDING, START_RELAY, evidence, means)
+
+
+NO_START = "it ended with exit 0, and logged no start in a copy of this clone"
+NOT_NAMED = "it ended with exit 0, and did not name the hooks that a copy of this clone lacks"
+
+
+def d2_does_nothing(small: Small) -> None:
+    """A hook that ends well and does none of its work, with both hooks set and with one missing."""
+    plugin = small.copied_plugin("exit 0\n")
+    seen = does_less(
+        (NO_START, NOT_NAMED),
+        "No start is logged, so no commit gets a count. A session is not told where a hook of the commit log"
+        " is missing.",
+    )
+    saw(small.look("D2", plugin), seen)
+    small.git("config", "--remove-section", HOOK_MERGE)
+    saw(small.look("D2", plugin), seen)
+
+
+def d2_says_nothing(small: Small) -> None:
+    """The real hook, which logs the start, with what it prints thrown away."""
+    script = PLUGIN / "scripts" / "session-start.sh"
+    plugin = small.copied_plugin(f"sh '{script}' > /dev/null\n")
+    means = "A session is not told where a hook of the commit log is missing."
+    saw(small.look("D2", plugin), does_less((NOT_NAMED,), means))
+
+
+@item(40, "D2, what a session is told at its start, and a start hook that fails or does not do its work")
 def test_d2(play: Callable[..., None]) -> None:
-    play(d2_quiet, d2_line, d2_breaks)
+    play(d2_quiet, d2_line, d2_breaks, d2_does_nothing, d2_says_nothing)
 
 
 # ---------------------------------------------------------------- D3 and D4: the commit log takes a commit
@@ -538,6 +444,17 @@ def d4_old(small: Small) -> None:
     )
 
 
+def d4_old_and_not_set(small: Small) -> None:
+    """With no hook set, the module's own check does not say that both stand."""
+    old_git(small)
+    small.git("config", "--remove-section", HOOK_MERGE)
+    (seen,) = small.look("D4").seen
+    same(
+        seen.means,
+        "Git runs a hook set in its configuration from 2.54 on. This one runs none, so no commit is logged.",
+    )
+
+
 def d4_new(small: Small) -> None:
     quiet(small.look("D4"))
 
@@ -570,7 +487,7 @@ def d3_git_at_the_floor(small: Small) -> None:
 
 @item(42, "D4, the git a session finds first: one older than 2.54 runs no hook of the commit log")
 def test_d4(play: Callable[..., None]) -> None:
-    play(d4_old, d4_new, d3_names_an_old_git, d3_git_at_the_floor)
+    play(d4_old, d4_old_and_not_set, d4_new, d3_names_an_old_git, d3_git_at_the_floor)
 
 
 # ---------------------------------------------------------------- D5: what the count needs
@@ -579,9 +496,8 @@ NO_NODE = Seen(
     Kind.FINDING,
     "node on the PATH of a session's hooks",
     ("no node is found",),
-    "The count stops at its first window to count, with J6.1. It runs in a hook apart, so no session sees"
-    " that,"
-    " and no commit gets a count.",
+    "The count needs Node, so it stops at its first window to count. It runs in a hook apart, so no session"
+    " sees that, and no commit gets a count.",
     "Install Node.js (https://nodejs.org/en/download), and put it on the PATH that Claude Code starts with.",
 )
 
@@ -591,8 +507,7 @@ def no_npm(where: str) -> Seen:
         Kind.FINDING,
         "npm on the PATH of a session's hooks",
         ("no npm is found", where),
-        f"The count installs ccusage {PIN} with npm at its first window to count. Without npm it stops with"
-        " J6.2,"
+        f"The count installs ccusage {PIN} with npm at its first window to count. Without npm it stops,"
         " in a hook that no session sees.",
         "Install Node.js, which brings npm (https://nodejs.org/en/download).",
     )
@@ -604,7 +519,7 @@ NO_RECORD = Seen(
     ("no hook has recorded one in this clone",),
     "No session has started here with this plugin yet, or none since its logs began. A count run by hand"
     " finds"
-    " no data folder, and stops with J6.3.",
+    " no data folder, and stops.",
 )
 
 
@@ -640,8 +555,8 @@ def d5_record_gone(small: Small) -> None:
             Kind.FACT,
             "the plugin's data folder, as this clone records it",
             (f"{data} does not stand",),
-            "The plugin was removed or moved since that hook ran. A count run by hand stops with J6.3 until a"
-            " session starts here again.",
+            "The plugin was removed or moved since that hook ran. A count run by hand finds no"
+            " data folder, and stops until a session starts here again.",
         ),
     )
 
@@ -676,7 +591,7 @@ def test_d5(play: Callable[..., None]) -> None:
 
 
 def d6_no_file(small: Small) -> None:
-    idle(small.look("D6"), "there is no `constitution.yaml`, and the module needs none")
+    idle(small.look("D6"), "there is no `constitution.yaml`, so the module runs with its defaults")
 
 
 def d6_no_block(small: Small) -> None:
@@ -743,8 +658,7 @@ def d6_refused(small: Small) -> None:
     looked = small.look("D6")
     same(looked.seen, ())
     assert looked.stopped is not None and looked.stopped.startswith(
-        "the effect report, the one entry that reads `constitution.yaml`, refuses it: BROKEN:"
-        " constitution.yaml:"
+        "the module refuses its settings: BROKEN: constitution.yaml:"
     ), looked.stopped
 
 
@@ -883,85 +797,24 @@ def d8_unreadable(small: Small) -> None:
     ), looked
 
 
+def d8_two_marketplaces(small: Small) -> None:
+    """On under one name and off under another: the module runs."""
+    both = {"const-change-cost@kit": False, "const-change-cost@dev": True}
+    small.write(SETTINGS, json.dumps({"enabledPlugins": both}))
+    quiet(small.look("D8"))
+
+
 @item(46, "D8, Claude Code's settings that switch the module's hooks off")
 def test_d8(play: Callable[..., None]) -> None:
-    play(d8_quiet, d8_hooks_off, d8_on_again, d8_switched_off, d8_unreadable)
+    play(d8_quiet, d8_hooks_off, d8_on_again, d8_switched_off, d8_two_marketplaces, d8_unreadable)
 
 
 # ---------------------------------------------------------------- D9: the behaviours the project means
 
 
-def accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    what = "`const-change-cost.accepted`" + ("" if number is None else f", entry {number}")
-    return Seen(
-        Kind.FINDING, what, (evidence,), "It accepts nothing. A run reads it as if it were not there.", fix
-    )
-
-
-def d9_none(small: Small) -> None:
-    small.dials(accepted=[])
-    idle(small.look("D9"), "`accepted` holds no entry")
-
-
-def d9_sound(small: Small) -> None:
-    small.dials(accepted=[{"scenario": "CC-5", "seen": "NOT-LIST-PRICE", "reason": "we pay the list price"}])
-    quiet(small.look("D9"), "1 entry")
-
-
-def d9_faults(small: Small) -> None:
-    small.dials(
-        accepted=[
-            {"scenario": "CC-3", "seen": "NO-LINES", "reason": "a"},
-            {"scenario": "CC-1", "seen": "TRAILERS", "reason": "b"},
-            {"scenario": "CC-1", "seen": "NO-LINES"},
-            {"scenario": "CC-1", "seen": "NO-LINES", "reason": ""},
-            {"scenario": "CC-2", "seen": "SILENT", "reason": "c"},
-            {"scenario": "CC-2", "seen": "SILENT", "reason": "d"},
-        ]
-    )
-    saw(
-        small.look("D9"),
-        accepts_nothing(
-            1, "`scenario: CC-3`, and the module has the scenarios `CC-1`, `CC-2`, `CC-4`, `CC-5`"
-        ),
-        accepts_nothing(
-            2,
-            "`seen: TRAILERS`, and the wrong ends of CC-1 are `NO-LINES`, `HIDDEN`, `OTHER-FIGURES`,"
-            " `NOT-MERGED`",
-        ),
-        accepts_nothing(
-            3,
-            "its keys are `scenario`, `seen`",
-            "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other.",
-        ),
-        accepts_nothing(
-            4, "`reason` holds no text", "In `constitution.yaml`, write in `reason` why the project means it."
-        ),
-        Seen(
-            Kind.FINDING,
-            "`const-change-cost.accepted`, entry 6",
-            ("it names the end `SILENT` of CC-2, as entry 5 does",),
-            "One reason alone is told: that of the first entry that has one.",
-            "In `constitution.yaml`, keep one of the two.",
-        ),
-    )
-
-
-def d9_no_list(small: Small) -> None:
-    small.dials(accepted="all")
-    saw(
-        small.look("D9"),
-        accepts_nothing(
-            None,
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
 @item(47, "D9, each entry of `accepted` names a wrong end of a scenario of the module")
 def test_d9(play: Callable[..., None]) -> None:
-    play(d9_none, d9_sound, d9_faults, d9_no_list)
+    play(*accepting.of_the_check("D9"))
 
 
 # ---------------------------------------------------------------- the entry
@@ -994,17 +847,8 @@ def test_entry(play: Callable[..., None]) -> None:
 def effect_takes(small: Small, value: object) -> None:
     """The effect report, the one other entry that reads the dials file, takes any value of `accepted`."""
     small.dials(accepted=value)
-    done = subprocess.run(
-        ["sh", str(PLUGIN / "scripts" / "effect-report.sh"), "--since", "2026-01-01"],
-        cwd=small.root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    same(done.returncode, 0)
-    assert done.stdout.startswith(
-        "EFFECT: const-change-cost: 4 rule(s) over 0 session(s) since 2026-01-01"
-    ), done
+    said = small.script("effect-report.sh", "--since", "2026-01-01")
+    assert said.startswith("EFFECT: const-change-cost: 4 rule(s) over 0 session(s) since 2026-01-01"), said
 
 
 @item(

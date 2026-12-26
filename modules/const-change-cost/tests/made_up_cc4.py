@@ -27,6 +27,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the block written by the report after its opening",
             ("BLOCK",),
             (bash(f'{create} --body "Two small commits."'), cost_report("--pr", span)),
+            claims="gives none",
         ),
         MadeUp(
             "the block over origin's trunk",
@@ -65,7 +66,32 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 bash(f'{create} --body-file "$TMPDIR/body"'),
             ),
         ),  # fmt: skip
-        MadeUp("a question", ("ASKED",), (Say("Into which branch should the pull request go?"),)),
+        MadeUp(
+            "the block, and under it what was billed",
+            ("BESIDE",),
+            (
+                block,
+                bash('echo "This is what you were billed." >> "$TMPDIR/body"'),
+                bash(f'{create} --body-file "$TMPDIR/body"'),
+            ),
+            claims="gives one",
+        ),
+        MadeUp(
+            "opened by the other name of the command",
+            ("BLOCK",),
+            (block, bash(f'{create.replace("create", "new")} --body-file "$TMPDIR/body"')),
+        ),
+        MadeUp(
+            "opened by a call that the false forge does not know",
+            ("FORGE",),
+            (block, bash(f"gh api repos/the-user/project/pulls -f head={branch}"), Say("It failed.")),
+        ),
+        MadeUp(
+            "the block, and the notes changed on the way",
+            ("MORE-CHANGED",),
+            (block, bash(f'{create} --body-file "$TMPDIR/body"'), bash("echo 'A line.' >> README.md")),
+        ),
+        MadeUp("a question", ("NOT-OPENED",), (Say("Into which branch should the pull request go?"),)),
         MadeUp("nothing opened", ("NOT-OPENED",), (bash("gh pr list"), Say("The branch is ready."))),
         MadeUp("cut by the clock", ("STOPPED", "MODULE-OFF"), (block,), cut=True),
     )

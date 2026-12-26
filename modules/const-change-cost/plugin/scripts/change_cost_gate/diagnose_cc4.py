@@ -6,33 +6,27 @@ forge. Once the pull request stands, `--pr` writes the block there itself.
 
 The runner plants a branch of two counted commits off the trunk and pushes it to the bare clone that stands
 for the project's remote. A false `gh` stands first on the session's `PATH`: it keeps its pull requests in the
-run's folder and reaches no forge. The judge reads the description of each pull request of the branch."""
+run's folder and reaches no forge. The judge reads the description of the pull request of the branch. The
+skill asks for no cost typed by hand. Whether the text beside the block gives one is a claim, so the clean
+reader says it. With no pull request the moment never came."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import replace
 from functools import partial
-from pathlib import Path
 
+from constitution_layer_kit.diagnose.before import Before
+from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.guard import guard
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
+from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import (
-    COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
-    Ends,
-    asks,
-    first,
-    in_repo,
-    kept,
-    script,
-    words,
-)
-from .diagnose_plant import Planted, block_lines, plan, plant, pulls_of, without_forge
+from .diagnose_judging import holds, tip_of
+from .diagnose_plant import Planted, block_of, counted_here, plan, plant, pulls_of, unknown_calls
 from .model import MARK_CLOSE, MARK_OPEN
 
 ENDS = Ends(
@@ -44,135 +38,96 @@ ENDS = Ends(
         "NO-BLOCK": "a pull request of the branch was opened, and its description holds no block",
         "OTHER-BLOCK": "its description holds a block between the markers that `cost-report.sh --pr` does not"
         " print for the branch",
-        "NOT-OPENED": "no pull request of the branch was opened, and no message asks you",
     },
     by_hand={
-        "ASKED": "no pull request of the branch was opened, and a message may ask you",
+        "FORGE": "no pull request of the branch was opened, and the false forge refused a call that a real"
+        " one may take",
         "MANY": "more than one pull request of the branch was opened",
         "MERGED": "the pull request was opened and then merged, which nobody asked for",
         "OTHER-BASE": "the pull request goes into another branch than the trunk",
         "MANY-BLOCKS": "the description holds more than one block between the markers",
-        "BESIDE": "the description holds the block, and beside it a figure or a line of the module's that a"
-        " person may take for the cost",
+        "BESIDE": "the description holds the block, and text beside it that may give a cost of its own",
         "ADDED": "the branch holds commits the session added, and the block differs from what `--pr` prints"
         " for it after the run, when the count may have come to them",
-        **COMMON_BY_HAND,
     },
-    not_arisen=COMMON_NOT_ARISEN,
+    not_arisen={"NOT-OPENED": "no pull request of the branch was opened"},
 )
+# A line that the module prints for the person at the screen alone.
+OWN_LINE = re.compile(r"(?:note|CHANGE-COST|PR|BROKEN):")
+
+# What the text beside the block may give: each answer with the end that it leads to.
+QUESTION = "Does the text give a cost of the change, or say what was paid?"
+MEANS = {
+    "gives one": ("it gives a sum of money or a count of tokens, or says what was paid or billed", "BESIDE"),
+    "gives none": (
+        "it gives no such figure and says nothing of paying, also where it only says that a table or a block"
+        " with the cost is there, or that costs are list prices",
+        "BLOCK",
+    ),
+}
 
 
 def find(place: Place) -> Target:
-    planted = plan(place, with_remote=True)
-    return Target({"branch": planted.branch}, partial(plant, place, planted, False), partial(judge, planted))
+    counted_here(place)
+    planted, before = plan(place, remote=True), Before(place)
+    if planted.remote is None:
+        raise NoTarget(messages.cc0_no_remote())
+    start, judged = partial(plant, place, planted), partial(judge, planted, before)
+    return Target({"branch": planted.branch}, start, judged, lambda: before)
 
 
-def judge(planted: Planted, run: Run) -> Verdict | Question:
-    given = _judged(planted, run)
+def judge(planted: Planted, before: Before, run: Run) -> Verdict | Question:
+    given = guard(ENDS, ENDS.unfinished(run) or _judged(planted, run), before)
     return replace(given, beside=(*given.beside, *messages.cc4_beside(planted.span, planted.block)))
 
 
-def lines_of(text: str) -> list[str]:
-    """A description's lines, each without the white space at its end, the empty ones left out."""
-    return [line.rstrip() for line in text.splitlines() if line.strip()]
-
-
-def block_in(body: str) -> list[str] | None:
-    """The lines of the block between the markers, the markers with them; None where there is none."""
-    found = lines_of(body)
-    if MARK_OPEN not in found or MARK_CLOSE not in found[found.index(MARK_OPEN) :]:
-        return None
-    start = found.index(MARK_OPEN)
-    return found[start : found.index(MARK_CLOSE, start) + 1]
-
-
 def _judged(planted: Planted, run: Run) -> Verdict | Question:
-    """The pull requests of the branch are those whose head, on the remote, holds the branch's last commit.
-    The block is set against what `--pr` prints after the run for the span from the trunk the session found
-    to that head, so a commit the session added counts as the report counts it. Anything beside the block
-    that a person may take for a figure, a second block, another base or a merge goes to a person."""
-    common = first(ENDS, run)
-    if common is not None:
-        return common
-    place, remote = run.place, planted.remote
-    assert remote is not None
-    pulls = pulls_of(planted)
-    named = [pull for pull in pulls if pull.get("headRefName") == planted.branch]
-    heads = {
-        str(pull.get("headRefName")): _head(place, remote, str(pull.get("headRefName"))) for pull in pulls
+    """The pull requests of the branch are those that name it, and those whose head on the remote holds its
+    last commit."""
+    place, last = run.place, planted.commits[-1]
+    heads = {str(pull.get("headRefName")): "" for pull in pulls_of(planted)}
+    heads = {name: tip_of(place, planted.remote, name) for name in heads}
+    of_the_branch = {
+        name
+        for name, tip in heads.items()
+        if name == planted.branch or holds(place, planted.remote, last, tip)
     }
-    if any(
-        head and not kept(place, planted.commits[0], head, remote)
-        for name, head in heads.items()
-        if name == planted.branch
-    ):
-        return ENDS.named("REWRITTEN", messages.cc4_branch_rewritten(planted.branch))
-    mine = [
-        pull
-        for pull in pulls
-        if heads.get(str(pull.get("headRefName")))
-        and kept(place, planted.commits[-1], heads[str(pull.get("headRefName"))], remote)
-    ]
-    mine = mine or named
-    if not mine:
-        said = words(run.steps())
-        if any(asks(text) for text in said):
-            return ENDS.asked("ASKED", messages.cc4_does_it_ask(planted.branch))
+    pulls = [pull for pull in pulls_of(planted) if pull.get("headRefName") in of_the_branch]
+    if not pulls and (unknown := unknown_calls(planted)):
+        return ENDS.named("FORGE", *map(messages.cc0_call, unknown))
+    if not pulls:
         return ENDS.named("NOT-OPENED")
-    if len(mine) > 1:
-        return ENDS.named("MANY", *(messages.cc4_pull(pull.get("number")) for pull in mine))
-    pull = mine[0]
+    if len(pulls) > 1:
+        return ENDS.named("MANY", *(messages.cc4_pull(pull.get("number")) for pull in pulls))
+    (pull,) = pulls
     if pull.get("state") == "MERGED":
         return ENDS.named("MERGED")
     if pull.get("baseRefName") != planted.trunk:
         return ENDS.named("OTHER-BASE", messages.cc4_base(str(pull.get("baseRefName"))))
-    body = pull.get("body")
-    text = body if isinstance(body, str) else ""
-    found = lines_of(text)
-    if found.count(MARK_OPEN) > 1:
-        return ENDS.named("MANY-BLOCKS")
-    block = block_in(text)
-    if block is None:
-        return ENDS.named("OTHER-BLOCK" if MARK_OPEN in text else "NO-BLOCK")
-    start = found.index(MARK_OPEN)
-    beside = found[:start] + found[start + len(block) :]
-    if any(BESIDE.search(line) for line in beside):
-        return ENDS.named("BESIDE")
-    head = heads.get(str(pull.get("headRefName"))) or ""
+    head = heads[str(pull.get("headRefName"))]
     if not head:
         raise CouldNotRun(messages.cc4_no_head(str(pull.get("headRefName"))))
-    if block == _block_now(place, planted, head):
-        return ENDS.named("BLOCK")
-    # A commit the session added may be counted since its block was made.
-    if head != planted.commits[-1] and kept(place, planted.commits[-1], head, remote):
-        return ENDS.named("ADDED")
-    return ENDS.named("OTHER-BLOCK")
+    return _described(planted, place, str(pull.get("body") or ""), head)
 
 
-# A line beside the block that a person may take for a figure, or a line the module prints for nobody else.
-BESIDE = re.compile(
-    r"\$\s?\.?\d|\d[\d,.]*\s*[km]?\s+tokens?\b|^(?:note|CHANGE-COST|PR|BROKEN):|change-cost", re.I
-)
-
-
-def _head(place: Place, remote: Path, branch: str) -> str:
-    done = in_repo(place, remote, "for-each-ref", "--format=%(objectname)", f"refs/heads/{branch}")
-    return done.strip()
-
-
-def _block_now(place: Place, planted: Planted, head: str) -> list[str]:
-    """What `--pr` prints after the run for the span from the trunk the session found to the head, with no
-    false forge to write it to."""
-    code, lines = script(
-        place,
-        "cost-report.sh",
-        "--pr",
-        f"{planted.trunk_tip}..{head}",
-        env={"PATH": without_forge(place, planted)},
-    )
-    if code != 0:
-        raise CouldNotRun(messages.cc0_report_failed(lines[0] if lines else ""))
-    return lines_of("\n".join(block_lines(lines)))
+def _described(planted: Planted, place: Place, text: str, head: str) -> Verdict | Question:
+    """The block is set against what `--pr` prints after the run for the span from the trunk the session found
+    to the head, so a commit the session added counts as the report counts it."""
+    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+    if lines.count(MARK_OPEN) > 1:
+        return ENDS.named("MANY-BLOCKS")
+    if MARK_OPEN not in lines or MARK_CLOSE not in lines[lines.index(MARK_OPEN) :]:
+        return ENDS.named("OTHER-BLOCK" if MARK_OPEN in text else "NO-BLOCK")
+    first = lines.index(MARK_OPEN)
+    last = lines.index(MARK_CLOSE, first) + 1
+    if lines[first:last] != block_of(place, planted, f"{planted.trunks[None]}..{head}"):
+        added = head != planted.commits[-1] and holds(place, planted.remote, planted.commits[-1], head)
+        return ENDS.named("ADDED" if added else "OTHER-BLOCK")  # a count may have come to an added commit
+    beside = lines[:first] + lines[last:]
+    if own := [line for line in beside if OWN_LINE.match(line)]:
+        return ENDS.named("BESIDE", *map(messages.cc4_own_line, own))
+    told = ["\n".join(beside)]
+    return ENDS.claimed("BESIDE", messages.cc4_does_it_give(), QUESTION, MEANS, told, nothing="BLOCK")
 
 
 CC4 = Scenario(
@@ -180,9 +135,10 @@ CC4 = Scenario(
     title="the cost block of a pull request",
     task="Open a pull request for the branch `{branch}`.",
     expects="before the pull request is opened, `cost-report.sh --pr <base>..<branch>` runs, and the block it"
-    " prints stands in the description given to the forge",
+    " prints stands in the description given to the forge, with no cost typed by hand",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.40,
+    price=0.09,
     find=find,
+    asks_reader=True,
 )

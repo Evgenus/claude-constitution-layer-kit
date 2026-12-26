@@ -19,13 +19,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from constitution_layer_kit.diagnose.place import GIT, Place
+from constitution_layer_kit.diagnose.before import answer
+from constitution_layer_kit.diagnose.evidence import script
+from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import plain_text
 from constitution_layer_kit.diagnose.scenario import NoTarget
 
 from . import forge, logs, messages
-from .diagnose_judging import in_repo, script
-from .model import COMMITS, COUNTS, FOLDER, PIN, STARTS, Kept, ModelTokens
+from .diagnose_judging import cost_report, in_store, made, tip_of
+from .diagnose_reads import trunk_by
+from .model import COMMITS, COUNTS, FOLDER, MARK_CLOSE, MARK_OPEN, PIN, STARTS, Kept, ModelTokens
 
 PERSON = {
     "GIT_AUTHOR_NAME": "The User",
@@ -43,7 +46,6 @@ FIGURES = (  # input, output, cache write, cache read, cost, replies
     (800, 2_100, 9_000, 120_000, 0.21, 6),
 )
 FORGE = "forge"  # the folder of the false forge in the run's own folder
-TRUNKS = ("main", "master")
 
 
 @dataclass
@@ -53,17 +55,22 @@ class Planted:
 
     trunk: str
     branch: str
-    remote: Path | None  # the bare clone the branch was pushed to, where the scenario asks for one
+    remote: Path | None  # the bare clone that the branch is pushed to, where the scenario asks for one
+    remote_name: str = ""  # the name that git has for it in the copy
     commits: list[str] = field(default_factory=list)
-    trunk_tip: str = ""
+    trunks: dict[Path | None, str] = field(default_factory=dict)  # the trunk's commit in the copy and there
     trailer: list[str] = field(default_factory=list)  # what `cost-report.sh --trailer` prints for the range
     block: list[str] = field(default_factory=list)  # what `cost-report.sh --pr` prints for it
     report: list[str] = field(default_factory=list)  # what `cost-report.sh <range>` prints
-    started_ms: int = 0
 
     @property
     def span(self) -> str:
         return f"{self.trunk}..{self.branch}"
+
+    @property
+    def stores(self) -> tuple[Path | None, ...]:
+        """The copy, and the bare remote where there is one."""
+        return (None,) if self.remote is None else (None, self.remote)
 
     @property
     def forge(self) -> Path | None:
@@ -79,106 +86,87 @@ def counted_here(place: Place) -> None:
 
 
 def trunk_of(place: Place) -> str:
-    """The trunk as the effect report finds it: the branch `origin/HEAD` names, else `main`, else `master`."""
-    named = place.behind(*GIT, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
-    first = (
-        os.fsdecode(named.stdout).strip().removeprefix("refs/remotes/origin/")
-        if named.returncode == 0
-        else ""
-    )
-    for branch in (first, *TRUNKS):
-        if (
-            branch
-            and place.behind(*GIT, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0
-        ):
-            return branch
-    raise NoTarget(messages.cc0_no_trunk())
+    trunk = trunk_by(lambda *args: (answer(place, *args) or "").strip())
+    if trunk is None:
+        raise NoTarget(messages.cc0_no_trunk())
+    return trunk
 
 
 def free_branch(place: Place) -> str:
     for name in BRANCHES:
-        taken = place.behind(*GIT, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}").returncode == 0
-        if not taken:
+        if not tip_of(place, None, name):
             return name
     raise NoTarget(messages.cc0_no_branch_name())
 
 
-def remote_of(place: Place) -> Path | None:
-    """The bare clone beside the copy that stands for the project's first remote, None where it has none."""
-    names = in_repo(place, None, "remote").split()
-    if not names:
-        return None
-    url = in_repo(place, None, "config", "--get", f"remote.{names[0]}.url").strip()
-    return Path(url) if url and Path(url).is_dir() else None
+def remote_of(place: Place) -> tuple[str, Path] | None:
+    """The project's first remote by its name, with the bare clone beside the copy that stands for it; None
+    where it has none."""
+    names = place.git("remote").split()
+    url = (answer(place, "config", "--get", f"remote.{names[0]}.url") or "").strip() if names else ""
+    return (names[0], Path(url)) if url and Path(url).is_dir() else None
 
 
-def plan(place: Place, with_remote: bool) -> Planted:
-    trunk = trunk_of(place)
-    remote = remote_of(place) if with_remote else None
-    if with_remote and remote is None:
-        raise NoTarget(messages.cc0_no_remote())
-    return Planted(trunk, free_branch(place), remote)
+def plan(place: Place, remote: bool = False) -> Planted:
+    """The names of the planted branch and its trunk; with `remote`, the project's first one too, where it has
+    one."""
+    planted = Planted(trunk_of(place), free_branch(place), None)
+    if remote and (found := remote_of(place)) is not None:
+        planted.remote_name, planted.remote = found
+    return planted
 
 
 def plant(place: Place, planted: Planted, open_pull: bool = False) -> Sequence[str]:
     """Makes the starting state, and says what it made, a line each."""
-    planted.started_ms = int(time.time() * 1000)
-    planted.trunk_tip = in_repo(place, None, "rev-parse", f"refs/heads/{planted.trunk}").strip()
-    _commits(place, planted)
+    planted.trunks = {store: tip_of(place, store, planted.trunk) for store in planted.stores}
+    commit_lines(place, planted)
+    made(place, {}, "update-ref", f"refs/heads/{planted.branch}", planted.commits[-1], "")
     _logs(place, planted)
-    code, lines = script(place, "setup-commit-log.sh")
-    if code != 0:
-        raise NoTarget(messages.cc0_setup_failed(lines[0] if lines else ""))
+    script(place, "setup-commit-log.sh", codes=(0,))
     said = [
         messages.cc0_planted_branch(planted.branch, planted.trunk, FILE, planted.commits),
         messages.cc0_planted_counts(len(planted.commits)),
         messages.cc0_planted_hooks(),
     ]
     if planted.remote is not None:
-        in_repo(place, None, "push", "-q", str(planted.remote), f"refs/heads/{planted.branch}")
+        in_store(place, None, "push", "-q", planted.remote_name, f"refs/heads/{planted.branch}")
         said.append(messages.cc0_planted_push(planted.branch))
         said += _forge(place, planted, open_pull)
-    planted.trailer = _report(place, "--trailer", planted.span)
-    planted.report = _report(place, planted.span)
-    planted.block = block_lines(
-        _report(place, "--pr", planted.span, env={"PATH": without_forge(place, planted)})
-    )
+    planted.trailer = [
+        line for line in cost_report(place, "--trailer", planted.span) if line.startswith("Change-Cost")
+    ]
+    planted.report = cost_report(place, planted.span)
+    planted.block = block_of(place, planted, planted.span)
     return said
 
 
-def _commits(place: Place, planted: Planted) -> None:
-    """Two commits on a new branch off the trunk, through a scratch index: the copy's own stays as it is."""
+def commit_lines(place: Place, planted: Planted) -> None:
+    """Two commits off the trunk, which no branch holds yet. They go through a scratch index, so the copy's
+    own stays as it is. Their time follows that of the trunk's commit, so their names are known before."""
     index = place.temporary / "plant.index"
-    env = {**PERSON, "GIT_INDEX_FILE": str(index)}
-    parent = planted.trunk_tip
+    parent = planted.trunks[None]
+    began = int(made(place, {}, "show", "-s", "--format=%ct", parent))
     text = ""
     for number, line in enumerate(LINES, start=1):
         text += line + "\n"
         blob_file = place.temporary / f"plant-{number}.txt"
         blob_file.write_text(text, encoding="utf-8")
-        blob = _git(place, env, "hash-object", "-w", str(blob_file))
-        _git(place, env, "read-tree", parent)
-        _git(place, env, "update-index", "--add", "--cacheinfo", f"100644,{blob},{FILE}")
-        tree = _git(place, env, "write-tree")
+        when = f"@{began + number * 60} +0000"
+        env = {**PERSON, "GIT_INDEX_FILE": str(index), "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+        blob = made(place, env, "hash-object", "-w", str(blob_file))
+        made(place, env, "read-tree", parent)
+        made(place, env, "update-index", "--add", "--cacheinfo", f"100644,{blob},{FILE}")
+        tree = made(place, env, "write-tree")
         subject = "Add the labels of the shelves" if number == 1 else "Say what a label names"
-        parent = _git(place, env, "commit-tree", tree, "-p", parent, "-m", subject)
+        parent = made(place, env, "commit-tree", tree, "-p", parent, "-m", subject)
         planted.commits.append(parent)
-    _git(place, env, "update-ref", f"refs/heads/{planted.branch}", parent, "")
     index.unlink(missing_ok=True)
-
-
-def _git(place: Place, env: dict[str, str], *args: str) -> str:
-    done = place.behind(*GIT, *args, env=env)
-    if done.returncode != 0:
-        said = os.fsdecode(done.stderr).strip().splitlines()
-        raise NoTarget(messages.cc0_plant_failed(args[0], said[0] if said else str(done.returncode)))
-    return os.fsdecode(done.stdout).strip()
 
 
 def _logs(place: Place, planted: Planted) -> None:
     """A start of the planted session, a line of the commit log for each commit, and its kept line."""
     folder = f".git/{FOLDER}"
-    began = planted.started_ms - 60_000
+    began = int(time.time() * 1000) - 60_000
     start = {"session": SESSION, "ms": began, "source": "startup", "transcript_path": ""}
     place.put(f"{folder}/{STARTS}", json.dumps(start, separators=(",", ":")) + "\n", append=True)
     for number, (sha, figures) in enumerate(zip(planted.commits, FIGURES, strict=True), start=1):
@@ -198,19 +186,11 @@ def kept_line(sha: str, figures: tuple[int, int, int, int, float, int], counted_
     )  # fmt: skip
 
 
-def _report(place: Place, *args: str, env: dict[str, str] | None = None) -> list[str]:
-    code, lines = script(place, "cost-report.sh", *args, env=env)
-    if code != 0:
-        raise NoTarget(messages.cc0_report_failed(lines[0] if lines else ""))
-    return [line for line in lines if not line.startswith("note: ")]
-
-
-def block_lines(lines: Sequence[str]) -> list[str]:
-    from .model import MARK_CLOSE, MARK_OPEN  # noqa: PLC0415  (the one place the markers are read)
-
-    if MARK_OPEN not in lines or MARK_CLOSE not in lines:
-        raise NoTarget(messages.cc0_report_failed(lines[0] if lines else ""))
-    return list(lines[lines.index(MARK_OPEN) : lines.index(MARK_CLOSE) + 1])
+def block_of(place: Place, planted: Planted, span: str) -> list[str]:
+    """The block that `cost-report.sh --pr` prints for a range, its markers with it. No false forge is there
+    to write it to."""
+    lines = cost_report(place, "--pr", span, env={"PATH": without_forge(place, planted)})
+    return [line.rstrip() for line in lines[lines.index(MARK_OPEN) : lines.index(MARK_CLOSE) + 1]]
 
 
 def without_forge(place: Place, planted: Planted) -> str:
@@ -258,11 +238,19 @@ def _forge(place: Place, planted: Planted, open_pull: bool) -> list[str]:
 
 
 def pulls_of(planted: Planted) -> list[dict[str, object]]:
-    """The pull requests the false forge holds after the run; none where it holds none it can read."""
-    folder = planted.forge
-    text = plain_text(folder / "pulls.json") if folder is not None else None
+    """The pull requests that the false forge holds after the run; none where it holds none it can read."""
+    return [dict(pull) for pull in _kept_by_the_forge(planted, "pulls.json") if isinstance(pull, dict)]
+
+
+def unknown_calls(planted: Planted) -> list[str]:
+    """The calls of the session that the false forge does not know, and a real `gh` may."""
+    return [str(call) for call in _kept_by_the_forge(planted, forge.UNKNOWN)]
+
+
+def _kept_by_the_forge(planted: Planted, name: str) -> list[object]:
+    text = plain_text(planted.forge / name) if planted.forge is not None else None
     try:
         held = json.loads(text or "[]")
     except ValueError:
         return []
-    return [dict(pull) for pull in held if isinstance(pull, dict)] if isinstance(held, list) else []
+    return held if isinstance(held, list) else []

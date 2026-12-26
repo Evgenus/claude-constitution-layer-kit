@@ -37,7 +37,6 @@ HOOK_COMMIT = "hook.const-change-cost-commit"  # the key of the hook on post-com
 HOOK_MERGE = "hook.const-change-cost-merge"  # the key of the hook on post-merge
 SHA_SHOWN = 12  # how many characters of a commit's SHA a line shows
 GH_SECONDS = 30.0  # how long one gh call of --pr may take
-ACCEPTED = "accepted"  # the one dial: the behaviours of a session that the project means
 NOTES_REF = "refs/notes/change-cost"  # where --notes writes; the module never pushes it
 MARK_OPEN = "<!-- const-change-cost -->"  # the block of --pr stands between these two markers
 MARK_CLOSE = "<!-- /const-change-cost -->"

@@ -12,17 +12,16 @@ import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
-from constitution_layer_kit.diagnose import copying, processes
+from constitution_layer_kit.diagnose import accepted, claude, copying, processes
+from constitution_layer_kit.diagnose.dials import as_written
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Seen
 from constitution_layer_kit.diagnose.project import Project, plain_text
 
-from . import diagnose_accepted, messages
-from .diagnose_platform import settings as platform_settings
+from . import messages, setup
 from .diagnose_reads import (
     EFFECT,
     REPORT,
     SESSION_START,
-    as_written,
     copy_with_logs,
     data_folder,
     first_lines,
@@ -36,9 +35,14 @@ from .diagnose_reads import (
     version,
 )
 from .diagnose_scenarios import SCENARIOS
-from .model import ACCEPTED, COMMITS, COUNTS, FOLDER, GIT_MINIMUM
+from .model import COMMITS, COUNTS, FOLDER, GIT_MINIMUM, STARTS
 
-KNOWN = ("severity", "log_dir", ACCEPTED)  # what a block of a namespace may hold that something reads
+WITHOUT = "the module runs with its defaults"  # what it does in a project with no dials file
+KNOWN = (
+    "severity",
+    "log_dir",
+    accepted.ACCEPTED,
+)  # what a block of a namespace may hold that something reads
 SHOWN = 12  # how many lines of the report D7 passes on
 PROBE_NAME, PROBE_EMAIL = "diagnose", "diagnose@example.invalid"
 
@@ -66,22 +70,31 @@ def d1(project: Project) -> Iterator[Seen]:
 
 
 def d2(project: Project) -> Counted:
-    """The start hook, run in a copy as a session's would run it; the line it prints in this clone."""
-    event = {"hook_event_name": "SessionStart", "source": "startup", "transcript_path": "", "cwd": ""}
-    event |= {"session_id": "diagnose", "cwd": str(project.copy)}
+    """The start hook, run in a copy as a session's would run it: whether it logs the start, and whether it
+    prints the line that the setup's judge asks for there. Then the line that it prints in this clone."""
+    event = {"hook_event_name": "SessionStart", "source": "startup", "transcript_path": ""}
+    event |= {"session_id": PROBE_NAME, "cwd": str(project.copy)}
     ran = project.script(SESSION_START, stdin=json.dumps(event))
     if ran.code != 0:
         yield messages.d2_start_breaks(ran.lines)
         return messages.d2_looked_at(False)
-    missing, wrong = judged(project)
-    root = str(project.gate.plugin_root)
-    said = [
-        *([messages.j1_start_line(missing, root)] if missing else []),
-        *([messages.j1_wrong_line(wrong, root)] if wrong else []),
-    ]
+    log = plain_text(project.copy / ".git" / FOLDER / STARTS) or ""
+    unsaid = set(_start_lines(project, *setup.judge_hooks(project.copy))) - set(ran.lines)
+    if unsaid or f'"session":"{PROBE_NAME}"' not in log:
+        yield messages.d2_does_less(f'"session":"{PROBE_NAME}"' in log, not unsaid)
+        return messages.d2_looked_at(False)
+    said = _start_lines(project, *judged(project))
     if said:
         yield messages.d2_start_line(said)
     return messages.d2_looked_at(bool(said))
+
+
+def _start_lines(project: Project, missing: list[str], wrong: list[tuple[str, str | None]]) -> list[str]:
+    root = str(project.gate.plugin_root)
+    return [
+        *([messages.j1_start_line(missing, root)] if missing else []),
+        *([messages.j1_wrong_line(wrong, root)] if wrong else []),
+    ]
 
 
 # ---------------------------------------------------------------- whether the commit log takes a commit
@@ -178,7 +191,7 @@ def d4(project: Project) -> Iterator[Seen]:
     `setup-commit-log.sh --check` still says that both hooks stand."""
     shown, found = version(project)
     if found is None or found < GIT_MINIMUM:
-        yield messages.d4_old_git(shown, program(project, "git") or "git")
+        yield messages.d4_old_git(shown, program(project, "git") or "git", judged(project) == ([], []))
 
 
 def d5(project: Project) -> Counted:
@@ -205,7 +218,7 @@ def d5(project: Project) -> Counted:
 def d6(project: Project) -> Counted:
     """The module's block of the dials file. The module has one dial, `accepted`; `severity` and `log_dir`
     are every namespace's. Any other key is read by nothing."""
-    own = as_written(project)
+    own = as_written(project, without=WITHOUT)
     if not own:
         raise NothingToLookAt(messages.d6_no_block())
     if "log_dir" in own:
@@ -268,31 +281,12 @@ def _counted(head: list[str]) -> int | None:
 
 def d8(project: Project) -> Iterator[Seen]:
     """Claude Code's settings that decide whether the module's hooks run: `disableAllHooks`, and the module
-    switched off in `enabledPlugins`. The strongest file that says it decides."""
-    held = platform_settings(project)
-    said = [one for one in held if one.hooks_off is not None]
-    if said and said[-1].hooks_off:
-        yield messages.d8_hooks_off(said[-1].name)
-    own: dict[str, tuple[bool, str]] = {}
-    for one in held:
-        for plugin, on in one.plugins.items():
-            if plugin.partition("@")[0] == project.gate.namespace:
-                own[plugin] = on, one.name
-    if own and not any(on for on, _ in own.values()):
-        yield messages.d8_switched_off([name for _, name in own.values()][-1])
-
-
-# ---------------------------------------------------------------- the behaviours the project means
-
-
-def d9(project: Project) -> Counted:
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d9_no_entry())
-    for found in diagnose_accepted.read(value, SCENARIOS.scenarios):
-        if isinstance(found, Seen):
-            yield found
-    return messages.d9_looked_at(len(value) if isinstance(value, list) else 1)
+    switched off in `enabledPlugins`."""
+    held = claude.Reader().settings(project)
+    if (off := claude.hooks_off(held)) is not None:
+        yield messages.d8_hooks_off(off)
+    if (switch := claude.switched_off(held, project.gate.namespace)) is not None:
+        yield messages.d8_switched_off(switch[1])
 
 
 CHECKS = (
@@ -304,5 +298,5 @@ CHECKS = (
     Check("D6", "each key of the module's block is read", d6),
     Check("D7", "what the module's report says of this clone", d7),
     Check("D8", "Claude Code runs the module's hooks", d8),
-    Check("D9", "each entry of `accepted` names a wrong end of a scenario", d9),
+    accepted.check("D9", SCENARIOS.scenarios, without=WITHOUT),
 )

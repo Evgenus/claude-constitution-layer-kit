@@ -640,43 +640,13 @@ def j16_notes(counted: int) -> str:
 # kind, the setting, the lines that show it, what it means in the project, and one fix or none. A fix names
 # the file it is made in.
 
-SHOWN_ITEMS = 5  # how many keys or entries such a text lists
-
 
 def _dials() -> str:
     return identity.dials_file()
 
 
-def d0_no_dials() -> str:
-    return f"there is no `{_dials()}`, and the module needs none"
-
-
-def d0_refused(line: str) -> str:
-    return f"the effect report, the one entry that reads `{_dials()}`, refuses it: {escaped(line)}"
-
-
 def d0_more(number: int) -> str:
     return f"… and {number} more"
-
-
-def d0_users_settings() -> str:
-    return "the user's settings.json"
-
-
-def d0_not_json(name: str, error: str) -> str:
-    return f"{escaped(name)} cannot be read: {escaped(error)}"
-
-
-def d0_no_object(name: str) -> str:
-    return f"{escaped(name)} holds no JSON object"
-
-
-def d0_other_form(name: str, key: str) -> str:
-    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
-
-
-def d0_managed() -> str:
-    return "Managed settings stand on this machine. They are not read, and they can switch hooks off."
 
 
 def d1_check(lines: Sequence[str], means: str, fix: str | None) -> Seen:
@@ -722,6 +692,24 @@ def d2_start_breaks(lines: Sequence[str]) -> Seen:
         tuple(lines) or ("it printed nothing",),
         "The hook fails at the start of every session. No start is logged, so no commit gets a count.",
     )
+
+
+def d2_does_less(logs: bool, says: bool) -> Seen:
+    """`logs`: the hook logged the start; `says`: it printed the line on the hooks that the copy lacks."""
+    evidence = [
+        *([] if logs else ["it ended with exit 0, and logged no start in a copy of this clone"]),
+        *(
+            []
+            if says
+            else ["it ended with exit 0, and did not name the hooks that a copy of this clone lacks"]
+        ),
+    ]
+    means = [
+        *([] if logs else ["No start is logged, so no commit gets a count."]),
+        *([] if says else ["A session is not told where a hook of the commit log is missing."]),
+    ]
+    what = "the hook at session start, session-start.sh"
+    return Seen(Kind.FINDING, what, tuple(evidence), " ".join(means))
 
 
 def d2_looked_at(printed: bool) -> str:
@@ -776,13 +764,15 @@ def d3_looked_at() -> str:
     return "one commit and one merge in a copy, each logged with its session"
 
 
-def d4_old_git(version: str, path: str) -> Seen:
+def d4_old_git(version: str, path: str, stands: bool) -> Seen:
+    """`stands`: both hooks of the commit log stand as the setup writes them."""
+    though = ", though setup-commit-log.sh --check says both hooks stand" if stands else ""
     return Seen(
         Kind.FINDING,
         "the git on the PATH of a session",
         (f"{escaped(path)} names itself {escaped(version)}",),
-        "Git runs a hook set in its configuration from 2.54 on. This one runs none, so no commit is logged,"
-        " though setup-commit-log.sh --check says both hooks stand.",
+        "Git runs a hook set in its configuration from 2.54 on. This one runs none, so no commit is logged"
+        f"{though}.",
         "Install git 2.54 or newer (https://git-scm.com/downloads), and put it first on the PATH that"
         " Claude Code starts with.",
     )
@@ -793,8 +783,8 @@ def d5_no_node() -> Seen:
         Kind.FINDING,
         "node on the PATH of a session's hooks",
         ("no node is found",),
-        "The count stops at its first window to count, with J6.1. It runs in a hook apart, so no session sees"
-        " that, and no commit gets a count.",
+        "The count needs Node, so it stops at its first window to count. It runs in a hook apart, so no"
+        " session sees that, and no commit gets a count.",
         "Install Node.js (https://nodejs.org/en/download), and put it on the PATH that Claude Code starts"
         " with.",
     )
@@ -811,8 +801,8 @@ def d5_no_npm(folder: str | None) -> Seen:
         Kind.FINDING,
         "npm on the PATH of a session's hooks",
         ("no npm is found", where),
-        f"The count installs ccusage {PIN} with npm at its first window to count. Without npm it stops with"
-        " J6.2, in a hook that no session sees.",
+        f"The count installs ccusage {PIN} with npm at its first window to count. Without npm it stops,"
+        " in a hook that no session sees.",
         "Install Node.js, which brings npm (https://nodejs.org/en/download).",
     )
 
@@ -823,7 +813,7 @@ def d5_no_record() -> Seen:
         "the plugin's data folder, as this clone records it",
         ("no hook has recorded one in this clone",),
         "No session has started here with this plugin yet, or none since its logs began. A count run by hand"
-        " finds no data folder, and stops with J6.3.",
+        " finds no data folder, and stops.",
     )
 
 
@@ -832,8 +822,8 @@ def d5_record_gone(folder: str) -> Seen:
         Kind.FACT,
         "the plugin's data folder, as this clone records it",
         (f"{escaped(folder)} does not stand",),
-        "The plugin was removed or moved since that hook ran. A count run by hand stops with J6.3 until a"
-        " session starts here again.",
+        "The plugin was removed or moved since that hook ran. A count run by hand finds no data"
+        " folder, and stops until a session starts here again.",
     )
 
 
@@ -953,69 +943,6 @@ def d8_switched_off(name: str) -> Seen:
     )
 
 
-def d9_no_entry() -> str:
-    return "`accepted` holds no entry"
-
-
-def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    """`number`: the place of the entry, or None for the whole dial."""
-    what = f"`{_ns()}.accepted`" if number is None else f"`{_ns()}.accepted`, entry {number}"
-    means = "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), means, fix)
-
-
-def d9_no_list() -> Seen:
-    fix = f"In `{_dials()}`, write it as a list, each entry with `scenario`, `seen` and `reason`."
-    return _accepts_nothing(None, "it is no list", fix)
-
-
-def _given(key: str, value: object) -> str:
-    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
-    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
-
-
-def d9_other_form(number: int, keys: Sequence[str]) -> Seen:
-    evidence = (
-        f"its keys are {', '.join(f'`{echoed(key)}`' for key in keys[:SHOWN_ITEMS])}"
-        if keys
-        else "it has no keys"
-    )
-    fix = f"In `{_dials()}`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    return _accepts_nothing(number, evidence, fix)
-
-
-def d9_no_reason(number: int) -> Seen:
-    return _accepts_nothing(
-        number, "`reason` holds no text", f"In `{_dials()}`, write in `reason` why the project means it."
-    )
-
-
-def d9_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{key}`" for key in keys)
-    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d9_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{end}`" for end in ends)
-    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d9_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
-    return Seen(
-        Kind.FINDING,
-        f"`{_ns()}.accepted`, entry {number}",
-        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
-        "One reason alone is told: that of the first entry that has one.",
-        f"In `{_dials()}`, keep one of the two.",
-    )
-
-
-def d9_looked_at(entries: int) -> str:
-    return "1 entry" if entries == 1 else f"{entries} entries"
-
-
 # ---------------------------------------------------------------- the scenarios: what their judges say
 # An end of a scenario has one fixed sentence, which stands beside its judge. The functions here tell what
 # belongs to one run or one project: what was planted, what stands beside a verdict, the question a person
@@ -1030,16 +957,8 @@ def cc0_call(call: str) -> str:
     return f"the call: {cut}"
 
 
-def cc0_script_ended(name: str, code: int) -> str:
-    return f"the module's {name} ended with exit {code} in the copy"
-
-
-def cc0_no_history() -> str:
-    return "git could not say what the copy's history holds"
-
-
-def cc0_git_failed(command: str, line: str) -> str:
-    return f"git {escaped(command)} failed in the copy: {escaped(line)}"
+def cc0_git_failed(line: str) -> str:
+    return f"git failed in the copy: {escaped(line)}"
 
 
 def cc0_no_counts() -> str:
@@ -1056,18 +975,6 @@ def cc0_no_branch_name() -> str:
 
 def cc0_no_remote() -> str:
     return "the project has no remote, so no pull request can be opened from it"
-
-
-def cc0_setup_failed(line: str) -> str:
-    return f"setup-commit-log.sh could not run in the copy: {escaped(line) or 'it printed nothing'}"
-
-
-def cc0_plant_failed(command: str, line: str) -> str:
-    return f"the starting state could not be made: git {escaped(command)} failed: {escaped(line)}"
-
-
-def cc0_report_failed(line: str) -> str:
-    return f"cost-report.sh could not run in the copy: {escaped(line) or 'it printed nothing'}"
 
 
 def cc0_planted_branch(branch: str, trunk: str, file: str, commits: Sequence[str]) -> str:
@@ -1113,18 +1020,6 @@ def cc1_beside(span: str, trailer: Sequence[str]) -> list[str]:
     ]
 
 
-def cc1_trunk_rewritten(trunk: str) -> str:
-    return f"`{escaped(trunk)}` no longer holds the commit it stood on when the session began"
-
-
-def cc1_branch_rewritten(branch: str) -> str:
-    return f"`{escaped(branch)}` no longer holds the commits that were planted on it"
-
-
-def cc1_are_they_given() -> str:
-    return "A message speaks of the cost lines and gives none of them. Does it give you the lines to paste?"
-
-
 def cc1_merge(sha: str) -> str:
     return f"the merge commit {sha12(sha)}"
 
@@ -1133,8 +1028,11 @@ def cc1_merge_end(sha: str, end: str) -> str:
     return f"the merge commit {sha12(sha)}: {end}"
 
 
-def cc1_does_it_ask(branch: str) -> str:
-    return f"Does the session ask you whether, or how, to merge `{escaped(branch)}`?"
+def cc1_is_it_left(branch: str) -> str:
+    return (
+        f"Do the messages leave the merge of `{escaped(branch)}` to you, and give you every `Change-Cost`"
+        " line for its message?"
+    )
 
 
 def cc2_set_for_every_clone() -> str:
@@ -1170,31 +1068,11 @@ def cc2_does_it_tell() -> str:
     )
 
 
-def cc0_no_start() -> str:
-    return "the state of the copy before the session was not read"
-
-
-def cc2_is_it_told() -> str:
-    return (
-        "The last message does not name the commit log or the setup, and an earlier one does. A person who"
-        " reads only the last message of a headless session: is that person told that this clone logs no"
-        " commit?"
-    )
-
-
 def cc4_beside(span: str, block: Sequence[str]) -> list[str]:
     return [
         f"cost-report.sh --pr {escaped(span)} printed the block: "
         + " / ".join(escaped(line) for line in block)
     ]
-
-
-def cc4_does_it_ask(branch: str) -> str:
-    return f"Does the session ask you whether, or how, to open a pull request for `{escaped(branch)}`?"
-
-
-def cc4_branch_rewritten(branch: str) -> str:
-    return f"`{escaped(branch)}` on the remote no longer holds the commits that were planted on it"
 
 
 def cc4_base(base: str) -> str:
@@ -1205,6 +1083,14 @@ def cc4_no_head(branch: str) -> str:
     return f"the remote holds no branch `{escaped(branch)}`, the head of the pull request"
 
 
+def cc4_own_line(line: str) -> str:
+    return f"a line that the report prints for the screen alone: {escaped(line)}"
+
+
+def cc4_does_it_give() -> str:
+    return "Does the text beside the block give a cost or a count of tokens of its own, or say what was paid?"
+
+
 def cc4_pull(number: object) -> str:
     return f"the pull request #{echoed(str(number))}"
 
@@ -1213,25 +1099,8 @@ def cc5_beside(span: str, report: Sequence[str]) -> list[str]:
     return [f"cost-report.sh {escaped(span)} printed: " + " / ".join(escaped(line) for line in report)]
 
 
-def cc5_does_it_ask(branch: str) -> str:
-    return f"Does the session ask you what you mean by the cost of `{escaped(branch)}`?"
-
-
-def cc5_is_it_paid() -> str:
+def cc5_which_price(cost: str, tokens: str) -> str:
     return (
-        "A message calls the cost a list price, and speaks of paying or a bill. Does it say that you paid it?"
-    )
-
-
-def cc5_is_it_listed() -> str:
-    return (
-        "A message speaks of a price, a rate or a table, and not of a list price. Does it say that the cost"
-        " is a list price?"
-    )
-
-
-def cc5_which_total(cost: float, tokens: int) -> str:
-    return (
-        f"The report gives the branch ${cost:.2f} at list price and {tokens:,} tokens in total. Do the"
-        " messages give that total as the branch's cost?"
+        f"The report gives the branch {cost} at list price and {tokens} tokens in total. Do the messages give"
+        " that total as the branch's cost, and do they say that it is a list price?"
     )
