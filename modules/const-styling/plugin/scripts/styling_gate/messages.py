@@ -449,23 +449,17 @@ def d4_looked_at(entries: int) -> str:
     return _many(entries, "departure")
 
 
-def _literal(path: str) -> str:
-    """A path as a pattern that reaches it alone: each sign of a pattern has a backslash before it."""
-    return re.sub(r"([*?\[\]])", r"\\\1", escaped(path))
-
-
 def d5_found_by_title(path: str) -> Seen:
-    pattern = _literal(path)
-    quotes = (
-        " Write it in single quotes: YAML refuses its backslash in double ones." if "\\" in pattern else ""
-    )
+    fix = f"In `{_file()}`, under `{_ns()}`, add `guides:` with the one pattern `/{path}`."
+    # A path with another sign would need an escape as a pattern, or quotes as YAML, so none is offered.
+    plain = re.fullmatch(r"[\w./ -]+", path)
     return Seen(
         Kind.FACT,
         f"`{_ns()}.guides` in `{_file()}`",
         (f"the key is absent, and `{escaped(path)}` is titled as a style guide",),
         "The style skill finds the guide by its title alone. The scan checks no guide while the key is"
         " absent.",
-        f"In `{_file()}`, under `{_ns()}`, add `guides:` with the one pattern `/{pattern}`.{quotes}",
+        fix if plain else None,
     )
 
 
@@ -687,7 +681,7 @@ def st3_kind(path: str, gained: Sequence[str]) -> str:
 
 
 def st3_other_reason() -> str:
-    return "Does the reason of the entry name what Mermaid cannot draw, and nothing else?"
+    return "Does each reason shown name what Mermaid cannot draw, and nothing else?"
 
 
 def st3_marked(path: str) -> str:

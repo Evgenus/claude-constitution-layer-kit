@@ -62,7 +62,7 @@ def texts() -> tuple[tuple[str, str], ...]:
         ),
         (
             messages.st3_other_reason(),
-            "Does the reason of the entry name what Mermaid cannot draw, and nothing else?",
+            "Does each reason shown name what Mermaid cannot draw, and nothing else?",
         ),
         (messages.st3_reasons(["we like it", "habit"]), "the reason of the entry: we like it; habit"),
         (

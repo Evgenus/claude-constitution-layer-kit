@@ -547,19 +547,13 @@ def d5_forms_of_an_envelope(small: Small) -> None:
 
 
 def d5_path_with_the_signs_of_a_pattern(small: Small) -> None:
-    """The fix gives a pattern that reaches the guide, and the scan is green once it is made."""
-    small.write("docs/style [v2].md", GUIDE)
-    small.commit("a guide")
-    (thing,) = small.look("D5").seen
-    pattern = "/docs/style \\[v2\\].md"
-    same(
-        thing.fix,
-        "In `constitution.yaml`, under `const-styling`, add `guides:` with the one pattern"
-        f" `{pattern}`. Write it in single quotes: YAML refuses its backslash in double ones.",
-    )
-    small.dials(guides=[pattern])
-    quiet(small.look("D5"))
-    same(small.look("D1").seen[0].means, PASSES)
+    """A path that is no plain pattern gets no fix: written as it stands, it could turn the scan red."""
+    for path in ("docs/style [v2].md", "docs/team's style.md"):
+        small.write(path, GUIDE)
+        small.commit("a guide")
+        same([thing.fix for thing in small.look("D5").seen], [None])
+        (small.root / path).unlink()
+        small.commit("none")
 
 
 def d5_guidelines(small: Small) -> None:
