@@ -51,7 +51,7 @@ class Place:
     )  # what the person's own sessions have and this run has not
     limits: list[str] = field(default_factory=list)  # what the copy does not hold in this project
     # The real clone's git common directory, where a module keeps what git does not version. The runner's
-    # code may read a file there, never write one; no session reaches it.
+    # code may read a file there and never writes one. No session reaches it.
     store: Path | None = None
 
     @property
@@ -126,6 +126,8 @@ class Place:
 
 def prepare(project: Project) -> Place:
     """One run's folder, in the scratch folder of `project`. The real checkout is only read."""
+    if processes.no_commit(project.root, project.env):  # the copy would hold nothing of the project
+        raise ConfigurationFailure(messages.o10_no_commit())
     home = files.true_path(Path(tempfile.mkdtemp(prefix="run-", dir=project.scratch)))
     project.homes.append(home)
     module = project.gate.namespace
@@ -154,7 +156,7 @@ def prepare(project: Project) -> Place:
         fence.Fence(root, found.reads, (root / "modules",), settings.fixed(copy)),
         _environment(root, found),
         {plugin.name: plugin.folder for plugin in loaded.plugins if plugin.folder.is_relative_to(copy)},
-        store=Path(project.git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()),
+        store=Path(project.git("rev-parse", "--path-format=absolute", "--git-common-dir").rstrip("\n")),
     )
     place.stood_in += [messages.o15_trust(), *([messages.o15_identity()] if identity else [])]
     if module not in {plugin.name for plugin in loaded.plugins}:

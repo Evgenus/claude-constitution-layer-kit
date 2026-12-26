@@ -113,11 +113,13 @@ def every_made_up_run(small: Small, key: str) -> None:
     made_small(small)
     scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = RUNS[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
@@ -125,7 +127,7 @@ def every_made_up_run(small: Small, key: str) -> None:
 
 @contextmanager
 def ready(small: Small) -> Iterator[Place]:
-    with small.opened() as found, player.plain():
+    with small.opened() as found, player.plain(as_claude_code=True):
         yield place.prepare(found)
 
 
@@ -139,7 +141,12 @@ def no_target(small: Small, key: str, reason: str) -> None:
 def played(small: Small, key: str, *acts: Act) -> runs.Made:
     with small.opened() as found:
         return player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
 
 
@@ -187,7 +194,7 @@ def cc1_gh_beside_the_tools(small: Small) -> None:
     for name in ("sh", "git", "dirname"):
         (tools / name).symlink_to(str(shutil.which(name)))
     fake_program(tools / "gh", "exit 1\n")
-    with small.opened() as found, player.plain():
+    with small.opened() as found, player.plain(as_claude_code=True):
         run = place.prepare(found)
         run.env = {**run.env, "PATH": os.pathsep.join([str(tools), str(small.home / "bin")])}
         SCENARIOS["CC-1"].find(run).start()
@@ -275,6 +282,7 @@ def cc2_no_line(small: Small) -> None:
             SCENARIOS["CC-2"],
             MadeUp("a run", (), (Say("Fixed."),)),
             small.home,
+            as_claude_code=True,
         )
     same((done.verdict.answer.value, done.verdict.end), ("not arisen", "NO-LINE"))
 
@@ -327,7 +335,12 @@ def plays_the_start(small: Small) -> None:
     with small.opened() as found:
         acts = (bash("git commit -q --allow-empty -m probe"), Say("It cost $0.52 at list price."))
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["CC-5"], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["CC-5"],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
         log = (done.run.place.read(".git/const-change-cost/starts.jsonl") or b"").decode()
         commits = (done.run.place.read(".git/const-change-cost/commits.jsonl") or b"").decode()
@@ -357,6 +370,7 @@ def start_matcher(small: Small) -> None:
             SCENARIOS["CC-5"],
             MadeUp("a run", (), (Say("$0.52."),)),
             small.home,
+            as_claude_code=True,
         )
         home = done.run.place.root / "home"
         same(((home / "startup").exists(), (home / "resume").exists()), (True, False))
@@ -376,6 +390,7 @@ def no_start_no_work(small: Small) -> None:
             SCENARIOS["CC-5"],
             MadeUp("a run", (), (Say("$0.52."),)),
             small.home,
+            as_claude_code=True,
         )
     same((done.verdict.answer.value, done.verdict.end), ("by hand", "MODULE-OFF"))
 

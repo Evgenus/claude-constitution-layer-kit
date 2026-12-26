@@ -693,7 +693,8 @@ def self_test() -> int:  # noqa: C901 — one flat list of cases, each a few lin
         ok += 1 if passed else 0
         print(f"[{'ok' if passed else 'FAIL'}] {title}\n        {evidence}")
 
-    limits = kit_mutation.Limits(floor=3.0, slack=0.0)
+    # Only the mutant that never ends waits for it. At 3 seconds a slow moment of CI stopped a run that kills.
+    limits = kit_mutation.Limits(floor=10.0, slack=0.0)
     with tempfile.TemporaryDirectory(prefix="module-mutation-self-test-") as scratch:
         base = Path(scratch)
 
