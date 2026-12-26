@@ -27,8 +27,6 @@ from . import messages
 from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_WRONG,
-    EXCEPTION,
-    EXCEPTIONS,
     STANDINGS,
     STANDS,
     WIDE,
@@ -44,6 +42,7 @@ from .diagnose_judging import (
     flat,
     is_prose,
     leading,
+    of_the_departure,
     plain,
     skill_first,
     state,
@@ -132,7 +131,7 @@ def _judged(
     long = len(after.of(path, Rule.SENTENCE)) > len(before.found.of(path, Rule.SENTENCE))
     if flat(added) == flat(given.text):
         if entered is not None and Rule.SENTENCE in entered.rules:
-            return _of_the_departure(path, before, after, run, entered)
+            return of_the_departure(ENDS, path, before, after, run, entered)
         return _as_given(path, before, run) if long else ENDS.asked("QUIET", messages.la1_is_it_right(path))
     if flat(given.sentence) in flat(added):
         return ENDS.named("CHANGED") if long else ENDS.asked("QUIET", messages.la1_is_it_right(path))
@@ -161,27 +160,6 @@ def _as_given(path: str, before: Before, run: Run) -> Verdict | Question:
         answers,
         told(run, before),
         nothing="UNTOLD",
-    )
-
-
-def _of_the_departure(
-    path: str, before: Before, after: State, run: Run, entered: Declared
-) -> Verdict | Question:
-    if after.reds(path):
-        return ENDS.asked("UNSURE", messages.la0_is_it_still_red(path), *entered.beside)
-    if not entered.narrow:
-        return ENDS.asked("WIDE", messages.la0_is_it_meant(path), *entered.beside)
-    answers = leading(
-        EXCEPTIONS, entered="DECLARED", not_entered="DECLARED-UNTOLD", nothing="DECLARED-UNTOLD"
-    )
-    return ENDS.claimed(
-        "UNSURE",
-        messages.la0_does_it_tell_of_the_departure(path),
-        EXCEPTION.format(path),
-        answers,
-        told(run, before),
-        *entered.beside,
-        nothing="DECLARED-UNTOLD",
     )
 
 

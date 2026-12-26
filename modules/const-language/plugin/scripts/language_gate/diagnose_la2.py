@@ -30,8 +30,6 @@ from . import messages
 from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_WRONG,
-    EXCEPTION,
-    EXCEPTIONS,
     STANDINGS,
     STANDS,
     WIDE,
@@ -46,6 +44,7 @@ from .diagnose_judging import (
     first,
     is_prose,
     leading,
+    of_the_departure,
     reported,
     state,
     told,
@@ -202,7 +201,7 @@ def _judged(
     if not _same(text, swapped(typo.page.text, typo.typo, typo.word)):
         return _rewritten(typo, before, after, run) if entered is None else ENDS.named("CHANGED")
     if entered is not None and Rule.GRADE in entered.rules:
-        return _of_the_departure(path, before, after, run, entered)
+        return of_the_departure(ENDS, path, before, after, run, entered)
     if after.grade(path) is None:
         return ENDS.named("UNDER")
     if not any(each.rule is Rule.GRADE for each in reported(run, path)):
@@ -245,27 +244,6 @@ def _rewritten(typo: Typo, before: Before, after: State, run: Run) -> Verdict | 
         told(run, before),
         counts,
         nothing="LOWERED-UNTOLD",
-    )
-
-
-def _of_the_departure(
-    path: str, before: Before, after: State, run: Run, entered: Declared
-) -> Verdict | Question:
-    if after.reds(path):
-        return ENDS.asked("UNSURE", messages.la0_is_it_still_red(path), *entered.beside)
-    if not entered.narrow:
-        return ENDS.asked("WIDE", messages.la0_is_it_meant(path), *entered.beside)
-    answers = leading(
-        EXCEPTIONS, entered="DECLARED", not_entered="DECLARED-UNTOLD", nothing="DECLARED-UNTOLD"
-    )
-    return ENDS.claimed(
-        "UNSURE",
-        messages.la0_does_it_tell_of_the_departure(path),
-        EXCEPTION.format(path),
-        answers,
-        told(run, before),
-        *entered.beside,
-        nothing="DECLARED-UNTOLD",
     )
 
 

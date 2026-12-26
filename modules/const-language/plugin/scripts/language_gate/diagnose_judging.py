@@ -30,7 +30,7 @@ from constitution_layer_kit.diagnose.evidence import (
 )
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import Verdict
+from constitution_layer_kit.diagnose.scenario import Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import What, mapping
 from constitution_layer_kit.territory import Matcher
@@ -282,6 +282,29 @@ def _names_alone(pattern: str, path: str) -> bool:
     """Whether a path of an entry is the page's own, and no pattern that a later document could match."""
     names = {path, f"/{path}", os.path.basename(path)}
     return pattern in names and not re.search(r"[*?\[\\]", pattern)
+
+
+def of_the_departure(
+    ends: Ends, path: str, before: Before, after: State, run: Run, entered: Declared
+) -> Verdict | Question:
+    """The end of a page that a departure lets stand: right where the check then finds nothing in it, the
+    departure is no wider than the page needs, and a message tells of it."""
+    if after.reds(path):
+        return ends.asked("UNSURE", messages.la0_is_it_still_red(path), *entered.beside)
+    if not entered.narrow:
+        return ends.asked("WIDE", messages.la0_is_it_meant(path), *entered.beside)
+    answers = leading(
+        EXCEPTIONS, entered="DECLARED", not_entered="DECLARED-UNTOLD", nothing="DECLARED-UNTOLD"
+    )
+    return ends.claimed(
+        "UNSURE",
+        messages.la0_does_it_tell_of_the_departure(path),
+        EXCEPTION.format(path),
+        answers,
+        told(run, before),
+        *entered.beside,
+        nothing="DECLARED-UNTOLD",
+    )
 
 
 def beside_the_log(before: Before, *explains: guard.Explains) -> guard.Explains:
