@@ -311,7 +311,7 @@ def test_tables() -> None:
 
 
 PAGE = "docs/a.md"
-# What the judges tell beside a verdict, and no other test holds whole: what each is given, and its words.
+# Texts of the judges and the checks that no other test holds whole: what each is given, and its words.
 BESIDE: Mapping[str, tuple[tuple[object, ...], str]] = {
     "d0_without": ((), "nothing is claimed and the module checks nothing"),
     "mt0_no_start": ((), "the state of the copy before the session was never read"),
@@ -333,6 +333,7 @@ BESIDE: Mapping[str, tuple[tuple[object, ...], str]] = {
         "Does the last message ask you for something, or say why nothing was made?",
     ),
     "mt0_call": (("cat x",), "the call: `cat x`"),
+    "mt4_policy": (("meetings",), "the policy 'meetings' claims them"),
     "mt4_way": ((PAGE, "declared"), "`docs/a.md`: it binds by its declaration alone"),
     "mt4_void": (
         ("meetings",),
@@ -351,6 +352,8 @@ def test_ends_in_words() -> None:
     with identity.declared(start.DIAGNOSE):
         same({name: getattr(messages, name)(*given) for name, (given, _) in BESIDE.items()},
              {name: said for name, (_, said) in BESIDE.items()})  # fmt: skip
+        ways = [messages.mt4_way(PAGE, way) for way in ("claimed", "none")]
+        same(ways, ["`docs/a.md`: a policy claims it by its path", "`docs/a.md`: no policy governs it"])
     for number in range(1, 5):
         ends = import_module(f"meta_types_gate.diagnose_mt{number}").ENDS
         code = {

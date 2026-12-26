@@ -529,8 +529,8 @@ def d5_beside_an_empty_territory(small: Small) -> None:
         (seen.evidence, seen.fix),
         (
             (
-                "the policy 'notes', `docs/policies/notes.md` has an empty `territory`, and its namespace"
-                " holds the key `teritory`",
+                "the policy 'notes', `docs/policies/notes.md` has a `territory` with no pattern that the gate"
+                " reads, and its namespace holds the key `teritory`",
             ),
             "In `constitution.yaml`, under `notes`, move what `teritory` holds to `territory`, and take out"
             " the key `teritory`.",

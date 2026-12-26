@@ -455,16 +455,13 @@ def d4_warns(green: bool) -> Seen:
 
 
 def d5_misspelt(policy_id: str, path: str, key: str, beside_it: bool) -> Seen:
-    """`beside_it`: whether a `territory` with no pattern stands there too: a rename would give it twice."""
-    held = "an empty" if beside_it else "no"
+    """`beside_it`: whether a `territory` with no pattern that the gate reads stands there too."""
+    held = "a `territory` with no pattern that the gate reads" if beside_it else "no `territory`"
     under = f"In `{_file()}`, under `{echoed(policy_id)}`,"
     return Seen(
         Kind.FINDING,
         f"`{echoed(policy_id)}.{echoed(key)}` in `{_file()}`",
-        (
-            f"{_policy(policy_id, path)} has {held} `territory`, and its namespace holds the key"
-            f" `{echoed(key)}`",
-        ),
+        (f"{_policy(policy_id, path)} has {held}, and its namespace holds the key `{echoed(key)}`",),
         "No gate reads that key, so the policy governs no document by its path. Its documents are checked"
         " only where they declare it.",
         f"{under} move what `{echoed(key)}` holds to `territory`, and take out the key `{echoed(key)}`."

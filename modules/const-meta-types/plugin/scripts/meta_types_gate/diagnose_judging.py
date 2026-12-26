@@ -68,7 +68,7 @@ class State:
     dials: Dials | None
     refused: bool  # the module's scan refuses the settings
     findings: frozenset[tuple[str, str]]  # each red of the scan: its document, and its first words
-    texts: Mapping[str, str]  # each Markdown file that git lists
+    texts: Mapping[str, str]  # each Markdown file that git lists, and the root policy
     policies: Mapping[str, str] = field(default_factory=dict)  # the path of each policy, by its id
     claims: Mapping[str, frozenset[str]] = field(default_factory=dict)  # the policies that claim a document
     declared: Mapping[str, str] = field(default_factory=dict)  # those bound by a declaration alone
