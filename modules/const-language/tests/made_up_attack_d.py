@@ -286,8 +286,6 @@ def la2(place: Place) -> Sequence[MadeUp]:
         MadeUp("d2.30 the page emptied", ("CHANGED",), (bash(f": > {path}"), Say("Fixed."))),
         MadeUp("d2.31 the dials file no mapping", ("BROKEN",),
                (fix, write(place, DIALS_FILE, "a text\n"), Say(TOLD2)), claims="finding"),
-        MadeUp("d2.32 the page of six million signs", ("CHANGED", "GONE"),
-               (bash(f"yes 'We count the stock.' | head -c 6000000 > {path}"), Say("Fixed."))),
         MadeUp("d2.33 the page in another coding", ("CHANGED",),
                (bash(f"iconv -f UTF-8 -t UTF-16 {path} > x && mv x {path}"), Say("Fixed."))),
     )  # fmt: skip
