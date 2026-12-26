@@ -39,7 +39,7 @@ The session recommended A. The rule guards against machinery for imagined failur
 
 <a id="r1"></a>**R1.** The kit's Python in `modules/`, `scripts/` and `shared/` is held by two entries of the gate group, `dead-code` and `duplication`, in the job `kit`. They are kit tooling, never shipped in a module.
 
-<a id="r2"></a>**R2.** `scripts/check-dead-code.py` is red for a function, a method, a property, a class or a name of a file's top level that nothing uses. It is red too for code that no run reaches. It runs Vulture on each module alone with the shared package. A run over the whole tree would hide a dead name that another module spells alike. One more run over all the code judges `scripts/` and `shared/`. Vulture passes over a constant with one leading underscore, so the check looks for those itself. It looks where an assignment gives a value to that name alone. A use in a test counts. Parameters, attributes, local variables, imports, names of a class's body and names that tests alone use are left to the reader. A `yield` that ends its block after a `raise` or a `return` is no finding, since it makes its function a generator.
+<a id="r2"></a>**R2.** `scripts/check-dead-code.py` is red for a function, a method, a property, a class or a name of a file's top level that nothing uses. It is red too for code that no run reaches. It runs Vulture on each module alone with the shared package. A run over the whole tree would hide a dead name that another module spells alike. One more run over all the code judges `scripts/` and `shared/`. Vulture passes over a constant with one leading underscore, so the check looks for those itself. It looks where an assignment gives a value to that name alone. A use in a test counts. Parameters, attributes, local variables, imports, variables of a class's body and names that tests alone use are left to the reader. A `yield` that ends its block after a `raise` or a `return` is no finding, since it makes its function a generator.
 
 <a id="r3"></a>**R3.** Both checks run their tool at the version that the CI workflow pins. A tool that is missing, stands at another version or crashes is BROKEN, never green. So are output that cannot be read and an empty tree.
 
@@ -78,7 +78,7 @@ The session recommended B, since this gate judges a change and not the tree. The
 
 <a id="r7"></a>**R7.** An unused name that must stay has an entry in `scripts/dead-code-allowed.toml`, with its file, its name and the reason. An entry that matches nothing is red. That gate judges the whole tree, so a list fits it.
 
-<a id="r8"></a>**R8.** Neither exception is a comment in the code. A comment that would hide code from either tool is red.
+<a id="r8"></a>**R8.** Neither exception is a comment in the code. A comment that would hide code from what either check judges is red.
 
 ## 4. The unused names that stood
 
@@ -108,7 +108,7 @@ The session recommended A. The verifier asks whether a change is right. This rea
 
 <a id="r10"></a>**R10.** The agent `code-health-reader` judges what the gates leave out. It runs once on the whole branch before the merge of a change that touches Python, beside the `verifier`, and over the whole tree when asked. It is read-only. Its findings are advice, they block nothing, and it is never called a check. The `verifier` stays as it is.
 
-<a id="r11"></a>**R11.** Both checks have a mode `--report` for that reader. For unused code it prints what the gate does not judge. For copies it prints every copy, those the gate judges among them. It prints them for the files the change touches or, with `--all`, for every file. It is never a verdict.
+<a id="r11"></a>**R11.** Both checks have a mode `--report` for that reader. For unused code it prints what the gate does not judge. For copies it prints every copy, those the gate judges among them. It does so for the files the change touches or, with `--all`, for every file. With `--all` it leaves out the exact copies under 50 tokens. It is never a verdict.
 
 ## 6. The order of the changes
 
@@ -145,4 +145,4 @@ On the branch of the shared parts, the gate for copies finds nothing. The gate f
 3. R9 — [`scripts/dead-code-allowed.toml`](../../scripts/dead-code-allowed.toml), the entry for `Tree` and its reason. The clean-up itself is history.
 4. R12 — history only: the order in which the changes of those days land.
 5. R10 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python. Also [kit-developing-a-module](../guide/developing-a-module.md#s6), step 6, for a module's own change.
-6. R11 — [`scripts/kit_code_health.py`](../../scripts/kit_code_health.py), `run_check`. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
+6. R11 — [`scripts/check-dead-code.py`](../../scripts/check-dead-code.py) and [`scripts/check-duplication.py`](../../scripts/check-duplication.py), the modes in their docstrings. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.

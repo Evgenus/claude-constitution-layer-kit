@@ -338,8 +338,8 @@ def run_check(
     wide: Callable[[Path, bool], list[str]],
     self_test: Callable[[], int],
 ) -> int:
-    """The command line of a check: no arguments judge the kit, `--report` prints what the gate leaves to a
-    reader, over the files the change touches or, with `--all`, over every file."""
+    """The command line of a check: no arguments judge the kit, `--report` prints what a reader
+    judges, over the files the change touches or, with `--all`, over every file."""
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--self-test", action="store_true")

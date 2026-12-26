@@ -8,10 +8,10 @@ its own with `shared/`, which its code imports, and only the hits in that module
 
 Judged: a function, a method, a property, a class, a constant or any other name that a file's top level
 binds, and code that no run reaches. Left to a reader, since a tool is often wrong there: a parameter, an
-attribute, a local variable, an import, a member of an enum, a field of a dataclass or any other name of a
-class's body, and a name that tests alone use, a check's own `--self-test` among them. A `yield` that ends its
-block after a `raise` or a `return` is no finding: it makes the function a generator. `IGNORED` holds the
-names a framework calls.
+attribute, a local variable, an import, a member of an enum, a field of a dataclass or any other variable of
+a class's body, and a name that tests alone use. A check's own `--self-test` counts as a use. A `yield` that
+ends its block after a `raise` or a `return` is no finding: it makes the function a generator. `IGNORED`
+holds the names a framework calls.
 
 Vulture passes over a constant whose name starts with one underscore. This check looks for it by itself, where
 an assignment gives a value to that name alone, and it is unused when no file of the run spells the name a
@@ -31,9 +31,9 @@ Modes:  no arguments      judge the kit;
                           kinds left out, the names that tests alone use, and Ruff's unused arguments;
         --self-test       prove the check on throwaway repositories, Vulture run for real: red for each kind
                           judged, for a name another module spells alike, for an entry that matches nothing
-                          and for a comment that hides; green for each kind left out and for a live entry;
+                          and for a comment that hides; green for kinds left out and for a live entry;
                           BROKEN for a tool that is missing, stands at another version, crashes or prints
-                          output that cannot be read, for a
+                          what cannot be read, for a
                           list that cannot be read and for a tree with no Python file.
 Exit:   0 green; 2 a finding; 1 the check could not run.
 """

@@ -16,8 +16,8 @@ a new one.
 Left out: test code (`tests/`, the shared `testing/`, `layered-fixture/`), which a reader judges; and a copy
 between two entry files, `modules/<name>/plugin/scripts/<entry>.py`. Those open with the same block on
 purpose, since it runs before the shared package can be imported. The pair is left out wherever the copy
-stands in them, since nothing marks where that block ends. A copy inside one
-entry file, or between one and a file of another kind, is judged.
+stands in them, since nothing marks where that block ends. A copy inside one entry file, or between one and a
+file of another kind, is judged.
 
 jscpd pairs each block with the first file that holds it, and names no other pair. So the gate gives it no
 test code, puts the entry files last, and reads each entry file that the change touches once more on its own.
@@ -38,7 +38,7 @@ Modes:  no arguments      judge the change;
         --self-test       prove the check on throwaway repositories, jscpd run for real: green for old copies
                           in every ordinary edit, for what is left out and for a declared copy; red for a new
                           copy wherever it stands, whatever else holds the block and whatever a person's git
-                          configuration says; red for a marker that hides; BROKEN for a tool that is missing,
+                          configuration says; red for a marker that hides; BROKEN for a tool that
                           crashes or prints a report that cannot be read, and for a clone with no trunk.
 Exit:   0 green; 2 a finding; 1 the check could not run.
 """
