@@ -26,7 +26,6 @@ W5_TEXT = "Load the skill close-task before a pull request or a branch is merged
 COMMIT_SKILL = "commit-before-edit"
 CLOSE_SKILL = "close-task"
 EDITS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-MERGERS = {("gh", "pr", "merge"), ("git", "merge")}
 MERGE_STOPS = ("--abort", "--continue", "--quit")
 GIT_OPTIONS_WITH_ARGUMENT = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
 ANSWERS = ("commit", "stash")
