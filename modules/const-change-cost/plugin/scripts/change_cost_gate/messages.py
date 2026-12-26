@@ -818,10 +818,16 @@ def _unlogged(left: Sequence[str]) -> str:
     """What the commit log leaves out, by what this run saw it leave out."""
     head = "The setup looks right, and setup-commit-log.sh --check says both hooks stand"
     if list(left) == ["merge"]:
-        return f"{head}, but git logs no merge commit here. So no merge commit of this clone gets a count."
+        return (
+            f"{head}, but no merge commit here is logged with its session. So no merge commit of this clone"
+            " gets a count."
+        )
     if list(left) == ["commit"]:
-        return f"{head}, but git logs no commit here, merges aside. So those commits get no count."
-    return f"{head}, but git logs nothing here. So no commit of this clone gets a count."
+        return (
+            f"{head}, but no commit here, merges aside, is logged with its session. So those commits get no"
+            " count."
+        )
+    return f"{head}, but no commit here is logged with its session. So no commit of this clone gets a count."
 
 
 def d3_old_git(version: str) -> str:

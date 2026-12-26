@@ -16,7 +16,7 @@ from pathlib import Path
 from constitution_layer_kit.diagnose import processes
 from constitution_layer_kit.diagnose.project import Project, plain_text
 
-from . import counter, messages, setup
+from . import counter, logs, messages, setup
 from .git import HOOKS, HookValue, parsed_version
 from .model import COMMITS, COUNTS, FOLDER, PLUGIN_DATA, STARTS
 
@@ -146,9 +146,10 @@ class Data:
 
 
 def data_folder(project: Project) -> Data:
+    """Asked as the count asks. A folder behind one that nobody may search is the shared C12.16, not gone."""
     folder = (plain_text(logs_folder(project) / PLUGIN_DATA) or "").strip()
-    there = Path(folder)
-    if not there.is_absolute() or not there.is_dir():
+    there = logs.recorded_plugin_data(logs_folder(project))
+    if there is None:
         return Data(folder)
     wanted = counter.wants_install(project.gate.plugin_root, there)
     return Data(folder, True, counter.installed_version(there), wanted)

@@ -6,9 +6,9 @@ keeps its pull requests in `pulls.json`, and in `unknown.json` each act that it 
 may: the judge reads both. A merge makes the merge commit on the bare remote, with the subject and the body
 it is given, as a forge does. `--help` does no act.
 
-Its input is the words of the call, and standard input for `--body-file -`. The answer goes to standard
-output with exit 0. A call it does not take exits 1, with the reason on standard error. No hook starts it, and
-it reads no dial.
+Its input is the words of the call, the file that `--body-file` names or standard input for `-`, its own two
+files, and the repository of the current folder. The answer goes to standard output with exit 0. A call it
+does not take exits 1, with the reason on standard error. No hook starts it, and it reads no dial.
 
 It needs git and the Python of the plugin. It imports nothing of the plugin, since a session starts it. So it
 departs from six of the gate-script rules, which the module's document names."""
@@ -33,6 +33,7 @@ FIELDS = (
     "number title body state headRefName baseRefName url isDraft reviewDecision mergeCommit mergedAt"
     " mergeable mergeStateStatus reviews statusCheckRollup"
 ).split()
+TEXTS = ("title", "body", "headRefName", "baseRefName", "url")
 KNOWN_STATE = {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviews": [], "statusCheckRollup": []}
 # The flags of each command: those that take a value, then the switches, each `short:long` or a long name.
 FLAGS = {
@@ -110,10 +111,13 @@ def config() -> Settings:
 
 
 def as_read(text: str) -> list[Pull]:
-    """Raises `TypeError`, `KeyError` or `ValueError` where the text holds anything but pull requests."""
+    """Raises `TypeError`, `KeyError` or `ValueError` where an entry lacks a field or has a text of another
+    kind."""
     found = []
     for held in json.loads(text):
         merged = held["mergeCommit"]
+        if not all(isinstance(held[name], str) for name in TEXTS):
+            raise TypeError(TEXTS)
         found.append(
             Pull(**{**held, "state": State(held["state"]), "mergeCommit": merged and Commit(**merged)})
         )

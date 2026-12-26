@@ -1,25 +1,25 @@
 ---
 id: dec-0173-change-cost-diagnosis-reads-its-whole-block
 type: task-record
-title: The diagnosis of const-change-cost reads the module's whole block of the dials file
+title: The diagnosis of const-change-cost reads its whole block, and a stand-in departs from six script rules
 status: inactive
 stakes: process
 decider: Eugene Chernyshov
 ---
 
-# The diagnosis of const-change-cost reads the module's whole block of the dials file
+# The diagnosis of const-change-cost reads its whole block, and a stand-in departs from six script rules
 
-## Context
+This record answers two questions of the change that gives the module its diagnosis. The second came up in the audit of that change, before this record was accepted.
+
+## 1. What the diagnosis may read of the dials file
+
+### Context
 
 R11 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r11) rules that the module has no dials of its own. It also rules that no entry but the effect report reads the dials file. R11 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r11) gives the module the dial `accepted`, and narrows only the first of those two points. The rest of that ruling stands. [dec-0172-a-price-for-each-model-that-ccusage-does-not-know](dec-0172-a-price-for-each-model-that-ccusage-does-not-know.md#r10), which landed while this record waited, gave the module a second dial, `pricing_overrides`. The count and the start hook read the file for it. The count refuses a key of the block that nothing reads.
 
 The diagnosis of the wave, item 9.46 of the rollout plan, must read `accepted`. Its check D6 also reads the module's other keys, as the plan's row for the module asks: "keys nothing reads". It names `log_dir`, which only the effect report follows and which can stop that report, and `severity`, which changes nothing. The build session found that this reading goes past the narrowing, and put the choice to the decider in chat on 2026-12-23.
 
-A second question came up in the audit of the same change. Two scenarios of the diagnosis need a pull request, and must not reach a real forge. So they copy `forge.py`, which the plugin ships, into the run as its `gh`. The gate-script rules say that every Python script a module ships follows all sixteen, with a clock as the one exception. The file departed from eight of them. The module's document said that it is no script of the module, which is not so.
-
-## Options
-
-On the block of the dials file:
+### Options
 
 - **A. Record a widening.** A record rules that the diagnosis may read the module's whole block.
   - **Pros:** the plan's row stays whole; the ruling is stated outright, not read into R11.
@@ -31,39 +31,51 @@ On the block of the dials file:
   - **Pros:** the cheapest.
   - **Cons:** it rests on a reading of a ruling, and the decider has preferred explicit rulings to readings.
 
-On the stand-in for `gh`:
+### Recommendation
+
+A, by the build session: it keeps what the plan asks for and states the ruling outright.
+
+### Choice
+
+A, by the decider in chat on 2026-12-23: "A: record a widening".
+
+### Ruling
+
+<a id="r1"></a>**R1.** The diagnosis of [`const-change-cost`](../requirements.md#const-change-cost) reads the module's whole block of the dials file as it is written, through the shared reader that the effect report uses. It reads `accepted` for its runner and its check D9. Its check D6 reads `log_dir` and `severity`, the two keys that every namespace may hold. A key that nothing reads is refused by the count, and the start hook says so. Check D2 passes that line on. The count takes `accepted` as a known key and does nothing with it. This narrows R11 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r11). R11 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r11) narrows it too. So does R10 of [dec-0172-a-price-for-each-model-that-ccusage-does-not-know](dec-0172-a-price-for-each-model-that-ccusage-does-not-know.md#r10). No dial touches a rule of the count, and the rest of the ruling it narrows stands.
+
+## 2. How the false forge meets the gate-script rules
+
+### Context
+
+Two scenarios of the diagnosis need a pull request, and must not reach a real forge. So they copy `forge.py`, which the plugin ships, into the run as its `gh`. The gate-script rules say that every Python script a module ships follows all sixteen, with a clock as the one exception. The file departed from eight of them. The module's document said that it is no script of the module, which is not so.
+
+### Options
 
 - **A. A narrow exception.** The rules page lets such a stand-in depart from rules 1, 2, 3, 4, 6 and 12 alone. The file is made to follow rules 9 and 10.
   - **Pros:** the file stays simple and close to the real `gh`; the departure is written down; another module can use the same exception.
   - **Cons:** the rules page gets a second exception; the kit keeps one more ruling.
 - **B. Follow all sixteen rules.** The file is written again as a full script of the kit.
   - **Pros:** no new exception.
-  - **Cons:** more code, near the limit of 1,500 lines; the stand-in must load the shared package and write a log in the run.
+  - **Cons:** more code; the stand-in must load the shared package and write a log in the run.
 - **C. Keep it as text inside another file.** The scenario writes that text out as a program.
   - **Pros:** no separate script is shipped.
   - **Cons:** it hides the question; the lint and the type check no longer see the code.
 
-## Recommendation
+### Recommendation
 
-On the block, A, by the build session: it keeps what the plan asks for and states the ruling outright.
+A, by the build session: the six excused rules are made for gates, and this file is not one. The two rules that help here are followed.
 
-On the stand-in, A, by the build session: the six excused rules are made for gates, and this file is not one. The two rules that help here are followed.
+### Choice
 
-## Choice
+A, by the decider in chat on 2026-12-27: "A: narrow exception".
 
-On the block, A, by the decider in chat on 2026-12-23: "A: record a widening".
+### Ruling
 
-On the stand-in, A, by the decider in chat on 2026-12-27: "A: narrow exception".
-
-## Ruling
-
-<a id="r1"></a>**R1.** The diagnosis of [`const-change-cost`](../requirements.md#const-change-cost) reads the module's whole block of the dials file as it is written, through the shared reader that the effect report uses. It reads `accepted` for its runner and its check D9. Its check D6 reads `log_dir` and `severity`, the two keys that every namespace may hold. A key that nothing reads is refused by the count, and the start hook says so. Check D2 passes that line on. The count takes `accepted` as a known key and does nothing with it. This narrows R11 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r11). R11 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r11) narrows it too. So does R10 of [dec-0172-a-price-for-each-model-that-ccusage-does-not-know](dec-0172-a-price-for-each-model-that-ccusage-does-not-know.md#r10). No dial touches a rule of the count, and the rest of the ruling it narrows stands.
-
-<a id="r2"></a>**R2.** A scenario of a diagnosis may copy a stand-in into its run, in the place of a program from outside the kit. The stand-in may depart from six of the gate-script rules: 1, 2, 3, 4, 6 and 12. The reasons are three. A session starts the copy by itself, with nothing of the plugin beside it. It answers with the words, the flags and the exit codes of the program it stands for. And it is no gate, so no log of the kit needs its output. The other ten rules hold for it. The module's document names the file and the rules. R7 of [dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own](dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own.md#r7) made the exception for a clock. That one stands, so the rules' page now names two.
+<a id="r2"></a>**R2.** A scenario of a diagnosis may copy a stand-in into its run, in the place of a program from outside the kit. The stand-in may depart from six of the gate-script rules: 1, 2, 3, 4, 6 and 12. With rule 1 goes item 6 of [kit-shared-gate-code §2](../../shared/GATE.md#g2). The clauses of rule 1 on `sys.path` and on `__file__` hold for it all the same. The reasons are three. A session starts the copy by itself, with nothing of the plugin beside it. It answers with the words, the flags and the exit codes of the program it stands for. And it is no gate, so no log of the kit needs its output. The other ten rules hold for it. The module's document names the file and the rules. R7 of [dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own](dec-0158-a-late-shell-gate-asks-by-a-clock-of-its-own.md#r7) made the exception for a clock. That one stands, so the rules' page now names two.
 
 ## Applied
 
-The commit that creates this record states R1 in section 7 and in item 22 of section 4 of the module's document. So the record is born `inactive`. R2 was added before the record was accepted. The commit that adds it states it in the rules' page and in section 6 of the module's document.
+The commit that creates this record states R1 in section 7 and in item 22 of section 4 of the module's document. So the record is born `inactive`. R2 was added before the record was accepted. The commit that adds it states it in the rules' page and in section 6 of the module's document. The audit's next reading found some texts of the file typed in no test, as rule 14 asks. They were added to the tests, so the ten other rules hold.
 
 ## Carry list
 

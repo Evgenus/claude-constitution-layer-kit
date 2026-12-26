@@ -966,7 +966,7 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # modules/const-task-close/MODULE.md at 113,256 characters, plus 10 %, rounded up to 1,000. The changes that tell the
     # diagnoses of the eleven other modules need the room (item 9.46 of the rollout plan), so the number moves once, here.
     # 2026-12-26: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
-    # modules/const-change-cost/MODULE.md at 121,439 characters, plus 10 %, rounded up to 1,000. This change adds that
+    # modules/const-change-cost/MODULE.md at 121,020 characters, plus 10 %, rounded up to 1,000. This change adds that
     # module's diagnosis to the same document, beside the price of new models that landed the same day.
     - name: module-documents
       paths: *module_documents
@@ -1110,7 +1110,7 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # decision dec-0147-install-pages-give-dial-guidance-under-headings put every install note under headings and gave each a
     # list of what to set, which took three notes over the 11,000 the ceiling stood at (R6 of that record).
     # 2026-12-26: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
-    # that of const-task-close at 13,621 characters, plus 10 %, rounded up to 1,000. This change adds the diagnosis to the
+    # that of const-task-close at 13,595 characters, plus 10 %, rounded up to 1,000. This change adds the diagnosis to the
     # note of const-change-cost, which gained its first setting the same day.
     - name: install-notes
       paths:

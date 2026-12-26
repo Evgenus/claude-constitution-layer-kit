@@ -357,9 +357,8 @@ PROBE_LINE = (
     " session in the commit log"
 )
 PROBE_MEANS = (
-    "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs nothing"
-    " here. So"
-    " no commit of this clone gets a count."
+    "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but no commit"
+    " here is logged with its session. So no commit of this clone gets a count."
 )
 
 
@@ -390,8 +389,8 @@ OTHER_PROGRAM = tuple(
     for key in (HOOK_COMMIT, HOOK_MERGE)
 )
 MERGE_LEFT = (
-    "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs no merge"
-    " commit here. So no merge commit of this clone gets a count."
+    "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but no merge"
+    " commit here is logged with its session. So no merge commit of this clone gets a count."
 )
 ONE_MERGE = (
     "one merge in a copy of this clone, with its hooks of the commit log: no line with its session in the"
@@ -429,8 +428,8 @@ def d3_commit_left(small: Small) -> None:
                 " session in the commit log",
                 f"{HOOK_COMMIT}.enabled is false in {config_of(small)}, so git does not run the hook",
             ),
-            "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs no"
-            " commit here, merges aside. So those commits get no count.",
+            "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but no"
+            " commit here, merges aside, is logged with its session. So those commits get no count.",
             None,
         ),
     )
@@ -652,6 +651,27 @@ def d5_record_gone(small: Small) -> None:
     )
 
 
+def d5_unreachable(small: Small) -> None:
+    """A folder behind one that nobody may search is said as the count says it, never as gone."""
+    data = small.data_folder()
+    behind = small.home / "shut" / "plugin-data"
+    behind.parent.mkdir()
+    data.rename(behind)
+    (small.root / ".git" / "const-change-cost" / "plugin-data").write_text(f"{behind}\n")
+    behind.parent.chmod(0)
+    try:
+        looked = small.look("D5")
+    finally:
+        behind.parent.chmod(0o755)
+    same(looked.seen, (NO_NODE,))
+    stopped(
+        looked,
+        f"BROKEN: {behind} cannot be reached (Permission denied), so nobody can say what stands there — fix:"
+        " repair what the brackets name — the system's own reason, which may lie in a folder above the path,"
+        " or above the target of a link on it — then run it again",
+    )
+
+
 def d5_other_ccusage(small: Small, version: str = "19.0.0", shown: str = "19.0.0") -> None:
     present(small.home, "node", "npm")
     data = small.data_folder(version=version)
@@ -675,6 +695,7 @@ def test_d5(play: Callable[..., None]) -> None:
         d5_no_lockfile,
         d5_folder_without_ccusage,
         d5_record_gone,
+        d5_unreachable,
         d5_other_ccusage,
         partial(d5_other_ccusage, version="", shown="of no version"),
     )

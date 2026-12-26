@@ -154,10 +154,10 @@ def d4(project: Project) -> Iterator[Seen]:
 def d5(project: Project) -> Counted:
     """What the count needs and a session never hears of, since the count runs in a hook apart: Node on the
     `PATH` of a hook, and npm or the pinned ccusage in the data folder that the clone records."""
-    data = data_folder(project)
     node, npm = program(project, "node"), program(project, "npm")
     if node is None:
         yield messages.d5_no_node()
+    data = data_folder(project)
     if data.wants_an_install and npm is None:
         yield messages.d5_no_npm(data.folder if data.stands else None)
     if not data.folder:

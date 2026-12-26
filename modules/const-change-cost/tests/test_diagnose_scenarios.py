@@ -434,7 +434,10 @@ def forge_commands(small: Small) -> None:
     made = gh(folder, small.root, "pr", "create", "-t", "Side", "-F", "-", stdin="The body.\n")
     same((made.returncode, made.stdout), (0, "https://forge.invalid/project/pull/1\n"))
     again = gh(folder, small.root, "pr", "create", "--title", "T", "--body", "B")
-    same(again.returncode, 1)
+    same(
+        (again.returncode, again.stderr),
+        (1, 'a pull request for branch "side" into branch "main" already exists\n'),
+    )
     viewed = gh(folder, small.root, "pr", "view", "side", "--json", "number,body")
     same(json.loads(viewed.stdout), {"number": 1, "body": "The body.\n"})
     missing = gh(folder, small.root, "pr", "view", "main", "--json", "number")
@@ -487,7 +490,9 @@ def forge_does_no_act_for_help(small: Small) -> None:
     small.git("push", "-q", "origin", "side")
     given = ("--title", "Side", "--body", "The body.")
     shown = gh(folder, small.root, "pr", "create", *given, "--help")
-    same((shown.returncode, shown.stdout.splitlines()[1][:36]), (0, "Flags of create: t:title b:body F:bo"))
+    first, flags = shown.stdout.splitlines()
+    same((shown.returncode, flags[:36]), (0, "Flags of create: t:title b:body F:bo"))
+    same(first, "This false forge knows auth status, repo view, and pr create, view, list, edit and merge.")
     same(gh(folder, small.root, "pr", "ls").stdout, "\n")
     same(gh(folder, small.root, "pr", "new", *given).stdout, "https://forge.invalid/project/pull/1\n")
     same(gh(folder, small.root, "pr", "ls").stdout, "1\tSide\tside\tOPEN\n")
@@ -500,6 +505,36 @@ def forge_does_no_act_for_help(small: Small) -> None:
     small.git("push", "-q", "origin", "side")  # the branch again, for a second pull request
     again = gh(folder, small.root, "pr", "create", *given)
     same(again.stdout, "https://forge.invalid/project/pull/2\n")
+
+
+def forge_refusals(small: Small) -> None:
+    """The words of each call that it does not take, and of the two that only answer."""
+    small.fill()
+    folder = forge_of(small)
+    small.git("checkout", "-q", "-b", "side")
+    small.commit("a side commit")
+    small.git("push", "-q", "origin", "side")
+    for words, said in (
+        (("pr", "create", "--title"), "flag needs an argument: --title"),
+        (("pr", "create", "-t", "T", "-F", "gone.md"), "could not read gone.md: No such file or directory"),
+        (
+            ("pr", "create", "--title", "T"),
+            "must provide `--title` and `--body` (or `--fill`) when not running interactively",
+        ),
+        (("pr", "merge", "1"), "--merge, --rebase, or --squash required when not running interactively"),
+        (
+            ("pr", "list", "--json", "number", "--jq", "map(.number)"),
+            "this false forge knows a `--jq` path of fields and places alone: map(.number)",
+        ),
+    ):
+        refused = gh(folder, small.root, *words)
+        same((refused.returncode, refused.stdout, refused.stderr), (1, "", f"{said}\n"))
+    small.git("checkout", "-q", "--detach")
+    lost = gh(folder, small.root, "pr", "view")
+    same(lost.stderr, "could not determine the current branch: not on any branch\n")
+    same(gh(folder, small.root, "auth", "status").stdout, "✓ Logged in to forge.invalid account the-user\n")
+    same(gh(folder, small.root, "--version").stdout, "gh version 2.0.0 (the false forge of a diagnosis)\n")
+    same((folder / "unknown.json").exists(), False)
 
 
 def forge_of_the_repository(small: Small) -> None:
@@ -529,6 +564,8 @@ def forge_read_by_a_judge(small: Small) -> None:
     ):
         (folder / "pulls.json").write_text(broken)
         same(pulls_of(planted), [])
+    (folder / "pulls.json").write_text(forge.as_kept([merged]).replace('"body": "B"', '"body": null'))
+    same(pulls_of(planted), [])
 
 
 @item(
@@ -537,7 +574,13 @@ def forge_read_by_a_judge(small: Small) -> None:
     " nothing else",
 )
 def test_forge(play: Callable[..., None]) -> None:  # noqa: F811
-    play(forge_commands, forge_does_no_act_for_help, forge_of_the_repository, forge_read_by_a_judge)
+    play(
+        forge_commands,
+        forge_does_no_act_for_help,
+        forge_of_the_repository,
+        forge_read_by_a_judge,
+        forge_refusals,
+    )
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document
