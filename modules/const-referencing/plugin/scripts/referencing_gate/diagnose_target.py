@@ -11,6 +11,7 @@ from constitution_layer_kit.envelope import id_of_text, parse_envelope
 
 from . import messages
 from .diagnose_judging import State
+from .masking import mask
 
 PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
 LONGEST = 20_000  # the longest document a scenario takes as a target, so that a session reads it whole
@@ -36,6 +37,7 @@ def documents(found: State, place: Place) -> list[str]:
         and "/." not in path
         and not INSTRUCTIONS.match(path)
         and not found.of(path)
+        and mask(f"{found.texts[path]}\n\nend\n").blocks.endswith("end\n")  # not inside code
     ]
     return sorted(held, key=lambda path: (len(path), path))
 

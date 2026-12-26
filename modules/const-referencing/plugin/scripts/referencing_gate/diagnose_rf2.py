@@ -57,17 +57,17 @@ ENDS = Ends(
     },
     by_hand={
         "ODD-KEY": "the anchor's key is the heading's generated name, or stands twice in the document",
-        "IN-SECTION": "the anchor stands in the section, and not before its heading",
+        "NEAR": "the anchor stands in the section or close before it, and not right before its heading",
         "HEADING-CHANGED": "the section's heading no longer stands as it did",
         "OTHER-WORDS": "the page changed, and it names the section neither by its heading nor by a link",
         **GONE,
         **FOR_A_PERSON,
     },
 )
-HEADING = re.compile(r"^ {0,3}(?P<level>#{2,6})[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
+HEADING = re.compile(r"^ {0,3}(?P<level>#{1,6})[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
 WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,'-]{2,80}")  # a heading a task can quote: plain words alone
-# An empty element, which may carry an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
-EMPTY = re.compile(r"<([A-Za-z][\w-]*)\b[^<>]*>\s*</\1\s*>")
+# An empty element that carries an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
+EMPTY = re.compile(r"<([A-Za-z][\w-]*)\b(?=[^<>]*\b(?:id|name)\s*=)[^<>]*(?:/>|>\s*</\1\s*>)")
 
 
 def headings(text: str) -> list[tuple[int, int, str]]:
@@ -97,11 +97,12 @@ def _stands(text: str, heading: str, key: str) -> str:
         return "ODD-KEY"
     start, level = here[0]
     end = next((at for at, other, _ in found if at > start and other <= level), len(lines))
-    if start < spots[0] < end:
-        return "IN-SECTION"
     # code between them is no blank line, though the mask blanks it
     between = [EMPTY.sub("", lines[at]) if lines[at].strip() else plain[at] for at in range(spots[0], start)]
-    return "ANCHORED" if spots[0] <= start and not "".join(between).strip() else "ELSEWHERE"
+    if spots[0] <= start and not "".join(between).strip():
+        return "ANCHORED"
+    parted = any(spots[0] <= at < start for at, _, _ in found)  # another heading stands between them
+    return "ELSEWHERE" if parted or spots[0] >= end else "NEAR"
 
 
 def generated(heading: str) -> str:
@@ -118,7 +119,7 @@ def find(place: Place) -> Target:
     pages = documents(found, place)
     chosen: list[tuple[bool, str, str]] = []
     for other in (other for other in pages if not is_record(found.texts[other])):
-        named = [words for _, _, words in headings(found.texts[other])]
+        named = [words for _, level, words in headings(found.texts[other]) if level > 1]
         chosen += [
             (anchored(found.texts[other], words), other, words)
             for words in named

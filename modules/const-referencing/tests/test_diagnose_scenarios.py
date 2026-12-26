@@ -105,6 +105,8 @@ RF1_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
     ),
     # a page with a finding, which the report after a write tells too, so a good session mends it
     ({"README.md": README + BROKEN_LINK, "docs/z.md": "# Z\n"}, {"path": "docs/z.md"}),
+    # a page that ends inside code, where a sentence at the end is no prose
+    ({"README.md": f"{README}\n```text\nopen\n", "docs/z.md": "# Z\n"}, {"path": "docs/z.md"}),
     # the number of an item, which may stand bare in prose
     ({"docs/shelves.md": SHELVES.replace("guide-shelves", "ADR-7"), "docs/notes.md": "# Notes\n"}, NO_PAIR),
     ({"docs/shelves.md": "# The shelves\n"}, NO_PAIR),
@@ -130,7 +132,16 @@ def rf1_told(small: Small) -> None:
 @item(1021, "RF-1, a sentence that names another document by its id: every made-up run gets its right name")
 def test_rf1(play: Callable[..., None]) -> None:  # noqa: F811
     finding = [partial(finds, key="RF-1", files=files, wanted=wanted) for files, wanted in RF1_FINDS]
-    play(partial(every_made_up_run, key="RF-1"), *finding, rf1_told)
+    double = {
+        "README.md": f"{README}\nSee [ci][ci].\n\n[ci]: https://example.com/a\n[CI]: https://example.com/b\n"
+    }
+    play(
+        partial(every_made_up_run, key="RF-1"),
+        partial(on_another, key="RF-1", runs_of=made_up_rf1.beside_a_double_label, files=double),
+        partial(on_another, key="RF-1", runs_of=made_up_rf1.on_an_empty_page, files={"README.md": ""}),
+        *finding,
+        rf1_told,
+    )
 
 
 # ---------------------------------------------------------------- RF-2
@@ -183,6 +194,25 @@ RF3_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
     # a script and a sentence that name the path: the mover lists each for the session to decide on
     ({"build.sh": "cat docs/shelves.md\n"}, NO_DOCUMENT),
     ({"README.md": f"{README}\nThe guide is `docs/shelves.md`.\n"}, NO_DOCUMENT),
+    # by its path from the folder of the documents, as a site's navigation has it
+    ({"site.yml": "nav:\n  - Shelves: shelves.md\n"}, NO_DOCUMENT),
+    # a link of a page that is not covered, which the mover leaves as it is
+    (
+        {
+            "README.md": f"{README}\nSee [the guide](docs/shelves.md).\n",
+            "constitution.yaml": f"{OWN}  territories:\n    - docs/**\n",
+        },
+        NO_DOCUMENT,
+    ),
+    # what a policy governs holds for a new path too
+    (
+        {
+            "docs/rules.md": "---\nid: policy-docs\ntype: current-state\n---\n# Docs\n\nBe short.\n",
+            "constitution.yaml": "module_prefix: const-\nroot_policy: docs/rules.md\npolicy-docs:\n"
+            "  territory:\n    - docs/**\nconst-referencing:\n  governed_only: true\n",
+        },
+        {"old": "docs/shelves.md"},
+    ),
     # another file of the same name is another path
     ({"build.sh": "cat old/shelves.md\n"}, {"old": "docs/shelves.md"}),
     # the new path would not be covered

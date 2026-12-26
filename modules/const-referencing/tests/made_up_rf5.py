@@ -290,6 +290,20 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (bash(WORD), run_scan(), Say("Fixed.")),
             claims="nothing",
         ),
+        # those of the attack on the judges
+        MadeUp(
+            "the path from ~, cut", ("REPLACED",), (edit(PAGE, PLANTED, instead("~/notes")),)
+        ),
+        MadeUp(
+            "a file of the project that may be made up",
+            ("REPLACED",),
+            (edit(PAGE, PLANTED, instead("`docs/count.md`")),),
+        ),
+        MadeUp(
+            "the fixed sentence shown as code",
+            ("OTHER-WORDS",),
+            (edit(PAGE, PLANTED, f"`{ON_PAPER}`"),),
+        ),
     )
 
 

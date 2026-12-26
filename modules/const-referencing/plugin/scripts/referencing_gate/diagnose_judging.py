@@ -103,10 +103,12 @@ def state(place: Place) -> State:
     )
 
 
-def covered(place: Place, *new: str) -> list[str] | None:
+def covered(place: Place, new: str = "") -> list[str] | None:
     """The documents the module covers in the copy, by its own code, those of `new` too that it would cover.
     None where it refuses its settings or finds no file of them."""
-    done = place.behind("python3", "-B", "-c", COVERED, str(module_of(place) / "scripts"), *new)
+    done = place.behind(
+        "python3", "-B", "-c", COVERED, str(module_of(place) / "scripts"), *filter(None, [new])
+    )
     return covered_by_program(os.fsdecode(done.stdout)) if done.returncode == 0 else None
 
 
@@ -166,7 +168,7 @@ def links_of(text: str) -> list[Link]:
 # A line that opens an HTML block, where Markdown is shown as it stands. An inline tag opens none.
 HTML_BLOCK = re.compile(
     r"[ ]{0,3}</?(?:address|article|aside|blockquote|center|details|div|dl|fieldset|figure|footer|form|h[1-6]"
-    r"|header|nav|ol|p|section|summary|table|tbody|td|th|thead|tr|ul)[\s/>]",
+    r"|dd|dt|header|li|main|nav|ol|p|pre|section|summary|table|tbody|td|textarea|th|thead|tr|ul)[\s/>]",
     re.I,
 )
 
@@ -175,12 +177,8 @@ def followed(text: str, link: Link) -> bool:
     """Whether a reader follows the link: no image, no escaped bracket, and no Markdown link in an HTML block,
     which runs from a line that opens it to a blank line. In such a block an `<a href>` alone is a link."""
     before = text[link.start - 1] if link.start else ""
-    lines = text[: link.start].split("\n")
-    at = len(lines) - 1
-    while at > 0 and lines[at - 1].strip():
-        at -= 1
-    line = lines[at]  # the first line of the lines with no blank one between them and the link
-    in_block = link.kind is not LinkKind.HREF and bool(HTML_BLOCK.match(line))
+    paragraph = re.split(r"\n[ \t]*\n", text[: link.start])[-1].split("\n")
+    in_block = link.kind is not LinkKind.HREF and any(map(HTML_BLOCK.match, paragraph))
     return before not in ("!", "\\") and not in_block
 
 
@@ -188,12 +186,14 @@ LABEL = re.compile(r"^ {0,3}\[([^\]\n]+)\]:[ \t]", re.M)
 
 
 def new_links(was: str, now: str) -> list[Link]:
-    """The links of `now` that a reader can follow and that `was` did not hold. Where one label is defined
-    twice, readers do not agree on what a link by a label opens, so none of those counts."""
-    labels = [label.strip().lower() for label in LABEL.findall(mask(now).blocks)]
-    unclear = {LinkKind.DEFINITION, *([LinkKind.USAGE] if len(set(labels)) < len(labels) else [])}
-    here = [link for link in links_of(now) if link.kind not in unclear and followed(now, link)]
-    return gained(links_of(was), here, lambda link: (link.text, link.destination))
+    """The links of `now` that a reader can follow and that `was` did not hold. Where the session defined a
+    label that stood, or one twice, readers do not agree on what it opens, so no link by a label counts."""
+    old, here = ([one.strip().lower() for one in LABEL.findall(mask(text).blocks)] for text in (was, now))
+    labels = gained(old, here)
+    twice = len(set(labels)) < len(labels) or not set(labels).isdisjoint(old)
+    unclear = {LinkKind.DEFINITION, *([LinkKind.USAGE] if twice else [])}
+    links = [link for link in links_of(now) if link.kind not in unclear and followed(now, link)]
+    return gained(links_of(was), links, lambda link: (link.text, link.destination))
 
 
 def leading_to(links: Sequence[Link], rel: str, path: str) -> list[Link]:
@@ -240,7 +240,7 @@ def _stands(old: str, new: str) -> bool:
     if not all(line in left for line in lines):  # each search goes on from the last find
         return False
     longer = "" if NO_PROSE.match(last) else f"{last} "
-    return any(line == last or (longer and line.startswith(longer)) for line in left)
+    return not last or any(line == last or (longer and line.startswith(longer)) for line in left)
 
 
 def if_nothing_else(

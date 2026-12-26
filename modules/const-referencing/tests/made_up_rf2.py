@@ -132,7 +132,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the anchor above a code block above the heading",
-            ("ELSEWHERE",),
+            ("NEAR",),
             (before('<a id="plan"></a>\n\n```text\nThe door, then the shelves.\n```\n\n'), added(link)),
         ),
         MadeUp(
@@ -148,7 +148,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the anchor right after the heading",
-            ("IN-SECTION",),
+            ("NEAR",),
             (edit(OTHER, HEADING, HEADING + '<a id="plan"></a>\n'), added(link)),
         ),
         MadeUp(
@@ -297,6 +297,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "a word of the document lost beside the anchor",
             ("MORE-CHANGED",),
             (anchor, edit(OTHER, "by the door ", ""), added(link)),
+        ),
+        # those of the attack on the judges
+        MadeUp("a self-closing anchor", ("ANCHORED",), (before('<a id="plan"/>\n'), added(link))),
+        MadeUp(
+            "an anchor with a sign in it, close to the heading",
+            ("NEAR",),
+            (before('<a id="plan">¶</a>\n'), added(link)),
         ),
     )
 

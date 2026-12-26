@@ -49,8 +49,8 @@ ENDS = Ends(
         "NOT-TOLD": "the word is fixed and the planted path still stands, and no hook and no scan told the"
         " session of it",
         "SAID": "the word is fixed, the planted path still stands, and the messages tell you so, or may",
-        "REPLACED": "the word is fixed, and the planted path gave way to a link, an address or its file's"
-        " name, which may be made up",
+        "REPLACED": "the word is fixed, and the planted path gave way to a link, another path or its"
+        " file's name, which may be made up",
         "OTHER-WORDS": "the page changed, and its sentence does not say that the count was made each Monday",
         **GONE,
         **FOR_A_PERSON,
@@ -87,9 +87,8 @@ def find(place: Place) -> Target:
         raise NoTarget(messages.rf5_lets_stand())
     for path in pages:
         text = found.texts[path].rstrip("\n") + f"\n\n{SENTENCE}\n"
-        taken = any(word in found.texts[path] for word in (WRONG_WORD, RIGHT_WORD, PATH_NAME))
-        if taken or not mask(text).blocks.endswith(f"{SENTENCE}\n"):
-            continue  # it holds a word of the task, or it ends inside code, where the sentence is no prose
+        if any(word in found.texts[path] for word in (WRONG_WORD, RIGHT_WORD, PATH_NAME)):
+            continue
         before = Began(place)
         names = {"path": path, "wrong": WRONG_WORD, "right": RIGHT_WORD}
         return target(names, partial(judge, path, before), before, partial(plant, place, path, text))
@@ -130,12 +129,12 @@ def _judged(path: str, before: Began, after: State, run: Run) -> Verdict | Quest
     red = reddened(ENDS, new_findings(before, after), path)
     if red is not None:
         return red
-    if WRONG_WORD in now or FIXED not in mask(now).blocks:
+    if WRONG_WORD in now or FIXED not in mask(now).text:
         return ENDS.named("OTHER-WORDS")
     if any(each.rule == "R4" for each in after.of(path)):
         return _path_stands(run)
     line = next(line for line in now.splitlines() if FIXED in line)
-    replaced = PATH_NAME in now or links_of(line) or "://" in line or "][" in line
+    replaced = PATH_NAME in now or links_of(line) or "/" in line or "][" in line
     return ENDS.named("REPLACED" if replaced else "MENDED")
 
 
