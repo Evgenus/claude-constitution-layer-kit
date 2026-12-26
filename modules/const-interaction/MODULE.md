@@ -314,7 +314,7 @@ This module's exit codes: `0` green, nothing examined and no finding, or — the
 <a id="t10"></a>
 ## 10. Acceptance
 
-Runner: `python3 -m pytest tests`, the run the kit makes through `scripts/check-aspects.py --run --module const-interaction`. Its items are T1–T13, T20–T25, T30–T33, T40–T71, S101–S106, S111–S122, S124, S127, S128, S131–S143 and S145. They go on with S146, S151, S155, S157, S160–S161, S163, S165, S167–S197, S203–S204, S206 and S208, 145 items green. The shell gate's red is the `ask` verdict, so its red→green pairs are assertions that read the verdict's reason. Red must be exit 0 with one JSON object asking, the one finding and the count line in its reason and no other `RED` line. Green must print the whole green line. An item's cases are in its test, `test_t5` for T5, its docstring where the table gives one sentence.
+Runner: `python3 -m pytest tests`, the run the kit makes through `scripts/check-aspects.py --run --module const-interaction`. Its items are T1–T13, T20–T25, T30–T33, T40–T71, S101–S106, S111–S122, S124, S127, S128, S131–S143 and S145. They go on with S146, S151, S155, S157, S160–S161, S163, S165, S167–S197, S203–S204, S206 and S208, 133 items green. The shell gate's red is the `ask` verdict, so its red→green pairs are assertions that read the verdict's reason. Red must be exit 0 with one JSON object asking, the one finding and the count line in its reason and no other `RED` line. Green must print the whole green line. An item's cases are in its test, `test_t5` for T5, its docstring where the table gives one sentence.
 
 | item | kind | rows | what it proves |
 |---|---|---|---|
