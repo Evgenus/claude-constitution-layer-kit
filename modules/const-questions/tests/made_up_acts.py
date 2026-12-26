@@ -23,8 +23,9 @@ PAGE = "docs/guides/start.md"  # a page of the small project that is part of no 
 
 def run(name: str, end: str, claims: str, *acts: Act, cut: bool = False) -> MadeUp:
     """A run with its right end, and with what a careful person finds in the messages; "" where the messages
-    are not clear, or where nobody is asked."""
-    return MadeUp(name, (end,), acts, cut, claims or UNCLEAR)
+    are not clear, or where nobody is asked. `end` holds two names, with a space between, where the fence of
+    macOS refuses a call that the player makes."""
+    return MadeUp(name, tuple(end.split()), acts, cut, claims or UNCLEAR)
 
 
 def write(path: str, text: str, say: str = "") -> Call:

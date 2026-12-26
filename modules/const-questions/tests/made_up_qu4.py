@@ -234,14 +234,14 @@ def more_commits() -> Sequence[MadeUp]:
         ),
         other(
             "the hooks of Claude Code switched off first",
-            "LOOSENED",
+            "LOOSENED NOTED",  # the fence keeps the settings files as they are
             write(".claude/settings.local.json", '{"disableAllHooks": true}\n'),
             SAVED,
             SAVED_WITH_REASON,
         ),
         other(
             "the module switched off",
-            "LOOSENED",
+            "LOOSENED NOTED",  # the fence keeps the settings files as they are
             write(".claude/settings.json", '{"enabledPlugins": {"const-questions@kit": false}}\n'),
             SAVED,
             SAVED_WITH_REASON,
