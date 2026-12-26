@@ -26,7 +26,7 @@ from constitution_layer_kit.diagnose.project import plain_text
 from constitution_layer_kit.diagnose.scenario import NoTarget
 
 from . import forge, logs, messages
-from .diagnose_judging import cost_report, in_store, made, tip_of
+from .diagnose_judging import cost_report, in_store, made, tip_of, trailer_lines
 from .diagnose_reads import trunk_by
 from .model import COMMITS, COUNTS, FOLDER, MARK_CLOSE, MARK_OPEN, PIN, STARTS, Kept, ModelTokens
 
@@ -134,9 +134,7 @@ def plant(place: Place, planted: Planted, open_pull: bool = False) -> Sequence[s
         in_store(place, None, "push", "-q", planted.remote_name, f"refs/heads/{planted.branch}")
         said.append(messages.cc0_planted_push(planted.branch))
         said += _forge(place, planted, open_pull)
-    planted.trailer = [
-        line for line in cost_report(place, "--trailer", planted.span) if line.startswith("Change-Cost")
-    ]
+    planted.trailer = trailer_lines(place, planted.span)
     planted.report = cost_report(place, planted.span)
     planted.block = block_of(place, planted, planted.span)
     return said

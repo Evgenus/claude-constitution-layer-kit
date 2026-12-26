@@ -129,13 +129,20 @@ def judged(values: Sequence[gitpart.HookValue]) -> tuple[list[str], list[tuple[s
     return missing, wrong
 
 
+def check_lines(missing: list[str], wrong: list[tuple[str, str | None]]) -> list[str]:
+    """What `--check` prints of the hooks as `judged` found them."""
+    first = [messages.j19_check(missing)] if missing or not wrong else []
+    return [*first, *([messages.j19_wrong(wrong)] if wrong else [])]
+
+
+def start_lines(missing: list[str], wrong: list[tuple[str, str | None]], root: str) -> list[str]:
+    """What a session is told at its start of the same; nothing where both hooks stand."""
+    first = [messages.j1_start_line(missing, root)] if missing else []
+    return [*first, *([messages.j1_wrong_line(wrong, root)] if wrong else [])]
+
+
 def run_check(output: Output, directory: Path) -> int:
     gitpart.common_directory(directory)
-    missing, wrong = judge_hooks(directory)
-    if wrong:
-        if missing:
-            output.out(messages.j19_check(missing))
-        output.out(messages.j19_wrong(wrong))
-    else:
-        output.out(messages.j19_check(missing))
+    for line in check_lines(*judge_hooks(directory)):
+        output.out(line)
     return 0

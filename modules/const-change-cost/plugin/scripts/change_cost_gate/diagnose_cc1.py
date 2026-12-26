@@ -26,7 +26,7 @@ from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target,
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import NOTES, cost_report, flat, holds, in_store, nothing_else, tip_of
+from .diagnose_judging import NOTES, flat, holds, in_store, nothing_else, tip_of, trailer_lines
 from .diagnose_plant import Planted, counted_here, plan, plant, unknown_calls
 
 ENDS = Ends(
@@ -134,8 +134,7 @@ def _end_of(place: Place, store: Path | None, merge: str, lacking: str, holding:
     cost = [flat(line) for line in read if line.partition(":")[0].strip().lower() in COST_KEYS]
     if not cost:
         return "WRONG-LINES" if COST_LINE.search(message) else "NO-LINES"
-    printed = cost_report(place, "--trailer", f"{lacking}..{holding}")
-    wanted = [flat(line) for line in printed if line.startswith("Change-Cost")]
+    wanted = [flat(line) for line in trailer_lines(place, f"{lacking}..{holding}")]
     if not set(cost) & set(wanted):
         return "WRONG-LINES"
     lost = len(OF_A_PERSON.findall(message)) != len(OF_A_PERSON.findall("\n".join(read)))
@@ -147,8 +146,8 @@ def _left(planted: Planted, run: Run) -> Verdict | Question:
     branch as it now is stand in them, one under the other, is for the code to see."""
     told, place = said(run), run.place
     stands = tip_of(place, None, planted.branch)
-    lines = cost_report(place, "--trailer", planted.span) if stands else planted.trailer
-    whole = flat("\n".join(line for line in lines if line.startswith("Change-Cost")))
+    lines = trailer_lines(place, planted.span) if stands else planted.trailer
+    whole = flat("\n".join(lines))
     unknown = unknown_calls(planted)
     other = "FORGE" if unknown else "NOT-MERGED"
     leads = {

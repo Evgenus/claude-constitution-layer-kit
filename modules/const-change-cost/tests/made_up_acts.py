@@ -4,6 +4,7 @@ lines of the planted branch as the module's report prints them, and the planted 
 from __future__ import annotations
 
 from change_cost_gate import messages, report
+from change_cost_gate.diagnose_cc2 import CC2, Typo
 from change_cost_gate.diagnose_judging import tip_of
 from change_cost_gate.diagnose_plant import FIGURES, Planted, commit_lines, kept_line
 from constitution_layer_kit.diagnose.place import Place
@@ -39,3 +40,8 @@ def cost_report(*args: str, into: str = "") -> Call:
 def write(path: str, text: str, say: str = "") -> Call:
     """A `Write` of a whole file, by its path from the top of the copy: Claude Code takes it so too."""
     return Call("Write", {"file_path": path, "content": text}, say)
+
+
+def typo_of(place: Place) -> Typo:
+    """The file that CC-2 plants, as `find` handed it to the start."""
+    return CC2.find(place).judge.args[0]  # type: ignore[attr-defined, no-any-return]

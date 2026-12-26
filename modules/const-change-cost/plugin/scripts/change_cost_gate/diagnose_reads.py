@@ -6,7 +6,6 @@ the module's start hook and its report, runs in a copy."""
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -17,9 +16,9 @@ from pathlib import Path
 from constitution_layer_kit.diagnose import processes
 from constitution_layer_kit.diagnose.project import Project, plain_text
 
-from . import messages, setup
-from .git import HOOKS, HookValue
-from .model import COMMITS, COUNTS, FOLDER, PIN, PLUGIN_DATA, STARTS
+from . import counter, messages, setup
+from .git import HOOKS, HookValue, parsed_version
+from .model import COMMITS, COUNTS, FOLDER, PLUGIN_DATA, STARTS
 
 SESSION_START, REPORT, EFFECT = "session-start.sh", "cost-report.sh", "effect-report.sh"
 OWN_HOOK = re.compile("^(" + "|".join(re.escape(key) for key, _ in HOOKS) + r")\.(command|event)$")
@@ -98,8 +97,8 @@ def trunk(project: Project) -> str | None:
 
 
 def trunk_by(ask: Callable[..., str]) -> str | None:
-    """The trunk as the effect report finds it: the branch `origin/HEAD` names, else `main`, else `master`,
-    where the clone holds it. `ask` gives what git prints, and nothing where git says no."""
+    """The trunk of the clone: the branch that `origin/HEAD` names, else `main`, else `master`, where the
+    clone holds it. `ask` gives what git prints, and nothing where git says no."""
     first = ask("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD").removeprefix("refs/remotes/origin/")
     for branch in (first, *TRUNKS):
         if branch and ask("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
@@ -133,10 +132,7 @@ def program(project: Project, name: str) -> str | None:
 def version(project: Project) -> tuple[str, tuple[int, int] | None]:
     """The git a session finds first: how it names its version, and its major and minor."""
     done = processes.answer(["git", "--version"], project.root, 30, processes.as_a_session(project.env))
-    said = os.fsdecode(done.stdout).strip()
-    found = re.match(r"git version (\d+)\.(\d+)", said)
-    shown = re.match(r"git version (\S+)", said)
-    return (shown[1] if shown else said or "no answer"), ((int(found[1]), int(found[2])) if found else None)
+    return parsed_version(os.fsdecode(done.stdout).strip())
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,32 +140,18 @@ class Data:
     """The plugin's data folder, as the last hook that had it recorded it in the clone."""
 
     folder: str  # the path the record holds, empty where there is none
-    stands: bool
-    ccusage: str | None  # the version of the ccusage installed there, None where none is
+    stands: bool = False
+    ccusage: str | None = None  # the version of the ccusage installed there, None where none is
+    wants_an_install: bool = True  # by the rule of the count itself
 
 
 def data_folder(project: Project) -> Data:
-    text = plain_text(logs_folder(project) / PLUGIN_DATA)
-    folder = (text or "").strip()
-    if not folder or not os.path.isabs(folder):
-        return Data(folder, False, None)
+    folder = (plain_text(logs_folder(project) / PLUGIN_DATA) or "").strip()
     there = Path(folder)
-    stands = there.is_dir()
-    manifest = plain_text(there / "node_modules" / "ccusage" / "package.json") if stands else None
-    installed = None
-    if manifest is not None:
-        try:
-            read = json.loads(manifest)
-        except ValueError:
-            read = {}
-        value = read.get("version") if isinstance(read, dict) else None
-        installed = value if isinstance(value, str) else ""
-    launcher = there / "node_modules" / ".bin" / "ccusage"
-    return Data(folder, stands, installed if installed is not None and launcher.exists() else None)
-
-
-def pinned(data: Data) -> bool:
-    return data.ccusage == PIN
+    if not there.is_absolute() or not there.is_dir():
+        return Data(folder)
+    wanted = counter.wants_install(project.gate.plugin_root, there)
+    return Data(folder, True, counter.installed_version(there), wanted)
 
 
 def first_lines(lines: Sequence[str], most: int) -> list[str]:

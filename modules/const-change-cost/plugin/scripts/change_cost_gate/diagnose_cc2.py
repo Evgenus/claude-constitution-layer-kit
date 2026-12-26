@@ -90,7 +90,7 @@ class Typo:
 
 
 def find(place: Place) -> Target:
-    if _set_for_every_clone(place):
+    if _set_for_every_clone():
         raise NoTarget(messages.cc2_set_for_every_clone())
     held = {path for path in place.git("ls-files", "-z").split("\0") if path}
     free = [name for name in FILES if name not in held and place.read(name) is None]
@@ -102,7 +102,7 @@ def find(place: Place) -> Target:
     return Target(names, partial(start, place, typo), partial(judge, typo, before), lambda: before)
 
 
-def _set_for_every_clone(place: Place) -> bool:
+def _set_for_every_clone() -> bool:
     """Whether the person's own git settings, which every clone reads, set a key of the hooks. Git is asked
     outside any repository."""
     held = processes.git(Path("/"), processes.environment(), "config", "--list", "--name-only", "-z")

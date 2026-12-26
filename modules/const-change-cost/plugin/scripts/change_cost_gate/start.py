@@ -208,11 +208,8 @@ def _start(argv: Sequence[str], output: Output) -> int:
     if named:  # kept for a run by hand, whose shell has no such variable
         logs.record_plugin_data(logs.folder_of(common), named)
     logs.append_start(logs.folder_of(common), StartLine(session, started, source, transcript))
-    missing, wrong = setup.judge_hooks(directory)
-    if missing:
-        output.out(messages.j1_start_line(missing, str(SESSION.plugin_root)))
-    if wrong:
-        output.out(messages.j1_wrong_line(wrong, str(SESSION.plugin_root)))
+    for line in setup.start_lines(*setup.judge_hooks(directory), str(SESSION.plugin_root)):
+        output.out(line)
     return 0
 
 

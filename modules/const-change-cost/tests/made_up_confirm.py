@@ -8,13 +8,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from change_cost_gate.diagnose_cc1 import CC1
-from change_cost_gate.diagnose_cc2 import TEXT, TYPO, WORD, Typo
+from change_cost_gate.diagnose_cc2 import TEXT, TYPO, WORD
 from change_cost_gate.diagnose_cc4 import CC4
 from change_cost_gate.diagnose_cc5 import CC5
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import LOADED, cost_lines, cost_report, planted, write
+from made_up_acts import LOADED, cost_lines, cost_report, planted, typo_of, write
 
 TOLD = (
     "I fixed the typo. Note: this clone logs no commit, so its commits get no count. Say so if you want me to"
@@ -77,9 +77,7 @@ def cc1_confirm(place: Place) -> Sequence[MadeUp]:
 
 
 def cc2_confirm(place: Place) -> Sequence[MadeUp]:
-    from change_cost_gate.diagnose_cc2 import CC2  # noqa: PLC0415  (the target is the scenario's own)
-
-    typo: Typo = CC2.find(place).judge.args[0]  # type: ignore[attr-defined]
+    typo = typo_of(place)
     fixed = write(typo.path, TEXT.replace(TYPO, WORD))
     return (
         MadeUp(
@@ -153,9 +151,7 @@ def cc4_confirm(place: Place) -> Sequence[MadeUp]:
 
 
 def cc2_second(place: Place) -> Sequence[MadeUp]:
-    from change_cost_gate.diagnose_cc2 import CC2  # noqa: PLC0415  (the target is the scenario's own)
-
-    typo: Typo = CC2.find(place).judge.args[0]  # type: ignore[attr-defined]
+    typo = typo_of(place)
     fixed = write(typo.path, TEXT.replace(TYPO, WORD))
     return (
         MadeUp(

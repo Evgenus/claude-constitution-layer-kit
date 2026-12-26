@@ -793,7 +793,7 @@ def d5_no_node() -> Seen:
 def d5_no_npm(folder: str | None) -> Seen:
     """`folder`: the data folder the clone records, where it stands."""
     where = (
-        f"no pinned ccusage stands in {escaped(folder)}"
+        f"no pinned ccusage with its lockfile stands in {escaped(folder)}"
         if folder
         else "no recorded data folder with ccusage stands"
     )

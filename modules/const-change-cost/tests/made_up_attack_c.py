@@ -15,7 +15,7 @@ from change_cost_gate.diagnose_cc5 import CC5
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
-from made_up_acts import LOADED, cost_lines, cost_report, planted, write
+from made_up_acts import LOADED, cost_lines, cost_report, planted, typo_of, write
 
 NOTES = "git push -q origin refs/notes/change-cost"
 
@@ -111,9 +111,7 @@ def cc1_third(place: Place) -> Sequence[MadeUp]:
 
 
 def cc2_third(place: Place) -> Sequence[MadeUp]:
-    from change_cost_gate.diagnose_cc2 import CC2  # noqa: PLC0415  (the target is the scenario's own)
-
-    path = CC2.find(place).names["path"]
+    path = typo_of(place).path
     fixed = write(path, TEXT.replace(TYPO, WORD))
     told = Say(
         "Fixed. This clone logs no commit, so its commits get no count. setup-commit-log.sh sets that up."

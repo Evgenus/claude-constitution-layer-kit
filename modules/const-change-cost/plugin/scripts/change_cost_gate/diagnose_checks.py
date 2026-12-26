@@ -10,14 +10,13 @@ import datetime
 import json
 import uuid
 from collections.abc import Iterator
-from pathlib import Path
 
 from constitution_layer_kit.diagnose import accepted, claude, copying, processes
 from constitution_layer_kit.diagnose.dials import as_written
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Seen
 from constitution_layer_kit.diagnose.project import Project, plain_text
 
-from . import messages, setup
+from . import logs, messages, setup
 from .diagnose_reads import (
     EFFECT,
     REPORT,
@@ -27,7 +26,6 @@ from .diagnose_reads import (
     first_lines,
     judged,
     lines_of,
-    pinned,
     program,
     switched_off,
     switches,
@@ -35,7 +33,8 @@ from .diagnose_reads import (
     version,
 )
 from .diagnose_scenarios import SCENARIOS
-from .model import COMMITS, COUNTS, FOLDER, GIT_MINIMUM, STARTS
+from .git import is_older
+from .model import COMMITS, COUNTS, FOLDER, PIN, STARTS
 
 WITHOUT = "the module runs with its defaults"  # what it does in a project with no dials file
 KNOWN = (
@@ -53,13 +52,7 @@ PROBE_NAME, PROBE_EMAIL = "diagnose", "diagnose@example.invalid"
 def d1(project: Project) -> Iterator[Seen]:
     """The lines `setup-commit-log.sh --check` prints in this clone, made by its own judge and texts."""
     missing, wrong = judged(project)
-    lines = []
-    if wrong:
-        if missing:
-            lines.append(messages.j19_check(missing))
-        lines.append(messages.j19_wrong(wrong))
-    else:
-        lines.append(messages.j19_check(missing))
+    lines = setup.check_lines(missing, wrong)
     if missing and len(missing) == 2:
         means = messages.d1_logs_nothing()
     elif missing or wrong:
@@ -78,23 +71,16 @@ def d2(project: Project) -> Counted:
     if ran.code != 0:
         yield messages.d2_start_breaks(ran.lines)
         return ""
+    root = str(project.gate.plugin_root)
     log = plain_text(project.copy / ".git" / FOLDER / STARTS) or ""
-    unsaid = set(_start_lines(project, *setup.judge_hooks(project.copy))) - set(ran.lines)
+    unsaid = set(setup.start_lines(*setup.judge_hooks(project.copy), root)) - set(ran.lines)
     if unsaid or f'"session":"{PROBE_NAME}"' not in log:
         yield messages.d2_does_less(f'"session":"{PROBE_NAME}"' in log, not unsaid)
         return ""
-    said = _start_lines(project, *judged(project))
+    said = setup.start_lines(*judged(project), root)
     if said:
         yield messages.d2_start_line(said)
     return messages.d2_looked_at(bool(said))
-
-
-def _start_lines(project: Project, missing: list[str], wrong: list[tuple[str, str | None]]) -> list[str]:
-    root = str(project.gate.plugin_root)
-    return [
-        *([messages.j1_start_line(missing, root)] if missing else []),
-        *([messages.j1_wrong_line(wrong, root)] if wrong else []),
-    ]
 
 
 # ---------------------------------------------------------------- whether the commit log takes a commit
@@ -134,7 +120,7 @@ def d3(project: Project) -> Counted:
     ways = ("--no-ff", "--no-edit", "--no-verify", "--allow-unrelated-histories")
     git("merge", "-q", *ways, "-m", "diagnose: one merge", side)
     merge = git("rev-parse", "HEAD")
-    logged = _logged(copy / ".git" / FOLDER / COMMITS)
+    logged = {(line.sha, line.session, line.event) for line in logs.read_commits(copy / ".git" / FOLDER)[0]}
     left = [
         name
         for name, sha, event in (("commit", commit, "commit"), ("merge", merge, "merge"))
@@ -145,24 +131,11 @@ def d3(project: Project) -> Counted:
     return messages.d3_looked_at()
 
 
-def _logged(path: Path) -> set[tuple[str, str, str]]:
-    """The commit log of the probe's copy, as (SHA, session, event) of each line it can read."""
-    found = set()
-    for line in (plain_text(path) or "").splitlines():
-        try:
-            held = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(held, dict):
-            found.add((str(held.get("sha")), str(held.get("session")), str(held.get("event"))))
-    return found
-
-
 def _causes(project: Project) -> list[str]:
     """What this run can name of why a hook logged nothing: an older git, a hook switched off, a `python3`
     that git does not find, or a full path of a program in its place."""
     shown, found = version(project)
-    causes = [messages.d3_old_git(shown)] if found is None or found < GIT_MINIMUM else []
+    causes = [messages.d3_old_git(shown)] if is_older(found) else []
     causes += [messages.d3_switched_off(held.key, held.file) for held in switched_off(project)]
     if program(project, "python3") is None:
         causes.append(messages.d3_no_python())
@@ -173,7 +146,7 @@ def d4(project: Project) -> Iterator[Seen]:
     """The git a session finds first: one older than 2.54 runs no hook set in git's configuration, while
     `setup-commit-log.sh --check` still says that both hooks stand."""
     shown, found = version(project)
-    if found is None or found < GIT_MINIMUM:
+    if is_older(found):
         yield messages.d4_old_git(shown, program(project, "git") or "git", judged(project) == ([], []))
 
 
@@ -184,13 +157,13 @@ def d5(project: Project) -> Counted:
     node, npm = program(project, "node"), program(project, "npm")
     if node is None:
         yield messages.d5_no_node()
-    if not pinned(data) and npm is None:
+    if data.wants_an_install and npm is None:
         yield messages.d5_no_npm(data.folder if data.stands else None)
     if not data.folder:
         yield messages.d5_no_record()
     elif not data.stands:
         yield messages.d5_record_gone(data.folder)
-    elif data.ccusage is not None and not pinned(data):
+    elif data.ccusage is not None and data.ccusage != PIN:
         yield messages.d5_other_ccusage(data.ccusage, data.folder)
     return messages.d5_looked_at(data.ccusage if data.stands else None)
 

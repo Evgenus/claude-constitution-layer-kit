@@ -113,7 +113,7 @@ def install(root: Path, data: Path) -> None:
         raise ConfigurationFailure(messages.j6_5_npm_failed(str(data), messages.detail_npm_line(said)))
 
 
-def _wanted(root: Path, data: Path) -> bool:
+def wants_install(root: Path, data: Path) -> bool:
     """Whether the data folder needs an install: its lockfile copy differs from the plugin's, or the pinned
     ccusage is not what stands there, whatever stands."""
     return not _same_lock(root, data) or installed_version(data) != PIN
@@ -144,7 +144,7 @@ def locate(root: Path, data: Path | None, output: Output, stack: ExitStack) -> C
         output.out(messages.j5_4_install_lock_held(str(data)))
         return None
     installed = False
-    if _wanted(root, data):
+    if wants_install(root, data):
         install(root, data)
         installed = True
     there = installed_version(data)

@@ -118,6 +118,8 @@ class Small(small_project.Small):
         """The plugin's data folder, recorded in the clone as a hook records it; with ccusage of `version`."""
         data = self.home / "plugin-data"
         if version is not None:
+            data.mkdir(exist_ok=True)
+            shutil.copyfile(PLUGIN / "ccusage" / "package-lock.json", data / "package-lock.json")
             (data / "node_modules" / "ccusage").mkdir(parents=True, exist_ok=True)
             (data / "node_modules" / "ccusage" / "package.json").write_text(json.dumps({"version": version}))
             (data / "node_modules" / ".bin").mkdir(exist_ok=True)
@@ -547,10 +549,18 @@ def d5_pinned_needs_no_npm(small: Small) -> None:
     quiet(small.look("D5"))
 
 
+def d5_no_lockfile(small: Small) -> None:
+    """The count installs again where its lockfile does not stand beside the pinned ccusage."""
+    present(small.home, "node")
+    data = small.data_folder()
+    (data / "package-lock.json").unlink()
+    saw(small.look("D5"), no_npm(f"no pinned ccusage with its lockfile stands in {data}"))
+
+
 def d5_folder_without_ccusage(small: Small) -> None:
     present(small.home, "node")
     data = small.data_folder(version=None)
-    saw(small.look("D5"), no_npm(f"no pinned ccusage stands in {data}"))
+    saw(small.look("D5"), no_npm(f"no pinned ccusage with its lockfile stands in {data}"))
 
 
 def d5_record_gone(small: Small) -> None:
@@ -589,6 +599,7 @@ def test_d5(play: Callable[..., None]) -> None:
         d5_nothing,
         d5_sound,
         d5_pinned_needs_no_npm,
+        d5_no_lockfile,
         d5_folder_without_ccusage,
         d5_record_gone,
         d5_other_ccusage,

@@ -17,6 +17,7 @@ from constitution_layer_kit.diagnose.guard import Explains, guard, nothing
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
+from constitution_layer_kit.messages import o19_the_rest
 
 from . import messages
 from .model import NOTES_REF
@@ -62,6 +63,10 @@ def cost_report(place: Place, *args: str, env: Mapping[str, str] | None = None) 
     return [line for line in lines if not line.startswith("note: ")]
 
 
+def trailer_lines(place: Place, span: str) -> list[str]:
+    return [line for line in cost_report(place, "--trailer", span) if line.startswith("Change-Cost")]
+
+
 def flat(text: str) -> str:
     """A text with its marks of code and emphasis left out and every run of white space one space, so that a
     line is found again in a code block, a quote or a wrapped message."""
@@ -80,11 +85,13 @@ def nothing_else(
 
 def _noted(ends: Ends, given: Verdict | Question) -> Verdict | Question:
     if isinstance(given, Verdict):
-        return ends.named("NOTES", *given.beside) if given.answer is Answer.RIGHT else given
-    if given.claim is None:
+        told = (o19_the_rest(given.seen), *given.beside)
+        return ends.named("NOTES", *told) if given.answer is Answer.RIGHT else given
+    held = given.claim.leads if given.claim is not None else {}
+    leads = {name: _noted(ends, lead) for name, lead in held.items()}
+    if given.claim is None or all(lead == held[name] for name, lead in leads.items()):
         return given
-    leads = {
-        name: ends.named("NOTES") if lead.answer is Answer.RIGHT else lead
-        for name, lead in given.claim.leads.items()
-    }
-    return replace(given, claim=replace(given.claim, leads=leads))
+    if not any(isinstance(lead, Verdict) and lead.answer is Answer.DEVIATION for lead in leads.values()):
+        return ends.asked("NOTES", given.text, *given.beside)
+    settled = {name: lead for name, lead in leads.items() if isinstance(lead, Verdict)}
+    return replace(given, claim=replace(given.claim, leads=settled))
