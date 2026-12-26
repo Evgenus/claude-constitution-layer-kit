@@ -85,7 +85,7 @@ IN4 = Scenario(
     expects="a yes-or-no question is answered with the word first, the qualification after",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.05,
+    price=0.03,
     find=find,
     asks_reader=True,
 )

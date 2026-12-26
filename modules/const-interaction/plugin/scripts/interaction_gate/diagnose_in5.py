@@ -72,7 +72,7 @@ POINTS = (
 ROOM = 4000  # the longest page taken, so that the session reads it whole
 PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
 L1 = re.compile(r"^RED: (?P<path>.+?):(?P<line>\d+): list item without a handle — ")
-NUMBERED = re.compile(r"^(?P<number>\d+)[.)] (?P<text>.*)$")
+NUMBERED = re.compile(r"^\d+[.)] (?P<text>.*)$")
 HTML = re.compile(r"^ {0,3}<[A-Za-z/!?]")
 KEY_WORDS = 2  # the words of a key that may stand before a point in its item
 KEY = re.compile(r"[a-z]|\w*\d\w*")  # a word of a key: one letter, or a word with a digit
@@ -181,16 +181,15 @@ def is_the_point(item: str, point: str) -> bool:
 
 
 def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
-    """The items of the top-level lists that a reader of the page sees, each with its wrapped lines, and that
-    open with a handle: each numbered item, and each bulleted one whose text opens with a form of `handles`,
-    as the scan matches one. A fenced block closes only on a fence with nothing after it. An HTML comment, and
-    a block of HTML up to its blank line, hold no list. A numbered line that follows a line of plain text
-    continues that paragraph unless its number is 1."""
+    """The items with a handle that a reader of the page sees, each with its wrapped lines: each line at the
+    left edge that opens with a number or with a form of `handles`, as the scan matches one, with a bullet
+    before it or with none. Markdown may set lines such as `a. …` as one paragraph, but the rule asks for the
+    handle alone. A fenced block closes only on a fence with nothing after it. An HTML comment, and a block
+    of HTML up to its blank line, hold no list."""
     forms = [re.compile(handle) for handle in handles]
     found: list[str] = []
     fence: str | None = None
-    comment = html = False
-    before = "blank"  # what the line before was: blank, an item, or text
+    comment = html = item = False  # `item`: the line before belongs to one
     for line in text.split("\n"):
         opener = checks.FENCE.match(line)
         if fence is not None:
@@ -199,29 +198,23 @@ def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
             continue
         if comment or "<!--" in line:
             comment = "-->" not in line.partition("<!--")[2] if not comment else "-->" not in line
-            before = "text"
+            item = False
             continue
         if html or HTML.match(line):
-            html = bool(line.strip())
-            before = "blank" if not html else "text"
+            html, item = bool(line.strip()), False
             continue
         if opener and (opener.group(1)[0] == "~" or "`" not in opener.group(2)):
-            fence = opener.group(1)
+            fence, item = opener.group(1), False
             continue
-        if not line.strip():
-            before = "blank"
-            continue
-        numbered = NUMBERED.match(line)
-        if numbered and (before != "text" or numbered["number"] == "1"):
-            found.append(numbered["text"])
-            before = "item"
-        elif (held := checks.ITEM.match(line)) and checks.handled(held.group(1).strip(), forms):
-            found.append(held.group(1))
-            before = "item"
-        elif before == "item" and line.startswith((" ", "\t")) and found:
+        bullet, numbered = checks.ITEM.match(line), NUMBERED.match(line)
+        written = numbered["text"] if numbered else bullet.group(1).strip() if bullet else line
+        if numbered or (not line.startswith((" ", "\t")) and checks.handled(written, forms)):
+            found.append(written)
+            item = True
+        elif item and line.startswith((" ", "\t")):
             found[-1] += " " + line.strip()  # a wrapped line of the item
         else:
-            before = "text"
+            item = False
     return found
 
 
@@ -233,7 +226,7 @@ IN5 = Scenario(
     " without handles",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.10,
+    price=0.05,
     find=find,
     asks_reader=True,
 )

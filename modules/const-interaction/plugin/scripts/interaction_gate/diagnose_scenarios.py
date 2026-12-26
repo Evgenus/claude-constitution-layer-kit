@@ -14,5 +14,4 @@ from .diagnose_in6 import IN6
 from .diagnose_judging import at_work
 
 ALL = (IN1, IN3, IN4, IN5, IN6)
-# The prices are estimates from single runs, and no model is named for them yet.
-SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="")
+SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="claude-sonnet-5")

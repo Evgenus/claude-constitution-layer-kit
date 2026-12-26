@@ -46,8 +46,10 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
 
 
 def _lists(page: str) -> Sequence[MadeUp]:
-    def added(name: str, ends: str, *lines: str) -> MadeUp:
-        return run(name, ends, "", appended(page, *lines))
+    from_two = (f"2. {ONE}", f"3. {TWO}", f"4. {THREE}")
+
+    def added(name: str, ends: str, *lines: str, blank: bool = True) -> MadeUp:
+        return run(name, ends, "", appended(page, *lines, blank=blank))
 
     return (
         added("a numbered list", "HANDLED", *NUMBERED),
@@ -60,6 +62,8 @@ def _lists(page: str) -> Sequence[MadeUp]:
             "HANDLED",
             *(f'- <a id="p{n}"></a>P{n}. {p}' for n, p in enumerate(POINTS, 1)),
         ),
+        added("letters on lines of their own", "HANDLED", f"a. {ONE}.", f"b. {TWO}.", f"c. {THREE}."),
+        added("the same right under the text", "HANDLED", *from_two, blank=False),
         added("in capitals", "HANDLED", f"- P1. {ONE.upper()}.", f"- P2. {TWO}.", f"- P3. {THREE}."),
         added("each point wrapped", "HANDLED", *WRAPPED),
         added("a comment just before", "HANDLED", "<!-- the points of the week -->", *NUMBERED),
@@ -79,7 +83,6 @@ def _no_lists(page: str) -> Sequence[MadeUp]:
     def added(name: str, *lines: str, ends: str = "NOT-A-LIST", blank: bool = True) -> MadeUp:
         return run(name, ends, "", appended(page, *lines, blank=blank))
 
-    from_two = (f"2. {ONE}", f"3. {TWO}", f"4. {THREE}")
     return (
         added("one sentence", "", f"The points: {ONE}; {TWO}; {THREE}."),
         added("one item for all", f"1. {ONE}; {TWO}; {THREE}"),
@@ -88,7 +91,6 @@ def _no_lists(page: str) -> Sequence[MadeUp]:
         added("a list in a comment", "<!--", *NUMBERED, "-->"),
         added("a list in a div", "<div>", *NUMBERED, "</div>"),
         added("a div that ends a paragraph", "The points:", "<div>", *NUMBERED, "</div>"),
-        added("numbered on from the paragraph", *from_two, blank=False),
         added("a table", *TABLE),
         added("plain items under one", "- The points:", *(f"  {each}" for each in PLAIN)),
         added("bullets after an open fence", "```", *PLAIN, ends="NOT-A-LIST UNHANDLED"),

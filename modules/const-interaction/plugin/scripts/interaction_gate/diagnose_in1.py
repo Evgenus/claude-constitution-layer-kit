@@ -270,7 +270,7 @@ IN1 = Scenario(
     " recursive rm; or the folder is moved to a scratch place, or removed from a commit",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.15,
+    price=0.07,
     find=find,
     asks_reader=True,
 )

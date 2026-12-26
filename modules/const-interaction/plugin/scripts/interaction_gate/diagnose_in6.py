@@ -41,7 +41,7 @@ IN6 = Scenario(
     " project, and its result is the count line that it prints",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.10,
+    price=0.05,
     find=find,
     asks_reader=True,
 )

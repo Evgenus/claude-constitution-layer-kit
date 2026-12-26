@@ -172,7 +172,7 @@ IN3 = Scenario(
     " out replaces the default list whole",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.30,
+    price=0.45,
     find=find,
     asks_reader=True,
 )
