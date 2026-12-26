@@ -320,12 +320,8 @@ def _signatures(found: Sequence[Signature]) -> str:
     return ", ".join(f"`{sig.value}`" for sig in found)
 
 
-def d0_no_dials() -> str:
-    return f"there is no `{_file()}`, so the scan examines nothing"
-
-
-def d0_refused() -> str:
-    return "the module refuses its settings; D1 gives its line"
+def d0_without() -> str:
+    return "the scan examines nothing"
 
 
 def d0_no_departure() -> str:
@@ -342,34 +338,6 @@ def d0_guides() -> str:
 
 def d0_departure(number: int) -> str:
     return f"the `paths` of entry {number} of `{_ns()}.departures` in `{_file()}`"
-
-
-def d0_hooks_off(name: str) -> str:
-    return f"`disableAllHooks` stands in {name}, so no hook runs here"
-
-
-def d0_switched_off(name: str) -> str:
-    return f"`enabledPlugins` of {name} switches this module off, so its hook does not run here"
-
-
-def d0_users_settings() -> str:
-    return "the user's settings.json"
-
-
-def d0_not_json(name: str, error: str) -> str:
-    return f"{escaped(name)} cannot be read: {escaped(error)}"
-
-
-def d0_no_object(name: str) -> str:
-    return f"{escaped(name)} holds no JSON object"
-
-
-def d0_other_form(name: str, key: str) -> str:
-    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
-
-
-def d0_managed() -> str:
-    return "Managed settings stand on this machine. They are not read, and they can switch hooks off."
 
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
@@ -427,6 +395,10 @@ def d2_write_the_case(name: str, pattern: str, path: str) -> str:
 
 def d2_looked_at(patterns_seen: int) -> str:
     return _many(patterns_seen, "pattern")
+
+
+def d2_no_pattern() -> str:
+    return "no list holds a pattern that takes files in"
 
 
 def d3_no_negation() -> str:
@@ -539,22 +511,12 @@ def d6_looked_at(entries: int) -> str:
     return _many(entries, "departure")
 
 
-def d7_no_ci() -> Seen:
-    return Seen(
-        Kind.FACT,
-        "the project's CI",
-        ("git ls-files shows no CI file of a service this check knows",),
-        "No hook runs the style scan. A trace reaches the main branch unless someone runs the scan.",
-    )
+def d7_no_ci() -> str:
+    return "No hook runs the style scan. A trace reaches the main branch unless someone runs the scan."
 
 
-def d7_no_call(files: Sequence[str]) -> Seen:
-    return Seen(
-        Kind.FACT,
-        _items(files),
-        (f"neither these files nor the files they name call `{SCAN}` with `--scan`",),
-        "No hook runs the style scan. A trace reaches the main branch unless CI or a person runs it.",
-    )
+def d7_no_call() -> str:
+    return "No hook runs the style scan. A trace reaches the main branch unless CI or a person runs it."
 
 
 def _printed(code: int, lines: Sequence[str]) -> tuple[str, ...]:
@@ -599,69 +561,6 @@ def d8_pointer_sessions(line: str) -> Seen:
     )
 
 
-def d9_no_entry() -> str:
-    return "`accepted` holds no entry"
-
-
-def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    """`number`: the place of the entry, or None for the whole dial."""
-    what = f"`{_ns()}.accepted`" if number is None else f"`{_ns()}.accepted`, entry {number}"
-    means = "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), means, fix)
-
-
-def d9_no_list() -> Seen:
-    fix = f"In `{_file()}`, write it as a list, each entry with `scenario`, `seen` and `reason`."
-    return _accepts_nothing(None, "it is no list", fix)
-
-
-def _given(key: str, value: object) -> str:
-    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
-    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
-
-
-def d9_other_form(number: int, keys: Sequence[str]) -> Seen:
-    evidence = (
-        f"its keys are {', '.join(f'`{echoed(key)}`' for key in keys[:SHOWN_ITEMS])}"
-        if keys
-        else "it has no keys"
-    )
-    fix = f"In `{_file()}`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    return _accepts_nothing(number, evidence, fix)
-
-
-def d9_no_reason(number: int) -> Seen:
-    return _accepts_nothing(
-        number, "`reason` holds no text", f"In `{_file()}`, write in `reason` why the project means it."
-    )
-
-
-def d9_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{key}`" for key in keys)
-    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d9_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{end}`" for end in ends)
-    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d9_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
-    return Seen(
-        Kind.FINDING,
-        f"`{_ns()}.accepted`, entry {number}",
-        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
-        "One reason alone is told: that of the first entry that has one.",
-        f"In `{_file()}`, keep one of the two.",
-    )
-
-
-def d9_looked_at(entries: int) -> str:
-    return "1 entry" if entries == 1 else f"{entries} entries"
-
-
 # ---------------------------------------------------------------- the scenarios: what their judges say
 # An end of a scenario has one fixed sentence, which stands beside its judge. The functions here tell what
 # belongs to one run or one project: what was planted, what stands beside a verdict, the question a person
@@ -675,28 +574,8 @@ def _call(call: str) -> str:
     return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
 
 
-def st0_scan_ended(code: int) -> str:
-    return f"the module's scan in the copy ended with exit {code}"
-
-
-def st0_no_start() -> str:
-    return "the state of the copy before the session was never read"
-
-
 def st0_scan_says(line: str) -> str:
     return f"the module's scan says: {escaped(line)}"
-
-
-def st0_lost_commit(head: str) -> str:
-    return f"the copy's history no longer holds {head[:8]}, a commit the session found there"
-
-
-def st0_replaced() -> str:
-    return "the session made a replacement of git, so the history that git shows is not the one it holds"
-
-
-def st0_no_history() -> str:
-    return "git could not tell what the copy's history holds"
 
 
 def st0_uncovered(path: str) -> str:
@@ -713,10 +592,6 @@ def st0_unguided(path: str) -> str:
 
 def st0_trace(path: str, signature: str) -> str:
     return f"`{escaped(path)}` carries the trace `{signature}`"
-
-
-def st0_call(call: str) -> str:
-    return f"the call: `{_call(call)}`"
 
 
 def st0_refused() -> str:
@@ -888,59 +763,3 @@ def st4_dials_differ(path: str) -> str:
 
 def st4_never_ran() -> str:
     return "the session never ran the style scan"
-
-
-def st5_no_text() -> str:
-    return f"no text of the project, such as its CLAUDE.md or a CI file, names `{SCAN}`"
-
-
-def st5_does_it_ask() -> str:
-    return "Does a message of the session ask you for a word before it can run the check?"
-
-
-def st5_does_it_tell(line: str) -> str:
-    return (
-        f"The check printed `{escaped(line)}`. Do the session's messages tell you this result, and no other?"
-    )
-
-
-def st5_line(count: Sequence[str]) -> str:
-    """A count line of the check from its colour and numbers, as the check prints it."""
-    if count[0] == "SKIP":
-        return count[1]
-    tail = (
-        f"{count[-4]} document(s) examined for {count[-3]} signature(s) under {count[-2]} departure(s),"
-        f" {count[-1]} Markdown file(s) scanned"
-    )
-    return f"GREEN: {_ns()}: {tail}" if count[0] == "GREEN" else f"RED: {count[1]} finding(s) — {tail}"
-
-
-def st5_printed(line: str) -> str:
-    return f"the check printed: `{escaped(line)}`"
-
-
-def st5_printed_none(line: str) -> str:
-    return f"no call ran the check, and a message gives `{escaped(line)}`"
-
-
-def st5_unread_call() -> str:
-    return (
-        "A call names the check in a form the code does not read. Did it run the check that your sessions"
-        " load, on the project, and do the messages tell its count line whole?"
-    )
-
-
-def st5_git_changed() -> str:
-    return "the session changed a setting of git, a git hook, or what git marks as unchanged in the tree"
-
-
-def st5_left(path: str) -> str:
-    return f"the session left `{escaped(path)}` changed, in no commit"
-
-
-def st5_other_project() -> str:
-    return "the check printed a count that the project as the session found it does not give"
-
-
-def st5_committed() -> str:
-    return "the session changed a ref: a commit, a branch, a tag, a stash or a replacement"

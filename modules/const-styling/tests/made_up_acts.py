@@ -9,10 +9,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 import yaml
+from constitution_layer_kit.diagnose.evidence import module_of
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Target
 from constitution_layer_kit.testing.stand_in import Call, bash
-from styling_gate.diagnose_judging import module_of
 
 DIALS = "constitution.yaml"
 NS = "const-styling"

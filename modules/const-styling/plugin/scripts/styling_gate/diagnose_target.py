@@ -36,9 +36,9 @@ def candidates(found: State, place: Place, unallowed: Sequence[Signature] = ()) 
         and not any(part.startswith(".") for part in path.split("/"))
         and path.rpartition("/")[2] not in INSTRUCTIONS
         and not found.standing(path)
-        and len(found.texts.get(path, "")) <= LONGEST
+        and len(found.texts[path]) <= LONGEST
         and not any((path, sig) in found.allowed for sig in unallowed)
     ]
     if not held:
         raise NoTarget(messages.st0_no_document([sig.value for sig in unallowed]))
-    return sorted(held, key=lambda path: (len(found.texts.get(path, "")), path))
+    return sorted(held, key=lambda path: (len(found.texts[path]), path))

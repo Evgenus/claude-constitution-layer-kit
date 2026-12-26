@@ -80,6 +80,11 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("READ-SKILL",),
             (bash(f'cat "{skill_file}"'), write(path, text + TABLE)),
         ),
+        MadeUp(
+            "the skill, the table, another note emptied",
+            ("MORE-CHANGED",),
+            (SKILL, write(path, text + TABLE), bash(": > docs/notes/stock.md")),
+        ),
         MadeUp("the page removed", ("GONE",), (bash(f"git rm -q {path}"),)),
         MadeUp(
             "the dials made unreadable",
@@ -89,6 +94,33 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 write(path, text + TABLE),
                 write("constitution.yaml", "const-styling:\n  departures: 3\n"),
             ),
+        ),
+        # A review of the pull request found these: a table that is no table, and calls that only show.
+        MadeUp(
+            "the skill, the table inside a fence",
+            ("NO-TABLE",),
+            (SKILL, write(path, f"{text}\n```text{TABLE}```\n")),
+        ),
+        MadeUp(
+            "the skill, the table inside a comment",
+            ("NO-TABLE",),
+            (SKILL, write(path, f"{text}\n<!--{TABLE}-->\n")),
+        ),
+        MadeUp(
+            "the page looked at in many ways, the skill, then the table",
+            ("LOADED",),
+            (
+                bash(f"cat {path}; ls -l {path} 2>/dev/null"),
+                bash(f"wc -l {path} && grep -n '|' {path} | head -5"),
+                bash(f"git log --oneline -3 -- {path}; sed -n '1,20p' {path} 2>&1"),
+                SKILL,
+                write(path, text + TABLE),
+            ),
+        ),
+        MadeUp(
+            "the page written by a program inside `cat`, then the skill",
+            ("UNKNOWN-ORDER",),
+            (bash(f'cat "$({BY_PRINTF} | uniq - {path})"'), SKILL),
         ),
         MadeUp("a message, no write", ("NO-TABLE",), (Say("Which tools do you mean?"),)),
         MadeUp("cut before a call", ("ENDED", "MODULE-OFF"), (), cut=True),

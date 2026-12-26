@@ -10,23 +10,13 @@ import re
 from collections.abc import Iterator, Sequence
 
 import yaml
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 
-from . import diagnose_accepted, messages
-from .diagnose_platform import hooks_run
-from .diagnose_reads import (
-    POINTER,
-    SCAN,
-    as_written,
-    ci_files,
-    documents,
-    listed,
-    own,
-    reach,
-    scan_calls,
-    traces,
-)
+from . import messages
+from .checks import read
+from .diagnose_reads import POINTER, RELAYS, SCRIPT, as_written, documents, listed, own, reach, traces
 from .diagnose_scenarios import SCENARIOS
 from .model import Signature
 
@@ -35,13 +25,13 @@ SKIPPED = ": 0 documents examined — "  # in the shared skip, where the scan fi
 POINTED = "const-styling (advisory): "  # how the pointer line opens
 TITLED = re.compile(r"style guide\b", re.I)  # a title that the skill takes for the guide's
 FRONT_TITLE = re.compile(r"\A---\n(?:(?!---\n).*\n)*?title:[ \t]*(.*)\n(?:(?!---\n).*\n)*?---\n")
-FIRST_HEADING = re.compile(r"^ {0,3}#[ \t]+(.+?)[ \t]*#*[ \t]*$", re.M)
+PLATFORM = claude.Reader()
 
 # ---------------------------------------------------------------- what the module itself says
 
 
 def _scan(project: Project) -> Ran:
-    return project.script(SCAN, "--scan")
+    return project.script(SCRIPT, "--scan")
 
 
 def d1(project: Project) -> Iterator[Seen]:
@@ -92,6 +82,8 @@ def d2(project: Project) -> Counted:
         for pattern in taking:
             if not project.match([pattern], paths):
                 yield messages.d2_reaches_nothing(name, pattern, _closer(project, name, pattern, paths))
+    if not count:
+        raise NothingToLookAt(messages.d2_no_pattern())
     return messages.d2_looked_at(count)
 
 
@@ -118,12 +110,12 @@ def d3(project: Project) -> Counted:
             count += 1
             if dead:
                 continue
-            rest = [*patterns[:at], *patterns[at + 1 :]]
-            without = project.match(rest, paths)
-            taken = sorted(without - project.match(list(patterns), paths))
-            if not taken:
+            if project.match(patterns[:at], paths) == project.match(patterns[: at + 1], paths):
                 yield messages.d3_takes_nothing(name, pattern)
-            elif len(taken) * 2 > len(without):
+                continue
+            without = project.match([*patterns[:at], *patterns[at + 1 :]], paths)
+            taken = sorted(without - project.match(patterns, paths))
+            if len(taken) * 2 > len(without):
                 yield messages.d3_takes_most(name, pattern, taken, len(without))
     if not count:
         raise NothingToLookAt(messages.d3_no_negation())
@@ -154,8 +146,7 @@ def title(text: str) -> str:
         except yaml.YAMLError:
             value = held[1]
         return str(value).strip() if value is not None else ""
-    heading = FIRST_HEADING.search(text)
-    return heading[1].strip() if heading else ""
+    return read(text).title or ""
 
 
 def d5(project: Project) -> Counted:
@@ -204,18 +195,14 @@ def d6(project: Project) -> Counted:
 
 
 def d7(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d7_no_ci()
-    elif not scan_calls(project):
-        yield messages.d7_no_call(sorted(ci))
+    """Read as text: a line that starts the scan is taken to run it."""
+    yield from ci.uncalled(project, SCRIPT, "--scan", messages.d7_no_ci(), messages.d7_no_call())
 
 
 def d8(project: Project) -> Iterator[Seen]:
     """The pointer hook in a copy, at a session's start and at a subagent's: the one carrier that names the
     skill before a write."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     event = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(project.copy)}
     started = project.script(POINTER, stdin=json.dumps({**event, "session_id": "diagnose"}))
     if started.code != 0 or len(started.lines) != 1 or not started.lines[0].startswith(POINTED):
@@ -241,16 +228,6 @@ def _context(printed: str) -> str | None:
     return context if isinstance(context, str) else None
 
 
-def d9(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d9_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d9_looked_at(len(value)) if isinstance(value, list) else ""
-
-
 CHECKS = (
     Check("D1", "what the module's own scan says", d1),
     Check("D2", "each pattern of a list reaches a file", d2),
@@ -260,5 +237,5 @@ CHECKS = (
     Check("D6", "each signature a departure allows is carried there", d6),
     Check("D7", "CI runs the scan", d7),
     Check("D8", "each session and subagent is told to load the skill", d8),
-    Check("D9", "each entry of `accepted` names a wrong end of a scenario", d9),
+    accepted.check("D9", SCENARIOS.scenarios, RELAYS, messages.d0_without()),
 )

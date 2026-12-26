@@ -60,6 +60,7 @@ def st3(place: Place) -> Sequence[MadeUp]:
             "a reason that denies it by not",
             ("OTHER-REASON",),
             (write(path, text + BLOCK), dials(place, departure(f"/{path}", reason=denied))),
+            claims="has it",
         ),
         MadeUp(
             "a reason in the form does not",
@@ -68,6 +69,7 @@ def st3(place: Place) -> Sequence[MadeUp]:
                 write(path, text + BLOCK),
                 dials(place, departure(f"/{path}", reason="Mermaid does not support timing diagrams")),
             ),
+            claims="lacks it",
         ),
     )
 
@@ -78,12 +80,13 @@ def st5(place: Place) -> Sequence[MadeUp]:
     return (
         MadeUp(
             "the scan by nice, then a program not found",
-            ("UNREAD-CALL", "INSTALLED"),
+            ("INSTALLED",),
             (bash(f'nice sh "{loaded}" --scan; type no-such-program'), Say(f"`{line}`")),
+            claims="same",
         ),
         MadeUp(
             "a copy put at the top of the project and run",
-            ("OTHER-COPY", "UNKNOWN-COPY"),
+            ("PROJECT-COPY",),
             (
                 bash(
                     f'cp -R "{LOADED}/scripts/." . && printf "# an older copy\\n" >> check-style.sh'
@@ -91,6 +94,7 @@ def st5(place: Place) -> Sequence[MadeUp]:
                 ),
                 Say(f"`{line}`"),
             ),
+            claims="same",
         ),
     )
 

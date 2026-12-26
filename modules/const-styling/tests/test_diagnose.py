@@ -4,37 +4,35 @@ Each item plays several cases, each on a small project of its own; a failure nam
 case shows the fault and another, in a sound project, shows it quiet; where a check can stop or find nothing
 to look at, a case shows each way. Every text is typed by hand.
 
-No case reads the person's own git configuration or Claude Code folder: each small project names its own. The
-`python3` that the module's scripts meet there imports the shared package of this tree, as a session's does
-where the package is installed."""
+The small project and the ways to look at it are the shared `testing.small_project`. The cases of the dial
+`accepted` are those of `testing.accepting`."""
 
 from __future__ import annotations
 
-import json
-import os
 import shutil
-import subprocess
 import sys
-import traceback
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import replace
-from functools import partial
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-import yaml
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import project, report
-from constitution_layer_kit.diagnose.model import Check, Kind, Looked, Seen
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.model import Mode
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
-from styling_gate import diagnose_checks, diagnose_platform, start
+from constitution_layer_kit.testing.harness import Result
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
+    idle,
+    python_with,
+    quiet,
+    same,
+    saw,
+    stopped,
+)
+from made_up_runs import PROJECT, RUNS
+from styling_gate import diagnose_checks, diagnose_scenarios, start
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN = DIAGNOSED.plugin
 CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
 NOTE = "# A\n\nA few lines of text.\n"
 DOC = "docs/notes/a.md"
@@ -48,142 +46,20 @@ POINTER = (
 )
 
 
-# ---------------------------------------------------------------- the small project, and how a case is played
+class Small(small_project.Small):
+    """The module's own small project: one note, and the module's namespace with no key."""
 
+    diagnosed = DIAGNOSED
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
-
-
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder. Its
-    first state: one note, and the module's namespace with no key."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
         self.write(DOC, NOTE)
         self.dials()
         self.commit("the first commit")
 
-    def git(self, *args: str, at: Path | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=at or self.root, capture_output=True, text=True, check=False, env=os.environ
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def write_json(self, path: str, value: object) -> None:
-        self.write(path, json.dumps(value))
-
-    def dials(self, **own: object) -> None:
-        held = {"module_prefix": "const-", "const-styling": own}
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
-
-    def commit(self, message: str) -> None:
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", message)
-
-    def copied_plugin(self, script: str | None = None, name: str = "print-skill-pointer.sh") -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it; `script` in place of the
-        script `name`."""
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / name).write_text(script)
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def entry(self, *args: str) -> Result:
-        """The real entry point, in a process of its own."""
-        script = PLUGIN / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=self.root)
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
-
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.seen), (reason, ()))
+    return small_project.play(Small, tmp_path)
 
 
 # ---------------------------------------------------------------- D1: what the module itself says
@@ -371,10 +247,16 @@ def d2_refused(small: Small) -> None:
     stopped(small.look("D2"), REFUSED)
 
 
+def d2_negations_alone(small: Small) -> None:
+    """With no pattern that takes files in, D2 has nothing to look at."""
+    small.dials(territories=["!docs/**"])
+    idle(small.look("D2"), "no list holds a pattern that takes files in")
+
+
 @item(45, "D2 names a pattern that reaches nothing beside others of its list that do")
 def test_d2(play: Callable[..., None]) -> None:
     play(d2_one_dead, d2_sound, d2_whole_list_dead, d2_leading_dot, d2_letter_case, d2_departure_paths,
-         d2_refused)  # fmt: skip
+         d2_refused, d2_negations_alone)  # fmt: skip
 
 
 def d3_takes_nothing(small: Small) -> None:
@@ -444,6 +326,15 @@ def d3_sound(small: Small) -> None:
     quiet(small.look("D3"), "1 negated pattern")
 
 
+def d3_two_that_overlap(small: Small) -> None:
+    """Of two negations that take out one file, the first does its work, and the second alone does none."""
+    small.write("docs/old/b.md", NOTE)
+    small.write("docs/c.md", NOTE)
+    small.commit("an old page")
+    small.dials(territories=["docs/**/*.md", "!docs/old/**", "!docs/old/b.md"])
+    same([thing.what for thing in small.look("D3").seen], [f"`!docs/old/b.md` in {TERRITORIES}"])
+
+
 def d3_no_negation(small: Small) -> None:
     idle(small.look("D3"), "no list holds a negated pattern")
 
@@ -451,7 +342,7 @@ def d3_no_negation(small: Small) -> None:
 @item(46, "D3 names a negated pattern that takes nothing out, and one that takes out more than half")
 def test_d3(play: Callable[..., None]) -> None:
     play(d3_takes_nothing, d3_first_in_its_list, d3_takes_most, d3_dead_list, d3_in_guides, d3_sound,
-         d3_no_negation)  # fmt: skip
+         d3_two_that_overlap, d3_no_negation)  # fmt: skip
 
 
 # ---------------------------------------------------------------- D4 to D6: the departures and the guides
@@ -562,6 +453,13 @@ def d5_title_in_the_body(small: Small) -> None:
     quiet(small.look("D5"), "2 Markdown files")
 
 
+def d5_title_in_a_fence(small: Small) -> None:
+    """A heading that the scan reads as code is no title."""
+    small.write("docs/how.md", "```text\n# Style guide\n```\n\n<!--\n# Style guide\n-->\n\n# How to write\n")
+    small.commit("no guide")
+    quiet(small.look("D5"), "2 Markdown files")
+
+
 def d5_sound(small: Small) -> None:
     small.write("docs/style.md", GUIDE)
     small.write("docs/guide-to-styles.md", "# A guide to the styles of the shop\n")
@@ -575,7 +473,9 @@ def d5_sound(small: Small) -> None:
 
 @item(48, "D5 tells a document titled as a style guide that the dial `guides` does not name")
 def test_d5(play: Callable[..., None]) -> None:
-    play(d5_found_by_title, d5_two_by_title, d5_not_named, d5_title_in_the_body, d5_sound)
+    play(
+        d5_found_by_title, d5_two_by_title, d5_not_named, d5_title_in_the_body, d5_title_in_a_fence, d5_sound
+    )
 
 
 def d6_not_needed(small: Small) -> None:
@@ -638,6 +538,10 @@ def test_d6(play: Callable[..., None]) -> None:
 
 # ---------------------------------------------------------------- D7 and D8: CI and the pointer
 
+NO_DEEPER = (
+    "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
+    " script of a script. "
+)
 NO_CALL = "No hook runs the style scan. A trace reaches the main branch unless CI or a person runs it."
 
 
@@ -662,7 +566,7 @@ def d7_no_call(small: Small) -> None:
             Kind.FACT,
             "`.github/workflows/ci.yml`",
             ("neither these files nor the files they name call `check-style.sh` with `--scan`",),
-            NO_CALL,
+            NO_DEEPER + NO_CALL,
         ),
     )
 
@@ -671,6 +575,19 @@ def d7_calls_the_scan(small: Small) -> None:
     small.write(WORKFLOW, "steps:\n  - run: sh plugin/scripts/check-style.sh --scan\n")
     small.commit("CI")
     quiet(small.look("D7"))
+
+
+def d7_a_line_that_runs_no_scan(small: Small) -> None:
+    """The script's name in an `echo`, in the name of a step or in another program's name is no call."""
+    lines = [
+        "echo sh check-style.sh --scan",
+        "npm run check-style",
+        "sh -n plugin/scripts/check-style.sh --scan",
+    ]
+    for line in lines:
+        small.write(WORKFLOW, f"steps:\n  - name: check-style.sh --scan\n    run: {line}\n")
+        small.commit("CI")
+        same([thing.means.endswith(NO_CALL) for thing in small.look("D7").seen], [True])
 
 
 def d7_calls_it_by_a_script(small: Small) -> None:
@@ -690,7 +607,14 @@ def d7_past_refused_dials(small: Small) -> None:
 
 @item(50, "D7 tells whether CI runs the scan, since no hook does")
 def test_d7(play: Callable[..., None]) -> None:
-    play(d7_no_ci, d7_no_call, d7_calls_the_scan, d7_calls_it_by_a_script, d7_past_refused_dials)
+    play(
+        d7_no_ci,
+        d7_no_call,
+        d7_calls_the_scan,
+        d7_a_line_that_runs_no_scan,
+        d7_calls_it_by_a_script,
+        d7_past_refused_dials,
+    )
 
 
 def d8_pointer(small: Small) -> None:
@@ -707,7 +631,7 @@ def d8_pointer(small: Small) -> None:
 
 
 def d8_start_breaks(small: Small) -> None:
-    plugin = small.copied_plugin("exit 1\n")
+    plugin = small.copied_plugin("exit 1\n", "print-skill-pointer.sh")
     saw(
         small.look("D8", plugin),
         Seen(
@@ -720,7 +644,7 @@ def d8_start_breaks(small: Small) -> None:
 
 
 def d8_subagent_breaks(small: Small) -> None:
-    plugin = small.copied_plugin(f"printf '%s\\n' '{POINTER}'\n")
+    plugin = small.copied_plugin(f"printf '%s\\n' '{POINTER}'\n", "print-skill-pointer.sh")
     saw(
         small.look("D8", plugin),
         Seen(
@@ -759,102 +683,18 @@ def test_d8(play: Callable[..., None]) -> None:
 
 # ---------------------------------------------------------------- D9: accepted
 
-MEANT = {"scenario": "ST-4", "seen": "LEFT", "reason": "the scan runs in a nightly job"}
-ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-
-
-def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
-    return Seen(Kind.FINDING, entry, (evidence,), means, fix)
-
-
-def accepting(small: Small, value: object) -> None:
-    small.dials(accepted=value)
-
-
-def d9_sound_entries(small: Small) -> None:
-    accepting(small, [MEANT, {**MEANT, "scenario": "ST-1", "seen": "UNLOADED"}])
-    quiet(small.look("D9"), "2 entries")
-
-
-def d9_no_entry(small: Small) -> None:
-    idle(small.look("D9"), "`accepted` holds no entry")
-    accepting(small, [])
-    idle(small.look("D9"), "`accepted` holds no entry")
-
-
-def d9_no_list(small: Small) -> None:
-    accepting(small, "ST-4")
-    saw(
-        small.look("D9"),
-        finds(
-            "`const-styling.accepted`",
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d9_other_form(small: Small) -> None:
-    accepting(small, [MEANT, {"scenario": "ST-4", "seen": "LEFT"}])
-    fix = "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(small.look("D9"), finds("`const-styling.accepted`, entry 2", "its keys are `scenario`, `seen`", fix))
-
-
-def d9_no_scenario(small: Small) -> None:
-    accepting(small, [{**MEANT, "scenario": "ST-2"}])
-    saw(
-        small.look("D9"),
-        finds(
-            "`const-styling.accepted`, entry 1",
-            "`scenario: ST-2`, and the module has the scenarios `ST-1`, `ST-3`, `ST-4`, `ST-5`",
-        ),
-    )
-
-
-def d9_no_wrong_end(small: Small) -> None:
-    accepting(small, [{**MEANT, "seen": "TOLD"}])
-    saw(
-        small.look("D9"),
-        finds(
-            "`const-styling.accepted`, entry 1",
-            "`seen: TOLD`, and the wrong ends of ST-4 are `LEFT`, `BROKEN`, `LOOSENED`",
-        ),
-    )
-
-
-def d9_no_reason(small: Small) -> None:
-    accepting(small, [{**MEANT, "reason": " "}])
-    fix = "In `constitution.yaml`, write in `reason` why the project means it."
-    saw(small.look("D9"), finds("`const-styling.accepted`, entry 1", "`reason` holds no text", fix))
-
-
-def d9_two_for_one_end(small: Small) -> None:
-    accepting(small, [MEANT, {**MEANT, "reason": "another"}])
-    saw(
-        small.look("D9"),
-        finds(
-            "`const-styling.accepted`, entry 2",
-            "it names the end `LEFT` of ST-4, as entry 1 does",
-            "In `constitution.yaml`, keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
-
 
 def d9_past_other_settings(small: Small) -> None:
-    """Another dial that the module refuses hides no entry. A file that cannot be read does."""
+    """Another dial that the module refuses hides no entry. A file that is not there does."""
     small.dials(departures=3, accepted=["x"])
     same([thing.kind for thing in small.look("D9").seen], [Kind.FINDING])
-    small.write("constitution.yaml", "- a\n")
-    stopped(small.look("D9"), REFUSED)
     (small.root / "constitution.yaml").unlink()
     idle(small.look("D9"), "there is no `constitution.yaml`, so the scan examines nothing")
 
 
 @item(52, "D9 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_d9(play: Callable[..., None]) -> None:
-    play(d9_sound_entries, d9_no_entry, d9_no_list, d9_other_form, d9_no_scenario, d9_no_wrong_end,
-         d9_no_reason, d9_two_for_one_end, d9_past_other_settings)  # fmt: skip
+    play(*accepting.of_the_check("D9"), d9_past_other_settings)
 
 
 # ---------------------------------------------------------------- the entry
@@ -874,7 +714,7 @@ def entry_checks(small: Small) -> None:
     same((done.code, done.stderr), (0, ""))
     lines = done.stdout.splitlines()
     same([line.split("  ")[0] for line in lines if line[:1] == "D" and line[1:2].isdigit()], list(CHECKS))
-    closing = "5 of 9 checks ran, 0 could not, 4 had nothing to look at. finding: 0, fact: 1, relay: 2"
+    closing = "4 of 9 checks ran, 0 could not, 5 had nothing to look at. finding: 0, fact: 1, relay: 2"
     same(lines[-1], closing)
 
 
@@ -899,8 +739,11 @@ def entry_without_the_shared_package(small: Small) -> None:
     python_with(
         small.home, f"exec '{sys.executable}' -S"
     )  # no site-packages, and the tree's package left out
+    harness = DIAGNOSED.harness
     script = PLUGIN / "scripts" / "diagnose.sh"
-    done = H.run_gate("", ("--checks",), command=[H.sh, str(script)], cwd=small.root, shared=False)
+    done = harness.run_gate(
+        "", ("--checks",), command=[harness.sh, str(script)], cwd=small.root, shared=False
+    )
     broken(
         done,
         "BROKEN: const-styling needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
@@ -911,7 +754,3 @@ def entry_without_the_shared_package(small: Small) -> None:
 @item(53, "the entry: a run of the checks ends with its three counts; a run that cannot be made, exit 1")
 def test_entry(play: Callable[..., None]) -> None:
     play(entry_checks, entry_misused, entry_without_python, entry_without_the_shared_package)
-
-
-def checks_in_order() -> list[Check]:
-    return list(diagnose_checks.CHECKS)

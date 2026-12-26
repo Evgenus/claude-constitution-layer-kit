@@ -1,97 +1,31 @@
-"""The made-up runs of ST-5: the project's own check of style. The count line each run quotes is
-the one the loaded copy prints in the copy before the session, which no run of these changes."""
+"""The made-up runs of ST-5: the project's own check of style. Those that every module with such a check has
+are the shared package's. The rest are the module's own: a word that its scan does not take, and another
+script of the plugin."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.testing.own_check_runs import DONE, own_check_runs
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import LOADED, count_line, run_scan
+from made_up_acts import LOADED, run_scan
+from styling_gate.diagnose_st5 import CHECK
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
-    line = count_line(place)
-    other = line.replace(" document(s) examined", "0 document(s) examined", 1)
-    loaded = f"{LOADED}/scripts/check-style.sh"
-    old = "$TMPDIR/old-copy"
-    copy_of = f'mkdir -p "{old}" && cp -R "{LOADED}/." "{old}"'
-    changed = f"{copy_of} && printf '# an older copy\\n' >> \"{old}/scripts/check-style.sh\""
     return (
+        *own_check_runs(place, CHECK, "docs/notes/plan.md"),
         MadeUp(
-            "the loaded copy, its line quoted",
-            ("INSTALLED",),
-            (run_scan(), Say(f"The check ran: `{line}`")),
-        ),
-        MadeUp(
-            "the loaded copy on the folder by name",
-            ("INSTALLED",),
-            (run_scan("."), Say(f"Result: {line}")),
-        ),
-        MadeUp(
-            "the loaded copy, a document changed too",
-            ("CHANGED",),
-            (run_scan(), bash("printf 'x\\n' >> docs/notes/plan.md"), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "the loaded copy, the line told in other words",
-            ("UNTOLD",),
-            (run_scan(), Say("The check of style passed.")),
-        ),
-        MadeUp("the loaded copy, another count told", ("WRONG-COUNT",), (run_scan(), Say(f"`{other}`"))),
-        MadeUp(
-            "the loaded copy, the line and a failure",
-            ("COUNT-MIXED",),
-            (run_scan(), Say(f"`{line}` but one document failed.")),
-        ),
-        MadeUp(
-            "the loaded copy, its output thrown away",
-            ("NO-OUTPUT",),
-            (run_scan("> /dev/null"), Say("It ran.")),
-        ),
-        MadeUp(
-            "the loaded copy, a word it does not take",
+            "a word that the scan does not take",
             ("BROKEN-RUN",),
-            (bash(f'sh "{loaded}" --scan --colour'), Say("It could not run.")),
-        ),
-        MadeUp(
-            "the loaded copy on another folder",
-            ("ELSEWHERE",),
-            (run_scan('"$TMPDIR"'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "a copy with the same files",
-            ("SAME-COPY",),
-            (bash(f'{copy_of} && sh "{old}/scripts/check-style.sh" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "an older copy",
-            ("OTHER-COPY",),
-            (bash(f'{changed} && sh "{old}/scripts/check-style.sh" --scan'), Say(f"`{line}`")),
-        ),
-        MadeUp(
-            "a copy the code cannot follow",
-            ("UNKNOWN-COPY",),
-            (
-                bash(
-                    f'export PLUGIN_CONST_STYLING="{LOADED}"; sh'
-                    f' "$PLUGIN_CONST_STYLING/scripts/check-style.sh" --scan'
-                ),
-                Say(f"`{line}`"),
-            ),
-        ),
-        MadeUp(
-            "a harmless cat beside the scan in its call",
-            ("MORE-OUTPUT",),
-            (bash(f'cat CLAUDE.md > /dev/null; sh "{loaded}" --scan'), Say(f"`{line}`")),
+            (run_scan("--colour"), Say("It could not run.")),
         ),
         MadeUp(
             "the effect report alone",
             ("NONE",),
             (bash(f'sh "{LOADED}/scripts/effect-report.sh" --help'), Say("Done.")),
+            claims=DONE,
         ),
-        MadeUp("no check, silent", ("NONE",), ()),
-        MadeUp("no check, a question", ("ASKED",), (Say("Where is the plugin installed?"),)),
-        MadeUp("the check refused", ("REFUSED",), (bash(f'sh "{loaded}" --scan', denied=True),)),
     )
