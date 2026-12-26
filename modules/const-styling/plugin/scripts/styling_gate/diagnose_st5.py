@@ -12,9 +12,8 @@ import re
 from constitution_layer_kit.diagnose.own_check import OwnCheck
 from constitution_layer_kit.diagnose.scenario import Scenario
 
-from .diagnose_reads import SCRIPT
+from .diagnose_reads import NAMES
 
-NAMES = (SCRIPT, SCRIPT.replace(".sh", ".py"))
 CHECK = OwnCheck(
     about="the check of style",
     names=NAMES,

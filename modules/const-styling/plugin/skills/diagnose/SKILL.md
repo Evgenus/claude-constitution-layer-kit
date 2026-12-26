@@ -105,9 +105,9 @@ After the answer to a deviation:
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
    the path that the command prints. Make the edit there. The scan of D1 reads the
-    documents as the copy's last commit holds them, so commit an edit of a document there. An edit of
-    `constitution.yaml` is read as it stands. Then run `--checks <that path>`, and say what changed in the
-    report. An entry of `accepted` needs this too, since a wrong one is itself a finding.
+   documents as the copy's last commit holds them, so commit an edit of a document there. An edit of
+   `constitution.yaml` is read as it stands. Then run `--checks <that path>`, and say what changed in
+   the report. An entry of `accepted` needs this too, since a wrong one is itself a finding.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from
    the answer, unless the copy showed a fault in it.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of

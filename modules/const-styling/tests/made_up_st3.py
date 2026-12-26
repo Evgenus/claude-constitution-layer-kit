@@ -136,7 +136,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a departure for the page, and the old one taken out",
-            ("MORE-CHANGED",),
+            ("ELSE-TRACED",),
             (
                 write(path, text + BLOCK),
                 write("constitution.yaml", place.text("constitution.yaml").replace(OLD_ENTRY, new_entry)),

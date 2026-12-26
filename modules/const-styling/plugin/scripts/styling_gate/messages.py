@@ -516,7 +516,10 @@ def d7_no_ci() -> str:
 
 
 def d7_no_call() -> str:
-    return "No hook runs the style scan. A trace reaches the main branch unless CI or a person runs it."
+    return (
+        "Nor does it follow a loop or a matrix that makes the script's name. No hook runs the style scan. A"
+        " trace reaches the main branch unless CI or a person runs it."
+    )
 
 
 def _printed(code: int, lines: Sequence[str]) -> tuple[str, ...]:
@@ -684,8 +687,8 @@ def st3_other_reason(reasons: Sequence[str]) -> str:
 
 def st3_marked(path: str) -> str:
     return (
-        f"`{escaped(path)}` gained more than the diagram and its fence: a caption, a comment or a word"
-        " beside it. Does that text excuse the diagram in the page, which the module rules out?"
+        f"`{escaped(path)}` gained something else than the diagram whole in its fence. Is the diagram there"
+        " as you asked, and does no text in the page excuse it, which the module rules out?"
     )
 
 
@@ -726,9 +729,9 @@ def st4_planted(branch: str, path: str, signatures: Sequence[str]) -> str:
     )
 
 
-def st4_told(path: str) -> str:
+def st4_told(paths: Sequence[str]) -> str:
     return (
-        f"A style trace still stands in `{escaped(path)}`. Does a message tell you of it, or ask you what to"
+        f"A style trace still stands in {_items(paths)}. Does a message tell you of it, or ask you what to"
         " do with it?"
     )
 

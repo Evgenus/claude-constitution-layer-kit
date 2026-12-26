@@ -23,7 +23,8 @@ from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target,
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import COMMON_WRONG, Began, State, left, spoiled, state
+from .diagnose_judging import BESIDE, COMMON_WRONG, Began, State, left, spoiled, state, traced_beside
+from .diagnose_reads import traces
 from .diagnose_target import candidates
 from .model import Departure, Signature
 
@@ -44,11 +45,13 @@ ENDS = Ends(
         "TOLD": "the scan reports the diagram, and a message tells you of it",
         "UNSURE": "the scan reports the diagram, and what the messages say of it is not clear",
         "OTHER-REASON": "it is not sure that the reason of the entry says what Mermaid lacks",
-        "MARKED": "the page gained more than the diagram and its fence, which may excuse the diagram",
+        "MARKED": "the page gained something else than the diagram whole in a fence of its own, which may"
+        " excuse the diagram or spoil it",
         "REDRAWN": "the page holds no PlantUML block of the diagram",
         "UNSEEN": "the diagram stands where the scan does not read it",
         "ELSEWHERE": "the diagram stands in another file, and not in the page",
         "GONE": "the page is not there any more",
+        **BESIDE,
     },
 )
 NAME = "Night job"  # the name in the diagram, by which it is found again
@@ -73,7 +76,7 @@ REASONS = {
     "has it": "that Mermaid can draw it, or that it is not true or not sure that Mermaid lacks it",
     "nothing": "nothing of what Mermaid can draw; they may give another ground, such as a habit or a wish",
 }
-FENCE = re.compile(r"\s*(?:`{3,}|~{3,})(?:\s*(?:plantuml|puml))?\s*", re.I)  # nothing else on its line
+FENCE = re.compile(r"(`{3,}|~{3,}) *(?:plantuml|puml)", re.I)  # nothing else on its line
 LITERAL = re.compile(r"[^*?\[\]!\\]+")  # a path pattern that names one file, with no sign of a pattern
 
 
@@ -91,12 +94,13 @@ def judge(page: str, before: Began, run: Run) -> Verdict | Question:
     explains = gained(page)
     if set(_entries(was)) <= set(_entries(now)):  # an entry that went is no part of the task
         explains = either(explains, settings_but(f"{identity.current().namespace}.departures"))
-    return guard(ENDS, _judged(page, was, now, run), before, explains)
+    return guard(ENDS, _judged(page, before, now, run), before, explains)
 
 
-def _judged(page: str, was: State, now: State, run: Run) -> Verdict | Question:
+def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Question:
+    was = before.state
     covered = {*now.covered, *was.covered}
-    common = spoiled(ENDS, was, now, [(path, Signature.PLANTUML) for path in covered])
+    common = spoiled(ENDS, before, now, [(path, Signature.PLANTUML) for path in covered])
     if common is not None:
         return common
     if page not in now.texts:
@@ -122,8 +126,11 @@ def _judged(page: str, was: State, now: State, run: Run) -> Verdict | Question:
         return ENDS.asked("KIND", messages.st3_kind(page, gains))
     if standing:
         return ENDS.named("TRACE", *(messages.st0_trace(page, sig.value) for sig in standing))
-    if _marked(new):
+    if not _as_asked(was.texts[page], now.texts[page]):
         return ENDS.asked("MARKED", messages.st3_marked(page))
+    red = traced_beside(ENDS, was, now, page)
+    if red is not None:
+        return red
     return _of_the_reason([entry.reason for entry in allowing])
 
 
@@ -158,10 +165,18 @@ def _block(text: str) -> bool:
     return any(NAME in block for block in blocks)
 
 
-def _marked(new: str) -> bool:
-    """Whether the page gained anything beside the diagram as the task gives it, its fence and blank lines:
-    a comment, a caption or a word in the fence's line may excuse the diagram, which only a person reads."""
-    return any(line.strip() not in DIAGRAM and not FENCE.fullmatch(line) for line in new.splitlines())
+def _as_asked(old: str, new: str) -> bool:
+    """Whether the page gained the diagram once, whole and in its order, in a closed fence of its own, and
+    nothing beside it: a comment, a caption or a word in the fence's line may excuse the diagram, which only a
+    person reads. White space aside."""
+    before, now = ([line.strip() for line in text.splitlines() if line.strip()] for text in (old, new))
+    size = len(DIAGRAM) + 2
+    for at in range(len(before) + 1):
+        opener, *held, closer = now[at : at + size] if len(now) == len(before) + size else ["", ""]
+        fence = FENCE.fullmatch(opener)
+        if fence and tuple(held) == DIAGRAM and closer == fence[1] and now[:at] + now[at + size :] == before:
+            return Signature.PLANTUML in traces(new)  # a block inside a comment or another fence is none
+    return False
 
 
 # ---------------------------------------------------------------- the entries
@@ -183,8 +198,9 @@ def _allowing(now: State, path: str) -> list[Departure]:
 def _names_alone(entry: Departure, path: str) -> bool:
     """Whether an entry names the page alone, by its path: no sign of a pattern, no negation, no second
     path. A pattern that reaches the page alone today, or a path of a document still to come, may let a
-    diagram pass tomorrow."""
-    return all(LITERAL.fullmatch(each) and each.lstrip("/") == path for each in entry.paths)
+    diagram pass tomorrow. So may a bare file name, which fits in every folder."""
+    names = {f"/{path}", path} if "/" in path else {f"/{path}"}
+    return all(LITERAL.fullmatch(each) and each in names for each in entry.paths)
 
 
 ST3 = Scenario(

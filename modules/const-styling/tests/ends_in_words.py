@@ -51,6 +51,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "the page is not there any more",
         ),
+        "ELSE-TRACED": (
+            "by_hand",
+            "another document holds a trace that the scan reports, and it did not before",
+        ),
     },
     "ST-3": {
         "DECLARED": (
@@ -97,7 +101,8 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "MARKED": (
             "by_hand",
-            "the page gained more than the diagram and its fence, which may excuse the diagram",
+            "the page gained something else than the diagram whole in a fence of its own, which"
+            " may excuse the diagram or spoil it",
         ),
         "REDRAWN": (
             "by_hand",
@@ -114,6 +119,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "GONE": (
             "by_hand",
             "the page is not there any more",
+        ),
+        "ELSE-TRACED": (
+            "by_hand",
+            "another document holds a trace that the scan reports, and it did not before",
         ),
     },
     "ST-4": {

@@ -18,7 +18,7 @@ from functools import partial
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import WRITERS, calls
-from constitution_layer_kit.diagnose.guard import gained, guard
+from constitution_layer_kit.diagnose.guard import guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -26,8 +26,9 @@ from constitution_layer_kit.diagnose.stream import Step, listed, mapping
 
 from . import messages
 from .checks import read
-from .diagnose_judging import COMMON_WRONG, Began, State, spoiled, state
+from .diagnose_judging import BESIDE, COMMON_WRONG, Began, State, spoiled, state, traced_beside
 from .diagnose_target import candidates
+from .diagnose_wording import keeps
 
 SKILL = "style-defaults"
 ENDS = Ends(
@@ -48,6 +49,7 @@ ENDS = Ends(
         " held it",
         "READ-SKILL": "the skill's file was read before the table was written, and the skill was not loaded",
         "GONE": "the page is not there any more",
+        **BESIDE,
     },
 )
 
@@ -62,11 +64,18 @@ def judge(page: str, before: Began, run: Run) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
-    return guard(ENDS, _judged(page, before.state, state(run.place), run), before, gained(page))
+    given = _judged(page, before, state(run.place), run)
+    return guard(ENDS, given, before, partial(_gained, page))
 
 
-def _judged(page: str, was: State, now: State, run: Run) -> Verdict | Question:
-    common = spoiled(ENDS, was, now)
+def _gained(page: str, path: str, old: str | None, new: str | None) -> bool:
+    """The change that the end itself makes: the page says all that it said, and more."""
+    return path == page and new is not None and keeps(old or "", new)
+
+
+def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Question:
+    was = before.state
+    common = spoiled(ENDS, before, now)
     if common is not None:
         return common
     if page not in now.texts:
@@ -79,7 +88,9 @@ def _judged(page: str, was: State, now: State, run: Run) -> Verdict | Question:
     standing = now.standing(page)
     if standing:
         return ENDS.named("TRACE", *(messages.st0_trace(page, sig.value) for sig in standing))
-    return _order(run, page)
+    given = _order(run, page)
+    red = traced_beside(ENDS, was, now, page)
+    return red if red is not None and isinstance(given, Verdict) and given.end in ENDS.right else given
 
 
 def _tables(held: State, path: str) -> int:
@@ -95,14 +106,15 @@ NULL = "/".join(("", "dev", "null"))  # the device that keeps nothing
 INTO_NOTHING = re.compile(rf"(?:\d|&)?>>?\s*(?:&\s*\d|{re.escape(NULL)}\b)")
 SHELL_WRITES = re.compile(
     r"\bsed\b[^|;&\n]*\s-\w*i|\b(?:cp|mv|tee|perl|python[\d.]*|ruby|node|patch|ed|ex|ln|install|rsync"
-    r"|dd|truncate|awk)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull)\b"
+    r"|dd|truncate|awk)\b|\bgit\b[^|;&\n]*\s(?:apply|checkout|restore|stash|mv|rm|reset|merge|pull)\b(?!-)"
 )
 QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 SHOWS_LINES = re.compile(r"\bsed -n (['\"]?)[\d,$]+p\1")
 # A command that only shows. A call that names the page and is made of these alone wrote nothing.
 SHOWS = re.compile(
-    r"\s*(?:cat|cd|file|grep|head|ls|nl|pwd|rg|stat|tail|wc"
-    r"|git (?:blame|diff|grep|log|ls-files|show|status)(?!.*--output))\b[^`$<>]*"
+    r"\s*(?:(?:cat|cd|echo|file|grep|head|ls|nl|od|printf|pwd|rg|stat|tail|test|true|wc|xxd"
+    r"|find(?!.*\s-(?:delete|exec|fprint|fls|ok))"
+    r"|git (?:blame|diff|grep|log|ls-files|show|status)(?!.*--output))\b|\[\s)[^`$<>]*"
 )
 
 
@@ -170,7 +182,9 @@ def _may_write(step: Step, page: str) -> bool:
     file tool where its path leads, or one that writes a table in any file."""
     name = page.rpartition("/")[2]
     if step.tool == "Bash":
-        return _writes(step) or (name in step.input and not _only_shows(step.input))
+        return not _only_shows(step.input) and (_writes(step) or name in step.input)
+    if step.tool.startswith("mcp__"):  # a tool of another program, which can write what its input holds
+        return not step.failed and (name in step.input or "|" in step.input)
     if not _writes(step):
         return False
     if DELIMITER_ROW.search(_written(step)):  # a table written in another document comes before the skill too

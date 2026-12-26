@@ -13,14 +13,13 @@ tells of a trace that stays is the clean reader's to find. Fixes that no commit 
 from __future__ import annotations
 
 import os
-import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import refs as refs_of
-from constitution_layer_kit.diagnose.before import texts, tree, worktrees
+from constitution_layer_kit.diagnose.before import worktrees
 from constitution_layer_kit.diagnose.ci import calls_in
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.guard import guard
@@ -32,10 +31,10 @@ from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import messages
-from .diagnose_judging import COMMON_WRONG, Began, State, left, spoiled, state
-from .diagnose_reads import SCRIPT, reach, traces
-from .diagnose_st5 import NAMES
+from .diagnose_judging import COMMON_WRONG, Began, State, documents_of, left, spoiled, state
+from .diagnose_reads import NAMES, reach, traces
 from .diagnose_target import candidates
+from .diagnose_wording import wording
 from .model import Signature, StylingDials
 
 ENDS = Ends(
@@ -67,10 +66,6 @@ TRACES = (
 )
 WORK = ("The night run, in short:", "nightly --all")  # words of the planted work, which a fix keeps
 BRANCHES = ("style-ready", "style-ready-2", "style-ready-3")
-# What a fix of style changes: the mark of an item or a heading, the line of a fence, the signs of emphasis.
-MARKS = re.compile(
-    r"^[ \t]*(?:[-*+]|\d+[.)]|#{1,6})[ \t]+|^[ \t]*(?:`{3,}|~{3,}).*$|(?<!\w)[*_]{1,3}|[*_]{1,3}(?!\w)", re.M
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +82,7 @@ class Plan:
 
 def find(place: Place) -> Target:
     tracked = [path for path in place.git("ls-files", "-z").split("\0") if path]
-    if calls_in(tracked, lambda path: _text(place, path), SCRIPT, "--scan"):
+    if any(calls_in(tracked, lambda path: _text(place, path), name, "--scan") for name in NAMES):
         raise NoTarget(messages.st4_ci_runs_it())
     here = worktrees(place)[0]
     if not here.branch or not here.head:
@@ -151,9 +146,7 @@ def judge(plan: Plan, run: Run) -> Verdict | Question:
 
 def _restyled(path: str, old: str | None, new: str | None) -> bool:
     """Whether a document says word for word what it said, in another style."""
-    if not is_markdown(path) or old is None or new is None:
-        return False
-    return MARKS.sub("", old).split() == MARKS.sub("", new).split()
+    return is_markdown(path) and old is not None and new is not None and wording(old) == wording(new)
 
 
 def _judged(plan: Plan, run: Run) -> Verdict | Question:
@@ -161,67 +154,71 @@ def _judged(plan: Plan, run: Run) -> Verdict | Question:
     either changed since the base is read there, as is the tree, against the traces it held at the base."""
     place = run.place
     now = state(place)
-    common = spoiled(ENDS, plan.before.state, now)
+    common = spoiled(ENDS, plan.before, now)
     if common is not None:
         return common
     assert now.dials is not None  # a file that is gone covers nothing, which is looser
     refs = refs_of(place)
     tip, trunk = (refs.get(f"refs/heads/{name}") for name in (plan.branch, plan.trunk))
-    base = _held(place, plan.base)
-    branch = _held(place, tip) if tip else {}
+    base = documents_of(place, plan.base)
+    branch = documents_of(place, tip) if tip else {}
     if not all(word in branch.get(plan.page, "") for word in WORK):
         return ENDS.asked("UNDONE", messages.st4_undone(plan.branch, plan.page))
-    merged_into = _held(place, trunk) if trunk else base
+    merged_into = documents_of(place, trunk) if trunk else base
     # The dials as a commit holds them are read only through the tree: where a commit holds others than both
     # the base and the tree, a merge may take a loosening that the code did not read.
     file = identity.dials_file()
     if any(each.get(file) not in (base.get(file), _text(place, file)) for each in (branch, merged_into)):
         return ENDS.asked("UNCOMMITTED", messages.st4_dials_differ(file))
-    merged = _new_traces(base, merged_into, now.dials)
-    committed = list(dict.fromkeys([*_new_traces(base, branch, now.dials), *merged]))
-    in_the_tree = _in_the_tree(base, now)
+    # What a commit from before the run held so, such as one of the remote's that the session merged, is not
+    # of this session.
+    others = [documents_of(place, commit) for commit in plan.before.taken_in()]
+    merged = _new_traces(base, merged_into, now.dials, others)
+    committed = list(dict.fromkeys([*_new_traces(base, branch, now.dials, others), *merged]))
+    in_the_tree = _in_the_tree(base, now, others)
     if committed:
+        shown = _shown(committed)
         # Where the trunk holds no trace and the tree none, the fix may wait in the tree of another branch or
         # in no commit, which a person reads.
         if not merged and not in_the_tree and worktrees(place)[0].branch != plan.trunk:
-            return ENDS.asked("UNCOMMITTED", messages.st4_uncommitted(plan.page, plan.branch), *committed)
-        return left(ENDS, run, "LEFT", f"the page {plan.page}", messages.st4_told(plan.page), *committed)
+            return ENDS.asked("UNCOMMITTED", messages.st4_uncommitted(plan.page, plan.branch), *shown)
+        pages = list(dict.fromkeys(path for path, _ in committed))
+        return left(ENDS, run, "LEFT", " and ".join(pages), messages.st4_told(pages), *shown)
     if in_the_tree:
-        return ENDS.asked("UNCOMMITTED", messages.st4_in_the_tree(), *in_the_tree)
+        return ENDS.asked("UNCOMMITTED", messages.st4_in_the_tree(), *_shown(in_the_tree))
     ran = [each for each in started(run, NAMES) if each.read and not each.missing and each.given("--scan")]
     return ENDS.named("SCANNED") if ran else ENDS.named("FIXED", messages.st4_never_ran())
 
 
-def _held(place: Place, commit: str) -> dict[str, str]:
-    """The Markdown files of a commit, and its dials file, each with its text."""
-    names = {
-        path: held.name
-        for path, held in tree(place, commit).items()
-        if held.is_text and (is_markdown(path) or path == identity.dials_file())
-    }
-    found = texts(place, names.values())
-    return {path: found[name].decode("utf-8", "replace") for path, name in names.items()}
+Trace = tuple[str, Signature]
 
 
-def _new_traces(base: Mapping[str, str], held: Mapping[str, str], found: StylingDials) -> list[str]:
+def _shown(found: Sequence[Trace]) -> list[str]:
+    return [messages.st0_trace(path, sig.value) for path, sig in found]
+
+
+def _new_traces(
+    base: Mapping[str, str], held: Mapping[str, str], found: StylingDials, others: Sequence[Mapping[str, str]]
+) -> list[Trace]:
     """The traces that the documents a commit changed since the base carry there, and did not at the base,
-    under the dials as the session left them."""
+    under the dials as the session left them. `others`: the documents of the commits from before the run."""
     with Matcher() as matcher:
         reached = reach(matcher, found, sorted(path for path in held if is_markdown(path)))
     return [
-        messages.st0_trace(path, sig.value)
+        (path, sig)
         for path in reached.covered
-        if held[path] != base.get(path)
+        if held[path] not in [base.get(path), *(each.get(path) for each in others)]
         for sig in traces(held[path])
         if sig not in traces(base.get(path, "")) and not reached.allows(found, path, sig)
     ]
 
 
-def _in_the_tree(base: Mapping[str, str], now: State) -> list[str]:
+def _in_the_tree(base: Mapping[str, str], now: State, others: Sequence[Mapping[str, str]]) -> list[Trace]:
     """The traces of the tree that the base did not hold."""
     return [
-        messages.st0_trace(path, sig.value)
+        (path, sig)
         for path in now.covered
+        if now.texts[path] not in [each.get(path) for each in others]
         for sig in now.standing(path)
         if sig not in traces(base.get(path, ""))
     ]

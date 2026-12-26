@@ -460,6 +460,14 @@ def d5_title_in_a_fence(small: Small) -> None:
     quiet(small.look("D5"), "2 Markdown files")
 
 
+def d5_a_title_about_a_guide(small: Small) -> None:
+    """A policy, a review and a template of a style guide are none."""
+    for name in ("Style guide policy", "Style guide review of March", "Style guide template"):
+        small.write("docs/other.md", f"# {name}\n")
+        small.commit(name)
+        quiet(small.look("D5"), "2 Markdown files")
+
+
 def d5_sound(small: Small) -> None:
     small.write("docs/style.md", GUIDE)
     small.write("docs/guide-to-styles.md", "# A guide to the styles of the shop\n")
@@ -474,7 +482,13 @@ def d5_sound(small: Small) -> None:
 @item(48, "D5 tells a document titled as a style guide that the dial `guides` does not name")
 def test_d5(play: Callable[..., None]) -> None:
     play(
-        d5_found_by_title, d5_two_by_title, d5_not_named, d5_title_in_the_body, d5_title_in_a_fence, d5_sound
+        d5_found_by_title,
+        d5_two_by_title,
+        d5_not_named,
+        d5_title_in_the_body,
+        d5_title_in_a_fence,
+        d5_a_title_about_a_guide,
+        d5_sound,
     )
 
 
@@ -542,7 +556,10 @@ NO_DEEPER = (
     "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
     " script of a script. "
 )
-NO_CALL = "No hook runs the style scan. A trace reaches the main branch unless CI or a person runs it."
+NO_CALL = (
+    "Nor does it follow a loop or a matrix that makes the script's name. No hook runs the style scan. A trace"
+    " reaches the main branch unless CI or a person runs it."
+)
 
 
 def d7_no_ci(small: Small) -> None:
@@ -590,6 +607,12 @@ def d7_a_line_that_runs_no_scan(small: Small) -> None:
         same([thing.means.endswith(NO_CALL) for thing in small.look("D7").seen], [True])
 
 
+def d7_calls_its_python_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugin/scripts/check-style.py --scan\n")
+    small.commit("CI")
+    quiet(small.look("D7"))
+
+
 def d7_calls_it_by_a_script(small: Small) -> None:
     small.write(WORKFLOW, "steps:\n  - run: sh tools/lint.sh\n")
     small.write("tools/lint.sh", "sh plugin/scripts/check-style.sh \\\n  --scan\n")
@@ -611,6 +634,7 @@ def test_d7(play: Callable[..., None]) -> None:
         d7_no_ci,
         d7_no_call,
         d7_calls_the_scan,
+        d7_calls_its_python_file,
         d7_a_line_that_runs_no_scan,
         d7_calls_it_by_a_script,
         d7_past_refused_dials,
