@@ -37,8 +37,9 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from kit_pins import WORKFLOW, pinned
+
 KIT = Path(__file__).resolve().parent.parent
-WORKFLOW = Path(".github/workflows/gates.yml")
 ROOTS = ("modules", "scripts", "shared")
 TRUNK, REMOTE = "main", "origin"
 EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
@@ -137,19 +138,18 @@ def copied(root: Path, files: Sequence[str], placed: Callable[[str], str] = str)
 def tool(name: str) -> str:
     """The path of the tool's program, once its version is the pinned one."""
     try:
-        text = (KIT / WORKFLOW).read_text(encoding="utf-8")
+        pin = pinned(name)
     except OSError as gone:
         raise Broken(f"{WORKFLOW} cannot be read — fix: restore it, git restore {WORKFLOW}") from gone
-    pin = re.search(rf'"{re.escape(name)}==([^"\s]+)"', text)
     if pin is None:
         raise Broken(f'{WORKFLOW} pins no {name} — fix: name it there as "{name}==<version>"')
-    fix = f'fix: python3 -m pip install "{name}=={pin[1]}"'
+    fix = f'fix: python3 -m pip install "{name}=={pin}"'
     try:
         held = importlib.metadata.distribution(name)
     except importlib.metadata.PackageNotFoundError:
         raise Broken(f"{name} is not installed for this python3 — {fix}") from None
-    if held.version != pin[1]:
-        raise Broken(f"{name} stands at {held.version} and the kit's CI runs {pin[1]} — {fix}")
+    if held.version != pin:
+        raise Broken(f"{name} stands at {held.version} and the kit's CI runs {pin} — {fix}")
     for file in held.files or ():
         program = Path(str(held.locate_file(file)))
         if file.name == name and program.parent.name == "bin" and program.is_file():

@@ -31,28 +31,13 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
 
+from kit_pins import install_one
+
 ENV = "CONSTITUTION_KIT_COVERAGE"
-WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "gates.yml"
-PINNED = re.compile(r'"coverage==([^"\s]+)"')
-
-
-def fix_install() -> str:
-    """The install command of the version the kit's CI pins, read from the workflow, which alone names
-    it, so that no copy drifts; a plain command naming the workflow when it cannot be read there."""
-    try:
-        found = PINNED.search(WORKFLOW.read_text(encoding="utf-8"))
-    except OSError:
-        found = None
-    if found is None:
-        return f"{sys.executable} -m pip install coverage, at the version .github/workflows/gates.yml pins"
-    return f'{sys.executable} -m pip install "coverage=={found[1]}"'
-
-
 LISTS = ("executed_lines", "missing_lines", "executed_branches", "missing_branches")
 
 
@@ -75,7 +60,7 @@ def prepare(root: Path, module: str, work: Path) -> tuple[list[str], dict[str, s
     if found.returncode != 0:
         raise CoverageError(
             f"{ENV} asks for coverage, and coverage.py is not installed for {sys.executable}"
-            f" — fix: {fix_install()}, or unset {ENV}"
+            f" — fix: {install_one('coverage')}, or unset {ENV}"
         )
     rc = work / "coveragerc"
     sources = [root / "modules" / module / "plugin" / "scripts", root / "shared" / "constitution_layer_kit"]
@@ -107,7 +92,7 @@ def cli(work: Path, *args: str) -> None:
         said = (done.stderr or done.stdout).strip().splitlines()
         raise CoverageError(
             f"`coverage {args[0]}` exited {done.returncode}: {said[-1] if said else 'no output'}"
-            f" — fix: {fix_install()}, the version the check is written against; at that version"
+            f" — fix: {install_one('coverage')}, the version the check is written against; at that version"
             " already, repair the cause that coverage.py's own line, quoted before this fix, names"
         )
 
@@ -128,7 +113,7 @@ def save(root: Path, module: str, work: Path, out: Path, runner_exit: int, secon
                 files[path] = {key: one.get(key, []) for key in LISTS}
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as bad:
             raise CoverageError(
-                f"coverage.py's JSON in {report} cannot be read ({bad}) — fix: {fix_install()}, the"
+                f"coverage.py's JSON in {report} cannot be read ({bad}) — fix: {install_one('coverage')}, the"
                 " version whose JSON the check reads; at that version already, repair what the error in"
                 " the parentheses names"
             ) from bad

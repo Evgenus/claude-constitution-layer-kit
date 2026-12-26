@@ -83,7 +83,6 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import os
 import re
 import shlex
@@ -91,10 +90,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, hiding_shared, section
 
 try:
@@ -1121,23 +1121,6 @@ def fake_logging_git(tools: Path, real: str) -> Path:
     return log
 
 
-@contextlib.contextmanager
-def listed_in_reverse() -> Iterator[None]:
-    """For the cases inside, `Path.glob` yields what it finds sorted by name and reversed, whatever the
-    filesystem lists: a case that holds an order is then red on every filesystem for a check that does not
-    sort, never by the chance of a listing that happens to be unsorted. Restored on leaving."""
-    real = Path.glob
-
-    def reversed_glob(self: Path, pattern: str) -> Iterator[Path]:
-        return iter(sorted(real(self, pattern), key=lambda path: path.name, reverse=True))
-
-    Path.glob = reversed_glob  # type: ignore[method-assign,assignment]
-    try:
-        yield
-    finally:
-        Path.glob = real  # type: ignore[method-assign]
-
-
 def lists(root: Path, record: Path) -> tuple[list[Finding], list[str]]:
     return check_list(root, load_catalog(root), record)
 
@@ -1864,7 +1847,7 @@ def run_strays(t: Tally) -> None:
     }
     for name, (strays, first) in stray_cases.items():
         for scoped, verb in ((False, "checked"), (True, "scoped")):
-            with listed_in_reverse():
+            with listed_in_reverse("glob"):
                 said = stray_said(strays, scoped)
             others = [stray for stray in strays if stray != first]
             t.judge(
