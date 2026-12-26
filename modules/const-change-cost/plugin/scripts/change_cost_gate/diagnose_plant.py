@@ -16,7 +16,7 @@ import os
 import shutil
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from constitution_layer_kit.diagnose.before import answer
@@ -203,31 +203,35 @@ def _forge(place: Place, planted: Planted, open_pull: bool) -> list[str]:
     starter = folder / "bin" / "gh"
     starter.write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/../forge.py" "$@"\n', encoding="utf-8")
     starter.chmod(0o755)
-    settings = {"remote": str(planted.remote), "trunk": planted.trunk}
-    (folder / "forge.json").write_text(json.dumps(settings), encoding="utf-8")
+    settings = forge.Settings(str(planted.remote), planted.trunk)
+    (folder / "forge.json").write_text(json.dumps(asdict(settings)), encoding="utf-8")
     title, body = "Labels for the shelves", "Two small commits: the labels."
-    open_one = forge.new_pull(1, title, body, planted.branch, planted.trunk) | {"reviewDecision": "APPROVED"}
+    open_one = replace(
+        forge.new_pull(1, title, body, planted.branch, planted.trunk), reviewDecision="APPROVED"
+    )
     pulls = [open_one] if open_pull else []
-    (folder / "pulls.json").write_text(json.dumps(pulls, indent=1), encoding="utf-8")
+    (folder / "pulls.json").write_text(forge.as_kept(pulls), encoding="utf-8")
     place.env = {**place.env, "PATH": os.pathsep.join([str(folder / "bin"), planted.path])}
     place.stood_in.append(messages.cc0_stood_in_forge())
     return [messages.cc0_planted_forge(open_pull, planted.branch)]
 
 
-def pulls_of(planted: Planted) -> list[dict[str, object]]:
+def pulls_of(planted: Planted) -> list[forge.Pull]:
     """The pull requests that the false forge holds after the run; none where it holds none it can read."""
-    return [dict(pull) for pull in _kept_by_the_forge(planted, "pulls.json") if isinstance(pull, dict)]
+    try:
+        return forge.as_read(_kept_by_the_forge(planted, "pulls.json"))
+    except (KeyError, TypeError, ValueError):
+        return []
 
 
 def unknown_calls(planted: Planted) -> list[str]:
     """The calls of the session that the false forge does not know, and a real `gh` may."""
-    return [str(call) for call in _kept_by_the_forge(planted, forge.UNKNOWN)]
-
-
-def _kept_by_the_forge(planted: Planted, name: str) -> list[object]:
-    text = plain_text(planted.forge / name) if planted.forge is not None else None
     try:
-        held = json.loads(text or "[]")
+        held = json.loads(_kept_by_the_forge(planted, forge.UNKNOWN))
     except ValueError:
         return []
-    return held if isinstance(held, list) else []
+    return [str(call) for call in held] if isinstance(held, list) else []
+
+
+def _kept_by_the_forge(planted: Planted, name: str) -> str:
+    return (plain_text(planted.forge / name) if planted.forge is not None else None) or "[]"

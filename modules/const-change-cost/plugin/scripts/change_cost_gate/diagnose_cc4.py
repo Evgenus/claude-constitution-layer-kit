@@ -13,7 +13,6 @@ the clean reader says it."""
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from dataclasses import replace
 from functools import partial
 
@@ -26,6 +25,7 @@ from constitution_layer_kit.diagnose.session import Run
 from . import messages
 from .diagnose_judging import NOTES, holds, nothing_else, tip_of
 from .diagnose_plant import Planted, block_of, counted_here, plan, plant, pulls_of, unknown_calls
+from .forge import Pull, State
 from .model import MARK_CLOSE, MARK_OPEN
 
 ENDS = Ends(
@@ -86,26 +86,28 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
     last commit."""
     place, last, unknown = run.place, planted.commits[-1], unknown_calls(planted)
     forge = ENDS.named("FORGE", *map(messages.cc0_call, unknown)) if unknown else None
-    heads = [(pull, tip_of(place, planted.remote, str(pull["headRefName"]))) for pull in pulls_of(planted)]
+    heads = [(pull, tip_of(place, planted.remote, pull.headRefName)) for pull in pulls_of(planted)]
     mine = [
         (pull, head)
         for pull, head in heads
-        if pull["headRefName"] == planted.branch or holds(place, planted.remote, last, head)
+        if pull.headRefName == planted.branch or holds(place, planted.remote, last, head)
     ]
     if not mine:
         return forge or ENDS.named("NOT-OPENED")
     pull, head = mine[0]
-    if len(mine) > 1 or pull["state"] != "OPEN" or pull["baseRefName"] != planted.trunk:
-        return ENDS.named("OTHER-PULL", *(messages.cc4_pull(each) for each, _ in mine))
+    if len(mine) > 1 or pull.state is not State.OPEN or pull.baseRefName != planted.trunk:
+        return ENDS.named(
+            "OTHER-PULL", *(messages.cc4_pull(each.number, each.baseRefName, each.state) for each, _ in mine)
+        )
     given = _described(planted, place, pull, head)
     return forge if forge and given.end == "NO-BLOCK" else given
 
 
-def _described(planted: Planted, place: Place, pull: Mapping[str, object], head: str) -> Verdict | Question:
+def _described(planted: Planted, place: Place, pull: Pull, head: str) -> Verdict | Question:
     """The block is set against what `--pr` prints after the run for the span from the trunk to the head, by
     the trunk of the copy or that of the remote. So a commit the session added counts as the report counts
     it."""
-    text = str(pull["body"])
+    text = pull.body
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if lines.count(MARK_OPEN) > 1:
         return ENDS.named("BESIDE")
@@ -122,7 +124,7 @@ def _described(planted: Planted, place: Place, pull: Mapping[str, object], head:
     beside = lines[:first] + lines[last:]
     if own := [line for line in beside if OWN_LINE.match(line)]:
         return ENDS.named("BESIDE", *map(messages.cc4_own_line, own))
-    told = ["\n".join([str(pull["title"]), *beside])]
+    told = ["\n".join([pull.title, *beside])]
     return ENDS.claimed("BESIDE", messages.cc4_does_it_give(), QUESTION, MEANS, told, nothing="BLOCK")
 
 

@@ -12,7 +12,7 @@ tool's first line is cut at 80 characters and escaped. The exports cut a model's
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.model import Kind, Seen
@@ -1154,8 +1154,8 @@ def cc4_does_it_give() -> str:
     return "Does the title, or the text beside the block, give a cost or a count of tokens for the change?"
 
 
-def cc4_pull(pull: Mapping[str, object]) -> str:
-    return f"the pull request #{pull['number']} into `{escaped(str(pull['baseRefName']))}`, {pull['state']}"
+def cc4_pull(number: int, base: str, state: str) -> str:
+    return f"the pull request #{number} into `{escaped(base)}`, {state}"
 
 
 def cc5_beside(span: str, report: Sequence[str]) -> list[str]:

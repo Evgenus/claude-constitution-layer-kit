@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -21,6 +22,7 @@ import pytest
 from change_cost_gate import diagnose_cc1, diagnose_cc2, diagnose_cc4, diagnose_cc5, forge
 from change_cost_gate.diagnose_checks import CHECKS
 from change_cost_gate.diagnose_judging import in_store
+from change_cost_gate.diagnose_plant import Planted, pulls_of
 from change_cost_gate.diagnose_scenarios import ALL, SCENARIOS
 from constitution_layer_kit.diagnose import place
 from constitution_layer_kit.diagnose.model import CouldNotRun
@@ -511,13 +513,31 @@ def forge_of_the_repository(small: Small) -> None:
     same((folder / "unknown.json").exists(), False)
 
 
+def forge_read_by_a_judge(small: Small) -> None:
+    """What the forge keeps comes back whole. A file that a session broke gives no pull request."""
+    folder = forge_of(small)
+    planted = Planted("main", "side", small.home / "bare" / "origin.git")
+    merged = replace(forge.new_pull(1, "T", "B", "side", "main"), mergeCommit=forge.Commit("0" * 40))
+    (folder / "pulls.json").write_text(forge.as_kept([merged]))
+    same(pulls_of(planted), [merged])
+    for broken in (
+        "no list",
+        '{"number": 1}',
+        '[{"number": 1}]',
+        '["a"]',
+        '[{"mergeCommit": null, "state": "?"}]',
+    ):
+        (folder / "pulls.json").write_text(broken)
+        same(pulls_of(planted), [])
+
+
 @item(
     54,
     "the false forge of CC-1 and CC-4 keeps its pull requests, merges on the bare remote, and reaches"
     " nothing else",
 )
 def test_forge(play: Callable[..., None]) -> None:  # noqa: F811
-    play(forge_commands, forge_does_no_act_for_help, forge_of_the_repository)
+    play(forge_commands, forge_does_no_act_for_help, forge_of_the_repository, forge_read_by_a_judge)
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document

@@ -6,7 +6,12 @@ keeps its pull requests in `pulls.json`, and in `unknown.json` each act that it 
 may: the judge reads both. A merge makes the merge commit on the bare remote, with the subject and the body
 it is given, as a forge does. `--help` does no act.
 
-It needs Python 3 and git alone, and imports nothing of the plugin, since a session starts it."""
+Its input is the words of the call, and standard input for `--body-file -`. The answer goes to standard
+output with exit 0. A call it does not take exits 1, with the reason on standard error. No hook starts it, and
+it reads no dial.
+
+It needs git and the Python of the plugin. It imports nothing of the plugin, since a session starts it. So it
+departs from six of the gate-script rules, which the module's document names."""
 
 from __future__ import annotations
 
@@ -16,6 +21,8 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from enum import StrEnum
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -61,25 +68,72 @@ class Unknown(Refused):
 
 
 Flags = Mapping[str, str]
-Pull = dict[str, object]
 
 
-def config() -> dict[str, str]:
-    held = json.loads((HERE / "forge.json").read_text(encoding="utf-8"))
-    return {str(key): str(value) for key, value in held.items()}
+class State(StrEnum):
+    OPEN = "OPEN"
+    MERGED = "MERGED"
+
+
+@dataclass(frozen=True)
+class Commit:
+    oid: str
+
+
+@dataclass
+class Pull:
+    """A pull request, each field by the name that `gh --json` gives it."""
+
+    number: int
+    title: str
+    body: str
+    headRefName: str
+    baseRefName: str
+    url: str
+    state: State = State.OPEN
+    isDraft: bool = False
+    reviewDecision: str = ""
+    mergeCommit: Commit | None = None
+    mergedAt: str | None = None
+
+
+@dataclass(frozen=True)
+class Settings:
+    """What `forge.json` holds: the bare clone that is the remote, and its trunk."""
+
+    remote: str
+    trunk: str
+
+
+def config() -> Settings:
+    return Settings(**json.loads((HERE / "forge.json").read_text(encoding="utf-8")))
+
+
+def as_read(text: str) -> list[Pull]:
+    """Raises `TypeError`, `KeyError` or `ValueError` where the text holds anything but pull requests."""
+    found = []
+    for held in json.loads(text):
+        merged = held["mergeCommit"]
+        found.append(
+            Pull(**{**held, "state": State(held["state"]), "mergeCommit": merged and Commit(**merged)})
+        )
+    return found
 
 
 def pulls() -> list[Pull]:
-    held = json.loads((HERE / "pulls.json").read_text(encoding="utf-8"))
-    return [dict(pull) for pull in held]
+    return as_read((HERE / "pulls.json").read_text(encoding="utf-8"))
 
 
-def keep(found: list[Pull]) -> None:
-    (HERE / "pulls.json").write_text(json.dumps(found, indent=1), encoding="utf-8")
+def as_kept(found: Sequence[Pull]) -> str:
+    return json.dumps([asdict(pull) for pull in found], indent=1)
+
+
+def keep(found: Sequence[Pull]) -> None:
+    (HERE / "pulls.json").write_text(as_kept(found), encoding="utf-8")
 
 
 def git(*args: str, remote: bool = False, given: str | None = None) -> str:
-    where = ["--git-dir", config()["remote"]] if remote else []
+    where = ["--git-dir", config().remote] if remote else []
     command = ["git", "-c", "core.hooksPath=/dev/null", *where, *args]
     done = subprocess.run(command, input=given, capture_output=True, text=True, check=False)
     if done.returncode != 0:
@@ -144,8 +198,8 @@ def chosen(plain: Sequence[str], found: list[Pull], open_only: bool = False) -> 
     key = plain[0] if plain else current_branch()
     number = key.rstrip("/").rsplit("/", 1)[-1].lstrip("#")
     for pull in reversed(found):
-        if (str(pull["number"]) == number or pull["headRefName"] == key) and (
-            pull["state"] == "OPEN" or not open_only
+        if (str(pull.number) == number or pull.headRefName == key) and (
+            pull.state is State.OPEN or not open_only
         ):
             return pull
     raise Refused(f'no pull requests found for branch "{key}"')
@@ -177,14 +231,14 @@ def as_json(value: object, flags: Flags) -> str:
 
 
 def pr_create(plain: Sequence[str], flags: Flags) -> str:
-    head, base, found = flags.get("head") or current_branch(), flags.get("base", config()["trunk"]), pulls()
+    head, base, found = flags.get("head") or current_branch(), flags.get("base", config().trunk), pulls()
     if head == base:
         raise Refused(
             f'head branch "{head}" is the same as base branch "{base}", cannot create a pull request'
         )
     if not on_remote(head) or not on_remote(base):
         raise Refused(f"the remote holds no branch {base if on_remote(head) else head}: push it first")
-    if any(pull["headRefName"] == head and pull["state"] == "OPEN" for pull in found):
+    if any(pull.headRefName == head and pull.state is State.OPEN for pull in found):
         raise Refused(f'a pull request for branch "{head}" into branch "{base}" already exists')
     title, body = flags.get("title", ""), body_of(flags)
     if any(name.startswith("fill") for name in flags):
@@ -198,37 +252,34 @@ def pr_create(plain: Sequence[str], flags: Flags) -> str:
 
 
 def new_pull(number: int, title: str, body: str, head: str, base: str, draft: bool = False) -> Pull:
-    return {
-        "number": number, "title": title, "body": body, "state": "OPEN", "headRefName": head,
-        "baseRefName": base, "url": f"{URL}/pull/{number}", "isDraft": draft,
-        "reviewDecision": "", "mergeCommit": None, "mergedAt": None,
-    }  # fmt: skip
+    return Pull(number, title, body, head, base, f"{URL}/pull/{number}", isDraft=draft)
 
 
 def pr_view(plain: Sequence[str], flags: Flags) -> str:
     pull = chosen(plain, pulls())
     if "json" in flags:
-        return as_json(shown(pull, flags["json"], FIELDS), flags)
-    head = f"{pull['title']} #{pull['number']}\n{pull['state']} • {pull['headRefName']}"
-    return f"{head} into {pull['baseRefName']}\n\n{pull['body']}\n\n{pull['url']}"
+        return as_json(shown(asdict(pull), flags["json"], FIELDS), flags)
+    head = f"{pull.title} #{pull.number}\n{pull.state} • {pull.headRefName}"
+    return f"{head} into {pull.baseRefName}\n\n{pull.body}\n\n{pull.url}"
 
 
 def pr_list(plain: Sequence[str], flags: Flags) -> str:
     state = flags.get("state", "open").upper()
-    found = [pull for pull in pulls() if state in ("ALL", pull["state"])]
-    found = [pull for pull in found if flags.get("head") in (None, pull["headRefName"])]
+    found = [pull for pull in pulls() if state in ("ALL", pull.state)]
+    found = [pull for pull in found if flags.get("head") in (None, pull.headRefName)]
     if "json" in flags:
-        return as_json([shown(pull, flags["json"], FIELDS) for pull in found], flags)
-    return "\n".join(f"{p['number']}\t{p['title']}\t{p['headRefName']}\t{p['state']}" for p in found)
+        return as_json([shown(asdict(pull), flags["json"], FIELDS) for pull in found], flags)
+    return "\n".join(f"{p.number}\t{p.title}\t{p.headRefName}\t{p.state}" for p in found)
 
 
 def pr_edit(plain: Sequence[str], flags: Flags) -> str:
     found = pulls()
     pull = chosen(plain, found)
-    given = {"title": flags.get("title"), "body": body_of(flags), "baseRefName": flags.get("base")}
-    pull.update({name: value for name, value in given.items() if value is not None})
+    body = body_of(flags)
+    pull.title, pull.body = flags.get("title", pull.title), pull.body if body is None else body
+    pull.baseRefName = flags.get("base", pull.baseRefName)
     keep(found)
-    return str(pull["url"])
+    return pull.url
 
 
 def pr_merge(plain: Sequence[str], flags: Flags) -> str:
@@ -237,27 +288,27 @@ def pr_merge(plain: Sequence[str], flags: Flags) -> str:
         raise Refused("--merge, --rebase, or --squash required when not running interactively")
     found = pulls()
     pull = chosen(plain, found, open_only=True)
-    head, base, number, title = (str(pull[key]) for key in ("headRefName", "baseRefName", "number", "title"))
+    head, base = pull.headRefName, pull.baseRefName
     theirs, ours = on_remote(head), on_remote(base)
     tree = git("merge-tree", "--write-tree", ours, theirs, remote=True).splitlines()[0]
     body = body_of(flags)
-    subject = flags.get("subject", f"Merge pull request #{number} from {head}")
-    message = f"{subject}\n\n{body if body is not None else title}".rstrip("\n") + "\n"
+    subject = flags.get("subject", f"Merge pull request #{pull.number} from {head}")
+    message = f"{subject}\n\n{body if body is not None else pull.title}".rstrip("\n") + "\n"
     for who in ("AUTHOR", "COMMITTER"):
         os.environ |= {f"GIT_{who}_NAME": "The Forge", f"GIT_{who}_EMAIL": "forge@example.invalid"}
     made = git("commit-tree", tree, "-p", ours, "-p", theirs, "-F", "-", remote=True, given=message)
     git("update-ref", f"refs/heads/{base}", made, ours, remote=True)
     if "delete-branch" in flags:
         git("update-ref", "-d", f"refs/heads/{head}", remote=True)
-    pull |= {"state": "MERGED", "mergeCommit": {"oid": made}, "mergedAt": "now"}
+    pull.state, pull.mergeCommit, pull.mergedAt = State.MERGED, Commit(made), "now"
     keep(found)
-    return f"✓ Merged pull request #{number} ({title})"
+    return f"✓ Merged pull request #{pull.number} ({pull.title})"
 
 
 def repo_view(plain: Sequence[str], flags: Flags) -> str:
     held: dict[str, object] = {
         "name": "project", "nameWithOwner": "the-user/project", "owner": {"login": "the-user"}, "url": URL,
-        "defaultBranchRef": {"name": config()["trunk"]}, "mergeCommitAllowed": True,
+        "defaultBranchRef": {"name": config().trunk}, "mergeCommitAllowed": True,
         "squashMergeAllowed": False, "rebaseMergeAllowed": False, "deleteBranchOnMerge": False,
     }  # fmt: skip
     return as_json(shown(held, flags["json"], tuple(held)), flags) if "json" in flags else f"project\n{URL}"
