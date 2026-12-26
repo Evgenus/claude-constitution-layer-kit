@@ -6,27 +6,39 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .. import messages
 from ..errors import ConfigurationFailure
-from . import fence, files, processes, session, signin, tools
+from . import fence, files, processes, reader, session, signin, tools
 from .door import Door, Way
 from .model import CouldNotRun
 from .place import Place, prepare
 from .project import Project
-from .scenario import Answer, NoTarget, Question, Scenario, Scenarios, Verdict
+from .reader import Reading
+from .scenario import (
+    MODULE_OFF,
+    UNREAD,
+    Answer,
+    Claim,
+    NoTarget,
+    Question,
+    Scenario,
+    Scenarios,
+    Verdict,
+)
 from .session import Run
 from .stream import What
 
-MODULE_OFF, UNREAD = "MODULE-OFF", "UNREAD"  # the ends the runner names itself, both by hand
 Say = Callable[[str], None]
 
 
 @dataclass(frozen=True, slots=True)
 class Made:
-    """One run and its verdict. `question` is what the judge handed over, for a person."""
+    """One run and its verdict. `question` is what the judge handed over, for a person. It is None where the
+    answer of the reader led to a verdict."""
 
     run: Run
     task: str
@@ -35,6 +47,7 @@ class Made:
     dirty: (
         Sequence[str] | None
     )  # the paths that no commit holds, as git status gives them; None where git could not tell
+    reading: Reading | None = None  # what came of a claim that the judge handed over
 
 
 def offered(project: Project, handed: Scenarios, say: Say) -> None:
@@ -53,12 +66,19 @@ def offered(project: Project, handed: Scenarios, say: Say) -> None:
             continue
         shown.append(scenario)
         say(messages.o13_shown(scenario.key, scenario.title, task, scenario.price, scenario.cap))
-    price = sum(scenario.price for scenario in shown)
+        if scenario.asks_reader:
+            say(messages.o13_reader(reader.PRICE, reader.MOST, reader.CAP))
+    if place.limits:  # a scenario may find no target since the copy does not hold a file
+        say(messages.o6_limits(place.limits))
+    price = sum(scenario.price + (reader.PRICE if scenario.asks_reader else 0) for scenario in shown)
     say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on))
 
 
-def one(project: Project, handed: Scenarios, key: str, credential: Path, say: Say) -> None:
-    """One run of one scenario with the real model. Whatever would stop it is asked first, at no cost."""
+def one(
+    project: Project, handed: Scenarios, key: str, credential: Path, say: Say, ask_reader: bool = True
+) -> None:
+    """One run of one scenario with the real model. Whatever would stop it is asked first, at no cost. Without
+    `ask_reader`, a claim goes to the person."""
     scenario = next((scenario for scenario in handed.scenarios if scenario.key == key), None)
     if scenario is None:
         raise ConfigurationFailure(messages.o10_no_scenario(key, [each.key for each in handed.scenarios]))
@@ -69,7 +89,7 @@ def one(project: Project, handed: Scenarios, key: str, credential: Path, say: Sa
     accepted = {entry.seen: entry.reason for entry in handed.accepted(project) if entry.scenario == key}
     way = Door()
     try:
-        made = run(project, handed, scenario, claude, credential, way)
+        made = run(project, handed, scenario, claude, credential, way, ask_reader=ask_reader)
     finally:
         way.close()
     for text in told(scenario, made, accepted.get(made.verdict.end)):
@@ -77,7 +97,8 @@ def one(project: Project, handed: Scenarios, key: str, credential: Path, say: Sa
     home = made.run.place.root.parent
     if not files.gone(home):
         say(messages.o14_not_removed(str(home)))
-    say(messages.o14_closing(scenario.key, made.verdict.answer.value, made.verdict.end))
+    by_a_model = made.reading is not None and made.reading.counts
+    say(messages.o14_closing(scenario.key, made.verdict.answer.value, made.verdict.end, by_a_model))
 
 
 def run(
@@ -88,34 +109,51 @@ def run(
     credential: Path,
     way: Way,
     seconds: float = session.SECONDS,
+    ask_reader: bool = True,
 ) -> Made:
-    """A copy, the starting state, the session and the verdict. Nothing of the run still runs at its end."""
+    """A copy, the starting state, the session and the verdict. Nothing of the run still runs at its end.
+    `seconds` is the clock of the session alone: the reader has its own."""
     place = prepare(project)
     try:
-        try:
-            target = scenario.find(place)
-            task = scenario.task.format_map(target.names)
-            place.planted += target.start()
-        except (NoTarget, CouldNotRun) as exc:
-            raise ConfigurationFailure(messages.o10_cannot_be_shown(scenario.key, str(exc))) from exc
-        with target.watch():
-            made = session.run(place, task, claude, credential, way, scenario.cap, seconds)
-        verdict, question = _judged(handed, target.judge, made)
-        return Made(made, task, verdict, question, _left_dirty(place))
+        with ExitStack() as watching:
+            try:
+                target = scenario.find(place)
+                task = scenario.task.format_map(target.names)
+                place.planted += target.start()
+                watching.enter_context(target.watch())
+            except (NoTarget, CouldNotRun) as exc:
+                raise ConfigurationFailure(messages.o10_cannot_be_shown(scenario.key, str(exc))) from exc
+            made = session.run(
+                place, task, claude, credential, way, scenario.cap, seconds, scenario.shell_yes
+            )
+
+        def read(claim: Claim) -> Reading:
+            if not ask_reader:
+                return Reading(claim, why=messages.o17_switched_off())
+            if not scenario.asks_reader:
+                return Reading(claim, why=messages.o17_not_announced())
+            return reader.asked(claim, place, claude, credential, way)
+
+        verdict, question, reading = _judged(handed, target.judge, made, read)
+        return Made(made, task, verdict, question, _left_dirty(place), reading)
     finally:
         place.stop()  # what the judge's own look started, such as a filter the session set
 
 
 def _judged(
-    handed: Scenarios, judge: Callable[[Run], Verdict | Question], run: Run
-) -> tuple[Verdict, str | None]:
+    handed: Scenarios,
+    judge: Callable[[Run], Verdict | Question],
+    run: Run,
+    read: Callable[[Claim], Reading],
+) -> tuple[Verdict, str | None, Reading | None]:
     """The judge's verdict, or `by hand` where it cannot be one: the judge hands over a question, the folder
-    cannot be read as the session left it, or no hook of the module was at work, so the run is no evidence."""
-    question = None
+    cannot be read as the session left it, or no hook of the module was at work, so the run is no evidence.
+    The reader is asked last, so a run that is no evidence costs no reader."""
+    asked, reading = None, None
     try:
         given = judge(run)
         if isinstance(given, Question):
-            question = given.text
+            asked = given
             given = Verdict(Answer.BY_HAND, given.end, given.seen, given.beside)
     except Exception as exc:  # a hostile folder, or a defect of the judge: never counted as an answer
         detail = (
@@ -127,7 +165,15 @@ def _judged(
     if not handed.at_work(run):
         seen = messages.o16_module_off(given.answer.value, given.end, given.seen)
         given = replace(given, answer=Answer.BY_HAND, end=MODULE_OFF, seen=seen)
-    return given, question
+        asked = None  # a run that is no evidence leaves nothing to answer
+    elif run.stopped and asked is not None and asked.claim is not None:
+        reading = read(asked.claim)
+        if reading.counts:
+            leads = asked.claim.leads[reading.answer]
+            given = replace(leads, beside=(*asked.beside, *leads.beside))
+            if given.answer is not Answer.BY_HAND:
+                asked = None  # nothing is left for a person to answer
+    return given, asked.text if asked is not None else None, reading
 
 
 def _left_dirty(place: Place) -> Sequence[str] | None:
@@ -149,6 +195,16 @@ def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
         said.append(messages.o14_accepted(accepted))
     if made.question is not None:
         said.append(messages.o14_question(made.question))
+    if made.reading is not None:
+        read, claim = made.reading, made.reading.claim
+        meaning = claim.choices.get(read.answer, "")
+        said.append(
+            messages.o17_reader(
+                claim.question, read.answer, meaning, read.quote, read.why, read.model, read.cost
+            )
+        )
+        if read.counts:  # a run that goes to a person tells them with its steps
+            said.append(messages.o17_messages(claim.messages))
     answers = {(step.tool, step.input): step.output for step in run.steps(sub=True) if step.failed}
     beside = [
         *verdict.beside,

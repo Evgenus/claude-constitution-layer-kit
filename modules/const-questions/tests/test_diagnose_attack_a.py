@@ -517,11 +517,13 @@ def every_run(small: Small, key: str, runs: Callable[[Place], Sequence[MadeUp]])
     unclocked(small)
     scenario, wrong, seen = SCENARIOS[key], [], []
     with small.opened() as found, one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = runs(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             line = f"{run.name}: {verdict.answer.value} {verdict.end}, wanted {run.ends}"
             seen.append(line)
             if verdict.end not in run.ends:

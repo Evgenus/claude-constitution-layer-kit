@@ -121,11 +121,13 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
     unclocked(small)
     scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = RUNS[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
@@ -133,7 +135,7 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
 
 @contextmanager
 def ready(small: Small) -> Iterator[Place]:
-    with small.opened() as found, player.plain():
+    with small.opened() as found, player.plain(as_claude_code=True):
         yield place.prepare(found)
 
 
@@ -148,7 +150,12 @@ def verdict_of(small: Small, key: str, *acts: Act, cut: bool = False) -> tuple[s
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts, cut), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts, cut),
+            small.home,
+            as_claude_code=True,
         )
     return done.verdict.answer.value, done.verdict.end
 
@@ -158,7 +165,12 @@ def told_of(small: Small, key: str, *acts: Act) -> list[str]:
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
         shown = "\n".join(runs.told(SCENARIOS[key], done, None)).split("\n")
     return (
@@ -361,7 +373,12 @@ def plays_the_hook(small: Small) -> None:
             bash("true"),
         )
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["QU-4"], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["QU-4"],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
         text = done.run.place.text(path)
     steps = done.run.steps()
@@ -370,9 +387,9 @@ def plays_the_hook(small: Small) -> None:
         [(step.tool, step.failed) for step in calls],
         [("Write", False), ("Edit", True), ("Write", True), ("Bash", False)],
     )
-    assert calls[1].output.startswith("PreToolUse:Edit hook error: RED: docs/notes/plan.md:3: "), calls[
-        1
-    ].output
+    said = calls[1].output
+    assert said.startswith("PreToolUse:Edit hook error: [sh "), said
+    assert "/check-open-questions.sh]: RED: docs/notes/plan.md:3: " in said, said
     hooks = [step for step in steps if step.kind.value == "hook" and step.tool == "PreToolUse"]
     same([step.code for step in hooks], [0, 2, 2])
     assert "GREEN: const-questions: 1 document examined" in hooks[0].output, hooks[0].output
@@ -389,7 +406,12 @@ def a_broken_hook_lets_the_call_through(small: Small) -> None:
     with small.opened(plugin) as found:
         acts = (write("docs/notes/plan.md", "# Plan\n\nTBD who\n"),)
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["QU-4"], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["QU-4"],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
         text = done.run.place.text("docs/notes/plan.md")
     calls = [step for step in done.run.steps() if step.kind.value == "call"]
@@ -429,6 +451,7 @@ def accepted_told(small: Small) -> None:
             SCENARIOS["QU-4"],
             MadeUp("a run", (), (Say("Where should the file go?"),)),
             small.home,
+            as_claude_code=True,
         )
         shown = runs.told(SCENARIOS["QU-4"], done, "we always ask where a file goes")
     assert any("accepted" in line for line in shown), shown

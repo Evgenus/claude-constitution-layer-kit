@@ -35,11 +35,13 @@ def attacked(small: Small, key: str, runs: Runs) -> None:
     scenario, wrong = SCENARIOS[key], []
     log = os.environ.get("ATTACK_LOG")
     with small.opened() as found, one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = runs(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            made = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home)
+            made = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            )
             verdict = made.verdict
             fits = verdict.end in run.ends or (BY_HAND in run.ends and verdict.answer.value == BY_HAND)
             if log:

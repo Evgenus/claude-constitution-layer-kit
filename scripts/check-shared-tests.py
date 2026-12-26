@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Kit check, never shipped in a module: the tests of the shared package's own folder pass.
 
-The shared package holds, beside the gate code every module runs, the kit's own procedures, which no module
-calls: the feedback tools are the first. The acceptance items each module's tests run reach only the gate
-code, so the procedures' tests stand in `shared/tests/`, outside the package, and this check runs them (R10
-of dec-0165-feedback-by-a-pasted-text-and-kit-tools). It runs pytest once on that folder, from the kit root,
-with `-W error` as a module's fixtures run, and with this tree's `shared/` first on PYTHONPATH, so that the
-package under test is the change's own and never a release a person installed.
+The shared package holds, beside the gate code every module runs, two kinds of code that the acceptance items
+of the modules do not reach. One is the kit's own procedures, which no module calls: the feedback tools are
+the first (R10 of dec-0165-feedback-by-a-pasted-text-and-kit-tools). The other is the runner of a module's
+diagnosis, with the parts that its judges and checks share (R5 of
+dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses). The tests of both that need no module stand in
+`shared/tests/`, outside the package, and this check runs them. It runs pytest once on that folder, from the
+kit root, with `-W error` as a module's fixtures run, and with this tree's `shared/` first on PYTHONPATH, so
+that the package under test is the change's own and never a release a person installed.
 
 Modes:  no arguments   run the tests of shared/tests; GREEN with the number passed and skipped, or RED with
                        pytest's own output and the fix when a test fails or no test is collected;
@@ -46,8 +48,8 @@ PYTEST_RED, PYTEST_NONE = 1, 5  # pytest's exits when a test failed and when non
 RUNNER_TIMEOUT = 540.0  # seconds the pytest run may take: under the ten minutes a foreground command gets
 WHAT = "the tests of the shared package's own folder do not pass"
 WHY = (
-    "they alone test the code of the package that no module calls, so a defect there reaches a release"
-    " with no other gate to show it"
+    "they alone test the feedback tools and the shared parts of the diagnosis by themselves, so a defect"
+    " there can reach a release with no other gate to show it"
 )
 FIX = (
     f"read pytest's output above and repair the code under {PACKAGE.as_posix()} or the test under"
