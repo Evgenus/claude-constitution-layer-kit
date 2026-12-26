@@ -802,7 +802,8 @@ def d3_not_set() -> str:
 def d3_not_logged(left: Sequence[str], causes: Sequence[str]) -> Seen:
     made = " and ".join(f"one {name}" for name in left)
     evidence = (
-        f"{made} in a copy of this clone, with its hooks of the commit log: no line in the commit log",
+        f"{made} in a copy of this clone, with its hooks of the commit log: no line with its session in the"
+        " commit log",
     )
     return Seen(
         Kind.FINDING,

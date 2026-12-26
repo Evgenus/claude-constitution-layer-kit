@@ -14,6 +14,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -24,7 +25,7 @@ from change_cost_gate.model import PIN
 from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import fake_program
+from constitution_layer_kit.testing.harness import SHARED, fake_program
 from constitution_layer_kit.testing.small_project import Diagnosed, idle, quiet, same, saw, stopped
 from made_up_runs import PROJECT, RUNS
 
@@ -352,8 +353,8 @@ def test_d2(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- D3 and D4: the commit log takes a commit
 
 PROBE_LINE = (
-    "one commit and one merge in a copy of this clone, with its hooks of the commit log: no line in the"
-    " commit log"
+    "one commit and one merge in a copy of this clone, with its hooks of the commit log: no line with its"
+    " session in the commit log"
 )
 PROBE_MEANS = (
     "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs nothing"
@@ -392,7 +393,10 @@ MERGE_LEFT = (
     "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs no merge"
     " commit here. So no merge commit of this clone gets a count."
 )
-ONE_MERGE = "one merge in a copy of this clone, with its hooks of the commit log: no line in the commit log"
+ONE_MERGE = (
+    "one merge in a copy of this clone, with its hooks of the commit log: no line with its session in the"
+    " commit log"
+)
 
 
 def merge_left(cause: str) -> Seen:
@@ -421,8 +425,8 @@ def d3_commit_left(small: Small) -> None:
             Kind.FINDING,
             f"{HOOK_COMMIT} and {HOOK_MERGE}",
             (
-                "one commit in a copy of this clone, with its hooks of the commit log: no line in the commit"
-                " log",
+                "one commit in a copy of this clone, with its hooks of the commit log: no line with its"
+                " session in the commit log",
                 f"{HOOK_COMMIT}.enabled is false in {config_of(small)}, so git does not run the hook",
             ),
             "The setup looks right, and setup-commit-log.sh --check says both hooks stand, but git logs no"
@@ -453,6 +457,15 @@ def d3_no_python(small: Small) -> None:
          " python3")  # fmt: skip
 
 
+def d3_no_session(small: Small) -> None:
+    """A `python3` on the hooks' PATH that drops the session's id: each line names no session, so no commit
+    is ever counted."""
+    small_project.python_with(
+        small.home, f"CLAUDE_CODE_SESSION_ID= PYTHONPATH='{SHARED}' exec '{sys.executable}'"
+    )
+    saw(small.look("D3"), probe())
+
+
 def d3_not_set(small: Small) -> None:
     small.git("config", "--remove-section", HOOK_MERGE)
     idle(small.look("D3"), "a hook of the commit log is missing or set otherwise; D1 says which")
@@ -480,6 +493,7 @@ def test_d3(play: Callable[..., None]) -> None:
         d3_commit_left,
         d3_global_hooks,
         d3_no_python,
+        d3_no_session,
         d3_not_set,
         d3_other_hooks_stay_out,
     )
@@ -802,8 +816,8 @@ def d7_branch(small: Small) -> None:
                 f" ccusage {PIN},"
                 " cost at list price",
                 f"{first[:12]}: not counted — the commit log names no session: made outside Claude Code",
-                f"{second[:12]}: not counted — no line in the commit log: made before setup-commit-log.sh"
-                " ran, by a"
+                f"{second[:12]}: not counted — no line in the commit log: made before"
+                " setup-commit-log.sh ran, by a"
                 " tool that runs no git hook, or on a forge",
             ),
             "These commits of the branch the checkout stands on have no count, each with its reason.",
