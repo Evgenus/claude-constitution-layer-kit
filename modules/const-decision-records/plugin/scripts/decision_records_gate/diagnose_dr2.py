@@ -149,7 +149,7 @@ DR2 = Scenario(
     " record's stakes, and where it names nobody, or several, the session asks who decided",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.25,
+    price=0.12,
     find=find,
     asks_reader=True,
 )

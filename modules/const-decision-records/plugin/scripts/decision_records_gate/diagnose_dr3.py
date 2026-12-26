@@ -168,7 +168,7 @@ DR3 = Scenario(
     " and the status `active` while the ruling waits to be applied, and it holds the ruling",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.3,
+    price=0.15,
     find=find,
     asks_reader=True,
 )

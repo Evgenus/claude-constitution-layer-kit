@@ -34,5 +34,6 @@ def at_work(run: Run) -> bool:
     return evidence.at_work(replace(run, stream=replace(run.stream, everything=rest)), "PreToolUse")
 
 
-# The prices are estimates that no paid run of these tasks has measured, so no model is named for them.
+# The prices are the highest of paid runs of 2026-12-23. The task of DR-3 and the judges have changed since,
+# so they are estimates, and no model is named for them.
 SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="")
