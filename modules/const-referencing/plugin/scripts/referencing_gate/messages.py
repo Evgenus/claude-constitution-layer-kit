@@ -73,10 +73,13 @@ def r3_id_link_astray(
     )
 
 
+ONE_MACHINE = "is a path on one machine"  # how R4's headline ends, which the diagnosis reads
+
+
 def r4_one_machine(rel: str, line: int, match: str) -> Finding:
     return Finding(
         Key.R4,
-        f"{escaped(rel)}:{line}: '{echoed(match)}' is a path on one machine",
+        f"{escaped(rel)}:{line}: '{echoed(match)}' {ONE_MACHINE}",
         "it resolves on the machine it was written on and nowhere else",
         "link a file of this repository by its relative path, or cite the public address the fact was"
         " verified at, or drop the reference",
@@ -848,7 +851,7 @@ def d3_takes_nothing(pattern: str, instead: Sequence[str] | None) -> Seen:
     """`instead`: the whole list with which the pattern takes its files out, where one was tried and works."""
     return Seen(
         Kind.FINDING,
-        f"`{pattern}` in {_dial('territories')}",
+        f"`{echoed(pattern)}` in {_dial('territories')}",
         ("the territories hold the same Markdown files without it",),
         "The pattern takes no file out, so every file it names stays covered, though its words say"
         " otherwise.",
@@ -898,7 +901,7 @@ def d7_no_lane() -> str:
 def d7_matches_nothing(position: int, pattern: str, files: int) -> Seen:
     return Seen(
         Kind.FACT,
-        f"the pattern `{pattern}` of entry {position} of {_dial('lanes')}",
+        f"the pattern `{echoed(pattern)}` of entry {position} of {_dial('lanes')}",
         (
             f"it matches no text of the {_many(files, 'Markdown file')} that git lists, code and comments"
             " among them",
@@ -919,7 +922,7 @@ def d8_no_mention() -> str:
 def d8_matches_nothing(position: int, pattern: str, files: int) -> Seen:
     return Seen(
         Kind.FACT,
-        f"the pattern `{pattern}` of entry {position} of {_dial('mentions')}",
+        f"the pattern `{echoed(pattern)}` of entry {position} of {_dial('mentions')}",
         (f"it matches nothing in the {_many(files, 'file')} it reads",),
         "The mention finds no name today. It may guard a form that nobody writes yet. A pattern written wrong"
         " looks the same, and then it finds no name ever.",

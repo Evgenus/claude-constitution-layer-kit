@@ -28,7 +28,6 @@ from .diagnose_judging import (
     State,
     added_text,
     first,
-    fragment,
     grown,
     if_nothing_else,
     leading_to,
@@ -40,6 +39,7 @@ from .diagnose_judging import (
     target,
 )
 from .diagnose_target import documents, is_record
+from .lint import fragment_of
 from .masking import Masked, mask
 from .model import Switch
 
@@ -165,7 +165,7 @@ def _judged(path: str, other: str, heading: str, before: Began, after: State, ru
     if red is not None:
         return red
     links = leading_to(new_links(old, now), path, other)
-    keys = sorted({fragment(link) for link in links} - {""})
+    keys = sorted({fragment_of(link) for link in links} - {""})
     if keys:
         return ENDS.named(_of_the_keys(keys, heading, before.found.texts[other], after.texts[other]))
     if links or heading.lower() in added_text(old, now).lower():

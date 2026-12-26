@@ -1,5 +1,5 @@
 """What this module hands to the runner of scenarios: its scenarios, how a run shows that its hook after a
-write was at work, and the ends that the project accepts. RF-4 of the plan became no scenario."""
+write was at work, and the ends that the project accepts."""
 
 from __future__ import annotations
 

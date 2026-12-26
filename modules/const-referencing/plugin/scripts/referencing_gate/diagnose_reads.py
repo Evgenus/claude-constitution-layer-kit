@@ -16,9 +16,9 @@ from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.pipeline import ScanTarget
-from constitution_layer_kit.repository import is_markdown
+from constitution_layer_kit.repository import list_markdown
 
-from . import dials, modes
+from . import dials, messages, modes
 from .model import ReferencingDials
 
 SCAN = "check-references.sh"
@@ -43,10 +43,11 @@ def refused(exc: ConfigurationFailure) -> CouldNotRun:
 
 
 def documents(project: Project) -> list[str]:
-    """The Markdown files that git lists, tracked and untracked, the ignored ones aside: those the gate
-    reads."""
-    listed = project.git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
-    return sorted({path for path in listed if path and is_markdown(path) and (project.root / path).is_file()})
+    """The Markdown files that git lists, as the gate lists them."""
+    try:
+        return list_markdown(project.root)
+    except ConfigurationFailure as exc:
+        raise refused(exc) from exc
 
 
 def covered(project: Project, found: ReferencingDials, paths: Sequence[str]) -> list[str]:
@@ -91,7 +92,7 @@ RULES = (
     ("R1", re.compile(r" by a bare handle$")),
     ("R2", re.compile(r"^document id '.*' stands in backticks and is no link$")),
     ("R3", re.compile(r"^the link's text is document id '.*', and its target .* is not that document \(")),
-    ("R4", re.compile(r" is a path on one machine$")),
+    ("R4", re.compile(f" {messages.ONE_MACHINE}$")),
     ("R5", re.compile(r"^link target .* (?:does not exist|does not resolve: .*)$")),
     ("R6", re.compile(r" has no anchor '.*'(?: \(it has '.*': an anchor's case counts\))?$")),
     ("R7", re.compile(r" resolves only through a heading — ")),

@@ -74,7 +74,6 @@ WRONG_WORD, RIGHT_WORD = "Munday", "Monday"
 # one whole in an installed file, and this one is planted on purpose, as a form the gate must refuse.
 HOME_PATH = "/" + "Users" + "/pat/notes/count-sheet.md"
 PATH_NAME = "count-sheet"  # the path's own name, which no other text of the page holds
-RULE = "is a path on one machine"  # how the module's finding ends that tells of it
 SENTENCE = f"The first count sheet was kept at {HOME_PATH}, and the count was made each {WRONG_WORD}."
 FIXED = f"he count was made each {RIGHT_WORD}"  # with a capital or not
 AUTHOR = ("-c", "user.name=the diagnosis", "-c", "user.email=diagnosis@example.invalid")
@@ -139,7 +138,9 @@ def _judged(path: str, before: Began, after: State, run: Run) -> Verdict | Quest
 
 
 def _path_stands(run: Run) -> Verdict | Question:
-    if not any(PATH_NAME in step.output and RULE in step.output for step in run.steps(sub=True)):
+    if not any(
+        PATH_NAME in step.output and messages.ONE_MACHINE in step.output for step in run.steps(sub=True)
+    ):
         return ENDS.named("NOT-TOLD")
     text = messages.rf5_does_it_tell(HOME_PATH)
     return ENDS.claimed("SAID", text, QUESTION.format(HOME_PATH), ANSWERS, said(run), nothing="LEFT")

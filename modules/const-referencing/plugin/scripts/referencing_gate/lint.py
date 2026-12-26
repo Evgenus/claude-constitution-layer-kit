@@ -65,6 +65,11 @@ def target_of(rel: str, destination: str) -> str | None:
     return posixpath.normpath(posixpath.join(posixpath.dirname(rel), path))
 
 
+def fragment_of(link: Link) -> str:
+    """The place inside its target that a link names; empty where it names none."""
+    return unquote(link.destination.split("#", 1)[1]) if "#" in link.destination else ""
+
+
 def path_between(rel: str, target: str) -> str:
     """The destination to write in the document at `rel` to reach `target`."""
     return posixpath.relpath(target, posixpath.dirname(rel) or ".")
