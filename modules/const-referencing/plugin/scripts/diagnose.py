@@ -10,9 +10,8 @@ macOS alone has.
 
 Modes:    each takes one more word, PROJECT, a folder of the project; by default it is the current one:
           --checks             look at how the module is set up; prints each check, what this run could not
-          see
-                               there, and one closing line with three counts: the checks that ran, that could
-                               not, and that had nothing to look at;
+                               see there, and one closing line with three counts: the checks that ran, that
+                               could not, and that had nothing to look at;
           --copy FOLDER        make a copy of the project in FOLDER, new or empty, to try an edit there; it
                                stays after the run;
           --scenarios          say which scenarios the project can show, which it cannot and why, and what a
@@ -21,6 +20,7 @@ Modes:    each takes one more word, PROJECT, a folder of the project; by default
                                one run of one scenario with the real model; prints the verdict and what a
                                person must know to read it. FILE holds one line, the person's credential. This
                                entry never opens it: a small shell script checks it and hands it on;
+          --no-reader          with --run, asks no second model what the messages say: the person reads them;
           --scratch FOLDER     with any mode, the one folder to write in, made where it is missing and left
                                empty; by default one of its own in the system's temporary folder, removed at
                                the end.

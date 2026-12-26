@@ -114,8 +114,6 @@ def find(place: Place) -> Target:
     found = state(place)
     if found.dials is not None and found.dials.heading_anchors is Switch.ALLOW:
         raise NoTarget(messages.rf2_headings_allowed())
-    if any(line.startswith("BROKEN: const-referencing needs lychee") for line in found.lines):
-        raise NoTarget(messages.rf2_no_lychee())
     pages = documents(found, place)
     chosen: list[tuple[bool, str, str]] = []
     for other in (other for other in pages if not is_record(found.texts[other])):

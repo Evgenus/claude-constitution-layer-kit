@@ -102,6 +102,14 @@ def d1_red(small: Small) -> None:
     assert seen.fix is not None and seen.fix.startswith(fix), seen.fix
 
 
+def d1_two_fixes(small: Small) -> None:
+    """Two findings with two fixes: no one edit mends them, so none is given."""
+    small.write("docs/b.md", "---\nid: guide-b\n---\n# B\n")
+    small.write(DOC, NOTE + "\nSee [the plan](plan.md) and `guide-b`.\n")
+    small.commit("two findings")
+    same(small.look("D1").seen[0].fix, None)
+
+
 def d1_refused(small: Small) -> None:
     small.dials(bare_ids="no")
     saw(
@@ -162,6 +170,7 @@ def test_d1(play: Callable[..., None]) -> None:
     play(
         d1_green,
         d1_red,
+        d1_two_fixes,
         d1_refused,
         d1_nothing_covered,
         d1_before_the_first_commit,
@@ -234,6 +243,14 @@ def d3_left_out(small: Small) -> None:
     )
 
 
+def d3_many_folders(small: Small) -> None:
+    small.dials(territories=["docs/**"])
+    for number in range(10):
+        small.write(f"n{number}/a.md", "# A\n")
+    evidence = small.look("D3").seen[0].evidence[0]
+    assert evidence.endswith("`n7/` 1 of 1, and 2 more folders"), evidence
+
+
 def d3_all_held(small: Small) -> None:
     small.dials(territories=["*.md"])
     quiet(small.look("D3"))
@@ -255,7 +272,7 @@ def d3_takes_nothing(small: Small) -> None:
             ("the territories hold the same Markdown files without it",),
             "The pattern takes no file out, so every file it names stays covered, though its words say"
             " otherwise.",
-            "In `constitution.yaml`, write the list as `docs/**/*.md`, `!docs/drafts/**`.",
+            'In `constitution.yaml`, write the list as `"docs/**/*.md"`, `"!docs/drafts/**"`.',
         ),
     )
     small.dials(territories=["docs/**/*.md", "!docs/drafts/**"])
@@ -302,7 +319,7 @@ def d3_none_held(small: Small) -> None:
 
 @item(1003, "D3 counts the Markdown files that no territory covers, by folder")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_left_out, d3_all_held, d3_default, d3_takes_nothing, d3_no_edit_that_works,
+    play(d3_left_out, d3_many_folders, d3_all_held, d3_default, d3_takes_nothing, d3_no_edit_that_works,
          d3_two_that_work_together, d3_guard_of_no_file, d3_negation_of_a_file_not_held,
          d3_none_held)  # fmt: skip
 
@@ -353,13 +370,20 @@ def d4_hides_nothing(small: Small) -> None:
     saw(small.look("D4"), hides("heading_anchors", "a link that resolves only through a heading", ()))
 
 
+def d4_scan_stops(small: Small) -> None:
+    """A scan that breaks in the copy found nothing, and its line is told."""
+    small.dials(heading_anchors="allow")
+    looked = small.look("D4", small.copied_plugin("echo 'BROKEN: no more'\nexit 1\n", "check-references.sh"))
+    stopped(looked, "the scan in the copy could not run: BROKEN: no more")
+
+
 def d4_refuses(small: Small) -> None:
     idle(small.look("D4"), "`heading_anchors` refuses, which is the default, so it hides nothing")
 
 
 @item(1004, "D4 tells what `heading_anchors: allow` hides, by the scan in a copy without it")
 def test_d4(play: Callable[..., None]) -> None:
-    play(d4_hides, d4_hides_nothing, d4_refuses)
+    play(d4_hides, d4_hides_nothing, d4_scan_stops, d4_refuses)
 
 
 def d5_hides(small: Small) -> None:
@@ -592,15 +616,49 @@ def d9_no_form(small: Small) -> None:
     small.commit("both allowed")
     idle(
         small.look("D9"),
-        "`local_paths` and `bare_ids` allow, and no covered document carries an id, so the check before a"
-        " write has no form to refuse here but the project's lanes",
+        "`local_paths` and `bare_ids` allow, and no other covered document carries an id, so the check"
+        " before a write has no form to refuse here but the project's lanes",
     )
     small.dials(local_paths="allow")
     idle(
         small.look("D9"),
-        "`local_paths` allows, and no covered document carries an id, so the check before a write has no"
-        " form to refuse here but the project's lanes",
+        "`local_paths` allows, and no other covered document carries an id, so the check before a write has"
+        " no form to refuse here but the project's lanes",
     )
+
+
+def d9_no_form_in_the_one_document(small: Small) -> None:
+    """The one covered document carries the only id, beside a page that is not covered."""
+    small.dials(local_paths="allow", territories=["docs/**"])
+    small.write(DOC, "---\nid: guide-a\n---\n" + NOTE)
+    small.write("README.md", "# R\n")
+    small.commit("one document")
+    idle(
+        small.look("D9"),
+        "`local_paths` allows, and no other covered document carries an id, so the check before a write has"
+        " no form to refuse here but the project's lanes",
+    )
+
+
+def d9_an_id_in_no_commit(small: Small) -> None:
+    """The hook runs in the copy, which holds no file that waits for a commit, and so none of its ids."""
+    small.dials(local_paths="allow")
+    small.commit("paths allowed")
+    small.write("docs/b.md", "---\nid: guide-b\n---\n# B\n")
+    same(small.look("D9").seen, ())
+
+
+def d9_an_id_link_astray(small: Small, silent: bool) -> None:
+    """With both switches at allow, the link whose text is an id and whose target is another file is left."""
+    small.dials(local_paths="allow", bare_ids="allow")
+    small.write("docs/b.md", "---\nid: guide-b\n---\n# B\n")
+    small.commit("an id")
+    if not silent:
+        quiet(small.look("D9"))
+        return
+    looked = small.look("D9", small.copied_plugin(SILENT, "check-references.sh"))
+    text = "a write that adds a link whose text is a document's id and whose target is another file to"
+    same(looked.seen[0].evidence[0], f"{text} `docs/a.md` ended with exit 0")
 
 
 def d9_ends_in_code(small: Small) -> None:
@@ -667,7 +725,9 @@ def d9_staged_alone(small: Small) -> None:
 @item(1009, "D9 adds a refused form in a copy, and tells a hook before the write that lets it through")
 def test_d9(play: Callable[..., None]) -> None:
     play(partial(d9_stops, severity=None), partial(d9_stops, severity="warn"), d9_silent, d9_an_id,
-         d9_breaks, d9_hooks_off, d9_switched_off, d9_no_form, d9_ends_in_code, d9_no_document, d9_staged,
+         d9_breaks, d9_hooks_off, d9_switched_off, d9_no_form, d9_no_form_in_the_one_document,
+         d9_an_id_in_no_commit, partial(d9_an_id_link_astray, silent=True),
+         partial(d9_an_id_link_astray, silent=False), d9_ends_in_code, d9_no_document, d9_staged,
          d9_own_id, d9_staged_alone, d9_plain_red_under_warn)  # fmt: skip
 
 

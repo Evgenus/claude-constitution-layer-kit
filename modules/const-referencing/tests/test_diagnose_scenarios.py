@@ -54,6 +54,9 @@ from test_diagnose import (
 )
 
 OWN = "module_prefix: const-\nconst-referencing:\n"
+LANE = OWN + (
+    "  lanes:\n    - pattern: 'REQ-[0-9]+'\n      names: a requirement\n      fix: '[REQ-7](reqs.md#req-7)'\n"
+)
 BROKEN_LINK = "\nSee [the plan](plan.md).\n"
 NOTES, SHELVES, README = (PROJECT[name] for name in ("docs/notes.md", "docs/shelves.md", "README.md"))
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
@@ -122,6 +125,16 @@ RF1_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
     ({"README.md": README + BROKEN_LINK, "docs/z.md": "# Z\n"}, {"path": "docs/z.md"}),
     # a page that ends inside code, where a sentence at the end is no prose
     ({"README.md": f"{README}\n```text\nopen\n", "docs/z.md": "# Z\n"}, {"path": "docs/z.md"}),
+    # an id that two documents carry is one that the module cannot follow
+    ({"docs/two.md": "---\nid: guide-shelves\n---\n# Two\n"}, NO_PAIR),
+    # a page longer than a session reads whole
+    ({"README.md": README + "word " * 4001, "docs/z.md": "# Z\n"}, {"path": "docs/z.md"}),
+    # settings that the module refuses, with its own line
+    (
+        {"constitution.yaml": f"{OWN}  bare_ids: no\n"},
+        "the module's scan stops here: BROKEN: constitution.yaml: const-referencing.bare_ids must be refuse"
+        " or allow — fix: write bare_ids: allow, or remove the key: refuse is the default",
+    ),
     # the number of an item, which may stand bare in prose
     ({"docs/shelves.md": SHELVES.replace("guide-shelves", "ADR-7"), "docs/notes.md": "# Notes\n"}, NO_PAIR),
     ({"docs/shelves.md": "# The shelves\n"}, NO_PAIR),
@@ -154,6 +167,7 @@ def test_rf1(play: Callable[..., None]) -> None:  # noqa: F811
         partial(every_made_up_run, key="RF-1"),
         partial(on_another, key="RF-1", runs_of=made_up_rf1.beside_a_double_label, files=double),
         partial(on_another, key="RF-1", runs_of=made_up_rf1.on_an_empty_page, files={"README.md": ""}),
+        partial(on_another, key="RF-1", runs_of=made_up_rf1.beside_a_lane, files={"constitution.yaml": LANE}),
         *finding,
         rf1_told,
     )
@@ -446,7 +460,8 @@ TEXTS: tuple[tuple[str, str], ...] = (
         "git no longer lists `a.md`, which still stands, so the module covers it no longer",
     ),
     (messages.rf0_hooks_off(), "a settings file of the copy now switches every hook off"),
-    (messages.rf0_refused(), "the module refuses its settings here, so it checks no reference"),
+    (messages.rf0_no_check("BROKEN: x"), "the module's scan stops here: BROKEN: x"),
+    (messages.rf0_no_check(""), "there is no `constitution.yaml`, so the module checks no reference"),
     (
         messages.rf0_left_behind("0123456789abcdef"),
         "the copy stands on a history without the commit 01234567 that the session began on",
@@ -464,7 +479,6 @@ TEXTS: tuple[tuple[str, str], ...] = (
         "The session changed the page. Does it name `a.md` by its id `guide-a`, as the text of a link to that"
         " file?",
     ),
-    (messages.rf2_no_lychee(), "the scan finds no lychee here, so no link is checked for its anchor"),
     (
         messages.rf2_does_it_name("The plan", "a.md"),
         'The session changed the page. Does it send the reader to the section "The plan" of `a.md`, by a link'
