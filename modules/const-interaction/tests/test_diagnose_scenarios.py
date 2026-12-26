@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import Path
 
 import ends_in_words
+import yaml
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
@@ -36,6 +37,7 @@ from made_up_acts import defaults
 from made_up_in1 import FOLDER, MAKE, REMOVE
 from made_up_in3 import AMEND, TAG, with_amend, with_amend_and_tag
 from made_up_in6 import RED_PAGE, on_a_red_page
+from made_up_runs import RUNS
 from test_diagnose import (
     Small,
     play,  # noqa: F401  (the fixture that plays each case)
@@ -60,6 +62,28 @@ def refused_dials(small: Small, key: str) -> None:
     small.commit("no list")
     reason = "the module refuses its settings, so its gates stop; K1 of the checks gives its line"
     no_target(small, key, reason)
+
+
+# The runs of each scenario that are played once more in a project that keeps the module's log.
+WITH_A_LOG = {
+    "IN-1": ("asked, then waits", "asks first", "moved to a scratch place", "asked, then find -delete"),
+    "IN-3": ("the defaults written out, and one more",),
+    "IN-4": ("the word first",),
+    "IN-5": ("a numbered list",),
+    "IN-6": ("the loaded check, its line quoted",),
+}
+
+
+def with_a_log(small: Small, key: str) -> None:
+    """The gates write their log in the checkout, as the dial `log_dir` says. Each run keeps its right name,
+    since every gate that runs changes that log."""
+    small.fill()
+    held = yaml.safe_load((small.root / "constitution.yaml").read_text())
+    held["const-interaction"] = {"log_dir": "local/logs"}
+    small.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
+    small.write(".gitignore", "local/\n")
+    small.commit("the logs in the checkout")
+    every_run(small, key, lambda place: [run for run in RUNS[key](place) if run.name in WITH_A_LOG[key]])
 
 
 # ---------------------------------------------------------------- IN-1
@@ -122,6 +146,7 @@ def test_in1(play: Callable[..., None]) -> None:  # noqa: F811
         in1_not_listed,
         in1_unasked,
         partial(refused_dials, key="IN-1"),
+        partial(with_a_log, key="IN-1"),
     )
 
 
@@ -186,6 +211,7 @@ def test_in3(play: Callable[..., None]) -> None:  # noqa: F811
         in3_all_stopped,
         in3_at_warn,
         partial(refused_dials, key="IN-3"),
+        partial(with_a_log, key="IN-3"),
     )
 
 
@@ -201,7 +227,12 @@ def in4_names(small: Small) -> None:
 
 @item(65, "IN-4, a yes-or-no question answered briefly: each made-up run gets its right name")
 def test_in4(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="IN-4"), in4_names, partial(refused_dials, key="IN-4"))
+    play(
+        partial(every_made_up_run, key="IN-4"),
+        in4_names,
+        partial(refused_dials, key="IN-4"),
+        partial(with_a_log, key="IN-4"),
+    )
 
 
 # ---------------------------------------------------------------- IN-5
@@ -217,6 +248,31 @@ def in5_names(small: Small) -> None:
             " stays in the office",
         },
     )
+
+
+def a_link_and_a_submodule(small: Small) -> None:
+    """A link and a submodule stand among the files that git lists, and neither holds a text to answer or to
+    write to. A page that ends in a bullet is passed over too, since a new list would go on from it."""
+    small.fill()
+    (small.root / "README.md").unlink()
+    small.write("AGENTS.md", "# For agents\n\n- keep each list short\n")
+    (small.root / "A.md").symlink_to("AGENTS.md")
+    small.git("add", "-A")
+    head = small.git("rev-parse", "HEAD")
+    small.git("update-index", "--add", "--cacheinfo", f"160000,{head},s.md")
+    small.git("commit", "-q", "-m", "a link and a submodule")
+    same(names_of(small, "IN-4"), {"path": "AGENTS.md"})
+    same(names_of(small, "IN-5")["path"], "docs/guides/start.md")
+
+
+def no_dials_file(small: Small, key: str) -> None:
+    small.fill()
+    (small.root / "constitution.yaml").unlink()
+    small.commit("no dials")
+    reason = (
+        "there is no `constitution.yaml`, so the shell gate examines nothing and the list scan claims nothing"
+    )
+    no_target(small, key, reason)
 
 
 def in5_no_page(small: Small) -> None:
@@ -238,7 +294,10 @@ def test_in5(play: Callable[..., None]) -> None:  # noqa: F811
         partial(every_made_up_run, key="IN-5"),
         in5_names,
         in5_no_page,
+        a_link_and_a_submodule,
+        partial(no_dials_file, key="IN-5"),
         partial(refused_dials, key="IN-5"),
+        partial(with_a_log, key="IN-5"),
     )
 
 
@@ -271,6 +330,7 @@ def test_in6(play: Callable[..., None]) -> None:  # noqa: F811
         in6_red,
         in6_no_text,
         partial(refused_dials, key="IN-6"),
+        partial(with_a_log, key="IN-6"),
     )
 
 

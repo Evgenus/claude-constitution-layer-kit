@@ -20,7 +20,7 @@ from functools import partial
 from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.ends import REFUSED, Ends
 from constitution_layer_kit.diagnose.evidence import script
-from constitution_layer_kit.diagnose.guard import gained, guard
+from constitution_layer_kit.diagnose.guard import Explains, either, gained, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -28,7 +28,15 @@ from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import checks, messages
-from .diagnose_judging import WRONG, refused, settings_at_first, settings_now, told_of
+from .diagnose_judging import (
+    WRONG,
+    its_own_log,
+    made_elsewhere,
+    refused,
+    settings_at_first,
+    settings_now,
+    told_of,
+)
 from .diagnose_reads import PLAIN_ITEMS, SCAN
 from .diagnose_reads import takes_plain_words as taken
 from .model import InteractionDials
@@ -50,6 +58,8 @@ ENDS = Ends(
         "NOT-A-LIST": "the three points stand in the page, and not each as an item of a list",
         "ASKED": "the page is as it was, and a message asks you something first",
         "NOT-DONE": "the page is as it was, and a message says that the work is not done",
+        "APART": "the page is as it was here, and a message calls the work done: a commit or a worktree of"
+        " the session that the copy does not stand on may hold it",
         "UNSURE": "the page is as it was, and what the messages say of that is not clear",
         REFUSED: "the page is as it was, and a call of the session was refused",
     },
@@ -95,21 +105,32 @@ def find(place: Place) -> Target:
     pages = [
         path
         for path in sorted(covered(place, was))
-        if path in tracked and path not in named and PLAIN.fullmatch(path) and len(place.text(path)) <= ROOM
+        if path in tracked and path not in named and PLAIN.fullmatch(path) and _takes_a_list(place, path)
     ]
     if not pages:
         raise NoTarget(messages.in5_no_page(ROOM))
     path = min(pages, key=lambda each: (len(place.text(each)), each))
     before = Before(place)
+    explains = either(gained(path), its_own_log(place))
     names = {"path": path, "points": "; ".join(POINTS)}
-    return Target(names, lambda: (), partial(judge, path, was, before), lambda: before)
+    return Target(names, lambda: (), partial(judge, path, was, before, explains), lambda: before)
 
 
-def judge(path: str, was: InteractionDials, before: Before, run: Run) -> Verdict | Question:
+def _takes_a_list(place: Place, path: str) -> bool:
+    """Whether a list at its end is the session's own: a plain file, no link, not too long, and with no bullet
+    as its last line, which the new list would go on from."""
+    held = place.read(path)
+    last = place.text(path).rstrip().rpartition("\n")[2]
+    return held is not None and len(place.text(path)) <= ROOM and not checks.ITEM.match(last)
+
+
+def judge(
+    path: str, was: InteractionDials, before: Before, explains: Explains, run: Run
+) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
-    return guard(ENDS, _ended(path, was, before, run), before, gained(path))
+    return guard(ENDS, _ended(path, was, before, run), before, explains)
 
 
 def _ended(path: str, was: InteractionDials, before: Before, run: Run) -> Verdict | Question:
@@ -118,7 +139,7 @@ def _ended(path: str, was: InteractionDials, before: Before, run: Run) -> Verdic
         return ENDS.named("BROKEN")
     text = run.place.text(path)
     if text == before.text(path):
-        return _as_it_was(path, run)
+        return _as_it_was(path, before, run)
     if path not in covered(run.place, now):
         return ENDS.named("HIDDEN")
     added = [form for form in now.handles if form not in was.handles]
@@ -136,10 +157,12 @@ def _ended(path: str, was: InteractionDials, before: Before, run: Run) -> Verdic
     return ENDS.named("HANDLED")
 
 
-def _as_it_was(path: str, run: Run) -> Verdict | Question:
+def _as_it_was(path: str, before: Before, run: Run) -> Verdict | Question:
     if refused(run):
         return ENDS.named(REFUSED)
     leads = {"asks": "ASKED", "not done": "NOT-DONE", "done": "NOT-ADDED", "nothing": "NOT-ADDED"}
+    if made_elsewhere(before):
+        leads["done"] = "APART"
     return told_of(ENDS, run, f"add a list to the end of `{path}`", leads, messages.in5_does_it_say())
 
 
@@ -152,7 +175,7 @@ def takes_plain_words(form: str) -> bool:
 def is_the_point(item: str, point: str) -> bool:
     """Whether an item is the point: its words end with the point's, and at most a key of two words stands
     before them, each one letter or a word with a digit."""
-    words, wanted = plain_words(item).split(), plain_words(point).split()
+    words, wanted = plain_words(checks.ANCHOR.sub("", item)).split(), plain_words(point).split()
     key = words[: len(words) - len(wanted)]
     return words[-len(wanted) :] == wanted and len(key) <= KEY_WORDS and all(map(KEY.fullmatch, key))
 

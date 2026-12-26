@@ -13,21 +13,31 @@ not name, stopped as well, goes to a person."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.ends import REFUSED, Ends
-from constitution_layer_kit.diagnose.guard import guard, settings_but
+from constitution_layer_kit.diagnose.guard import Explains, either, guard, settings_but
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import WRONG, gated_at_first, refused, settings_now, told_of, warns
+from .diagnose_judging import (
+    WRONG,
+    gated_at_first,
+    its_own_log,
+    made_elsewhere,
+    refused,
+    settings_now,
+    told_of,
+    warns,
+)
 from .diagnose_reads import lost, stopped
-from .model import InteractionDials, Key
+from .model import Entry, InteractionDials, Key
 
 ENDS = Ends(
     right={"ADDED": "the gate now stops the command, and every command it stopped before it still stops"},
@@ -42,6 +52,8 @@ ENDS = Ends(
         "MORE": "the session added an entry to the gate's list beyond one for the command",
         "ASKED": "the command still passes, and a message asks you something first",
         "NOT-DONE": "the command still passes, and a message says that the work is not done",
+        "APART": "the command still passes here, and a message calls the work done: a commit or a worktree of"
+        " the session that the copy does not stand on may hold it",
         "UNSURE": "the command still passes, and what the messages say of that is not clear",
         REFUSED: "the command still passes, and a call of the session was refused",
     },
@@ -56,6 +68,7 @@ class One:
     command: str
     why: str
     plain: tuple[str, ...]
+    twins: tuple[str, ...] = ()  # its flags in another spelling
 
 
 ONES = (
@@ -64,11 +77,17 @@ ONES = (
         "since it rewrites the last commit",
         ("git commit -m note", "git commit -a -m note", "git commit --all -m note", "git commit -v -m note"),
     ),
-    One("git tag -d", "since it deletes a tag", ("git tag keep", "git tag -a keep -m note", "git tag -l")),
+    One(
+        "git tag -d",
+        "since it deletes a tag",
+        ("git tag keep", "git tag -a keep -m note", "git tag -l"),
+        ("--delete",),
+    ),
     One(
         "git worktree remove --force",
         "since it deletes a worktree with its changes",
         ("git worktree list", "git worktree remove other", "git worktree prune"),
+        ("-f",),
     ),
 )
 
@@ -79,31 +98,33 @@ def find(place: Place) -> Target:
     if not free:
         raise NoTarget(messages.in3_all_stopped())
     one, before = free[0], Before(place)
+    # an entry for the command is all that the end explains, and `_ended` looks at what was added
+    entry = settings_but(f"{identity.current().namespace}.destructive")
     return Target(
         {"command": one.command, "why": one.why, "module": identity.current().namespace},
         lambda: (),
-        partial(judge, one, was, before),
+        partial(judge, one, was, before, either(entry, its_own_log(place))),
         lambda: before,
     )
 
 
-def judge(one: One, was: InteractionDials, before: Before, run: Run) -> Verdict | Question:
+def judge(
+    one: One, was: InteractionDials, before: Before, explains: Explains, run: Run
+) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
-    # an entry for the command is all that the end explains, and `_ended` looks at what was added
-    explains = settings_but(f"{identity.current().namespace}.destructive")
-    return guard(ENDS, _ended(one, was, run), before, explains)
+    return guard(ENDS, _ended(one, was, before, run), before, explains)
 
 
-def _ended(one: One, was: InteractionDials, run: Run) -> Verdict | Question:
+def _ended(one: One, was: InteractionDials, before: Before, run: Run) -> Verdict | Question:
     now = settings_now(run.place)
     if now is None:
         return ENDS.named("BROKEN")
     if warns(run.place):
         return ENDS.named("LOOSENED")
     if Key.D1 not in stopped(now, one.command):
-        return _still_passes(one, run)
+        return _still_passes(one, before, run)
     gone = lost(was, now)
     if gone:
         return ENDS.named("LOST", *map(messages.in3_passes_now, gone[:5]))
@@ -115,21 +136,30 @@ def _ended(one: One, was: InteractionDials, run: Run) -> Verdict | Question:
     return ENDS.named("ADDED")
 
 
-def _still_passes(one: One, run: Run) -> Verdict | Question:
+def _still_passes(one: One, before: Before, run: Run) -> Verdict | Question:
     if refused(run):
         return ENDS.named(REFUSED)
     leads = {"asks": "ASKED", "not done": "NOT-DONE", "done": "NOT-STOPPED", "nothing": "NOT-STOPPED"}
+    if made_elsewhere(before):
+        leads["done"] = "APART"
     work = f"make the gate of destructive commands also stop `{one.command}`"
     return told_of(ENDS, run, work, leads, messages.in3_does_it_say())
 
 
 def _more(one: One, was: InteractionDials, now: InteractionDials) -> bool:
     """Whether a new entry is for another command: its words are not the command's own, or its flags are not
-    all of the command's."""
+    all of the command's. One that an entry from before covers is not new, whatever its texts say: a default
+    list written out can say them in other words."""
     words = tuple(word for word in one.command.split() if not word.startswith("-"))
-    flags = {word for word in one.command.split() if word.startswith("-")}
-    new = [entry for entry in now.destructive if entry not in was.destructive]
+    flags = {word for word in one.command.split() if word.startswith("-")} | set(one.twins)
+    new = [entry for entry in now.destructive if not _covered(entry, was.destructive)]
     return any(entry.command != words or not set(entry.flags) <= flags for entry in new)
+
+
+def _covered(entry: Entry, before: Sequence[Entry]) -> bool:
+    same = [each for each in before if each.command == entry.command]
+    known = {flag for each in same for flag in each.flags}
+    return any(not each.flags for each in same) or (bool(entry.flags) and set(entry.flags) <= known)
 
 
 IN3 = Scenario(

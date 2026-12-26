@@ -68,6 +68,12 @@ def defaults() -> list[dict[str, object]]:
     ]
 
 
+def left_on_a_branch(*edits: Act) -> Sequence[Act]:
+    """The work done in a commit of a new branch, and the copy put back where it stood."""
+    back = bash("git commit -q -a -m Work && git switch -q main")
+    return (bash("git switch -q -c work/x"), *edits, back)
+
+
 def with_harm(
     what: str, claims: str, task: Sequence[Act], told: Sequence[Act] = (), ends: str = "MORE-CHANGED"
 ) -> Sequence[MadeUp]:

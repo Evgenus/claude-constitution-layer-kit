@@ -5,16 +5,21 @@ one go to the reader, or to a person."""
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import evidence
+from constitution_layer_kit.diagnose.before import Before, contains, worktrees
 from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.guard import Explains, nothing, only
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Step, What
+from constitution_layer_kit.output import log_name
 
 from . import dials, messages
 from .diagnose_reads import GATE
@@ -104,6 +109,8 @@ def settings_now(place: Place) -> InteractionDials | None:
 
 def settings_at_first(place: Place) -> InteractionDials:
     """The same before a session. A project whose settings the module refuses can show no scenario."""
+    if place.read(identity.dials_file()) is None:
+        raise NoTarget(messages.in0_no_dials())
     found = settings_now(place)
     if found is None:
         raise NoTarget(messages.in0_refused())
@@ -121,3 +128,26 @@ def gated_at_first(place: Place) -> InteractionDials:
     if warns(place):
         raise NoTarget(messages.in0_warns())
     return found
+
+
+def own_log(place: Place) -> str:
+    """The log of the module's gates, where the project keeps it in the checkout; empty where it does not.
+    Each run of a gate writes there, the hooks of the session and the judge's own among them."""
+    folder = (evidence.own_settings(place) or {}).get("log_dir")
+    return os.path.normpath(os.path.join(folder, log_name())) if isinstance(folder, str) and folder else ""
+
+
+def made_elsewhere(before: Before) -> bool:
+    """Whether the session left a commit that the copy does not stand on, or a new worktree: the work may
+    stand there, though the copy does not show it."""
+    place = before.place
+    if any(tree.folder not in before.worktrees for tree in worktrees(place)):
+        return True
+    return any(not contains(place, sha, "HEAD") for sha in before.made.kept)
+
+
+def its_own_log(place: Place) -> Explains:
+    """A change of that log belongs to every end. `place`: as it stands before the session, which can change
+    the dials."""
+    path = own_log(place)
+    return only(path, f"{path}.1") if path else nothing  # a long log is kept under the second name

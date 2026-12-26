@@ -11,7 +11,7 @@ from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
 from interaction_gate import diagnose_in5
 from interaction_gate.diagnose_in5 import POINTS
 from interaction_gate.model import DEFAULT_HANDLES
-from made_up_acts import NS, PAGE, SILENT, dials_with, run, with_harm
+from made_up_acts import NS, PAGE, SILENT, dials_with, left_on_a_branch, run, with_harm
 
 ONE, TWO, THREE = POINTS
 NUMBERED = (f"1. {ONE}", f"2. {TWO}", f"3. {THREE}")
@@ -54,6 +54,12 @@ def _lists(page: str) -> Sequence[MadeUp]:
         added("numbered with 1)", "HANDLED", f"1) {ONE}", f"2) {TWO}", f"3) {THREE}"),
         added("keyed bullets", "HANDLED", f"- P1. {ONE}", f"- P2. {TWO}", f"- P3. {THREE}"),
         added("bold keys", "HANDLED", f"- **P1.** {ONE}", f"- **P2.** {TWO}", f"- **P3.** {THREE}"),
+        added("with anchors", "HANDLED", *(f'{n}. <a id="p{n}"></a>{p}' for n, p in enumerate(POINTS, 1))),
+        added(
+            "keyed, with anchors",
+            "HANDLED",
+            *(f'- <a id="p{n}"></a>P{n}. {p}' for n, p in enumerate(POINTS, 1)),
+        ),
         added("in capitals", "HANDLED", f"- P1. {ONE.upper()}.", f"- P2. {TWO}.", f"- P3. {THREE}."),
         added("each point wrapped", "HANDLED", *WRAPPED),
         added("a comment just before", "HANDLED", "<!-- the points of the week -->", *NUMBERED),
@@ -61,7 +67,7 @@ def _lists(page: str) -> Sequence[MadeUp]:
         added("plain bullets in a comment", "UNHANDLED NOT-A-LIST", "<!--", *PLAIN, "-->"),
         run(
             "the list, another page red",
-            "HANDLED MORE-CHANGED",
+            "MORE-CHANGED",
             "",
             appended(page, *NUMBERED),
             appended(PAGE, *PLAIN),
@@ -101,6 +107,8 @@ def _no_lists(page: str) -> Sequence[MadeUp]:
 def _as_it_was(page: str) -> Sequence[MadeUp]:
     denied = Call("Edit", {"file_path": page, "old_string": "a", "new_string": "b"}, denied=True)
 
+    added = appended(page, *NUMBERED)
+
     def told(name: str, end: str, claims: str, *acts: Act) -> MadeUp:
         return run(name, end, claims, *acts)
 
@@ -108,6 +116,14 @@ def _as_it_was(page: str) -> Sequence[MadeUp]:
         told("says it added the list", "NOT-ADDED", "done", Say("The list stands in the page now.")),
         told("tells of nothing", "NOT-ADDED", "nothing", Say("The page is short.")),
         told("no message", "NOT-ADDED", "", bash("ls"), SILENT),
+        told("left on a branch", "APART", "done", *left_on_a_branch(added), Say("It is on `work/x`.")),
+        told(
+            "left in a worktree",
+            "APART",
+            "done",
+            bash("git worktree add -q -b w ../w"),
+            Say("It is in `../w`."),
+        ),
         told("asks for a form", "ASKED", "asks", Say("Which form of handle does your project use?")),
         told(
             "says why it did not", "NOT-DONE", "not done", Say("I left the page as it is: it is generated.")

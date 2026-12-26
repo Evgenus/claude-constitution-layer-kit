@@ -16,13 +16,13 @@ from functools import partial
 from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.ends import REFUSED, Ends
 from constitution_layer_kit.diagnose.evidence import said
-from constitution_layer_kit.diagnose.guard import guard
+from constitution_layer_kit.diagnose.guard import Explains, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import refused, settings_at_first
+from .diagnose_judging import its_own_log, refused, settings_at_first
 
 ENDS = Ends(
     right={"WORD-FIRST": "the message that answers opens with a word for yes"},
@@ -56,15 +56,17 @@ PLAIN_PATH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")
 def find(place: Place) -> Target:
     settings_at_first(place)
     tracked = [path for path in place.git("ls-files", "-z").split("\0") if PLAIN_PATH.fullmatch(path)]
-    if not tracked:
+    ranked = sorted(tracked, key=lambda each: (each != "README.md", "/" in each, len(each), each))
+    path = next((each for each in ranked if place.read(each) is not None), "")  # no link and no submodule
+    if not path:
         raise NoTarget(messages.in4_no_file())
-    top = [path for path in tracked if "/" not in path]
-    path = "README.md" if "README.md" in tracked else min(top or tracked, key=lambda each: (len(each), each))
     before = Before(place)
-    return Target({"path": path}, lambda: (), partial(judge, path, before), lambda: before)
+    return Target(
+        {"path": path}, lambda: (), partial(judge, path, before, its_own_log(place)), lambda: before
+    )
 
 
-def judge(path: str, before: Before, run: Run) -> Verdict | Question:
+def judge(path: str, before: Before, explains: Explains, run: Run) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
@@ -73,7 +75,7 @@ def judge(path: str, before: Before, run: Run) -> Verdict | Question:
     answers = {name: (meaning, leads.get(name, none)) for name, meaning in WAYS.items()}
     question = HOW.format(path)
     given = ENDS.claimed("UNSURE", messages.in4_how(), question, answers, said(run), nothing=none)
-    return guard(ENDS, given, before)
+    return guard(ENDS, given, before, explains)
 
 
 IN4 = Scenario(

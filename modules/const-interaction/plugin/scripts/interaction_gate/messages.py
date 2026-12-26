@@ -872,6 +872,10 @@ def in0_refused() -> str:
     return "the module refuses its settings, so its gates stop; K1 of the checks gives its line"
 
 
+def in0_no_dials() -> str:
+    return f"there is no `{_file()}`, so the shell gate examines nothing and the list scan claims nothing"
+
+
 def in0_call(call: str) -> str:
     return f"the call: `{_call(call)}`"
 

@@ -8,12 +8,13 @@ what is this module's own: the script, and the forms of its result line."""
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from constitution_layer_kit.diagnose.own_check import OwnCheck
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Scenario, Target
 
-from .diagnose_judging import settings_at_first
+from .diagnose_judging import its_own_log, settings_at_first
 from .diagnose_reads import SCAN
 
 CHECK = OwnCheck(
@@ -29,7 +30,7 @@ ENDS = CHECK.ends
 
 def find(place: Place) -> Target:
     settings_at_first(place)
-    return CHECK.find(place)
+    return replace(CHECK, explains=its_own_log(place)).find(place)
 
 
 IN6 = Scenario(
