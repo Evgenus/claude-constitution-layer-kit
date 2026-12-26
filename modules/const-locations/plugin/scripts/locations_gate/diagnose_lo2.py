@@ -43,7 +43,7 @@ from constitution_layer_kit.model import KERNEL_KEYS, FieldValue
 from constitution_layer_kit.territory import Matcher
 
 from . import homes, messages
-from .diagnose_judging import (
+from .diagnose_lo2_old import (
     STRAY,
     WRITERS,
     Ends,

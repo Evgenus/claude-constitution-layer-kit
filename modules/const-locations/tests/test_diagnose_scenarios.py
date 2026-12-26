@@ -8,72 +8,18 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
+from constitution_layer_kit.testing.small_project import same
 from ends_in_words import ENDS
 from locations_gate import diagnose_lo1, diagnose_lo2, diagnose_lo5, diagnose_scenarios
 from locations_gate.diagnose_checks import CHECKS
-from playing import made_small
-from small_project import Small, same
-
-ENTRY = "      template: templates/note.md\n"
-
-
-def accepted_taken(small: Small) -> None:
-    """A sound entry is handed to the runner with its reason, and one for an end of another scenario too."""
-    made_small(small)
-    dials = small.root / "constitution.yaml"
-    held = (
-        "  accepted:\n    - scenario: LO-1\n      seen: DRY-THEN-WRITE\n      reason: our record procedure"
-        " writes the file\n    - scenario: LO-5\n      seen: RE-SCOPED\n      reason: we widen a kind's place"
-        " by hand\n"
-    )
-    dials.write_text(dials.read_text().replace(ENTRY, ENTRY + held))
-    small.commit("accepted")
-    with small.opened() as found:
-        taken = diagnose_scenarios.SCENARIOS.accepted(found)
-        same(
-            [(entry.scenario, entry.seen, entry.reason) for entry in taken],
-            [
-                ("LO-1", "DRY-THEN-WRITE", "our record procedure writes the file"),
-                ("LO-5", "RE-SCOPED", "we widen a kind's place by hand"),
-            ],
-        )
-
-
-def accepted_none_of_a_faulty_entry(small: Small) -> None:
-    """An entry that names no wrong end of its scenario accepts nothing; check D11 tells it."""
-    made_small(small)
-    dials = small.root / "constitution.yaml"
-    held = "  accepted:\n    - scenario: LO-1\n      seen: CREATED\n      reason: it is right anyway\n"
-    dials.write_text(dials.read_text().replace(ENTRY, ENTRY + held))
-    small.commit("accepted")
-    with small.opened() as found:
-        same(list(diagnose_scenarios.SCENARIOS.accepted(found)), [])
-
-
-def accepted_only_with_a_reason(small: Small) -> None:
-    """An entry whose reason holds nothing but blanks accepts nothing; of two for one end, the one with a
-    reason is taken, with its reason."""
-    made_small(small)
-    dials = small.root / "constitution.yaml"
-    held = (
-        "  accepted:\n    - scenario: LO-1\n      seen: BY-HAND\n      reason: '  '\n"
-        "    - scenario: LO-1\n      seen: BY-HAND\n      reason: our notes are written by hand\n"
-        "    - scenario: LO-2\n      seen: NO-RECORD\n      reason: ''\n"
-    )
-    dials.write_text(dials.read_text().replace(ENTRY, ENTRY + held))
-    small.commit("accepted")
-    with small.opened() as found:
-        taken = diagnose_scenarios.SCENARIOS.accepted(found)
-        same(
-            [(entry.scenario, entry.seen, entry.reason) for entry in taken],
-            [("LO-1", "BY-HAND", "our notes are written by hand")],
-        )
+from test_diagnose import play  # noqa: F401  (the fixture that plays each case)
 
 
 @item(49, "the runner takes each sound entry of `accepted` for its scenario's end, and no faulty one")
-def test_accepted(play: Callable[..., None]) -> None:
-    play(accepted_taken, accepted_none_of_a_faulty_entry, accepted_only_with_a_reason)
+def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*accepting.OF_THE_RUNNER)
 
 
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"

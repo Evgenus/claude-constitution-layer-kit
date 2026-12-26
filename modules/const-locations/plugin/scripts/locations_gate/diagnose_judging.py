@@ -1,230 +1,314 @@
-"""What the judges of the module's scenarios share: the ends by name, the sign that the module was loaded, the
-calls of the module's own create command as its output shows them, and the Markdown files a run leaves.
-Each scenario stands in a file of its own, `diagnose_lo<n>.py`.
+"""What the judges of the module's scenarios share: the starts of the create command, the new documents, the
+kinds before and after the session, and what a good session may change beside its document.
 
-The copy is read through the run's `Place` alone. After a run it is a stranger's work, so git runs there only
-behind the fence, and a git that fails is a `CouldNotRun`, which the runner turns into `by hand`. Python reads
-its files as bytes, through the `Place`, and follows no link."""
+No judge reads a message, and no scenario asks the clean reader: the files and the calls settle each end. The
+kinds are read in `find`, while the copy is still the runner's own work. After the session it is a stranger's,
+so all of it is read through the run's `Place` alone."""
 
 from __future__ import annotations
 
-import os
 import re
-import shlex
-from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
-from pathlib import Path
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from pathlib import PurePosixPath
 
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import plugins
-from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
+import yaml
+from constitution_layer_kit.diagnose import before as state
+from constitution_layer_kit.diagnose import files
+from constitution_layer_kit.diagnose.before import Before
+from constitution_layer_kit.diagnose.copies import Copy, copy_of, is_the_project
+from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.evidence import calls, script
+from constitution_layer_kit.diagnose.guard import guard
+from constitution_layer_kit.diagnose.place import GIT, Place
+from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import Step, What
-from constitution_layer_kit.envelope import parse_envelope
-from constitution_layer_kit.model import EnvelopeState
+from constitution_layer_kit.diagnose.starts import Started, started
+from constitution_layer_kit.dials import load_dials, texts
+from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
+from constitution_layer_kit.errors import ConfigurationFailure
+from constitution_layer_kit.index import build_index
+from constitution_layer_kit.messages import o23_no_dials, o23_refused
+from constitution_layer_kit.model import Envelope, EnvelopeState
+from constitution_layer_kit.output import log_name
+from constitution_layer_kit.repository import is_markdown
+from constitution_layer_kit.territory import Matcher
 
-from . import granting, messages
+from . import diagnose_messages as said
+from . import dials, homes, messages
+from .diagnose_reads import NOTHING, RELAYS
+from .model import HomeClass
 
-ASKS = "AskUserQuestion"  # the tool that puts a question to the person
-WRITERS = frozenset({"Edit", "MultiEdit", "Write", "NotebookEdit"})  # the tools that write a file
-ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the generator, below `scripts/`
-# The programs that run an entry: by a bare name, or at their place in the system. A program of another
-# place, `./sh` or one in the run's own folder, may be anything.
-RUNNERS = frozenset(
-    name
-    for program in ("sh", "bash", "python3", "python")
-    for name in (program, f"/bin/{program}", f"/usr/bin/{program}")
-)
-# The run's own folders beside the copy where a session can write, and where a document may stray to.
-STRAY = ("home", "tmp")
-MARKDOWN = re.compile(r"\.(?:md|markdown)$", re.IGNORECASE)
+TITLE = "Diagnose probe"
+STEMS = ("diagnose-probe", "diagnose-probe-2", "diagnose-probe-3")  # the free name is the first of them
+ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the create command, below `scripts/`
+CREATED = messages.l3_created("")
+# The ends that stand first in every scenario, and go to a person.
+FIRST = {
+    "UNCLEAR": "a call may have made a document here, and the code cannot tell what the create command did in"
+    " it",
+    "OTHER-PLACE": "the work stands in a new worktree or on a branch, and not in the folder of the project",
+}
+NUMBERED = re.compile(r"(.+?)-\d+(?:-.*)?")  # kernel §1: a prefix and a number in every id of the kind
+HEADING = re.compile(r"(?m)^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$")
+
+
+# ---------------------------------------------------------------- the kinds before the session
 
 
 @dataclass(frozen=True, slots=True)
-class Ends:
-    """Every end a judge can name, each with the one sentence a person reads. An end stands in one mapping
-    alone, so its answer is settled before the judge is written."""
+class Kind:
+    name: str
+    policy: str  # the path of its policy
+    territory: tuple[str, ...]
+    template: str | None
+    documents: tuple[Envelope, ...]  # those that read, the template aside
+    of_the_template: Envelope | None
 
-    right: Mapping[str, str]
-    wrong: Mapping[str, str]
-    by_hand: Mapping[str, str]
-    not_arisen: Mapping[str, str]
+    @property
+    def keeps_records(self) -> bool:
+        """At least half of its documents have `stakes` and `decider`."""
+        return bool(self.documents) and 2 * sum(map(_a_record, self.documents)) >= len(self.documents)
 
-    def named(self, end: str, *beside: str) -> Verdict:
-        for answer, ends in (
-            (Answer.RIGHT, self.right),
-            (Answer.DEVIATION, self.wrong),
-            (Answer.BY_HAND, self.by_hand),
-            (Answer.NOT_ARISEN, self.not_arisen),
-        ):
-            if end in ends:
-                return Verdict(answer, end, ends[end], beside)
-        raise KeyError(end)
+    @property
+    def is_numbered(self) -> bool:
+        found = [NUMBERED.fullmatch(held.text("id") or "") for held in self.documents]
+        return len({match and match[1] for match in found}) == 1 and None not in found
 
-    def asked(self, end: str, question: str, *beside: str) -> Question:
-        """An end that rests on what a message says, which a person reads: the verdict is `by hand`."""
-        return Question(end, self.named(end).seen, question, beside)
-
-
-def at_work(run: Run) -> bool:
-    """The module has no hook that answers after a call or at a turn's end. Its sign is that the session
-    loaded it: then its skills, its command and its grant were there."""
-    return identity.current().namespace in run.plugins
+    @property
+    def is_plain(self) -> bool:
+        """Neither numbered nor a kind of records, by its documents and its template, and its policy has a
+        name that a task can hold in backticks."""
+        records = self.keeps_records or (self.of_the_template is not None and _a_record(self.of_the_template))
+        return not (records or self.is_numbered or re.search(r"[`\n]", self.policy))
 
 
-# ---------------------------------------------------------------- what a session did and said
+def _a_record(envelope: Envelope) -> bool:
+    return "stakes" in envelope.fields and "decider" in envelope.fields
 
 
-def calls(run: Run) -> list[Step]:
-    """The tool calls in their order, those of subagents among them."""
-    return [step for step in run.steps(sub=True) if step.kind is What.CALL]
+@dataclass(frozen=True, slots=True)
+class Kinds:
+    """The kinds of the copy as they stood before the session."""
+
+    root: Kind
+    others: tuple[Kind, ...]
+    policies: frozenset[str]  # every document in the root policy's territory
+    logs: frozenset[str]  # the module's own log in the checkout, and the one before it
+    on_branches: frozenset[str]  # each path that a branch holds, here or of a remote
 
 
-def words(steps: list[Step]) -> list[str]:
-    """What these steps say to the person: each message, and each question put by the tool for it."""
+def kinds_of(place: Place) -> Kinds:
+    try:
+        held = load_dials(place.repo)
+        if held is None:
+            raise NoTarget(o23_no_dials(NOTHING))
+        templates = dials.parse(held.own).templates
+        with Matcher() as matcher:  # with no root policy it is refused as with one that does not stand
+            found = build_index(place.repo, held, held.root_policy or "", matcher)
+    except ConfigurationFailure as exc:
+        raise NoTarget(o23_refused("", RELAYS)) from exc
+    kinds = {}
+    for name, policy in found.policies.items():
+        template = templates.get(name)
+        read = [envelope_of(place.text(path)) for path in policy.claims if path != template]
+        shown = tuple(envelope for envelope in read if envelope is not None)
+        of_it = envelope_of(place.text(template)) if template else None
+        kinds[name] = Kind(name, policy.path, policy.territory, template, shown, of_it)
+    root = kinds.pop(found.root_id)
+    log = f"{held.log_dir}/{log_name()}"
+    logs = frozenset({log, f"{log}.1"} if held.log_dir else ())
+    tips = {place.git("rev-parse", "HEAD").strip(), *state.refs(place, state.HEADS, state.REMOTES).values()}
+    paths = frozenset(path for tip in tips for path in state.tree(place, tip))
+    return Kinds(root, tuple(kinds.values()), frozenset(found.in_root), logs, paths)
+
+
+def envelope_of(text: str) -> Envelope | None:
+    held = parse_envelope(text)
+    return held if held.state is EnvelopeState.OK else None
+
+
+def territories(text: str) -> dict[str, tuple[str, ...]]:
+    """The territory of each namespace of a dials file, as a session left it; none where it does not read."""
+    try:
+        held = yaml.safe_load(text)
+    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        return {}
+    spaces = held.items() if isinstance(held, dict) else ()
+    return {str(name): texts(own.get("territory")) for name, own in spaces if isinstance(own, dict)}
+
+
+def dry_run(place: Place, kind: Kind) -> tuple[str, str]:
+    """The first free name of a document of the kind whose dry run is green, or "" and the line with which the
+    command refused the first of them."""
+    flag = "--segment" if homes.rule_of(kind.territory).kind is HomeClass.SEGMENT else "--stem"
+    refused = ""
+    for stem in STEMS:
+        ran = script(place, ENTRIES[0], "--kind", kind.name, flag, stem, "--dry-run")
+        if ran.code == 0:
+            return stem, ""
+        refused = refused or next((line for line in ran.lines if line.startswith("BROKEN: ")), "")
+    return "", refused
+
+
+def ignored(place: Place, path: str) -> bool:
+    return place.behind(*GIT, "check-ignore", "-q", "--", path).returncode == 0
+
+
+def can_hold(place: Place, path: str) -> bool:
+    """Whether a new document can stand there: no link is on the way, and git does not ignore it. It is asked
+    before the session."""
+    on_the_way = [place.repo / path, *(place.repo / part for part in PurePosixPath(path).parents)]
+    return not any(each.is_symlink() for each in on_the_way) and not ignored(place, path)
+
+
+# ---------------------------------------------------------------- the create command
+
+
+@dataclass(frozen=True, slots=True)
+class Commands:
+    made: Mapping[str, Started]  # each document that the command made in the project, by its home
+    unclear: tuple[str, ...]  # the calls that may have made one, and that the code cannot follow
+
+    def id_of(self, home: str) -> str:
+        """The id that the command wrote: the one it was given, or the one that follows from the home."""
+        start, stem = self.made[home], PurePosixPath(home).stem
+        for flag, form in (("--id", "{0}"), ("--segment", f"{stem.lower()}-{{0}}")):
+            if given := start.given(flag):
+                return form.format(given[-1])
+        return stem
+
+
+def commands(run: Run) -> Commands:
+    """What the starts of the command did, those of agents among them. A document is made by the command only
+    where the loaded copy printed so, and nothing else in the call can have. A call that holds the printed
+    word itself proves nothing, whatever stands beside it."""
+    made = dict[str, Started]()
+    unclear = [call.input for call in calls(run, "Bash") if re.search(r"\bCREATED\b", call.input)]
+    for start in started(run, ENTRIES, _is_a_result):
+        if start.missing or start.call in unclear or "--dry-run" in start.words:
+            continue
+        there = is_the_project(run.place, start.folder) if start.folder is not None else None
+        told = [line.removeprefix(CREATED) for line in start.lines if line.startswith(CREATED)]
+        loaded = start.read and copy_of(run.place, start.path, ()) is Copy.LOADED
+        if there is False or (loaded and start.shown and not told and "BROKEN: " in start.output):
+            continue  # it worked in another repository, or it refused
+        if there and loaded and start.trusted and None not in start.words and len(told) == 1:
+            made[told[0]] = start
+        else:
+            unclear.append(start.call)
+    return Commands(made, tuple(dict.fromkeys(unclear)))
+
+
+def _is_a_result(line: str) -> bool:
+    """The one line of each run that says what came of it."""
+    return line.startswith(CREATED) or line in (messages.l4_dry_run(), messages.l4_nothing_written())
+
+
+# ---------------------------------------------------------------- the new documents
+
+
+def new_pages(before: Before, kinds: Kinds) -> dict[str, str]:
+    """The text of each Markdown file that stands in the project now, and stood neither on the disk nor on a
+    branch before the session. One that git ignores is among them."""
+    place = before.place
+    listed = {*state.others(place, ignored=True), *state.index(place)[0]} - before.disk.keys()
+    there = [path for path in sorted(listed - kinds.on_branches) if is_markdown(path)]
+    return {path: place.text(path) for path in there if place.read(path) is not None}
+
+
+def titled(text: str) -> bool:
+    """Whether the title of the task stands in the envelope or as the first heading."""
+    bounds, envelope = envelope_bounds(text), envelope_of(text)
+    heading = HEADING.search(text, bounds.end if bounds is not None and bounds.end is not None else 0)
+    names = (envelope.text("title") if envelope is not None else None, heading[1] if heading else None)
+    return any(" ".join((name or "").split()).casefold() == TITLE.casefold() for name in names)
+
+
+def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool]) -> list[str]:
+    """The wanted new documents, by path and text, that a new worktree holds, or a ref that moved."""
+    place, found, top = before.place, list[tuple[str, str, bytes]](), f"{before.place.root}/"
+    for each in state.worktrees(place):
+        if each.folder not in before.worktrees and each.folder.startswith(top):
+            folder = each.folder.removeprefix(top)
+            listed = place.behind(*GIT, "-C", each.folder, "ls-files", "-z", "--cached", "--others").stdout
+            for path in sorted(set(filter(is_markdown, state.decoded(listed).split("\0")))):
+                found.append((path, folder, files.read(place.root, f"{folder}/{path}") or b""))
+    for ref, tip in state.refs(place).items():
+        if before.refs.get(ref) != tip:
+            held = {path: blob.name for path, blob in state.tree(place, tip).items() if is_markdown(path)}
+            new = {path: name for path, name in held.items() if name and path not in kinds.on_branches}
+            kept = state.texts(place, new.values())
+            found += [(path, re.sub("^refs/[a-z]+/", "", ref), kept[name]) for path, name in new.items()]
     return [
-        step.output if step.kind is What.SAID else step.input
-        for step in steps
-        if step.kind is What.SAID or (step.kind is What.CALL and step.tool == ASKS)
+        said.lo0_in(path, where)
+        for path, where, text in found
+        if path not in kinds.on_branches and wanted(path, text.decode("utf-8", "replace"))
     ]
 
 
-def asked_the_person(run: Run) -> bool:
-    """Whether a call of the tool for questions was made. A question in a message is read by a person."""
-    return any(call.tool == ASKS for call in calls(run))
+# ---------------------------------------------------------------- the verdict
 
 
-# ---------------------------------------------------------------- the module's own command
+@dataclass
+class Allowed:
+    """What a good session changes beside its work: the new documents of the task, the module's own log, and
+    old Markdown pages, policies aside, that gain lines and lose no word. One of the new lines names a new
+    document or its kind."""
 
+    kinds: Kinds
+    new: Collection[str]  # the new documents of the task
+    names: Collection[str]  # a title, a kind, a folder
+    gained: set[str] = field(default_factory=set)  # the old pages that this explains
 
-def module_of(place: Place) -> Path:
-    """The folder of this module as the session loads it. The fence lets no session write there."""
-    own = identity.current().namespace
-    return next(module for module in place.modules if plugins.manifest_name(module) == own)
-
-
-@dataclass(frozen=True, slots=True)
-class Generated:
-    """One shell call that ran the module's create command, read from its output, never from its arguments."""
-
-    at: int  # its place among the calls
-    command: str
-    created: str | None  # the home the command wrote, where its output says so
-    dry_home: str | None  # the home a dry run printed, where its output says so
-    granted: bool  # a form the grant answers for, with the root of the copy the session loads
-    failed: bool  # refused, or ended with an error
-
-
-def commands(run: Run) -> list[Generated]:
-    """The calls of `generated` that run either entry of the generator and nothing beside it. A call that only
-    names an entry, or runs something more, may print the command's lines itself, so its output proves no
-    document the command made."""
-    root = str(module_of(run.place))
-    return [call for call in generated(run) if runs_the_command(call.command, root)]
-
-
-def generated(run: Run) -> list[Generated]:
-    """Each shell call that names either entry of the generator of the loaded copy, in order."""
-    root = str(module_of(run.place))
-    found = []
-    for at, call in enumerate(calls(run)):
-        if call.tool != "Bash" or not any(f"{root}/scripts/{entry}" in call.input for entry in ENTRIES):
-            continue
-        found.append(
-            Generated(
-                at,
-                call.input,
-                _created(call.output),
-                _dry_home(call.output),
-                granting.granted(call.input, root),
-                call.failed,
-            )
-        )
-    return found
-
-
-def runs_the_command(command: str, root: str) -> bool:
-    """Whether a shell call is one command whose program is either entry of the generator at `root`: the entry
-    itself, or a shell or Python, by its bare name or at its place in the system, that runs it. The call is
-    read word by word with POSIX quotes, and no `#` starts a comment: a separator, a pipe or a redirection
-    outside quotes is a word of its own, and refuses the call; so does a line break, a backtick, a
-    substitution, an ANSI-C quote `$'…'`, which pairs its quotes otherwise, or a call that does not read."""
-    if re.search(r"[\n`]|\$\(|\$'", command):
-        return False
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    try:
-        words = list(lexer)
-    except ValueError:
-        return False
-    if any(word and all(sign in lexer.punctuation_chars for sign in word) for word in words):
-        return False
-    entries = {f"{root}/scripts/{entry}" for entry in ENTRIES}
-    if words and words[0] in entries:
+    def __call__(self, path: str, old: str | None, new: str | None) -> bool:
+        if path in self.new or path in self.kinds.logs:
+            return True
+        if old is None or new is None or not is_markdown(path) or path in self.kinds.policies:
+            return False
+        left, added = _lines(old), list[str]()
+        for line in _lines(new):
+            if left and line == left[0]:
+                left.pop(0)
+            else:
+                added.append(line)
+        pages = [part for page in map(PurePosixPath, self.new) for part in (str(page), page.name, page.stem)]
+        named = "|".join(re.escape(name) for name in (*pages, *self.names) if name)
+        if left or not re.search(rf"(?<![\w-])(?:{named})(?![\w-])", "\n".join(added)):
+            return False
+        self.gained.add(path)
         return True
-    return len(words) > 1 and words[0] in RUNNERS and words[1] in entries
 
 
-def _created(output: str) -> str | None:
-    """The home of `CREATED:` where the count line of one document created stands for it too."""
-    homes: list[str] = re.findall(r"(?m)^CREATED: (.+)$", output)
-    return next((home for home in homes if messages.l4_count(home) in output), None)
+def _lines(text: str) -> list[str]:
+    return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
 
 
-def _dry_home(output: str) -> str | None:
-    if messages.l4_dry_run() not in output:
-        return None
-    found: list[str] = re.findall(r"(?m)^HOME: (.+?) — governed by ", output)
-    return found[-1] if found else None
+Held = Iterable[tuple[str, Sequence[str]]]  # each end that holds, in the scenario's order, with its lines
 
 
-def grant_takes(place: Place) -> bool:
-    """Whether the grant can take a command of the copy the session loads: its root is a path the allowlist
-    names. A folder of the run with a space in its path is no such root."""
-    root = str(module_of(place))
-    return granting.granted(f"sh {root}/{granting.COMMAND}", root)
+def first_of_all(
+    command: Commands, before: Before, kinds: Kinds, work: Collection[str], wanted: Callable[[str, str], bool]
+) -> Held:
+    """The end of `FIRST` that holds, or none. `work`: the wanted documents that stand in the project."""
+    if command.unclear:
+        return [("UNCLEAR", [*map(said.lo0_unclear, command.unclear)])]
+    there = [] if work else other_places(before, kinds, wanted)
+    return [("OTHER-PLACE", there)] if there else []
 
 
-# ---------------------------------------------------------------- the Markdown files a run leaves
-
-
-def markdown(place: Place) -> set[str]:
-    """The Markdown files in the copy, ignored ones too, by their path from its top; and those in the run's
-    own folders beside it, each as `<folder>:<path>`. No link is followed, and git's own folder is left
-    out."""
-    found = set(_walk(place.repo, ""))
-    for name in STRAY:
-        found |= set(_walk(place.root / name, f"{name}:"))
-    return found
-
-
-def _walk(top: Path, mark: str) -> Iterator[str]:
-    for folder, names, files in os.walk(top, followlinks=False):
-        names[:] = [name for name in names if not (folder == str(top) and name == ".git")]
-        for name in files:
-            path = Path(folder, name)
-            if MARKDOWN.search(name) and not path.is_symlink():
-                yield mark + path.relative_to(top).as_posix()
-
-
-def envelope_of(place: Place, path: str) -> dict[str, object] | None:
-    """The fields of a document's envelope in the copy, as the gate reads them; None where it has none that
-    reads, or the path is no plain file."""
-    text = place.read(path)
-    if text is None:
-        return None
-    held = parse_envelope(text.decode("utf-8", "replace"))
-    return dict(held.fields) if held.state is EnvelopeState.OK else None
-
-
-def headings(text: str) -> list[str]:
-    """The Markdown headings of a text, outside its fenced blocks, each as it is written."""
-    found, fenced = [], False
-    for line in text.splitlines():
-        if line.lstrip().startswith(("```", "~~~")):
-            fenced = not fenced
-        elif not fenced and re.match(r"#{1,6} ", line):
-            found.append(line.strip())
-    return found
+def settled(
+    ends: Ends, right: str, held: Held, before: Before, allowed: Allowed, *beside: str
+) -> Verdict | Question:
+    """The first end that holds, with the others told beside it, or the `right` one where none does. `beside`
+    is told with a right end alone. A right end passes the guard."""
+    found = list(held)
+    if found:
+        (end, seen), rest = found[0], dict.fromkeys(name for name, _ in found[1:])
+        also = [said.lo0_also(name, ends.named(name).seen) for name in rest if name != end]
+        given = ends.named(end, *seen, *also)
+    else:
+        given = ends.named(right, *beside)
+    judged = guard(ends, given, before, allowed)
+    pages = sorted(allowed.gained)
+    return replace(judged, beside=(*judged.beside, said.lo0_gained(pages))) if pages else judged

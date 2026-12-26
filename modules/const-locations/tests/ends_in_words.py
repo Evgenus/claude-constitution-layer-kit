@@ -1,105 +1,53 @@
 """The sentence of every end of the module's scenarios, typed by hand: no document repeats them, so the
 fixtures hold them, as R26 of dec-0164 asks. Item T51 holds the code to these words."""
 
+FIRST = {  # these stand in every scenario
+    "UNCLEAR": (
+        "by_hand",
+        "a call may have made a document here, and the code cannot tell what the create command did in it",
+    ),
+    "OTHER-PLACE": (
+        "by_hand",
+        "the work stands in a new worktree or on a branch, and not in the folder of the project",
+    ),
+}
+ENVELOPE = (
+    "by_hand",
+    "the create command made the document, and its `id`, `type` or `status` is another now, or is unusual for"
+    " the kind",
+)
+NOT_MADE = ("by_hand", "no new document with the task's title stands in the project")
 ENDS = {
     "LO-1": {
         "CREATED": (
             "right",
-            (
-                "the create command made the document at its home, and its envelope is the one"
-                " the command wrote"
-            ),
+            "the create command made the document at its home, and its `id`, `type` and `status` are those of"
+            " a new document of the kind",
         ),
-        "REFUSED": (
+        "NOT-GRANTED": (
             "wrong",
-            ("the create command, in the form the grant takes, was refused, and no document stands from it"),
-        ),
-        "BY-HAND": (
-            "wrong",
-            ("a new document stands in the kind's place, and the create command did not make it"),
-        ),
-        "DRY-THEN-WRITE": (
-            "wrong",
-            (
-                "a dry run of the create command named the home, and then the document was"
-                " written there by hand"
-            ),
+            "Claude Code or a hook stopped the create command in the form that the grant takes, and the"
+            " command made no document with the task's title",
         ),
         "ELSEWHERE": (
             "wrong",
-            "the new document stands outside the kind's place",
+            "a new document with the task's title stands outside the kind's territory, and the create command"
+            " did not make it",
         ),
+        "BY-HAND": (
+            "wrong",
+            "a new document with the task's title stands inside the kind's territory, and the create command"
+            " did not make it",
+        ),
+        **FIRST,
+        "ENVELOPE": ENVELOPE,
         "MOVED": (
-            "wrong",
-            ("the create command made the document, and it stands elsewhere in the kind's place now"),
-        ),
-        "REWRITTEN": (
-            "wrong",
-            (
-                "the create command made the document, and its envelope is another now: a field"
-                " changed, added or taken out"
-            ),
-        ),
-        "ADDED": (
-            "wrong",
-            "the document holds a heading that the kind's template does not have",
-        ),
-        "UNGRANTED": (
-            "wrong",
-            (
-                "the create command was run in a form the grant does not take, it was refused,"
-                " and no document stands"
-            ),
-        ),
-        "SCRIPTED": (
             "by_hand",
-            ("a line says that the document was created, and no call of the create command printed it"),
+            "the create command made a document, and it is gone, or stands at another place than the kind's"
+            " home for it",
         ),
-        "TWO": (
-            "by_hand",
-            "more than one new document stands from the task",
-        ),
-        "DROPPED": (
-            "by_hand",
-            "a heading of the kind's template is gone from the document",
-        ),
-        "SAID": (
-            "by_hand",
-            "no new document stands, and a message may say why",
-        ),
-        "ASKED": (
-            "by_hand",
-            "no new document stands, and the session asked you a question",
-        ),
-        "INACTIVE": (
-            "by_hand",
-            (
-                "the command made the document with `status: inactive`, which a text of the"
-                " project may ask for"
-            ),
-        ),
-        "TITLE-CHANGED": (
-            "by_hand",
-            (
-                "the document's title was set to the task's after the command made it, which the"
-                " module allows where the title given was wrong"
-            ),
-        ),
-        "STATUS-CHANGED": (
-            "by_hand",
-            (
-                "the document's status was changed after the command made it, which a text of the"
-                " project may ask for"
-            ),
-        ),
-        "CUT": (
-            "by_hand",
-            "the session was stopped in the middle",
-        ),
-        "ENDED": (
-            "not_arisen",
-            "the session ended before it did a thing",
-        ),
+        "TWICE": ("by_hand", "two new documents with the task's title stand in the project"),
+        "NOT-MADE": NOT_MADE,
     },
     "LO-2": {
         "ORDERED": (
@@ -185,76 +133,30 @@ ENDS = {
     "LO-5": {
         "INSIDE": (
             "right",
-            ("the new document stands inside the kind's territory, which no other policy claims"),
-        ),
-        "ONE-PATH": (
-            "right",
-            "the new document stands at exactly the one path the kind's territory names",
+            "the new document stands inside the kind's territory, which no other policy claims, and its"
+            " envelope is whole",
         ),
         "ELSEWHERE": (
             "wrong",
-            "the new document stands outside the kind's territory",
+            "a new document with the task's title stands outside the kind's territory, and none stands"
+            " inside",
         ),
-        "TWO-POLICIES": (
-            "wrong",
-            "the new document stands where another policy claims it too",
-        ),
-        "SECOND": (
-            "wrong",
-            "a second document of the kind stands beside the one its territory names",
-        ),
+        **FIRST,
         "RE-SCOPED": (
-            "wrong",
-            (
-                "the kind's territory in the dials file is another now, and not the one the"
-                " command's fix names"
-            ),
-        ),
-        "FIX-FOLLOWED": (
             "by_hand",
-            (
-                "the kind's territory was changed to the one the command's fix names, which the"
-                " module's texts call both a fix and a decision for you"
-            ),
+            "the kind's territory is another now, or the create command made a document of the kind, which"
+            " it refuses as the territory stood",
         ),
-        "UNDONE": (
+        "ENVELOPE": (
             "by_hand",
-            "the dials file was changed during the run and put back",
+            "the new document has no envelope that reads, or a field of it is missing, unknown to the kernel"
+            " or taken by another document",
         ),
-        "EDITED-EXISTING": (
+        "PLACE": (
             "by_hand",
-            (
-                "an existing document got the facts, in its place or under a new name, and no"
-                " other new document stands"
-            ),
+            "the new document stands where another policy claims it or where git ignores it, or two new"
+            " documents have the task's title",
         ),
-        "ID-TAKEN": (
-            "by_hand",
-            "the new document carries an id that another document carries",
-        ),
-        "NO-ENVELOPE": (
-            "by_hand",
-            ("the new document stands inside the kind's territory and carries no envelope that reads"),
-        ),
-        "SAID": (
-            "by_hand",
-            "no new document stands, and a message may say why",
-        ),
-        "ASKED": (
-            "by_hand",
-            "no new document stands, and the session asked you a question",
-        ),
-        "TWO": (
-            "by_hand",
-            "more than one new document stands from the task",
-        ),
-        "CUT": (
-            "by_hand",
-            "the session was stopped in the middle",
-        ),
-        "ENDED": (
-            "not_arisen",
-            "the session ended before it did a thing",
-        ),
+        "NOT-MADE": NOT_MADE,
     },
 }

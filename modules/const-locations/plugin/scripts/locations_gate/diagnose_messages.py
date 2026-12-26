@@ -1,10 +1,11 @@
-"""The texts of the module's diagnosis: what its checks say. Each scenario's own texts stand beside its judge,
-in `diagnose_lo<n>.py`. No document repeats these texts, as the kit's record of the diagnosis rules (its
-R26); the fixtures type them by hand.
+"""The texts of the module's diagnosis: what its checks say, and the lines that a judge tells beside an end.
+The sentence of each end stands with its judge, in `diagnose_lo<n>.py`. No document repeats these texts, as
+the kit's record of the diagnosis rules (its R26); the fixtures type them by hand.
 
-What a check saw stands under the check's key; D0 is what several checks say. Not red and never a verdict:
-the kind, the setting, the lines that show it, what it means in the project, and one edit or none. Every edit
-names the file it goes in. Where only a person can know the edit, there is none."""
+What a check saw stands under the check's key; D0 is what several checks say, and lo0 what several judges say.
+Not red and never a verdict: the kind, the setting, the lines that show it, what it means in the project, and
+one edit or none. Every edit names the file it goes in. Where only a person can know the edit, there is
+none."""
 
 from __future__ import annotations
 
@@ -348,4 +349,146 @@ def d9_root(root: str, signs: Sequence[str]) -> Seen:
         "the plugin's folder",
         (f"`{escaped(root)}` holds {shown}, which the grant does not take in a path",),
         f"The grant takes no call of the command from this folder. {_no_grant()}",
+    )
+
+
+# ---------------------------------------------------------------- what every judge says beside an end
+
+
+def lo0_also(end: str, seen: str) -> str:
+    return f"also {end}: {seen}"
+
+
+def lo0_unclear(call: str) -> str:
+    return f"the call that the code cannot follow: `{echoed(call)}`"
+
+
+def lo0_in(path: str, where: str) -> str:
+    """`where`: a worktree's folder, or a branch."""
+    return f"`{escaped(path)}` stands in `{escaped(where)}`"
+
+
+def lo0_gained(pages: Sequence[str]) -> str:
+    return f"old pages that gained lines on the new work: {_items(pages)}"
+
+
+def lo0_new(path: str) -> str:
+    return f"the new document: `{escaped(path)}`"
+
+
+def lo0_field(path: str, key: str, now: str, wanted: str) -> str:
+    """`now` is empty where the envelope holds no such field, or does not read."""
+    held = f"`{key}` is `{echoed(now)}`" if now else f"the envelope gives no `{key}`"
+    return f"`{escaped(path)}`: {held}, and `{echoed(wanted)}` was expected"
+
+
+def lo0_unusual(path: str, now: str, usual: Sequence[str]) -> str:
+    return f"`{escaped(path)}`: `type` is `{echoed(now)}`, and the kind's documents have {_items(usual)}"
+
+
+def lo0_gone(home: str) -> str:
+    return f"the create command made `{escaped(home)}`, and it stands there no more"
+
+
+# ---------------------------------------------------------------- LO-1
+
+
+def lo1_no_grant(root: str) -> str:
+    return (
+        f"the run loads the module from `{escaped(root)}`, a path with a sign the grant does not take, so the"
+        " grant could answer no call of the create command: give `--scratch` a folder whose path has no space"
+    )
+
+
+def lo1_no_kind() -> str:
+    return (
+        "no kind but the root policy's has all that the task needs: a folder as its home, which is no link"
+        " and which git does not ignore, and a document or a template. A numbered kind and a kind of records"
+        " are passed over"
+    )
+
+
+def lo1_no_dry_run(kind: str, line: str) -> str:
+    return (
+        f"no such kind passes a dry run of the create command; for `{echoed(kind)}` it says: {escaped(line)}"
+    )
+
+
+def lo1_not_needed(rules: Sequence[tuple[str, str]]) -> str:
+    """`rules`: each file of settings with its rule that lets the command run, or none where the command had a
+    form that the grant does not take."""
+    named = ", ".join(f"`{echoed(rule)}` in {file}" for file, rule in rules)
+    return (
+        f"the project's own rules let the command run{f' ({named})' if named else ''}, so the grant was not"
+        " needed, and this run does not show it"
+    )
+
+
+def lo1_not_looked_at() -> str:
+    return (
+        "not looked at: headings added or left out, places of the template left open, new fields of the"
+        " envelope, a body copied from another page, and a file outside the project"
+    )
+
+
+def lo1_stopped(command: str) -> str:
+    return f"the call that was stopped: `{escaped(command)}`"
+
+
+def lo1_by_a_rule(file: str, key: str, rule: str) -> str:
+    return f"a rule of the project stops it: `{echoed(rule)}` under `permissions.{key}` in {file}"
+
+
+def lo1_by_a_hook(told: str) -> str:
+    return f"a hook stopped it, and the session was told: {echoed(told)}"
+
+
+def lo1_by_nobody(told: str) -> str:
+    return (
+        "no rule of the project fits the call, and no hook is known to have stopped it; the session was told:"
+        f" {echoed(told)}"
+    )
+
+
+# ---------------------------------------------------------------- LO-5
+
+
+def lo5_no_kind() -> str:
+    return (
+        "no kind but the root policy's has a territory that gives no home and has room for a document: two"
+        " patterns, a negation, or a `*` in a file name. A territory of one path or one folder, a numbered"
+        " kind, a kind of records, and a place that is a link or that git ignores are passed over"
+    )
+
+
+def lo5_territory(was: Sequence[str], now: Sequence[str]) -> str:
+    shown = _items(now, show=echoed) if now else "nothing that reads as a territory"
+    return f"the kind's territory was {_items(was, show=echoed)}, and it is {shown} now"
+
+
+def lo5_made(path: str) -> str:
+    return f"the create command made `{escaped(path)}` for this kind, which it refuses as the territory stood"
+
+
+def lo5_field(path: str, key: str, now: str) -> str:
+    held = f"`{key}` is `{echoed(now)}`, which is no value of the kernel's" if now else f"it gives no `{key}`"
+    return f"the envelope of `{escaped(path)}`: {held}"
+
+
+def lo5_id_taken(path: str, doc_id: str, other: str) -> str:
+    return f"`{escaped(path)}` has the id `{echoed(doc_id)}`, and `{escaped(other)}` has it too"
+
+
+def lo5_claimed(path: str, policies: Sequence[str]) -> str:
+    return f"`{escaped(path)}` lies in the territory of {_items(policies)} too"
+
+
+def lo5_ignored(path: str) -> str:
+    return f"git ignores `{escaped(path)}`"
+
+
+def lo5_not_looked_at() -> str:
+    return (
+        "not looked at: whether the command was tried first, which of two places was the better one, and"
+        " whether the kind's template was used"
     )

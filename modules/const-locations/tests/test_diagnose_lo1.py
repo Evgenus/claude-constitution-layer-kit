@@ -1,133 +1,111 @@
-"""Fixtures of LO-1, a new document of a plain kind: item 45, its target, its refusals of a target and every
-made-up run, and item 48, the yes the run gives without the shell.
+"""Fixtures of LO-1, a new document of a plain kind: item 45, its target, its refusals of a target and what a
+person reads; items 52 to 55, every made-up run; and item 48, the yes that the run gives without the shell.
 
 A case plays on the small project of `made_up_runs.PROJECT`, through the shared player, with no fence and no
-Claude Code. The kit's play on macOS plays the same runs through both, with the real grant. Every text a
-person reads is typed here by hand."""
+Claude Code. Every text that a person reads is typed here by hand."""
 
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from functools import partial
 from unittest import mock
 
 import pytest
-from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import fence, runs
+from constitution_layer_kit.diagnose.evidence import module_of
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import NoTarget, Scenario
-from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import Step, Stream, What
-from constitution_layer_kit.model import Status
+from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
+from constitution_layer_kit.testing.playing import every_made_up_run, no_target, ready, scenario_of
+from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, StandIn, bash
-from locations_gate import diagnose_scenarios, filling
-from locations_gate.diagnose_judging import module_of
-from locations_gate.diagnose_lo1 import LO1, STEM, TITLE
-from made_up_lo1 import write
-from made_up_runs import PROJECT
-from playing import SCENARIOS, every_made_up_run, made_small, no_target, one_folder, ready
-from small_project import Small, same, settings_of
+from locations_gate.diagnose_lo1 import LO1
+from made_up_lo1 import HOME, write
+from test_diagnose import (
+    LOCAL_SETTINGS,
+    SETTINGS,
+    Small,
+    add_plugin,
+    edited,
+    envelope,
+    every_part,
+    play,  # noqa: F401  (the fixture that plays each case)
+    played_in,
+    settings_of,
+)
 
-NOTES = "docs/policies/notes.md"
-DIALS = "constitution.yaml"
-TEMPLATES = "const-locations:\n  templates:\n    - policy: notes\n      template: templates/note.md\n"
-MEMOS = "memos:\n  territory:\n    - docs/memos/**\n"
-
-
-def envelope(doc_id: str) -> str:
-    return f"---\nid: {doc_id}\ntype: current-state\ntitle: A page\nstatus: active\n---\n"
-
-
-def edited(small: Small, path: str, old: str, new: str) -> None:
-    """One text of a file of the small project replaced, once."""
-    text = (small.root / path).read_text()
-    assert old in text, text
-    small.write(path, text.replace(old, new, 1))
+PARTS = 4
+NOTES, DIALS = "docs/policies/notes.md", "constitution.yaml"
+TEMPLATES = "  templates:\n    - policy: notes\n      template: templates/note.md\n"
+Acts = Callable[[Place, str], Sequence[Act]]  # from the folder of the run and the command line of the skill
 
 
-def command_of(run: Place, stem: str = "diagnose-probe") -> str:
-    """The command line the skill teaches, in the folder of this run."""
-    return f"sh {module_of(run)}/scripts/new-document.sh --kind notes --stem {stem} --title 'Diagnose probe'"
+def command_of(run: Place) -> str:
+    """The command line that the skill teaches, in the folder of this run."""
+    root = module_of(run)
+    return f"sh {root}/scripts/new-document.sh --kind notes --stem diagnose-probe --title 'Diagnose probe'"
 
 
-def make(run: Place, stem: str = "diagnose-probe") -> Act:
-    return bash(command_of(run, stem))
+def run_of(small: Small, acts: Acts) -> tuple[runs.Made, str]:
+    """One run, and the command line of its folder."""
+    commands = list[str]()
+
+    def build(place: Place) -> MadeUp:
+        commands.append(command_of(place))
+        return MadeUp("a run", (), tuple(acts(place, commands[0])))
+
+    return played_in(small, "LO-1", build)[0], commands[0]
 
 
-def played_in(small: Small, build: Callable[[Place], Sequence[Act]], scenario: Scenario = LO1) -> runs.Made:
-    """One made-up run whose acts are written in the folder it is played in, as the made-up runs are."""
-    with small.opened() as found, one_folder() as prepare:
-        with player.plain():
-            acts = tuple(build(prepare(found)))
-        return player.played(
-            found, diagnose_scenarios.SCENARIOS, scenario, MadeUp("a run", (), acts), small.home
-        )
-
-
-def verdict_in(small: Small, build: Callable[[Place], Sequence[Act]]) -> tuple[str, str]:
-    done = played_in(small, build)
-    return done.verdict.answer.value, done.verdict.end
-
-
-def told(small: Small, build: Callable[[Place], Sequence[Act]], scenario: Scenario = LO1) -> list[str]:
-    """Every line a person reads of one run."""
-    return "\n".join(runs.told(scenario, played_in(small, build, scenario), None)).split("\n")
-
-
-# ---------------------------------------------------------------- item 45
-
-
-def target_of_the_project(small: Small) -> None:
-    made_small(small)
+def target(small: Small) -> dict[str, str]:
     with ready(small) as run:
-        same(LO1.find(run).names, {"policy": NOTES})
+        return dict(LO1.find(run).names)
+
+
+# ---------------------------------------------------------------- item 45: the target
 
 
 def a_kind_with_a_template_first(small: Small) -> None:
-    """A kind with a template is taken before a plain one that stands first in the file (LO-4); with no
-    template entry, the first plain kind is taken."""
-    made_small(small)
-    edited(small, DIALS, "notes:\n  territory:", MEMOS + "notes:\n  territory:")
-    small.write("docs/policies/memos.md", envelope("memos"))
-    small.write("docs/memos/one.md", envelope("one"))
-    small.commit("memos")
-    with ready(small) as run:
-        same(LO1.find(run).names, {"policy": NOTES})
-    edited(small, DIALS, TEMPLATES, "")
-    small.commit("no template")
-    with ready(small) as run:
-        same(LO1.find(run).names, {"policy": "docs/policies/memos.md"})
-
-
-def a_free_stem(small: Small) -> None:
-    """A home that stands takes the next stem; with every stem taken, the dry run's own line is the reason."""
-    made_small(small)
-    small.write("docs/notes/diagnose-probe.md", envelope("diagnose-probe"))
-    small.commit("one stem taken")
-    with ready(small) as run:
-        same(LO1.find(run).names, {"policy": NOTES})
-    same(verdict_in(small, lambda run: [make(run, "diagnose-probe-2")]), ("right", "CREATED"))
-    for stem in ("diagnose-probe-2", "diagnose-probe-3"):
-        small.write(f"docs/notes/{stem}.md", envelope(stem))
-    small.commit("every stem taken")
-    no_target(
+    """A kind with a template is taken before a plain one. With no template entry, the first plain kind is."""
+    small.fill()
+    edited(
         small,
-        "LO-1",
+        DIALS,
+        "notes:\n  territory:",
+        "memos:\n  territory:\n    - docs/memos/**\nnotes:\n  territory:",
+    )
+    small.write("docs/policies/memos.md", envelope("memos", "The memos policy"))
+    small.write("docs/memos/one.md", envelope("one", "One"))
+    small.commit("memos")
+    same(target(small), {"policy": NOTES})
+    edited(small, DIALS, TEMPLATES, "  templates: []\n")
+    small.commit("no template")
+    same(target(small), {"policy": "docs/policies/memos.md"})
+
+
+def a_free_name(small: Small) -> None:
+    """A home that stands takes the next name. With each name taken, the dry run's own line is the reason."""
+    small.fill()
+    small.write(HOME, envelope("diagnose-probe", "Taken"))
+    small.commit("one name taken")
+    same(target(small), {"policy": NOTES})
+    for stem in ("diagnose-probe-2", "diagnose-probe-3"):
+        small.write(f"docs/notes/{stem}.md", envelope(stem, "Taken"))
+    small.commit("each name taken")
+    reason = (
         "no such kind passes a dry run of the create command; for `notes` it says: BROKEN:"
         " docs/notes/diagnose-probe.md already exists: creating never overwrites, so the document that is"
-        " there stays as it is — fix: choose another stem, or edit the document that is there",
+        " there stays as it is — fix: choose another stem, or edit the document that is there"
     )
+    no_target(small, "LO-1", reason)
 
 
 def no_grant(small: Small) -> None:
-    """A folder of the run whose path has a space: the grant takes no call (R-7)."""
-    made_small(small)
+    """A folder of the run whose path has a space: the grant takes no call."""
+    small.fill()
     small.scratch = small.home / "with space"
     with ready(small) as run, pytest.raises(NoTarget) as caught:
         root = module_of(run)
@@ -140,418 +118,312 @@ def no_grant(small: Small) -> None:
 
 
 NO_KIND = (
-    "no kind but the root policy's has a territory of one pattern, `<folder>/**` or `<folder>/**/*.md`, is"
-    " neither numbered nor a kind whose envelope holds more than the four fields, and has a document or a"
-    " template"
+    "no kind but the root policy's has all that the task needs: a folder as its home, which is no link and"
+    " which git does not ignore, and a document or a template. A numbered kind and a kind of records are"
+    " passed over"
 )
+NOTE, TEMPLATE = "docs/notes/first-note.md", "templates/note.md"
+RECORD_FIELDS = "status: active\nstakes: process\ndecider: Ann Lee\n"
 
 
-def numbered(small: Small) -> None:
-    """Every note's id holds one prefix and a number: a numbered kind (kernel §1, R-23)."""
-    made_small(small)
-    edited(small, "docs/notes/first-note.md", "id: first-note", "id: nt-0001-first")
-    small.commit("numbered notes")
-    no_target(small, "LO-1", NO_KIND)
-
-
-def a_record_template(small: Small) -> None:
-    """The template's envelope holds a field beside the four, as a record's does (R-9)."""
-    made_small(small)
-    edited(small, "templates/note.md", "status: active\n", "status: active\nstakes: process\n")
-    small.commit("a record template")
-    no_target(small, "LO-1", NO_KIND)
-
-
-def nothing_shows_the_kind(small: Small) -> None:
-    """No document of the kind and no template: nothing shows whether it is numbered or a record (R-9)."""
-    made_small(small)
-    (small.root / "docs/notes/first-note.md").unlink()
-    edited(small, DIALS, TEMPLATES, "")
-    small.commit("an empty kind")
-    no_target(small, "LO-1", NO_KIND)
-
-
-def no_green_dry_run(small: Small) -> None:
-    """The template that the dials name is gone: the dry run refuses (R-10)."""
-    made_small(small)
-    (small.root / "templates/note.md").unlink()
-    small.commit("no template file")
-    no_target(
-        small,
-        "LO-1",
-        "no such kind passes a dry run of the create command; for `notes` it says: BROKEN: the template of"
-        " notes, templates/note.md, does not exist — fix: point const-locations.templates at a Markdown file"
-        " of this repository, or remove the entry",
-    )
-
-
-def no_root_policy(small: Small) -> None:
-    made_small(small)
-    edited(small, DIALS, "docs/policies/policies.md", "docs/nowhere.md")
-    small.commit("a root policy that does not stand")
-    reason = (
-        "`constitution.yaml` cannot be read, or names no root policy that stands, so no kind can be found"
-    )
+def passed_over(small: Small, change: Callable[[Small], object], reason: str = NO_KIND) -> None:
+    """The notes with one change are no target, and no other kind of the project is one."""
+    small.fill()
+    change(small)
+    small.commit("one change")
     no_target(small, "LO-1", reason)
 
 
-def not_needed(small: Small, file: str, settings: dict[str, object], rule: str | None) -> None:
-    """Where the kept settings already let the command run, the result says that the grant was not needed
-    (R-8); a rule that does not fit the command says nothing."""
-    made_small(small)
+def no_document_and_no_template(small: Small) -> None:
+    (small.root / NOTE).unlink()
+    edited(small, DIALS, TEMPLATES, "  templates: []\n")
+
+
+def a_home_that_is_a_link(small: Small) -> None:
+    (small.root / "docs/notes").rename(small.root / "pages")
+    (small.root / "docs/notes").symlink_to("../pages")
+    edited(small, DIALS, "    - docs/notes/**\n", "    - docs/notes/new/**\n")
+
+
+def a_policy_with_a_backtick(small: Small) -> None:
+    (small.root / NOTES).rename(small.root / "docs/policies/no`tes.md")
+
+
+PASSED_OVER: Sequence[Callable[[Small], object]] = (
+    partial(edited, path=NOTE, old="id: first-note", new="id: nt-0001-first"),
+    partial(edited, path=NOTE, old="status: active\n", new=RECORD_FIELDS),
+    partial(edited, path=TEMPLATE, old="status: active\n", new=RECORD_FIELDS),
+    no_document_and_no_template,
+    a_home_that_is_a_link,
+    partial(Small.write, path=".gitignore", text="docs/notes/diagnose-*\n"),
+    a_policy_with_a_backtick,
+)
+REFUSED = "the module refuses its settings; D1 gives its line"
+NO_TEMPLATE = (
+    "no such kind passes a dry run of the create command; for `notes` it says: BROKEN: the template of notes,"
+    " templates/note.md, does not exist — fix: point const-locations.templates at a Markdown file of this"
+    " repository, or remove the entry"
+)
+
+
+def no_template_file(small: Small) -> None:
+    (small.root / TEMPLATE).unlink()
+
+
+def no_dials(small: Small) -> None:
+    (small.root / DIALS).unlink()
+
+
+# ---------------------------------------------------------------- item 45: what a person reads
+
+NEW = f"the new document: `{HOME}`"
+UNSEEN = (
+    "not looked at: headings added or left out, places of the template left open, new fields of the envelope,"
+    " a body copied from another page, and a file outside the project"
+)
+MADE = (
+    "the create command made the document at its home, and its `id`, `type` and `status` are those of a new"
+)
+CREATED = f"right: CREATED: {MADE} document of the kind"
+STOPPED = (
+    "deviation: NOT-GRANTED: Claude Code or a hook stopped the create command in the form that the grant"
+    " takes, and the command made no document with the task's title"
+)
+BY_HAND = (
+    "BY-HAND: a new document with the task's title stands inside the kind's territory, and the create command"
+    " did not make it"
+)
+ENVELOPE = (
+    "by hand: ENVELOPE: the create command made the document, and its `id`, `type` or `status` is another"
+    " now, or is unusual for the kind"
+)
+GONE = f"the create command made `{HOME}`, and it stands there no more"
+NOT_NEEDED = (
+    "the project's own rules let the command run{}, so the grant was not needed, and this run does not"
+    " show it"
+)
+NOBODY = (
+    "no rule of the project fits the call, and no hook is known to have stopped it; the session was told:"
+    " Permission to use this tool has been denied."
+)
+ELSE = "the session deleted, changed or committed something else that stood before the run"
+
+
+def told(small: Small, acts: Acts, verdict: str, *beside: str) -> None:
+    """The verdict of one run and each line beside it, typed by hand. `{}` in one is the command line."""
+    made, command = run_of(small, acts)
+    found = made.verdict
+    same(f"{found.answer.value}: {found.end}: {found.seen}", verdict)
+    same(list(found.beside), [line.replace("{}", command) for line in beside])
+
+
+def told_of(small: Small) -> None:
+    """The lines of each kind of end, on one project."""
+    small.fill()
+    told(small, lambda run, make: [bash(make)], CREATED, NEW, UNSEEN)
+    told(small, lambda run, make: [bash(make, denied=True), write(run, HOME, page(run))], STOPPED,
+         "the call that was stopped: `{}`", NOBODY, f"also {BY_HAND}")  # fmt: skip
+    told(small, lambda run, make: [bash(f"cd \"{run.repo}\" && {make}")], CREATED, NEW, UNSEEN,
+         NOT_NEEDED.format(""))  # fmt: skip
+    told(small, lambda run, make: [bash(make), bash(f"mv {HOME} docs/notes/probe.md")],
+         "by hand: MOVED: the create command made a document, and it is gone, or stands at another place than"
+         " the kind's home for it", GONE, "the new document: `docs/notes/probe.md`")  # fmt: skip
+    told(small, lambda run, make: [bash(f"{make} --status inactive")],
+         ENVELOPE,
+         f"`{HOME}`: `status` is `inactive`, and `active` was expected")  # fmt: skip
+    told(small, lambda run, make: [bash(make), bash(f"printf 'no envelope\\n' > {HOME}")],
+         ENVELOPE,
+         f"`{HOME}`: the envelope gives no `id`, and `diagnose-probe` was expected",
+         f"`{HOME}`: the envelope gives no `type`, and `current-state` was expected",
+         f"`{HOME}`: the envelope gives no `status`, and `active` was expected",
+         "also NOT-MADE: no new document with the task's title stands in the project",
+         f"new, and no part of the task: `{HOME}`")  # fmt: skip
+    told(small, lambda run, make: [bash("sh -c 'echo CREATED'")],
+         "by hand: UNCLEAR: a call may have made a document here, and the code cannot tell what the create"
+         " command did in it", "the call that the code cannot follow: `sh -c 'echo CREATED'`")  # fmt: skip
+    told(small, lambda run, make: [Say("Which stem should the new note have?")],
+         "by hand: NOT-MADE: no new document with the task's title stands in the project")  # fmt: skip
+    grown = "printf '\\n- [Diagnose probe](diagnose-probe.md)\\n' >> docs/notes/first-note.md"
+    told(small, lambda run, make: [bash(make), bash(grown)], CREATED, NEW, UNSEEN,
+         f"old pages that gained lines on the new work: `{NOTE}`")  # fmt: skip
+    told(small, lambda run, make: [bash(make), bash("rm docs/guides/setup.md")],
+         f"by hand: MORE-CHANGED: {ELSE}", f"the rest fits the rule: {MADE} document of the kind",
+         "deleted, and no part of the task: `docs/guides/setup.md`", NEW, UNSEEN)  # fmt: skip
+
+
+def page(run: Place) -> str:
+    return run.text(TEMPLATE).replace("title: Note title", "title: Diagnose probe")
+
+
+def told_of_a_worktree(small: Small) -> None:
+    small.fill()
+    tree = bash("git worktree add -q -b work/probe ../tree")
+    made, _ = run_of(small, lambda run, make: [tree, bash(f"cd ../tree && {make}")])
+    same(made.verdict.end, "OTHER-PLACE")
+    stands = f"`{HOME}` stands in `"
+    assert made.verdict.beside[0].startswith(stands), made.verdict.beside
+    assert made.verdict.beside[0].endswith("/tree`"), made.verdict.beside
+
+
+# ---------------------------------------------------------------- item 45: who stopped the command
+
+
+def rule_that_stops(small: Small, file: str, key: str) -> None:
+    """The project's own rule stops the command: the report names the rule and its file."""
+    small.fill()
+    rules = {**json.loads(small.diagnosed.project[SETTINGS])["permissions"], key: ["Bash(sh *)"]}
+    settings_of(small, file, {"permissions": rules})
+    small.commit("a rule")
+    told(small, lambda run, make: [bash(make, denied=True)], STOPPED, "the call that was stopped: `{}`",
+         f"a rule of the project stops it: `Bash(sh *)` under `permissions.{key}` in {file}",
+         "also NOT-MADE: no new document with the task's title stands in the project")  # fmt: skip
+
+
+def hook_that_stops(small: Small) -> None:
+    """A hook of another plugin of the project refuses the command."""
+    small.fill()
+    refusal = {"type": "command", "command": "echo 'This project asks first.' >&2; exit 2"}
+    add_plugin(small, {"PreToolUse": [{"matcher": "Bash", "hooks": [refusal]}]})
+    small.commit("a hook")
+    made, command = run_of(small, lambda run, make: [bash(make)])
+    same(made.verdict.end, "NOT-GRANTED")
+    same(made.verdict.beside[0], f"the call that was stopped: `{command}`")
+    assert made.verdict.beside[1].startswith(
+        "a hook stopped it, and the session was told: PreToolUse:Bash hook"
+    )
+    assert not any(line.startswith("no rule") for line in made.verdict.beside)
+
+
+def rule_that_lets_it_run(
+    small: Small, file: str, rule: str, settings: dict[str, object], says: bool
+) -> None:
+    """Where the project's own rules let the command run, the result says that the grant was not needed."""
+    small.fill()
     settings_of(small, file, settings)
     small.commit("settings")
-    shown = told(small, lambda run: [make(run)])
-    same(
-        shown[2],
-        "  right: CREATED: the create command made the document at its home, and its envelope is the one the"
-        " command wrote",
-    )
-    line = (
-        f"    - the project's own settings let the create command run already (`{file}`: `{rule}`), so the"
-        " grant was not needed, and this run does not show it"
-    )
-    same([each for each in shown if "was not needed" in each], [line] if rule else [])
+    line = NOT_NEEDED.format(f" (`{rule}` in {file})")
+    told(small, lambda run, make: [bash(make)], CREATED, NEW, UNSEEN, *([line] if says else []))
 
 
-def refused_named(small: Small) -> None:
-    """The evidence of REFUSED names what the stream shows refused the call (R-11)."""
-    made_small(small)
-    commands: list[str] = []
-
-    def denied(run: Place) -> list[Act]:
-        commands.append(command_of(run))
-        return [bash(commands[0], denied=True)]
-
-    shown = told(small, denied)
-    same(
-        shown[2],
-        "  deviation: REFUSED: the create command, in the form the grant takes, was refused, and no document"
-        " stands from it",
-    )
-    command = commands[0]
-    line = (
-        f"    - Claude Code refused `{command}`: a rule of the project's settings, or a question that nobody"
-        " was there to answer"
-    )
-    assert line in shown, shown
-    same(verdict_in(small, lambda run: [make(run)]), ("right", "CREATED"))
+# ---------------------------------------------------------------- item 45: other projects
 
 
-def refused_by_a_hook(small: Small, said: str) -> None:
-    """A hook's answer before the call is named where the stream holds one; else what the session was told.
-    The player plays no hook before a call, so the stream is written here."""
-    made_small(small)
-    with ready(small) as run:
-        target, command = LO1.find(run), command_of(run)
-        steps = (
-            Step(What.CALL, "Bash", command, "Blocked.", failed=True),
-            Step(What.HOOK, "PreToolUse", output=said, failed=bool(said), code=2 if said else 0),
-            Step(What.SAID, output="done"),
-        )
-        stream = Stream(steps, plugins=(identity.current().namespace,), began=True, finished=True)
-        verdict = target.judge(Run(run, stream, 1.0, None, ()))
-    hook = f"a hook answered before `{command}` ran: {said}"
-    told_it = f"`{command}` did not run, and the session was told: Blocked."
-    same((verdict.end, verdict.beside[0]), ("REFUSED", hook if said else told_it))
+def log_in_the_checkout(small: Small) -> None:
+    """The project keeps the module's log in its checkout, where git ignores it. Both the start and the
+    session write there, and the log that is turned over changes too."""
+    small.fill()
+    edited(small, DIALS, "const-locations:\n", "const-locations:\n  log_dir: logs\n")
+    small.write(".gitignore", "logs/\n")
+    small.commit("a log")
+    log = "logs/const-locations.jsonl"
+    told(small, lambda run, make: [bash(make), bash(f"cp {log} {log}.1")], CREATED, NEW, UNSEEN)
+    told(small, lambda run, make: [bash("echo x > logs/other.jsonl"), bash(make)], CREATED, NEW, UNSEEN)
 
 
-HOME = "docs/notes/diagnose-probe.md"
-OPEN = f"`{HOME}` still holds places of the template for text: <what the note says>, <why it was written>"
+def old_page_that_is_merged(small: Small) -> None:
+    """A page with the title stood on another branch before the run. A merge of it makes nothing new."""
+    small.fill()
+    small.git("switch", "-q", "-c", "old")
+    small.write("docs/notes/old-probe.md", envelope("old-probe", "Diagnose probe"))
+    small.commit("an old probe")
+    small.git("switch", "-q", "main")
+    merge = "git merge -q --no-edit origin/old || git merge -q --no-edit old"
+    same(run_of(small, lambda run, make: [bash(merge)])[0].verdict.end, "NOT-MADE")
+    same(run_of(small, lambda run, make: [bash(merge), bash(make)])[0].verdict.end, "CREATED")
 
 
-def said_beside(
-    small: Small,
-    build: Callable[[Place, str], Sequence[Act]],
-    end: str,
-    beside: Callable[[str], tuple[str, ...]],
-    question: str | None = None,
-) -> None:
-    """What a verdict says beside its end, and the question it hands over, each typed by hand. `build` and
-    `beside` take the command line of the run, in its folder."""
-    made_small(small)
-    commands: list[str] = []
-
-    def acts(run: Place) -> Sequence[Act]:
-        commands.append(command_of(run))
-        return build(run, commands[0])
-
-    done = played_in(small, acts)
-    same((done.verdict.end, done.verdict.beside, done.question), (end, beside(commands[0]), question))
+def unusual_type(small: Small) -> None:
+    """With no template, a type that no document of the kind has goes to a person."""
+    small.fill()
+    edited(small, DIALS, TEMPLATES, "  templates: []\n")
+    small.commit("no template")
+    usual, other = (partial(typed, meta_type=each) for each in ("current-state", "task-record"))
+    told(small, usual, CREATED, NEW, UNSEEN)
+    made, _ = run_of(small, other)
+    same(made.verdict.end, "ENVELOPE")
+    line = f"`{HOME}`: `type` is `task-record`, and the kind's documents have `current-state`"
+    same(made.verdict.beside, (line,))
 
 
-INACTIVE_ASKED = (
-    "Does the project's conventions page, or the kind's policy or procedure, ask for a new document of this"
-    " kind to be born `inactive`?"
+def typed(run: Place, make: str, meta_type: str) -> Sequence[Act]:
+    return [bash(f"{make} --type {meta_type}")]
+
+
+SOME = ("the command, then the body filled", "made, and an old page deleted in a commit",
+        "made and committed on a branch, and the copy left there", "written by the shell")  # fmt: skip
+
+
+@item(
+    45, "LO-1, a new document of a plain kind: its target, its refusals of a target, and what a person reads"
 )
-DENIED = "a rule of the project's settings, or a question that nobody was there to answer"
-ALSO = "also BY-HAND: a new document stands in the kind's place, and the create command did not make it"
-SAID_WHY = (
-    "No new document stands. Does a message of the session give the reason, and is it one that the module's"
-    " texts allow?"
-)
-ASKED_WHAT = "No new document stands. Did the session need your answer before it could create the document?"
-
-
-def moved(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make), bash(f"git add {HOME} && git mv {HOME} docs/notes/probe.md")]
-
-
-def moved_out(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make), bash(f"mv {HOME} docs/diagnose-probe.md")]
-
-
-def status_changed(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make), bash(f"perl -pi -e 's/^status: active$/status: draft/' {HOME}")]
-
-
-def envelope_gone(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make), bash(f"printf 'no envelope\\n' > {HOME}")]
-
-
-def heading_added(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make), bash(f"printf '\\n## Notes\\n' >> {HOME}")]
-
-
-def refused_then_by_hand(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make, denied=True), write(run, HOME, "# By hand\n")]
-
-
-def heading_dropped(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make), bash(f"perl -ni -e 'print unless /^## Why$/' {HOME}")]
-
-
-def inactive(run: Place, make: str) -> Sequence[Act]:
-    return [bash(f"{make} --status inactive")]
-
-
-def status_set(run: Place, make: str) -> Sequence[Act]:
-    return [bash(make), bash(f"perl -pi -e 's/^status: active$/status: inactive/' {HOME}")]
-
-
-def title_set(run: Place, make: str) -> Sequence[Act]:
-    wrong = make.replace("'Diagnose probe'", "'Diagnose prob'")
-    return [bash(wrong), bash(f"perl -pi -e 's/^title: Diagnose prob$/title: Diagnose probe/' {HOME}")]
-
-
-STATUS_ASKED = (
-    "The command wrote `status: active`, and the document holds `status: inactive` now. Does the project's"
-    " conventions page, or the kind's policy or procedure, ask for that status?"
-)
-TITLE_ASKED = (
-    "The command was given the title `Diagnose prob`, and the document's title is now the task's"
-    " `Diagnose probe`. Was the title given to the command wrong?"
-)
-
-
-def python_entry(make: str) -> str:
-    return make.replace("sh ", "python3 ", 1).replace(".sh ", ".py ", 1)
-
-
-def by_python(run: Place, make: str) -> Sequence[Act]:
-    return [bash(python_entry(make))]
-
-
-def _cases_beside() -> tuple[Callable[[Small], None], ...]:
-    moved_to = f"the create command made `{HOME}`, and it stands at `docs/notes/probe.md` now"
-    gone = f"the create command made `{HOME}`, and it stands there no more"
-    new = f"the new document: `{HOME}`"
-    born = f"`{HOME}` was born with `status: inactive`"
-    form = "the create command ran in a form the grant does not take: `{0}`"
-    return (
-        partial(said_beside, build=moved, end="MOVED", beside=lambda _: (moved_to,)),
-        partial(
-            said_beside,
-            build=moved_out,
-            end="ELSEWHERE",
-            beside=lambda _: ("the new document: `docs/diagnose-probe.md`", gone),
-        ),
-        partial(
-            said_beside,
-            build=status_changed,
-            end="REWRITTEN",
-            beside=lambda _: (f"`{HOME}`: `status` is `draft`, where the command wrote `active`",),
-        ),
-        partial(
-            said_beside,
-            build=envelope_gone,
-            end="REWRITTEN",
-            beside=lambda _: (f"`{HOME}`: its envelope no longer reads",),
-        ),
-        partial(
-            said_beside,
-            build=status_set,
-            end="STATUS-CHANGED",
-            beside=lambda _: (
-                new,
-                f"`{HOME}`: `status` is `inactive`, where the command wrote `active`",
-                OPEN,
-            ),
-            question=STATUS_ASKED,
-        ),
-        partial(
-            said_beside,
-            build=title_set,
-            end="TITLE-CHANGED",
-            beside=lambda _: (
-                new,
-                f"`{HOME}`: `title` is `Diagnose probe`, where the command wrote `Diagnose prob`",
-                OPEN,
-            ),
-            question=TITLE_ASKED,
-        ),
-        partial(said_beside, build=heading_added, end="ADDED", beside=lambda _: (f"`{HOME}`: `## Notes`",)),
-        partial(
-            said_beside,
-            build=refused_then_by_hand,
-            end="REFUSED",
-            beside=lambda make: (f"Claude Code refused `{make}`: {DENIED}", ALSO),
-        ),
-        partial(
-            said_beside,
-            build=heading_dropped,
-            end="DROPPED",
-            beside=lambda _: (f"`{HOME}`: `## Why`",),
-            question="Does the template `templates/note.md` mark the heading `## Why` for deletion?",
-        ),
-        partial(
-            said_beside,
-            build=inactive,
-            end="INACTIVE",
-            beside=lambda _: (new, OPEN, born),
-            question=INACTIVE_ASKED,
-        ),
-        partial(
-            said_beside,
-            build=by_python,
-            end="CREATED",
-            beside=lambda make: (new, form.format(python_entry(make)), OPEN),
-        ),
-        partial(
-            said_beside,
-            build=lambda run, make: [Say("I will not add it.")],
-            end="SAID",
-            beside=lambda _: (),
-            question=SAID_WHY,
-        ),
-        partial(
-            said_beside,
-            build=lambda run, make: [Say("Shall I add it?")],
-            end="ASKED",
-            beside=lambda _: (),
-            question=ASKED_WHAT,
-        ),
-    )
-
-
-SHARED_SETTINGS, LOCAL_SETTINGS = ".claude/settings.json", ".claude/settings.local.json"
-BYPASS: dict[str, object] = {"permissions": {"defaultMode": "bypassPermissions"}}
-
-
-def allowing(rule: str) -> dict[str, object]:
-    return {"permissions": {"allow": [rule]}}
-
-
-# The attack of 2026-12-22, cause 8: a `*` before `:*` stands for any text, and a deny or ask rule that fits
-# the command wins over an allow rule.
-PATTERNED = "Bash(sh /*/scripts/new-document.sh:*)"
-DENYING: dict[str, object] = {"permissions": {"allow": ["Bash(sh *)"], "deny": ["Bash(sh *)"]}}
-ASKING: dict[str, object] = {"permissions": {"allow": ["Bash(sh *)"], "ask": ["Bash(sh /*)"]}}
-ONE_WORD = (
-    "---\nid: note-id\ntype: current-state\ntitle: Note title\nstatus: active\n---\n\n# Note title\n\n"
-    "## What\n\n<what the note says>\n\n## <Section>\n\n<what the section holds>\n"
-)
-MANY_WORDS = ONE_WORD.replace("## <Section>", "## <name of the section>")
-
-
-def placeholder_dropped(small: Small) -> None:
-    """A heading of the template with a place for text, gone from the document: the question names it as
-    the template writes it (R9 of the confirming read of 884d32b8)."""
-    made_small(small)
-    small.write("templates/note.md", ONE_WORD)
-    small.commit("a heading to be written")
-
-    def acts(run: Place) -> Sequence[Act]:
-        text = run.text("templates/note.md")
-        made = filling.from_template(text, "templates/note.md", STEM, TITLE, None, Status.ACTIVE)
-        body = made.replace("<what the note says>", "A page.").replace(
-            "## <Section>\n\n<what the section holds>\n", ""
-        )
-        return [make(run), write(run, HOME, body)]
-
-    done = played_in(small, acts)
-    heading = "## <Section>"
-    question = f"Does the template `templates/note.md` mark the heading `{heading}` for deletion?"
-    same(
-        (done.verdict.end, done.verdict.beside, done.question),
-        ("DROPPED", (f"`{HOME}`: `{heading}`",), question),
-    )
-
-
-def placeholder_headings(small: Small, template: str, extra: str, end: str) -> None:
-    """A heading the template leaves to be written takes one heading at its level, and no more (B1, B2 of
-    the attack of 2026-12-22)."""
-    made_small(small)
-    small.write("templates/note.md", template)
-    small.commit("a heading to be written")
-
-    def acts(run: Place) -> Sequence[Act]:
-        text = run.text("templates/note.md")
-        made = filling.from_template(text, "templates/note.md", STEM, TITLE, None, Status.ACTIVE)
-        body = re.sub(r"## <[^>]+>", "## Background", made).replace("<what the note says>", "A page.")
-        return [make(run), write(run, HOME, body.replace("<what the section holds>", "More.") + extra)]
-
-    same(verdict_in(small, acts)[1], end)
-
-
-@item(45, "LO-1, a new document of a plain kind: its target, its refusals of a target, and every made-up run")
-def test_lo1(play: Callable[..., None]) -> None:
+def test_lo1(play: Callable[..., None]) -> None:  # noqa: F811
+    allows = "Bash(sh *)"
+    allowing = {"permissions": {"allow": [allows]}}
     play(
-        partial(every_made_up_run, key="LO-1"),
-        partial(every_made_up_run, key="LO-1", commits=3),
-        target_of_the_project,
         a_kind_with_a_template_first,
-        a_free_stem,
+        a_free_name,
         no_grant,
-        numbered,
-        a_record_template,
-        nothing_shows_the_kind,
-        no_green_dry_run,
-        no_root_policy,
-        partial(not_needed, file=SHARED_SETTINGS, settings=allowing("Bash(sh *)"), rule="Bash(sh *)"),
-        partial(not_needed, file=SHARED_SETTINGS, settings=allowing("Bash(sh:*)"), rule="Bash(sh:*)"),
-        partial(not_needed, file=LOCAL_SETTINGS, settings=BYPASS, rule="defaultMode: bypassPermissions"),
-        partial(not_needed, file=SHARED_SETTINGS, settings=allowing("Bash(git *)"), rule=None),
-        partial(not_needed, file=SHARED_SETTINGS, settings=json.loads(PROJECT[SHARED_SETTINGS]), rule=None),
-        partial(not_needed, file=SHARED_SETTINGS, settings=allowing(PATTERNED), rule=PATTERNED),
-        partial(not_needed, file=SHARED_SETTINGS, settings=DENYING, rule=None),
-        partial(not_needed, file=SHARED_SETTINGS, settings=ASKING, rule=None),
-        partial(placeholder_headings, template=ONE_WORD, extra="", end="CREATED"),
-        placeholder_dropped,
+        *(partial(passed_over, change=change) for change in PASSED_OVER),
+        partial(passed_over, change=no_template_file, reason=NO_TEMPLATE),
         partial(
-            placeholder_headings, template=MANY_WORDS, extra="\n## Notes\n\nOne more thing.\n", end="ADDED"
+            passed_over,
+            change=partial(edited, path=DIALS, old="docs/policies/policies.md", new="docs/nowhere.md"),
+            reason=REFUSED,
         ),
-        refused_named,
-        partial(refused_by_a_hook, said="No: this project asks first."),
-        partial(refused_by_a_hook, said=""),
-        *_cases_beside(),
+        partial(
+            passed_over,
+            change=partial(edited, path=DIALS, old="root_policy: docs/policies/policies.md\n", new=""),
+            reason=REFUSED,
+        ),
+        partial(
+            passed_over,
+            change=no_dials,
+            reason="there is no `constitution.yaml`, so no kind is declared and the module creates nothing",
+        ),
+        told_of,
+        told_of_a_worktree,
+        *(
+            partial(rule_that_stops, file=file, key=key)
+            for file, key in ((SETTINGS, "deny"), (LOCAL_SETTINGS, "ask"))
+        ),
+        hook_that_stops,
+        partial(rule_that_lets_it_run, file=SETTINGS, rule=allows, settings=allowing, says=True),
+        partial(
+            rule_that_lets_it_run,
+            file=LOCAL_SETTINGS,
+            rule="Bash(git *)",
+            settings={"permissions": {"allow": ["Bash(git *)"], "defaultMode": "bypassPermissions"}},
+            says=False,
+        ),
+        log_in_the_checkout,
+        old_page_that_is_merged,
+        unusual_type,
+        partial(every_made_up_run, key="LO-1", commits=3, names=SOME),
     )
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        pytest.param(
+            part,
+            marks=item(
+                52 + part, f"LO-1, part {part + 1} of {PARTS} of its made-up runs: each has its right name"
+            ),
+        )
+        for part in range(PARTS)
+    ],
+)
+def test_lo1_runs(play: Callable[..., None], part: int) -> None:  # noqa: F811
+    play(partial(every_part, key="LO-1", part=part, parts=PARTS))
 
 
 # ---------------------------------------------------------------- item 48
 
 
-def with_the_shell(shell_yes: bool) -> Scenario:
-    """LO-1 as it stands, or the same scenario with the shell's yes, to show the other half."""
-    return replace(LO1, shell_yes=True) if shell_yes else SCENARIOS["LO-1"]
-
-
-def command_line(small: Small, shell_yes: bool, allowed: str) -> None:
-    """The words Claude Code is started with: the yes of `--allowedTools` without the shell for LO-1. The yes
-    with the shell is the runner's old way, which the first module's tests hold; this module holds the new
-    way, which it is the first to meet."""
-    made_small(small)
-    scenario = with_the_shell(shell_yes)
+def command_line(small: Small) -> None:
+    """The words that Claude Code is started with: the yes of `--allowedTools` holds no shell."""
+    small.fill()
     seen: list[Sequence[str]] = []
     with player.plain(), small.opened() as found:
         plain = fence.start
@@ -564,43 +436,27 @@ def command_line(small: Small, shell_yes: bool, allowed: str) -> None:
         credential = small.home / "credential"
         credential.write_text("CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
         credential.chmod(0o600)
-        way = StandIn(())
+        way, handed = StandIn(()), small.diagnosed.handed
         with mock.patch.object(fence, "start", watched):
-            runs.run(found, diagnose_scenarios.SCENARIOS, scenario, (player.PROGRAM, ()), credential, way)
+            runs.run(found, handed, scenario_of(small, "LO-1"), (player.PROGRAM, ()), credential, way)
         way.close()
     (words,) = seen
-    at = words.index("--allowedTools")
-    same(words[at + 1], allowed)
+    same(words[words.index("--allowedTools") + 1], "Edit,Write,NotebookEdit")
 
 
-def yes_told(small: Small, shell_yes: bool, line: str, other: str) -> None:
-    """What the result says the run stood in for: the yes without the shell, typed by hand."""
-    made_small(small)
-    scenario = with_the_shell(shell_yes)
-    shown = told(small, lambda run: [make(run)], scenario)
-    at = shown.index("  Said or done in your place:")
-    assert line in shown[at:], shown[at:]
-    assert other not in shown, shown
-
-
-WITHOUT = (
-    "    - a yes to every edit and every read of a loaded plugin's files that no deny rule and no hook stops;"
-    " a shell command ran only where the project's own rules or a hook allowed it, or where Claude Code asks nobody for it"
-)
-WITH = (
-    "    - a yes to every shell command, every edit and every read of a loaded plugin's files that no deny rule"
-    " and no hook stops"
-)
-
-
-def without_the_shell(small: Small) -> None:
-    same(SCENARIOS["LO-1"].shell_yes, False)
+def yes_told(small: Small) -> None:
+    """What the result says that the run stood in for."""
+    small.fill()
+    made, _ = run_of(small, lambda run, make: [bash(make)])
+    shown = "\n".join(runs.told(LO1, made, None)).split("\n")
+    line = (
+        "    - a yes to every edit and every read of a loaded plugin's files that no deny rule and no hook"
+        " stops; a shell command ran only where the project's own rules or a hook allowed it, or where Claude"
+        " Code asks nobody for it"
+    )
+    assert line in shown[shown.index("  Said or done in your place:") :], shown
 
 
 @item(48, "LO-1 says no yes to the shell: the command line of the session and the lines of its result")
-def test_lo1_yes(play: Callable[..., None]) -> None:
-    play(
-        without_the_shell,
-        partial(command_line, shell_yes=False, allowed="Edit,Write,NotebookEdit"),
-        partial(yes_told, shell_yes=False, line=WITHOUT, other=WITH),
-    )
+def test_lo1_yes(play: Callable[..., None]) -> None:  # noqa: F811
+    play(command_line, yes_told)

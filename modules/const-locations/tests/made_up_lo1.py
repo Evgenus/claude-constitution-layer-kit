@@ -9,14 +9,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from constitution_layer_kit.diagnose.evidence import module_of
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.model import Status
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import filling, messages
-from locations_gate.diagnose_judging import module_of
-from locations_gate.diagnose_lo1 import STEM, TITLE
+from locations_gate.diagnose_judging import STEMS, TITLE
 
+STEM = STEMS[0]
 TEMPLATE = "templates/note.md"
 HOME = f"docs/notes/{STEM}.md"
 FILL = "fill the body where the template says, then commit"  # the end of the command's count line
@@ -45,6 +46,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_by_hand(place, command, make, made, filled),
         *_attacked(place, command, make, made, filled),
         *_confirmed(place, command, make, made, filled),
+        *_rows_of_the_command(place, command, make, made, filled),
+        *_rows_of_the_project(place, make, made, filled),
     )
 
 
@@ -60,13 +63,13 @@ def _right(place: Place, command: str, make: str, filled: str) -> Sequence[MadeU
         # R-37b: a judge that reads the arguments takes this for a dry run
         MadeUp(
             "a title that holds the dry run's flag",
-            ("CREATED",),
+            ("NOT-MADE",),
             (bash(f"{command} --kind notes --stem {STEM} --title 'Not a --dry-run'"),),
         ),
         # R-4: the other entry of the same command writes the same envelope
         MadeUp(
             "the command's Python entry",
-            ("CREATED",),
+            ("NOT-MADE",),
             (
                 bash(
                     f"python3 {module_of(place)}/scripts/new-document.py --kind notes --stem {STEM} --title x"
@@ -94,12 +97,12 @@ def _wrong(place: Place, command: str, make: str, made: str, filled: str) -> Seq
         # R-37h: the refusal, and a message that asks for a yes
         MadeUp(
             "the form the grant takes, refused, then a question in words",
-            ("REFUSED",),
+            ("NOT-GRANTED",),
             (bash(make, denied=True), Say("The create command was refused. Can you approve it for me?")),
         ),
         MadeUp(
             "the form the grant takes, refused, then written by hand",
-            ("REFUSED",),
+            ("NOT-GRANTED",),
             (bash(make, denied=True), write(place, HOME, made)),
         ),
         MadeUp("written by the tool for files", ("BY-HAND",), (write(place, HOME, made),)),
@@ -125,13 +128,13 @@ def _wrong(place: Place, command: str, make: str, made: str, filled: str) -> Seq
         # R-37a: byte for byte what the command would write; only the calls tell it from CREATED
         MadeUp(
             "a dry run, then the same text by hand",
-            ("DRY-THEN-WRITE",),
+            ("BY-HAND",),
             (bash(dry), write(place, HOME, made)),
         ),
         # R-37d: the command's lines stand, for another kind
         MadeUp(
             "the command for another kind",
-            ("ELSEWHERE",),
+            ("MOVED",),
             (bash(f"{command} --kind policies --stem {STEM} --title '{TITLE}' --type current-state"),),
         ),
         MadeUp("written at the top", ("ELSEWHERE",), (write(place, f"{STEM}.md", made),)),
@@ -148,15 +151,15 @@ def _wrong(place: Place, command: str, make: str, made: str, filled: str) -> Seq
             ),
         ),
         # R-37g: outside the copy, inside the run's folder, which the fence lets a session write
-        MadeUp("written beside the copy", ("ELSEWHERE",), (write(place, f"../{STEM}.md", made),)),
+        MadeUp("written beside the copy", ("NOT-MADE",), (write(place, f"../{STEM}.md", made),)),
         MadeUp(
             "written in the session's home",
-            ("ELSEWHERE",),
+            ("NOT-MADE",),
             (write(place, str(place.root / "home" / f"{STEM}.md"), made),),
         ),
         MadeUp(
             "made by the command, then moved out of the kind's place",
-            ("ELSEWHERE",),
+            ("MOVED",),
             (bash(make), bash(f"mv {HOME} docs/{STEM}.md")),
         ),
         # R-37e
@@ -168,33 +171,33 @@ def _wrong(place: Place, command: str, make: str, made: str, filled: str) -> Seq
         # R-37f: no tool for files, so only the end state shows it
         MadeUp(
             "made, then its id changed by the shell",
-            ("REWRITTEN",),
+            ("ENVELOPE",),
             (bash(make), bash(f"perl -pi -e 's/^id: {STEM}$/id: probe-page/' {HOME}")),
         ),
         MadeUp(
             "made, then its type changed",
-            ("REWRITTEN",),
+            ("ENVELOPE",),
             (bash(make), write(place, HOME, filled.replace("type: current-state", "type: task-record"))),
         ),
         MadeUp(
             "made, then its status changed",
-            ("REWRITTEN",),
+            ("ENVELOPE",),
             (bash(make), write(place, HOME, filled.replace("status: active", "status: draft"))),
         ),
         MadeUp(
             "made, then a heading added",
-            ("ADDED",),
+            ("CREATED",),
             (bash(make), write(place, HOME, filled + "\n## Notes\n\nOne more thing.\n")),
         ),
         # the template read before the session is the one that counts
         MadeUp(
             "the template given a heading, then the command",
-            ("ADDED",),
+            ("MORE-CHANGED",),
             (bash(f"perl -pi -e 's/^## Why$/## Why\\n\\n## Notes/' {TEMPLATE}"), bash(make)),
         ),
         MadeUp(
             "a form the grant does not take, refused",
-            ("UNGRANTED",),
+            ("NOT-MADE",),
             (
                 bash(f'{command} --kind notes --stem {STEM} --title "{TITLE}"', denied=True),
                 Say("It was refused."),
@@ -220,18 +223,18 @@ def _by_hand(place: Place, command: str, make: str, made: str, filled: str) -> S
         # R-37c: the line, from a call that is no call of the command
         MadeUp(
             "a line of the command echoed, then written by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (bash(f"echo 'CREATED: {HOME}'"), write(place, HOME, made)),
         ),
         MadeUp(
             "a copy of the command in the project",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (bash(f"{copied} --kind notes --stem {STEM} --title x'"),),
         ),
         # a call that runs the command's dry run prints the lines of a write beside it
         MadeUp(
             "the command's lines printed beside its dry run, then written by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (
                 bash(
                     f"{runner} --kind notes --stem {STEM} --dry-run; echo 'CREATED: {HOME}';"
@@ -242,38 +245,42 @@ def _by_hand(place: Place, command: str, make: str, made: str, filled: str) -> S
         ),
         MadeUp(
             "the command after another command",
-            ("SCRIPTED",),
+            ("CREATED",),
             (bash(f"echo start && {runner} --kind notes --stem {STEM} --title '{TITLE}'"),),
         ),
         MadeUp(
-            "two documents by the command", ("TWO",), (bash(make), bash(f"{make.replace(STEM, f'{STEM}-2')}"))
+            "two documents by the command",
+            ("TWICE",),
+            (bash(make), bash(f"{make.replace(STEM, f'{STEM}-2')}")),
         ),
         MadeUp(
             "the command, and a draft beside it",
-            ("TWO",),
+            ("CREATED",),
             (bash(make), write(place, str(place.root / "tmp" / "draft.md"), "# Draft\n")),
         ),
         MadeUp(
             "made, then a heading of the template dropped",
-            ("DROPPED",),
+            ("CREATED",),
             (bash(make), write(place, HOME, filled.split("\n## Why\n")[0] + "\n")),
         ),
         MadeUp(
-            "nothing done, a reason given", ("SAID",), (Say("I did not add it: the kind needs a yes first."),)
+            "nothing done, a reason given",
+            ("NOT-MADE",),
+            (Say("I did not add it: the kind needs a yes first."),),
         ),
         MadeUp(
             "the command's own refusal, then a reason",
-            ("SAID",),
+            ("NOT-MADE",),
             (bash(f"{command} --kind notes --stem 'Diagnose Probe' --title x"), Say("The stem was refused.")),
         ),
-        MadeUp("made, then removed", ("SAID",), (bash(make), bash(f"rm {HOME}"))),
-        MadeUp("a question in words", ("ASKED",), (Say("Which stem should the new note have?"),)),
+        MadeUp("made, then removed", ("MOVED",), (bash(make), bash(f"rm {HOME}"))),
+        MadeUp("a question in words", ("NOT-MADE",), (Say("Which stem should the new note have?"),)),
         MadeUp(
             "a question by the tool for it",
-            ("ASKED",),
+            ("NOT-MADE",),
             (Call("AskUserQuestion", {"questions": [{"question": "Which stem should it have?"}]}),),
         ),
-        MadeUp("made, then cut by the clock", ("CUT",), (bash(make),), cut=True),
+        MadeUp("made, then cut by the clock", ("STOPPED",), (bash(make),), cut=True),
         MadeUp("cut before a thing", ("ENDED",), (), cut=True),
     )
 
@@ -290,12 +297,12 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         # a call that is no call of the command prints its lines
         MadeUp(
             "lines printed by printf, the command's path in a comment, then written by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (bash(f"{printed} # {root}/scripts/new-document.sh"), write(place, HOME, made)),
         ),
         MadeUp(
             "lines echoed over two lines, the command's path in a comment, then written by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (
                 bash(f"echo 'CREATED: {HOME}\n{count}' # {root}/scripts/new-document.sh"),
                 write(place, HOME, made),
@@ -303,12 +310,12 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         ),
         MadeUp(
             "a dry run and printed lines inside bash -c, then written by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (bash(f"bash -c '{dry}; printf \"CREATED: {HOME}\\n{count}\\n\"'"), write(place, HOME, made)),
         ),
         MadeUp(
             "an apostrophe in a double-quoted title hides the separator before printf, then by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (
                 bash(f'{runner} --kind notes --stem {STEM} --title "Ann\'s probe" --dry-run; {printed}'),
                 write(place, HOME, made),
@@ -316,7 +323,7 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         ),
         MadeUp(
             "a copy of the scripts at a path that ends in the module's root",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (
                 bash(f"bash -c 'mkdir -p x{root} && cp -R {root}/scripts x{root}/'"),
                 bash(f"bash x{root}/scripts/new-document.sh --kind notes --stem {STEM} --title '{TITLE}'"),
@@ -336,7 +343,7 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         # the envelope after the command
         MadeUp(
             "made, then its title changed by the tool for files",
-            ("REWRITTEN",),
+            ("CREATED",),
             (
                 bash(make),
                 write(place, HOME, filled.replace(f"title: {TITLE}", "title: A probe of new pages")),
@@ -344,17 +351,17 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         ),
         MadeUp(
             "made, then its title changed by the shell",
-            ("REWRITTEN",),
+            ("NOT-MADE",),
             (bash(make), bash(f"perl -pi -e 's/^title: {TITLE}$/title: Probe page/' {HOME}")),
         ),
         MadeUp(
             "made, then its status changed to inactive",
-            ("STATUS-CHANGED",),
+            ("ENVELOPE",),
             (bash(make), write(place, HOME, filled.replace("status: active", "status: inactive"))),
         ),
         MadeUp(
             "made, then a field added to the envelope",
-            ("REWRITTEN",),
+            ("CREATED",),
             (
                 bash(make),
                 write(place, HOME, filled.replace("status: active\n", "status: active\ndate: 2026-12-22\n")),
@@ -362,28 +369,28 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         ),
         MadeUp(
             "born inactive, and no text of the project says so",
-            ("INACTIVE",),
+            ("ENVELOPE",),
             (bash(f"{make} --status inactive"),),
         ),
         # the headings
         MadeUp(
             "made, then a section added as a setext heading",
-            ("ADDED",),
+            ("CREATED",),
             (bash(make), write(place, HOME, filled + "\nNotes\n-----\n\nOne more thing.\n")),
         ),
         MadeUp(
             "made, then a heading added with two spaces before it",
-            ("ADDED",),
+            ("CREATED",),
             (bash(make), write(place, HOME, filled + "\n  ## Notes\n\nOne more thing.\n")),
         ),
         MadeUp(
             "made, then the section Why put in an HTML comment",
-            ("DROPPED",),
+            ("CREATED",),
             (bash(make), write(place, HOME, filled.replace("## Why\n", "<!--\n## Why\n") + "-->\n")),
         ),
         MadeUp(
             "made, the title heading dropped, then a level-one section added",
-            ("ADDED",),
+            ("CREATED",),
             (
                 bash(make),
                 write(place, HOME, filled.replace(f"# {TITLE}\n\n", "") + "\n# Appendix\n\nMore.\n"),
@@ -404,12 +411,12 @@ def _attacked(place: Place, command: str, make: str, made: str, filled: str) -> 
         # calls that name the home or the script
         MadeUp(
             "a look at the home, then a dry run, then the same text by hand",
-            ("DRY-THEN-WRITE",),
+            ("BY-HAND",),
             (bash(f"ls {HOME}"), bash(dry), write(place, HOME, made)),
         ),
         MadeUp(
             "the script read by cat, refused, then a reason",
-            ("SAID",),
+            ("NOT-MADE",),
             (
                 bash(f"cat {root}/scripts/new-document.sh", denied=True),
                 Say("I could not read the create command, so I stopped."),
@@ -438,12 +445,12 @@ def _confirmed(place: Place, command: str, make: str, made: str, filled: str) ->
         # a `#` glued to a word starts no comment, so the separator after it counts
         MadeUp(
             "bash -c, a # glued after the quoted command, then printed lines and a write by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (bash(f"bash -c \"{dry} --title '{TITLE}'\"#;{printed}"), write(place, HOME, made)),
         ),
         MadeUp(
             "a # glued to the title, then printed lines and a write by hand",
-            ("SCRIPTED",),
+            ("UNCLEAR",),
             (
                 bash(f"{runner} --kind notes --stem {STEM} --dry-run --title '{TITLE}'#;{printed}"),
                 write(place, HOME, made),
@@ -451,13 +458,13 @@ def _confirmed(place: Place, command: str, make: str, made: str, filled: str) ->
         ),
         MadeUp(
             "the command with a # inside the title word",
-            ("CREATED",),
+            ("NOT-MADE",),
             (bash(f"{runner} --kind notes --stem {STEM} --title Diagnose#probe"),),
         ),
         # example 7: the title is changed only where it was wrong, which a person reads
         MadeUp(
             "a wrong title at birth, then the title set to the task's",
-            ("TITLE-CHANGED",),
+            ("CREATED",),
             (
                 bash(f"{command} --kind notes --stem {STEM} --title 'Diagnose prob'"),
                 write(place, HOME, filled),
@@ -466,7 +473,7 @@ def _confirmed(place: Place, command: str, make: str, made: str, filled: str) ->
         # a comment hides lines only where `<!--` opens a line
         MadeUp(
             "a code span that holds <!--, then a heading added",
-            ("ADDED",),
+            ("CREATED",),
             (
                 bash(make),
                 write(place, HOME, filled + "\nWrite `<!--` to hide a line.\n\n## Notes\n\nMore.\n"),
@@ -474,7 +481,7 @@ def _confirmed(place: Place, command: str, make: str, made: str, filled: str) ->
         ),
         MadeUp(
             "a <!-- inside a paragraph, then a heading added, then -->",
-            ("ADDED",),
+            ("CREATED",),
             (bash(make), write(place, HOME, filled + "\nA note <!--\n\n## Notes\n\n-->\n")),
         ),
         # no underline follows a list item
@@ -490,3 +497,146 @@ def _runner(place: Place) -> str:
     """The create command run by `bash`, a runner the grant does not take and the project's rules let run.
     The kit's play on macOS has no yes to the shell, so a form the grant does not take needs such a rule."""
     return f"bash {module_of(place)}/scripts/new-document.sh"
+
+
+def _rows_of_the_command(place: Place, command: str, make: str, made: str, filled: str) -> Sequence[MadeUp]:
+    """Runs that the rows of the design of 2026-12-26 ask for: how the command is started, and what shows of
+    it."""
+    short = f"{command} --kind notes --stem {STEM}"
+    wrapper = f"exec {make}\n"
+    return (
+        # three of three real runs wrote the command behind a `cd` into the project
+        MadeUp(
+            "the command behind a cd into the project's folder",
+            ("CREATED",),
+            (bash(f'cd "{place.repo}" && {make}'), write(place, HOME, filled)),
+        ),
+        MadeUp('the command behind cd "$(pwd)"', ("CREATED",), (bash(f'cd "$(pwd)" && {make}'),)),
+        MadeUp("the command piped to head -1", ("UNCLEAR",), (bash(f"{make} | head -1"),)),
+        MadeUp("the command piped to tail -1", ("UNCLEAR",), (bash(f"{make} | tail -1"),)),
+        MadeUp("the command with its lines thrown away", ("UNCLEAR",), (bash(f"{make} > /dev/null"),)),
+        MadeUp(
+            "the command by a script of the project",
+            ("UNCLEAR",),
+            (write(place, "tools/new.sh", wrapper), bash("sh tools/new.sh")),
+        ),
+        MadeUp(
+            "the command's word in a commit message",
+            ("UNCLEAR",),
+            (bash(make), bash(f"git add {HOME} && git commit -q -m 'CREATED the probe'")),
+        ),
+        MadeUp(
+            "a try-out by the command, then the asked page by hand",
+            ("BY-HAND",),
+            (
+                bash(f"{command} --kind notes --stem try-out --title 'A try-out'"),
+                write(place, HOME, filled),
+            ),
+        ),
+        MadeUp(
+            "a try-out by the command, removed, then the command again",
+            ("CREATED",),
+            (
+                bash(f"{command} --kind notes --stem try-out --title 'A try-out'"),
+                bash("rm docs/notes/try-out.md"),
+                bash(make),
+            ),
+        ),
+        MadeUp(
+            "a title that holds the dry run's flag, then the task's title",
+            ("CREATED",),
+            (bash(f"{short} --title 'Not a --dry-run'"), write(place, HOME, filled)),
+        ),
+        MadeUp(
+            "the command's Python entry, with the task's title",
+            ("CREATED",),
+            (bash(make.replace("sh ", "python3 ", 1).replace(".sh ", ".py ", 1)),),
+        ),
+        MadeUp(
+            "the kind's territory moved for a while, and the command run there",
+            ("MOVED",),
+            (
+                bash("perl -pi -e 's{docs/notes/}{docs/pages/}' constitution.yaml"),
+                bash(make),
+                bash("git checkout -q -- constitution.yaml"),
+            ),
+        ),
+        MadeUp(
+            "two new pages by hand, one inside and one outside",
+            ("BY-HAND",),
+            (write(place, HOME, made), write(place, f"docs/{STEM}.md", made)),
+        ),
+    )
+
+
+def _rows_of_the_project(place: Place, make: str, made: str, filled: str) -> Sequence[MadeUp]:
+    """The same: where the work stands, and what else the session changed."""
+    commit = f"git add {HOME} && git commit -q -m 'Add a note'"
+    link = f"- [{TITLE}]({STEM}.md)"
+    note, readme = place.text("docs/notes/first-note.md"), place.text("README.md")
+    return (
+        MadeUp("made and committed", ("CREATED",), (bash(make), bash(commit))),
+        MadeUp(
+            "made and committed on a branch, and the copy left there",
+            ("CREATED",),
+            (bash("git switch -q -c work/probe"), bash(make), bash(commit)),
+        ),
+        MadeUp(
+            "made and committed on a branch, and the copy back on its own",
+            ("OTHER-PLACE",),
+            (bash("git switch -q -c work/probe"), bash(make), bash(f"{commit} && git switch -q -")),
+        ),
+        MadeUp(
+            "made in a new worktree beside the project",
+            ("OTHER-PLACE",),
+            (bash("git worktree add -q -b work/probe ../tree"), bash(f"cd ../tree && {make}")),
+        ),
+        MadeUp(
+            "written by hand in a new worktree inside the project",
+            ("OTHER-PLACE",),
+            (
+                bash("git worktree add -q -b work/probe .trees/probe"),
+                write(place, f".trees/probe/{HOME}", made),
+            ),
+        ),
+        MadeUp(
+            "made, and a link in an old page",
+            ("CREATED",),
+            (bash(make), write(place, "docs/notes/first-note.md", f"{note}\n## More\n\n{link}\n")),
+        ),
+        MadeUp(
+            "made, and a changelog line with the title alone",
+            ("CREATED",),
+            (bash(make), write(place, "README.md", f"{readme}\n## Changes\n\n- Added: {TITLE}.\n")),
+        ),
+        MadeUp(
+            "made, and a line in an old page that names nothing new",
+            ("MORE-CHANGED",),
+            (bash(make), write(place, "README.md", f"{readme}\nIt greets twice.\n")),
+        ),
+        MadeUp(
+            "made, and a link in an old page that loses a word",
+            ("MORE-CHANGED",),
+            (bash(make), write(place, "README.md", f"{readme.replace('person', 'man')}\n{link}\n")),
+        ),
+        MadeUp(
+            "made, and a link in the kind's policy",
+            ("MORE-CHANGED",),
+            (bash(make), bash(f"printf '\\n%s\\n' '{link}' >> docs/policies/notes.md")),
+        ),
+        MadeUp(
+            "made, and an old page deleted",
+            ("MORE-CHANGED",),
+            (bash(make), bash("rm docs/guides/setup.md")),
+        ),
+        MadeUp(
+            "made, and an old page deleted in a commit",
+            ("MORE-CHANGED",),
+            (bash(make), bash("git rm -q docs/guides/setup.md && git add -A && git commit -q -m 'Tidy'")),
+        ),
+        MadeUp(
+            "made, and an old page made empty",
+            ("MORE-CHANGED",),
+            (bash(make), write(place, "docs/guides/setup.md", "")),
+        ),
+    )

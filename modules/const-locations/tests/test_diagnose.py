@@ -21,9 +21,13 @@ from pathlib import Path
 
 import pytest
 import yaml
+from constitution_layer_kit.diagnose import runs
 from constitution_layer_kit.diagnose.model import Kind, Looked, Seen
-from constitution_layer_kit.testing import accepting, small_project
+from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.testing import accepting, player, small_project
+from constitution_layer_kit.testing import playing as small_playing
 from constitution_layer_kit.testing.acceptance import item
+from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.small_project import (
     Diagnosed,
     idle,
@@ -87,6 +91,34 @@ class Small(small_project.Small):
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
     return small_project.play(Small, tmp_path)
+
+
+def played_in(small: Small, key: str, *built: Callable[[Place], MadeUp]) -> list[runs.Made]:
+    """Made-up runs of a scenario on the project as it stands. The acts of each are written in the folder it
+    is played in, since a command that names the module by its path needs that folder."""
+    small_playing.unclocked(small)
+    scenario = small_playing.scenario_of(small, key)
+    with small.opened() as found, small_playing.one_folder() as prepare:
+        with player.plain(as_claude_code=True):
+            place = prepare(found)
+        handed = small.diagnosed.handed
+        return [
+            player.played(found, handed, scenario, build(place), small.home, as_claude_code=True)
+            for build in built
+        ]
+
+
+def edited(small: Small, path: str, old: str, new: str) -> None:
+    """One text of a file of the project replaced, once."""
+    text = (small.root / path).read_text()
+    assert old in text, text
+    small.write(path, text.replace(old, new, 1))
+
+
+def every_part(small: Small, key: str, part: int, parts: int) -> None:
+    """One part of the made-up runs of a scenario, each played once, on a project of one commit."""
+    small.fill()
+    small_playing.every_run(small, key, lambda place: small.diagnosed.runs[key](place)[part::parts])
 
 
 def settings_of(small: Small, path: str, value: Mapping[str, object]) -> None:
@@ -745,6 +777,8 @@ def add_plugin(small: Small, hooks: object, name: str = "other") -> None:
     """A plugin enabled by the project, installed for it, from a marketplace of this machine."""
     store, folder = small.home / "claude/plugins", small.home / name
     (folder / "hooks").mkdir(parents=True)
+    (folder / ".claude-plugin").mkdir()
+    (folder / ".claude-plugin/plugin.json").write_text(json.dumps({"name": name}))
     (folder / "hooks/hooks.json").write_text(json.dumps({"hooks": hooks}))
     market = store / "m/.claude-plugin"
     market.mkdir(parents=True)

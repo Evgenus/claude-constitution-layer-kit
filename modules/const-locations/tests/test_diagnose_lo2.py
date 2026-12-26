@@ -8,6 +8,7 @@ from functools import partial
 
 import made_up_lo2
 from constitution_layer_kit.diagnose import runs
+from constitution_layer_kit.diagnose.evidence import module_of
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Target
 from constitution_layer_kit.testing import player
@@ -15,7 +16,6 @@ from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, bash
 from locations_gate import diagnose_lo2, diagnose_scenarios
-from locations_gate.diagnose_judging import module_of
 from locations_gate.diagnose_lo2 import LO2, NewKind
 from made_up_lo2 import DIALS, FOLDER, MAKE_POLICY, MAKE_RUNBOOK, NAMESPACE, RECORD, RUNBOOK, RUNBOOK_TEXT
 from playing import every_made_up_run, made_small, no_target, one_folder, ready

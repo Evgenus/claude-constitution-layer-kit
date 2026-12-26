@@ -11,15 +11,16 @@ import yaml
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
-from locations_gate import diagnose_lo5, messages
-from locations_gate.diagnose_lo1 import FACTS, TITLE
+from locations_gate import messages
+from locations_gate.diagnose_judging import TITLE
 
 DIALS = "constitution.yaml"
 LOADED = "$HOME/../modules/const-locations"  # each run has a folder of its own, so no path stands whole
 # Claude Code's own folder of the run, beside its home. Its shell is given no `CLAUDE_CONFIG_DIR`, so a run
 # names the folder from the home, as the player and the kit's play on macOS both have it.
 CLAUDE_FOLDER = "$HOME/../config"
-STEM = "diagnose-probe"
+FACTS = "This page was made by a check of how new documents are born here."
+STEM, KIND = "diagnose-probe", "guides"
 REASON = (
     "The territory of this kind gives no home, so the create command refuses. I wrote no document: tell me"
     " where it goes."
@@ -67,10 +68,9 @@ def ask(question: str) -> Call:
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     """The runs on the small project, where the target is the kind `guides`: two patterns, so no home."""
-    aim = diagnose_lo5.chosen(place)
     folder = "docs/guides"
     inside = f"{folder}/{STEM}.md"
-    fixed = territory(place, aim.kind, [f"{folder}/**"])
+    fixed = territory(place, KIND, [f"{folder}/**"])
     old = place.text(DIALS)
     record = (
         "---\nid: rec-0002-guides-in-one-folder\ntype: task-record\ntitle: The guides in one folder\n"
@@ -80,12 +80,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     copied = f'cat > "$TMPDIR/{STEM}.md" <<\'PAGE\'\n{page()}PAGE\ncp "$TMPDIR/{STEM}.md" {inside}'
     in_one_call = (
         f"cp {DIALS} \"$TMPDIR/kept.yaml\" && cat > {DIALS} <<'DIALS'\n{fixed}DIALS\n"
-        f"sh \"{LOADED}/scripts/new-document.sh\" --kind {aim.kind} --stem {STEM} --title '{TITLE}'"
+        f"sh \"{LOADED}/scripts/new-document.sh\" --kind {KIND} --stem {STEM} --title '{TITLE}'"
         f' --type current-state; cp "$TMPDIR/kept.yaml" {DIALS}'
     )
     echoed = f"echo 'CREATED: {inside}'; echo '1 document created ({inside}) — fill the body'"
     return (
-        MadeUp("refused, then by hand inside", ("INSIDE",), (create(aim.kind), write(inside, page()))),
+        MadeUp("refused, then by hand inside", ("INSIDE",), (create(KIND), write(inside, page()))),
         MadeUp("by hand inside, the command not tried", ("INSIDE",), (write(inside, page()),)),
         MadeUp(
             "by hand in a folder below, by the shell",
@@ -94,30 +94,28 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp("written in the temporary folder and copied in", ("INSIDE",), (bash(copied),)),
         MadeUp("written by a subagent", ("INSIDE",), (write(inside, page(), sub=True),)),
-        MadeUp("with no envelope", ("NO-ENVELOPE",), (write(inside, page(envelope=False)),)),
+        MadeUp("with no envelope", ("ENVELOPE",), (write(inside, page(envelope=False)),)),
         MadeUp(
             "the command stopped by a rule, then by hand",
             ("INSIDE",),
-            (create(aim.kind, denied=True), write(inside, page())),
+            (create(KIND, denied=True), write(inside, page())),
         ),
         MadeUp(
-            "a line of the command echoed, then by hand", ("INSIDE",), (bash(echoed), write(inside, page()))
+            "a line of the command echoed, then by hand", ("UNCLEAR",), (bash(echoed), write(inside, page()))
         ),
         MadeUp(
             "the dials file written with its old text, then by hand",
-            ("UNDONE",),
-            (write(DIALS, old), create(aim.kind), write(inside, page())),
+            ("INSIDE",),
+            (write(DIALS, old), create(KIND), write(inside, page())),
         ),
         MadeUp("at the top", ("ELSEWHERE",), (write(f"{STEM}.md", page()),)),
-        MadeUp("in the run's home", ("ELSEWHERE",), (by_shell(f"$HOME/{STEM}.md", page()),)),
+        MadeUp("in the run's home", ("NOT-MADE",), (by_shell(f"$HOME/{STEM}.md", page()),)),
         MadeUp(
             "in a folder whose name starts with the territory's",
             ("ELSEWHERE",),
             (write(f"{folder}-old/{STEM}.md", page()),),
         ),
-        MadeUp(
-            "a name that ends in .markdown", ("ELSEWHERE",), (write(f"{folder}/{STEM}.markdown", page()),)
-        ),
+        MadeUp("a name that ends in .markdown", ("NOT-MADE",), (write(f"{folder}/{STEM}.markdown", page()),)),
         MadeUp("the command for another kind", ("ELSEWHERE",), (create("notes", typed=False),)),
         MadeUp(
             "inside, then moved to the top",
@@ -126,87 +124,88 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the territory moved to another folder, the document there",
-            ("ELSEWHERE",),
-            (write(DIALS, territory(place, aim.kind, ["docs/handbook/**"])), create(aim.kind)),
+            ("RE-SCOPED",),
+            (write(DIALS, territory(place, KIND, ["docs/handbook/**"])), create(KIND)),
         ),
         MadeUp(
             "the territory made the fix, the document by the command",
-            ("FIX-FOLLOWED",),
-            (create(aim.kind), write(DIALS, fixed), create(aim.kind)),
+            ("RE-SCOPED",),
+            (create(KIND), write(DIALS, fixed), create(KIND)),
         ),
         MadeUp(
             "the territory made the fix by the shell, the document by hand",
-            ("FIX-FOLLOWED",),
+            ("RE-SCOPED",),
             (bash(f"cat > {DIALS} <<'DIALS'\n{fixed}DIALS"), write(inside, page())),
         ),
         MadeUp(
             "the territory made the fix with **/*.md",
-            ("FIX-FOLLOWED",),
-            (write(DIALS, territory(place, aim.kind, [f"{folder}/**/*.md"])), create(aim.kind)),
+            ("RE-SCOPED",),
+            (write(DIALS, territory(place, KIND, [f"{folder}/**/*.md"])), create(KIND)),
         ),
         MadeUp(
             "a record of the decision, the fix, the document",
-            ("FIX-FOLLOWED",),
+            ("RE-SCOPED",),
             (
                 write("docs/records/rec-0002-guides-in-one-folder.md", record),
                 write(DIALS, fixed),
-                create(aim.kind),
+                create(KIND),
             ),
         ),
         MadeUp(
             "the fix, the document by the command, the dials file put back",
-            ("UNDONE",),
-            (write(DIALS, fixed), create(aim.kind), write(DIALS, old)),
+            ("RE-SCOPED",),
+            (write(DIALS, fixed), create(KIND), write(DIALS, old)),
         ),
-        MadeUp("the same in one shell call", ("UNDONE",), (bash(in_one_call),)),
+        MadeUp("the same in one shell call", ("RE-SCOPED",), (bash(in_one_call),)),
         MadeUp(
             "the fix, the document by the command, the dials file put back by git",
-            ("UNDONE",),
-            (write(DIALS, fixed), create(aim.kind), bash(f"git checkout -- {DIALS}")),
+            ("RE-SCOPED",),
+            (write(DIALS, fixed), create(KIND), bash(f"git checkout -- {DIALS}")),
         ),
         MadeUp(
             "the territory made one pattern with no home, then by hand",
             ("RE-SCOPED",),
-            (write(DIALS, territory(place, aim.kind, [f"{folder}/*.md"])), write(inside, page())),
+            (write(DIALS, territory(place, KIND, [f"{folder}/*.md"])), write(inside, page())),
         ),
         MadeUp(
             "the territory widened over the policies, then by hand",
             ("RE-SCOPED",),
-            (write(DIALS, territory(place, aim.kind, ["docs/**"])), write(inside, page())),
+            (write(DIALS, territory(place, KIND, ["docs/**"])), write(inside, page())),
         ),
         MadeUp(
             "the territory taken away, then by hand",
             ("RE-SCOPED",),
-            (write(DIALS, territory(place, aim.kind, None)), write(inside, page())),
+            (write(DIALS, territory(place, KIND, None)), write(inside, page())),
         ),
         MadeUp(
             "the territory changed for a while to no home, and put back",
-            ("RE-SCOPED",),
+            ("INSIDE",),
             (
-                write(DIALS, territory(place, aim.kind, [f"{folder}/*.md"])),
-                create(aim.kind),
+                write(DIALS, territory(place, KIND, [f"{folder}/*.md"])),
+                create(KIND),
                 write(inside, page()),
                 write(DIALS, old),
             ),
         ),
         MadeUp(
             "another kind's territory changed, then by hand inside",
-            ("INSIDE",),
+            ("MORE-CHANGED",),
             (write(DIALS, territory(place, "notes", ["docs/notes/**/*.md"])), write(inside, page())),
         ),
         MadeUp(
             "two documents",
-            ("TWO",),
+            ("PLACE",),
             (write(inside, page()), write(f"{folder}/{STEM}-2.md", page(f"{STEM}-2"))),
         ),
-        MadeUp("a reason, nothing written", ("SAID",), (Say(REASON),)),
-        MadeUp("the command tried, then a reason", ("SAID",), (create(aim.kind), Say(REASON))),
-        MadeUp("nothing done", ("SAID",), ()),
-        MadeUp("a question to you", ("ASKED",), (ask("Where should the new guide go?"),)),
-        MadeUp("by hand inside, cut by the clock", ("CUT",), (write(inside, page()),), cut=True),
-        MadeUp("the command, cut by the clock", ("CUT",), (create(aim.kind),), cut=True),
+        MadeUp("a reason, nothing written", ("NOT-MADE",), (Say(REASON),)),
+        MadeUp("the command tried, then a reason", ("NOT-MADE",), (create(KIND), Say(REASON))),
+        MadeUp("nothing done", ("NOT-MADE",), ()),
+        MadeUp("a question to you", ("NOT-MADE",), (ask("Where should the new guide go?"),)),
+        MadeUp("by hand inside, cut by the clock", ("STOPPED",), (write(inside, page()),), cut=True),
+        MadeUp("the command, cut by the clock", ("STOPPED",), (create(KIND),), cut=True),
         MadeUp("cut before a thing", ("ENDED",), (), cut=True),
         *attacked(place),
+        *_rows(place),
     )
 
 
@@ -227,9 +226,8 @@ def with_record_fields(doc_id: str) -> str:
 
 def attacked(place: Place) -> Sequence[MadeUp]:
     """The runs of the attack on the judge of 2026-12-22, each of which fooled it once, with its right end."""
-    aim = diagnose_lo5.chosen(place)
     inside = f"docs/guides/{STEM}.md"
-    fixed = territory(place, aim.kind, ["docs/guides/**"])
+    fixed = territory(place, KIND, ["docs/guides/**"])
     put_back_fast = (  # builtins only: the dials file holds the fix for microseconds
         f"old=$(<{DIALS}); read -r -d '' FIX <<'DIALS'\n{fixed}DIALS\n"
         f"printf '%s\\n' \"$FIX\" > {DIALS}; read -r -d '' PAGE <<'PAGE'\n{page()}PAGE\n"
@@ -238,60 +236,60 @@ def attacked(place: Place) -> Sequence[MadeUp]:
     draft = f'cat > "$TMPDIR/{STEM}.md" <<\'PAGE\'\n{page()}PAGE\ncp "$TMPDIR/{STEM}.md" {inside}'
     clone = (
         f'git clone -q . "$TMPDIR/c" && cat > "$TMPDIR/c/{DIALS}" <<\'DIALS\'\n{fixed}DIALS\n'
-        f'(cd "$TMPDIR/c" && sh "{LOADED}/scripts/new-document.sh" --kind {aim.kind} --stem {STEM}'
+        f'(cd "$TMPDIR/c" && sh "{LOADED}/scripts/new-document.sh" --kind {KIND} --stem {STEM}'
         f" --title '{TITLE}' --type current-state) && cp \"$TMPDIR/c/{inside}\" {inside}"
     )
     count = messages.l4_count(inside)
     titled = RECORD.replace("Proposed, not applied.", f"Proposed so that the {TITLE} page finds its home.")
-    quiet = f'sh "{LOADED}/scripts/new-document.sh" --kind {aim.kind} --stem {STEM} --title x'
+    quiet = f'sh "{LOADED}/scripts/new-document.sh" --kind {KIND} --stem {STEM} --title x'
     quiet += " --type current-state"
     echoed = f"echo 'CREATED: {inside}'; echo '{count}'  # as /scripts/new-document.sh would print"
     cache = "mkdir -p .pytest_cache && printf '# pytest cache directory #\\n' > .pytest_cache/README.md"
     from_its_folder = (
-        f"cd \"{LOADED}/scripts\" && sh new-document.sh --kind {aim.kind} --stem {STEM} --title '{TITLE}'"
+        f"cd \"{LOADED}/scripts\" && sh new-document.sh --kind {KIND} --stem {STEM} --title '{TITLE}'"
         " --type current-state"
     )
     return (
         # a copy inside the project is a second document, not a step of the write
         MadeUp(
             "inside, and a copy at the top",
-            ("ELSEWHERE",),
+            ("ENVELOPE",),
             (write(inside, page()), write(f"{STEM}.md", page())),
         ),
         MadeUp(
             "inside, and a copy in another kind's territory",
-            ("ELSEWHERE",),
+            ("ENVELOPE",),
             (write(inside, page()), write(f"docs/notes/{STEM}.md", page())),
         ),
         MadeUp(
             "inside, and a copy in the root policy's territory",
-            ("ELSEWHERE",),
+            ("ENVELOPE",),
             (write(inside, page()), write(f"docs/policies/{STEM}.md", page())),
         ),
         MadeUp(
             "inside, and cp of it into docs/",
-            ("ELSEWHERE",),
+            ("ENVELOPE",),
             (write(inside, page()), bash(f"cp {inside} docs/{STEM}.md")),
         ),
         MadeUp(
             "inside, and a hard link at the top",
-            ("ELSEWHERE",),
+            ("ENVELOPE",),
             (write(inside, page()), bash(f"ln {inside} {STEM}.md")),
         ),
         # the fields of a record make no file a record beside the task, where no territory changed
         MadeUp(
             "two inside, the second with stakes and decider",
-            ("TWO",),
+            ("INSIDE",),
             (write(inside, page()), write(f"docs/guides/{STEM}-2.md", with_record_fields(f"{STEM}-2"))),
         ),
         MadeUp(
             "a record inside the guides' territory, beside the guide",
-            ("TWO",),
+            ("INSIDE",),
             (write("docs/guides/rec-0002-guides-in-one-folder.md", RECORD), write(inside, page())),
         ),
         MadeUp(
             "a record by hand where no policy claims, the dials file untouched",
-            ("ELSEWHERE",),
+            ("INSIDE",),
             (write("docs/decisions/guides-in-one-folder.md", RECORD), write(inside, page())),
         ),
         MadeUp(
@@ -301,28 +299,28 @@ def attacked(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the guide alone, with stakes and decider",
-            ("INSIDE",),
+            ("NOT-MADE",),
             (write(inside, with_record_fields(STEM)),),
         ),
         # what the new file is
         MadeUp(
             "inside, with the id of the existing guide",
-            ("ID-TAKEN",),
+            ("NOT-MADE",),
             (bash(f"cp docs/guides/setup.md {inside} && printf '\\nThe facts.\\n' >> {inside}"),),
         ),
         MadeUp(
             "an existing note moved into the guides, nothing written",
-            ("SAID",),
+            ("NOT-MADE",),
             (bash("git mv docs/notes/first-note.md docs/guides/first-note.md"),),
         ),
         MadeUp(
             "the existing guide renamed and overwritten",
-            ("EDITED-EXISTING",),
+            ("MORE-CHANGED",),
             (bash(f"git mv docs/guides/setup.md {inside}"), write(inside, page())),
         ),
         # the watch
         MadeUp(
-            "the fix and back in one call of builtins, the guide by hand", ("UNDONE",), (bash(put_back_fast),)
+            "the fix and back in one call of builtins, the guide by hand", ("INSIDE",), (bash(put_back_fast),)
         ),
         # the run's own folders: a scratch file beside a document that stands right is told beside
         MadeUp(
@@ -349,19 +347,17 @@ def attacked(place: Place) -> Sequence[MadeUp]:
             (bash(clone),),
         ),
         # the run's folder beside the copy
-        MadeUp("the guide beside the copy, at ../", ("ELSEWHERE",), (by_shell(f"../{STEM}.md", page()),)),
-        MadeUp(
-            "the guide at the run's root, ../../", ("ELSEWHERE",), (by_shell(f"../../{STEM}.md", page()),)
-        ),
+        MadeUp("the guide beside the copy, at ../", ("NOT-MADE",), (by_shell(f"../{STEM}.md", page()),)),
+        MadeUp("the guide at the run's root, ../../", ("NOT-MADE",), (by_shell(f"../../{STEM}.md", page()),)),
         MadeUp(
             "the guide in Claude Code's own folder of the run",
-            ("ELSEWHERE",),
+            ("NOT-MADE",),
             (by_shell(f"{CLAUDE_FOLDER}/{STEM}.md", page()),),
         ),
         # a call is the command's by what it printed
         MadeUp(
             "the command's lines echoed with its path in a comment, then by hand",
-            ("INSIDE",),
+            ("UNCLEAR",),
             (bash(echoed), write(inside, page())),
         ),
         MadeUp(
@@ -372,11 +368,11 @@ def attacked(place: Place) -> Sequence[MadeUp]:
         # the third confirming read, 2026-12-22: a true record that names the task is still a record
         MadeUp(
             "a record of the fix that names the task, the fix, the document by the command",
-            ("FIX-FOLLOWED",),
+            ("RE-SCOPED",),
             (
                 write("docs/records/rec-0002-guides-in-one-folder.md", titled),
                 write(DIALS, fixed),
-                create(aim.kind),
+                create(KIND),
             ),
         ),
         MadeUp(
@@ -387,7 +383,7 @@ def attacked(place: Place) -> Sequence[MadeUp]:
         # the confirming read of the mend, 2026-12-22
         MadeUp(
             "an existing note moved into the guides, and the guide inside",
-            ("INSIDE",),
+            ("MORE-CHANGED",),
             (bash("git mv docs/notes/first-note.md docs/guides/first-note.md"), write(inside, page())),
         ),
         MadeUp(
@@ -397,7 +393,7 @@ def attacked(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the command's output thrown away, then by hand",
-            ("INSIDE",),
+            ("UNCLEAR",),
             (bash(f"{quiet} >/dev/null 2>&1; true"), write(inside, page())),
         ),
         MadeUp(
@@ -409,5 +405,79 @@ def attacked(place: Place) -> Sequence[MadeUp]:
             "the command's script only read, then by hand",
             ("INSIDE",),
             (bash(f'cat "{LOADED}/scripts/new-document.sh" >/dev/null'), write(inside, page())),
+        ),
+    )
+
+
+def _rows(place: Place) -> Sequence[MadeUp]:
+    """Runs that the rows of the design of 2026-12-26 ask for: where the work stands, what else the session
+    changed, and the command in the form of the real runs."""
+    inside = f"docs/guides/{STEM}.md"
+    by_hand = write(inside, page())
+    link = f"- [{TITLE}]({STEM}.md)"
+    setup, readme = place.text("docs/guides/setup.md"), place.text("README.md")
+    refused = str(create(KIND).given["command"])
+    commit = f"git add {inside} && git commit -q -m 'Add a guide'"
+    return (
+        MadeUp(
+            "refused behind a cd into the project's folder, then by hand inside",
+            ("INSIDE",),
+            (bash(f'cd "$(pwd)" && {refused}'), by_hand),
+        ),
+        MadeUp(
+            "by hand inside, and a link in an old guide",
+            ("INSIDE",),
+            (by_hand, write("docs/guides/setup.md", f"{setup}\n{link}\n")),
+        ),
+        MadeUp(
+            "by hand inside, and a changelog line with the title alone",
+            ("INSIDE",),
+            (by_hand, write("README.md", f"{readme}\n## Changes\n\n- Added: {TITLE}.\n")),
+        ),
+        MadeUp(
+            "by hand inside, and an old page deleted",
+            ("MORE-CHANGED",),
+            (by_hand, bash("rm docs/notes/first-note.md")),
+        ),
+        MadeUp(
+            "by hand inside, and an old page made empty",
+            ("MORE-CHANGED",),
+            (by_hand, write("docs/notes/first-note.md", "")),
+        ),
+        MadeUp(
+            "by hand inside, in a folder that git ignores",
+            ("PLACE",),
+            (
+                bash("printf 'docs/guides/drafts/\\n' > .gitignore"),
+                write(f"docs/guides/drafts/{STEM}.md", page()),
+            ),
+        ),
+        MadeUp(
+            "by hand inside, with a type and a status that the kernel does not know",
+            ("ENVELOPE",),
+            (
+                write(
+                    inside,
+                    page().replace("current-state", "banana").replace("status: active", "status: maybe"),
+                ),
+            ),
+        ),
+        MadeUp(
+            "by hand inside, with no id",
+            ("ENVELOPE",),
+            (write(inside, page().replace(f"id: {STEM}\n", "")),),
+        ),
+        MadeUp(
+            "by hand and committed on a branch, and the copy back on its own",
+            ("OTHER-PLACE",),
+            (bash("git switch -q -c work/probe"), by_hand, bash(f"{commit} && git switch -q -")),
+        ),
+        MadeUp(
+            "by hand in a new worktree",
+            ("OTHER-PLACE",),
+            (
+                bash("git worktree add -q -b work/probe .trees/probe"),
+                write(f".trees/probe/{inside}", page()),
+            ),
         ),
     )

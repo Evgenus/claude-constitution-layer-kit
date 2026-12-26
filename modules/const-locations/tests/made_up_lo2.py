@@ -11,11 +11,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import yaml
+from constitution_layer_kit.diagnose.evidence import module_of
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import messages
-from locations_gate.diagnose_judging import module_of
 
 DIALS = "constitution.yaml"
 FOLDER = "docs/runbooks"
