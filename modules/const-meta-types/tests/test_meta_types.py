@@ -32,6 +32,7 @@ from constitution_layer_kit.testing.consumer import (
 )
 from constitution_layer_kit.testing.harness import Case, Edit, Harness, Result, Write, event_json, red_lines
 from constitution_layer_kit.testing.items import (
+    AS_ROOT,
     NO_ENVELOPE,
     EntryFile,
     Subject,
@@ -1027,9 +1028,7 @@ def test_golden_lines() -> None:
 
 @pytest.mark.skipif(
     os.geteuid() == 0,
-    reason=(
-        "NOT EXERCISED: running as root, where a mode bit does not deny a read — 0 unreadable files examined"
-    ),
+    reason=AS_ROOT,
 )
 @item(
     36,
