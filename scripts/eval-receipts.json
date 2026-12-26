@@ -15,14 +15,14 @@
   "const-change-cost": {
     "attempts": [
       {
-        "at": "2026-12-26T01:01:53Z",
-        "cases": 2,
-        "passed": 2,
+        "at": "2026-12-26T20:31:37Z",
+        "cases": 3,
+        "passed": 3,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:f1666b888a2977a973e514ec51498103afe2d94dbdca26ebd1a7bc8d258cea0d",
+    "hash": "sha256:7c65f761b7b2023814f7369d037bda750535bf77749653a761b16f53089ee361",
     "model": "claude-opus-5-5"
   },
   "const-decision-records": {
