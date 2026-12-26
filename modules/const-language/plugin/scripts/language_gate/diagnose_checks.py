@@ -10,29 +10,30 @@ import os
 from collections import Counter
 from collections.abc import Iterator, Sequence
 
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.model import Severity
 
-from . import diagnose_accepted, messages
-from .diagnose_platform import hooks_run
+from . import messages
 from .diagnose_reads import (
     POINTER,
+    RELAYS,
     SCAN,
+    UNREAD,
     Said,
     as_written,
-    ci_files,
     covered,
     documents,
     hits,
     ignored,
     measured,
     own,
-    scan_calls,
 )
 from .diagnose_scenarios import SCENARIOS
 from .model import DEFAULT_GRADE_CEILING, DEFAULT_SENTENCE_WORDS, LanguageDials, Level, Rule
 
+PLATFORM = claude.Reader()
 FOLDERS = 8  # how many folders D9 names
 NOTHING = (" 0 document(s) examined ", " 0 documents examined")  # in the scan's lines where it reads nothing
 
@@ -292,9 +293,10 @@ def _planted(found: LanguageDials, rule: Rule) -> str | None:
 
 
 def d11(project: Project) -> Iterator[Seen]:
-    """The hook in a copy, on a covered document that a planted line takes over a rule that no departure
-    allows there. It must say so after the write, as the rule's level and the severity ask."""
-    hooks_run(project)
+    """The hook in a copy, on a covered document that holds one planted line alone, against a rule that no
+    departure allows there. The page's own text could hold the line in a fence or a comment that never ends.
+    The hook must say so after the write, as the rule's level and the severity ask."""
+    PLATFORM.hooks_run(project)
     found = own(project)
     paths = [path for path in covered(project, found, documents(project)) if path in project.tracked]
     order = (Rule.SENTENCE, Rule.FORBIDDEN, Rule.SIMPLER, Rule.PASSIVE)
@@ -312,17 +314,16 @@ def d11(project: Project) -> Iterator[Seen]:
     if file.is_symlink() or not file.is_file():
         raise CouldNotRun(messages.d11_no_plain_file(path))
     before = file.read_bytes()
-    longer = before.decode("utf-8", "replace").rstrip("\n") + "\n\n" + line + "\n"
     event = {
         "hook_event_name": "PostToolUse",
         "tool_name": "Write",
-        "tool_input": {"file_path": str(file), "content": longer},
+        "tool_input": {"file_path": str(file), "content": f"{line}\n"},
         "cwd": str(project.copy),
         "session_id": "diagnose",
         "transcript_path": "",
     }
     try:
-        file.write_text(longer, encoding="utf-8")
+        file.write_text(f"{line}\n", encoding="utf-8")
         ran = project.script(SCAN, stdin=json.dumps(event))
     finally:
         file.write_bytes(before)
@@ -349,22 +350,7 @@ def d12(project: Project) -> Iterator[Seen]:
 
 
 def d13(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d13_no_ci()
-    elif not scan_calls(project):
-        yield messages.d13_no_call(sorted(ci))
-
-
-def d14(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d14_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d14_looked_at(len(value)) if isinstance(value, list) else ""
+    yield from ci.uncalled(project, SCAN, "--scan", messages.d13_no_ci(), messages.d13_no_call())
 
 
 CHECKS = (
@@ -381,5 +367,5 @@ CHECKS = (
     Check("D11", "the hook after a write reports a line that breaks a rule", d11),
     Check("D12", "whether the hook after a write blocks", d12),
     Check("D13", "CI runs the scan", d13),
-    Check("D14", "each entry of `accepted` names a wrong end of a scenario", d14),
+    accepted.check("D14", SCENARIOS.scenarios, RELAYS, UNREAD),
 )

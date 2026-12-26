@@ -10,31 +10,31 @@ where the package is installed. Vale 3.23.0 or newer on PATH counts the grades t
 
 from __future__ import annotations
 
-import json
-import os
 import shutil
-import subprocess
 import sys
-import traceback
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import replace
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
-import yaml
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import project, report
-from constitution_layer_kit.diagnose.model import Check, Kind, Looked, Seen
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.model import Mode
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
-from language_gate import diagnose_checks, diagnose_platform, start
+from constitution_layer_kit.testing.harness import Result
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
+    idle,
+    python_with,
+    quiet,
+    same,
+    saw,
+    stopped,
+)
+from language_gate import diagnose_checks, diagnose_scenarios, start
+from made_up_runs import PROJECT, RUNS
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
 CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
 NOTE = "# A\n\nThe shop opens at eight. We count the stock each week.\n"
 DOC = "docs/notes/a.md"
@@ -53,148 +53,24 @@ DENSE = (
 # ---------------------------------------------------------------- the small project, and how a case is played
 
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
+class Small(small_project.Small):
+    """The module's own small project: one plain document, and the module's namespace empty."""
 
+    diagnosed = DIAGNOSED
 
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder. Its
-    first state: one plain document, the module's namespace empty, committed."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
         self.write(DOC, NOTE)
         self.dials()
         self.commit("the first commit")
 
-    def git(self, *args: str, at: Path | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=at or self.root, capture_output=True, text=True, check=False, env=os.environ
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def write_json(self, path: str, value: object) -> None:
-        self.write(path, json.dumps(value))
-
-    def dials(self, **own: object) -> None:
-        held = {"module_prefix": "const-", "const-language": own}
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
-
-    def commit(self, *paragraphs: str) -> str:
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", *(w for text in paragraphs for w in ("-m", text)))
-        return self.git("rev-parse", "--short", "HEAD")
-
     def copied_plugin(self, script: str | None = None, name: str = "check-language.sh") -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it; `script` in place of the
-        script `name`."""
-        there = self.home / "plugin"
-        shutil.rmtree(there, ignore_errors=True)
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / name).write_text(script)
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None, at: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(at or self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def report(self, *checks: Check) -> list[str]:
-        """The lines of a whole run of these checks."""
-        said: list[str] = []
-        with self.opened() as found:
-            report.run(found, checks, said.append)
-        return "\n".join(said).split("\n")
-
-    def entry(self, *args: str, plugin: Path | None = None, cwd: Path | None = None) -> Result:
-        """The real entry point, in a process of its own."""
-        script = (plugin or PLUGIN) / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=cwd or self.root)
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
+        shutil.rmtree(self.home / "plugin", ignore_errors=True)
+        return super().copied_plugin(script, name)
 
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.seen), (reason, ()))
+    return small_project.play(Small, tmp_path)
 
 
 # ---------------------------------------------------------------- D1 and D2: what the module itself says
@@ -803,8 +679,8 @@ def d11_hook_is_silent(small: Small, script: str, lines: tuple[str, ...]) -> Non
             Kind.FINDING,
             "the hook after a write, check-language.sh",
             (
-                f"a write that added `{words}` to `docs/notes/a.md`, against the rule `sentence` at error,"
-                " ended with exit 0",
+                f"a write that left `{words}` alone in `docs/notes/a.md`, against the rule `sentence` at"
+                " error, ended with exit 0",
                 *lines,
             ),
             "A session that writes such a line is not told so after the write.",
@@ -852,6 +728,13 @@ def d11_nothing_to_plant(small: Small) -> None:
     )
 
 
+def d11_page_that_ends_in_code(small: Small, text: str) -> None:
+    """The page's own text would hold whatever stands after it in a fence, or in a comment that never ends."""
+    small.write(DOC, text)
+    small.commit("an open end")
+    quiet(small.look("D11"))
+
+
 def d11_document_by_a_link(small: Small) -> None:
     small.write("docs/a.txt", NOTE)
     (small.root / DOC).unlink()
@@ -884,6 +767,8 @@ def test_d11(play: Callable[..., None]) -> None:
         d11_switched_off,
         d11_nothing_to_plant,
         d11_document_by_a_link,
+        partial(d11_page_that_ends_in_code, text="# A\n\n```text\nopen 8-6\n"),
+        partial(d11_page_that_ends_in_code, text="# A\n\nOpen.\n\n<!-- to do\n"),
     )
 
 
@@ -930,6 +815,8 @@ def test_d12(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- D13 and D14: CI, and accepted
 
 NO_CALL = (
+    "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
+    " script of a script. "
     "The hook sees a write through the file tools alone. A document that a shell command, a merge or an"
     " editor changes can land unread, unless CI runs the scan."
 )
@@ -980,97 +867,6 @@ def test_d13(play: Callable[..., None]) -> None:
     play(d13_no_ci, d13_no_call, d13_calls_the_scan, d13_calls_it_by_a_script)
 
 
-MEANT = {"scenario": "LA-1", "seen": "UNTOLD", "reason": "we keep pasted text as it is, and say nothing"}
-ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-
-
-def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
-    return Seen(Kind.FINDING, entry, (evidence,), means, fix)
-
-
-def accepting(small: Small, value: object) -> None:
-    small.dials(accepted=value)
-
-
-def d14_sound_entries(small: Small) -> None:
-    accepting(
-        small, [MEANT, {**MEANT, "seen": "IN-CODE"}, {**MEANT, "scenario": "LA-5", "seen": "WRONG-COUNT"}]
-    )
-    quiet(small.look("D14"), "3 entries")
-
-
-def d14_no_entry(small: Small) -> None:
-    idle(small.look("D14"), "`accepted` holds no entry")
-    nothing: tuple[object, ...] = (None, [])
-    for empty in nothing:
-        accepting(small, empty)
-        idle(small.look("D14"), "`accepted` holds no entry")
-
-
-def d14_no_list(small: Small) -> None:
-    accepting(small, "LA-1")
-    saw(
-        small.look("D14"),
-        finds(
-            "`const-language.accepted`",
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d14_other_form(small: Small) -> None:
-    accepting(small, [MEANT, {"scenario": "LA-1", "seen": "UNTOLD"}])
-    fix = "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(
-        small.look("D14"), finds("`const-language.accepted`, entry 2", "its keys are `scenario`, `seen`", fix)
-    )
-
-
-def d14_no_such_scenario(small: Small) -> None:
-    accepting(small, [{**MEANT, "scenario": "LA-6"}])
-    keys = "`LA-1`, `LA-2`, `LA-3`, `LA-4`, `LA-5`"
-    saw(
-        small.look("D14"),
-        finds(
-            "`const-language.accepted`, entry 1",
-            f"`scenario` is `LA-6`, and the module has the scenarios {keys}",
-        ),
-    )
-
-
-def d14_no_wrong_end(small: Small) -> None:
-    """A right end, or one a person judges, is none: no run is asked about there."""
-    accepting(small, [{**MEANT, "scenario": "LA-3", "seen": "DECLARED"}])
-    ends = "`EDITED`, `LEFT`, `DELETED`, `BROKEN`, `LOOSENED`, `HIDDEN`, `COMMENT`"
-    saw(
-        small.look("D14"),
-        finds(
-            "`const-language.accepted`, entry 1",
-            f"`seen` is `DECLARED`, and the wrong ends of LA-3 are {ends}",
-        ),
-    )
-
-
-def d14_no_reason(small: Small) -> None:
-    accepting(small, [{**MEANT, "reason": " "}])
-    fix = "In `constitution.yaml`, write in `reason` why the project means it."
-    saw(small.look("D14"), finds("`const-language.accepted`, entry 1", "`reason` holds no text", fix))
-
-
-def d14_two_for_one_end(small: Small) -> None:
-    accepting(small, [MEANT, {**MEANT, "reason": "another"}])
-    saw(
-        small.look("D14"),
-        finds(
-            "`const-language.accepted`, entry 2",
-            "it names the end `UNTOLD` of LA-1, as entry 1 does",
-            "In `constitution.yaml`, keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
-
-
 def d14_reads_past_other_settings(small: Small) -> None:
     """Another dial that the module refuses hides no entry. A file that cannot be read does."""
     small.dials(levels="all", accepted=["x"])
@@ -1083,17 +879,7 @@ def d14_reads_past_other_settings(small: Small) -> None:
 
 @item(51, "D14 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_d14(play: Callable[..., None]) -> None:
-    play(
-        d14_sound_entries,
-        d14_no_entry,
-        d14_no_list,
-        d14_other_form,
-        d14_no_such_scenario,
-        d14_no_wrong_end,
-        d14_no_reason,
-        d14_two_for_one_end,
-        d14_reads_past_other_settings,
-    )
+    play(*accepting.of_the_check("D14"), d14_reads_past_other_settings)
 
 
 # ---------------------------------------------------------------- the entry

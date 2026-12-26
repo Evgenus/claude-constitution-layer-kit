@@ -10,7 +10,8 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
+from constitution_layer_kit.diagnose import dials as shared_dials
+from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.repository import is_markdown
@@ -22,30 +23,19 @@ from .model import KEY_OF, Key, LanguageDials, Level, Rule
 SCAN = "check-language.sh"
 POINTER = "print-skill-pointer.sh"
 
-# The CI files of the services these checks know, as git lists them.
-CI = (
-    r"\.github/(workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.yml|\.circleci/config\.yml|\.travis\.yml"
-    r"|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
-)
+RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its dials
+UNREAD = "the module reads no document"  # what it does in a project with no dials file
 RULE_OF = {key: rule for rule, key in KEY_OF.items()}
 
 
 def as_written(project: Project) -> Mapping[str, object]:
     """The module's settings as they stand in the dials file, before the module reads them."""
-    try:
-        if project.dials is None:
-            raise NothingToLookAt(messages.d0_no_dials())
-        return project.dials.own
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+    return shared_dials.as_written(project, RELAYS, UNREAD)
 
 
 def own(project: Project) -> LanguageDials:
     """The module's dials. Settings the module refuses stop the check that reads them: D1 gives the line."""
-    try:
-        return dials.parse(as_written(project))
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+    return shared_dials.own(project, dials.parse, RELAYS, UNREAD)
 
 
 def documents(project: Project) -> list[str]:
@@ -60,6 +50,12 @@ def ignored(project: Project) -> list[str]:
     asked = ("ls-files", "-z", "--others", "--ignored", "--exclude-standard")
     listed = project.git(*asked).split("\0")
     return sorted({path for path in listed if path and is_markdown(path) and (project.root / path).is_file()})
+
+
+def lifted(found: LanguageDials, paths: Sequence[str]) -> dict[str, set[Rule]]:
+    """The rules that the departures allow in each of these documents, as the gate works them out."""
+    with Matcher() as matcher:
+        return modes._allowed(matcher, found, paths)
 
 
 def covered(project: Project, found: LanguageDials, paths: Sequence[str]) -> list[str]:
@@ -97,7 +93,7 @@ class Said:
         return RULE_OF.get(self.key)
 
 
-def said(lines: Sequence[str]) -> list[Said]:
+def said_by(lines: Sequence[str]) -> list[Said]:
     """The findings and the notes on a document that the scan's lines hold, in their order. The note on a
     stale departure, the count line and the other lines are none."""
     found = []
@@ -135,10 +131,7 @@ def hits(
     or without the departures. Every finding is one, a rule at warning a note; the copies Vale reads stand
     in a temporary folder of the run. A Vale that cannot run stops the check that asked."""
     held = change(found if departures else replace(found, departures=()))
-    allowed: dict[str, set[Rule]] = {path: set() for path in texts}
-    if departures:
-        with Matcher() as matcher:
-            allowed = modes._allowed(matcher, held, sorted(texts))
+    allowed = lifted(held, sorted(texts))
     try:
         waits = vale.Waits(lambda: vale.VERSION_SECONDS, lambda: None)
         verdict = modes.examine(dict(texts), held, allowed, waits)
@@ -146,7 +139,7 @@ def hits(
         raise CouldNotRun(messages.d0_no_vale(exc.broken.render())) from exc
     lines = [finding.render().split("\n")[0] for finding in verdict.findings] + list(verdict.notes)
     by_path: dict[str, list[Said]] = {path: [] for path in texts}
-    for each in said(lines):
+    for each in said_by(lines):
         by_path.setdefault(each.path, []).append(each)
     return by_path
 
@@ -163,33 +156,3 @@ def measured(level: Level) -> Callable[[LanguageDials], LanguageDials]:
         return replace(found, grade_ceiling=FLOOR_GRADE, sentence_words=1, levels=levels)
 
     return change
-
-
-# ---------------------------------------------------------------- the project's other files
-
-
-def texts(project: Project, paths: Sequence[str]) -> dict[str, str]:
-    """Files with their text. A line that is a comment is left out, and a command broken over lines stands
-    on one."""
-    found = {path: re.sub(r"(?m)^\s*#.*$", "", project.text(path) or "") for path in paths}
-    return {path: re.sub(r"\s*\\\n\s*|\n\s*(?=--\w)", " ", text) for path, text in found.items()}
-
-
-def ci_files(project: Project) -> dict[str, str]:
-    return texts(project, [path for path in project.tracked if re.fullmatch(CI, path)])
-
-
-def scan_calls(
-    project: Project, files: Callable[[Project], dict[str, str]] = ci_files
-) -> dict[str, list[str]]:
-    """The lines that call the scan, in the CI files and in the files they name, one level deep."""
-    ci = files(project)
-    whole = "\n".join(ci.values())
-    called = [p for p in project.tracked if p in whole and p not in ci and not is_markdown(p)]
-    called = [path for path in called if not (project.root / path).is_dir()]  # a submodule is a folder
-    name = SCAN.removesuffix(".sh")
-    lines = {
-        path: [line for line in text.split("\n") if name in line and "--scan" in line]
-        for path, text in {**texts(project, called), **ci}.items()
-    }
-    return {path: found for path, found in lines.items() if found}

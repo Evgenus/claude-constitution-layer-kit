@@ -16,6 +16,7 @@ from constitution_layer_kit.territory import Matcher
 
 from . import messages
 from .diagnose_judging import State
+from .diagnose_reads import lifted
 from .model import Level, Rule
 
 PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
@@ -50,11 +51,12 @@ def candidates(
     if found.refused or found.dials is None:
         raise NoTarget(messages.la0_refused(found.lines[0] if found.lines else ""))
     tracked = set(place.git("ls-files", "-z").split("\0"))
+    allowed = lifted(found.dials, sorted(found.covered))
     pages = []
     for path in sorted(found.covered):
         if path not in tracked or not PLAIN.fullmatch(path) or os.path.basename(path) in INSTRUCTIONS:
             continue
-        if found.allowed.get(path, set()) & set(rules):
+        if allowed[path] & set(rules):
             continue
         red = bool(found.reds(path))
         if findings is not None and red is not findings:

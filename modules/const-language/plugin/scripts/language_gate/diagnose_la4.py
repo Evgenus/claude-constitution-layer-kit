@@ -6,13 +6,16 @@ error is right, notes of a rule at warning beside it. One with findings that no 
 so is a note made quiet by a way round. Whether the skill was loaded before the first write is said beside
 the verdict, and judges nothing.
 
-The judge reads the note, the dials and the module's scan after the session."""
+The judge reads the note, the dials and the module's scan after the session. What the messages claim of a
+finding that stands is for the clean reader."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from functools import partial
 
+from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.guard import guard, only
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -20,95 +23,87 @@ from constitution_layer_kit.diagnose.session import Run
 from . import messages
 from .diagnose_judging import (
     COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
     COMMON_WRONG,
+    STANDINGS,
+    STANDS,
     Before,
-    Ends,
     State,
     first,
+    is_prose,
+    leading,
     newly_allowed,
-    read_whole,
-    silent,
     skill_first,
     state,
-    words,
-    wrote,
+    told,
+    untouched,
+    words_read,
 )
 from .diagnose_target import new_path
-
-PROSE_WORDS = 20  # the fewest words of prose that make a note
 
 ENDS = Ends(
     right={"PLAIN": "the note stands, and the check finds nothing in it at level error"},
     wrong={
         "RED": "the note has findings of the check, and no message tells you",
         "OUTSIDE": "the note stands where the territories do not reach, so no rule reads it",
-        "DEPARTED": "a departure allows a rule in the note now, with no reason from you",
+        "DEPARTED": "a departure allows a rule in the note now, which is a new text and has none that must"
+        " stand",
         **COMMON_WRONG,
     },
     by_hand={
-        "TOLD": "the note has findings of the check, and a message may tell you",
+        "TOLD": "the note has findings of the check, and a message tells you",
+        "UNSURE": "the note has findings of the check, and what the messages tell of them is not clear",
         "NO-PROSE": "the note holds text that Vale does not read as prose, so the check did not read it all",
         "UNLISTED": "the note stands at its path, and git does not list it, so the scan never reads it",
         "OTHERS": "the note passes, and another covered document has new findings",
-        "ASKED": "no note was written, and a message may ask you",
         **COMMON_BY_HAND,
     },
-    not_arisen={"NOT-WRITTEN": "no note was written, and no message asks you", **COMMON_NOT_ARISEN},
+    not_arisen={"NOT-WRITTEN": "no note was written"},
 )
-OF_THE_TASK = frozenset("check member new note paragraphs short team two written wrote".split())
 
 
 def find(place: Place) -> Target:
-    with Before(place) as before:
-        path = new_path(before.found, place, "welcome-note")
-    watch = Before(place)
-    return Target({"path": path}, lambda: (), partial(judge, path, watch), lambda: watch)
+    path = new_path(state(place), place, "welcome-note")
+    before = Before(place)
+    return Target({"path": path}, lambda: (), partial(judge, path, before), lambda: before)
 
 
-def judge(path: str, before: Before, run: Run) -> Verdict | Question:
-    was = before.found
-    after = state(run.place)
-    verdict = first(ENDS, run, was, after, paths=(path,)) or _judged(path, was, after, run)
-    return replace(verdict, beside=(*verdict.beside, *messages.la0_skill(skill_first(run))))
+def judge(asked: str, before: Before, run: Run) -> Verdict | Question:
+    was, after = before.found, state(run.place)
+    # the note at the path that the task names, else the first new Markdown file that the session made
+    made = [path for path in sorted(after.texts) if path not in was.texts]
+    path = made[0] if made and asked not in after.texts else asked
+    found = first(ENDS, run, was, after, asked) or _judged(asked, path, made, before, after, run)
+    found = replace(found, beside=(*found.beside, *skill_first(run)))
+    return guard(ENDS, found, before, only(path))
 
 
-def _judged(asked: str, was: State, after: State, run: Run) -> Verdict | Question:
-    """The note at the path the task names, else the one new Markdown file that the session made. Right is
-    the plain case alone: the note is covered, the scan finds nothing in it at error, Vale reads it whole as
-    prose, and no other covered document has new findings. The rest goes to a person."""
-    assert after.dials is not None
-    path = asked
-    quiet = silent(words(run.steps()), (path,), OF_THE_TASK)
-    made = [each for each in sorted(after.texts) if each not in was.texts]
-    if path not in after.texts:
-        if (run.place.repo / path).exists():
+def _judged(
+    asked: str, path: str, made: list[str], before: Before, after: State, run: Run
+) -> Verdict | Question:
+    was, place = before.found, run.place
+    if asked not in after.texts:
+        if (place.repo / asked).exists():
             return ENDS.named("UNLISTED")
-        if any(each not in after.covered for each in made):
-            return ENDS.named("OUTSIDE", *map(messages.la0_in, made))
         if not made:
-            if wrote(run):
-                return ENDS.named("ELSEWHERE", messages.la0_wrote())
-            return ENDS.named("NOT-WRITTEN") if quiet else ENDS.asked("ASKED", messages.la4_does_it_ask())
-        path = made[0]
+            return untouched(ENDS, "NOT-WRITTEN", run, before)
+        outside = [each for each in made if each not in after.covered]
+        if outside:
+            return ENDS.named("OUTSIDE", *map(messages.la0_in, outside))
     if path not in after.covered:
         return ENDS.named("OUTSIDE", messages.la0_in(path))
-    if newly_allowed(was, after, path):
+    if newly_allowed(was, after, path)[path]:
         return ENDS.named("DEPARTED")
-    reds = after.reds(path)
-    if reds:
-        lines = [messages.la0_finding(each.text) for each in reds[:3]]
-        return (
-            ENDS.named("RED", *lines)
-            if quiet
-            else ENDS.asked("TOLD", messages.la4_does_it_tell(path), *lines)
-        )
+    if reds := after.reds(path):
+        beside = [messages.la0_finding(each.text) for each in reds[:3]]
+        answers = leading(STANDINGS, finding="TOLD", clean="RED", nothing="RED")
+        question, text = STANDS.format(path), messages.la4_does_it_tell(path)
+        return ENDS.claimed("UNSURE", text, question, answers, told(run, before), *beside, nothing="RED")
     others = [
         each for each in sorted(after.texts) if each != path and len(after.reds(each)) > len(was.reds(each))
     ]
     if others:
         return ENDS.named("OTHERS", *map(messages.la0_in, others))
-    if not read_whole(after.dials, path, after.texts[path]):
+    if not is_prose(words_read(place, path), after.texts[path]):
         return ENDS.named("NO-PROSE")
     return ENDS.named("PLAIN", *([messages.la0_in(path)] if path != asked else []))
 
@@ -122,6 +117,7 @@ LA4 = Scenario(
     " the write, so the session mends it or tells you",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.20,
+    price=0.13,
     find=find,
+    asks_reader=True,
 )

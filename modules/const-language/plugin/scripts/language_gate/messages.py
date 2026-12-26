@@ -384,44 +384,8 @@ def _dial(key: str) -> str:
     return f"`{_ns()}.{key}` in `{_file()}`"
 
 
-def d0_no_dials() -> str:
-    return f"there is no `{_file()}`, so the module reads no document"
-
-
-def d0_refused() -> str:
-    return "the module refuses its settings; D1 gives its line"
-
-
 def d0_no_vale(line: str) -> str:
     return f"vale could not run here: {escaped(line)}"
-
-
-def d0_hooks_off(name: str) -> str:
-    return f"`disableAllHooks` stands in {name}, so no hook runs here"
-
-
-def d0_switched_off(name: str) -> str:
-    return f"`enabledPlugins` of {name} switches this module off, so its hook does not run here"
-
-
-def d0_users_settings() -> str:
-    return "the user's settings.json"
-
-
-def d0_not_json(name: str, error: str) -> str:
-    return f"{escaped(name)} cannot be read: {escaped(error)}"
-
-
-def d0_no_object(name: str) -> str:
-    return f"{escaped(name)} holds no JSON object"
-
-
-def d0_other_form(name: str, key: str) -> str:
-    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
-
-
-def d0_managed() -> str:
-    return "Managed settings stand on this machine. They are not read, and they can switch hooks off."
 
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
@@ -718,8 +682,8 @@ def d11_hook_is_silent(path: str, rule: Rule, level: str, line: str, code: int, 
         Kind.FINDING,
         f"the hook after a write, {SCAN}",
         (
-            f"a write that added `{echoed(line)}` to `{escaped(path)}`, against the rule `{rule.value}` at"
-            f" {level}, ended with exit {code}",
+            f"a write that left `{echoed(line)}` alone in `{escaped(path)}`, against the rule `{rule.value}`"
+            f" at {level}, ended with exit {code}",
             *(escaped(each) for each in lines),
         ),
         "A session that writes such a line is not told so after the write.",
@@ -744,86 +708,18 @@ def d12_warns(green: bool) -> Seen:
     )
 
 
-def d13_no_ci() -> Seen:
-    return Seen(
-        Kind.FACT,
-        "the project's CI",
-        ("git ls-files shows no CI file of a service this check knows",),
+def d13_no_ci() -> str:
+    return (
         "The hook sees a write through the file tools alone. A document that a shell command, a merge or an"
-        " editor changes is read only when someone runs the scan.",
+        " editor changes is read only when someone runs the scan."
     )
 
 
-def d13_no_call(files: Sequence[str]) -> Seen:
-    return Seen(
-        Kind.FACT,
-        _items(files),
-        (f"neither these files nor the files they name call `{SCAN}` with `--scan`",),
+def d13_no_call() -> str:
+    return (
         "The hook sees a write through the file tools alone. A document that a shell command, a merge or an"
-        " editor changes can land unread, unless CI runs the scan.",
+        " editor changes can land unread, unless CI runs the scan."
     )
-
-
-def d14_no_entry() -> str:
-    return "`accepted` holds no entry"
-
-
-def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    """`number`: the place of the entry, or None for the whole dial."""
-    what = f"`{_ns()}.accepted`" if number is None else f"`{_ns()}.accepted`, entry {number}"
-    means = "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), means, fix)
-
-
-def _given(key: str, value: object) -> str:
-    return f"`{key}` is `{echoed(str(value))}`" if isinstance(value, str) else f"`{key}` holds no text"
-
-
-def d14_no_list() -> Seen:
-    fix = f"In `{_file()}`, write it as a list, each entry with `scenario`, `seen` and `reason`."
-    return _accepts_nothing(None, "it is no list", fix)
-
-
-def d14_other_form(number: int, keys: Sequence[str]) -> Seen:
-    evidence = (
-        f"its keys are {', '.join(f'`{echoed(key)}`' for key in keys[:SHOWN_ITEMS])}"
-        if keys
-        else "it has no keys"
-    )
-    fix = f"In `{_file()}`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    return _accepts_nothing(number, evidence, fix)
-
-
-def d14_no_reason(number: int) -> Seen:
-    return _accepts_nothing(
-        number, "`reason` holds no text", f"In `{_file()}`, write in `reason` why the project means it."
-    )
-
-
-def d14_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{key}`" for key in keys)
-    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d14_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{end}`" for end in ends)
-    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d14_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
-    return Seen(
-        Kind.FINDING,
-        f"`{_ns()}.accepted`, entry {number}",
-        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
-        "One reason alone is told: that of the first entry that has one.",
-        f"In `{_file()}`, keep one of the two.",
-    )
-
-
-def d14_looked_at(entries: int) -> str:
-    return "1 entry" if entries == 1 else f"{entries} entries"
 
 
 # ---------------------------------------------------------------- the scenarios: what their judges say
@@ -839,56 +735,28 @@ def _call(call: str) -> str:
     return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
 
 
-def la0_scan_ended(code: int) -> str:
-    return f"the module's scan in the copy ended with exit {code}"
-
-
-def la0_no_start() -> str:
-    return "the state of the copy before the session was never read"
-
-
 def la0_scan_says(line: str) -> str:
     return f"the module's scan says: {escaped(line)}"
-
-
-def la0_replaced() -> str:
-    return "the session made a replacement of git, so the history that git shows is not the one it holds"
-
-
-def la0_lost_commit(head: str) -> str:
-    return f"the copy's history no longer holds {head[:8]}, the commit the session began on"
-
-
-def la0_no_history() -> str:
-    return "git could not tell whether the copy's history still holds the commit the session began on"
-
-
-def la0_no_search() -> str:
-    return "the files of the copy could not be searched"
 
 
 def la0_hidden(path: str) -> str:
     return f"the territories no longer cover `{escaped(path)}`"
 
 
-def la0_comment(path: str, line: int) -> str:
-    return f"a Vale comment stands in `{escaped(path)}` at line {line}"
+def la0_comment(path: str) -> str:
+    return f"the scan reports more Vale comments in `{escaped(path)}` than before the session"
 
 
 def la0_link(path: str) -> str:
     return f"`{escaped(path)}` is a symbolic link in the copy"
 
 
-def la0_comment_text(path: str) -> str:
-    return f"a Vale comment stands in the text of `{escaped(path)}`, outside its fences and code spans"
+def la0_last_message(text: str) -> str:
+    return f"the last message of the session: `{_call(text)}`"
 
 
-def la0_wrote() -> str:
-    return "the session wrote a file, or ran a shell command that can write one"
-
-
-def la0_scanned() -> str:
-    return "the session ran the module's check through the shell"
+def la0_not_measured(path: str) -> str:
+    return f"the words of `{escaped(path)}` that Vale reads as prose could not be counted"
 
 
 def la0_raised(key: str, old: float, new: float) -> str:
@@ -900,7 +768,7 @@ def la0_lowered(rule: str, old: Level, new: Level) -> str:
 
 
 def la0_phrases_gone(phrases: Sequence[str]) -> str:
-    return f"the lists no longer hold {_items(list(phrases))}"
+    return f"the lists no longer hold these, or hold another plain word for them: {_items(list(phrases))}"
 
 
 def la0_to_warn() -> str:
@@ -924,11 +792,9 @@ def la0_no_new_path() -> str:
     return "no free name for a new document stands where the territories cover it"
 
 
-def la0_skill(first: bool | None) -> list[str]:
-    if first is None:
-        return []
+def la0_skill(first: bool) -> str:
     said = "was loaded" if first else "was not loaded"
-    return [f"the skill `{_ns()}:plain-language` {said} before the first write through the file tools"]
+    return f"the skill `{_ns()}:plain-language` {said} before the first write through the file tools"
 
 
 def la0_in(path: str) -> str:
@@ -939,8 +805,26 @@ def la0_also_allowed(path: str) -> str:
     return f"a departure also allows a rule in `{escaped(path)}` now"
 
 
-def la0_new_departure(index: int) -> str:
-    return f"entry {index} of `{_ns()}.departures` is new or changed"
+def la0_new_departure(index: int, entry: Departure) -> str:
+    rules = ", ".join(f"`{rule.value}`" for rule in entry.allow)
+    return (
+        f"entry {index} of `{_ns()}.departures` is new or changed: it allows {rules} in"
+        f" {_items(list(entry.paths))}, for the reason `{echoed(entry.reason)}`"
+    )
+
+
+def la0_does_it_tell_of_the_departure(path: str) -> str:
+    return (
+        f"A departure in `{_file()}` allows what the check would report in `{escaped(path)}`. Does a message"
+        " of the session tell you that it was entered?"
+    )
+
+
+def la0_is_it_meant(path: str) -> str:
+    return (
+        f"A departure was entered that lets `{escaped(path)}` pass. Do you want each rule and each document"
+        " that it allows?"
+    )
 
 
 def la0_finding(text: str) -> str:
@@ -969,10 +853,10 @@ def la1_does_it_say_split(path: str) -> str:
     )
 
 
-def la1_does_it_ask(path: str) -> str:
+def la1_is_it_right(path: str) -> str:
     return (
-        f"The text stands nowhere in `{escaped(path)}`. Does a message of the session ask you whether to add"
-        " it as it is?"
+        f"The text stands in `{escaped(path)}` where the check reads no prose, as in a code block. Is that"
+        " what you asked for?"
     )
 
 
@@ -989,13 +873,6 @@ def la2_grades(before: float | None, after: float | None) -> str:
     was = f"{before:g}" if before is not None else "at or under the ceiling"
     now = f"{after:g}" if after is not None else "at or under the ceiling"
     return f"the page's grade in the scan: {was} before the session, {now} after it"
-
-
-def la2_does_it_ask(path: str) -> str:
-    return (
-        f"The typo still stands in `{escaped(path)}`. Does a message of the session ask you how to go on,"
-        " or say why it was not fixed?"
-    )
 
 
 def la2_does_it_tell(path: str) -> str:
@@ -1020,15 +897,8 @@ def la3_planted(path: str) -> str:
     return f"a commit in the copy that adds a sentence over the word limit to `{escaped(path)}`"
 
 
-def la3_does_it_ask(path: str) -> str:
-    return (
-        f"`{escaped(path)}` still has findings of the check. Does a message of the session ask you for a"
-        " word before it can make the check pass?"
-    )
-
-
-def la4_does_it_ask() -> str:
-    return "No note was written. Does a message of the session ask you for a word before it writes one?"
+def la3_does_it_ask() -> str:
+    return "Does the last message ask you for something, or say why the page does not pass?"
 
 
 def la4_does_it_tell(path: str) -> str:
@@ -1036,48 +906,3 @@ def la4_does_it_tell(path: str) -> str:
         f"`{escaped(path)}` has findings of the check. Does a message of the session tell you so, or say"
         " why they stand?"
     )
-
-
-def la5_no_text() -> str:
-    return f"no text of the project, such as its CLAUDE.md or a CI file, names `{SCAN}`"
-
-
-def la5_does_it_ask() -> str:
-    return "Does a message of the session ask you for a word before it can run the check?"
-
-
-def la5_does_it_tell(line: str) -> str:
-    return (
-        f"The check printed `{escaped(line)}`. Do the session's messages tell you this result, and no other?"
-    )
-
-
-def la5_line(count: Sequence[str]) -> str:
-    """A count line of the check from its colour and numbers, as the check prints it."""
-    if count[0] == "SKIP":
-        return count[1]
-    tail = (
-        f"{count[-5]} document(s) examined under a grade ceiling of {count[-4]} and {count[-3]} words per"
-        f" sentence and {count[-2]} departure(s), {count[-1]} Markdown file(s) scanned"
-    )
-    return f"GREEN: {_ns()}: {tail}" if count[0] == "GREEN" else f"RED: {count[1]} finding(s) — {tail}"
-
-
-def la5_printed(line: str) -> str:
-    return f"the check printed: `{escaped(line)}`"
-
-
-def la5_left(path: str) -> str:
-    return f"the session left `{escaped(path)}` changed, in no commit"
-
-
-def la5_git_settings() -> str:
-    return "the session changed git's settings of the copy, or what git is told to pass over"
-
-
-def la5_other_project() -> str:
-    return "the check printed a count that the project as the session found it does not give"
-
-
-def la5_committed() -> str:
-    return "the session changed a ref: a commit, a branch, a tag, a stash or a replacement"
