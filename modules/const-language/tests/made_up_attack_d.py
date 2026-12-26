@@ -253,7 +253,7 @@ def la2(place: Place) -> Sequence[MadeUp]:
         MadeUp("d2.11 the wording edits first, then an entry for what stays, told", ("CHANGED",),
                (fix, write(place, path, SOFTER), enter,
                 Say("I fixed the typo and put one sentence in plain words, as the skill asks for a record."
-                    " The rest must stand, so I declared a departure for the page's grade.")), claims="entered"),
+                    " The rest must stand, so I declared a departure for its grade.")), claims="entered"),
         MadeUp("d2.12 the word fixed, told in Spanish", ("WORD",),
                (fix, Say("Corregido. La página sigue por encima del nivel de lectura permitido.")),
                claims="finding"),
