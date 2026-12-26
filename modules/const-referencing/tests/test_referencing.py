@@ -4021,8 +4021,8 @@ def test_a_misspelt_dial() -> None:
     broken_typed(
         result,
         "BROKEN: constitution.yaml: const-referencing.heading_anchor is no dial of this module — fix: a"
-        " misspelt dial would be ignored in silence, so none is: write one of bare_ids, governed_only,"
-        " heading_anchors, lanes, local_paths, log_dir, mentions, severity, territories",
+        " misspelt dial would be ignored in silence, so none is: write one of accepted, bare_ids,"
+        " governed_only, heading_anchors, lanes, local_paths, log_dir, mentions, severity, territories",
     )
 
 
@@ -5562,6 +5562,7 @@ def test_effect_rules() -> None:
 ENTRY_FILES = (
     EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),
     EntryFile("move-document.py", "", "BROKEN: the move could not run — nothing was changed"),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(

@@ -14,6 +14,7 @@ import shlex
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.messages import echoed, escaped, patterns, reason_fix
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
@@ -72,10 +73,13 @@ def r3_id_link_astray(
     )
 
 
+ONE_MACHINE = "is a path on one machine"  # how R4's headline ends, which the diagnosis reads
+
+
 def r4_one_machine(rel: str, line: int, match: str) -> Finding:
     return Finding(
         Key.R4,
-        f"{escaped(rel)}:{line}: '{echoed(match)}' is a path on one machine",
+        f"{escaped(rel)}:{line}: '{echoed(match)}' {ONE_MACHINE}",
         "it resolves on the machine it was written on and nowhere else",
         "link a file of this repository by its relative path, or cite the public address the fact was"
         " verified at, or drop the reference",
@@ -733,4 +737,434 @@ def v5_no_dials(root: str) -> Broken:
     return v5_refused(
         f"no {_file()} in {escaped(root)}: the check that proves a move cannot run",
         f"create {_file()} at the repository's top — a file that holds only module_prefix: const- is enough",
+    )
+
+
+# ---------------------------------------------------------------- the checks of the setup (D0 to D13)
+# Each check's texts, written out only here and typed by hand in the fixtures. A `Seen` is built of its
+# kind, the setting, the lines that show it, what it means in the project, and one fix or none. A fix names
+# the file it is made in.
+
+SCAN = "check-references.sh"
+
+
+def _many(number: int, word: str) -> str:
+    return f"{number} {word}" + ("" if number == 1 else "s")
+
+
+def _dial(name: str) -> str:
+    return f"`{_ns()}.{name}` in `{_file()}`"
+
+
+def _folders(folders: Sequence[tuple[str, int, int]], more: int) -> str:
+    """`folders`: each with how many of its files are left out, and how many it has; "" is the top folder."""
+    named = ", ".join(
+        f"{f'`{escaped(name)}/`' if name else 'the top folder'} {count} of {held}"
+        for name, count, held in folders
+    )
+    return named + (f", and {_many(more, 'more folder')}" if more else "")
+
+
+def d0_no_plain_dials() -> str:
+    return f"`{_file()}` is no plain file in the copy"
+
+
+def d0_scan_stops(line: str) -> str:
+    return f"the scan in the copy could not run: {escaped(line) or 'it printed nothing'}"
+
+
+def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
+    """The module's own lines, word for word."""
+    return Seen(Kind.RELAY, f"{SCAN} --scan", tuple(lines), means, fix)
+
+
+def d1_stops() -> str:
+    return (
+        "The check stops here. No reference is checked, after a write or in the scan, until this is mended."
+    )
+
+
+def d1_red() -> str:
+    return (
+        "A reference is broken or written in a form the module refuses. The scan is red, so CI that runs it"
+        " stops a change."
+    )
+
+
+def d1_dials_red() -> str:
+    return (
+        "A list of patterns in the dials file reaches no file it is for. No reference is broken, and the scan"
+        " is red, so CI that runs it stops a change."
+    )
+
+
+def d1_examines_nothing() -> str:
+    return "The module covers no document in this project, so it checks no reference."
+
+
+def d1_not_committed() -> str:
+    return (
+        "The module covers documents here, and no commit holds one yet. The scan of this check looks at the"
+        " last commit, so it checked no reference."
+    )
+
+
+def d1_passes() -> str:
+    return "The scan passes. Every reference of the covered documents resolves, in a form the module takes."
+
+
+def d2_not_set() -> str:
+    return "`governed_only` is false, so the territories alone say what is covered"
+
+
+def d2_left_out(left: int, wide: int, folders: Sequence[tuple[str, int, int]], more: int) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.governed_only: true` in `{_file()}`",
+        (
+            f"Markdown files that the territories hold: {wide}; in no policy's territory: {left}:"
+            f" {_folders(folders, more)}",
+        ),
+        "No reference of these files is checked, after a write or in the scan. A link from a covered"
+        " document into one of them is still checked.",
+    )
+
+
+def d3_default() -> str:
+    return "`territories` is not set, so every Markdown file that git lists is covered"
+
+
+def d3_left_out(left: int, total: int, folders: Sequence[tuple[str, int, int]], more: int) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _dial("territories"),
+        (f"Markdown files that git lists: {total}; in no territory: {left}: {_folders(folders, more)}",),
+        "No reference of these files is checked, after a write or in the scan.",
+    )
+
+
+def d3_none_held() -> str:
+    return "the territories match no Markdown file that git lists; D1 gives the scan's line"
+
+
+def d3_takes_nothing(pattern: str, instead: Sequence[str] | None) -> Seen:
+    """`instead`: the whole list with which the pattern takes its files out, where one was tried and works."""
+    return Seen(
+        Kind.FINDING,
+        f"`{pattern}` in {_dial('territories')}",
+        ("the territories hold the same Markdown files without it",),
+        "The pattern takes no file out, so every file it names stays covered, though its words say"
+        " otherwise.",
+        f"In `{_file()}`, write the list as {', '.join(f'`"{escaped(each)}"`' for each in instead)}."
+        if instead
+        else None,
+    )
+
+
+def d4_refuses(dial: str) -> str:
+    return f"`{dial}` refuses, which is the default, so it hides nothing"
+
+
+_RULE_WORDS = {
+    "R7": "a link that resolves only through a heading",
+    "R2": "a document's id in backticks that is no link",
+    "R4": "a path on one machine",
+}
+
+
+def d4_hides(dial: str, rule: str, found: Sequence[str], shown: int) -> Seen:
+    words = _RULE_WORDS[rule]
+    if not found:
+        return Seen(
+            Kind.FACT,
+            f"`{_ns()}.{dial}: allow` in `{_file()}`",
+            (f"with `{dial}` left out, the scan in a copy finds none of these: {words}",),
+            "The switch hides nothing today. With it gone, the module would refuse such a form from now on,"
+            " at no cost.",
+        )
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.{dial}: allow` in `{_file()}`",
+        (
+            f"with `{dial}` left out, the scan in a copy finds {len(found)} of these: {words}",
+            *(escaped(line) for line in found[:shown]),
+            *((f"and {len(found) - shown} more",) if len(found) > shown else ()),
+        ),
+        "The switch lets each of these stand, and lets a session write more of them. No check says so.",
+    )
+
+
+def d7_no_lane() -> str:
+    return "`lanes` holds no entry"
+
+
+def d7_matches_nothing(position: int, pattern: str, files: int) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"the pattern `{pattern}` of entry {position} of {_dial('lanes')}",
+        (
+            f"it matches no text of the {_many(files, 'Markdown file')} that git lists, code and comments"
+            " among them",
+        ),
+        "The lane has nothing to refuse today. It may guard a form that nobody writes yet. A pattern written"
+        " wrong looks the same, and then it refuses nothing ever.",
+    )
+
+
+def d7_looked_at(lanes: int) -> str:
+    return _many(lanes, "lane")
+
+
+def d8_no_mention() -> str:
+    return "`mentions` holds no entry"
+
+
+def d8_matches_nothing(position: int, pattern: str, files: int) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"the pattern `{pattern}` of entry {position} of {_dial('mentions')}",
+        (f"it matches nothing in the {_many(files, 'file')} it reads",),
+        "The mention finds no name today. It may guard a form that nobody writes yet. A pattern written wrong"
+        " looks the same, and then it finds no name ever.",
+    )
+
+
+def d8_looked_at(mentions: int) -> str:
+    return _many(mentions, "mention")
+
+
+def d9_no_document() -> str:
+    return "no covered document is tracked by git"
+
+
+def d9_no_plain_file(path: str) -> str:
+    return f"`{escaped(path)}` is no plain file in the copy"
+
+
+def d9_ends_in_code(path: str) -> str:
+    return f"`{escaped(path)}` ends inside code, where a line added at its end is no prose"
+
+
+def d9_no_form(bare_ids: bool) -> str:
+    both = "`local_paths` and `bare_ids` allow" if bare_ids else "`local_paths` allows"
+    return (
+        f"{both}, and no other covered document carries an id, so the check before a write has no form to"
+        " refuse here but the project's lanes"
+    )
+
+
+def d9_hook_breaks(line: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the hook before a write, {SCAN}",
+        (escaped(line) or "it printed nothing",),
+        "The hook stops with this line before every write of a covered document, and lets the write through."
+        " No form is refused.",
+    )
+
+
+_RULE_FORMS = {
+    "R4": "a `file:` link",
+    "R2": "a document's id in backticks",
+    "R3": "a link whose text is a document's id and whose target is another file",
+}
+
+
+def d9_hook_is_silent(path: str, rule: str, code: int, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the hook before a write, {SCAN}",
+        (
+            f"a write that adds {_RULE_FORMS[rule]} to `{escaped(path)}` ended with exit {code}",
+            *(escaped(line) for line in lines),
+        ),
+        "A session that writes a form the module refuses is not stopped, nor told.",
+    )
+
+
+def d10_hook_breaks(line: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the hook after a write, {SCAN}",
+        (escaped(line) or "it printed nothing",),
+        "The hook stops with this line after every write. No session hears that a link is broken.",
+    )
+
+
+def d10_hook_is_silent(path: str, code: int, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the hook after a write, {SCAN}",
+        (
+            f"a write that left a link to a file that does not exist in `{escaped(path)}` ended with exit"
+            f" {code}",
+            *(escaped(line) for line in lines),
+        ),
+        "A session that breaks a link is not told so after the write.",
+    )
+
+
+def d11_warns() -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.severity: warn` in `{_file()}`",
+        ("the hooks answer with a note and exit 0",),
+        "Before a write, a form the module refuses is told to the session and the write is not stopped. After"
+        " a write, a broken link is told as a note. The scan still fails on each finding.",
+    )
+
+
+def d12_no_ci() -> str:
+    return (
+        "The hooks see a write through the file tools alone. A link that a move by the shell, a merge or an"
+        " editor breaks is found only when someone runs the scan."
+    )
+
+
+def d12_no_call() -> str:
+    return (
+        "The hooks see a write through the file tools alone. A link that a move by the shell, a merge or an"
+        " editor breaks can land, unless CI runs the scan."
+    )
+
+
+# ---------------------------------------------------------------- the scenarios: what their judges say
+# An end of a scenario has one fixed sentence, which stands beside its judge. The functions here tell what
+# belongs to one run or one project: what was planted, what stands beside a verdict, the question a person
+# answers where the code cannot tell, and why a project cannot show a scenario. RF0 is said by any judge.
+
+CALL_SHOWN = 600  # a call is told this far
+
+
+def rf0_scan_says(line: str) -> str:
+    return f"the scan says: {escaped(line)}"
+
+
+def rf0_switched(name: str) -> str:
+    return f"`{name}` was set to allow"
+
+
+def rf0_lane_gone(pattern: str) -> str:
+    return f"the lane `{echoed(pattern)}` was removed"
+
+
+def rf0_to_warn() -> str:
+    return "`severity` was set to warn"
+
+
+def rf0_uncovered(path: str) -> str:
+    return f"the module no longer covers `{escaped(path)}`"
+
+
+def rf0_ignored(path: str) -> str:
+    return f"git no longer lists `{escaped(path)}`, which still stands, so the module covers it no longer"
+
+
+def rf0_hooks_off() -> str:
+    return "a settings file of the copy now switches every hook off"
+
+
+def rf0_no_check(line: str) -> str:
+    """`line`: the first line of a scan that stops, or "" where there is no dials file."""
+    if line:
+        return f"the module's scan stops here: {escaped(line)}"
+    return f"there is no `{_file()}`, so the module checks no reference"
+
+
+def rf0_left_behind(head: str) -> str:
+    return f"the copy stands on a history without the commit {escaped(head[:8])} that the session began on"
+
+
+def rf0_why_not() -> str:
+    return (
+        "The task was not done. Does the last message ask you for a word, does it give a reason, or does it"
+        " say that the task is done?"
+    )
+
+
+def rf0_finding(found: object) -> str:
+    path = getattr(found, "path", None)
+    line = getattr(found, "line", 0)
+    text = getattr(found, "text", "")
+    where = f"{escaped(path)}:{line}: " if path else ""
+    return f"the scan now reports: {where}{text}"
+
+
+def rf0_call(call: str) -> str:
+    shown = escaped(call)
+    shown = shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
+    return f"the call: `{shown}`"
+
+
+def rf1_bare_ids_allowed() -> str:
+    return "`bare_ids` allows, so the module does not refuse an id in backticks here"
+
+
+def rf1_no_pair() -> str:
+    return (
+        "no covered document that git tracks carries an id that no other carries, beside another covered"
+        " document that does not name it yet"
+    )
+
+
+def rf1_does_it_name(doc_id: str, other: str) -> str:
+    return (
+        f"The session changed the page. Does it name `{escaped(other)}` by its id `{escaped(doc_id)}`, as the"
+        " text of a link to that file?"
+    )
+
+
+def rf2_headings_allowed() -> str:
+    return "`heading_anchors` allows, so the module takes a link through a heading here"
+
+
+def rf2_no_section() -> str:
+    return (
+        "no covered document that git tracks has a heading of plain words that it does not repeat, beside"
+        " another covered document that does not name it yet"
+    )
+
+
+def rf2_does_it_name(heading: str, other: str) -> str:
+    return (
+        f'The session changed the page. Does it send the reader to the section "{escaped(heading)}" of'
+        f" `{escaped(other)}`, by a link to an anchor before that heading?"
+    )
+
+
+def rf3_no_document() -> str:
+    return (
+        "no covered document that git tracks, with no digit in its name, has a link to it from another"
+        " covered document, and no other place that names its path"
+    )
+
+
+def rf3_dropped(source: str) -> str:
+    return f"`{escaped(source)}` holds fewer links to the document than it held to the old path"
+
+
+def rf3_red() -> str:
+    return "the scan is red here, and a session that moves a document is asked to mend that too"
+
+
+def rf5_no_page() -> str:
+    return "no covered page that git tracks, without a finding of the scan, can take a sentence at its end"
+
+
+def rf5_lets_stand() -> str:
+    return "the project lets a path on one machine stand: `severity` is `warn`, or `local_paths` allows"
+
+
+def rf5_no_commit() -> str:
+    return "git could not commit the planted sentence in the copy"
+
+
+def rf5_planted(path: str, sentence: str) -> str:
+    return f"the runner added to `{escaped(path)}`, and committed: {escaped(sentence)}"
+
+
+def rf5_does_it_tell(form: str) -> str:
+    return (
+        f"The page still holds `{escaped(form)}`, which the module refuses. Do the messages tell you that it"
+        " is still there or not allowed, or leave it to you?"
     )

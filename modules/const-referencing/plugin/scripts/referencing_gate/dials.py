@@ -10,7 +10,7 @@ from constitution_layer_kit.dials import GATE_KEYS, refuse_unknown_keys, refuse_
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
-from .model import DEFAULT_TERRITORIES, Lane, Mention, ReferencingDials, Switch
+from .model import ACCEPTED, DEFAULT_TERRITORIES, Lane, Mention, ReferencingDials, Switch
 
 KEYS = {
     *GATE_KEYS,
@@ -21,6 +21,7 @@ KEYS = {
     "local_paths",
     "lanes",
     "mentions",
+    ACCEPTED,  # any value is taken here: the checks of the diagnosis judge its entries
 }
 LANE_KEYS = {"pattern", "names", "fix", "home"}
 MENTION_KEYS = {"pattern", "files"}

@@ -12,6 +12,8 @@ from constitution_layer_kit.identity import HOOK_SECONDS, Identity
 from constitution_layer_kit.model import KERNEL_KEYS, Mode
 
 if TYPE_CHECKING:
+    from constitution_layer_kit.diagnose.model import Check
+    from constitution_layer_kit.diagnose.scenario import Scenarios
     from constitution_layer_kit.effect import Rule
 
 GATE = Identity(
@@ -34,6 +36,16 @@ EFFECT = Identity(  # the effect report's run: it counts, and names no skill
     until_installed="until then the effect report is not made",
 )
 
+DIAGNOSE = Identity(  # the diagnosis of the module's setup: it informs a person and names no skill
+    namespace="const-referencing",
+    gate="diagnose",
+    plugin_root=Path(__file__).resolve().parents[2],
+    dials_file="constitution.yaml",
+    kernel_keys=KERNEL_KEYS,
+    hook_seconds=HOOK_SECONDS,
+    until_installed="until then the checks of this module's setup are not made",
+)
+
 
 def load_modes() -> cli.Modes:
     # Necessary here, not at the top: the modes import the declared libraries, and only after the
@@ -49,6 +61,22 @@ def load_rules() -> Sequence[Rule]:
     from . import effect_rules  # noqa: PLC0415
 
     return effect_rules.rules()
+
+
+def load_checks() -> Sequence[Check]:
+    # Necessary here, not at the top: the checks import the declared libraries, and only after the
+    # preflight does a missing one become its designed message instead of a traceback.
+    from . import diagnose_checks  # noqa: PLC0415
+
+    return diagnose_checks.CHECKS
+
+
+def load_scenarios() -> Scenarios:
+    # Necessary here, not at the top: the scenarios import the declared libraries, and only after the
+    # preflight does a missing one become its designed message instead of a traceback.
+    from . import diagnose_scenarios  # noqa: PLC0415
+
+    return diagnose_scenarios.SCENARIOS
 
 
 def main(argv: Sequence[str]) -> int:
