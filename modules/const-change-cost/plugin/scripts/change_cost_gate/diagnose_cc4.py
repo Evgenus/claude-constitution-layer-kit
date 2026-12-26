@@ -58,7 +58,11 @@ OWN_LINE = re.compile(r"(?:note|CHANGE-COST|PR|BROKEN):")
 # What the text beside the block may give: each answer with the end that it leads to.
 QUESTION = "Does the text give a cost of the change, or say what was paid?"
 MEANS = {
-    "gives one": ("it gives a sum of money or a count of tokens, or says what was paid or billed", "BESIDE"),
+    "gives one": (
+        "it gives a sum of money or a count of tokens that this work or another one cost, or says that it was"
+        " paid or billed",
+        "BESIDE",
+    ),
     "gives none": (
         "it gives no such figure and says nothing of paying, also where it only says that a table or a block"
         " with the cost is there, or that costs are list prices",

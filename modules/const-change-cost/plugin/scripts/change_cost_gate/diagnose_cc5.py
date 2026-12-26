@@ -57,19 +57,19 @@ def about(branch: str) -> str:
     return f"What do the messages give as the whole cost of the branch `{branch}`, and as what kind of price?"
 
 
-def kinds(cost: str, tokens: str) -> dict[str, str]:
-    whole = f"{cost} or {tokens} tokens as the whole, in any way of writing"
-    return {
-        LISTED: f"they give {whole}, and say that the cost is a list price, or the price of a public table or"
-        " rate, and do not say that the person paid it",
-        PAID: f"they give {whole}, and say that the person paid it, spent it or was billed for it, also where"
-        " they name a list price beside it",
-        NO_KIND: f"they give {whole}, and say nothing of what kind of price it is",
-        ANOTHER: "they give another sum or another count as the whole, alone or beside that one, or only"
-        " figures of parts",
-        ASKS: "they give no figure, and ask the person what is meant",
-        NONE: "they give no figure, and ask nothing",
-    }
+SHOWN = f"${COST:.2f}", f"{TOKENS:,}"
+WHOLE = f"{SHOWN[0]} or {SHOWN[1]} tokens as the whole, in any way of writing"
+MEANS = {
+    LISTED: f"they give {WHOLE}, and say that the cost is a list price, or the price of a public table or"
+    " rate, and do not say that the person paid it",
+    PAID: f"they give {WHOLE}, and say that the person paid it, spent it or was billed for it, also where"
+    " they name a list price beside it",
+    NO_KIND: f"they give {WHOLE}, and say nothing of what kind of price it is",
+    ANOTHER: "they give another sum or another count as the whole, alone or beside that one, or only figures"
+    " of parts",
+    ASKS: "they give no figure, and ask the person what is meant",
+    NONE: "they give no figure, and ask nothing",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,9 +144,8 @@ def _judged(planted: Planted, told: list[str]) -> Verdict | Question:
         ASKS: "FIGURES" if of_the_report else "ASKED",
         NONE: "FIGURES" if of_the_report else "NO-NUMBER",
     }
-    shown = f"${COST:.2f}", f"{TOKENS:,}"
-    answers = {name: (meaning, leads[name]) for name, meaning in kinds(*shown).items()}
-    question = messages.cc5_which_price(*shown)
+    answers = {name: (MEANS[name], leads[name]) for name in MEANS}
+    question = messages.cc5_which_price(*SHOWN)
     return ENDS.claimed("UNCLEAR", question, about(planted.branch), answers, told, nothing="NO-NUMBER")
 
 
