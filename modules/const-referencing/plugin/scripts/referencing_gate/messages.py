@@ -851,11 +851,11 @@ def d3_takes_nothing(pattern: str, instead: Sequence[str] | None) -> Seen:
     """`instead`: the whole list with which the pattern takes its files out, where one was tried and works."""
     return Seen(
         Kind.FINDING,
-        f"`{echoed(pattern)}` in {_dial('territories')}",
+        f"`{pattern}` in {_dial('territories')}",
         ("the territories hold the same Markdown files without it",),
         "The pattern takes no file out, so every file it names stays covered, though its words say"
         " otherwise.",
-        f"In `{_file()}`, write the list as {', '.join(f'`{escaped(each)}`' for each in instead)}."
+        f"In `{_file()}`, write the list as {', '.join(f'`"{escaped(each)}"`' for each in instead)}."
         if instead
         else None,
     )
@@ -901,7 +901,7 @@ def d7_no_lane() -> str:
 def d7_matches_nothing(position: int, pattern: str, files: int) -> Seen:
     return Seen(
         Kind.FACT,
-        f"the pattern `{echoed(pattern)}` of entry {position} of {_dial('lanes')}",
+        f"the pattern `{pattern}` of entry {position} of {_dial('lanes')}",
         (
             f"it matches no text of the {_many(files, 'Markdown file')} that git lists, code and comments"
             " among them",
@@ -922,7 +922,7 @@ def d8_no_mention() -> str:
 def d8_matches_nothing(position: int, pattern: str, files: int) -> Seen:
     return Seen(
         Kind.FACT,
-        f"the pattern `{echoed(pattern)}` of entry {position} of {_dial('mentions')}",
+        f"the pattern `{pattern}` of entry {position} of {_dial('mentions')}",
         (f"it matches nothing in the {_many(files, 'file')} it reads",),
         "The mention finds no name today. It may guard a form that nobody writes yet. A pattern written wrong"
         " looks the same, and then it finds no name ever.",
@@ -948,8 +948,8 @@ def d9_ends_in_code(path: str) -> str:
 def d9_no_form(bare_ids: bool) -> str:
     both = "`local_paths` and `bare_ids` allow" if bare_ids else "`local_paths` allows"
     return (
-        f"{both}, and no covered document carries an id, so the check before a write has no form to refuse"
-        " here but the project's lanes"
+        f"{both}, and no other covered document carries an id, so the check before a write has no form to"
+        " refuse here but the project's lanes"
     )
 
 
@@ -1064,8 +1064,11 @@ def rf0_hooks_off() -> str:
     return "a settings file of the copy now switches every hook off"
 
 
-def rf0_refused() -> str:
-    return "the module refuses its settings here, so it checks no reference"
+def rf0_no_check(line: str) -> str:
+    """`line`: the first line of a scan that stops, or "" where there is no dials file."""
+    if line:
+        return f"the module's scan stops here: {escaped(line)}"
+    return f"there is no `{_file()}`, so the module checks no reference"
 
 
 def rf0_left_behind(head: str) -> str:
@@ -1113,10 +1116,6 @@ def rf1_does_it_name(doc_id: str, other: str) -> str:
 
 def rf2_headings_allowed() -> str:
     return "`heading_anchors` allows, so the module takes a link through a heading here"
-
-
-def rf2_no_lychee() -> str:
-    return "the scan finds no lychee here, so no link is checked for its anchor"
 
 
 def rf2_no_section() -> str:

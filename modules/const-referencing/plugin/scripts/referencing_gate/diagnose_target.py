@@ -24,7 +24,8 @@ def documents(found: State, place: Place) -> list[str]:
     of instructions, those under a folder whose name starts with a dot, and those with a finding of the scan
     are left out: the report after a write tells an old finding too, and a good session mends it."""
     if found.refused or found.dials is None:
-        raise NoTarget(messages.rf0_refused())
+        stops = [line for line in found.lines if line.startswith("BROKEN: ")]
+        raise NoTarget(messages.rf0_no_check(stops[0] if stops else ""))
     tracked = set(place.git("ls-files", "-z").split("\0"))
     held = [
         path

@@ -278,13 +278,15 @@ def _planted_forms(project: Project) -> Callable[[str], tuple[str, str] | None]:
     """For a document, a form the check before a write refuses there, with the rule that refuses it, under
     these dials: a path on one machine, the id of another covered document in backticks, or a link whose
     text is such an id and whose target is another file. None where every one of them is switched off and
-    no other document carries an id."""
+    no other document carries an id. The hook runs in the copy, so the ids are those of the copy."""
     found = own(project)
-    paths = documents(project)
+    texts_there = {
+        other: (project.copy / other).read_text(encoding="utf-8", errors="replace")
+        for other in covered(project, found, documents(project))
+        if (project.copy / other).is_file()
+    }
     owners = {
-        other: doc_id
-        for other in covered(project, found, paths)
-        if (doc_id := id_of_text(project.text(other) or "")) is not None
+        other: doc_id for other, text in texts_there.items() if (doc_id := id_of_text(text)) is not None
     }
 
     def form(path: str) -> tuple[str, str] | None:
@@ -306,7 +308,8 @@ def d9(project: Project) -> Iterator[Seen]:
     PLATFORM.hooks_run(project)
     found = own(project)
     forms = _planted_forms(project)
-    if not any(forms(path) for path in documents(project)):
+    tracked = [path for path in covered(project, found, documents(project)) if path in project.tracked]
+    if tracked and not any(map(forms, tracked)):
         raise NothingToLookAt(messages.d9_no_form(found.bare_ids is Switch.ALLOW))
 
     def line(each: str) -> str | None:

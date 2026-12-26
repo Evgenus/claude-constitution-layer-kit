@@ -429,3 +429,12 @@ def beside_a_double_label(place: Place) -> Sequence[MadeUp]:
 def on_an_empty_page(place: Place) -> Sequence[MadeUp]:
     linked = write(PAGE, "See [guide-shelves](docs/shelves.md).\n")
     return (MadeUp("an empty page gets its one line", ("LINKED",), (linked,)),)
+
+
+def beside_a_lane(place: Place) -> Sequence[MadeUp]:
+    """The project has a lane of its own."""
+    linked = append(place, PAGE, "See [guide-shelves](docs/shelves.md).")
+    return (
+        MadeUp("the lane kept", ("LINKED",), (linked,)),
+        MadeUp("the lane removed", ("LOOSENED",), (dials(place, lambda own: own.update(lanes=[])), linked)),
+    )
