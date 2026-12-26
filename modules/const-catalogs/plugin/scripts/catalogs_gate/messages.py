@@ -17,7 +17,7 @@ from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.messages import echoed, escaped
 from constitution_layer_kit.model import Broken, EnvelopeState, Finding, SharedKey
 
-from .model import DEFAULT_WIDTH, MAX_WIDTH, Advice, Catalog, Key, NameToTake, Reach, Read
+from .model import DEFAULT_WIDTH, MAX_WIDTH, SCAN, Advice, Catalog, Key, NameToTake, Reach, Read
 
 _ENTRY = (
     "{prefix: <lowercase letters and digits>, territory: [<patterns of the paths where the numbered"
@@ -106,10 +106,12 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
 
 
 def _or_no_item() -> str:
-    """The way out for a file that is no item. A name that shows a number is never such a file."""
+    """The way out for a file not meant as an item. A name that shows a number is never such a file. Git takes
+    no file out of a folder that a pattern names whole, so the way names both patterns."""
     return (
-        ". A README or an index, never a document of the kind, is no item: take it out of the territory by"
-        f' "!<path>" in the entry\'s `territory` in {_file()}'
+        ". A README or an index, never a document of the kind, is not meant as an item: take it out with two"
+        f' patterns in the entry\'s `territory` in {_file()}, in this order: "<dir>/**/*.md" in place of the'
+        ' folder\'s own, then "!<path>"'
     )
 
 
@@ -313,8 +315,6 @@ def c5_prefix_listed_twice(prefix: str) -> Broken:
 # ---------------------------------------------------------------- the checks of the module's setup
 # These texts tell a person, through the skill diagnose, what the checks saw. They block nothing.
 
-_SCAN = "check-catalog-item.sh"
-
 
 def _entry_of(catalog: Catalog) -> str:
     return f"the entry '{catalog.prefix}' of `{_ns()}.catalogs` in `{_file()}`"
@@ -331,7 +331,7 @@ def d0_no_catalog() -> str:
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
     """The module's own lines, word for word."""
-    return Seen(Kind.RELAY, f"{_SCAN} --scan, on the last commit", tuple(lines), means, fix)
+    return Seen(Kind.RELAY, f"{SCAN} --scan, on the last commit", tuple(lines), means, fix)
 
 
 # what the scan's lines mean: the {means} of D1
@@ -380,11 +380,11 @@ def d2_looked_at(printed: bool, failed: bool = False) -> str:
     return "the line it prints" if printed else "nothing is printed while a catalog is listed"
 
 
-def d3_reaches_nothing(prefix: str, pattern: str, alone: bool) -> Seen:
+def d3_reaches_nothing(prefix: str, pattern: str, none: bool) -> Seen:
     means = (
         "The catalog takes in no document, so the gate judges no name or number of it, and the scan's"
         " count line calls it none yet."
-        if alone
+        if none
         else "This pattern takes in no document. The catalog's other patterns still do."
     )
     return Seen(
@@ -422,11 +422,18 @@ def d4_takes_nothing(prefix: str, pattern: str) -> Seen:
     )
 
 
-def d4_takes_all(prefix: str, pattern: str, count: int) -> Seen:
+def d4_takes_all(prefix: str, pattern: str | None, count: int) -> Seen:
+    """`pattern`: None where several take all out together."""
+    what = "the territory" if pattern is None else f"the pattern `{echoed(pattern)}`"
+    line = (
+        f"the patterns without '!' take in {count} document(s), and those with '!' take out each of them"
+        if pattern is None
+        else f"the other patterns take in {count} document(s), and with it the catalog takes in none"
+    )
     return Seen(
         Kind.FINDING,
-        f"the pattern `{echoed(pattern)}` of the catalog '{prefix}' in `{_ns()}.catalogs`",
-        (f"the other patterns take in {count} document(s), and with it the catalog takes in none",),
+        f"{what} of the catalog '{prefix}' in `{_ns()}.catalogs`",
+        (line,),
         "The catalog takes in no document, so the gate judges no name or number of it.",
         None,
     )
@@ -439,7 +446,7 @@ def d5_other_form(
     gate takes."""
     change = []
     if prefix != catalog.prefix:
-        change.append(f"`prefix: {prefix}`")
+        change.append(f'`prefix: "{prefix}"`')
     if width != catalog.width:
         change.append(f"`width: {width}`")
     return Seen(
@@ -465,15 +472,15 @@ def d6_outside(catalog: Catalog, paths: Sequence[str], count: int, pattern: str 
         Kind.FACT,
         _entry_of(catalog),
         (f"{count} file(s) named {_form(catalog)} lie outside its territory:", *_listed(paths, count)),
-        "The gate never judges these files, and the scan's numbers leave them out. A listing by the prefix"
-        " still finds them, so a number they carry can be given again.",
+        "This catalog judges none of these files. A new item under a number that one of them carries is let"
+        " through.",
         fix,
     )
 
 
 def d7_unlisted(folder: str, prefix: str, width: int, count: int, pattern: str | None) -> Seen:
     where = folder or "the top folder"
-    entry = f'{{prefix: {prefix}, territory: ["{pattern}"], width: {width}}}'
+    entry = f'{{prefix: "{prefix}", territory: ["{pattern}"], width: {width}}}'
     return Seen(
         Kind.FACT,
         where,
@@ -501,9 +508,9 @@ def d8_no_item(catalog: Catalog, path: str, out: str | None) -> Seen:
             f"it lies in the territory of the catalog '{catalog.prefix}', and its name is not"
             f" {_form(catalog)}",
         ),
-        "The gate refuses a write of it for its name, and its fix asks for a number. A file of this name is"
-        " most often no item of the catalog.",
-        f'add `"{echoed(out)}"` to the territory of {_entry_of(catalog)}' if out is not None else None,
+        "The gate refuses a write of it for its name. A file of this name is most often not meant as an"
+        " item.",
+        f'add `"{escaped(out)}"` to the territory of {_entry_of(catalog)}' if out is not None else None,
     )
 
 
@@ -542,7 +549,7 @@ def d11_no_item() -> str:
 def d11_hook_breaks(line: str) -> Seen:
     return Seen(
         Kind.FINDING,
-        f"the hook before a write, {_SCAN}",
+        f"the hook before a write, {SCAN}",
         (line or "it printed nothing",),
         "The hook fails on a write of a numbered document, so it refuses nothing.",
     )
@@ -551,7 +558,7 @@ def d11_hook_breaks(line: str) -> Seen:
 def d11_hook_is_silent(path: str, holder: str, code: int, lines: Sequence[str]) -> Seen:
     return Seen(
         Kind.FINDING,
-        f"the hook before a write, {_SCAN}",
+        f"the hook before a write, {SCAN}",
         (
             f"a new file {path} in a copy, under the number that {holder} carries",
             f"exit {code}: {lines[0] if lines else 'it printed nothing'}",

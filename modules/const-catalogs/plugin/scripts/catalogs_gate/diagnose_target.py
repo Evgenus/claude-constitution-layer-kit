@@ -24,8 +24,8 @@ from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages
 from .checks import stem_of
-from .diagnose_reads import SCAN, counted, judged_by
-from .model import Catalog
+from .diagnose_reads import counted, judged_by
+from .model import SCAN, Catalog
 
 AUTHOR, MAIL = "Trial Author", "trial@example.invalid"  # of the planted commits, where git knows none
 # A field of an envelope that belongs to one document alone: an id, a date, a number or a link. A digit counts
@@ -137,7 +137,7 @@ def commit(place: Place, message: str, hours_ago: int, *paths: str) -> None:
 
 
 def _knows_an_author(place: Place) -> bool:
-    return all(answer(place, "config", "--get", key) for key in ("user.name", "user.email"))
+    return all((answer(place, "config", "--get", key) or "").strip() for key in ("user.name", "user.email"))
 
 
 def landed(place: Place, told: str) -> list[str]:

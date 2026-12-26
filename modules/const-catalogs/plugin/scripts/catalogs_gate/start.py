@@ -80,17 +80,14 @@ def load_rules() -> Sequence[Rule]:
     return effect_rules.rules()
 
 
-# Imported inside the two functions below for the reason that `load_rules` gives.
-
-
 def load_checks() -> Sequence[Check]:
-    from .diagnose_checks import CHECKS  # noqa: PLC0415
+    from .diagnose_checks import CHECKS  # noqa: PLC0415 — for the reason that `load_rules` gives
 
     return CHECKS
 
 
 def load_scenarios() -> Scenarios:
-    from .diagnose_scenarios import SCENARIOS  # noqa: PLC0415
+    from .diagnose_scenarios import SCENARIOS  # noqa: PLC0415 — for the reason that `load_rules` gives
 
     return SCENARIOS
 

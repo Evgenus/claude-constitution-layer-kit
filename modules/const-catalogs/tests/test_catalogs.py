@@ -456,7 +456,7 @@ def test_width_defaults_to_four() -> None:
 
 @acceptance_item(73, "C5: a key of the namespace that is no dial is refused, never ignored")
 def test_a_misspelt_dial() -> None:
-    """A key of the namespace that is none of the three is refused, never a setting ignored in
+    """A key of the namespace that is none of the four is refused, never a setting ignored in
     silence — `catalog:` for `catalogs:` would otherwise read as no catalog listed."""
     result, _ = gate_on(VALID, dials_patch={NAMESPACE: {"catalog": [entry()]}})
     broken_typed(
@@ -1213,7 +1213,8 @@ NESTED_README = "docs/items/sub/README.md"
 @acceptance_item(63, "a nested file leaves a territory of file patterns, not one of directory patterns")
 def test_nested_file_taken_out() -> None:
     """A file below the territory's top directory leaves it only when the patterns match files,
-    not directories: git re-includes nothing under a directory a pattern excluded."""
+    not directories: git re-includes nothing under a directory a pattern excluded. A README directly in a
+    folder that a pattern names whole stays in too, so the fix of K1 names both patterns to write."""
     by_files = catalogs(entry(territory=["docs/items/**/*.md", "!" + NESTED_README]))
     by_directory = catalogs(entry(territory=["docs/items/**", "!" + NESTED_README]))
     out, _ = gate_on(Write(NESTED_README, NO_ENVELOPE), dials_patch=by_files)
@@ -1222,6 +1223,11 @@ def test_nested_file_taken_out() -> None:
     assert ok, (
         f"file patterns: exit {out.code}, out of the territory; a directory pattern: exit {still_in.code}"
     )
+    readme = "docs/items/README.md"
+    for holds, code in (("docs/items/", 2), ("docs/items/**/*.md", 0)):
+        taken = catalogs(entry(territory=[holds, "!" + readme]))
+        result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taken)
+        assert result.code == code, f"{holds}: exit {result.code}, wanted {code}"
 
 
 @acceptance_item(64, "K4: of two holders the first by path is named")
@@ -1294,10 +1300,11 @@ GOLDEN = {
 
 SLUG_THEN_ID = "the slug is lowercase words and digits joined by '-'; then set id to that name without .md"
 LEGACY_ZERO = at("ITM-0-zero")
-# the last words of a K1 fix where the name shows no number: a file that is no item takes none
+# the last words of a K1 fix where the name shows no number: a file not meant as an item takes none
 NO_ITEM = (
-    ". A README or an index, never a document of the kind, is no item: take it out of the territory by"
-    ' "!<path>" in the entry\'s `territory` in constitution.yaml'
+    ". A README or an index, never a document of the kind, is not meant as an item: take it out with two"
+    ' patterns in the entry\'s `territory` in constitution.yaml, in this order: "<dir>/**/*.md" in place of'
+    ' the folder\'s own, then "!<path>"'
 )
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails

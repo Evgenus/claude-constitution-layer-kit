@@ -16,9 +16,8 @@ from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages, modes
-from .model import Catalog, CatalogDials
+from .model import SCAN, Catalog, CatalogDials
 
-SCAN = "check-catalog-item.sh"
 NAMES = (SCAN, "check-catalog-item.py")  # the files of the scan's script, the one that a shell runs first
 SESSION_START = "session-start.sh"
 RELAYS = "D1"  # the check that passes on the gate's line where the gate refuses its dials

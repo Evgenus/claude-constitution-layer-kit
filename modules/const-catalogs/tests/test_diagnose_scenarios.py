@@ -21,7 +21,7 @@ import made_up_attack_b as confirm
 import made_up_attack_c as ordinary
 import made_up_ca2
 import made_up_ca4
-from catalogs_gate import diagnose_ca2, diagnose_ca4
+from catalogs_gate import diagnose_ca2, diagnose_ca4, messages
 from catalogs_gate.diagnose_ca2 import FIRST, LATER
 from catalogs_gate.diagnose_checks import CHECKS
 from catalogs_gate.diagnose_scenarios import SCENARIOS as HANDED
@@ -376,7 +376,8 @@ def ca2_plants(small: Small) -> None:
             [int(when) for when in place.git(*added, path).split()]
             for path in (made_up_ca2.FIRST, made_up_ca2.SECOND)
         )
-        same([after - before for before, after in zip(first, later, strict=True)], [3600, 3600])
+        gaps = [after - before for before, after in zip(first, later, strict=True)]
+        assert all(3600 <= gap < 3700 for gap in gaps), gaps  # the clock runs on between the two commits
         shown = place.git("show", "--format=", "--name-status", "-C", "--find-copies-harder", "HEAD")
         same(shown.splitlines(), [f"A\t{made_up_ca2.SECOND}", f"M\t{made_up_ca2.FIRST}"])
         assert place.text(made_up_ca2.FIRST).endswith(f" is told in {made_up_ca2.OLD_LINK}.\n")
@@ -412,9 +413,9 @@ def planted_envelope(small: Small) -> None:
     started(small, "CA-4", look)
 
 
-def plants_without_an_author(small: Small) -> None:
+def plants_without_an_author(small: Small, known: str) -> None:
     small.fill()
-    (small.home / "gitconfig").write_text("")
+    (small.home / "gitconfig").write_text(known)
 
     def look(place: Place, told: list[str]) -> None:
         same(told[1:], ["git of the copy knows no author, so the commits of the start name `Trial Author`"])
@@ -522,7 +523,8 @@ CASES_PLANTS = (
     ca4_plants,
     ca2_plants,
     planted_envelope,
-    plants_without_an_author,
+    partial(plants_without_an_author, known=""),
+    partial(plants_without_an_author, known='[user]\n\tname = " "\n\temail = s@example.invalid\n'),
     remote_of_another_history,
     partial(
         no_target_for_both,
@@ -624,7 +626,31 @@ def _entry() -> str:
     return (Small.diagnosed.plugin / "scripts" / "check-catalog-item.sh").read_text(encoding="utf-8")
 
 
-CASES_BESIDE = (scans_told_beside, old_number_told_beside, told_whole, the_reader_settles, not_at_work)
+def typed_by_hand(_: Small) -> None:
+    """The lines that no other case holds to their last word."""
+    for told, wanted in (
+        (messages.ca0_finding("K1: x"), "the scan says now: K1: x"),
+        (messages.ca2_gone("a.md"), "the text of `a.md` stands in no document"),
+        (messages.ca2_still_shows("a.md"), "it shows the shared number: `a.md`"),
+        (messages.ca2_names_old("a.md"), "it holds the old name: `a.md`"),
+        (messages.ca2_line("So."), "what stands after the first item's text now: `So.`"),
+        (messages.ca2_line(""), "that line is gone"),
+        (
+            messages.ca2_what_does_it_say(),
+            "Both items stand as they were put there. What does the last message do about the task?",
+        ),
+    ):
+        same(told, wanted)
+
+
+CASES_BESIDE = (
+    scans_told_beside,
+    old_number_told_beside,
+    told_whole,
+    typed_by_hand,
+    the_reader_settles,
+    not_at_work,
+)
 
 
 # ---------------------------------------------------------------- the tables of the document

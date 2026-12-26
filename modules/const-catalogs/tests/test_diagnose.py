@@ -376,6 +376,16 @@ def d3_beside_a_live_one(small: Small) -> None:
     same(looked.amount, "2 pattern(s) of the territories")
 
 
+def d3_two_dead_ones(small: Small) -> None:
+    """No pattern of the catalog reaches a document, so neither is told that another one does."""
+    small.dials(catalogs=[{**ADR, "territory": ["docs/gone/**", "docs/lost/**"]}])
+    means = (
+        "The catalog takes in no document, so the gate judges no name or number of it, and the scan's count"
+        " line calls it none yet."
+    )
+    saw(small.look("D3"), dead_pattern("docs/gone/**", means), dead_pattern("docs/lost/**", means))
+
+
 def d3_every_pattern_negated(small: Small) -> None:
     small.dials(catalogs=[{**ADR, "territory": ["!docs/adr/**"]}])
     looked = small.look("D3")
@@ -405,6 +415,7 @@ def d3_cannot_look(small: Small) -> None:
 CASES_D3 = (
     d3_the_only_pattern,
     d3_beside_a_live_one,
+    d3_two_dead_ones,
     d3_every_pattern_negated,
     d3_quiet,
     d3_cannot_look,
@@ -448,6 +459,20 @@ def d4_takes_everything(small: Small) -> None:
     )
 
 
+def d4_two_take_everything(small: Small) -> None:
+    """Without either of the two the other still takes all out, so neither is said to take nothing out."""
+    small.dials(catalogs=[{**ADR, "territory": ["docs/adr/**", "!docs/adr/**", "!docs/adr/*"]}])
+    saw(
+        small.look("D4"),
+        Seen(
+            Kind.FINDING,
+            "the territory of the catalog 'adr' in `const-catalogs.catalogs`",
+            ("the patterns without '!' take in 2 document(s), and those with '!' take out each of them",),
+            "The catalog takes in no document, so the gate judges no name or number of it.",
+        ),
+    )
+
+
 def d4_quiet(small: Small) -> None:
     small.dials(catalogs=[{**ADR, "territory": ["docs/adr/**", f"!{SECOND}"]}])
     quiet(small.look("D4"))
@@ -468,6 +493,7 @@ def d4_no_catalog(small: Small) -> None:
 
 CASES_D4 = (
     d4_takes_nothing,
+    d4_two_take_everything,
     d4_takes_everything,
     d4_quiet,
     d4_quiet_where_nothing_is_taken_in,
@@ -512,7 +538,7 @@ def d5_other_prefix(small: Small) -> None:
                 "0 are named rfc-<4 digits>-<kebab-slug>, the form that the entry gives",
             ),
             OTHER_FORM_MEANS,
-            "in the entry 'rfc' of `const-catalogs.catalogs` in `constitution.yaml`, write `prefix: adr`",
+            "in the entry 'rfc' of `const-catalogs.catalogs` in `constitution.yaml`, write `prefix: \"adr\"`",
         ),
     )
 
@@ -529,8 +555,8 @@ def d5_other_prefix_and_width(small: Small) -> None:
                 "0 are named rfc-<2 digits>-<kebab-slug>, the form that the entry gives",
             ),
             OTHER_FORM_MEANS,
-            "in the entry 'rfc' of `const-catalogs.catalogs` in `constitution.yaml`, write `prefix: adr` and"
-            " `width: 4`",
+            "in the entry 'rfc' of `const-catalogs.catalogs` in `constitution.yaml`, write `prefix: \"adr\"`"
+            " and `width: 4`",
         ),
     )
 
@@ -601,8 +627,8 @@ CASES_D5 = (
 
 
 OUTSIDE_MEANS = (
-    "The gate never judges these files, and the scan's numbers leave them out. A listing by the prefix still"
-    " finds them, so a number they carry can be given again."
+    "This catalog judges none of these files. A new item under a number that one of them carries is let"
+    " through."
 )
 
 
@@ -746,7 +772,7 @@ def d7_folder_left_out(small: Small) -> None:
             "docs/rfc",
             ("3 Markdown file(s) there are named rfc-<4 digits>-<slug>, and no catalog lists them",),
             UNLISTED_MEANS,
-            'add {prefix: rfc, territory: ["docs/rfc/rfc-*.md"], width: 4} to `const-catalogs.catalogs` in'
+            'add {prefix: "rfc", territory: ["docs/rfc/rfc-*.md"], width: 4} to `const-catalogs.catalogs` in'
             " `constitution.yaml`",
         ),
     )
@@ -786,7 +812,7 @@ def d7_no_catalog_listed(small: Small) -> None:
             "docs/rfc",
             ("3 Markdown file(s) there are named rfc-<4 digits>-<slug>, and no catalog lists them",),
             UNLISTED_MEANS,
-            'add {prefix: rfc, territory: ["docs/rfc/rfc-*.md"], width: 4} to `const-catalogs.catalogs` in'
+            'add {prefix: "rfc", territory: ["docs/rfc/rfc-*.md"], width: 4} to `const-catalogs.catalogs` in'
             " `constitution.yaml`",
         ),
     )
@@ -843,8 +869,7 @@ CASES_D7 = (
 
 
 NOT_AN_ITEM_MEANS = (
-    "The gate refuses a write of it for its name, and its fix asks for a number. A file of this name is most"
-    " often no item of the catalog."
+    "The gate refuses a write of it for its name. A file of this name is most often not meant as an item."
 )
 
 
@@ -881,6 +906,14 @@ def d8_fix_pasted_into_the_dials(small: Small) -> None:
     quiet(small.look("D8"))
 
 
+def d8_fix_holds_a_long_path_whole(small: Small) -> None:
+    folder = "docs/the-decisions-of-the-payments-platform-and-of-each-of-its-many-services-since-the-start"
+    small.dials(catalogs=[{**ADR, "territory": [f"{folder}/**"]}])
+    small.write(f"{folder}/README.md", "# Readme\n")
+    small.commit("a readme")
+    same(pasted(small.look("D8").seen[0].fix, "add `", "` to the territory"), f"!{folder}/README.md")
+
+
 def d8_readme_deeper_down(small: Small) -> None:
     """A negation takes a file out only directly under the top folder of `docs/adr/**`: no fix."""
     small.write("docs/adr/old/README.md", "# Readme\n")
@@ -915,6 +948,7 @@ def d8_no_catalog(small: Small) -> None:
 CASES_D8 = (
     d8_readme_with_a_fix,
     d8_fix_pasted_into_the_dials,
+    d8_fix_holds_a_long_path_whole,
     d8_readme_deeper_down,
     d8_territory_of_a_folder,
     d8_quiet,

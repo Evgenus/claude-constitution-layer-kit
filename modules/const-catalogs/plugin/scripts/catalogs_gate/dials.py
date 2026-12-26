@@ -1,6 +1,7 @@
 """This module's own dials, parsed once from its namespace as the shared reader hands it over:
-`catalogs`, a list of `{prefix, territory, width}`. A key that is none of the three this module
-reads is a configuration failure, never a setting ignored."""
+`catalogs`, a list of `{prefix, territory, width}`. A key that is none of the four this module knows
+is a configuration failure, never a setting ignored. `accepted` passes with any value: the diagnosis
+judges it."""
 
 from __future__ import annotations
 

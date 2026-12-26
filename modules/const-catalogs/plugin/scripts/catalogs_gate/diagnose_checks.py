@@ -89,16 +89,14 @@ def d3(project: Project) -> Counted:
     paths = documents(project)
     count = 0
     for catalog in found:
-        if all(pattern.startswith("!") for pattern in catalog.territory):
+        wanted = [pattern for pattern in catalog.territory if not pattern.startswith("!")]
+        if not wanted:
             yield messages.d3_only_negated(catalog.prefix)
-            continue
-        for pattern in catalog.territory:
-            if pattern.startswith("!"):
-                continue
+        for pattern in wanted:
             count += 1
             if not project.match([pattern], paths):
-                alone = all(p.startswith("!") or p == pattern for p in catalog.territory)
-                yield messages.d3_reaches_nothing(catalog.prefix, pattern, alone)
+                none = not project.match(wanted, paths)
+                yield messages.d3_reaches_nothing(catalog.prefix, pattern, none)
     return messages.d3_looked_at(count)
 
 
@@ -111,11 +109,13 @@ def d4(project: Project) -> Iterator[Seen]:
         reached = project.match(wanted, paths)
         if not reached:
             continue  # D3 says it: a pattern that reaches nothing, or none that takes files in
-        for pattern in catalog.territory:
-            if not pattern.startswith("!"):
-                continue
-            without = project.match([p for p in catalog.territory if p != pattern], paths)
-            kept = project.match(list(catalog.territory), paths)
+        kept = project.match(list(catalog.territory), paths)
+        negated = [pattern for pattern in catalog.territory if pattern.startswith("!")]
+        left = [project.match([p for p in catalog.territory if p != pattern], paths) for pattern in negated]
+        if not kept and not any(left):  # several take all out together, and none of them alone
+            yield messages.d4_takes_all(catalog.prefix, None, len(reached))
+            continue
+        for pattern, without in zip(negated, left, strict=True):
             if without == kept:
                 yield messages.d4_takes_nothing(catalog.prefix, pattern)
             elif not kept:
@@ -151,8 +151,8 @@ def d5(project: Project) -> Counted:
 
 
 def d6(project: Project) -> Iterator[Seen]:
-    """Names of a catalog's form that lie outside its territory: the gate never sees them, and the skill's
-    listing finds them by their prefix."""
+    """Names of a catalog's form that lie outside its territory: the catalog judges none of them, and the
+    skill's listing finds them by their prefix."""
     found = catalogs(project)
     paths = documents(project)
     held = judged_by(project.matcher, found, paths)
@@ -203,8 +203,7 @@ def d7(project: Project) -> Counted:
 
 
 def d8(project: Project) -> Iterator[Seen]:
-    """A file of a territory that is named as no item is, such as a README: the gate refuses it for its name,
-    and its fix asks for a number."""
+    """A file of a territory that is named as no item is, such as a README: the gate refuses its name."""
     found = catalogs(project)
     paths = documents(project)
     held = judged_by(project.matcher, found, paths)

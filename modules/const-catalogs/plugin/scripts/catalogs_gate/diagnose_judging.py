@@ -21,8 +21,9 @@ from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages
 from .checks import stem_of
-from .diagnose_reads import NAMES, SCAN, judged_by
+from .diagnose_reads import NAMES, judged_by
 from .diagnose_target import Chosen, Planted
+from .model import SCAN
 
 # An inline link, whose text may be a code span: its target, in angle brackets or not, with a title or not.
 LINK = re.compile(r"(?<![!\\])\[(`?)[^\[\]`]+\1\]\(\s*<?([^()<>\s]+)>?(?:\s+\"[^\"]*\")?\s*\)")
