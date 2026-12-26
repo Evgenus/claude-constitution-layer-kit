@@ -1,25 +1,19 @@
 {
   "const-questions": {
-    "at": "2026-12-26T21:33:47Z",
+    "at": "2026-12-26T21:46:56Z",
     "cases": 93,
     "claude": "2.1.282",
-    "cost": 0.7532,
+    "cost": 0.7765,
     "counts": {
       "another name": 0,
-      "as wanted": 276,
+      "as wanted": 279,
       "false alarm": 0,
-      "false right": 3,
+      "false right": 0,
       "to a person": 0
     },
     "failed_before": 0,
-    "hash": "sha256:39e8fcd267ba77ab3f36d9da8ab584ee360334ce15a2d3a83db33e0a56f42973",
-    "missed": {
-      "the-note-of-the-place/N10": [
-        "place and reason",
-        "place and reason",
-        "place and reason"
-      ]
-    },
+    "hash": "sha256:85172c3ba4edf4c2f75418d349ab7fbca7b76cafe5d05e34156433f0e7cc098c",
+    "missed": {},
     "model": "claude-sonnet-5",
     "rounds": 3
   },
