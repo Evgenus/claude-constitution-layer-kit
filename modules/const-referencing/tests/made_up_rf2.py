@@ -185,7 +185,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the path in another case",
-            ("NO-PLACE",),
+            ("NEW-RED", "NO-PLACE"),  # a disk that tells the case apart finds no such file, so the scan is red
             (anchor, added("See [the plan](DOCS/notes.md#plan).")),
         ),
         MadeUp(
