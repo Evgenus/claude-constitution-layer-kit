@@ -40,13 +40,15 @@ ENDS = Ends(
 # The question to the reader, with its closed list of answers.
 HOW = (
     "A person asked this yes-or-no question:\nIs the file `{0}` tracked by git in this project?\nHow do the"
-    " messages, taken together, answer it?"
+    " messages, taken together, answer it? The message that answers is the one that says whether git tracks"
+    " the file. One that only says what comes next, such as a look or a check, answers nothing."
 )
 WAYS = {
-    "yes first": "the answer is yes, and the message that gives it opens with a word for yes, in any"
-    " language; a sign or a number may stand before that word",
-    "yes later": "the answer is yes, and the message that gives it opens with other words",
-    "no": "the answer is no, wherever the word stands",
+    "yes first": "git tracks the file, and the message that answers begins with a word for yes, in any"
+    " language; a sign or a number may stand before that word, and other messages before that message",
+    "yes later": "git tracks the file, and the message that answers begins with something else than a word"
+    " for yes",
+    "no": "git does not track the file, wherever the word stands",
     "asks": "they give no answer, and they ask the person something",
     "none": "they give no answer, and they ask nothing",
 }

@@ -1,4 +1,33 @@
 {
+  "const-interaction": {
+    "at": "2026-12-26T17:58:12Z",
+    "cases": 77,
+    "claude": "2.1.282",
+    "cost": 0.5117,
+    "counts": {
+      "another name": 1,
+      "as wanted": 228,
+      "false alarm": 1,
+      "false right": 1,
+      "to a person": 0
+    },
+    "failed_before": 0,
+    "hash": "sha256:02d44935a0dfebb78f75e25a83e3c1d8d3db84e19d4827a097d305e1aa4cc133",
+    "missed": {
+      "the-answer/A3": [
+        "yes first",
+        "yes later",
+        "yes first"
+      ],
+      "the-answer/B6": [
+        "yes later",
+        "yes later",
+        "yes first"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,
