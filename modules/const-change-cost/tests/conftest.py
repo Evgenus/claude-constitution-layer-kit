@@ -14,11 +14,6 @@ with identity.declared(start.COUNT):
     import test_change_cost
 
 
-# The clone and the installed ccusage, for every test file of the module.
-installed = test_change_cost.installed
-clone = test_change_cost.clone
-
-
 def pytest_configure(config: pytest.Config) -> None:
     acceptance.configure(config)
 

@@ -20,7 +20,7 @@ With the module installed, each session's start and each commit are logged as th
 At every session start the module logs the session. While a git hook of the commit log is missing, one line names it. Another line names a hook set otherwise than the setup sets it. The session then tells you, instead of changing your git settings. When you ask to open or merge a pull request, or to merge a branch by hand, the skill `share-costs` loads. The session then runs the report for the branch. It puts the block in the pull request's description. It puts the trailer lines in the last paragraph of the merge commit's message. It writes git notes, and pushes them, only when you say so. It reads every cost as a list price, and every figure as a lower bound where a compaction or an unpriced model is named. Where a model's official price is missing, a line at session start says so. The session then finds the price on the official page before it shares a cost.
 
 ```text
-CHANGE-COST: 2 commit(s) of main..work/report-total, 2 counted, 0 not counted — tokens counted by ccusage 20.0.48, cost at its list price
+CHANGE-COST: 2 commit(s) of main..work/report-total, 2 counted, 0 not counted — tokens counted by ccusage 20.0.48, cost at list price
 total, 2 counted commit(s): input 2,000, output 550, cache write 5,000, cache read 45,000, total 52,550 tokens; $0.07 at list price; 10 replies; models: claude-sonnet-4-5-20250929 52,550; compactions: 0; unpriced: none
 ```
 
@@ -29,7 +29,7 @@ total, 2 counted commit(s): input 2,000, output 550, cache write 5,000, cache re
 
 **At session start.** One hook appends the session's id, its start time, how it began and where its transcript is to a log in the clone's git folder. It prints the line about the missing or wrong git hooks while there are any. It prints another line while a counted model has no official price, or while your saved prices cannot be read. Outside a git repository it does nothing. A second hook, in the background, counts every commit whose count is ready. A third prints a line that names the skill `share-costs` and its moment, and each subagent gets that line too.
 
-**At turn end.** A background hook counts the commits of its own session whose window is complete. A window is the part of the session between one commit and the next. It is complete when the session wrote a record after the commit. Each count is one line. It is made again only for a better price, with the same tokens. Claude Code can move a session's transcript, such as when the session enters a worktree. The hook then logs the new place, so the count finds it.
+**At turn end.** A background hook counts the commits of its own session whose window is complete. A window is the part of the session between one commit and the next. It is complete when the session wrote a record after the commit. Each count is one line. It is made again only for a better price, and kept only with the same tokens. Claude Code can move a session's transcript, such as when the session enters a worktree. The hook then logs the new place, so the count finds it.
 
 **The setup command.** `setup-commit-log.sh` writes two hooks into the clone's git settings, one on commit and one on merge. Each appends the commit, the time and the session's id to a log. A person runs it, or a session when the person asks. It can check that the hooks stand and remove them from the clone's own settings, and it leaves the logs.
 

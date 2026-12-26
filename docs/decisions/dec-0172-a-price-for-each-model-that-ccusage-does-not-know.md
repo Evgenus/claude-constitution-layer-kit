@@ -49,13 +49,15 @@ The session recommended A, since the gap then closes by itself in most cases. Th
 3. the list of official prices that the plugin ships;
 4. the newest known model of the same family, in the project's prices and the shipped list together.
 
+The second and the third hold for a model of the same name, or of the same family and version.
+
 <a id="r2"></a>**R2.** The price of step 4 is an estimate. The report says "about" before the cost, and names the model and the model whose price it took. A model of a family that no list holds has no price. Its cost stays a lower bound, said as "at least".
 
 <a id="r3"></a>**R3.** The count stays offline. A session finds a missing price on the official price page alone, and never from memory. It saves the price in the project's dials file before it shares a cost. Where the page cannot be read or lacks the model, the estimate stays, and the session says so.
 
-<a id="r4"></a>**R4.** The start hook names each counted Claude model that has no official price. It does so at each session's start until the price is known. Where the project's saved prices cannot be read, it says that instead.
+<a id="r4"></a>**R4.** The start hook names each counted Claude model that has no official price in either list. The model's name must hold a version. It does so at each session's start until the price is known. Where the project's saved prices cannot be read, it says that instead.
 
-<a id="r5"></a>**R5.** The plugin ships the newest model of each family with its official price. When a new model appears, the kit first looks at a newer ccusage. The pin moves only by the rule of [row A15.6](../requirements.md#a15-6), and only where the new version also gives the official prices. Otherwise the kit adds the model's official price to the shipped list. Either one reaches a project with a release.
+<a id="r5"></a>**R5.** The plugin ships the newest model of each family with its official price. An older model stays in the list until the pinned ccusage knows it. When a new model appears, the kit first looks at a newer ccusage. The pin moves only by the rule of [row A15.6](../requirements.md#a15-6), and only where the new version also gives the official prices. Otherwise the kit adds the model's official price to the shipped list. Either one reaches a project with a release.
 
 <a id="r6"></a>**R6.** The pin stays at 20.0.48 in this change. The version 20.1.4 solves too little, and it prices one model otherwise than the official page.
 
@@ -63,7 +65,7 @@ The session recommended A, since the gap then closes by itself in most cases. Th
 
 ## 2. What happens to a count already made
 
-With option C a price always comes after the first count of a new model. R5 of [dec-0116-tokens-per-commit-counted-by-ccusage](dec-0116-tokens-per-commit-counted-by-ccusage.md#r5) says a count is not made again. So those first commits would never get their price. A trial on a copy of the clone's logs counted 424 such commits again. Each gave the same tokens. Their cost went from $487.61 to $2,703.75.
+With option C a price always comes after the first count of a new model. R5 of [dec-0116-tokens-per-commit-counted-by-ccusage](dec-0116-tokens-per-commit-counted-by-ccusage.md#r5) says a count is not made again. So those first commits would never get their price. A trial on a copy of the clone's logs, later on the same day, counted 424 such commits again. Each gave the same tokens. Their cost went from $487.61 to $2,703.75.
 
 - **A. The module counts them again by itself,** when a price is known, the transcript still stands and the tokens come out the same.
   - **Pros:** old commits get their price with no extra step.
@@ -77,7 +79,7 @@ With option C a price always comes after the first count of a new model. R5 of [
 
 The session recommended A, since a late price is the normal case here. The decider picked A in chat on 2026-12-26.
 
-<a id="r8"></a>**R8.** A pass counts a commit again where a model of its count now has a better price. That is an estimate where it had none, or the official price where it had an estimate. A count with such a model is also tried once more when the pinned ccusage has changed. The new count stands in place of the old one. No other count is made again.
+<a id="r8"></a>**R8.** A pass counts a commit again where a model of its count now has a better price. That is an estimate or the official price where it had none, or the official price where it had an estimate. A count with such a model is also tried once more when the pinned ccusage has changed. The new count stands in place of the old one. No other count is made again.
 
 <a id="r9"></a>**R9.** The new count is kept only where its tokens equal the old ones and no model of it has a worse price than before. Where the tokens differ, the old figures stand and that commit is never tried again. Where the transcript is gone, the old count stays.
 
@@ -98,8 +100,11 @@ The session recommended A, since a person reviews the numbers beside the page. T
 
 <a id="r12"></a>**R12.** A setting that cannot be read stops no count. The pass counts without it, says what is wrong and how to mend it, and exits 1. A window that is lost with its transcript is lost for good, and an estimate can be repaired. A price above $0.001 for one token counts as a price that cannot be read, since it was most likely copied per million.
 
-<a id="r13"></a>**R13.** This record narrows three earlier rulings, and the rest of each stands:
+<a id="r13"></a>**R13.** This record narrows these earlier rulings, and the rest of each stands:
 
+- R1 of [dec-0116-tokens-per-commit-counted-by-ccusage](dec-0116-tokens-per-commit-counted-by-ccusage.md#r1), the empty configuration file, by R1 here;
+- R8 of [dec-0116-tokens-per-commit-counted-by-ccusage](dec-0116-tokens-per-commit-counted-by-ccusage.md#r8), the known count as the one condition of a new pin, by R5 here;
+- R4 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r4), one line for each counted commit, by R8 and R9 here;
 - R5 of [dec-0116-tokens-per-commit-counted-by-ccusage](dec-0116-tokens-per-commit-counted-by-ccusage.md#r5), the count made once, by R8 and R9 here;
 - R9 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r9), the unpriced model as a lower bound, by R1 and R2 here;
 - R11 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r11), no dials and one price table, by R1 and R10 here.
@@ -110,12 +115,13 @@ The commits of this record's branch apply every item, so the record is born `ina
 
 ## Carry list
 
-1. R1, R2 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the counter; [the row A15.2 of the requirements matrix](../requirements.md#a15-2).
-2. R3 — [the module's rules](../../modules/const-change-cost/MODULE.md#t5), J-e; [the skill `share-costs`](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), step 7.
-3. R4 — [the module's messages](../../modules/const-change-cost/MODULE.md#t6), J20.
-4. R5 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the pin; [the row A15.6 of the requirements matrix](../requirements.md#a15-6).
-5. R6 — history only: the state of ccusage's releases on 2026-12-26.
-6. R7 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the counter.
-7. R8, R9 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the count; [the row A15.4 of the requirements matrix](../requirements.md#a15-4).
-8. R10, R11, R12 — [the module's dials](../../modules/const-change-cost/MODULE.md#t7).
-9. R13 — history only: it names the parts of three rulings that this record narrows.
+1. R1 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the counter; [the row A15.2 of the requirements matrix](../requirements.md#a15-2).
+2. R2 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the count's reach; [its messages](../../modules/const-change-cost/MODULE.md#t6), "Error messages"; [requirement A15.2](../requirements.md#a15-2).
+3. R3 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the counter; [the module's rules](../../modules/const-change-cost/MODULE.md#t5), J-e; [the skill `share-costs`](../../modules/const-change-cost/plugin/skills/share-costs/SKILL.md), step 7.
+4. R4 — [the module's messages](../../modules/const-change-cost/MODULE.md#t6), J20 and J21.
+5. R5 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the pin; [the row A15.6 of the requirements matrix](../requirements.md#a15-6).
+6. R6 — history only: the state of ccusage's releases on 2026-12-26.
+7. R7 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the counter.
+8. R8, R9 — [the module's readings](../../modules/const-change-cost/MODULE.md#t3), the row on the count; [the row A15.4 of the requirements matrix](../requirements.md#a15-4).
+9. R10, R11, R12 — [the module's dials](../../modules/const-change-cost/MODULE.md#t7).
+10. R13 — history only: it names the parts of earlier rulings that this record narrows.

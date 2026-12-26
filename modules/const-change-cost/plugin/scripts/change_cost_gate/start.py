@@ -209,13 +209,13 @@ def _say_prices(output: Output, directory: Path, folder: Path) -> None:
     """The line about the project's prices where they cannot be read, else that about a counted model with no
     official price. The start is logged by now, so nothing here may fail the hook: what cannot be read of the
     counts is the report's to say."""
-    known, failure = prices.load(repo_root(directory) or directory)
+    try:
+        known, failure = prices.load(repo_root(directory) or directory)
+        counts, _ = logs.read_counts(folder)
+    except (ConfigurationFailure, OSError):  # git gave no top folder, or nobody may read the counts
+        return
     if failure is not None:
         output.out(messages.j21_unread_prices(failure.broken))
-        return
-    try:
-        counts, _ = logs.read_counts(folder)
-    except OSError:
         return
     lacking = prices.lacking(logs.latest(counts).values(), known)
     if lacking:

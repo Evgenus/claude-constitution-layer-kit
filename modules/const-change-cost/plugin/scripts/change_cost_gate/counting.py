@@ -7,8 +7,9 @@ session first logs the path its hook event names, where no start line holds it. 
 of those files holds a record dated after the commit; a commit whose window is not complete waits for a later
 pass. A complete window is copied into a throwaway folder, counted by ccusage, and the folder removed. The
 kept line is appended whole after the count, so a count that is killed first leaves none. A kept line is made
-again in one case alone: a model of it that had no official price has a better one now. The new line stands
-in the first one's place where its tokens are the same. Where they are not, the transcripts have changed: the
+again only where a model of it had no official price: when a better price is known, and once when another
+ccusage is pinned. The new line stands in the first one's place where its tokens are the same and no model
+has a worse price. Where they are not, the transcripts have changed: the
 first line's figures stand, marked settled, and no pass tries it again. A commit whose
 session has no logged start, or that was made before the session's first logged start, is never counted: no
 start is made up from other sessions' transcripts. The count prints no J11 line for it, only the tally of
@@ -28,6 +29,7 @@ from pathlib import Path
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.errors import ConfigurationFailure
+from constitution_layer_kit.model import EXIT_BROKEN, EXIT_GREEN
 from constitution_layer_kit.output import Output
 from constitution_layer_kit.repository import repo_root
 
@@ -315,5 +317,5 @@ def run(output: Output, scope: Scope, directory: Path) -> int:
     if failure is not None:
         output.err(failure.broken.render())
         output.err(messages.j4_no_project_prices())
-        return 1
-    return 0
+        return EXIT_BROKEN
+    return EXIT_GREEN

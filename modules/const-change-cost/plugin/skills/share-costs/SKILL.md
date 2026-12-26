@@ -46,7 +46,7 @@ or the environment, that still sets one. The logs and the counts stay. Run the c
 
 ## 2. Before a pull request is opened
 
-When the start line or the report names a model with no official price, do step 7 first.
+When a line at session start or the report names a model with no official price, do step 7 first.
 
 When the person asks you to open a pull request, run the report for the change and put its block in the description:
 
@@ -156,16 +156,16 @@ path of the person's machine. Do not hold the trailers back until every commit i
 
 ## 7. A model with no official price
 
-A new model can be missing from the pinned ccusage and from the prices this plugin ships. The start line
-then names it, and the report shows its cost as "about" or "at least". Before you share such a cost, read
-`${CLAUDE_PLUGIN_ROOT}/skills/share-costs/missing-price.md` and do its steps. In short:
+A new model can be missing from the pinned ccusage and from the prices this plugin ships. A line at session
+start then names it, and the report shows its cost as "about" or "at least". Before you share such a cost, read
+`${CLAUDE_SKILL_DIR}/missing-price.md` and do its steps. In short:
 
 - **Take the price from the official page alone,** whose address that file gives. Never take it from memory,
   from another site or from another model's row.
 - **Save it in `constitution.yaml`,** under `const-change-cost.pricing_overrides`, in dollars per single
   token. Then run `count-costs.sh --all`, which counts those commits again.
 - **Where you cannot open the page, or it lacks the model,** save nothing. Share the cost as the report shows
-  it, say that it is an estimate, and name the model.
+  it, "about" or "at least", and name the models.
 
 ## What this skill does not do
 

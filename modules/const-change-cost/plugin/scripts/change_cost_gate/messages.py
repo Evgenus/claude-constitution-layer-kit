@@ -571,7 +571,7 @@ def figures(shown: Figures) -> str:
 
 def _counted_by(versions: Sequence[str]) -> str:
     named = ", ".join(escaped(version) for version in versions)
-    return f"tokens counted by ccusage {named}, cost at its list price"
+    return f"tokens counted by ccusage {named}, cost at list price"
 
 
 def j9_head(shown: int, counted: int, range_text: str, versions: Sequence[str]) -> str:

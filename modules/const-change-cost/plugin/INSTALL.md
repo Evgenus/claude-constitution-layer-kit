@@ -54,9 +54,33 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 <a id="dials"></a>
 ## Settings
 
-The module works with no setting. It has one, `const-change-cost.pricing_overrides` in `constitution.yaml`:
-the official price of a model that the pinned ccusage does not know. Step 4 shows its form. Step 6 says what
-the effect report reads from that file.
+The module works with no setting. It has one, in the project's `constitution.yaml`: the official price of a
+model that the pinned ccusage does not know. The numbers are dollars per single token. Each is the number of
+the [price page](https://platform.claude.com/docs/en/about-claude/pricing), divided by 1,000,000.
+
+```yaml
+const-change-cost:
+  pricing_overrides:        # default: none; the plugin's own list, then the model's family, give the price
+    claude-example-9-1:     # an example: write the model and the numbers of the page
+      inputCostPerToken: 0.000004
+      outputCostPerToken: 0.00002
+      cacheCreationInputTokenCost: 0.000005    # the page's cache write of 5 minutes
+      cacheReadInputTokenCost: 0.0000002
+      fastMultiplier: 2     # optional: how many times this price a reply in fast mode costs
+```
+
+A price above $0.001 for one token is refused: it was most likely copied per million. A setting that cannot
+be read never stops the count. The count goes on without it, says what is wrong and exits 1. The next
+session's start says it too.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Give a new model its official price.** Set `pricing_overrides` to an entry for the model. Each commit that
+  lacked the price is counted again while its transcript stands. The skill `share-costs` tells a session how.
+
+After a change, run `count-costs.sh --all` of step 3. It refuses a key the module does not know. Step 6 says
+what the effect report reads from the same file.
 
 ## Run and observe
 
@@ -65,8 +89,8 @@ the effect report reads from that file.
    sh "<plugin root>/scripts/count-costs.sh" --all
    ```
    A commit is counted once its window is complete, which is when the session has a record dated after
-   the commit. Each count is one line. It is made again only where a model of it gets a better price, and only with
-   the same tokens. Where it knows no data folder
+   the commit. Each count is one line. It is made again only where a model of it had no official price, and kept
+   only at a better price and with the same tokens. Where it knows no data folder
    to install ccusage into, it says so: start a session in this project, which records the data
    folder, and run it again.
 4. **The report**, run by a person or by a session at their word, from anywhere in the clone:
@@ -85,23 +109,9 @@ the effect report reads from that file.
    `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
    The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
    publishes every count and cost. Every cost is a list price, not what anyone paid.
-   A model that the pinned ccusage does not know gets the official price the plugin ships, or the one the
-   project saved. Else it gets the price of the newest known model of its family. Such a cost reads
+   A model that the pinned ccusage does not know gets the price the project saved, else the official one the
+   plugin ships. Else it gets the price of the newest model of its family in those two lists. Such a cost reads
    "about $…", and the line names both models.
-   To save an official price, write it in `constitution.yaml`, in dollars per single token. That is the
-   number of the [price page](https://platform.claude.com/docs/en/about-claude/pricing) divided by 1,000,000:
-   ```yaml
-   const-change-cost:
-     pricing_overrides:
-       claude-example-9-1:
-         inputCostPerToken: 0.000004
-         outputCostPerToken: 0.00002
-         cacheCreationInputTokenCost: 0.000005
-         cacheReadInputTokenCost: 0.0000002
-   ```
-   The cache write is the price for 5 minutes. A fifth key, `fastMultiplier`, says how many times the price a
-   reply in fast mode costs. The next pass counts again each commit that lacked the price, while its
-   transcript stands. The skill `share-costs` tells a session how to do this.
    The skill `share-costs` runs `--pr` and `--trailer` for a pull request or a merge that the person asks for.
    A session that cannot ask, such as `claude -p` or mode `dontAsk`, is refused them unless rules or its
    permission mode allow them. These three rules do, in `permissions.allow` or after `--allowedTools`:
@@ -127,7 +137,8 @@ the effect report reads from that file.
    `Bash(gh pr merge *)`.
    `--notes` and `setup-commit-log.sh` get no rule, since they wait for a person's word. `count-costs.sh --all`
    gets none, since it can install ccusage with `npm`. Without it, the lines leave out each commit that no pass
-   has counted yet, such as one made in the same turn. Their last line says how many were counted.
+   has counted yet, such as one made in the same turn. A price saved in that turn does not reach the lines
+   either: they still read "about" until a later pass. Their last line says how many were counted.
 5. Where the logs live: the two logs and the file of counts, in the folder `const-change-cost/` of the
    clone's git common directory. Every worktree of the clone shares them: the start log, the commit log
    and the file of counts. They are never committed or pushed, and the module writes no file in the working tree.

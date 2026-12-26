@@ -3,9 +3,10 @@
 Two lists give an official price, each under ccusage's own names and in dollars per single token: the
 project's, the key `pricing_overrides` of the module's block in the dials file, which a session fills from
 the public price page; and the shipped one, `model-prices.json` beside this file, which holds the newest
-model of each family. A model gets the project's price, else the shipped one, where a list names it or names
-the same family and version. Where neither does, it gets the price of the newest listed model of its family,
-an estimate that is said as one. A model of a family neither list holds gets no price.
+model of each family, and an older one while the pinned ccusage lacks it. A model gets the project's price,
+else the shipped one, where a list names it or names the same family and version. Where neither does, it
+gets the price of the newest listed model of its family, an estimate that is said as one. A model of a
+family neither list holds gets no price.
 
 ccusage does the arithmetic: a price reaches it as an entry of `pricingOverrides` in a configuration file
 that the count writes for one window. No price here is used for a model that ccusage's own table holds."""
@@ -25,6 +26,7 @@ from .model import Estimate, Kept
 
 SHIPPED = Path(__file__).resolve().parent / "model-prices.json"  # the shipped list
 DIAL = "pricing_overrides"  # the project's list, in the module's block of the dials file
+OWN_DIALS = (DIAL,)  # the dials of the module itself, beside the two that every namespace may hold
 NEEDED = (
     "inputCostPerToken",
     "outputCostPerToken",
@@ -36,7 +38,7 @@ OPTIONAL = ("fastMultiplier",)
 MOST_PER_TOKEN = 0.001
 MOST_TIMES = 100  # a reply in fast mode costs a few times the plain price
 FAST = "-fast"  # what ccusage adds to the name of a model whose reply ran in fast mode
-_CLAUDE = re.compile(r"claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)")
+_CLAUDE = re.compile(r"claude-([a-z]+)-(\d{1,2})(?:[-.](\d{1,2}))?(?!\d)")
 _EXPONENT = re.compile(r"\d+[eE][-+]?\d+")  # `4e-6`, which YAML 1.1 reads as text
 
 
@@ -73,6 +75,19 @@ class Priced:
     estimate: bool
 
 
+def _own(listed: Iterable[Price], name: str) -> Price | None:
+    """The price that one list gives the model itself: under its name, under its plain name where the reply
+    ran in fast mode, or under another name of the same family and version."""
+    held = {price.model: price for price in listed}
+    for wanted in (name, name.removesuffix(FAST)):
+        if wanted in held:
+            return held[wanted]
+    version = version_of(name)
+    if version is None:
+        return None
+    return next((price for price in held.values() if version_of(price.model) == version), None)
+
+
 @dataclass(frozen=True, slots=True)
 class Prices:
     """The two lists. The empty one prices nothing."""
@@ -81,22 +96,18 @@ class Prices:
     shipped: tuple[Price, ...] = ()
 
     def of(self, name: str) -> Priced | None:
-        listed = (*self.project, *self.shipped)
-        plain = name.removesuffix(FAST)
-        named = next((held for wanted in (name, plain) for held in listed if held.model == wanted), None)
-        if named is not None:
-            return Priced(named, estimate=False)
+        for listed in (self.project, self.shipped):  # the whole of one list before the other
+            own = _own(listed, name)
+            if own is not None:
+                return Priced(own, estimate=False)
         wanted = version_of(name)
-        if wanted is None:
-            return None
         family = [
             (version.number, held)
-            for held in listed
-            if (version := version_of(held.model)) is not None and version.family == wanted.family
+            for held in (*self.project, *self.shipped)
+            if (version := version_of(held.model)) is not None
+            and wanted is not None
+            and version.family == wanted.family
         ]
-        same = next((held for number, held in family if number == wanted.number), None)
-        if same is not None:
-            return Priced(same, estimate=False)
         if not family:
             return None
         newest = max(number for number, _ in family)
@@ -223,13 +234,17 @@ def shipped() -> tuple[Price, ...]:
 
 def of_project(root: Path) -> tuple[Price, ...]:
     """The project's own list; empty without a dials file, a block or the key. A ConfigurationFailure where
-    the file or the list is malformed."""
-    # Necessary here, not at the top: the shared reader imports PyYAML, and only after the preflight does a
-    # missing one become its designed message instead of a traceback.
-    from constitution_layer_kit.dials import load_dials  # noqa: PLC0415
+    the file or the list is malformed, or the block holds a key that nothing reads."""
+    # Necessary here, not at the top, for a generator's act, the count, and for a session-start printer's
+    # dials: the shared reader imports PyYAML, and only after the preflight does a missing one become its
+    # designed message instead of a traceback.
+    from constitution_layer_kit.dials import GATE_KEYS, load_dials, refuse_unknown_keys  # noqa: PLC0415
 
     dials = load_dials(root)
-    if dials is None or DIAL not in dials.own:
+    if dials is None:
+        return ()
+    refuse_unknown_keys(dials.own, (*OWN_DIALS, *GATE_KEYS))  # a misspelt dial is never ignored in silence
+    if DIAL not in dials.own:
         return ()
     return parse(dials.own[DIAL])
 

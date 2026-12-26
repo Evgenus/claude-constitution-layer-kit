@@ -8,8 +8,8 @@ pinned ccusage nor this plugin's own list has a price for.
    another model's row.
 2. Where the page does not list the model, or you cannot open it, stop here. Tell the person, and share the
    cost with "about" or "at least" as the report shows it. A local model has no price there either.
-3. Write the price in the project's `constitution.yaml`, under the model's whole name. The plain
-   report shows it, `cost-report.sh` with a range alone:
+3. Write the price in the project's `constitution.yaml`, under the model's name as the line
+   shows it:
 
    ```yaml
    const-change-cost:
@@ -31,6 +31,7 @@ pinned ccusage nor this plugin's own list has a price for.
    line `module_prefix: const-`.
 6. Count again with the command `count-costs.sh --all`, which step 6 of the skill gives with its path. Each
    commit that lacked the price is counted again, while its transcript stands. A line `BROKEN:` says what is
-   wrong with the setting. Then run the report. Where a cost still reads "about" with the price saved, its
-   transcript is gone or has changed, and it cannot be counted again. Share it as it is, and say so.
+   wrong with the setting: mend it and count again. Where the command is refused, say that a later pass counts
+   it. Then make the block or the trailers again. Where the count ran and a cost still reads "about", its
+   transcript is gone or has changed. It cannot be counted again: share it as it is, and say so.
 7. Commit the setting as the project commits its other changes. It reaches another branch by a merge.
