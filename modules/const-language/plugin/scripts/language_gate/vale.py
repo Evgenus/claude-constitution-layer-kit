@@ -17,7 +17,7 @@ from constitution_layer_kit import identity
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
-from .model import STYLE, VALE_FLOOR, VALE_RULE_NAME, Hit, Rule, Version
+from .model import STYLE, VALE_FLOOR, VALE_RULE_NAME, Hit, Version
 
 # In a hook these are caps: each wait takes the smaller of its cap and what is left of the hook's one
 # deadline, which together they fit (`identity.hook_seconds`; the gate's tie holds it).
@@ -139,7 +139,3 @@ def _failure(done: subprocess.CompletedProcess[str]) -> str:
         return text[0] if text else f"exit {done.returncode}"
     lines = (done.stderr or done.stdout).strip().splitlines()
     return lines[0] if lines else f"exit {done.returncode}"
-
-
-def first_rule_of(rule: Rule) -> str:
-    return f"{STYLE}.{VALE_RULE_NAME[rule]}"

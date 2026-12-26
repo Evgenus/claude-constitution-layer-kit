@@ -18,14 +18,20 @@ from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages, modes, vale
-from .model import KEY_OF, Key, LanguageDials, Level, Rule
+from .model import Key, LanguageDials, Level, Rule
 
 SCAN = "check-language.sh"
 POINTER = "print-skill-pointer.sh"
 
 RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its dials
 UNREAD = "the module reads no document"  # what it does in a project with no dials file
-RULE_OF = {key: rule for rule, key in KEY_OF.items()}
+RULE_OF = {
+    Key.L1: Rule.GRADE,
+    Key.L2: Rule.SENTENCE,
+    Key.L3: Rule.FORBIDDEN,
+    Key.L4: Rule.SIMPLER,
+    Key.L5: Rule.PASSIVE,
+}
 
 
 def as_written(project: Project) -> Mapping[str, object]:
