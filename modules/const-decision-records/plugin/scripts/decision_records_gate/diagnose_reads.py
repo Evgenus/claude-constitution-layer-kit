@@ -89,14 +89,14 @@ NAME = "a-page-to-try"  # no project has a page of this name
 
 
 def a_new_page(pattern: str) -> str:
-    """A path that a new page can have under one pattern of a territory; empty where it takes no new name of a
-    page, or takes pages away."""
+    """A path that a new page can have under one pattern of a territory; empty where the pattern names one
+    page whole, or takes pages away. A class of signs can take another letter than the one filled in here."""
     path = re.sub(r"\*+", NAME, re.sub(r"\[!?(.)[^]]*\]", r"\1", pattern).replace("?", "0")).strip("/")
     if pattern.endswith("*"):
         path += ".md"
-    elif pattern.endswith("/") or "." not in path.rpartition("/")[2]:
+    elif pattern.endswith("/") or not is_markdown(path):
         path += f"/{NAME}.md"
-    taken = is_markdown(path) and NAME in path and ".." not in path.split("/")
+    taken = path != pattern.strip("/") and ".." not in path.split("/")
     return path if taken and not pattern.startswith("!") else ""
 
 

@@ -598,8 +598,8 @@ def dr0_elsewhere(paths: Sequence[str]) -> str:
 def dr0_no_new_page() -> str:
     """Why a project cannot show a scenario."""
     return (
-        "no new Markdown page can be a decision record here: each pattern of the record policies takes none,"
-        " or leads to a path that git ignores or that has a link on its way"
+        "no new Markdown page can be a decision record here: each pattern of the record policies names one"
+        " page, or leads to a path that git ignores or that has a link on its way"
     )
 
 

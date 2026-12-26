@@ -28,8 +28,8 @@ def akin(first: str, second: str) -> bool:
 
 
 def other_letters(name: str, text: str) -> bool:
-    """Whether a text has no letter of the scripts that a name is written in, so no search finds it there."""
+    """Whether a text has a letter of a script that the name has none of. The name can stand there in it."""
     one, other = (
         {unicodedata.name(x, "").split(" ")[0] for x in words(each) if x.isalpha()} for each in (name, text)
     )
-    return one.isdisjoint(other)
+    return not other <= one

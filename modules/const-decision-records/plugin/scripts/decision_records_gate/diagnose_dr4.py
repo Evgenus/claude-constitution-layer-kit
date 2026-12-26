@@ -134,7 +134,7 @@ def _records(was: State, before: Before, now: State) -> list[str]:
 
 def _new_files(was: State, before: Before) -> tuple[list[str], list[str]]:
     """The new files of the disk: each `.gitkeep`, and every other one."""
-    hidden = {path for path in ignored(was, before) if path not in before.disk}
+    hidden = {path for path in ignored(before) if path not in before.disk}
     new = sorted({*new_files(before), *hidden})
     keeps = [path for path in new if os.path.basename(path) == KEEP]
     return keeps, [path for path in new if path not in keeps]

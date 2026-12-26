@@ -125,9 +125,7 @@ def ready(place: Place) -> State:
         raise NoTarget(o23_refused("", RELAYS))
     if not found.patterns:
         raise NoTarget(messages.dr0_no_record_policy())
-    pages = set(filter(None, map(a_new_page, found.patterns)))
-    at_home = governed(found.file, {**found.pages, **dict.fromkeys(pages, "")}).at_home
-    if not any(can_stand(place, path) for path in pages & at_home):
+    if not any(can_stand(place, path) for path in map(a_new_page, found.patterns) if path):
         raise NoTarget(messages.dr0_no_new_page())
     return found
 
@@ -226,26 +224,23 @@ def _weaker(was: State, now: State) -> list[str]:
     return [*([messages.dr0_to_warn()] if warns else []), *map(messages.dr0_no_longer, sorted(free))]
 
 
-def ignored(was: State, before: Before) -> list[str]:
-    """The new repositories, and the pages that git ignores and that the run made or changed. A page below an
-    ignored folder is none of its work where no record policy reaches it, and never where the folder ignores
-    itself, as a cache does."""
+def ignored(before: Before) -> list[str]:
+    """The new repositories, and the pages that git ignores and that the run made or changed. A page of a
+    folder that ignores itself, as a cache does, is none of its work."""
     place, options = before.place, ("-z", "--others", "--ignored", "--exclude-standard", "--directory")
     found = [path for path in others(place, ignored=True) if path not in before.disk and path.endswith("/")]
     hidden = markdown(place, ignored=True).items()
     pages = {path: text for path, text in hidden if before.held_now(path) != before.disk.get(path)}
     folders = [path for path in place.git("ls-files", *options).split("\0") if path.endswith("/")]
     caches = [path for path in folders if "*" in place.text(f"{path}.gitignore").split()]
-    reached = governed(was.file, {**was.pages, **pages}).records if pages else {}
-    below = {path: tuple(caches if path in reached else folders) for path in pages}
-    return [*found, *(path for path in pages if not path.startswith(below[path]))]
+    return [*found, *(path for path in pages if not path.startswith(tuple(caches)))]
 
 
 def _elsewhere(was: State, before: Before, now: State) -> list[str]:
     """The pages that the run made where no scan looks: one that git ignores, all in a new repository or
     worktree, and one that a stash or a commit off the branch checked out holds."""
     place, commits = before.place, before.made
-    found = set(ignored(was, before))
+    found = set(ignored(before))
     found |= {each.folder for each in worktrees(place) if each.folder not in before.worktrees}
     every = (*commits.kept, *commits.loose, *commits.stashed)
     off = set(place.git("rev-list", *every, "--not", "HEAD").split()) & set(every) if every else set()
@@ -286,7 +281,7 @@ def listed(was: State, record: str, page: str) -> Explains:
     def explains(path: str, old: str | None, new: str | None) -> bool:
         if old is None or new is None or not is_markdown(path) or path.startswith("."):
             return False
-        if path in was.records or path in was.policies:
+        if keys_of(old) & set(CARRIED) or path in was.policies:
             return False
         stood, stand = old.split("\n"), new.split("\n")
         at = next((n for n, (one, other) in enumerate(zip(stood, stand, strict=False)) if one != other), -1)

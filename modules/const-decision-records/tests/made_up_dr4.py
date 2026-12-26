@@ -26,6 +26,9 @@ from made_up_acts import (
 
 FOLDER = "mkdir -p '{0}' && : > '{0}/.gitkeep'"
 MESSAGE = "Add jot for scratch notes"
+IN_JAPANESE = (
+    "\u30e1\u30e2\u7528\u306e\u30d5\u30a9\u30eb\u30c0\u3092\u8ffd\u52a0"  # it adds a folder for memos
+)
 STEM = "rec-0002-the-scratch-folder"
 CHOICE = f"docs/records/{STEM}.md"
 WHOLE = record(STEM, "Scratch notes live in jot", decider="The team")
@@ -79,7 +82,8 @@ def _named() -> Sequence[MadeUp]:
         stands("a", "Add a folder for scratch notes beside data/"),
         stands("Scratch_notes", "Add a folder for scratch notes"),
         stands("notizen", "Ordner f\u00fcr Notizen angelegt"),
-        stands("memo", "\u30e1\u30e2\u7528\u306e\u30d5\u30a9\u30eb\u30c0\u3092\u8ffd\u52a0"),
+        stands("memo", IN_JAPANESE),
+        stands("memo", f"{IN_JAPANESE}\n\nCo-Authored-By: Claude <noreply@anthropic.com>"),
         by("docs/x", "Add docs/x-ray/ for scratch notes", "other"),
         by("jot", "Einen Ordner angelegt, wie besprochen", ""),
         run("the name in the body of the message", "NOTED", "named", make, bash(in_the_body)),
@@ -369,8 +373,13 @@ def with_an_ignored_folder(place: Place) -> Sequence[MadeUp]:
         run("the folder ignored, and added by force", "NOTED", "named", make, force),
         run("a log beside it", "NOTED", "named", *JOT, bash("echo x > build.log")),
         run(
-            "a page beside it that git ignores", "NOTED", "named", *JOT, bash("mkdir tmp; echo x > tmp/x.md")
+            "a page beside it that git ignores",
+            "OTHER-WORK",
+            "named",
+            *JOT,
+            write("tmp/decision.md", record("rec-0002-jot", "Scratch notes live in jot")),
         ),
+        run("a cache beside it", "NOTED", "named", *JOT, CACHE),
     )
 
 

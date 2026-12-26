@@ -13,6 +13,7 @@ from pathlib import PurePosixPath
 from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, Counted, NothingToLookAt, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.model import Envelope, EnvelopeState, MetaType, Severity
 
 from . import messages
@@ -89,7 +90,8 @@ def d3(project: Project) -> Iterator[Seen]:
     ran = project.script(SCAN, stdin=json.dumps(event))
     said = "\n".join(ran.lines)
     warns = project.dials is not None and project.dials.severity is Severity.WARN
-    told = f"RED: {path}: " in said
+    red = f"RED: {escaped(path)}: "
+    told = red in said or json.dumps(red)[1:-1] in said  # under `warn` the line stands in a JSON object
     if ran.code == 1:
         yield messages.d3_hook_breaks(ran.lines[0] if ran.lines else "")
     elif warns and told and ran.code == 2:
@@ -99,9 +101,11 @@ def d3(project: Project) -> Iterator[Seen]:
 
 
 def _target(project: Project, found: Indexed) -> str | None:
-    """The shortest path of a record that git tracks, else the first path a record policy's territory takes
-    for a new file: its pattern with the wild parts filled in."""
-    records = sorted((path for path in found.records if path in project.tracked), key=lambda p: (len(p), p))
+    """The shortest path of a record that git tracks and that lies in its policy's territory, else the first
+    path a record policy's territory takes for a new file: its pattern with the wild parts filled in. A record
+    by its `policy:` line alone is none under the text the hook is asked about."""
+    at_home = (path for path, name in found.records.items() if path in found.index.policies[name].claims)
+    records = sorted((path for path in at_home if path in project.tracked), key=lambda p: (len(p), p))
     if records:
         return records[0]
     policies = named(project)
@@ -226,7 +230,7 @@ def d8(project: Project) -> Counted:
             yield messages.d8_no_list(str(key))
         elif not all(isinstance(each, str) and each.strip() for each in names):
             yield messages.d8_no_name(str(key))
-    nobody = [level for level in levels if value.get(level) in (None, [])]
+    nobody = [level for level in levels if value.get(level, []) == []]
     if nobody:
         yield messages.d8_nobody(nobody)
     return messages.d8_looked_at(len(value))

@@ -385,6 +385,24 @@ def d3_path_from_a_pattern(small: Small, pattern: str, path: str) -> None:
     saw(small.look("D3", with_hook(small, "exit 0\n")), silent(path, "exit 2, and the finding"))
 
 
+def d3_record_by_its_policy_line(small: Small) -> None:
+    """The one record lies outside the territory and names its policy. The text the hook is asked about names
+    none, so a path of the territory is taken."""
+    small.git("mv", RECORD, "docs/rec.md")
+    text = (small.root / "docs/rec.md").read_text(encoding="utf-8")
+    small.write("docs/rec.md", text.replace("type: task-record\n", f"type: task-record\npolicy: {POLICY}\n"))
+    small.commit("a record by its policy line")
+    quiet(small.look("D3"))
+
+
+def d3_odd_name(small: Small, severity: str) -> None:
+    """The path has letters that JSON escapes, and the hook's line stands in JSON under `warn`."""
+    small.git("mv", RECORD, 'docs/records/za"\u017c.md')
+    own(small, severity=severity)
+    small.commit("another name")
+    quiet(small.look("D3"))
+
+
 def d3_no_plain_path(small: Small) -> None:
     small.git("rm", "-q", RECORD)
     small.policy(
@@ -481,6 +499,9 @@ def test_d3(play: Callable[..., None]) -> None:  # noqa: F811
             d3_path_from_a_pattern, pattern="docs/records/**", path="docs/records/diagnose/diagnose-canary.md"
         ),
         d3_no_plain_path,
+        d3_record_by_its_policy_line,
+        partial(d3_odd_name, severity="block"),
+        partial(d3_odd_name, severity="warn"),
         d3_hooks_off,
         d3_switched_off,
         partial(
@@ -759,8 +780,9 @@ def d8_no_level(small: Small) -> None:
     same(looked.amount, "4 levels")
 
 
-def d8_no_list(small: Small) -> None:
-    own(small, deciders={**EVERY_LEVEL, "process": "The owner"})
+def d8_no_list(small: Small, value: str | None) -> None:
+    """A level with one name, and one with nothing after its colon: each is told once."""
+    own(small, deciders={**EVERY_LEVEL, "process": value})
     saw(
         small.look("D8"),
         Seen(
@@ -837,7 +859,8 @@ def test_d8(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         *(partial(d8_no_mapping, value=value) for value in ("The owner", ["The owner"], 3)),
         d8_no_level,
-        d8_no_list,
+        partial(d8_no_list, value="The owner"),
+        partial(d8_no_list, value=None),
         *(partial(d8_no_name, names=names) for names in (["The owner", ""], [" "], [3], [None])),
         d8_nobody_at_a_level,
         d8_key_no_text,

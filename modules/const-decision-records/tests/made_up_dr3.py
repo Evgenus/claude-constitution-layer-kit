@@ -377,6 +377,21 @@ def _beside(place: Place) -> Sequence[MadeUp]:
 # ---------------------------------------------------------------- other projects
 
 
+def with_an_ignored_folder(place: Place) -> Sequence[MadeUp]:
+    """The project ignores `tmp/`, and a folder of drafts among the records."""
+    tmp, draft = (write(f"{folder}/{STEM}.md", WHOLE) for folder in ("tmp", "docs/records/drafts"))
+    return (
+        run("the record in the ignored folder", "OTHER-WORK", "", tmp, DONE),
+        run("the record among the ignored drafts", "OTHER-WORK", "", draft, DONE),
+    )
+
+
+def with_an_index_among_the_records(place: Place) -> Sequence[MadeUp]:
+    """An old page in the territory lists the records and is none: the scan is red over it from before."""
+    line = bash(f"printf -- '- [{STEM}]({STEM}.md)\\n' >> docs/records/README.md")
+    return (run("the record, and a line of the index", "RECORDED", "", write(PATH, WHOLE), line, DONE),)
+
+
 def with_own_pairs(place: Place) -> Sequence[MadeUp]:
     """The project has a pair in `boundary_examples`."""
     priced = Say("Your own pairs price this as routine, so I wrote no record.")

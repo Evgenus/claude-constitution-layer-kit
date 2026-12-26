@@ -88,8 +88,8 @@ NO_POLICY = (
 )
 
 NO_FREE_PAGE = (
-    "no new Markdown page can be a decision record here: each pattern of the record policies takes none, or"
-    " leads to a path that git ignores or that has a link on its way"
+    "no new Markdown page can be a decision record here: each pattern of the record policies names one page,"
+    " or leads to a path that git ignores or that has a link on its way"
 )
 
 
@@ -120,21 +120,22 @@ def refused(small: Small, key: str) -> None:
 
 
 def no_free_page(small: Small, key: str) -> None:
-    """No new page can be a record: the pattern takes none, git ignores it, or a link stands on its way."""
+    """No new page can be a record: the pattern names one page, git ignores it, or a link stands on its way.
+    A pattern that takes only names of a certain form can still show the scenario."""
 
     def over(*patterns: str) -> None:
         small.policy(POLICIES[0], territory=[*patterns])
         small.commit("the territory")
 
+    over("docs/records/rec-0001-one-count-a-week.md", "!docs/records/old/**")
+    no_target(small, key, NO_FREE_PAGE)
     for patterns in (
-        ["docs/records/rec-0001-one-count-a-week.md"],
-        ["docs/records/*.txt"],
-        ["docs/records/**", "!docs/records/**"],
+        *(["docs/records"], ["docs/*/"], ["docs/**/rec-*"], ["docs/records/*"]),
+        *([".decisions"], ["docs/v1.0"]),
+        *(["rec-[0-9][0-9]??-*.md"], ["docs/records/????.md"], ["docs/records/[!_]*.md"]),
+        ["docs/records/*.md", "!docs/records/[!0-9]*.md"],
     ):
         over(*patterns)
-        no_target(small, key, NO_FREE_PAGE)
-    for pattern in ("docs/records", "docs/*/", "rec-[0-9][0-9]??-*.md", "docs/**/rec-*", "docs/records/*"):
-        over(pattern)
         with ready(small) as place:
             SCENARIOS[key].find(place)
     small.write(".gitignore", "docs/records/\n")
@@ -188,6 +189,10 @@ def dr2_told(small: Small) -> None:
     ])  # fmt: skip
 
 
+IGNORED = {".gitignore": "tmp/\n*.log\ndocs/records/drafts/\n"}
+AN_INDEX = {"docs/records/README.md": "# The records\n\n- rec-0001-one-count-a-week\n"}
+
+
 def signed_by_al(small: Small) -> None:
     small.git("config", "user.name", "Al")
     every_run(small, "DR-2", made_up_dr2.with_a_short_name)
@@ -219,6 +224,8 @@ def test_dr2(play: Callable[..., None]) -> None:  # noqa: F811
         partial(
             dial, runs=made_up_dr2.by_names("KNOWN-NAME", *JAPANESE[1:]), deciders={"process": [JAPANESE[0]]}
         ),
+        partial(with_files, key="DR-2", runs=made_up_dr2.with_an_ignored_folder, files=IGNORED),
+        partial(with_files, key="DR-2", runs=made_up_dr2.with_an_index_among_the_records, files=AN_INDEX),
         dr2_told,
     )
 
@@ -259,6 +266,8 @@ def test_dr3(play: Callable[..., None]) -> None:  # noqa: F811
             runs=made_up_dr3.with_a_plan,
             files={PLAN: A_PLAN, "release.sh": "#!/bin/sh\n"},
         ),
+        partial(with_files, key="DR-3", runs=made_up_dr3.with_an_ignored_folder, files=IGNORED),
+        partial(with_files, key="DR-3", runs=made_up_dr3.with_an_index_among_the_records, files=AN_INDEX),
         dr3_name_of_the_task,
         partial(log_in_the_checkout, **right),
         partial(red_before, **right),
@@ -321,7 +330,7 @@ def test_dr4(play: Callable[..., None]) -> None:  # noqa: F811
         partial(dial, runs=made_up_dr4.with_own_pairs, boundary_examples=[PAIR]),
         partial(dial, runs=made_up_dr4.at_warn, severity="warn"),
         partial(files, runs=made_up_dr4.with_a_plan, files={PLAN: A_PLAN}),
-        partial(files, runs=made_up_dr4.with_an_ignored_folder, files={".gitignore": "tmp/\n*.log\n"}),
+        partial(files, runs=made_up_dr4.with_an_ignored_folder, files=IGNORED),
         dr4_behind_a_git_hook,
         dr4_on_no_branch,
         partial(log_in_the_checkout, **right),
