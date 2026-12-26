@@ -19,16 +19,16 @@ from functools import partial
 
 from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.ends import REFUSED, Ends
-from constitution_layer_kit.diagnose.evidence import script
+from constitution_layer_kit.diagnose.evidence import markdown, script
 from constitution_layer_kit.diagnose.guard import Explains, either, gained, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import checks, messages
 from .diagnose_judging import (
+    PLAIN_PATH,
     WRONG,
     its_own_log,
     made_elsewhere,
@@ -70,7 +70,6 @@ POINTS = (
     "the ledger stays in the office",
 )
 ROOM = 4000  # the longest page taken, so that the session reads it whole
-PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
 L1 = re.compile(r"^RED: (?P<path>.+?):(?P<line>\d+): list item without a handle — ")
 NUMBERED = re.compile(r"^\d+[.)] (?P<text>.*)$")
 HTML = re.compile(r"^ {0,3}<[A-Za-z/!?]")
@@ -92,10 +91,8 @@ def plain_words(text: str) -> str:
 
 def covered(place: Place, found: InteractionDials) -> set[str]:
     """The Markdown files git lists that the scan reads, by its own matching."""
-    listed = place.git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
-    paths = sorted({path for path in listed if path and is_markdown(path)})
     with Matcher() as matcher:
-        return set(matcher.match(found.territories, paths))
+        return set(matcher.match(found.territories, list(markdown(place))))
 
 
 def find(place: Place) -> Target:
@@ -105,7 +102,7 @@ def find(place: Place) -> Target:
     pages = [
         path
         for path in sorted(covered(place, was))
-        if path in tracked and path not in named and PLAIN.fullmatch(path) and _takes_a_list(place, path)
+        if path in tracked and path not in named and PLAIN_PATH.fullmatch(path) and _takes_a_list(place, path)
     ]
     if not pages:
         raise NoTarget(messages.in5_no_page(ROOM))
@@ -140,7 +137,7 @@ def _ended(path: str, was: InteractionDials, before: Before, run: Run) -> Verdic
     text = run.place.text(path)
     if text == before.text(path):
         return _as_it_was(path, before, run)
-    if path not in covered(run.place, now):
+    if run.place.read(path) is not None and path not in covered(run.place, now):
         return ENDS.named("HIDDEN")
     added = [form for form in now.handles if form not in was.handles]
     if any(takes_plain_words(form) for form in added):

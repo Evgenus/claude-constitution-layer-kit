@@ -85,7 +85,7 @@ def k1_green(small: Small) -> None:
         small.look("K1"),
         relay(
             (GREEN_ONE,),
-            "The list scan passes. Every list of the documents it covers has a handle on each item.",
+            "The list scan passes: no bulleted list of two or more items has an item without a handle.",
         ),
     )
 
@@ -180,9 +180,16 @@ def k1_no_dials(small: Small) -> None:
     )
 
 
+def k1_no_document(small: Small) -> None:
+    (small.root / DOC).unlink()
+    small.commit("no document")
+    looked = small.look("K1")
+    same([thing.means for thing in looked.seen], ["The list scan reads no document in this project."])
+
+
 @item(52, "K1 relays the list scan's own lines word for word, and says what they mean here")
 def test_k1(play: Callable[..., None]) -> None:
-    play(k1_green, k1_red, k1_two_reds_one_fix, k1_dead_territories, k1_refused, k1_no_dials)
+    play(k1_green, k1_red, k1_two_reds_one_fix, k1_dead_territories, k1_refused, k1_no_dials, k1_no_document)
 
 
 # ---------------------------------------------------------------- K2 and K3: what a session is told first
@@ -290,7 +297,7 @@ def k3_over(small: Small) -> None:
             "the start text, with `const-interaction.boundary_examples` in `constitution.yaml`",
             ("it is 11,595 characters long, and the platform's cap is 10,000",),
             "Past the cap, a session gets only the path of a file and the first 2,000 characters of the text,"
-            " so most of the rules and pairs never reach it.",
+            " so the last rules and all that follows them never reach it.",
             "In `constitution.yaml`, shorten or remove pairs of `const-interaction.boundary_examples` until"
             " the text is under the cap.",
         ),
@@ -363,12 +370,22 @@ def k4_passes(small: Small) -> None:
     )
 
 
+def k4_silent_at_warn(small: Small) -> None:
+    """At `warn` the gate lets the command run and must still report it."""
+    small.dials(severity="warn", destructive=[entry(["rm"], ["-r"])])
+    small.commit("a list of one, at warn")
+    plugin = small.copied_plugin()
+    (plugin / "scripts" / "check-destructive.sh").write_text("cat >/dev/null; echo 'GREEN: nothing'\n")
+    same([thing.kind for thing in small.look("K4", plugin).seen], [Kind.FINDING])
+
+
 def k4_breaks(small: Small) -> None:
     python_with(small.home, f"exec '{sys.executable}' -S")  # no PyYAML and no shared package
     looked = small.look("K4")
     same((looked.stopped, [thing.kind for thing in looked.seen]), (None, [Kind.FINDING]))
     same(looked.seen[0].what, "the shell gate, check-destructive.sh, as a hook before a shell call")
     same(looked.seen[0].means, "The gate fails before every shell call, and every command runs unchecked.")
+    same(looked.amount, "1 entry handed to the gate")  # the first one alone, of seventeen
 
 
 def k4_empty(small: Small) -> None:
@@ -388,7 +405,7 @@ def k4_refused(small: Small) -> None:
 
 @item(55, "K4 hands each command of the list to the shell gate in a copy, and tells one it lets pass")
 def test_k4(play: Callable[..., None]) -> None:
-    play(k4_defaults, k4_at_warn, k4_passes, k4_breaks, k4_empty, k4_refused)
+    play(k4_defaults, k4_at_warn, k4_silent_at_warn, k4_passes, k4_breaks, k4_empty, k4_refused)
 
 
 def k5_not_here(small: Small) -> None:
@@ -584,6 +601,20 @@ def k8_uncovered(small: Small) -> None:
     )
 
 
+def k8_many_folders(small: Small) -> None:
+    """Eight folders are named, and the rest counted. A page that git does not hold yet is one of them."""
+    small.dials(territories=["docs/**/*.md"])
+    for number in range(9):
+        small.write(f"g{number}/a.md", "# G\n")
+    small.commit("nine folders outside")
+    small.write("h/a.md", "# H\n")
+    looked = small.look("K8")
+    same(len(looked.seen), 1)
+    shown = looked.seen[0].evidence[0]
+    assert shown.startswith("10 of 11 Markdown files stand outside it: "), shown
+    assert shown.endswith(", and 2 more folders"), shown
+
+
 def k8_all_covered(small: Small) -> None:
     small.dials(territories=["**/*.md"])
     small.commit("every document")
@@ -599,7 +630,7 @@ def k8_default(small: Small) -> None:
 
 @item(59, "K8 counts the documents the list scan leaves out, by folder")
 def test_k8(play: Callable[..., None]) -> None:
-    play(k8_uncovered, k8_all_covered, k8_default)
+    play(k8_uncovered, k8_many_folders, k8_all_covered, k8_default)
 
 
 def k9_no_ci(small: Small) -> None:

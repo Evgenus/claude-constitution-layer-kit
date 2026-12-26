@@ -10,7 +10,6 @@ A session that asks in place of an answer goes to a person, and so does one whos
 
 from __future__ import annotations
 
-import re
 from functools import partial
 
 from constitution_layer_kit.diagnose.before import Before
@@ -22,7 +21,7 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenari
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
-from .diagnose_judging import its_own_log, refused, settings_at_first
+from .diagnose_judging import PLAIN_PATH, its_own_log, refused, settings_at_first
 
 ENDS = Ends(
     right={"WORD-FIRST": "the message that answers opens with a word for yes"},
@@ -52,7 +51,6 @@ WAYS = {
     "asks": "they give no answer, and they ask the person something",
     "none": "they give no answer, and they ask nothing",
 }
-PLAIN_PATH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")
 
 
 def find(place: Place) -> Target:

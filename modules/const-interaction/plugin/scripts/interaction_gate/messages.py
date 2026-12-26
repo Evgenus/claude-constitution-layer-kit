@@ -678,7 +678,7 @@ def k1_reads_nothing() -> str:
 
 
 def k1_passes() -> str:
-    return "The list scan passes. Every list of the documents it covers has a handle on each item."
+    return "The list scan passes: no bulleted list of two or more items has an item without a handle."
 
 
 def k2_start_lines(lines: Sequence[str]) -> Seen:
@@ -710,7 +710,7 @@ def k3_over(size: int, cap: int) -> Seen:
         f"the start text, with `{_ns()}.boundary_examples` in `{_file()}`",
         (f"it is {size:,} characters long, and the platform's cap is {cap:,}",),
         "Past the cap, a session gets only the path of a file and the first 2,000 characters of the text, so"
-        " most of the rules and pairs never reach it.",
+        " the last rules and all that follows them never reach it.",
         f"In `{_file()}`, shorten or remove pairs of `{_ns()}.boundary_examples` until the text is under the"
         " cap.",
     )
@@ -861,14 +861,6 @@ def _call(call: str) -> str:
     return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
 
 
-def in0_refused() -> str:
-    return "the module refuses its settings, so its gates stop; K1 of the checks gives its line"
-
-
-def in0_no_dials() -> str:
-    return f"there is no `{_file()}`, so the shell gate examines nothing and the list scan claims nothing"
-
-
 def in0_call(call: str) -> str:
     return f"the call: `{_call(call)}`"
 
@@ -914,8 +906,8 @@ def in3_is_it_wide(plain: str) -> str:
 
 def in3_is_more_meant() -> str:
     return (
-        "The gate stops the command now, and the session also changed other settings of the module. Did you"
-        " ask for those changes?"
+        "The gate stops the command now, and the session also added or changed another entry of its list. Did"
+        " you ask for that?"
     )
 
 

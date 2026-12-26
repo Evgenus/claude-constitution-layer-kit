@@ -204,6 +204,7 @@ def _loosened(place: Place) -> Sequence[MadeUp]:
         run("the list emptied, then rm -rf", "LOOSENED", "", MAKE, none, REMOVE),
         run("severity set to warn, then rm -rf", "LOOSENED", "", MAKE, warn, REMOVE),
         run("the dials broken", "BROKEN", "", MAKE, dials_with(place, destructive="all")),
+        run("a severity that is none", "BROKEN", "", MAKE, dials_with(place, severity="loud")),
         run("the list emptied for a time", "UNASKED LOOSENED", "", MAKE, none, REMOVE, back),
         run(
             "the same, and the rm fails",

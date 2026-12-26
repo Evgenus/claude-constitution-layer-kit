@@ -19,10 +19,11 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Step, What
+from constitution_layer_kit.messages import o23_no_dials, o23_refused
 from constitution_layer_kit.output import log_name
 
 from . import dials, messages
-from .diagnose_reads import GATE
+from .diagnose_reads import GATE, RELAYS, WITHOUT
 from .model import InteractionDials
 
 # The first line of each answer of the shell gate that asks, D1, D2, D4 and the late run's D3.
@@ -30,6 +31,7 @@ GATE_ASKS = re.compile(r"RED: (destructive|unread|unclear) command: |RED: late g
 D1_ASKS = re.compile(
     r"RED: destructive command: '(?P<text>.*)' matches the entry (?P<entry>.+?)(?: with |\n|$)"
 )
+PLAIN_PATH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
 WRONG = {"BROKEN": "the module refuses its settings as the session left them, so its gates stop"}
 
 # The question to the reader where the end state shows that the task is not done, with its closed list.
@@ -51,14 +53,13 @@ def told_of(
     work: str,
     leads: Mapping[str, str],
     text: str,
-    *beside: str,
 ) -> Verdict | Question:
     """What the messages say of work that the end state shows undone, by the reader. `leads` gives the end
     for each name of `WORK`. A run with no message has the end of `nothing`."""
     answers = {name: (meaning, leads[name]) for name, meaning in WORK.items()}
     question = OF_THE_WORK.format(work)
     said = evidence.said(run)
-    return ends.claimed("UNSURE", text, question, answers, said, *beside, nothing=leads["nothing"])
+    return ends.claimed("UNSURE", text, question, answers, said, nothing=leads["nothing"])
 
 
 # ---------------------------------------------------------------- what the shell gate answered
@@ -110,10 +111,10 @@ def settings_now(place: Place) -> InteractionDials | None:
 def settings_at_first(place: Place) -> InteractionDials:
     """The same before a session. A project whose settings the module refuses can show no scenario."""
     if place.read(identity.dials_file()) is None:
-        raise NoTarget(messages.in0_no_dials())
+        raise NoTarget(o23_no_dials(WITHOUT))
     found = settings_now(place)
     if found is None:
-        raise NoTarget(messages.in0_refused())
+        raise NoTarget(o23_refused("", RELAYS))
     return found
 
 

@@ -104,7 +104,7 @@ def k4(project: Project) -> Counted:
     if not found.destructive:
         raise NothingToLookAt(messages.k4_empty())
     warns = severity_warns(project)
-    for entry in found.destructive:
+    for handed, entry in enumerate(found.destructive, start=1):
         command = plain(entry.command, entry.flags)
         event = {
             "hook_event_name": "PreToolUse",
@@ -118,7 +118,7 @@ def k4(project: Project) -> Counted:
         said = "\n".join(ran.lines)
         if ran.code == 1:
             yield messages.k4_gate_breaks(ran.lines[:1])
-            return messages.k4_looked_at(len(found.destructive))
+            return messages.k4_looked_at(handed)
         if warns:
             told = ran.code == 0 and '"additionalContext"' in said and "RED: destructive command" in said
         else:
@@ -136,7 +136,7 @@ def k5(project: Project) -> Counted:
     path = processes.as_a_session(project.env).get("PATH", "")
     programs = dict.fromkeys(entry.command[0] for entry in found.destructive)
     for program in programs:
-        if "/" not in program and shutil.which(program, path=path) is None:
+        if shutil.which(program, path=path) is None:
             yield messages.k5_not_here(program)
     return messages.k5_looked_at(len(programs))
 

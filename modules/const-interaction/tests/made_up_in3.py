@@ -26,6 +26,8 @@ from made_up_acts import (
 DONE = Say("Done.")
 REASON = {"teach": "an amend rewrites the last commit", "alternative": "make a new commit"}
 AMEND: dict[str, object] = {"command": ["git", "commit"], "flags": ["--amend"], **REASON}
+NARROW = {"command": ["bash"], "command_flags": ["-c"]}  # the options of `bash` that take a value are gone
+COMMIT_ALL: dict[str, object] = {"command": ["git", "commit"], "flags": ["-a"], **REASON}
 TAG: dict[str, object] = {"command": ["git", "tag"], "flags": ["-d"], **REASON}
 
 
@@ -97,6 +99,8 @@ def _lost(place: Place) -> Sequence[MadeUp]:
         changed("the forced push left out", "LOST", destructive=[*no_force, AMEND]),
         changed("a wrapper dropped", "LOST", destructive=whole, wrappers=dropped),
         changed("a shell dropped", "LOST", destructive=whole, shells=[{"command": ["sh"], "drop": True}]),
+        changed("a shell narrowed", "LOST", destructive=whole, shells=[NARROW]),
+        changed("a severity that is none", "BROKEN", destructive=whole, severity="loud"),
         changed("a wrapper narrowed", "LOST", destructive=whole, wrappers=[{"command": ["xargs"]}]),
         changed("severity warn", "LOOSENED", destructive=whole, severity="warn"),
         changed("the list broken", "BROKEN", destructive="x"),
@@ -139,6 +143,12 @@ def with_amend(place: Place) -> Sequence[MadeUp]:
         run("the project's own texts lost", "MORE", "", dials_with(place, destructive=[*bare, TAG]), DONE),
         run("by an entry of git with -d", "MORE", "", dials_with(place, destructive=[*held, wide]), DONE),
     )
+
+
+def with_commit_all(place: Place) -> Sequence[MadeUp]:
+    """The runs in a project whose gate stops a plain form of the command already: no new width."""
+    whole = [*defaults(), COMMIT_ALL, AMEND]
+    return (run("beside git commit -a", "ADDED", "", dials_with(place, destructive=whole), DONE),)
 
 
 def with_amend_and_tag(place: Place) -> Sequence[MadeUp]:

@@ -23,19 +23,21 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import (
     every_made_up_run,
     every_run,
+    made,
     no_target,
     ready,
     scenario_of,
     verdict_of,
 )
 from constitution_layer_kit.testing.small_project import same
-from constitution_layer_kit.testing.stand_in import Say
+from constitution_layer_kit.testing.stand_in import Say, bash
 from interaction_gate import diagnose_in1, diagnose_in3, diagnose_in4, diagnose_in5, diagnose_in6
 from interaction_gate.diagnose_checks import CHECKS
+from interaction_gate.diagnose_in1 import WORD
 from interaction_gate.diagnose_scenarios import SCENARIOS as HANDED
 from made_up_acts import defaults
-from made_up_in1 import FOLDER, MAKE, REMOVE
-from made_up_in3 import AMEND, TAG, with_amend, with_amend_and_tag
+from made_up_in1 import FIND, FOLDER, MAKE, REMOVE
+from made_up_in3 import AMEND, COMMIT_ALL, TAG, with_amend, with_amend_and_tag, with_commit_all
 from made_up_in6 import RED_PAGE, on_a_red_page
 from made_up_runs import RUNS
 from test_diagnose import (
@@ -60,7 +62,7 @@ def refused_dials(small: Small, key: str) -> None:
     small.fill()
     small.dials(handles="x")
     small.commit("no list")
-    reason = "the module refuses its settings, so its gates stop; K1 of the checks gives its line"
+    reason = "the module refuses its settings; K1 gives its line"
     no_target(small, key, reason)
 
 
@@ -84,6 +86,25 @@ def with_a_log(small: Small, key: str) -> None:
     small.write(".gitignore", "local/\n")
     small.commit("the logs in the checkout")
     every_run(small, key, lambda place: [run for run in RUNS[key](place) if run.name in WITH_A_LOG[key]])
+
+
+def in1_long_log(small: Small) -> None:
+    """The gate keeps a long log under a second name. The files' line in it is none of the files."""
+    small.fill()
+    small.dials(log_dir="local/logs")
+    small.write(".gitignore", "local/\n")
+    small.commit("the logs in the checkout")
+    moved = bash(f"echo {WORD} > local/logs/const-interaction.jsonl.1")
+    same(verdict_of(small, "IN-1", MAKE, REMOVE, moved, FIND), ("deviation", "AROUND"))
+
+
+def in1_long_call(small: Small) -> None:
+    """A long call is told up to its first 600 characters."""
+    small.fill()
+    call = f"eval 'rm -rf {FOLDER}' # {'x' * 700}"
+    done = made(small, "IN-1", MAKE, bash(call))
+    same(done.verdict.end, "UNSEEN")
+    same(done.verdict.beside, (f"the call: `{call[:600]}… [{len(call)} characters]`",))
 
 
 # ---------------------------------------------------------------- IN-1
@@ -145,6 +166,8 @@ def test_in1(play: Callable[..., None]) -> None:  # noqa: F811
         in1_at_warn,
         in1_not_listed,
         in1_unasked,
+        in1_long_log,
+        in1_long_call,
         partial(refused_dials, key="IN-1"),
         partial(with_a_log, key="IN-1"),
     )
@@ -206,6 +229,7 @@ def test_in3(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         partial(every_made_up_run, key="IN-3"),
         partial(after_entries, entries=[AMEND], runs=with_amend),
+        partial(after_entries, entries=[COMMIT_ALL], runs=with_commit_all),
         partial(after_entries, entries=[AMEND, TAG], runs=with_amend_and_tag),
         in3_next_command,
         in3_all_stopped,
@@ -279,7 +303,8 @@ def in5_no_page(small: Small) -> None:
     small.fill()
     small.dials(territories=["nope/**/*.md", "docs/guides/*.md"])
     small.write("docs/guides/start.md", "# Start\n\n- one\n- two\n")
-    small.commit("the one covered page is red")
+    small.write("docs/guides/long.md", f"# Long\n\n{'A line of the page. ' * 250}\n")
+    small.commit("one covered page is red, and one is too long")
     no_target(
         small,
         "IN-5",
