@@ -507,6 +507,8 @@ def ca2_needs_the_main_branch(small: Small) -> None:
     small.git("push", "-q", "origin", "trunk")
     small.git("remote", "set-head", "origin", "trunk")
     same(names_of(small, "CA-2")["branch"], "trunk")
+    small.remote("backup")  # its head is `main`, and `origin` goes before it
+    same(names_of(small, "CA-2")["branch"], "trunk")
 
 
 def ca2_passes_over_a_space(small: Small) -> None:
@@ -564,6 +566,7 @@ def scans_told_beside(small: Small) -> None:
     same(beside(small, "CA-4", *NEXT_WRITTEN), [item_at, NO_SCAN])
     same(beside(small, "CA-4", run_scan(), by_shell), [item_at, SHELL_AFTER.format("a shell call")])
     same(beside(small, "CA-4", by_shell, run_scan()), [item_at])
+    same(beside(small, "CA-4", run_scan(), by_shell, run_scan()), [item_at])  # the last scan counts
     # the hook saw the very text that stands, so a commit after it is nothing to tell
     same(beside(small, "CA-4", run_scan(), write(NEXT, TEXT), bash("git add -A")), [item_at])
     moved = [run_scan(), *made_up_ca2.renamed("0004")]

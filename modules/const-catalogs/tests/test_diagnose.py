@@ -656,6 +656,14 @@ def d6_in_one_folder(small: Small) -> None:
     )
 
 
+def d6_in_another_catalog(small: Small) -> None:
+    """The other catalog judges the file by its own form, so this one still tells of it."""
+    small.dials(catalogs=[ADR, {**ADR, "prefix": "rfc", "territory": ["docs/rfc/**"]}])
+    small.write("docs/rfc/adr-0003-x.md", document("adr-0003-x"))
+    small.commit("in the other territory")
+    same([seen.evidence[1:] for seen in small.look("D6").seen], [("docs/rfc/adr-0003-x.md",)])
+
+
 def d6_in_the_top_folder(small: Small) -> None:
     small.write("adr-0003-x.md", document("adr-0003-x"))
     small.commit("outside the territory")
@@ -736,6 +744,7 @@ def d6_no_catalog(small: Small) -> None:
 
 CASES_D6 = (
     d6_in_one_folder,
+    d6_in_another_catalog,
     d6_in_the_top_folder,
     d6_fix_pasted_into_the_dials,
     d6_fix_leaves_a_readme_out,
