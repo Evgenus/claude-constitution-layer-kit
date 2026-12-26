@@ -165,14 +165,15 @@ def d6(project: Project) -> Iterator[Seen]:
         if outside:
             taken = {catalog.number_of(stem_of(path)) for path, its in held.items() if its == catalog}
             free = all(catalog.number_of(stem_of(path)) not in taken for path in outside)
-            pattern = _pattern_of(project, catalog.prefix, outside, paths) if free else None
+            others = [path for path in paths if held.get(path) != catalog]
+            pattern = _pattern_of(project, catalog.prefix, outside, others) if free else None
             yield messages.d6_outside(catalog, outside[:FOLDERS], len(outside), pattern)
 
 
 def _pattern_of(project: Project, prefix: str, named: Sequence[str], paths: Sequence[str]) -> str | None:
-    """The pattern that takes in these files of all that git lists, and no other, such as a README or a
-    template. None where they stand in several folders or in the top one, or where a sign in the folder's name
-    is one of the dialect's own."""
+    """The pattern that takes in these files of all the `paths`, and no other, such as a README or a template.
+    None where they stand in several folders or in the top one, or where a sign in the folder's name is one of
+    the dialect's own."""
     folders = {os.path.dirname(path) for path in named}
     pattern = f"{folders.pop()}/{prefix}-*.md"
     alone = not folders and not pattern.startswith("/")
@@ -190,7 +191,7 @@ def d7(project: Project) -> Counted:
         match = _numbered(path)
         if match is not None and path not in held and match["prefix"] not in prefixes:
             by_folder[os.path.dirname(path), match["prefix"]].append((path, len(match["digits"])))
-    folders = Counter(prefix for _, prefix in by_folder)
+    folders = Counter(prefix for (_, prefix), named in by_folder.items() if len(named) >= AT_LEAST)
     for (folder, prefix), named in sorted(by_folder.items()):
         if len(named) >= AT_LEAST:
             width = Counter(width for _, width in named).most_common(1)[0][0]

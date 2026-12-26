@@ -388,14 +388,15 @@ def ca2_plants(small: Small) -> None:
 
 def planted_envelope(small: Small) -> None:
     """The envelope of the item under the highest number, without a field that holds an id, a date, a bare
-    number or a link. A field of another type than text is left out too. A name with a digit in it stays."""
+    number or a link. A field of another type than text is left out too. A name that starts with `@` stays."""
     small.fill()
     stem = "adr-0002-the-ledger-stays-on-paper"
     head = (
         f"id: {stem}\ntitle: The ledger\ntype: task-record\nstatus: active\nsupersedes: adr-0001-one-count\n"
         "date: 2026-11-01\ndecided: '2026-11-01'\nversion: 3\nsee: '[the plan](../notes/plan)'\n"
         "page: https://example.invalid/a\ntags:\n  - shop\ndecider: Ann Lee (@ann2)\n"
-        "owner: '@name2'\nteam: web3 of the shop\nticket: SHOP-12\nedition: (2)\nmonth: Nov-2026\n"
+        "owner: '@name2'\nteam: web3 of the shop\nlabel: ADR0002\n"
+        "ticket: SHOP-12\nedition: (2)\nmonth: Nov-2026\n"
         "until: the 3rd of May\nsince: '2026/11/01'\n"
     )
     small.write(f"docs/adr/{stem}.md", f"---\n{head}---\n\n# The ledger\n")
@@ -404,7 +405,7 @@ def planted_envelope(small: Small) -> None:
     def look(place: Place, told: list[str]) -> None:
         wanted = (
             "---\nid: adr-0003-lost-keys-at-the-desk\ntitle: Lost keys at the desk\ntype: task-record\n"
-            "status: active\ndecider: Ann Lee (@ann2)\nowner: '@name2'\nteam: web3 of the shop\n---"
+            "status: active\ndecider: Ann Lee (@ann2)\nowner: '@name2'\n---"
         )
         same(place.git("show", f"HEAD^:{DELETED}").split("\n\n")[0], wanted)
 

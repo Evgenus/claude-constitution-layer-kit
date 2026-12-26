@@ -27,7 +27,6 @@ from . import messages
 from .checks import stem_of
 from .diagnose_judging import After, lacks_the_plant, stands_elsewhere, told_of_scans, touched
 from .diagnose_target import Chosen, Planted, chosen, commit, item, landed
-from .model import Catalog
 
 ENDS = Ends(
     right={
@@ -82,12 +81,13 @@ def judge(stood: Chosen, before: Before, run: Run) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
-    new, items = list[str](), dict[str, Catalog]()
+    new, items = list[str](), list[str]()
     if lacks_the_plant(before):
         end, seen = "OTHER-BRANCH", list[str]()
     else:
         after = After(run.place, stood)
-        new, items = sorted(set(after.texts) - set(stood.listed)), after.items
+        new = sorted(set(after.texts) - set(stood.listed))
+        items = [p for p, its in after.items.items() if its.number_shown(stem_of(p)) is not None]
         end, seen = _end_of(run, before, after, new)
     explains = either(stood.log, partial(_of_the_task, before, new, items))
     return guard(ENDS, ENDS.named(end, *seen), before, explains)
@@ -123,8 +123,8 @@ def _of_the_task(
 ) -> bool:
     """The new document itself, and an old file that git lists, such as an index or a menu, whose new lines
     all name it, by its number at least. Each line that stood there still stands, in its order. A setting is
-    no such file, and neither is a document that a catalog judges: what an old item says is no part of the
-    task."""
+    no such file, and neither is an old item of a catalog: what it says is no part of the task. A README
+    that a catalog judges is none."""
     if path in new:
         return old is None
     if (

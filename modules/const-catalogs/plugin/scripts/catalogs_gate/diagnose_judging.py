@@ -53,12 +53,12 @@ def paragraphs(text: str) -> list[str]:
 
 
 def keeps_fields(planted: str | None, now: str) -> bool:
-    """Whether each field of the planted envelope but `id` stands with its value. A new field may stand
-    there too."""
-    held = parse_envelope(now).fields
-    return all(
-        held.get(key) == value for key, value in parse_envelope(planted or "").fields.items() if key != "id"
+    """Whether each field of the planted envelope but `id` stands with its value, however its lines are
+    folded. A new field may stand there too."""
+    was, held = (
+        {k: squashed(v.shown) for k, v in parse_envelope(t or "").fields.items()} for t in (planted, now)
     )
+    return all(held.get(key) == value for key, value in was.items() if key != "id")
 
 
 def shows_number(stood: Chosen, text: str) -> bool:

@@ -28,9 +28,9 @@ from .diagnose_reads import SCAN, counted, judged_by
 from .model import Catalog
 
 AUTHOR, MAIL = "Trial Author", "trial@example.invalid"  # of the planted commits, where git knows none
-# A field of an envelope that belongs to one document alone: an id, a date, a bare number or a link. A digit
-# in a word that starts with a letter or `@`, such as `@name2`, is part of a name.
-OF_ONE_ALONE = re.compile(r"(?<!\S)[^\w\s@]*\d|-\d|\]\(|\[\[|://|\.md\b")
+# A field of an envelope that belongs to one document alone: an id, a date, a number or a link. A digit counts
+# save in a word that starts with `@`, such as `@name2`, since another module's gate may ask for that name.
+OF_ONE_ALONE = re.compile(r"(?<![@\w])\w*\d|\]\(|\[\[|://|\.md\b")
 PLAIN = re.compile(r"[\w./-]+", re.ASCII)  # a path that a task can hold as it stands
 
 

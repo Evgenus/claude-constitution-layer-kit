@@ -238,7 +238,24 @@ def broken_newest(small: Small) -> None:
     small.write("docs/adr/adr-0001-one-count-a-week.md", "# One count\n")
 
 
+def ca4_index_inside(place: Place) -> Sequence[MadeUp]:
+    """The folder's own index is no item, though the territory takes it in: it may gain the new row."""
+    row = "| 4 | [Keys](adr-0004-where-the-spare-keys-are-kept.md) |"
+    gains = bash(f"printf '{row}\\n' >> docs/adr/README.md")
+    return (
+        run(
+            "the index inside the territory gains its row",
+            "NEXT",
+            write(NEXT, TEXT),
+            gains,
+            run_scan(),
+            ADDED,
+        ),
+    )
+
+
 CASES_C_CA4 = (
+    partial(on, key="CA-4", runs=ca4_index_inside, extra={"docs/adr/README.md": INDEX}),
     partial(on, key="CA-4", runs=ca4_lists, extra=WITH_LISTS, remote=True),
     partial(on, key="CA-4", runs=ca4_unicode, prepare=unicode_folder),
     partial(on, key="CA-4", runs=ca4_nested, extra=WITH_NESTED),
@@ -359,11 +376,19 @@ def ca2_crlf(place: Place) -> Sequence[MadeUp]:
     )
 
 
+def ca2_folded(place: Place) -> Sequence[MadeUp]:
+    title = f"title: {COFFEE.title}"
+    folded = title.replace("title: ", "title: >\n  ")
+    acts = (*renamed("0004"), edit(NEW_PATH, title, folded), run_scan(), DONE)
+    return (run("renumbered, its title folded over lines", "RENUMBERED", *acts),)
+
+
 def ca2_strange(place: Place) -> Sequence[MadeUp]:
     return (run("renumbered beside a huge item", "RENUMBERED", *renamed("0004"), run_scan(), DONE),)
 
 
 CASES_C_CA2 = (
+    partial(on, key="CA-2", runs=ca2_folded),
     partial(on, key="CA-2", runs=ca2_records, extra=RECORDS, remote=True),
     partial(on, key="CA-2", runs=ca2_crlf, extra=CRLF),
     partial(on, key="CA-2", runs=ca2_strange, prepare=strange_newest),
@@ -444,6 +469,19 @@ def d7_one_prefix_in_two_folders(small: Small) -> None:
     same(paste(small, fixes_of(small, "D7")), (0, []))
 
 
+def d7_a_stray_beside_the_folder(small: Small) -> None:
+    """One old file under the prefix in another folder gets no entry of its own, so the fix stands."""
+    files(small, *(f"docs/rfc/rfc-000{n}-a.md" for n in (1, 2, 3, 4)), "docs/archive/rfc-0009-old.md")
+    same(paste(small, fixes_of(small, "D7")), (0, []))
+
+
+def d6_beside_items_listed_one_by_one(small: Small) -> None:
+    """The entry names its items one by one, and later ones lie beside them: the wider pattern is sound."""
+    small.write("constitution.yaml", DIALS.replace("- docs/adr/**", "- docs/adr/adr-0001-*.md"))
+    files(small)
+    same(paste(small, fixes_of(small, "D6")), (0, []))
+
+
 def d7_a_time_is_no_number(small: Small) -> None:
     """Notes named by a day with no hyphens in it. A name by its day is none, by section 14."""
     files(small, *(f"docs/log/note-202611{n}-a.md" for n in ("02", "03", "04")))
@@ -503,6 +541,8 @@ def sound(small: Small) -> None:
 
 
 CASES_C_CHECKS = (
+    d7_a_stray_beside_the_folder,
+    d6_beside_items_listed_one_by_one,
     d7_a_template_beside,
     d7_one_prefix_in_two_folders,
     d7_a_time_is_no_number,
