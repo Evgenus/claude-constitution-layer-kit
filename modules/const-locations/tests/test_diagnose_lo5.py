@@ -167,6 +167,15 @@ def two_policies(small: Small) -> None:
          f"`{path}` lies in the territory of `drafts` too")  # fmt: skip
 
 
+def ignored_place(small: Small) -> None:
+    """Inside the guides, in a folder that git ignores."""
+    small.fill()
+    small.write(".gitignore", "docs/guides/drafts/\n")
+    small.commit("an ignored folder")
+    path = f"docs/guides/drafts/{STEM}.md"
+    told(small, [write(path, page())], f"by hand: {PLACE}", f"git ignores `{path}`")
+
+
 def negation(small: Small) -> None:
     """A document in the part that a negation takes out is outside, though its path starts with the folder."""
     scoped(small, "docs/guides/**/*.md", "'!docs/guides/drafts/*.md'")
@@ -241,6 +250,7 @@ def test_lo5(play: Callable[..., None]) -> None:  # noqa: F811
         ),
         told_of,
         two_policies,
+        ignored_place,
         negation,
         partial(folders_with_a_point, patterns=("docs/v1.0/", "docs/v2.0/")),
         partial(folders_with_a_point, patterns=("docs/v1.0", "docs/v2.0")),

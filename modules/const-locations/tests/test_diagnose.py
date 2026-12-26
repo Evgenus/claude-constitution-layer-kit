@@ -430,6 +430,16 @@ def d3_every_kind_has_its_own(small: Small) -> None:
     saw(small.look("D3"), entry_of_no_policy(2, "notess", means), entry_of_no_policy(3, "x", means))
 
 
+def d3_many_kinds(small: Small) -> None:
+    """Of a long list the first eight are named, and the rest are counted."""
+    for name in "abcdefgh":
+        small.kind(name, [f"docs/{name}/**"])
+    small.dials(templates=[STALE_ENTRY])
+    eight = "`a`, `b`, `c`, `d`, `e`, `f`, `g`, `h` and 2 more"
+    means = f"The command refuses every kind with no entry of its own: {eight}."
+    saw(small.look("D3"), entry_of_no_policy(0, "notess", means, eight))
+
+
 def d3_quiet(small: Small) -> None:
     small.dials(templates=[NOTE_TEMPLATE])
     quiet(small.look("D3"), "1 entry")
@@ -443,7 +453,13 @@ def d3_no_template(small: Small) -> None:
 
 @item(35, "D3 names an entry of `templates` whose policy is no policy, and the kinds it stops")
 def test_d3(play: Callable[..., None]) -> None:
-    play(d3_entry_that_stops_the_other_kinds, d3_every_kind_has_its_own, d3_quiet, d3_no_template)
+    play(
+        d3_entry_that_stops_the_other_kinds,
+        d3_every_kind_has_its_own,
+        d3_many_kinds,
+        d3_quiet,
+        d3_no_template,
+    )
 
 
 # ---------------------------------------------------------------- D5: the template's type against the kind's

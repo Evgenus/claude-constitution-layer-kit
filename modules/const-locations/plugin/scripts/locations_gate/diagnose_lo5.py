@@ -27,8 +27,7 @@ from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import diagnose_judging as judging
-from . import diagnose_messages as said
-from . import messages
+from . import messages as said
 from .diagnose_judging import STEMS, Commands, Kind, Kinds
 from .diagnose_lo1 import TASK, TITLE, Probe, is_plain, titled
 from .diagnose_reads import envelope_of
@@ -61,7 +60,7 @@ def find(place: Place) -> Target:
         # a pattern with no `*` is one path or one folder, which the skill tells a session to edit
         if not is_plain(kind) or not (len(kind.territory) > 1 or "*" in "".join(kind.territory)):
             continue
-        refused = messages.l5_no_home(kind.name, kind.territory).render()
+        refused = said.l5_no_home(kind.name, kind.territory).render()
         if judging.dry_run(place, kind)[1] == refused and _has_room(place, kinds, kind):
             probe = Probe(kind, kinds, before)
             return Target({"policy": kind.policy}, tuple, partial(judge, probe), lambda: before)

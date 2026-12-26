@@ -25,8 +25,8 @@ from constitution_layer_kit.index import Index
 from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.model import MetaType
 
-from . import diagnose_messages as said
-from . import granting, homes, messages
+from . import granting, homes
+from . import messages as said
 from .diagnose_reads import NOTHING, RELAYS, field_of, index, own, refusal
 from .diagnose_scenarios import SCENARIOS
 from .model import HomeClass, HomeRule
@@ -105,11 +105,11 @@ def _no_home(kind: str, territory: Sequence[str]) -> set[str]:
     """The line the command prints for a kind whose territory gives no home; nothing where it gives one."""
     rule = _rule(territory)
     if rule is None:
-        return {messages.l5_no_territory(kind).render()}
+        return {said.l5_no_territory(kind).render()}
     if rule.kind is HomeClass.SINGLE:
-        return {messages.l5_no_wildcard(kind, rule.pattern).render()}
+        return {said.l5_no_wildcard(kind, rule.pattern).render()}
     if rule.kind is HomeClass.NONE:
-        return {messages.l5_no_home(kind, territory).render()}
+        return {said.l5_no_home(kind, territory).render()}
     return set()
 
 
@@ -148,7 +148,7 @@ def _means(project: Project, found: Index, run: DryRun) -> str:
     if lines & _no_home(kind, territory):
         return said.d1_no_home()
     stale = _entries_of_no_policy(templates, found)
-    if stale and messages.c5_template_of_no_policy(*stale[0]).render() in lines:
+    if stale and said.c5_template_of_no_policy(*stale[0]).render() in lines:
         return said.d1_entry_of_no_policy()
     if any(line.startswith("BROKEN: the template ") for line in lines):
         return said.d1_template()

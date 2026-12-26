@@ -26,8 +26,8 @@ from constitution_layer_kit.model import Status
 from constitution_layer_kit.territory import Matcher
 
 from . import diagnose_judging as judging
-from . import diagnose_messages as said
 from . import granting, homes
+from . import messages as said
 from .diagnose_judging import Commands, Kind, Kinds
 from .diagnose_reads import body_of, field_of
 from .model import HomeClass

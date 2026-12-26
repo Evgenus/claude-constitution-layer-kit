@@ -13,11 +13,12 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index, build_index
 from constitution_layer_kit.model import Envelope, EnvelopeState
 
-from . import diagnose_messages, dials
+from . import dials
+from . import messages as said
 from .model import LocationsDials
 
 RELAYS = "D1"  # the check that passes on the command's own line where the module refuses its dials
-NOTHING = diagnose_messages.d0_nothing()
+NOTHING = said.d0_nothing()
 
 
 def own(project: Project) -> LocationsDials:

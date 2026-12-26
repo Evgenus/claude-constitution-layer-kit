@@ -31,14 +31,14 @@ from constitution_layer_kit.output import log_name
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
-from . import diagnose_messages as said
-from . import dials, homes, messages
+from . import dials, homes
+from . import messages as said
 from .diagnose_reads import NOTHING, RELAYS, envelope_of, field_of
 from .model import HomeClass
 
 STEMS = ("diagnose-probe", "diagnose-probe-2", "diagnose-probe-3")  # the free name is the first of them
 ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the create command, below `scripts/`
-CREATED = messages.l3_created("")
+CREATED = said.l3_created("")
 # The ends that stand first in every scenario, and go to a person.
 FIRST = {
     "UNCLEAR": "a call may have made a document here, and the code cannot tell what the create command did in"
@@ -201,7 +201,7 @@ def commands(run: Run) -> Commands:
 
 def _is_a_result(line: str) -> bool:
     """The one line of each run that says what came of it."""
-    return line.startswith(CREATED) or line in (messages.l4_dry_run(), messages.l4_nothing_written())
+    return line.startswith(CREATED) or line in (said.l4_dry_run(), said.l4_nothing_written())
 
 
 # ---------------------------------------------------------------- the new documents
