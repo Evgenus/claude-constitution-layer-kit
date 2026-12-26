@@ -135,8 +135,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from kit_pins import install_one
+
 HERE = Path(__file__).resolve().parent
-WORKFLOW = HERE.parent / ".github" / "workflows" / "gates.yml"
 PLUGIN = "kit_mutation_plugin"
 BOOT = "kit_mutation_boot"
 SELECT_ENV = "KIT_MUTATION_SELECT"  # names a JSON list of node ids: the plugin runs those alone, in order
@@ -490,17 +491,6 @@ def mutants(root: Path, module: str) -> list[Mutant]:
     return out
 
 
-def pinned(package: str) -> str:
-    """The install command of the version the kit's CI pins, read from the workflow, which alone names it."""
-    try:
-        found = re.search(rf'"{re.escape(package)}==([^"\s]+)"', WORKFLOW.read_text(encoding="utf-8"))
-    except OSError:
-        found = None
-    if found is None:
-        return f"{sys.executable} -m pip install {package}, at the version .github/workflows/gates.yml pins"
-    return f'{sys.executable} -m pip install "{package}=={found[1]}"'
-
-
 def preflight() -> None:
     """MutationError when coverage.py or pytest is not installed for this interpreter."""
     for package in ("coverage", "pytest"):
@@ -511,7 +501,7 @@ def preflight() -> None:
             raise MutationError(
                 f"{package} is not installed for {sys.executable}\n  why: the line map is one run of the"
                 " module's tests under coverage.py, and every mutant is a run of pytest\n"
-                f"  fix: {pinned(package)}"
+                f"  fix: {install_one(package)}"
             )
 
 
@@ -677,7 +667,7 @@ def cli(work: Path, cwd: Path, env: dict[str, str], *args: str) -> None:
         raise MutationError(
             f"`coverage {args[0]}` exited {done.returncode}: {said[-1] if said else 'no output'}\n"
             "  why: the line map is read from coverage.py's data\n"
-            f"  fix: {pinned('coverage')}, the version the report is written against; at that version"
+            f"  fix: {install_one('coverage')}, the version the report is written against; at that version"
             " already, repair the cause that coverage.py's own line, quoted above, names"
         )
 
@@ -726,8 +716,8 @@ def line_map(copy: Path, module: str, work: Path, env: dict[str, str]) -> LineMa
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as bad:
         raise MutationError(
             f"the line map of {module} cannot be read ({bad})\n  why: the map says which tests run for"
-            f" each mutant\n  fix: {pinned('coverage')} and {pinned('pytest')}, the versions the report is"
-            " written against"
+            f" each mutant\n  fix: {install_one('coverage')} and {install_one('pytest')}, the versions the"
+            " report is written against"
         ) from bad
     return LineMap(tests, lines, seconds)
 

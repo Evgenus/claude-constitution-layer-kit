@@ -233,12 +233,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, Fault, Problem, enforcement, module_folders
 
 try:
@@ -1801,23 +1802,6 @@ def registry_tree(folders: tuple[str, ...], tag: str) -> dict[str, Any]:
         "enabledPlugins": {f"{m}@{tag}": True for m in folders},
     }
     return files
-
-
-@contextlib.contextmanager
-def listed_in_reverse() -> Iterator[None]:
-    """For the cases inside, `Path.iterdir` yields its entries sorted by name and reversed, whatever the
-    filesystem lists: a case that holds an order is then red on every filesystem for a check that does not
-    sort, never by the chance of a listing that happens to be unsorted. Restored on leaving."""
-    real = Path.iterdir
-
-    def reversed_iterdir(self: Path) -> Iterator[Path]:
-        return iter(sorted(real(self), key=lambda path: path.name, reverse=True))
-
-    Path.iterdir = reversed_iterdir  # type: ignore[method-assign,assignment]
-    try:
-        yield
-    finally:
-        Path.iterdir = real  # type: ignore[method-assign]
 
 
 def folder_probes() -> bool:

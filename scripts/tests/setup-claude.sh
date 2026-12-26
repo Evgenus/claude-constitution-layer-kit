@@ -80,7 +80,7 @@ holds() {
 
 mkclone() {  # mkclone <dir>: a repository holding the scripts the cases run
     git init -q -b main "$1" && mkdir "$1/scripts" && cp "$kit/.gitignore" "$1/" || exit 1
-    for f in setup-claude.sh gate-list.sh claude-code.version check-bare-install.py check-install-guide.py kit_module_doc.py kit_install.py; do
+    for f in setup-claude.sh gate-list.sh claude-code.version check-bare-install.py check-install-guide.py kit_listing.py kit_module_doc.py kit_install.py; do
         cp "$kit/scripts/$f" "$1/scripts/" || exit 1
     done
     git -C "$1" add -A && git -C "$1" -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m kit || exit 1
