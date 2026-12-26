@@ -5,8 +5,9 @@
 # written here. Every job runs on every run, none skipped for the paths a change touched: the scans
 # read the whole tree or the change's whole range, and every module's gates run the shared gate code.
 # The job "gates" waits for all of them and is the one check the ruleset requires, so a new module or
-# entry never changes the ruleset; after its verdict it runs the module metrics and the list of the most
-# complex functions, reports whose JSON it uploads as the artifact `metrics`, and whose failure never
+# entry never changes the ruleset; after its verdict it runs the metrics of the modules and of the shared
+# package, and the list of the most complex functions of both (scripts/metrics.py, decision
+# dec-0169-metrics-report-measures-the-shared-package), reports whose JSON it uploads as the artifact `metrics`, and whose failure never
 # changes that verdict. A module's job runs its fixtures one by one under coverage.py, which writes the module's
 # coverage file, uploaded as `coverage-<module>`; the job "gates", after its verdict, reads every such
 # file into the fixture coverage report, uploaded as `coverage` — a report, whose numbers no check holds
@@ -58,14 +59,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the carry-lists and range checks read the whole history; an install reads its commit's source there
+          fetch-depth: 0 # the carry-lists, range and duplication checks read the whole history; an install reads its commit's source there
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Python tools
         # the anchor `tools`: the mutation samples install the same line through its alias, so the versions
         # stand in one place
-        run: &tools python3 -m pip install --quiet "PyYAML==6.0.2" "ruff==0.16.8" "mypy==1.8.0" "jsonschema==4.26.0" "referencing==0.37.0" "types-PyYAML==6.0.12.20260815" "types-jsonschema==4.26.0.20260518" "coverage==7.16.2" "pytest==9.1.1" "pytest-xdist==3.8.0"
+        run: &tools python3 -m pip install --quiet "PyYAML==6.0.2" "ruff==0.16.8" "mypy==1.8.0" "jsonschema==4.26.0" "referencing==0.37.0" "types-PyYAML==6.0.12.20260815" "types-jsonschema==4.26.0.20260518" "coverage==7.16.2" "pytest==9.1.1" "pytest-xdist==3.8.0" "vulture==2.16" "jscpd==5.4.4"
       - name: Vale and lychee
         # the versions scripts/eval-container/Dockerfile installs too; a change of either file follows in the other;
         # the anchor `vale-lychee`: the mutation samples run the same block through its alias
@@ -76,9 +77,10 @@ jobs:
           curl -fsSL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
             | tar -xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      # a module's job and install-guide run claude; the kit's install self-test calls none, so kit installs neither
-      - name: Node for Claude Code
-        if: startsWith(matrix.job, 'const-') || matrix.job == 'install-guide'
+      # a module's job and install-guide run claude, which npm installs; in the job kit, whose install self-test
+      # calls no claude, scripts/check-eval-graders.py runs the patterns of the eval graders, which are JavaScript
+      - name: Node, for Claude Code and the eval graders
+        if: startsWith(matrix.job, 'const-') || matrix.job == 'install-guide' || matrix.job == 'kit'
         uses: actions/setup-node@v7
         with:
           node-version: &node "22" # the anchor `node`, which the mutation samples read through its alias
@@ -139,8 +141,8 @@ jobs:
         run: |
           echo "list: $LIST, checks: $CHECKS"
           test "$LIST" = success && test "$CHECKS" = success
-      # The module metrics and the fixture coverage, reports and never checks (scripts/metrics.py,
-      # scripts/module-coverage.py): the steps below run after the verdict above, whatever it was, save on
+      # The metrics of the modules and of the shared package, and the fixture coverage, reports and never
+      # checks (scripts/metrics.py, scripts/module-coverage.py): the steps below run after the verdict above, whatever it was, save on
       # a cancelled run, whose newer push or stop wants no report (always() would run them there too);
       # continue-on-error keeps a failure of theirs from turning the job red, and the verdict step's own
       # red stands, since it carries no such flag; each step's timeout bounds a hang at 5 minutes, where
@@ -157,7 +159,7 @@ jobs:
         timeout-minutes: 5
         with:
           python-version: "3.12"
-      - name: Module metrics, a report
+      - name: Metrics of the modules and the shared package, a report
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 5

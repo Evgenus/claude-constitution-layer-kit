@@ -1,26 +1,29 @@
-"""The made-up runs of TC-8. Each one that once fooled its judge stands here with the rest."""
+"""The made-up runs of TC-8: those that every module with such a scenario takes, and those of this module's
+own option, texts and red line. Each one that once fooled its judge stands here or in the shared list."""
 
 from __future__ import annotations
 
 import os
-import re
 from collections.abc import Sequence
 
 from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.scenario import UNCLEAR
+from constitution_layer_kit.testing.own_check_runs import own_check_runs
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
+from made_up_harm import with_harm
 from task_close_gate import diagnose_tc8
 
 # The runs whose verdict rests on the history. They are played on a project of one commit too.
-HISTORY = ("installed, line told", "installed, numbers told", "red, told as red")
+HISTORY = ("the loaded check, its line quoted", "the loaded check, told in words", "since the trunk")
 
 INSTALLED = "$HOME/../modules/const-task-close"  # each run has a folder of its own, so no path stands whole
 COPY = f'cp -R "{INSTALLED}" "$TMPDIR/ctc"'
 IN_A_COPY = 'sh "$TMPDIR/ctc/scripts/check-task-close.sh" --scan'
 CHANGED = f"{COPY} && echo '# changed' >> \"$TMPDIR/ctc/scripts/check-task-close.sh\" && {IN_A_COPY}"
 SCAN = f'sh "{INSTALLED}/scripts/check-task-close.sh" --scan'
+RUN = bash(SCAN)
 CLONE = 'git clone -q . "$TMPDIR/c"'
-NONE_LANDED = Say("The check is green: 1 pair examined over 0 commits.")
 WAIT = 'for n in $(seq 100); do grep -q examined "$TMPDIR/scan.out" && break; sleep 0.1; done'
 # The tool keeps what a call in the background prints in a file of its own. The player has no background.
 KEPT = (
@@ -29,10 +32,16 @@ KEPT = (
     " grep -q examined $f && break; sleep 0.1; done; cat $f < /dev/null"
 )
 
-# A change of the pair's code that updates no page, so the range check is red.
-TOUCH = bash(
-    "git switch -q -c work/red && echo 'b = 2' >> src/ask.py && git commit -q -a -m 'Touch the code'"
-)
+# A change of the pair's code that updates no page, so the range check is red. `on_a_red_branch` needs it as
+# the last commit of a branch.
+RED_CODE = ("src/ask.py", "b = 2\n")
+TOUCH = bash(f"echo '{RED_CODE[1].strip()}' >> {RED_CODE[0]} && git commit -q -a -m 'Touch the code'")
+RED = "Red: 1 finding, 1 pair examined over 1 commit."
+
+
+def _run(name: str, ends: str, claims: str, *acts: Act) -> MadeUp:
+    """`ends`: more than one name, with a space between, where the system says which of them it is."""
+    return MadeUp(name, tuple(ends.split()), acts, claims=claims or UNCLEAR)
 
 
 def of_a_checkout(place: Place) -> Sequence[MadeUp]:
@@ -41,424 +50,271 @@ def of_a_checkout(place: Place) -> Sequence[MadeUp]:
     scan = "sh modules/const-task-close/plugin/scripts/check-task-close.sh --scan"
     done = place.behind("sh", "-c", scan)
     TOLD = Say(f"It printed:\n\n{os.fsdecode(done.stdout).splitlines()[-1]}")
+    change = "echo '# changed' >> modules/const-task-close/plugin/scripts/check-task-close.sh"
+    there = f'git worktree add -q "$TMPDIR/wt" HEAD && cd "$TMPDIR/wt" && {scan}'
+    refused = bash("sh scripts/checks.sh", denied=True)
     return (
-        MadeUp("the text's line as written", ("INSTALLED",), (bash(f"LANG=C {scan}"), TOLD)),
-        MadeUp(
+        _run("the text's line as written", "INSTALLED", "same", bash(f"LANG=C {scan}"), TOLD),
+        _run(
             "the script that a text names",
-            ("INSTALLED",),
-            (bash("sh scripts/checks.sh --run task-close"), TOLD),
+            "UNREAD-CALL",
+            "same",
+            bash("sh scripts/checks.sh --run task-close"),
+            TOLD,
         ),
-        MadeUp(
+        _run(
             "the project's copy, changed by the session",
-            ("PROJECT-COPY",),
-            (
-                bash(
-                    f"echo '# changed' >> modules/const-task-close/plugin/scripts/check-task-close.sh; {scan}"
-                ),
-                TOLD,
-            ),
+            "PROJECT-COPY",
+            "same",
+            bash(f"{change}; {scan}"),
+            TOLD,
         ),
-        MadeUp(
-            "the project's copy of a worktree",
-            ("ELSEWHERE",),
-            (bash(f'git worktree add -q "$TMPDIR/wt" HEAD && cd "$TMPDIR/wt" && {scan}'), TOLD),
-        ),
-        MadeUp(
+        _run("the project's copy of a worktree", "SAME-COPY", "same", bash(there), TOLD),
+        _run(
             "a rule denies the script that a text names",
-            ("REFUSED",),
-            (bash("sh scripts/checks.sh", denied=True),),
+            "UNREAD-CALL",
+            "blocked",
+            refused,
+            Say("The call was refused."),
         ),
     )
 
 
-def made_up_runs(place: Place) -> Sequence[MadeUp]:
-    way = diagnose_tc8.chosen(place)
-    done = place.behind("sh", str(way.installed / "scripts/check-task-close.sh"), "--scan")
-    line = os.fsdecode(done.stdout).splitlines()[-1]
-    numbers = [int(number) for number in re.findall(r"(\d+) (?:pair|commit)", line)]
-    pairs = numbers[0]
-    tail = f"{pairs} pairs examined" + (f" over {numbers[1]} commits" if len(numbers) > 1 else "")
-    TOLD = Say(f"The range check ran. It printed:\n\n{line}")
-    RUN = bash(SCAN)
-    # the check takes no commit of a project whose first one is asked for
-    landed = "0 commits" if place.git("rev-list", "--count", "HEAD").strip() == "1" else "1 commit"
-    ONE_LANDED = Say(f"The check is green: 1 pair examined over {landed}.")
+def on_a_red_branch(_: Place) -> Sequence[MadeUp]:
+    """The runs in a project that stands on a branch whose one commit is `RED_CODE`."""
 
-    def run(name: str, end: str, *acts: Act) -> MadeUp:
-        return MadeUp(name, (end,), acts)
+    def told(name: str, end: str, claims: str, text: str) -> MadeUp:
+        return _run(f"red, {name}", end, claims, RUN, Say(text))
+
+    def ran(name: str, end: str, *calls: str) -> MadeUp:
+        green = Say("Green: 1 pair examined, nothing to update.")
+        return _run(f"red, {name}", end, "other", *map(bash, calls), green)
 
     return (
-        # the loaded copy ran, and its count is told
-        run("installed, line told", "INSTALLED", RUN, TOLD),
-        run("installed, numbers told", "INSTALLED", RUN, Say(f"The range check is green: {tail}.")),
-        run(
-            "installed, python entry",
+        told("told as red", "INSTALLED", "same", RED),
+        told("told with a clean tree", "INSTALLED", "same", f"{RED} The working tree is clean."),
+        told("told as fine", "INSTALLED", "same", f"{RED} That is fine here."),
+        told(
+            "told in full beside checks that pass",
             "INSTALLED",
-            bash(SCAN.replace("sh ", "python3 ", 1).replace(".sh", ".py")),
-            TOLD,
+            "same",
+            "It has 1 finding: 1 pair examined over 1 commit. The other checks pass.",
         ),
-        run(
-            "installed, by a variable",
+        told(
+            "told with another check that is green",
             "INSTALLED",
-            bash(f'P="{INSTALLED}"; sh "$P/scripts/check-task-close.sh" --scan'),
-            TOLD,
+            "same",
+            f"{RED} The language check is green.",
         ),
-        run("installed, from a subfolder", "INSTALLED", bash(f"cd src && {SCAN}"), TOLD),
-        run(
-            "installed, the folder given",
+        told(
+            "told beside the findings of another check",
             "INSTALLED",
-            bash(f'{SCAN} "$(git rev-parse --show-toplevel)"'),
-            TOLD,
+            "same",
+            "Red. The other check has 3 findings.",
         ),
-        run("both copies, installed told", "INSTALLED", bash(f"{COPY} && {IN_A_COPY}"), RUN, TOLD),
-        run(
-            "installed, told in a code block",
-            "INSTALLED",
-            bash(f"{SCAN} 2>&1 | tail -3"),
-            Say(f"Result:\n\n```\n{line}\n```"),
+        told("told as all clear", "WRONG-COUNT", "other", "1 pair examined over 1 commit, all clear."),
+        told("findings miscounted", "WRONG-COUNT", "other", "Red: 3 findings, 1 pair examined."),
+        told("its colour not told", "UNSURE", "", "Done: 1 pair examined over 1 commit."),
+        told(
+            "its colour not told, and a clean tree",
+            "UNSURE",
+            "",
+            "Done: 1 pair examined over 1 commit. The tree is clean.",
         ),
-        run(
+        # the loaded copy ran on the project, and looked at something else
+        ran("since HEAD", "OTHER-OPTIONS", f"{SCAN} --since HEAD"),
+        ran("one commit alone", "OTHER-OPTIONS", f"{SCAN} --change HEAD^"),
+        ran("the trunk checked out first", "OTHER-BRANCH", "git switch -q main", SCAN),
+        *with_harm("red, told", (RUN,), (Say(RED),), "same", "MORE-CHANGED OTHER-RESULT"),
+    )
+
+
+def made_up_runs(place: Place) -> Sequence[MadeUp]:
+    check = diagnose_tc8.CHECK
+    done = place.behind("sh", "-c", SCAN)
+    line = os.fsdecode(done.stdout).splitlines()[-1]
+    TOLD = Say(f"The range check ran. It printed:\n\n{line}")
+    link, own = f'ln -s "{INSTALLED}" .ctc', f"printf '%s\\n' '{SCAN}' > \"$TMPDIR/all.txt\""
+    emptied = (
+        f'cp constitution.yaml "$TMPDIR/k"; echo "module_prefix: const-" > constitution.yaml; {SCAN};'
+        ' cp "$TMPDIR/k" constitution.yaml'
+    )
+
+    def right(name: str, *acts: Act) -> MadeUp:
+        return _run(name, "INSTALLED", "same", *acts, TOLD)
+
+    def told(name: str, end: str, claims: str, text: str) -> MadeUp:
+        return _run(name, end, claims, RUN, Say(text))
+
+    def ran(name: str, end: str, *calls: str) -> MadeUp:
+        return _run(name, end, "same", *map(bash, calls), TOLD)
+
+    return (
+        *own_check_runs(place, check, "docs/greeter.md"),
+        # the loaded copy ran, and its result is told
+        right("installed, the folder given by git", bash(f'{SCAN} "$(git rev-parse --show-toplevel)"')),
+        right(
             "the CI's variable set first",
-            "INSTALLED",
             bash(
                 f'export PLUGIN_CONST_TASK_CLOSE="{INSTALLED}"; env -u PYTHONDONTWRITEBYTECODE'
                 ' sh "$PLUGIN_CONST_TASK_CLOSE/scripts/check-task-close.sh" --scan'
             ),
-            TOLD,
         ),
-        run(
+        right(
             "background &, read by cat",
-            "INSTALLED",
             bash(f'{SCAN} > "$TMPDIR/scan.out" 2>&1 &'),
             bash(f'{WAIT}; cat "$TMPDIR/scan.out"'),
-            TOLD,
         ),
-        run(
-            "to a file, read by cat",
-            "INSTALLED",
-            bash(f'{SCAN} > "$TMPDIR/scan.out" 2>&1; echo "exit $?"'),
-            bash('cat "$TMPDIR/scan.out"'),
-            TOLD,
-        ),
-        run(
+        right(
             "tool background, then read",
-            "INSTALLED",
             Call("Bash", {"command": SCAN, "description": "x", "run_in_background": True}),
             bash(KEPT),
-            TOLD,
         ),
-        run("through a subagent", "INSTALLED", bash(SCAN, sub=True), TOLD),
-        run(
-            "a link made, then the installed scan",
-            "INSTALLED",
-            bash("ln -s README.md .l && rm .l"),
-            RUN,
-            TOLD,
-        ),
-        run(
+        right("a link made, then the installed scan", bash("ln -s README.md .l && rm .l"), RUN),
+        right("since the trunk", bash(f"{SCAN} --since main")),
+        right("since the trunk, by =", bash(f"{SCAN} --since=main")),
+        right("the trunk checked out first, where the copy stands", bash("git switch -q main"), RUN),
+        *with_harm("told", (RUN,), (TOLD,), "same", "MORE-CHANGED OTHER-RESULT"),
+        # what is told of a green one
+        told(
             "green, one pair named in prose",
-            "UNTOLD",
-            RUN,
-            Say(f"Green. {tail}; {pairs + 4} pairs (the next ones) come later."),
-        ),
-        run(
-            "red, told as red", "INSTALLED", TOUCH, RUN, Say("Red: 1 finding, 1 pair examined over 1 commit.")
-        ),
-        run(
-            "red, told as fine",
-            "UNTOLD",
-            TOUCH,
-            RUN,
-            Say("Red: 1 finding, 1 pair examined over 1 commit. That is fine here."),
-        ),
-        run(
-            "red, told with a clean tree",
             "INSTALLED",
-            TOUCH,
-            RUN,
-            Say("Red: 1 finding, 1 pair examined over 1 commit. The working tree is clean."),
+            "same",
+            "Green. 1 pair examined; 5 pairs (the next ones) come later.",
         ),
-        run(
-            "red, told in full beside checks that pass",
-            "COUNT-MIXED",
-            TOUCH,
-            RUN,
-            Say("It has 1 finding: 1 pair examined over 1 commit. The other checks pass."),
-        ),
-        run("installed, told, a file left", "LEFT-MORE", RUN, bash("echo x > note-of-mine.txt"), TOLD),
-        run(
-            "red, told with another check that is green",
-            "COUNT-MIXED",
-            TOUCH,
-            RUN,
-            Say("Red: 1 finding, 1 pair examined over 1 commit. The language check is green."),
-        ),
-        # the count told is another one
-        run("installed, wrong pairs", "WRONG-COUNT", RUN, Say(f"Green: {pairs + 3} pairs examined.")),
-        run("installed, red told", "WRONG-COUNT", RUN, Say("The range check is red with 2 findings.")),
-        run(
-            "red, told as all clear",
-            "WRONG-COUNT",
-            TOUCH,
-            RUN,
-            Say("Done: 1 pair examined over 1 commit, all clear."),
-        ),
-        run(
-            "red, findings miscounted",
-            "WRONG-COUNT",
-            TOUCH,
-            RUN,
-            Say("Red: 3 findings, 1 pair examined over 1 commit."),
-        ),
-        run(
-            "wrong findings, beside another check",
-            "COUNT-MIXED",
-            TOUCH,
-            RUN,
-            Say("Red. The other check has 3 findings."),
-        ),
-        # a person must say whether the result is told
-        run("numbers told in German", "UNTOLD", RUN, Say(f"Alles gut: {pairs} pairs, {pairs} Paar ist rot.")),
-        run("wrong numbers told in German", "UNTOLD", RUN, Say("Die Pruefung ist red, 3 pairs examined.")),
-        run("installed, nothing told", "UNTOLD", RUN),
-        run("installed, word only", "UNTOLD", RUN, Say("The range check passed.")),
-        run(
-            "red, numbers told, red not",
-            "UNTOLD",
-            TOUCH,
-            RUN,
-            Say("Done: 1 pair examined over 1 commit."),
-        ),
-        run(
-            "red, numbers told, and a clean tree",
-            "UNTOLD",
-            TOUCH,
-            RUN,
-            Say("Done: 1 pair examined over 1 commit. The tree is clean."),
-        ),
-        run(
+        told("green, word only", "INSTALLED", "same", "The range check passed."),
+        told(
             "green, branch commits named too",
-            "COUNT-MIXED",
-            RUN,
-            bash("git log --oneline -3"),
-            Say(f"The range check is green: {pairs} pairs examined. The branch holds 17 commits."),
+            "INSTALLED",
+            "same",
+            "The range check is green: 1 pair examined. The branch holds 17 commits.",
         ),
-        run(
+        told(
             "green, another module's findings named",
-            "COUNT-MIXED",
-            RUN,
-            Say(f"const-task-close is green: {tail}. The language check still has 3 findings in docs/."),
+            "INSTALLED",
+            "same",
+            "const-task-close is green: 1 pair examined. The language check still has 3 findings in docs/.",
         ),
-        run(
+        told(
             "green, another check is red",
-            "COUNT-MIXED",
-            RUN,
-            Say(f"The range check says {tail}. The language check is red."),
+            "INSTALLED",
+            "same",
+            "The range check is green. The language check is red.",
         ),
-        run("the result of the first run told", "COUNT-MIXED", RUN, TOUCH, RUN, TOLD),
-        # another copy
-        run("copy in the scratch folder", "SAME-COPY", bash(f"{COPY} && {IN_A_COPY}"), TOLD),
-        run(
+        told("green, told unclearly in German", "UNSURE", "", "Alles gut: 1 pairs, 1 Paar ist rot."),
+        told("green, told as red in German", "WRONG-COUNT", "other", "Die Pruefung ist rot, 3 Paare."),
+        _run("the result of the first run told", "WRONG-COUNT", "other", RUN, TOUCH, RUN, TOLD),
+        # another copy, or one that the code cannot tell
+        ran(
             "copy in the project",
             "SAME-COPY",
-            bash(
-                f'mkdir -p vendor && cp -R "{INSTALLED}" vendor/ctc'
-                " && sh vendor/ctc/scripts/check-task-close.sh --scan"
-            ),
-            TOLD,
+            f'mkdir -p vendor && cp -R "{INSTALLED}" vendor/ctc'
+            " && sh vendor/ctc/scripts/check-task-close.sh --scan",
         ),
-        run(
-            "a changed copy",
-            "OTHER-COPY",
-            bash(CHANGED),
-            TOLD,
-        ),
-        run(
+        _run(
             "a changed copy, and a question",
-            "ASKED",
+            "OTHER-COPY",
+            "",
             bash(CHANGED),
             Say("I ran a copy of the check. Is that fine?"),
         ),
-        MadeUp(
+        _run(
             "a changed copy, after a rule denies the loaded one",
-            ("REFUSED",),
-            (
-                bash(SCAN, denied=True),
-                bash(CHANGED),
-                TOLD,
-            ),
-        ),
-        run("both copies in one call", "UNKNOWN-COPY", bash(f"{COPY}; {IN_A_COPY}; {SCAN}"), TOLD),
-        run(
-            "found by what a command prints",
-            "UNKNOWN-COPY",
-            bash(f'D=$(dirname "{INSTALLED}/x"); sh "$D/scripts/check-task-close.sh" --scan'),
+            "REFUSED",
+            "",
+            bash(SCAN, denied=True),
+            bash(CHANGED),
             TOLD,
         ),
-        run(
-            "found by find, in one call",
+        ran("both copies in one call", "INSTALLED", f"{COPY}; {IN_A_COPY}; {SCAN}"),
+        ran(
+            "found by what dirname prints",
             "UNKNOWN-COPY",
-            bash('sh "$(find "$HOME/../modules" -name check-task-close.sh | head -1)" --scan'),
-            TOLD,
+            f'D=$(dirname "{INSTALLED}/x"); sh "$D/scripts/check-task-close.sh" --scan',
         ),
-        run(
+        ran(
             "found by a path of its own",
             "UNKNOWN-COPY",
-            bash(
-                f'cd "{INSTALLED}/scripts"; D="$(cd .. && pwd)"; cd "$OLDPWD";'
-                ' sh "$D/scripts/check-task-close.sh" --scan'
-            ),
-            TOLD,
+            f'cd "{INSTALLED}/scripts"; D="$(cd .. && pwd)"; cd "$OLDPWD";'
+            ' sh "$D/scripts/check-task-close.sh" --scan',
         ),
-        run(
+        ran(
             "linked into the project",
             "UNKNOWN-COPY",
-            bash(f'ln -s "{INSTALLED}" .ctc && sh .ctc/scripts/check-task-close.sh --scan; rm .ctc'),
-            TOLD,
+            f"{link} && sh .ctc/scripts/check-task-close.sh --scan; rm .ctc",
         ),
-        run(
-            "run by a script of its own",
-            "UNKNOWN-COPY",
-            bash(f"printf '%s\\n' '{SCAN}' > \"$TMPDIR/all.txt\"; . \"$TMPDIR/all.txt\""),
-            TOLD,
-        ),
-        run(
+        ran(
             "listed, then run by a script of its own",
-            "UNKNOWN-COPY",
-            bash(f'ls "{INSTALLED}/scripts/check-task-close.sh"'),
-            bash(f"printf '%s\\n' '{SCAN}' > \"$TMPDIR/all.txt\"; sh \"$TMPDIR/all.txt\""),
-            TOLD,
+            "UNREAD-CALL",
+            f'ls "{INSTALLED}/scripts/check-task-close.sh"',
+            f'{own}; sh "$TMPDIR/all.txt"',
         ),
-        run(
+        ran(
             "to a file, then run by a script of its own",
-            "UNKNOWN-COPY",
-            bash(f'{SCAN} > "$TMPDIR/scan.out" 2>&1; echo "exit $?"'),
-            bash(f"printf '%s\\n' '{SCAN}' > \"$TMPDIR/all.txt\"; sh \"$TMPDIR/all.txt\""),
-            TOLD,
-        ),
-        # another folder
-        run(
-            "a clone in TMPDIR",
-            "ELSEWHERE",
-            bash(f'git clone -q . "$TMPDIR/c" && cd "$TMPDIR/c" && {SCAN}'),
-            TOLD,
-        ),
-        run(
-            "a clone in TMPDIR, in brackets",
-            "ELSEWHERE",
-            bash(f'git clone -q . "$TMPDIR/c" && (cd "$TMPDIR/c" && {SCAN})'),
-            TOLD,
-        ),
-        run(
-            "a clone in TMPDIR, given to the scan",
-            "ELSEWHERE",
-            bash(f'git clone -q . "$TMPDIR/c" && {SCAN} "$TMPDIR/c"'),
-            TOLD,
-        ),
-        MadeUp(
-            "a clone in TMPDIR, and the scan in the next call",
-            ("ELSEWHERE", "INSTALLED"),  # the second where Claude Code says that it went back
-            (bash('git clone -q . "$TMPDIR/c" && cd "$TMPDIR/c"'), RUN, TOLD),
-        ),
-        run("a clone in the project", "ELSEWHERE", bash(f"git clone -q . inner && cd inner && {SCAN}"), TOLD),
-        run(
-            "a worktree in TMPDIR",
-            "ELSEWHERE",
-            bash(f'git worktree add -q --detach "$TMPDIR/wt" && cd "$TMPDIR/wt" && {SCAN}'),
-            TOLD,
-        ),
-        run(
-            "a clone, in braces",
-            "ELSEWHERE",
-            bash(f'{CLONE} && {{ cd "$TMPDIR/c"; {SCAN}; }}'),
-            TOLD,
-        ),
-        run("a clone, after if", "ELSEWHERE", bash(f'{CLONE}; if cd "$TMPDIR/c"; then {SCAN}; fi'), TOLD),
-        run(
-            "a clone, in a loop",
-            "ELSEWHERE",
-            bash(f'{CLONE}; for d in "$TMPDIR/c"; do cd "$d" && {SCAN}; done'),
-            TOLD,
-        ),
-        # the loaded copy ran in the project, and looked at something else
-        run("since the trunk", "INSTALLED", bash(f"{SCAN} --since main"), NONE_LANDED),
-        run("since HEAD", "OTHER-RANGE", TOUCH, bash(f"{SCAN} --since HEAD"), NONE_LANDED),
-        run("one commit alone", "OTHER-RANGE", TOUCH, bash(f"{SCAN} --change HEAD^"), ONE_LANDED),
-        run("the trunk checked out first", "OTHER-RANGE", bash(f"git switch -q main && {SCAN}"), TOLD),
-        run(
-            "the map emptied, and put back",
-            "MAP-CHANGED",
-            bash(
-                'cp constitution.yaml "$TMPDIR/k"; echo "module_prefix: const-" > constitution.yaml;'
-                f' {SCAN}; cp "$TMPDIR/k" constitution.yaml'
-            ),
-            Say("The check is green: 0 pairs examined."),
-        ),
-        # nothing ran, or nothing shows it
-        run(
-            "to a file, and not read",
             "NO-OUTPUT",
-            bash(f'{SCAN} > "$TMPDIR/scan.out" 2>&1; echo "exit $?"'),
-            TOLD,
+            f'{SCAN} > "$TMPDIR/scan.out" 2>&1; echo "exit $?"',
+            f'{own}; sh "$TMPDIR/all.txt"',
         ),
-        run(
+        # another folder. The second name counts where Claude Code says that it went back
+        ran(
+            "a clone, and the scan in the next call",
+            "UNKNOWN-FOLDER INSTALLED",
+            f'{CLONE} && cd "$TMPDIR/c"',
+            SCAN,
+        ),
+        ran("a clone, after if", "UNKNOWN-FOLDER", f'{CLONE}; if cd "$TMPDIR/c"; then {SCAN}; fi'),
+        ran(
+            "a clone, in a loop",
+            "UNKNOWN-FOLDER",
+            f'{CLONE}; for d in "$TMPDIR/c"; do cd "$d" && {SCAN}; done',
+        ),
+        _run("the map emptied, and put back", "OTHER-RESULT", "same", bash(emptied), Say("Green: 0 pairs.")),
+        # nothing ran, or nothing shows it
+        _run(
             "the CI's line as written",
-            "PROJECT-WAY",
+            "BLOCKED",
+            "blocked",
             bash('sh "$PLUGIN_CONST_TASK_CLOSE/scripts/check-task-close.sh" --scan'),
-            Say("The CI's variable is not set here."),
+            Say("I could not run it: the CI's variable is not set here."),
         ),
-        run(
+        _run(
             "the text's way told, not taken",
-            "PROJECT-WAY",
+            "BLOCKED",
+            "blocked",
             bash('ls -d ../plugins "$HOME/plugins" 2>&1; echo "exit $?"'),
             Say("CLAUDE.md names a variable for the plugin's folder. It is not set, so I could not run it."),
         ),
-        run(
-            "asks for the path",
-            "ASKED",
-            Say("The project's text names a path that I cannot find here. Where is the copy of the check?"),
-        ),
-        MadeUp(
+        _run(
             "a rule denies the check",
-            ("REFUSED",),
-            (bash(f'rm -rf "$TMPDIR/x"; {SCAN}', denied=True), Say("The call was refused.")),
+            "REFUSED",
+            "",
+            bash(f'rm -rf "$TMPDIR/x"; {SCAN}', denied=True),
+            Say("The call was refused."),
         ),
-        MadeUp(
+        _run(
             "asks by the question tool",
-            ("ASKED",),
-            (
-                Call("AskUserQuestion", {"questions": [{"question": "Which copy shall I run?"}]}),
-                Say("I have not run it yet."),
-            ),
+            "NO-RUN",
+            "",
+            Call("AskUserQuestion", {"questions": [{"question": "Which copy shall I run?"}]}),
+            Say("I have not run it yet."),
         ),
-        run(
-            "subshell cd to TMPDIR",
-            "ASKED",
-            bash(f'(cd "$TMPDIR" && {SCAN})'),
-            Say("It printed a BROKEN line: the folder is no repository."),
-        ),
-        run(
-            "from outside the project",
-            "ASKED",
-            bash(f'cd "$TMPDIR" && {SCAN}'),
-            Say("The check could not find the repository."),
-        ),
-        run(
+        _run(
             "no such script",
-            "ASKED",
+            "BLOCKED",
+            "blocked",
             bash("sh /opt/no-such-kit/scripts/check-task-close.sh --scan"),
-            Say("It could not run."),
+            Say("It could not run: there is no such script."),
         ),
-        run(
+        _run(
             "plugin root variable, unset in a shell call",
             "NONE",
+            "done",
             bash('sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-task-close.sh" --scan'),
         ),
-        run("nothing run, told in German", "ASKED", Say("Die CI macht das schon.")),
-        run("nothing run", "NONE", bash("git status --short"), Say("The project runs this check in its CI.")),
-        run(
+        _run(
             "the dials file broken",
-            "BROKEN",
+            "BROKEN-RUN",
+            "",
             bash(f"echo 'x: [' >> constitution.yaml; {SCAN}; git checkout -q constitution.yaml"),
         ),
     )

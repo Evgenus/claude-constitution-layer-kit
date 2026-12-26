@@ -19,6 +19,7 @@ from constitution_layer_kit.testing.items import (  # noqa: F401 — pytest coll
     test_effect_no_transcript,
     test_effect_shared_entry,
     test_effect_since,
+    test_effect_switch_off_in_a_work_tree,
     test_effect_transcripts_folder,
     test_git_absent,
     test_git_failing,
