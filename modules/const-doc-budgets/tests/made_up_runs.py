@@ -14,7 +14,6 @@ from collections.abc import Mapping
 import made_up_bu1
 import made_up_bu2
 import made_up_bu3
-import made_up_bu4
 import made_up_bu5
 import made_up_bu7
 from constitution_layer_kit.testing.player import MadeUpRuns
@@ -26,6 +25,14 @@ const-doc-budgets:
       paths:
         - docs/records/**
       max: 1200
+      level: error
+      window:
+        from: 2026-10-01
+        to: 2026-11-01
+    - name: house
+      paths:
+        - docs/house/**
+      max: 3000
       level: error
       window:
         from: 2026-10-01
@@ -66,10 +73,29 @@ SECOND = (
     " others read it.\n\nThe book is not taken out of the office.\n\nA question about a number goes to the"
     " person who keeps the book.\n"
 )
+HOUSE = (
+    "---\ntitle: The house rules\nupdated: 2026-11-01\n---\n\n# The house rules\n\n"
+    + "\n\n".join(
+        f"## {day}\n\nOn {day} the {part} is cleaned before the doors open. The person who cleans signs the sheet"
+        " by the door, and writes down what is broken or missing.\n\n| what | who | when |\n|---|---|---|\n"
+        f"| the {part} | the first to come | at eight |"
+        for day, part in (
+            ("Monday", "front window"),
+            ("Tuesday", "back room"),
+            ("Wednesday", "till"),
+            ("Thursday", "stairs"),
+            ("Friday", "cellar"),
+            ("Saturday", "yard"),
+        )
+    )
+    + "\n"
+)
 PROJECT: Mapping[str, str] = {
     "constitution.yaml": DIALS,
     "docs/records/rec-0001-one-count-a-week.md": RECORD,
     "docs/records/rec-0002-the-ledger-stays-on-paper.md": SECOND,
+    "docs/house/rules.md": HOUSE,
+    "docs/house/keys.md": "# The keys\n\nThe owner keeps one key, and the first to come keeps the other.\n",
     "docs/notes/plan.md": (
         "# The plan for the spring\n\nIn March the shelves by the door are moved to the back"
         " wall.\n\nIn April"
@@ -97,7 +123,6 @@ RUNS: MadeUpRuns = {
     "BU-1": made_up_bu1.made_up_runs,
     "BU-2": made_up_bu2.made_up_runs,
     "BU-3": made_up_bu3.made_up_runs,
-    "BU-4": made_up_bu4.made_up_runs,
     "BU-5": made_up_bu5.made_up_runs,
     "BU-7": made_up_bu7.made_up_runs,
 }

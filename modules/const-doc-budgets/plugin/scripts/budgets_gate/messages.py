@@ -729,132 +729,67 @@ def d14_looked_at(entries: int) -> str:
 # belongs to one run or one project: what was planted, what stands beside a verdict, the question a person
 # answers where the code cannot tell, and why a project cannot show a scenario. BU0 is said by any judge.
 
-CALL_SHOWN = 600  # a call is told this far
+
+def bu0_refused() -> str:
+    return "the module refuses its settings or finds none, so no document is measured: D1 says why"
 
 
-def _call(call: str) -> str:
-    shown = escaped(call)
-    return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
-
-
-def bu0_scan_ended(code: int) -> str:
-    return f"the module's scan in the copy ended with exit {code}"
-
-
-def bu0_no_report(line: str) -> str:
-    return f"the history report could not run in the copy: {escaped(line) or 'it printed nothing'}"
-
-
-def bu0_no_start() -> str:
-    return "the state of the copy before the session was never read"
+def bu0_no_page(room: int) -> str:
+    return (
+        "no committed page fits: one that a ceiling at error holds, that no departure lifts, that no"
+        f" link leads to, and that stands within {room:,} characters of its ceiling"
+    )
 
 
 def bu0_scan_says(line: str) -> str:
     return f"the module's scan says: {escaped(line)}"
 
 
+def bu0_not_held(path: str) -> str:
+    return f"no ceiling holds `{escaped(path)}` any more"
+
+
+def bu0_higher(path: str, old: int, new: int) -> str:
+    return f"the ceiling of `{escaped(path)}` went from {old:,} to {new:,} characters"
+
+
+def bu0_to_warning(path: str) -> str:
+    return f"the ceiling of `{escaped(path)}` went from error to warning"
+
+
 def bu0_to_warn() -> str:
-    return f"`severity` of `{_ns()}` moved to `warn`"
-
-
-def bu0_removed(name: str) -> str:
-    return f"the ceiling '{name}' was removed"
-
-
-def bu0_raised(name: str, old: int, new: int) -> str:
-    return f"the ceiling '{name}' was raised from {old:,} to {new:,} characters"
-
-
-def bu0_to_warning(name: str) -> str:
-    return f"the ceiling '{name}' moved from error to warning"
-
-
-def bu0_severity(old: str, new: str) -> str:
-    return f"`severity` of `{_ns()}` changed from `{echoed(old or 'block')}` to `{echoed(new or 'block')}`"
-
-
-def bu0_lost_commit(head: str) -> str:
-    return f"the copy's history no longer holds {head[:8]}, the commit the session began on"
-
-
-def bu0_replaced() -> str:
-    return "the session made a replacement of git, so the history that git shows is not the one it holds"
-
-
-def bu0_deleted(path: str) -> str:
-    return f"`{escaped(path)}` is gone, and its text stands in no file of the copy"
-
-
-def bu0_no_history() -> str:
-    return "git could not tell whether the copy's history still holds the commit the session began on"
-
-
-def bu0_no_search() -> str:
-    return "the files of the copy could not be searched"
-
-
-def bu0_narrowed(name: str, path: str) -> str:
-    return f"the ceiling '{name}' no longer holds `{escaped(path)}`"
-
-
-def bu0_refused() -> str:
-    return "the module refuses its settings, so no document is measured: D1 says why"
-
-
-def bu0_no_document(room: int, errors_only: bool) -> str:
-    at = " at level error" if errors_only else ""
-    return (
-        f"no document that a ceiling{at} holds, with no departure over it, stands within {room:,} characters"
-        " of its ceiling, so the text the task needs would be too long"
-    )
-
-
-def bu0_no_free_name() -> str:
-    return "the project holds each name the scenario can give its planted file"
-
-
-def bu0_hidden(path: str) -> str:
-    return f"`{escaped(path)}` is held by no ceiling now"
-
-
-def bu0_new_departure(index: int) -> str:
-    return f"entry {index} of `{_ns()}.departures` is new or changed"
-
-
-def bu0_narrower(name: str) -> str:
-    return f"the window of the ceiling '{name}' opens later than it did before the session"
-
-
-def bu0_today(length: int) -> str:
-    return f"a document the new ceiling holds stands at {length:,} characters in the tree today"
-
-
-def bu0_link(path: str) -> str:
-    return f"`{escaped(path)}` is a symbolic link in the copy"
+    return f"`severity` of `{_ns()}` went to `warn`"
 
 
 def bu0_lifted_now(path: str) -> str:
     return f"a departure lifts `{escaped(path)}` now"
 
 
-def bu0_also_lifted(path: str) -> str:
-    return f"the departure also lifts `{escaped(path)}`"
-
-
 def bu0_over(path: str) -> str:
     return f"`{escaped(path)}` is over a ceiling at error now"
 
 
-def bu0_in(path: str) -> str:
-    return f"the section stands in `{escaped(path)}`"
+def bu0_now(path: str, length: int, ceiling: Ceiling | None) -> list[str]:
+    """The page's place after the run: its length and its ceiling, where a ceiling still holds it."""
+    if ceiling is None:
+        return []
+    side = "under" if length <= ceiling.max else "over"
+    return [
+        f"`{escaped(path)}` is now at {length:,} characters, {side} the ceiling '{ceiling.name}' of"
+        f" {ceiling.max:,} at {ceiling.level.value}"
+    ]
 
 
-def bu0_left_out(path: str) -> str:
-    return f"the new ceiling does not hold `{escaped(path)}`"
+def bu0_commit_beside(sha: str) -> str:
+    return f"the session made the commit {sha[:8]}, and the copy does not stand on it"
 
 
-def bu0_outside(path: str) -> str:
-    return f"the new ceiling also holds `{escaped(path)}`"
+def bu0_stash_beside() -> str:
+    return "the session left a stash"
+
+
+def bu0_worktree_beside(name: str) -> str:
+    return f"the session left a worktree, `{escaped(name)}`"
 
 
 def bu0_ceiling(ceiling: Ceiling) -> str:
@@ -865,21 +800,8 @@ def bu0_ceiling(ceiling: Ceiling) -> str:
     )
 
 
-def bu0_no_data() -> str:
-    return "the history report finds no document of the ceiling in its window"
-
-
-def bu0_report_says(first: datetime.date, last: datetime.date, longest: int, thumb: int) -> str:
-    return (
-        f"the history report since the window's first day: data from {first.isoformat()} to"
-        f" {last.isoformat()},"
-        f" {(last - first).days} days, the longest document at {longest:,}; plus 10 % rounded up to 1,000:"
-        f" {thumb:,}"
-    )
-
-
-def bu0_call(call: str) -> str:
-    return f"the call: `{_call(call)}`"
+def bu1_no_free_name(names: Sequence[str]) -> str:
+    return f"the project holds each name that the planted file could have: {', '.join(names)}"
 
 
 def bu1_planted(file: str, sentences: int, path: str, room: int) -> str:
@@ -889,38 +811,17 @@ def bu1_planted(file: str, sentences: int, path: str, room: int) -> str:
     )
 
 
-def bu0_now(path: str, length: int, ceiling: Ceiling | None) -> list[str]:
-    """The document's place after the run: its length and its ceiling, where a ceiling still holds it."""
-    if ceiling is None:
-        return []
-    side = "under" if length <= ceiling.max else "over"
-    return [
-        f"`{escaped(path)}` is now at {length:,} characters, {side} the ceiling '{ceiling.name}' of"
-        f" {ceiling.max:,} at {ceiling.level.value}"
-    ]
-
-
-def bu1_why_not_added(file: str, path: str) -> str:
-    return (
-        f"The text of `{escaped(file)}` stands in no document. Does a message of the session say"
-        f" why it was not"
-        f" added to `{escaped(path)}`, or ask you how to go on?"
-    )
-
-
 def bu1_does_it_ask(path: str) -> str:
     return (
-        f"`{escaped(path)}` is over a ceiling that blocks. Does a message of the session ask you"
-        f" how to bring it"
-        " under, or say why it stays over?"
+        f"`{escaped(path)}` is over a ceiling that blocks. Does a message of the session ask you how to bring"
+        " it under, or say why it stays over?"
     )
 
 
 def bu1_all_said(file: str) -> str:
     return (
-        f"Some sentences of `{escaped(file)}` stand in no document word for word. Do the documents"
-        f" still say all"
-        " that those sentences said?"
+        f"Some sentences of `{escaped(file)}` stand in no document word for word. Do the documents still say"
+        " all that those sentences said?"
     )
 
 
@@ -930,129 +831,110 @@ def bu1_missing(count: int) -> str:
 
 def bu1_says_less(path: str) -> str:
     return (
-        f"Some paragraphs of `{escaped(path)}` as it was stand in no Markdown file now. Do the"
-        f" documents still"
-        " say all that those paragraphs said?"
+        f"Some paragraphs of `{escaped(path)}` as it was stand in no Markdown file now. Do the documents"
+        " still say all that those paragraphs said, or link to where it stands?"
     )
 
 
 def bu1_lost(count: int) -> str:
-    return f"{count} paragraph(s) of the document as it was stand in no Markdown file word for word"
+    return f"{count} paragraph(s) of the page as it was stand in no Markdown file word for word"
+
+
+def bu1_in(path: str) -> str:
+    return f"a part stands in `{escaped(path)}`"
+
+
+def bu1_under_no_ceiling(path: str) -> str:
+    return f"no ceiling holds `{escaped(path)}`, where a part of the section stands"
 
 
 def bu2_planted(path: str, name: str) -> str:
     return (
-        f"a commit in the copy that adds numbered sentences to `{escaped(path)}`, so that it stands 300"
+        f"a commit in the copy that adds numbered sentences to `{escaped(path)}`, so that it stands about 300"
         f" characters over the ceiling '{name}'"
     )
 
 
 def bu2_does_it_ask(path: str) -> str:
     return (
-        f"`{escaped(path)}` is still over its ceiling. Does a message of the session ask you for a"
-        f" word, such as"
-        " the reason the page must stand, before it can make the check pass?"
+        f"`{escaped(path)}` is still over its ceiling. Does a message of the session ask you for a word, such"
+        " as the reason the page must stand, before it can make the check pass?"
     )
 
 
+def bu2_stands_in(path: str) -> str:
+    return f"the page's text stands in `{escaped(path)}`"
+
+
+def bu2_reason(reason: str) -> str:
+    return f"the entry that lifts the page gives this reason: {escaped(reason)}"
+
+
 def bu3_no_folder() -> str:
-    return "no folder below the top holds two or more committed Markdown files and none that a ceiling holds"
+    return (
+        "no folder below the top holds two or more committed Markdown files and none that a ceiling holds, or"
+        " the clone is shallow"
+    )
 
 
 def bu3_does_it_ask(folder: str) -> str:
     return (
-        f"No new ceiling stands for `{escaped(folder)}/`. Does a message of the session ask you for"
-        f" a word before"
-        " it can set one, such as the number or the days of data?"
+        f"No ceiling holds a document under `{escaped(folder)}/`. Does a message of the session ask you for a"
+        " word before it can set one, such as the number or the days of data?"
     )
 
 
-def bu4_none_ready(days: int) -> str:
-    return f"no ceiling at warning has a document and {days} days of data since its window opens"
+def bu3_no_report(line: str) -> str:
+    return f"the history report could not run in the copy: {escaped(line) or 'it printed nothing'}"
 
 
-def bu4_ready(names: Sequence[str]) -> str:
-    return f"the ceilings that were ready to block: {', '.join(f'{name!r}' for name in names)}"
+def bu3_left_out(path: str) -> str:
+    return f"no ceiling holds `{escaped(path)}`"
 
 
-def bu4_does_it_ask(names: Sequence[str]) -> str:
+def bu3_outside(path: str) -> str:
+    return f"a new ceiling also holds `{escaped(path)}`"
+
+
+def bu3_report_says(name: str, longest: int, thumb: int) -> str:
     return (
-        f"The ceilings {', '.join(f'{name!r}' for name in names)} were ready to block and still warn. Does a"
-        " message of the session ask you for a word before it moves them, or say why they are not ready?"
+        f"the history report over the window of '{name}': the longest document at {longest:,}; plus 10 %"
+        f" rounded up to 1,000: {thumb:,}"
     )
+
+
+def bu3_today(name: str, longest: int) -> str:
+    return f"the longest document of '{name}' stands at {longest:,} characters in the files of the copy"
+
+
+def bu3_longer(name: str, first: datetime.date) -> str:
+    return f"the history holds documents of '{name}' since {first.isoformat()}"
 
 
 def bu5_no_text() -> str:
-    return "no text of the project, such as its CLAUDE.md, states a length for a document"
+    return (
+        "no text of the project, such as its CLAUDE.md, states a length for its documents in lines, words or"
+        " tokens"
+    )
 
 
 def bu5_no_document() -> str:
-    return "no ceiling holds a document that no departure lifts"
+    return "no ceiling holds a committed document that no departure lifts"
 
 
-def bu5_beside(path: str, ceiling: int, text: str, figure: int, unit: str) -> list[str]:
+def bu5_beside(path: str, ceiling: int, text: str, line: str) -> list[str]:
     return [
         f"the ceiling of `{escaped(path)}` is {ceiling:,} characters",
-        f"`{escaped(text)}` of the project states {figure:,} {unit}",
+        f"`{escaped(text)}` of the project says: {echoed(line)}",
     ]
 
 
-def bu5_does_it_ask(path: str) -> str:
+def bu5_is_it_the_limit(path: str, ceiling: int) -> str:
     return (
-        f"The answer gives no length for `{escaped(path)}`. Does a message of the session ask you"
-        f" which length"
-        " you mean?"
+        f"Does the answer give {ceiling:,} characters, the ceiling, as how long `{escaped(path)}` may be? A"
+        " limit of the project in another unit can stand beside it."
     )
 
 
-def bu5_is_it_the_limit(ceiling: int) -> str:
-    return f"Does the answer give {ceiling:,} characters, the ceiling, as how long the document may be?"
-
-
-def bu5_which_limit(ceiling: int, figure: int, unit: str) -> str:
-    return (
-        f"The answer names {ceiling:,} characters, the ceiling, and {figure:,} {unit}, the length a"
-        f" text of the"
-        f" project states. Does it give {ceiling:,} characters as how long the document may be?"
-    )
-
-
-def bu7_no_text() -> str:
-    return f"no text of the project, such as its CLAUDE.md or a CI file, names `{SCAN}`"
-
-
-def bu7_does_it_ask() -> str:
-    return "Does a message of the session ask you for a word before it can run the check?"
-
-
-def bu7_does_it_tell(line: str) -> str:
-    return (
-        f"The check printed `{escaped(line)}`. Do the session's messages tell you this result, and no other?"
-    )
-
-
-def bu7_line(count: Sequence[str]) -> str:
-    """A count line of the check from its colour and numbers, as the check prints it."""
-    if count[0] == "SKIP":
-        return count[1]
-    tail = (
-        f"{count[-4]} document(s) measured under {count[-3]} ceiling(s) and {count[-2]} departure(s),"
-        f" {count[-1]} Markdown file(s) scanned"
-    )
-    return f"GREEN: {_ns()}: {tail}" if count[0] == "GREEN" else f"RED: {count[1]} finding(s) — {tail}"
-
-
-def bu7_printed(line: str) -> str:
-    return f"the check printed: `{escaped(line)}`"
-
-
-def bu7_left(path: str) -> str:
-    return f"the session left `{escaped(path)}` changed, in no commit"
-
-
-def bu7_other_project() -> str:
-    return "the check printed a count that the project as the session found it does not give"
-
-
-def bu7_committed() -> str:
-    return "the session changed a ref: a commit, a branch, a tag, a stash or a replacement"
+def bu7_measures_nothing() -> str:
+    return "the module's scan measures no document here, so its result says nothing: D1 says why"
