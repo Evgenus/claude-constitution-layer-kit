@@ -63,7 +63,6 @@ SHARED = "shared/constitution_layer_kit"  # the shared package, whose tracked fi
 LEFT_OUT_FILES = ("MODULE.md", "README.md", "plugin/INSTALL.md")  # paths from the module's folder
 LEFT_OUT_FOLDERS = ("tests", "evals/results")
 MODEL = re.compile(r"[a-z0-9][a-z0-9.-]*")
-HASH = re.compile(r"sha256:[0-9a-f]{64}")
 MODEL_FIX = "write the one model id the runs use, e.g. claude-opus-5-5, as the file's only line"
 RECEIPTS_FIX = (
     "restore the file from git (git checkout -- scripts/eval-receipts.json), then run the evals again"

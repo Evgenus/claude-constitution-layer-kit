@@ -1,0 +1,6 @@
+# The names that scripts/check-dead-code.py lets stand though nothing in the kit uses them. An entry whose
+# name is used again, or gone, is red, so the list holds live exceptions alone. One entry:
+#   [[allowed]]
+#   file = "shared/constitution_layer_kit/<file>.py"
+#   name = "<the name the check printed>"
+#   reason = "<why it stays, in one line>"
