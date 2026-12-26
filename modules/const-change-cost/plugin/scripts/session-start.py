@@ -23,8 +23,7 @@ Output:   the start line on stdout, which the platform adds to the model's conte
           stderr. Every print is also appended, as one record naming the session and its transcript, to
           the output log, under CLAUDE_PLUGIN_DATA, else nowhere. The dials: `pricing_overrides`. One that
           cannot be read is said here and by the count, and never stops the log. Counts that cannot be
-          read, and a git that gives no top folder, leave the price line out in silence: the start is
-          logged by then.
+          read leave the price line out in silence: the start is logged by then.
 
 This file stays parseable by any Python 3 so that an interpreter below the floor gets the
 teaching message rather than a syntax error. It states the release of the Python package

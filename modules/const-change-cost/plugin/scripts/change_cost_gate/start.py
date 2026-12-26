@@ -20,7 +20,6 @@ from constitution_layer_kit.events import read_event
 from constitution_layer_kit.identity import HOOK_SECONDS, Identity
 from constitution_layer_kit.model import KERNEL_KEYS, Mode, ToolEvent
 from constitution_layer_kit.output import Output
-from constitution_layer_kit.repository import repo_root
 
 from . import counting, logs, messages, prices, report, setup
 from . import git as gitpart
@@ -209,13 +208,13 @@ def _say_prices(output: Output, directory: Path, folder: Path) -> None:
     """The line about the project's prices where they cannot be read, else that about a counted model with no
     official price. The start is logged by now, so nothing here may fail the hook: what cannot be read of the
     counts is the report's to say."""
-    try:
-        known, failure = prices.load(repo_root(directory) or directory)
-        counts, _ = logs.read_counts(folder)
-    except (ConfigurationFailure, OSError):  # git gave no top folder, or nobody may read the counts
-        return
+    known, failure = prices.load(directory)
     if failure is not None:
         output.out(messages.j21_unread_prices(failure.broken))
+        return
+    try:
+        counts, _ = logs.read_counts(folder)
+    except OSError:
         return
     lacking = prices.lacking(logs.latest(counts).values(), known)
     if lacking:

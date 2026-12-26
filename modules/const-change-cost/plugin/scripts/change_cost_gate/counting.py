@@ -31,7 +31,6 @@ from constitution_layer_kit import identity
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import EXIT_BROKEN, EXIT_GREEN
 from constitution_layer_kit.output import Output
-from constitution_layer_kit.repository import repo_root
 
 from . import counter as counters
 from . import git as gitpart
@@ -294,7 +293,7 @@ def run(output: Output, scope: Scope, directory: Path) -> int:
         # writes the same log, and where it cannot, it says so on stderr at each start.
         with suppress(OSError, ValueError):
             logs.append_place(folder, scope.session, scope.transcript)
-    known, failure = prices.load(repo_root(directory) or directory)
+    known, failure = prices.load(directory)
     with logs.locked(folder, model.LOCK_SECONDS) as held:
         if held:
             found: list[counters.Ccusage | None] = []

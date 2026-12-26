@@ -22,13 +22,15 @@ The count: per commit, the window from the session's previous commit, or its sta
           milliseconds, cut from the session's own records dated at or after its earliest logged start, and
           counted by the pinned ccusage over a throwaway folder that holds that window alone. A window is
           complete once a record of the session is dated after the commit; an incomplete one waits. Each
-          count is one line of the file of counts. It is made again only where a model of it that had no
-          official price has a better one now, and its tokens come out the same. A commit whose session
+          count is one line of the file of counts. It is made again only where a model of it had no official
+          price: when a better one is known, and once when another ccusage is pinned. It is kept only
+          with the same tokens and no worse price. A commit whose session
           has no logged start, or that was made before its first, gets no count. This file reads no token
           count of a transcript.
 Exit:     0 done, nothing to do included, the closing line saying how many commits were counted, wait or
           cannot be counted; 1 a configuration failure — the count could not run, or it ran without the
-          project's prices, since the dials file cannot be read, and says so. Never 2: it has no finding.
+          project's prices, since the dials file or the list in it is malformed, and says so. Never 2: it has
+          no finding.
           It blocks nothing and judges nothing: a hook that runs it is async, so a count that cannot run, exit
           1 with its line, stops no turn and no start; the commits it did not count wait for a later pass.
 Output:   the closing line and the notes on stdout; BROKEN lines on stderr. Every print is also appended, as

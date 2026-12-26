@@ -4919,7 +4919,8 @@ def test_price_line(clone: Clone, monkeypatch: pytest.MonkeyPatch) -> None:
         (clone.folder / "counts.jsonl").chmod(0)
         assert said() == []
         assert len(logs.read_starts(clone.folder)[0]) == logged + 2
-    # nor does a git that gives no top folder
+        (clone.folder / "counts.jsonl").chmod(0o644)
+    # a git that gives no top folder leaves the project's list out, and the line comes all the same
     said_now: list[str] = []
 
     class Said(Output):
@@ -4929,9 +4930,9 @@ def test_price_line(clone: Clone, monkeypatch: pytest.MonkeyPatch) -> None:
     def no_answer(directory: Path) -> Path:
         raise ConfigurationFailure(messages.j6_7_no_repository(str(directory)))
 
-    monkeypatch.setattr(start, "repo_root", no_answer)
+    monkeypatch.setattr(prices, "repo_root", no_answer)
     start._say_prices(Said(Mode.HOOK), clone.root, clone.folder)
-    assert said_now == []
+    assert said_now == [j20(f"{NEW_FAMILY}, {NEW}")]
 
 
 SETTINGS_MARK = '<a id="dials"></a>\n## Settings\n'
@@ -4974,3 +4975,12 @@ def test_settings_examples_accepted(clone: Clone) -> None:
     page = (PLUGIN / "skills" / "share-costs" / "missing-price.md").read_text(encoding="utf-8")
     typed_dials(clone, textwrap.dedent(re.findall(r"```yaml\n(.*?)```", page, re.DOTALL)[0]))
     assert prices.of_project(clone.root)[0].fields == held[0].fields[:-1]  # the page's shows no fast price
+
+
+@item(74, "a pass in a folder with no work tree counts at the shipped prices, and exits 0")
+def test_no_work_tree(clone: Clone) -> None:
+    """Git gives no top folder inside `.git`, as in a bare repository with work trees beside it."""
+    session_of(clone, [("claude-opus-5-6", False)])
+    done = clone.count("--all", cwd=clone.root / ".git")
+    assert (done.code, done.stderr, closing(done)) == (0, "", counted_line(1, 0, 0, 0))
+    assert dollars(clone.kept()[0]) == round(cost_at(ON_THE_PAGE["claude-opus-5-6"]), 6)

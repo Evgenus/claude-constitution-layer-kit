@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from constitution_layer_kit.errors import ConfigurationFailure
+from constitution_layer_kit.repository import repo_root
 
 from . import messages
 from .model import Estimate, Kept
@@ -249,10 +250,15 @@ def of_project(root: Path) -> tuple[Price, ...]:
     return parse(dials.own[DIAL])
 
 
-def load(root: Path) -> tuple[Prices, ConfigurationFailure | None]:
+def load(directory: Path) -> tuple[Prices, ConfigurationFailure | None]:
     """Both lists, and the failure that left the project's out. A count that stops for a malformed setting
-    could lose a window for good, once the platform deletes its transcript; the caller says the failure."""
+    could lose a window for good, once the platform deletes its transcript; the caller says the failure.
+    Where git gives no top folder, as in a bare repository, there is no dials file to read and no failure."""
     ours = shipped()
+    try:
+        root = repo_root(directory) or directory
+    except ConfigurationFailure:
+        return Prices((), ours), None
     try:
         return Prices(of_project(root), ours), None
     except ConfigurationFailure as failure:

@@ -90,7 +90,7 @@ what the effect report reads from the same file.
    ```
    A commit is counted once its window is complete, which is when the session has a record dated after
    the commit. Each count is one line. It is made again only where a model of it had no official price, and kept
-   only at a better price and with the same tokens. Where it knows no data folder
+   only with the same tokens and no worse price. Where it knows no data folder
    to install ccusage into, it says so: start a session in this project, which records the data
    folder, and run it again.
 4. **The report**, run by a person or by a session at their word, from anywhere in the clone:
