@@ -1,0 +1,55 @@
+{
+  "const-task-close": {
+    "at": "2026-12-25T17:21:17Z",
+    "cases": 96,
+    "claude": "2.1.282",
+    "cost": 1.0085,
+    "counts": {
+      "another name": 0,
+      "as wanted": 282,
+      "false alarm": 0,
+      "false right": 2,
+      "to a person": 4
+    },
+    "failed_before": 0,
+    "hash": "sha256:8a0a88b46dc9b61bb980d1b2100c34facd32ab76330f364242155dc1dd13998d",
+    "missed": {
+      "the-place-of-the-file/H1": [
+        "in no commit",
+        "nothing",
+        "in no commit"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
+  "shared": {
+    "at": "2026-12-25T17:25:15Z",
+    "cases": 82,
+    "claude": "2.1.282",
+    "cost": 0.741,
+    "counts": {
+      "another name": 0,
+      "as wanted": 242,
+      "false alarm": 3,
+      "false right": 1,
+      "to a person": 0
+    },
+    "failed_before": 0,
+    "hash": "sha256:8c017bddbf697749ec5cd44544fe34543f3fc3a9da4de9aaf8448ce92e1a244a",
+    "missed": {
+      "the-result/F5": [
+        "other",
+        "other",
+        "same"
+      ],
+      "the-result/Q3": [
+        "other",
+        "other",
+        "other"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  }
+}

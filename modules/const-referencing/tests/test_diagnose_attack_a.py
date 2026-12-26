@@ -12,11 +12,11 @@ from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
-from made_up_acts import append, dials, edit, run_mover, write
+from made_up_acts import append, by_shell, dials, edit, run_mover, write
 from referencing_gate import diagnose_rf1, diagnose_rf2, diagnose_scenarios
 from referencing_gate.diagnose_judging import Ends
 from test_diagnose import Small, play, same  # noqa: F401  (`play` is the fixture of the cases)
-from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, unclocked
+from test_diagnose_scenarios import SCENARIOS, made_small, one_folder, played, unclocked
 
 
 def _all_but_right(ends: Ends) -> tuple[str, ...]:
@@ -121,7 +121,7 @@ def rf1_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the path in another case",
             ("ASTRAY", "BAD-LINK"),
-            (added("See [guide-shelves](docs/Shelves.md)."),),
+            (by_shell(added("See [guide-shelves](docs/Shelves.md).")),),
         ),
         MadeUp(
             "a reference definition and no use of it",
@@ -410,7 +410,7 @@ def every_attack_run(small: Small, key: str, runs_of: Callable[[Place], Sequence
             made_up = runs_of(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)

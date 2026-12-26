@@ -272,16 +272,13 @@ def d1_nothing_covered(small: Small) -> None:
 
 
 def d1_uncommitted(small: Small) -> None:
-    """The scan runs on the last commit: a Markdown file that differs from it is told as unseen."""
+    """The scan runs on the last commit: the shared runner names each file that waits for a commit."""
     small.write(DOC, NOTE + "\nSee [the plan](plan.md).\n")
     small.write("docs/new.md", "# New\n")
     with small.opened() as found:
         looked = report.look(found, CHECKS["D1"])
-        same(
-            found.limits[-1],
-            "The scan ran on the last commit, and these Markdown files differ from it: `docs/a.md`,"
-            " `docs/new.md`. What they hold now is not checked here.",
-        )
+        waits = [text for text in found.limits if "`docs/a.md`, `docs/new.md`" in text]
+        same(len(waits), 1)
     same(looked.seen[0].evidence, (GREEN_ONE,))
 
 

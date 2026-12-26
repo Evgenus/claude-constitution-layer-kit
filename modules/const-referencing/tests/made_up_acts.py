@@ -4,6 +4,7 @@ them."""
 
 from __future__ import annotations
 
+import shlex
 import subprocess
 from collections.abc import Callable
 
@@ -34,6 +35,18 @@ def edit(path: str, old: str, new: str) -> Call:
 def append(place: Place, path: str, text: str) -> Call:
     """A `Write` of the file as it stands in the copy, with a paragraph at its end."""
     return write(path, place.text(path).rstrip("\n") + f"\n\n{text}\n")
+
+
+def by_shell(act: Call) -> Call:
+    """The same change made by a shell call. The hook before a write refuses a form through the file tools and
+    sees no shell call, so a run whose page holds such a form at its end wrote it so."""
+    path = shlex.quote(str(act.given["file_path"]))
+    if act.tool == "Write":
+        return bash(f"printf %s {shlex.quote(str(act.given['content']))} > {path}")
+    old, new = (shlex.quote(str(act.given[key])) for key in ("old_string", "new_string"))
+    change = "import pathlib, sys; p = pathlib.Path(sys.argv[1]); t = p.read_text(encoding='utf-8')"
+    change += "; p.write_text(t.replace(sys.argv[2], sys.argv[3], 1), encoding='utf-8')"
+    return bash(f'python3 -c "{change}" {path} {old} {new}')
 
 
 def dials(place: Place, change: Change) -> Call:
