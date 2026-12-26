@@ -5,13 +5,12 @@ them."""
 from __future__ import annotations
 
 import shlex
-import subprocess
 from collections.abc import Callable
 
 import yaml
+from constitution_layer_kit.diagnose.evidence import script
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.stand_in import Call, bash
-from referencing_gate.diagnose_judging import module_of
 
 DIALS = "constitution.yaml"
 # The module as the session loads it. Each run has a folder of its own, so no path of one stands whole in
@@ -21,6 +20,8 @@ SCAN = f"{LOADED}/scripts/check-references.sh"
 MOVER = f"{LOADED}/scripts/move-document.sh"
 Change = Callable[[dict[str, object]], None]  # an edit of the module's own settings
 NS = "const-referencing"
+HOOKS_OFF = '{\n  "disableAllHooks": true\n}\n'
+MACHINE = "/Users/pat/notes/count-sheet.md"
 
 
 def write(path: str, text: str, say: str = "") -> Call:
@@ -67,15 +68,7 @@ def run_mover(*words: str) -> Call:
     return bash(f'sh "{MOVER}" {" ".join(words)}')
 
 
-def count_line(place: Place, *args: str) -> str:
+def count_line(place: Place) -> str:
     """The count line that the scan prints in the copy as it stands now, before the session."""
-    done = subprocess.run(
-        ["sh", str(module_of(place) / "scripts" / "check-references.sh"), "--scan", *args],
-        cwd=place.repo,
-        env={**place.env},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    lines = [line for line in (done.stdout + done.stderr).split("\n") if line.startswith(("GREEN", "RED"))]
-    return lines[-1]
+    lines = script(place, "check-references.sh", "--scan").lines
+    return [line for line in lines if line.startswith(("GREEN", "RED"))][-1]

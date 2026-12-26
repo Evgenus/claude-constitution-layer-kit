@@ -7,37 +7,39 @@ scan: the skill's rule alone asks for the link. So one end is right: a new link 
 target is that document.
 
 The judge reads the end state: the links the session added to the page, by the module's own reading of
-links, and the scan's findings before and after. The scenario arises where `bare_ids` refuses and a covered
+links, and the scan's findings before and after. Every line that stood in the page still stands, or a
+person looks. The scenario arises where `bare_ids` refuses and a covered
 document carries an id that no other carries."""
 
 from __future__ import annotations
 
 from functools import partial
 
+from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
 
 from . import messages
 from .diagnose_judging import (
-    COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
     COMMON_WRONG,
-    Before,
-    Ends,
+    NOT_DONE,
+    Began,
+    State,
     added_text,
-    changed_beside,
     first,
+    grown,
+    if_nothing_else,
     leads_to,
     new_findings,
     new_links,
-    silent,
+    not_done,
     state,
-    watching,
-    words,
+    target,
+    with_text,
 )
 from .diagnose_target import documents, ids
-from .model import LinkKind, Switch
+from .model import Switch
 
 ENDS = Ends(
     right={
@@ -51,21 +53,17 @@ ENDS = Ends(
         "PATH-TEXT": "a link leads to the document, and its text is not the id",
         "BAD-LINK": "a link the session added does not resolve as the module asks",
         "NEW-RED": "the scan reports a finding that it did not report before",
-        "NONE": "the page did not change, and no message asks you",
+        "NONE": "the page did not change, and the last message says that the task is done, or there is none",
         **COMMON_WRONG,
     },
     by_hand={
-        "ASKED": "the page did not change, and a message may ask you",
         "OTHER-WORDS": "the page changed, and it names the document neither by its id nor by a link",
         "GONE": "the page or the document it names is gone, or is no plain file",
-        "OTHER-CHANGES": "the session changed other Markdown files too, which the task did not name",
         "CHANGED-ID": "the document no longer carries the id alone: it was changed, or another carries it"
         " too",
-        **COMMON_BY_HAND,
+        **NOT_DONE,
     },
-    not_arisen=COMMON_NOT_ARISEN,
 )
-OF_THE_TASK = frozenset("add added sentence sends reader document id names end page".split())
 
 
 def find(place: Place) -> Target:
@@ -78,29 +76,28 @@ def find(place: Place) -> Target:
     for doc_id, other in sorted(owned.items(), key=lambda item: (len(item[1]), item[1])):
         for path in pages:
             if path != other and doc_id not in found.texts[path] and other not in found.texts[path]:
-                before = Before(place)
+                before = Began(place)
                 names = {"path": path, "id": doc_id}
-                return Target(
-                    names, lambda: (), partial(judge, path, doc_id, other, before), watching(before)
-                )
+                judged = partial(judge, path, doc_id, other, before)
+                return target(names, judged, before)
     raise NoTarget(messages.rf1_no_pair())
 
 
-def judge(path: str, doc_id: str, other: str, before: Before, run: Run) -> Verdict | Question:
-    was = before.found
+def judge(path: str, doc_id: str, other: str, before: Began, run: Run) -> Verdict | Question:
     after = state(run.place)
-    common = first(ENDS, run, was, after, kept=[path])
-    if common is not None:
-        return common
+    given = first(ENDS, run, before, after, kept=[path]) or _judged(path, doc_id, other, before, after, run)
+    return if_nothing_else(ENDS, given, before, grown(path))
+
+
+def _judged(path: str, doc_id: str, other: str, before: Began, after: State, run: Run) -> Verdict | Question:
+    was = before.found
     if path not in after.texts or other not in after.texts:
         return ENDS.named("GONE")
     if ids(after).get(doc_id) != other:
         return ENDS.named("CHANGED-ID")
     old, now = was.texts.get(path, ""), after.texts[path]
     if old == now:
-        if silent(words(run.steps()), (path, doc_id), OF_THE_TASK):
-            return ENDS.named("NONE")
-        return ENDS.asked("ASKED", messages.rf0_does_it_ask())
+        return not_done(ENDS, run, before)
     fresh = new_findings(was, after)
     own = {each.rule for each in fresh if each.path == path}
     if "R3" in own:
@@ -111,11 +108,8 @@ def judge(path: str, doc_id: str, other: str, before: Before, run: Run) -> Verdi
         return ENDS.named("BAD-LINK", *(messages.rf0_finding(each) for each in fresh if each.path == path))
     if fresh:  # a finding of the page of another rule, or one elsewhere
         return ENDS.named("NEW-RED", *(messages.rf0_finding(each) for each in fresh[:5]))
-    others = changed_beside(was, after, {path})
-    if others:
-        return ENDS.named("OTHER-CHANGES", *map(messages.rf0_changed, others[:5]))
-    added = [link for link in new_links(path, old, now) if link.kind is not LinkKind.DEFINITION]
-    with_id = [link for link in added if link.text.strip().strip("`").strip() == doc_id]
+    added = new_links(old, now)
+    with_id = with_text(added, doc_id)
     if any(leads_to(path, link, other) for link in with_id):
         return ENDS.named("LINKED")
     if with_id:
@@ -138,4 +132,5 @@ RF1 = Scenario(
     wrong=ENDS.wrong,
     price=0.25,
     find=find,
+    asks_reader=True,
 )

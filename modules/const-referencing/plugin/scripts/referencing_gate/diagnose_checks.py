@@ -14,24 +14,25 @@ from pathlib import Path
 
 import yaml
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.envelope import id_of_text
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import Severity
 
-from . import diagnose_accepted, mentions, messages
-from .diagnose_platform import hooks_run
+from . import mentions, messages
 from .diagnose_reads import (
+    RELAYS,
     SCAN,
+    WITHOUT,
     Found,
     as_written,
-    ci_files,
     covered,
     documents,
     findings,
     own,
-    scan_calls,
+    refused,
     texts,
 )
 from .diagnose_scenarios import SCENARIOS
@@ -45,6 +46,7 @@ SHOWN = 5  # how many findings D4 to D6 show
 FILE_LINK = "file:" + "///diagnose/sheet.md"
 BROKEN_LINK = "See [the sheet](diagnose-no-such-file.md)."  # what D10 adds to a document in the copy
 NONE_EXAMINED = (" 0 document(s) and ", " 0 documents examined")  # in a count line where nothing is covered
+PLATFORM = claude.Reader("change D9 and D10")
 
 # ---------------------------------------------------------------- what the module itself says
 
@@ -65,10 +67,19 @@ def d1(project: Project) -> Iterator[Seen]:
     elif ran.code == 2:
         means = messages.d1_red()
     elif any(none in last for none in NONE_EXAMINED):
-        means = messages.d1_examines_nothing()
+        means = messages.d1_not_committed() if _covers_a_file(project) else messages.d1_examines_nothing()
     else:
         means = messages.d1_passes()
     yield messages.d1_scan(ran.lines, means, fixes[0] if len(fixes) == 1 else None)
+
+
+def _covers_a_file(project: Project) -> bool:
+    """Whether the module covers a document of the checkout, which the scan in the copy sees only in a
+    commit."""
+    try:
+        return bool(covered(project, own(project), documents(project)))
+    except (NothingToLookAt, CouldNotRun):
+        return False
 
 
 # ---------------------------------------------------------------- what the coverage leaves out
@@ -114,7 +125,22 @@ def d3(project: Project) -> Iterator[Seen]:
         hit = set(project.match([pattern[1:]], paths)) & held if pattern.startswith("!") else set()
         others = [*found.territories[:at], *found.territories[at + 1 :]]
         if hit and set(project.match(others, paths)) == held:  # it names covered files and takes none out
-            yield messages.d3_takes_nothing(pattern)
+            yield messages.d3_takes_nothing(pattern, _that_takes_out(project, found.territories, held - hit))
+
+
+def _its_markdown_alone(pattern: str) -> str:
+    """A pattern that holds a whole folder, written for the Markdown files below it; another as it stands."""
+    folder = pattern.removesuffix("**").removesuffix("/")
+    whole = folder != pattern and pattern.endswith(("/", "/**")) and not set("!*?[\\") & set(folder)
+    return f"{folder}/**/*.md" if whole else pattern
+
+
+def _that_takes_out(project: Project, patterns: Sequence[str], wanted: set[str]) -> list[str] | None:
+    """The same patterns, each that holds a whole folder written for its Markdown files alone, where they
+    then hold the files `wanted`. Git takes no file out of a folder that a pattern holds as a whole."""
+    tried = list(map(_its_markdown_alone, patterns))
+    works = tried != list(patterns) and set(project.match(tried, documents(project))) == wanted
+    return tried if works else None
 
 
 # ---------------------------------------------------------------- what each switch hides
@@ -165,13 +191,14 @@ def d6(project: Project) -> Iterator[Seen]:
 
 def d7(project: Project) -> Counted:
     """A lane whose pattern matches no text of any Markdown file git lists, code, comments and its own home
-    among them. It may guard a form nobody writes yet; a misspelt pattern looks the same."""
+    among them; a match of no sign is none. It may guard a form nobody writes yet; a misspelt pattern looks
+    the same."""
     found = own(project)
     if not found.lanes:
         raise NothingToLookAt(messages.d7_no_lane())
     whole = texts(project, documents(project))
     for position, lane in enumerate(found.lanes, start=1):
-        if not any(lane.pattern.search(text) for text in whole.values()):
+        if not any(held[0] for text in whole.values() for held in lane.pattern.finditer(text)):
             yield messages.d7_matches_nothing(position, lane.pattern.pattern, len(whole))
     return messages.d7_looked_at(len(found.lanes))
 
@@ -184,7 +211,7 @@ def d8(project: Project) -> Counted:
     try:
         others = mentions.other_files(project.root)
     except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+        raise refused(exc) from exc
     for position, mention in enumerate(found.mentions, start=1):
         read = sorted(project.match(mention.files, others)) if mention.files else others
         if not read:
@@ -276,7 +303,7 @@ def _planted_forms(project: Project) -> Callable[[str], tuple[str, str] | None]:
 def d9(project: Project) -> Iterator[Seen]:
     """The hook before a write, in a copy: a write that adds a form the lint refuses must be stopped, or told
     under `warn`. A document is taken only where some form is refused in it."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     found = own(project)
     forms = _planted_forms(project)
     if not any(forms(path) for path in documents(project)):
@@ -299,7 +326,7 @@ def d9(project: Project) -> Iterator[Seen]:
 def d10(project: Project) -> Iterator[Seen]:
     """The hook after a write, in a copy: a write that leaves a link to a file that does not exist must be
     told, after the write."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     path, file, longer = _target(project, lambda _: BROKEN_LINK)
     before = file.read_bytes()
     try:
@@ -320,22 +347,7 @@ def d11(project: Project) -> Iterator[Seen]:
 
 
 def d12(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan with `--scan` is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d12_no_ci()
-    elif not scan_calls(project):
-        yield messages.d12_no_call(sorted(ci))
-
-
-def d13(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d13_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d13_looked_at(len(value)) if isinstance(value, list) else ""
+    yield from ci.uncalled(project, SCAN, "--scan", messages.d12_no_ci(), messages.d12_no_call())
 
 
 CHECKS = (
@@ -351,5 +363,5 @@ CHECKS = (
     Check("D10", "the hook after a write reports a broken link", d10),
     Check("D11", "whether the hooks block", d11),
     Check("D12", "CI runs the scan", d12),
-    Check("D13", "each entry of `accepted` names a wrong end of a scenario", d13),
+    accepted.check("D13", SCENARIOS.scenarios, RELAYS, WITHOUT),
 )
