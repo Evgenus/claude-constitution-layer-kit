@@ -1412,6 +1412,10 @@ def run_signed_merge(t: Tally) -> None:
     )
 
 
+# the check and the kit files it imports, which a case that runs the check as a program copies
+OWN_FILES = ("check-carry-lists.py", "kit_listing.py", "kit_module_doc.py")
+
+
 def run_old_git(t: Tally) -> None:
     """A git too old for the trailer options prints the placeholders as text: the check cannot run, and
     says which git."""
@@ -1423,7 +1427,7 @@ def run_old_git(t: Tally) -> None:
         sample_kit(root)
         pinned = commit(root, "the record lands")
         commit(root, RIGHT.format(at=pinned[:12]))
-        for script in ("check-carry-lists.py", "kit_module_doc.py"):  # the check and the reader it imports
+        for script in OWN_FILES:
             (root / "scripts" / script).write_text(
                 (Path(__file__).parent / script).read_text(encoding="utf-8"), encoding="utf-8"
             )
@@ -1457,7 +1461,7 @@ def run_no_shared_package(t: Tally) -> None:
     what to restore, never a traceback."""
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as tools:
         root = Path(tmp).resolve()
-        for script in ("check-carry-lists.py", "kit_module_doc.py"):  # the check and the reader it imports
+        for script in OWN_FILES:
             (root / "scripts").mkdir(exist_ok=True)
             (root / "scripts" / script).write_text(
                 (Path(__file__).parent / script).read_text(encoding="utf-8"), encoding="utf-8"
