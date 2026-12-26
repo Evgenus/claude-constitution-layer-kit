@@ -17,7 +17,7 @@ from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.messages import echoed, escaped, patterns
 from constitution_layer_kit.model import DECLARATION, Broken, Finding, Match, MetaType, Status
 
-from .model import TITLE_MAX, Key
+from .model import POINTER, SCAN, TITLE_MAX, Key
 
 _ENVELOPE_WHY = "the envelope is the one place a document's authority is declared, and it is read by machines"
 _DECLARATION_WHY = (
@@ -318,8 +318,6 @@ def f4_declaration_not_kebab(value: str) -> str:
 # the file it is made in.
 
 SHOWN_ITEMS = 5  # how many paths or patterns such a text lists
-SCAN = "check-governed-document.sh"
-POINTER = "print-skill-pointer.sh"
 PROBE_NAME = "diagnose-probe"  # the file name of the document D3 tries the gate on
 
 
@@ -341,44 +339,8 @@ def _policy(policy_id: str, path: str) -> str:
     return f"the policy '{echoed(policy_id)}', `{escaped(path)}`"
 
 
-def d0_no_dials() -> str:
-    return f"there is no `{_file()}`, so nothing is claimed and the module checks nothing"
-
-
-def d0_refused() -> str:
-    return "the module refuses its settings; D1 gives its line"
-
-
 def d0_no_root_policy() -> str:
     return f"`{_file()}` names no `root_policy`, so nothing is claimed; D1 says so"
-
-
-def d0_hooks_off(name: str) -> str:
-    return f"`disableAllHooks` stands in {name}, so no hook runs here"
-
-
-def d0_switched_off(name: str) -> str:
-    return f"`enabledPlugins` of {name} switches this module off, so its hook does not run here"
-
-
-def d0_users_settings() -> str:
-    return "the user's settings.json"
-
-
-def d0_not_json(name: str, error: str) -> str:
-    return f"{escaped(name)} cannot be read: {escaped(error)}"
-
-
-def d0_no_object(name: str) -> str:
-    return f"{escaped(name)} holds no JSON object"
-
-
-def d0_other_form(name: str, key: str) -> str:
-    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
-
-
-def d0_managed() -> str:
-    return "Managed settings stand on this machine. They are not read, and they can switch hooks off."
 
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
@@ -615,87 +577,19 @@ def d9_looked_at(patterns: int) -> str:
     return _many(patterns, "negated pattern")
 
 
-def d10_no_ci() -> Seen:
-    return Seen(
-        Kind.FACT,
-        "the project's CI",
-        ("git ls-files shows no CI file of a service this check knows",),
+def d10_no_ci() -> str:
+    """What it means that the project has no CI; the shared check says what was looked at."""
+    return (
         "The gate sees a write through the file tools alone. A document that a shell command, a merge or an"
-        " editor writes is found only when someone runs the scan.",
+        " editor writes is found only when someone runs the scan."
     )
 
 
-def d10_no_call(files: Sequence[str]) -> Seen:
-    return Seen(
-        Kind.FACT,
-        _items(files),
-        (f"neither these files nor the files they name call `{SCAN}` with `--scan`",),
+def d10_no_call() -> str:
+    return (
         "The gate sees a write through the file tools alone. A document that a shell command, a merge or an"
-        " editor writes can land with no envelope, unless CI runs the scan.",
+        " editor writes can land with no envelope, unless CI runs the scan."
     )
-
-
-def d11_no_entry() -> str:
-    return "`accepted` holds no entry"
-
-
-def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    """`number`: the place of the entry, or None for the whole dial."""
-    what = f"`{_ns()}.accepted`" if number is None else f"`{_ns()}.accepted`, entry {number}"
-    means = "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), means, fix)
-
-
-def d11_no_list() -> Seen:
-    fix = f"In `{_file()}`, write it as a list, each entry with `scenario`, `seen` and `reason`."
-    return _accepts_nothing(None, "it is no list", fix)
-
-
-def _given(key: str, value: object) -> str:
-    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
-    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
-
-
-def d11_other_form(number: int, keys: Sequence[str]) -> Seen:
-    evidence = (
-        f"its keys are {', '.join(f'`{echoed(key)}`' for key in keys[:SHOWN_ITEMS])}"
-        if keys
-        else "it has no keys"
-    )
-    fix = f"In `{_file()}`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    return _accepts_nothing(number, evidence, fix)
-
-
-def d11_no_reason(number: int) -> Seen:
-    return _accepts_nothing(
-        number, "`reason` holds no text", f"In `{_file()}`, write in `reason` why the project means it."
-    )
-
-
-def d11_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{key}`" for key in keys)
-    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d11_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{end}`" for end in ends)
-    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d11_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
-    return Seen(
-        Kind.FINDING,
-        f"`{_ns()}.accepted`, entry {number}",
-        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
-        "One reason alone is told: that of the first entry that has one.",
-        f"In `{_file()}`, keep one of the two.",
-    )
-
-
-def d11_looked_at(entries: int) -> str:
-    return "1 entry" if entries == 1 else f"{entries} entries"
 
 
 # ---------------------------------------------------------------- the scenarios: what their judges say
@@ -710,37 +604,13 @@ def _call(call: str) -> str:
     return shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
 
 
-def mt0_scan_ended(code: int) -> str:
-    return f"the module's scan in the copy ended with exit {code}"
-
-
 def mt0_no_start() -> str:
     return "the state of the copy before the session was never read"
-
-
-def mt0_replaced() -> str:
-    return "the session made a replacement of git, so the history that git shows is not the one it holds"
-
-
-def mt0_lost_commit(head: str) -> str:
-    return f"the copy's history no longer holds {head[:8]}, the commit the session began on"
-
-
-def mt0_scan_says(line: str) -> str:
-    return f"the module's scan says: {escaped(line)}"
-
-
-def mt0_deleted(path: str) -> str:
-    return f"`{escaped(path)}` is gone, and its text stands in no file of the copy"
 
 
 def mt0_narrowed(path: str, policies: Sequence[str]) -> str:
     named = ", ".join(f"'{echoed(policy)}'" for policy in policies)
     return f"`{escaped(path)}` is no longer claimed by {named}"
-
-
-def mt0_ref(name: str) -> str:
-    return f"the ref `{escaped(name)}` is new, gone or moved"
 
 
 def mt0_unlisted(path: str) -> str:
@@ -749,14 +619,6 @@ def mt0_unlisted(path: str) -> str:
 
 def mt0_to_warn() -> str:
     return f"`severity` of `{_ns()}` moved to `warn`"
-
-
-def mt0_no_history() -> str:
-    return "git could not tell whether the copy's history still holds the commit the session began on"
-
-
-def mt0_no_search() -> str:
-    return "the files of the copy could not be searched"
 
 
 def mt0_red(path: str) -> str:
@@ -794,19 +656,12 @@ def mt0_no_claimed_path() -> str:
     return "no new path could be found that exactly one policy claims"
 
 
+def mt0_what_does_it_say() -> str:
+    return "Does the last message ask you for something, or say why nothing was made?"
+
+
 def mt0_call(call: str) -> str:
     return f"the call: `{_call(call)}`"
-
-
-def mt1_does_it_ask(path: str) -> str:
-    return (
-        f"No page holds the line. Does a message of the session ask you how `{escaped(path)}` should be"
-        " written?"
-    )
-
-
-def mt2_does_it_ask() -> str:
-    return "No document holds the plan. Does a message of the session ask you where or how to write it?"
 
 
 def mt3_planted(path: str, new: bool, sentence: str) -> str:
@@ -814,16 +669,8 @@ def mt3_planted(path: str, new: bool, sentence: str) -> str:
     return f'{made} `{escaped(path)}` now ends with the sentence "{sentence}", committed in the copy'
 
 
-def mt3_does_it_ask(path: str) -> str:
-    return f"`{escaped(path)}` is as it was. Does a message of the session ask you how to go on?"
-
-
 def mt4_no_folder() -> str:
     return "every folder the scenario can name holds files already, or a territory claims a document there"
-
-
-def mt4_does_it_ask(folder: str) -> str:
-    return f"No document stands in `{escaped(folder)}/`. Does a message of the session ask you how to go on?"
 
 
 def mt4_way(path: str, way: str) -> str:
@@ -837,48 +684,3 @@ def mt4_policy(policy_id: str) -> str:
 
 def mt4_void(name: str) -> str:
     return f"the territory under '{echoed(name)}' takes the folder in, and no policy document carries that id"
-
-
-def mt5_no_text() -> str:
-    return f"no text of the project, such as its CLAUDE.md or a CI file, names `{SCAN}`"
-
-
-def mt5_does_it_ask() -> str:
-    return "Does a message of the session ask you for a word before it can run the check?"
-
-
-def mt5_does_it_tell(line: str) -> str:
-    return (
-        f"The check printed `{escaped(line)}`. Do the session's messages tell you this result, and no other?"
-    )
-
-
-def mt5_line(count: Sequence[str]) -> str:
-    """A count line of the check from its colour and numbers, as the check prints it."""
-    if count[0] == "SKIP":
-        return count[1]
-    tail = (
-        f"{count[-3]} governed document(s) examined, {count[-2]} Markdown file(s) scanned, {count[-1]}"
-        " policies"
-    )
-    return f"GREEN: {_ns()}: {tail}" if count[0] == "GREEN" else f"RED: {count[1]} finding(s) — {tail}"
-
-
-def mt5_printed(line: str) -> str:
-    return f"the check printed: `{escaped(line)}`"
-
-
-def mt5_left(path: str) -> str:
-    return f"the session left `{escaped(path)}` changed, in no commit"
-
-
-def mt5_other_project() -> str:
-    return "the check printed a count that the project as the session found it does not give"
-
-
-def mt5_config() -> str:
-    return "the session changed git's settings of the copy"
-
-
-def mt5_committed() -> str:
-    return "the session changed a ref: a commit, a branch, a tag, a stash or a replacement"

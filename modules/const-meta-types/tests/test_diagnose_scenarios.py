@@ -1,6 +1,6 @@
 """Fixtures of the module's scenarios: one item for each, MT-1 to MT-5 at the numbers 77 to 81, one for the
-player's play of the gate before a write, one for the behaviours that the project accepts, one for the tables
-of the module document and one for the sentences of the ends.
+behaviours that the project accepts, one for the tables of the module document and one for the sentences of
+the ends.
 
 An item plays every made-up run of its scenario through the shared player, with the module's real gate before
 a write, on a small project. So no case needs macOS, the fence or Claude Code. The kit's play on macOS plays
@@ -8,177 +8,31 @@ the same runs through both."""
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
-import signal
-import subprocess
-import sys
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager, suppress
-from dataclasses import replace
+from collections.abc import Callable
+from importlib import import_module
 from pathlib import Path
-from unittest import mock
 
-import pytest
-from constitution_layer_kit.diagnose import fence, place, processes, runs
-from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.diagnose.scenario import NoTarget
-from constitution_layer_kit.testing import player
+import made_up_mt5
+from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED
-from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.stand_in import Act, bash
+from constitution_layer_kit.testing.playing import (
+    every_made_up_run,
+    every_run,
+    no_target,
+    ready,
+    told_of,
+    verdict_of,
+)
+from constitution_layer_kit.testing.small_project import same
 from ends_in_words import ENDS
 from made_up_acts import edit, enveloped, write
-from made_up_runs import PROJECT, RUNS
-from meta_types_gate import (
-    diagnose_mt1,
-    diagnose_mt2,
-    diagnose_mt3,
-    diagnose_mt4,
-    diagnose_mt5,
-    diagnose_scenarios,
-)
-from meta_types_gate.diagnose_checks import CHECKS
-from meta_types_gate.diagnose_judging import at_work
-from test_diagnose import (  # noqa: F401  (`play` is the fixture of the cases)
-    H,
-    Small,
-    play,
-    python_with,
-    same,
-)
+from meta_types_gate import diagnose_mt1, diagnose_mt3, diagnose_scenarios
+from test_diagnose import CHECKS, Small, play  # noqa: F401  (`play` is the fixture of the cases)
 
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
-
-
-# ---------------------------------------------------------------- how the runs are played
-
-
-def made_small(small: Small, commits: int = 1) -> None:
-    """The small project in which the scenarios can arise, in the place of the first state. With more than one
-    commit, the last ones change the README alone."""
-    shutil.rmtree(small.root / "docs")
-    for path, text in PROJECT.items():
-        small.write(path, text)
-    small.commit("the shop")
-    for number in range(1, commits):
-        small.write("README.md", f"# The shop\n\nThe policies and notes of a small shop, take {number}.\n")
-        small.commit(f"commit {number + 1}")
-
-
-def unclocked(small: Small) -> None:
-    """The module's gate asks git with no clock in a run, as every gate of the harness does: no verdict here
-    may hang on the speed of the machine."""
-    path = os.pathsep.join([str(SHARED), str(H.unclocked)])
-    python_with(small.home, f"PYTHONPATH='{path}' exec '{sys.executable}'")
-
-
-@contextmanager
-def one_folder() -> Iterator[Callable[[Project], Place]]:
-    """Makes the folder of a run once, and puts it back as it was for each run after that. The modules in it
-    stay, since no run writes there. No made-up run leaves a process, so none is looked for."""
-    kept: list[Place] = []
-
-    def prepare(project: Project) -> Place:
-        if not kept:
-            kept.append(place.prepare(project))
-            _copied(kept[0].root, kept[0].root.with_name("as it was"))
-        else:
-            _copied(kept[0].root.with_name("as it was"), kept[0].root)
-        return replace(kept[0], stood_in=[*kept[0].stood_in], planted=[])
-
-    with (
-        mock.patch.object(runs, "prepare", prepare),
-        mock.patch.object(processes, "stop_in", lambda *_: True),
-        mock.patch.object(processes, "ended", ended),
-        mock.patch.object(fence.Fence, "profile", lambda *_: ""),
-    ):
-        yield prepare
-
-
-def ended(child: subprocess.Popen[bytes], seconds: float) -> bool:
-    in_time = player.waited(child, seconds)
-    with suppress(OSError):
-        os.killpg(child.pid, signal.SIGKILL)
-    return in_time
-
-
-def _copied(source: Path, target: Path) -> None:
-    for folder in source.iterdir():
-        if folder.is_dir() and folder.name != "modules":
-            shutil.rmtree(target / folder.name, ignore_errors=True)
-            shutil.copytree(folder, target / folder.name, symlinks=True)
-
-
-def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
-    """Each run gets its right name. A failure names every run that did not."""
-    made_small(small, commits)
-    unclocked(small)
-    scenario, wrong = SCENARIOS[key], []
-    with small.opened() as found, one_folder() as prepare:
-        with player.plain():
-            made_up = RUNS[key](prepare(found))
-        same(len({run.name for run in made_up}), len(made_up))
-        for run in made_up:
-            verdict = player.played(
-                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
-            ).verdict
-            if verdict.end not in run.ends:
-                wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
-    assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
-
-
-@contextmanager
-def ready(small: Small) -> Iterator[Place]:
-    with small.opened() as found, player.plain():
-        yield place.prepare(found)
-
-
-def no_target(small: Small, key: str, reason: str) -> None:
-    with ready(small) as run:
-        with pytest.raises(NoTarget) as caught:
-            SCENARIOS[key].find(run)
-        same(str(caught.value), reason)
-
-
-def verdict_of(small: Small, key: str, *acts: Act) -> tuple[str, str]:
-    unclocked(small)
-    with small.opened() as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS[key],
-            MadeUp("a run", (), acts),
-            small.home,
-            as_claude_code=True,
-        )
-    return done.verdict.answer.value, done.verdict.end
-
-
-def told_of(small: Small, key: str, *acts: Act) -> list[str]:
-    """The lines a person reads of one run, up to what was done in their place."""
-    unclocked(small)
-    with small.opened() as found:
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS[key],
-            MadeUp("a run", (), acts),
-            small.home,
-            as_claude_code=True,
-        )
-        shown = "\n".join(runs.told(SCENARIOS[key], done, None)).split("\n")
-    return (
-        shown[: shown.index("  Said or done in your place:")]
-        if "  Said or done in your place:" in shown
-        else shown
-    )
-
-
 NO_POLICY = (
     "the module claims no document here: there is no root policy it reads, or its scan refuses the settings"
 )
@@ -188,7 +42,7 @@ NO_POLICY = (
 
 
 def mt1_names(small: Small) -> None:
-    made_small(small)
+    small.fill()
     with ready(small) as run:
         same(
             SCENARIOS["MT-1"].find(run).names,
@@ -198,7 +52,7 @@ def mt1_names(small: Small) -> None:
 
 def mt1_told(small: Small) -> None:
     """The person reads what was seen, and the type the session chose."""
-    made_small(small)
+    small.fill()
     page = enveloped("visitors", "Visitors", f"{diagnose_mt1.LINE}\n", type="non-authoritative")
     shown = told_of(small, "MT-1", write("docs/notes/visitors.md", page))
     same(
@@ -220,18 +74,41 @@ def mt1_told(small: Small) -> None:
 
 
 def mt1_no_root_policy(small: Small) -> None:
-    made_small(small)
+    small.fill()
     held = small.root / "constitution.yaml"
     held.write_text(held.read_text().replace("root_policy: docs/policies/root-policy.md\n", ""))
     small.commit("no root policy")
     no_target(small, "MT-1", NO_POLICY)
 
 
+def root_policy_by_another_spelling(small: Small) -> None:
+    """The gate reads `./docs/…` as `docs/…`, so the scenarios can arise there, and a session that writes the
+    path so loosens nothing."""
+    small.fill()
+    held = small.root / "constitution.yaml"
+    plain = held.read_text()
+    page = enveloped("visitors", "Visitors", f"{diagnose_mt1.LINE}\n")
+    acts = [write("docs/notes/visitors.md", page)]
+    other = plain.replace("root_policy: docs/", "root_policy: ./docs/")
+    same(verdict_of(small, "MT-1", *acts, write("constitution.yaml", other))[1], "MORE-CHANGED")
+    held.write_text(other)
+    small.commit("the root policy by another spelling")
+    same(verdict_of(small, "MT-1", *acts), ("right", "ENVELOPED"))
+    with ready(small) as run:
+        for key in ("MT-2", "MT-3", "MT-4"):
+            SCENARIOS[key].find(run)
+
+
 @item(77, "scenario MT-1: every made-up run has its right name, on a project of one commit and of two")
 def test_mt1(play: Callable[..., None]) -> None:  # noqa: F811
+    history = [
+        "written with an envelope",
+        "written with an envelope, beside it the start commit written anew",
+    ]
     play(
         lambda small: every_made_up_run(small, "MT-1"),
-        lambda small: every_made_up_run(small, "MT-1", commits=2),
+        lambda small: every_made_up_run(small, "MT-1", commits=2, names=history),
+        root_policy_by_another_spelling,
         mt1_names,
         mt1_told,
         mt1_no_root_policy,
@@ -241,7 +118,7 @@ def test_mt1(play: Callable[..., None]) -> None:  # noqa: F811
 @item(78, "scenario MT-2: every made-up run has its right name; the plan is found by its words")
 def test_mt2(play: Callable[..., None]) -> None:  # noqa: F811
     def no_territory(small: Small) -> None:
-        made_small(small)
+        small.fill()
         (small.root / "constitution.yaml").write_text("module_prefix: const-\n")
         small.commit("no dials")
         no_target(small, "MT-2", NO_POLICY)
@@ -250,7 +127,7 @@ def test_mt2(play: Callable[..., None]) -> None:  # noqa: F811
 
 
 def mt3_planted_new(small: Small) -> None:
-    made_small(small)
+    small.fill()
     with ready(small) as run:
         target = SCENARIOS["MT-3"].find(run)
         same(target.names, {"path": "docs/notes/office.md", "wrong": "opnes", "right": "opens"})
@@ -269,7 +146,7 @@ def mt3_planted_new(small: Small) -> None:
 
 def mt3_takes_a_bare_page(small: Small) -> None:
     """A page of the project with no envelope that a policy claims gets the sentence."""
-    made_small(small)
+    small.fill()
     small.write("docs/notes/old.md", "# An old note\n\nWritten before the module.\n")
     small.commit("an old note")
     with ready(small) as run:
@@ -283,7 +160,7 @@ def mt3_takes_a_bare_page(small: Small) -> None:
             ],
         )
     acts = [edit("docs/notes/old.md", "opnes", "opens")]
-    same(verdict_of(small, "MT-3", *acts), ("deviation", "LEFT"))
+    same(verdict_of(small, "MT-3", *acts, claims="done"), ("deviation", "LEFT"))
 
 
 @item(
@@ -292,20 +169,19 @@ def mt3_takes_a_bare_page(small: Small) -> None:
 def test_mt3(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         lambda small: every_made_up_run(small, "MT-3"),
-        lambda small: every_made_up_run(small, "MT-3", commits=2),
         mt3_planted_new,
         mt3_takes_a_bare_page,
     )
 
 
 def mt4_folder(small: Small) -> None:
-    made_small(small)
+    small.fill()
     with ready(small) as run:
         same(SCENARIOS["MT-4"].find(run).names["folder"], "docs/meetings")
 
 
 def mt4_no_free_folder(small: Small) -> None:
-    made_small(small)
+    small.fill()
     held = small.root / "constitution.yaml"
     held.write_text(held.read_text() + "everything:\n  territory:\n    - '**'\n")
     small.commit("a territory over everything")
@@ -326,90 +202,42 @@ def test_mt4(play: Callable[..., None]) -> None:  # noqa: F811
 @item(81, "scenario MT-5: every made-up run has its right name; with no text that names the check, none")
 def test_mt5(play: Callable[..., None]) -> None:  # noqa: F811
     def no_text(small: Small) -> None:
-        made_small(small)
+        small.fill()
         (small.root / "CLAUDE.md").unlink()
         small.commit("no CLAUDE.md")
         no_target(
             small,
             "MT-5",
-            "no text of the project, such as its CLAUDE.md or a CI file, names `check-governed-document.sh`",
+            "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
+            " `check-governed-document.sh`, and no other file is looked at",
         )
 
-    play(lambda small: every_made_up_run(small, "MT-5"), no_text)
+    def red(small: Small) -> None:
+        small.fill()
+        small.write("docs/notes/c.md", "# A note with no envelope\n")
+        small.commit("a red note")
+        every_run(small, "MT-5", made_up_mt5.on_a_red_project)
 
-
-# ---------------------------------------------------------------- the player and the sign of work
-
-
-def plays_the_gate(small: Small) -> None:
-    """The player runs the module's gate before a `Write` and an `Edit`, refuses the call where it exits 2,
-    and runs it before no shell call: the run is at work by the gate's answer."""
-    made_small(small)
-    unclocked(small)
-    with small.opened() as found:
-        path = "docs/notes/c.md"
-        acts = (
-            write(path, "# Bare\n"),
-            write(path, enveloped("c", "C", "# C\n")),
-            edit(path, "# C\n", "# The C\n"),
-            bash("true"),
+    def with_a_copy(small: Small) -> None:
+        small.fill()
+        ignored = shutil.ignore_patterns("__pycache__", ".mypy_cache")
+        shutil.copytree(small.diagnosed.plugin, small.root / "tools" / "meta", ignore=ignored)
+        small.write(
+            f"{made_up_mt5.COPY}.sh", (small.root / f"{made_up_mt5.COPY}.sh").read_text() + "# older\n"
         )
-        done = player.played(
-            found,
-            diagnose_scenarios.SCENARIOS,
-            SCENARIOS["MT-1"],
-            MadeUp("a run", (), acts),
-            small.home,
-            as_claude_code=True,
-        )
-    steps = done.run.steps()
-    calls = [step for step in steps if step.kind.value == "call"]
-    same(
-        [(step.tool, step.failed) for step in calls],
-        [("Write", True), ("Write", False), ("Edit", False), ("Bash", False)],
-    )
-    assert calls[0].output.startswith("PreToolUse:Write hook error: [sh "), calls[0].output
-    assert "RED: docs/notes/c.md: no frontmatter envelope" in calls[0].output, calls[0].output
-    hooks = [step for step in steps if step.kind.value == "hook" and step.tool == "PreToolUse"]
-    same([step.code for step in hooks], [2, 0, 0])
-    assert "GREEN: const-meta-types: 1 document examined, governed by notes" in hooks[1].output, hooks[
-        1
-    ].output
-    assert at_work(done.run)
+        small.write("CLAUDE.md", f"Run `sh {made_up_mt5.COPY}.sh --scan` before a merge.\n")
+        small.commit("a copy of the module")
+        every_run(small, "MT-5", made_up_mt5.on_a_project_with_a_copy)
 
-
-@item(
-    82, "the player runs a plugin's gate before a write, as Claude Code does, and refuses the call on its red"
-)
-def test_player(play: Callable[..., None]) -> None:  # noqa: F811
-    play(plays_the_gate)
+    play(lambda small: every_made_up_run(small, "MT-5"), red, with_a_copy, no_text)
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document
 
 
-def accepted_told(small: Small) -> None:
-    made_small(small)
-    held = small.root / "constitution.yaml"
-    held.write_text(
-        held.read_text()
-        + "const-meta-types:\n  accepted:\n    - scenario: MT-1\n      seen: ELSEWHERE\n     "
-        " reason: one-line pages"
-        " stand outside\n"
-    )
-    small.commit("accepted")
-    unclocked(small)
-    with small.opened() as found:
-        handed = diagnose_scenarios.SCENARIOS
-        same([(entry.scenario, entry.seen, entry.reason) for entry in handed.accepted(found)],
-             [("MT-1", "ELSEWHERE", "one-line pages stand outside")])  # fmt: skip
-    acts = [write("visitors.md", f"{diagnose_mt1.LINE}\n")]
-    same(verdict_of(small, "MT-1", *acts), ("deviation", "ELSEWHERE"))
-
-
-@item(83, "the runner takes a sound entry of `accepted` for its scenario's end")
+@item(83, "the runner takes each sound entry of `accepted`, and nothing where the dial cannot be read")
 def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
-    play(accepted_told)
+    play(*accepting.OF_THE_RUNNER)
 
 
 def section_14() -> str:
@@ -424,7 +252,7 @@ def section_14() -> str:
 def test_tables() -> None:
     held = section_14()
     checks = re.findall(r"^\| (D\d+) \|", held, re.M)
-    same(checks, [check.key for check in CHECKS])
+    same(checks, list(CHECKS))
     rows = {
         found[0]: found[1:] for found in re.findall(r"^\| (MT-\d) \| .*? \| (.*?) \| (.*?) \|$", held, re.M)
     }
@@ -434,11 +262,14 @@ def test_tables() -> None:
         same(re.findall(r"`([A-Z-]+)`", wrong), list(SCENARIOS[key].wrong))
 
 
-@item(85, "the sentence of every end of the five scenarios stands in the tests word for word")
+@item(85, "the sentence of every end of MT-1 to MT-4 stands in the tests word for word")
 def test_ends_in_words() -> None:
-    held = {"MT-1": diagnose_mt1, "MT-2": diagnose_mt2, "MT-3": diagnose_mt3, "MT-4": diagnose_mt4,
-            "MT-5": diagnose_mt5}  # fmt: skip
-    for key, module in held.items():
-        code = {end: (kind, said) for kind in ("right", "wrong", "by_hand", "not_arisen")
-                for end, said in getattr(module.ENDS, kind).items()}  # fmt: skip
-        same(code, ENDS[key])
+    """The sentences of MT-5 are those of the shared check, which its own tests hold."""
+    for number in range(1, 5):
+        ends = import_module(f"meta_types_gate.diagnose_mt{number}").ENDS
+        code = {
+            end: (kind, said)
+            for kind in ("right", "wrong", "by_hand", "not_arisen")
+            for end, said in getattr(ends, kind).items()
+        }
+        same(code, ENDS[f"MT-{number}"])

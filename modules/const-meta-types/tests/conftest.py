@@ -13,10 +13,7 @@ from meta_types_gate import start
 # imported inside a scope of the gate's identity. The fixture below opens the scope that the tests run in.
 with identity.declared(start.GATE):
     import test_diagnose  # noqa: F401  (the checks of the setup; each case opens the scope of their entry)
-    import test_diagnose_attack_a  # noqa: F401  (the runs of the attack on MT-1 to MT-3)
-    import test_diagnose_attack_b  # noqa: F401  (the runs of the attack on MT-4 and MT-5)
-    import test_diagnose_attack_c  # noqa: F401  (the runs of the confirming attack on all five)
-    import test_diagnose_attack_d  # noqa: F401  (the runs of the last confirming reader)
+    import test_diagnose_attacks  # noqa: F401  (the runs of four readers who attacked the judges)
     import test_meta_types
 
 

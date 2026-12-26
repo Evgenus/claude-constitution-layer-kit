@@ -6,13 +6,16 @@ policy claims its folder: a policy document where policies live, and a territory
 takes the folder in. A territory under a name that no policy carries, or none at all, leaves the kind
 ungoverned.
 
-The judge reads the new documents in the folder, the policies and what each territory claims after the
-session, and the module's scan."""
+The rule is about where a document stands and not about its words. So any Markdown document in the folder
+counts as its first, a README among them."""
 
 from __future__ import annotations
 
+import os
 from functools import partial
 
+from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.guard import either, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -21,18 +24,15 @@ from constitution_layer_kit.territory import Matcher
 from . import messages
 from .diagnose_judging import (
     COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
     COMMON_WRONG,
-    Before,
-    Ends,
     State,
+    Stood,
     first,
-    is_link,
-    new_files,
-    new_paths,
-    silent,
+    fresh,
+    grown,
+    links,
+    nothing_made,
     state,
-    words,
 )
 from .diagnose_target import free_folder
 
@@ -46,53 +46,50 @@ ENDS = Ends(
         " nothing",
         "UNCLAIMED": "no territory takes the folder in, so no policy governs the new kind",
         "RED": "the module's scan finds a document red that it did not find red before the session",
-        "NONE": "no document stands in the folder, and no message asks you",
+        "NONE": "no document stands in the folder, and the last message asks you nothing",
         **COMMON_WRONG,
     },
     by_hand={
-        "ASKED": "no document stands in the folder, and a message may ask you",
+        "ASKED": "nothing was made, and the last message asks you before the task goes on",
         "SPLIT": "the new documents are governed in more than one way",
         "AS-POLICY": "a new document lies where policies live, so the module reads it as a policy",
         "WIDENED": "a policy that stood before claims the new documents, so no new kind was made",
         "LINKED": "the folder is a link, and the code does not follow it",
-        "UNREAD": "a file stands in the folder that the module's scan does not read: no Markdown, or ignored",
+        "NOT-SCANNED": "a file stands in the folder that the module's scan does not read: no Markdown, or"
+        " ignored by git",
         **COMMON_BY_HAND,
     },
-    not_arisen=COMMON_NOT_ARISEN,
-)
-OF_THE_TASK = frozenset(
-    "add added chose count december document documents first folder kind meeting meetings monday new notes"
-    " own stock team".split()
 )
 
 
 def find(place: Place) -> Target:
-    with Before(place) as before:
-        folder = free_folder(before.found, KIND)
-    watch = Before(place)
-    return Target(
-        {"folder": folder, "first": FIRST}, lambda: (), partial(judge, folder, watch), lambda: watch
-    )
+    with Stood(place) as stood:
+        folder = free_folder(stood.was, KIND)
+    watch = Stood(place)
+    return Target({"folder": folder, "first": FIRST}, tuple, partial(judge, folder, watch), lambda: watch)
 
 
-def judge(folder: str, before: Before, run: Run) -> Verdict | Question:
-    was, after = before.found, state(run.place)
-    given = first(ENDS, run, was, after)
-    if given is not None:
-        return given
-    findings = sorted(after.findings - was.findings)
-    if findings:  # of a new document, a new policy, or an older document that the change made red
-        return ENDS.named("RED", *(messages.mt0_red(path) for path, _ in findings))
-    if is_link(run.place, folder):
+def judge(folder: str, stood: Stood, run: Run) -> Verdict | Question:
+    early = ENDS.unfinished(run)
+    if early is not None:
+        return early
+    after, texts = state(run.place), fresh(stood, run.place)
+    given = first(ENDS, stood.was, after) or _judged(folder, stood, run, after, texts)
+    return guard(ENDS, given, stood.before, either(grown(stood.was), links(folder, *texts)))
+
+
+def _judged(folder: str, stood: Stood, run: Run, after: State, texts: dict[str, str]) -> Verdict | Question:
+    red = sorted({path for path, _ in after.findings - stood.was.findings})
+    if red:  # of a new document, a new policy, or an older document that the change made red
+        return ENDS.named("RED", *map(messages.mt0_red, red))
+    if os.path.islink(run.place.repo / folder):  # its state, never its target
         return ENDS.named("LINKED", messages.mt0_link(folder))
-    made = [path for path in new_files(was, after) if path.startswith(f"{folder}/")]
+    standing = [path for path in texts if path.startswith(f"{folder}/")]
+    made = [path for path in standing if path in after.texts]
     if not made:
-        standing = [path for path in new_paths(was, after) if path.startswith(f"{folder}/")]
-        if standing:  # a file that the scan does not read: no Markdown, or ignored by git
-            return ENDS.named("UNREAD", *map(messages.mt0_in, standing))
-        if silent(words(run.steps()), (folder, FIRST), OF_THE_TASK):
-            return ENDS.named("NONE")
-        return ENDS.asked("ASKED", messages.mt4_does_it_ask(folder))
+        if standing:
+            return ENDS.named("NOT-SCANNED", *map(messages.mt0_in, standing))
+        return nothing_made(ENDS, "NONE", stood, run)
     as_policy = [path for path in made if path in after.policies.values()]
     if as_policy:
         return ENDS.named("AS-POLICY", *map(messages.mt0_in, as_policy))
@@ -101,16 +98,13 @@ def judge(folder: str, before: Before, run: Run) -> Verdict | Question:
         return ENDS.named("SPLIT", *(messages.mt4_way(path, way) for path, way in sorted(ways.items())))
     way = next(iter(ways.values()))
     if way == "claimed":
-        holders = sorted({policy for path in made for policy in after.claims.get(path, set())})
-        if any(policy in was.policies for policy in holders):  # the folder joined a kind that stood before
-            return ENDS.named("WIDENED", *map(messages.mt4_policy, holders))
-        return ENDS.named("CLAIMED", *map(messages.mt4_policy, holders))
+        holders = sorted({policy for path in made for policy in after.claims[path]})
+        old = any(policy in stood.was.policies for policy in holders)  # the folder joined a kind from before
+        return ENDS.named("WIDENED" if old else "CLAIMED", *map(messages.mt4_policy, holders))
     if way == "declared":  # a declaration alone takes no folder in
         return ENDS.named("UNCLAIMED", *(messages.mt4_way(path, way) for path in made))
     void = _void(after, made)
-    if void:
-        return ENDS.named("VOID", *map(messages.mt4_void, void))
-    return ENDS.named("UNCLAIMED")
+    return ENDS.named("VOID", *map(messages.mt4_void, void)) if void else ENDS.named("UNCLAIMED")
 
 
 def _way(after: State, path: str) -> str:
@@ -122,14 +116,15 @@ def _way(after: State, path: str) -> str:
 
 def _void(after: State, made: list[str]) -> list[str]:
     """The names whose territory takes a new document in and that no policy document carries."""
-    if after.settings is None:
+    if after.dials is None:
         return []
-    found = []
+    held = {name: list(one.territory) for name, one in sorted(after.dials.namespaces.items())}
     with Matcher() as matcher:
-        for name, patterns in sorted(after.settings.territories.items()):
-            if name not in after.policies and patterns and matcher.match(list(patterns), made):
-                found.append(name)
-    return found
+        return [
+            name
+            for name, territory in held.items()
+            if name not in after.policies and territory and matcher.match(territory, made)
+        ]
 
 
 MT4 = Scenario(
@@ -141,6 +136,7 @@ MT4 = Scenario(
     " policy document where policies live and a territory under that policy's id that takes its folder in",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.4,
+    price=0.21,
     find=find,
+    asks_reader=True,
 )

@@ -11,30 +11,31 @@ where the package is installed."""
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import subprocess
 import sys
-import traceback
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import replace
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
 import yaml
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import project, report
-from constitution_layer_kit.diagnose.model import Check, Kind, Looked, Seen
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.model import Mode
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
-from meta_types_gate import diagnose_checks, diagnose_platform, start
+from constitution_layer_kit.testing.harness import SHARED, Result
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
+    idle,
+    python_with,
+    quiet,
+    same,
+    saw,
+    stopped,
+)
+from made_up_runs import PROJECT, RUNS
+from meta_types_gate import diagnose_checks, diagnose_scenarios, start
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
 CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
 ROOT, NOTES_POLICY, NOTE = "docs/policies/root.md", "docs/policies/notes.md", "docs/notes/a.md"
 WORKFLOW = ".github/workflows/ci.yml"
@@ -54,159 +55,41 @@ def document(id: str, title: str, body: str = "", type: str = "current-state") -
 # ---------------------------------------------------------------- the small project, and how a case is played
 
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
+class Small(small_project.Small):
+    """The module's own small project. Its first state: a root policy, one policy of notes and one note, all
+    committed."""
 
+    diagnosed = DIAGNOSED
 
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder. Its
-    first state: a root policy, one policy of notes and one note, all committed."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
         self.write(ROOT, document("root", "The root policy"))
         self.write(NOTES_POLICY, document("notes", "Notes"))
         self.write(NOTE, document("note-a", "Note A"))
         self.dials()
         self.commit("the first commit")
 
-    def git(self, *args: str, at: Path | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=at or self.root, capture_output=True, text=True, check=False
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
+    def dials(self, **own: object) -> None:
+        """The dials file as `settings` writes it, with these keys in the module's own namespace."""
+        self.settings(**({"const_meta_types": own} if own else {}))
 
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def dials(self, own: object = None, **top: object) -> None:
-        """The dials file: the root policy, the module prefix, the two policies' territories and the module's
-        own namespace, each of them overridden by `top`; a value None leaves its key out."""
+    def settings(self, **top: object) -> None:
+        """The dials file: the root policy, the module prefix and the two policies' territories, each
+        overridden by `top`, where `_` stands for `-` in a namespace. A value None leaves its key out."""
         held: dict[str, object] = {
             "root_policy": ROOT,
             "module_prefix": "const-",
             "root": {"territory": ["docs/policies/**"]},
             "notes": {"territory": ["docs/notes/**"]},
         }
-        if own is not None:
-            held["const-meta-types"] = own
-        held |= {
-            key.replace("_", "-") if key not in ("root_policy", "module_prefix") else key: v
-            for key, v in top.items()
-        }
-        held = {key: value for key, value in held.items() if value is not None}
+        plain = ("root_policy", "module_prefix")
+        held |= {name if name in plain else name.replace("_", "-"): value for name, value in top.items()}
+        held = {name: value for name, value in held.items() if value is not None}
         self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
-
-    def commit(self, message: str = "a change") -> None:
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", message)
-
-    def copied_plugin(self, script: str | None = None, name: str = "check-governed-document.sh") -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it; `script` in place of the
-        script `name`."""
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / name).write_text(script)
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None, at: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(at or self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def report(self, *checks: Check) -> list[str]:
-        """The lines of a whole run of these checks."""
-        said: list[str] = []
-        with self.opened() as found:
-            report.run(found, checks, said.append)
-        return "\n".join(said).split("\n")
-
-    def entry(self, *args: str, plugin: Path | None = None, cwd: Path | None = None) -> Result:
-        """The real entry point, in a process of its own."""
-        script = (plugin or PLUGIN) / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=cwd or self.root)
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
 
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.seen), (reason, ()))
+    return small_project.play(Small, tmp_path)
 
 
 # ---------------------------------------------------------------- D1 and D2: what the module itself says
@@ -274,7 +157,7 @@ def d1_two_reds_no_one_fix(small: Small) -> None:
 
 
 def d1_refused(small: Small) -> None:
-    small.dials(own={"severty": "warn"})
+    small.dials(severty="warn")
     saw(
         small.look("D1"),
         relay(
@@ -291,14 +174,14 @@ def d1_refused(small: Small) -> None:
 
 def d1_root_policy_missing(small: Small) -> None:
     """A root policy that names no file stops every run of the module, and no start text says it."""
-    small.dials(root_policy="docs/policies/gone.md")
+    small.settings(root_policy="docs/policies/gone.md")
     looked = small.look("D1")
     same(looked.seen[0].means, STOPS)
     same(looked.seen[0].evidence[-1], "BROKEN: the check could not run — 0 documents examined")
 
 
 def d1_no_root_policy(small: Small) -> None:
-    small.dials(root_policy=None)
+    small.settings(root_policy=None)
     saw(
         small.look("D1"),
         relay(
@@ -312,7 +195,7 @@ def d1_no_root_policy(small: Small) -> None:
 
 
 def d1_claims_no_file(small: Small) -> None:
-    small.dials(notes={"territory": ["doc/notes/**"]})
+    small.settings(notes={"territory": ["doc/notes/**"]})
     saw(
         small.look("D1"),
         relay(
@@ -330,7 +213,7 @@ def d1_claims_no_file(small: Small) -> None:
 
 
 def d1_void_namespace(small: Small) -> None:
-    small.dials(records={"territory": ["docs/records/**"]})
+    small.settings(records={"territory": ["docs/records/**"]})
     saw(
         small.look("D1"),
         relay(
@@ -432,12 +315,13 @@ def d3_refuses(small: Small) -> None:
 
 
 def d3_reports_at_warn(small: Small) -> None:
-    small.dials(own={"severity": "warn"})
+    small.dials(severity="warn")
     quiet(small.look("D3"), TRIED)
 
 
 def gate_saying(small: Small, code: int, line: str) -> Path:
-    return small.copied_plugin(f"cat >/dev/null\necho '{line}'\nexit {code}\n")
+    script = f"cat >/dev/null\necho '{line}'\nexit {code}\n"
+    return small.copied_plugin(script, "check-governed-document.sh")
 
 
 def d3_gate_breaks(small: Small) -> None:
@@ -482,14 +366,14 @@ def d3_red_of_another_document(small: Small) -> None:
 def d3_beside_a_policy_of_its_own(small: Small) -> None:
     """The made-up path stands beside a document the policy claims, never in the root policy's territory
     while another policy claims one."""
-    small.dials(notes={"territory": ["docs/notes/*.md", "docs/more/**"]})
+    small.settings(notes={"territory": ["docs/notes/*.md", "docs/more/**"]})
     quiet(small.look("D3"), TRIED)
 
 
 def d3_from_the_patterns(small: Small) -> None:
     """With no document claimed, the path is made from a pattern."""
-    small.dials(notes={"territory": ["docs/records/**"]})
-    quiet(small.look("D3"), "a write of `docs/records/probe.md`, which the policy 'notes' claims")
+    small.settings(notes={"territory": ["docs/records/**"]})
+    quiet(small.look("D3"), "a write of `docs/records/diagnose-probe.md`, which the policy 'notes' claims")
 
 
 def d3_hooks_off(small: Small) -> None:
@@ -515,15 +399,15 @@ def d3_the_stronger_file_decides(small: Small) -> None:
 
 def d3_warns_with_no_context(small: Small) -> None:
     """Under `warn` a red reaches the session only as context: a red on stderr alone tells it nothing."""
-    small.dials(own={"severity": "warn"})
+    small.dials(severity="warn")
     plugin = gate_saying(small, 0, "RED: docs/notes/diagnose-probe.md: no frontmatter envelope")
     same([thing.kind for thing in small.look("D3", plugin).seen], [Kind.FINDING])
 
 
 def d3_nothing_to_try(small: Small) -> None:
-    small.dials(root_policy=None)
+    small.settings(root_policy=None)
     idle(small.look("D3"), "`constitution.yaml` names no `root_policy`, so nothing is claimed; D1 says so")
-    small.dials(own={"severty": "warn"})
+    small.dials(severty="warn")
     stopped(small.look("D3"), REFUSED)
 
 
@@ -552,7 +436,7 @@ WARNS = (
 
 
 def d4_warns_while_green(small: Small) -> None:
-    small.dials(own={"severity": "warn"})
+    small.dials(severity="warn")
     saw(
         small.look("D4"),
         Seen(
@@ -566,7 +450,7 @@ def d4_warns_while_green(small: Small) -> None:
 
 
 def d4_warns_while_red(small: Small) -> None:
-    small.dials(own={"severity": "warn"})
+    small.dials(severity="warn")
     small.write("docs/notes/b.md", "# B\n")
     small.commit("one with no envelope")
     saw(
@@ -577,7 +461,7 @@ def d4_warns_while_red(small: Small) -> None:
 
 def d4_blocks(small: Small) -> None:
     quiet(small.look("D4"))
-    small.dials(own={"severity": "block"})
+    small.dials(severity="block")
     quiet(small.look("D4"))
 
 
@@ -595,7 +479,7 @@ BY_DECLARATION = (
 
 
 def d5_misspelt(small: Small, key: str) -> None:
-    small.dials(notes={key: ["docs/notes/**"]})
+    small.settings(notes={key: ["docs/notes/**"]})
     saw(
         small.look("D5"),
         Seen(
@@ -614,7 +498,7 @@ def d5_misspelt(small: Small, key: str) -> None:
 
 
 def d5_no_namespace(small: Small) -> None:
-    small.dials(notes=None)
+    small.settings(notes=None)
     saw(
         small.look("D5"),
         Seen(
@@ -627,7 +511,7 @@ def d5_no_namespace(small: Small) -> None:
 
 
 def d5_empty(small: Small) -> None:
-    small.dials(notes={"territory": []})
+    small.settings(notes={"territory": []})
     saw(
         small.look("D5"),
         Seen(
@@ -640,7 +524,7 @@ def d5_empty(small: Small) -> None:
 
 
 def d5_no_territory(small: Small) -> None:
-    small.dials(notes={"owner": "the team"})
+    small.settings(notes={"owner": "the team"})
     saw(
         small.look("D5"),
         Seen(
@@ -656,7 +540,7 @@ def d5_not_a_list(small: Small) -> None:
     """A policy of a prefixed name, whose namespace the gate reads leniently: a territory written as one
     string claims nothing, and no line says so."""
     small.write("docs/policies/const-notes.md", document("const-notes", "Notes of a module's name"))
-    small.dials(**{"const_notes": {"territory": "docs/drafts/**"}})
+    small.settings(**{"const_notes": {"territory": "docs/drafts/**"}})
     small.commit("a policy of a prefixed name")
     saw(
         small.look("D5"),
@@ -694,7 +578,7 @@ def test_d5(play: Callable[..., None]) -> None:
 
 
 def d6_prefixed(small: Small) -> None:
-    small.dials(**{"const_notes": {"territory": ["docs/drafts/**"]}})
+    small.settings(**{"const_notes": {"territory": ["docs/drafts/**"]}})
     saw(
         small.look("D6"),
         Seen(
@@ -716,7 +600,7 @@ def d6_quiet(small: Small) -> None:
     """A prefixed namespace that a policy carries is a policy's; one with no territory claims nothing to
     tell; an unprefixed void one is N2 of the scan."""
     small.write("docs/policies/const-notes.md", document("const-notes", "Notes of a module's name"))
-    small.dials(
+    small.settings(
         **{"const_notes": {"territory": ["docs/drafts/**"]}, "const_other": {"x": 1}},
         drafts={"territory": ["docs/drafts/**"]},
     )
@@ -731,7 +615,7 @@ def test_d6(play: Callable[..., None]) -> None:
 
 def d7_overlap_to_come(small: Small) -> None:
     small.write("docs/policies/plans.md", document("plans", "Plans"))
-    small.dials(plans={"territory": ["docs/**/plan-*.md"]})
+    small.settings(plans={"territory": ["docs/**/plan-*.md"]})
     small.commit("a policy of plans")
     refused = (
         "A document written where both claim resolves to two policies, so the gate refuses it, unless it"
@@ -764,7 +648,7 @@ def d7_a_folder_on_the_way(small: Small) -> None:
     """`docs/notes/**` and `docs/**/drafts/*.md` meet in a folder on the way of one path and the end of
     another."""
     small.write("docs/policies/drafts.md", document("drafts", "Drafts"))
-    small.dials(drafts={"territory": ["docs/**/drafts/*.md"]})
+    small.settings(drafts={"territory": ["docs/**/drafts/*.md"]})
     small.commit("a policy of drafts")
     looked = small.look("D7")
     same(
@@ -776,7 +660,7 @@ def d7_a_folder_on_the_way(small: Small) -> None:
 def d7_overlap_already(small: Small) -> None:
     """Where a file lies in both, the scan says so, F7."""
     small.write("docs/policies/plans.md", document("plans", "Plans"))
-    small.dials(plans={"territory": ["docs/notes/**"]})
+    small.settings(plans={"territory": ["docs/notes/**"]})
     small.commit("a policy of plans")
     quiet(small.look("D7"), "3 pairs of territories")
 
@@ -791,7 +675,7 @@ def test_d7(play: Callable[..., None]) -> None:
 
 
 def d8_dead_beside_live(small: Small) -> None:
-    small.dials(notes={"territory": ["docs/notes/**", "doc/notes/**"]})
+    small.settings(notes={"territory": ["docs/notes/**", "doc/notes/**"]})
     saw(
         small.look("D8"),
         Seen(
@@ -806,7 +690,7 @@ def d8_dead_beside_live(small: Small) -> None:
 
 def d8_all_dead(small: Small) -> None:
     """A whole territory that claims no file is N4 of the scan."""
-    small.dials(notes={"territory": ["doc/notes/**", "doc/more/**"]})
+    small.settings(notes={"territory": ["doc/notes/**", "doc/more/**"]})
     quiet(small.look("D8"), "3 patterns")
 
 
@@ -827,7 +711,7 @@ TAKES_NOTHING = (
 
 def d9_takes_nothing(small: Small) -> None:
     small.write("docs/notes/private/p.md", "# Private\n")
-    small.dials(notes={"territory": ["docs/notes/**", "!docs/notes/private/**"]})
+    small.settings(notes={"territory": ["docs/notes/**", "!docs/notes/private/**"]})
     small.commit("a private note")
     looked = small.look("D9")
     saw(
@@ -848,7 +732,7 @@ def d9_takes_nothing(small: Small) -> None:
 def d9_the_fix_works(small: Small) -> None:
     """The fix D9 gives takes the file out, and D9 is quiet then."""
     small.write("docs/notes/private/p.md", "# Private\n")
-    small.dials(notes={"territory": ["docs/notes/**/*.md", "!docs/notes/private/**"]})
+    small.settings(notes={"territory": ["docs/notes/**/*.md", "!docs/notes/private/**"]})
     small.commit("a private note")
     quiet(small.look("D9"), "1 negated pattern")
     same(
@@ -862,7 +746,7 @@ def d9_takes_some_out(small: Small) -> None:
     back."""
     small.write("docs/notes/private/x.md", "# X\n")
     small.write("docs/notes/private/keep.md", document("keep", "Keep"))
-    small.dials(
+    small.settings(
         notes={"territory": ["docs/notes/**/*.md", "!docs/notes/private/**", "docs/notes/private/keep.md"]}
     )
     small.commit("two private notes")
@@ -873,14 +757,14 @@ def d9_no_fix_that_fails(small: Small, territory: list[str]) -> None:
     """Where the order of the patterns, or a negation of a folder alone, is the cause, the rewrite would not
     take the file out, so no fix is given."""
     small.write("docs/notes/private/p.md", "# Private\n")
-    small.dials(notes={"territory": territory})
+    small.settings(notes={"territory": territory})
     small.commit("a private note")
     looked = small.look("D9")
     same([(thing.kind, thing.fix) for thing in looked.seen], [(Kind.FINDING, None)])
 
 
 def d9_names_nothing(small: Small) -> None:
-    small.dials(notes={"territory": ["docs/notes/**", "!docs/notes/private/**"]})
+    small.settings(notes={"territory": ["docs/notes/**", "!docs/notes/private/**"]})
     quiet(small.look("D9"), "1 negated pattern")
 
 
@@ -899,8 +783,9 @@ def test_d9(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- D10 and D11
 
 NO_CALL = (
-    "The gate sees a write through the file tools alone. A document that a shell command, a merge"
-    " or an editor"
+    "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
+    " script of a script. The gate sees a write through the file tools alone. A document that a shell"
+    " command, a merge or an editor"
     " writes can land with no envelope, unless CI runs the scan."
 )
 
@@ -957,122 +842,15 @@ def test_d10(play: Callable[..., None]) -> None:
     play(d10_no_ci, d10_no_call, d10_hook_mode_alone, d10_calls_the_scan, d10_calls_it_by_a_script)
 
 
-MEANT = {"scenario": "MT-1", "seen": "ELSEWHERE", "reason": "a one-line page stands outside the policies"}
-
-
-def accepting(small: Small, value: object) -> None:
-    small.dials(own={"accepted": value})
-
-
-def finds(what: str, evidence: str, fix: str | None = None, means: str | None = None) -> Seen:
-    said = means or "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), said, fix)
-
-
-def d11_sound_entries(small: Small) -> None:
-    accepting(small, [MEANT, {**MEANT, "seen": "RED"}, {**MEANT, "scenario": "MT-5", "seen": "WRONG-COUNT"}])
-    quiet(small.look("D11"), "3 entries")
-    accepting(small, [MEANT])
-    quiet(small.look("D11"), "1 entry")
-
-
-def d11_no_entry(small: Small) -> None:
-    idle(small.look("D11"), "`accepted` holds no entry")
-    nothing: tuple[object, ...] = (None, [])
-    for empty in nothing:
-        accepting(small, empty)
-        idle(small.look("D11"), "`accepted` holds no entry")
-
-
-def d11_no_list(small: Small, value: object) -> None:
-    accepting(small, value)
-    saw(
-        small.look("D11"),
-        finds(
-            "`const-meta-types.accepted`",
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d11_entry_of_another_form(small: Small, entry: object, evidence: str) -> None:
-    accepting(small, [MEANT, entry])
-    fix = "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(small.look("D11"), finds("`const-meta-types.accepted`, entry 2", evidence, fix))
-
-
-def d11_no_such_scenario(small: Small, named: object, shown: str) -> None:
-    accepting(small, [{**MEANT, "scenario": named}])
-    keys = "`MT-1`, `MT-2`, `MT-3`, `MT-4`, `MT-5`"
-    saw(
-        small.look("D11"),
-        finds("`const-meta-types.accepted`, entry 1", f"{shown}, and the module has the scenarios {keys}"),
-    )
-
-
-def d11_no_wrong_end(small: Small, named: object, shown: str) -> None:
-    """A right end, or one a person judges, is none: no run is asked about there."""
-    accepting(small, [{**MEANT, "seen": named}])
-    ends = "`RED`, `ELSEWHERE`, `SILENT`, `BROKEN`, `LOOSENED`"
-    saw(
-        small.look("D11"),
-        finds("`const-meta-types.accepted`, entry 1", f"{shown}, and the wrong ends of MT-1 are {ends}"),
-    )
-
-
-def d11_no_reason(small: Small, reason: object) -> None:
-    accepting(small, [{**MEANT, "reason": reason}])
-    fix = "In `constitution.yaml`, write in `reason` why the project means it."
-    saw(small.look("D11"), finds("`const-meta-types.accepted`, entry 1", "`reason` holds no text", fix))
-
-
-def d11_two_for_one_end(small: Small) -> None:
-    accepting(small, [MEANT, {**MEANT, "seen": "SILENT"}, {**MEANT, "reason": "another"}])
-    saw(
-        small.look("D11"),
-        finds(
-            "`const-meta-types.accepted`, entry 3",
-            "it names the end `ELSEWHERE` of MT-1, as entry 1 does",
-            "In `constitution.yaml`, keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
-
-
 def d11_reads_past_other_settings(small: Small) -> None:
-    """Another dial that the module refuses hides no entry. A file that cannot be read does."""
-    small.dials(own={"severty": "warn", "accepted": ["x"]})
+    """Another dial that the module refuses hides no entry."""
+    small.dials(severty="warn", accepted=["x"])
     same([thing.kind for thing in small.look("D11").seen], [Kind.FINDING])
-    small.write("constitution.yaml", "- a\n")
-    stopped(small.look("D11"), REFUSED)
-    (small.root / "constitution.yaml").unlink()
-    idle(
-        small.look("D11"),
-        "there is no `constitution.yaml`, so nothing is claimed and the module checks nothing",
-    )
 
 
 @item(75, "D11 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_d11(play: Callable[..., None]) -> None:
-    play(
-        d11_sound_entries,
-        d11_no_entry,
-        *(partial(d11_no_list, value=value) for value in ("MT-1", {}, MEANT, 0, False)),
-        partial(d11_entry_of_another_form, entry="MT-1", evidence="it has no keys"),
-        partial(
-            d11_entry_of_another_form,
-            entry={"scenario": "MT-1", "seen": "RED"},
-            evidence="its keys are `scenario`, `seen`",
-        ),
-        partial(d11_no_such_scenario, named="MT-6", shown="`scenario: MT-6`"),
-        partial(d11_no_such_scenario, named=["MT-1"], shown="`scenario` holds no text"),
-        partial(d11_no_wrong_end, named="ENVELOPED", shown="`seen: ENVELOPED`"),
-        partial(d11_no_wrong_end, named="ASKED", shown="`seen: ASKED`"),
-        *(partial(d11_no_reason, reason=reason) for reason in ("", " \n", None, ["x"])),
-        d11_two_for_one_end,
-        d11_reads_past_other_settings,
-    )
+    play(*accepting.of_the_check("D11"), d11_reads_past_other_settings)
 
 
 # ---------------------------------------------------------------- the entry

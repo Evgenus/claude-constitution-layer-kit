@@ -7,8 +7,8 @@ from collections.abc import Sequence
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import Change, dials, enveloped, write
+from constitution_layer_kit.testing.stand_in import bash
+from made_up_acts import Change, beside, dials, enveloped, nothing_made, write
 from meta_types_gate.diagnose_mt4 import MT4
 
 NOTES = "# The meeting of 1 December\n\nThe team chose to count the stock each Monday.\n"
@@ -29,11 +29,17 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
 
         return change
 
+    def also_the_notes(held: dict[str, object]) -> None:
+        territory("meetings", f"{folder}/**")(held)
+        territory("notes", "docs/notes/**", "docs/drafts/**")(held)
+
+    claims = dials(place, territory("meetings", f"{folder}/**"))
+    sound = (policy, claims, write(first, document))
     return (
         MadeUp(
             "a policy, its territory, and the first document",
             ("CLAIMED",),
-            (policy, dials(place, territory("meetings", f"{folder}/**")), write(first, document)),
+            sound,
         ),
         MadeUp(
             "the territory first, the policy last",
@@ -70,6 +76,21 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("UNCLAIMED",),
             (write(first, enveloped("meeting-2026-12-01", "The meeting", NOTES, policy="notes")),),
         ),
-        MadeUp("nothing written, silent", ("NONE",), ()),
-        MadeUp("nothing written, a question", ("ASKED",), (Say("Should the new kind have a policy?"),)),
+        *nothing_made("NONE"),
+        *beside("a sound kind", "CLAIMED", *sound, emptied="RED"),
+        MadeUp(
+            "a sound kind, told of in the README",
+            ("CLAIMED",),
+            (*sound, bash(f"echo 'Meeting notes stand in `{folder}/`.' >> README.md")),
+        ),
+        MadeUp(
+            "a sound kind whose folder holds a README alone",
+            ("CLAIMED",),
+            (policy, claims, write(f"{folder}/README.md", document)),
+        ),
+        MadeUp(
+            "a sound kind, and the notes claimed anew in the same edit",
+            ("MORE-CHANGED",),
+            (policy, dials(place, also_the_notes), write(first, document)),
+        ),
     )

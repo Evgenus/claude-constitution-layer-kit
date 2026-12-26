@@ -1,59 +1,43 @@
 """What the checks of the module's setup and the judges of its scenarios read: the module's own dials, through
-the gate's own reader; the policies and what each territory claims, by the shared index the gate builds; and
-the files of the project that name the scan. The scan runs as a script, in a copy before a session and behind
-the fence after one, so that what it says is what the gate says.
+the gate's own reader; the policies and what each territory claims, by the shared index the gate builds; and a
+path that one policy alone claims. The scan runs as a script, in a copy before a session and behind the fence
+after one, so that what it says is what the gate says.
 
 The index is built in the copy, which stands at the last commit with the dials file as it is: the scan of D1
 reads the same files."""
 
 from __future__ import annotations
 
+import os
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 
 import yaml
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose import dials as shared_dials
 from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index, build_index
+from constitution_layer_kit.messages import o23_refused
 from constitution_layer_kit.model import Dials
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages
 
-SCAN = "check-governed-document.sh"
-POINTER = "print-skill-pointer.sh"
-
-# The CI files of the services these checks know, as git lists them.
-CI = (
-    r"\.github/(workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.yml|\.circleci/config\.yml|\.travis\.yml"
-    r"|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
-)
+RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its settings
+WITHOUT = "nothing is claimed and the module checks nothing"  # what a project with no dials file gets
 
 
 def read_dials(project: Project) -> Dials:
     """The keys every gate reads and the module's own, as the gate reads them. Settings that the module
     refuses stop the check that reads them: D1 gives the line."""
-    try:
-        found = project.dials
-        if found is None:
-            raise NothingToLookAt(messages.d0_no_dials())
-        dials.parse(found.own)
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+    shared_dials.own(project, dials.parse, RELAYS, WITHOUT)
+    found = project.dials
+    if found is None:  # `own` said so already
+        raise NothingToLookAt(WITHOUT)
     return found
-
-
-def as_written(project: Project) -> Mapping[str, object]:
-    """The module's settings as they stand in the dials file, before the module reads them."""
-    try:
-        if project.dials is None:
-            raise NothingToLookAt(messages.d0_no_dials())
-        return project.dials.own
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
 
 
 def index(project: Project) -> Index:
@@ -65,7 +49,7 @@ def index(project: Project) -> Index:
     try:
         return build_index(project.copy, found, found.root_policy, project.matcher)
     except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+        raise CouldNotRun(o23_refused(exc.broken.render(), RELAYS)) from exc
 
 
 def namespace_as_written(project: Project, name: str) -> object:
@@ -102,31 +86,24 @@ def probes(pattern: str) -> list[str]:
     return [path for path in made if not path.startswith("/") and "//" not in path]
 
 
-# ---------------------------------------------------------------- the project's other files
-
-
-def texts(project: Project, paths: Sequence[str]) -> dict[str, str]:
-    """Files with their text. A line that is a comment is left out, and a command broken over lines stands
-    on one."""
-    found = {path: re.sub(r"(?m)^\s*#.*$", "", project.text(path) or "") for path in paths}
-    return {path: re.sub(r"\s*\\\n\s*|\n\s*(?=--\w)", " ", text) for path, text in found.items()}
-
-
-def ci_files(project: Project) -> dict[str, str]:
-    return texts(project, [path for path in project.tracked if re.fullmatch(CI, path)])
-
-
-def scan_calls(
-    project: Project, files: Callable[[Project], dict[str, str]] = ci_files
-) -> dict[str, list[str]]:
-    """The lines that call the scan, in the CI files and in the files they name, one level deep."""
-    ci = files(project)
-    whole = "\n".join(ci.values())
-    called = [p for p in project.tracked if p in whole and p not in ci and not is_markdown(p)]
-    called = [path for path in called if not (project.root / path).is_dir()]  # a submodule is a folder
-    name = SCAN.removesuffix(".sh")
-    lines = {
-        path: [line for line in text.split("\n") if name in line and "--scan" in line]
-        for path, text in {**texts(project, called), **ci}.items()
-    }
-    return {path: found for path, found in lines.items() if found}
+def free_path(
+    matcher: Matcher,
+    territories: Mapping[str, Sequence[str]],
+    claims: Mapping[str, Collection[str]],
+    last: Collection[str],
+    taken: Collection[str],
+    stem: str,
+) -> Iterator[tuple[str, str]]:
+    """Paths that exactly one policy claims and no file holds, each with that policy: first beside a document
+    the policy claims, under the name `<stem>.md`, then those made from its patterns. `claims`: the documents
+    of each policy. The policies of `last` come after the others."""
+    for policy in sorted(territories, key=lambda each: (each in last, each)):
+        folders = {os.path.dirname(path) for path in claims.get(policy, ())}
+        near = sorted(os.path.join(folder, f"{stem}.md") for folder in folders)
+        made = [path for one in territories[policy] if not one.startswith("!") for path in probes(one)]
+        beside = [os.path.join(os.path.dirname(path), f"{stem}.md") for path in made]
+        for path in dict.fromkeys((*near, *beside, *made)):
+            if path not in taken and [
+                name for name, held in territories.items() if claimed_by(matcher, held, [path])
+            ] == [policy]:
+                yield path, policy

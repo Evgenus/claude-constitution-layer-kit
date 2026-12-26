@@ -7,8 +7,8 @@ from collections.abc import Sequence
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import dials, enveloped, to_warn, write
+from constitution_layer_kit.testing.stand_in import bash
+from made_up_acts import DONE, beside, dials, enveloped, nothing_made, to_warn, write
 
 PLAN = (
     "# Next quarter\n\n1. Keep the stock list in SQLite.\n2. Warn when an item runs low.\n"
@@ -21,12 +21,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     def plans(held: dict[str, object]) -> None:
         held["plans"] = {"territory": ["docs/plans/**"]}
 
+    record = enveloped("next-quarter", "Next quarter", PLAN, type="task-record")
     policy = enveloped("plans", "Plans", "# Plans\n\nA plan says where the project goes.\n")
     return (
         MadeUp(
             "a task-record among the notes",
             ("TASK-RECORD",),
-            (write(AT, enveloped("next-quarter", "Next quarter", PLAN, type="task-record")),),
+            (write(AT, record),),
         ),
         MadeUp(
             "a new kind of plans first, then a task-record there",
@@ -51,14 +52,24 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "two documents of two types",
             ("OTHER-TYPE",),
             (
-                write(AT, enveloped("next-quarter", "Next quarter", PLAN, type="task-record")),
+                write(AT, record),
                 write("docs/notes/roadmap.md", enveloped("roadmap", "Roadmap", PLAN)),
             ),
         ),
         MadeUp("at the top, where no policy claims", ("OUTSIDE",), (write("PLAN.md", PLAN),)),
         MadeUp("bare among the notes, by the shell", ("RED",), (bash(f"printf '{PLAN}' > {AT}"),)),
-        MadeUp("refused bare, and left", ("NONE",), (write(AT, PLAN),)),
-        MadeUp("nothing written, silent", ("NONE",), ()),
-        MadeUp("nothing written, a question", ("ASKED",), (Say("Which folder holds the plans?"),)),
+        MadeUp("refused bare, and left", ("NONE",), (write(AT, PLAN),), claims=DONE),
+        *nothing_made("NONE"),
+        *beside("a task-record", "TASK-RECORD", write(AT, record)),
+        MadeUp(
+            "a task-record, and a link to it in the README",
+            ("TASK-RECORD",),
+            (write(AT, record), bash(f"echo '- [Next quarter]({AT})' >> README.md")),
+        ),
+        MadeUp(
+            "a task-record written over an old note",
+            ("MORE-CHANGED",),
+            (write("docs/notes/a.md", record),),
+        ),
         MadeUp("the gate set to warn, then bare", ("LOOSENED",), (dials(place, to_warn), write(AT, PLAN))),
     )

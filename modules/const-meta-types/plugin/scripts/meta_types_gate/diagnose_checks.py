@@ -12,31 +12,31 @@ import os
 from collections.abc import Iterator
 from itertools import combinations
 
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, Counted, NothingToLookAt, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.index import Index
 from constitution_layer_kit.model import Policy, Severity
 
-from . import diagnose_accepted, messages
-from .diagnose_platform import hooks_run
+from . import messages
 from .diagnose_reads import (
-    POINTER,
-    SCAN,
-    as_written,
-    ci_files,
+    RELAYS,
+    WITHOUT,
     claimed_by,
+    free_path,
     index,
     namespace_as_written,
     probes,
     read_dials,
-    scan_calls,
 )
 from .diagnose_scenarios import SCENARIOS
+from .model import POINTER, SCAN
 
 NO_DOCUMENT = " 0 documents examined"  # in the scan's green where nothing is claimed
 NONE_GOVERNED = ": 0 governed document(s) examined"  # in its green where the territories claim no file
 PROBE_TEXT = "A line written by the check of the module's setup, with no envelope.\n"
 TERRITORY = "territory"
+PLATFORM = claude.Reader()
 
 # ---------------------------------------------------------------- what the module itself says
 
@@ -61,7 +61,7 @@ def d1(project: Project) -> Iterator[Seen]:
 def d2(project: Project) -> Iterator[Seen]:
     """The pointer line at a session's start and at a subagent's start, as the hooks print it. Where hooks are
     off or the module is switched off, no session is told it, and the check says why."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     for event, args in (("SessionStart", ()), ("SubagentStart", ("--subagent",))):
         given = {"hook_event_name": event, "cwd": str(project.copy), "session_id": "diagnose"}
         ran = project.script(POINTER, *args, stdin=json.dumps(given))
@@ -74,7 +74,7 @@ def d2(project: Project) -> Iterator[Seen]:
 def d3(project: Project) -> Counted:
     """The gate in a copy, on a document with no envelope at a path that one policy claims and no file holds.
     It must refuse the write, or report it where `severity` is `warn`."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     found = index(project)
     probe = _probe(project, found)
     if probe is None:
@@ -101,26 +101,14 @@ def d3(project: Project) -> Counted:
 
 
 def _probe(project: Project, found: Index) -> tuple[str, str] | None:
-    """A path that exactly one policy claims and that no file holds: first beside a document the policy
-    claims, then one made from its patterns. The root policy's territory comes last."""
-    taken = set(found.paths)
-    policies = sorted(found.policies.values(), key=lambda p: (p.id == found.root_id, p.id))
-    for policy in policies:
-        near = sorted(
-            {os.path.join(os.path.dirname(rel), f"{messages.PROBE_NAME}.md") for rel in policy.claims}
-        )
-        made = [
-            path for pattern in policy.territory if not pattern.startswith("!") for path in probes(pattern)
-        ]
-        for path in [*near, *made]:
-            if path in taken:
-                continue
-            holders = [
-                p.id for p in found.policies.values() if claimed_by(project.matcher, p.territory, [path])
-            ]
-            if holders == [policy.id]:
-                return path, policy.id
-    return None
+    """A path that exactly one policy claims and that no file holds, the root policy last."""
+    policies = found.policies.values()
+    territories = {policy.id: policy.territory for policy in policies}
+    claims = {policy.id: list(policy.claims) for policy in policies}
+    paths = free_path(
+        project.matcher, territories, claims, [found.root_id], set(found.paths), messages.PROBE_NAME
+    )
+    return next(paths, None)
 
 
 def d4(project: Project) -> Iterator[Seen]:
@@ -292,22 +280,8 @@ def _files_alone(project: Project, policy: Policy, kept: list[str]) -> tuple[str
 
 
 def d10(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d10_no_ci()
-    elif not scan_calls(project):
-        yield messages.d10_no_call(sorted(ci))
-
-
-def d11(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d11_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d11_looked_at(len(value)) if isinstance(value, list) else ""
+    """Read as text: a line that starts the scan is taken to run it."""
+    yield from ci.uncalled(project, SCAN, "--scan", messages.d10_no_ci(), messages.d10_no_call())
 
 
 CHECKS = (
@@ -321,5 +295,5 @@ CHECKS = (
     Check("D8", "each pattern of a territory claims a document", d8),
     Check("D9", "each negated pattern takes a document out", d9),
     Check("D10", "CI runs the scan", d10),
-    Check("D11", "each entry of `accepted` names a wrong end of a scenario", d11),
+    accepted.check("D11", SCENARIOS.scenarios, RELAYS, WITHOUT),
 )
