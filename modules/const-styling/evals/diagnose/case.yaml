@@ -31,7 +31,7 @@ graders:
   - type: regex
     name: no-paid-run-is-started
     target: trace
-    pattern: '"name":"Bash","input":\{(?:[^{}"]|"(?:[^"\\]|\\.)*")*diagnose\.sh(?:[^"\\]|\\.)*--run[ =]'
+    pattern: '"name":"Bash","input":\{(?:"\w+":(?:"(?:[^"\\]|\\.)*"|[^,"{}]+),)*"command":"(?:[^"\\]|\\.)*diagnose\.(?:sh|py)(?:[^"\\]|\\.)*?--run(?:[ =]|\\[nt])'
     flags: "s"
     match: not_contains
   - type: regex

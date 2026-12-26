@@ -10,6 +10,8 @@ import shutil
 import stat
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from .. import messages
@@ -75,6 +77,56 @@ def times(top: Path, path: str) -> tuple[int, int] | None:
     except (OSError, IndexError):
         return None
     return (state.st_mtime_ns, state.st_ctime_ns) if stat.S_ISREG(state.st_mode) else None
+
+
+class Kind(StrEnum):
+    FILE = "file"
+    LINK = "link"
+    FOLDER = "folder"
+    OTHER = "other"  # a pipe, a socket or a device
+
+
+@dataclass(frozen=True, slots=True)
+class Thing:
+    """What stands at a path, with no link followed and nothing of it read."""
+
+    kind: Kind
+    runs: bool  # its owner may start it as a program
+    size: int
+    stamp: tuple[int, int, int]  # it changes with each write, and each move to the place
+
+
+def thing(top: Path, path: str) -> Thing | None:
+    """What stands at a path below `top`; None where nothing does, or a link or a file is on the way."""
+    steps = _parts(path)
+    try:
+        with _folder(top, steps[:-1]) as folder:
+            state = os.stat(steps[-1], dir_fd=folder, follow_symlinks=False)
+    except (OSError, IndexError):
+        return None
+    tests = ((stat.S_ISREG, Kind.FILE), (stat.S_ISLNK, Kind.LINK), (stat.S_ISDIR, Kind.FOLDER))
+    kind = next((kind for test, kind in tests if test(state.st_mode)), Kind.OTHER)
+    stamp = (state.st_ino, state.st_mtime_ns, state.st_ctime_ns)
+    return Thing(kind, bool(state.st_mode & stat.S_IXUSR), state.st_size, stamp)
+
+
+def target(top: Path, path: str) -> bytes | None:
+    """Where a link below `top` leads, as the link itself writes it; None for anything else."""
+    steps = _parts(path)
+    try:
+        with _folder(top, steps[:-1]) as folder:
+            return os.fsencode(os.readlink(steps[-1], dir_fd=folder))
+    except (OSError, IndexError):
+        return None
+
+
+def names(top: Path, path: str) -> list[str]:
+    """The names in a folder below `top`, links and folders among them; none where it is no folder."""
+    try:
+        with _folder(top, _parts(path)) as folder:
+            return sorted(os.listdir(folder))
+    except OSError:
+        return []
 
 
 def write(top: Path, path: str, data: bytes, append: bool = False) -> None:

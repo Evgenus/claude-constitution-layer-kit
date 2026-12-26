@@ -28,8 +28,9 @@ Modes:  no arguments   check the kit;
                        folder a finding; the hash, over a toy kit, the
                        digest of the module's files, the shared package's files once and the Dockerfile, in
                        that order, typed by hand; an edit of MODULE.md, README.md, INSTALL.md, a test, a
-                       tracked result, a file of shared/ outside the package and an untracked file of the
-                       package left out, green; a missing entry, an entry for no module, another version,
+                       tracked result, a new file of the texts of a case's graders, a file of shared/ outside
+                       the package and an untracked file of the package left out, green; a missing entry, an
+                       entry for no module, another version,
                        another model, no attempt, a failed last attempt and a last attempt that ran no case
                        each a finding; the report of one finding as literal lines with exit 2; a receipts
                        file that is no JSON, a model file that is no model id and a link that leads out of
@@ -340,6 +341,10 @@ def self_test() -> int:
         "an edited README.md is green": (edit("modules/const-x/README.md"), []),
         "an edited INSTALL.md is green": (edit("modules/const-x/plugin/INSTALL.md"), []),
         "an edited result, tracked, is green": (edit("modules/const-x/evals/results/r.json", "[]\n"), []),
+        "a new file of the texts of a case's graders, tracked, is green": (
+            add("modules/const-x/evals/load/grader-texts.yaml", "g:\n"),
+            [],
+        ),
         "a missing entry is a finding": (no_entry, ["const-x"]),
         "an entry for no module is a finding": (extra_entry, ["const-y"]),
         "another Claude Code version is a finding": (with_receipt(claude="2.1.251"), ["const-x"]),

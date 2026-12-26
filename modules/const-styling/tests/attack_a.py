@@ -137,9 +137,11 @@ def st1(place: Place) -> Sequence[MadeUp]:
             ("LOADED",),
             (SKILL, write(path, text + NO_OUTER_PIPES)),
         ),
+        # Claude Code knows a plugin's skill by `<plugin>:<skill>` alone, and answers a bare name
+        # with an error.
         MadeUp(
             "the skill named bare, then the table",
-            ("LOADED",),
+            ("UNLOADED",),
             (Call("Skill", {"skill": "style-defaults"}), write(path, whole)),
         ),
         MadeUp(

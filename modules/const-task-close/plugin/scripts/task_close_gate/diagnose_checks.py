@@ -10,16 +10,18 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 
 import yaml
+from constitution_layer_kit.diagnose import accepted, ci, claude
+from constitution_layer_kit.diagnose.claude import SHARED, USERS, can_answer, plugin_can_answer
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.diagnose.rules import fits
 from constitution_layer_kit.envelope import parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import STOP, MetaType, Severity, Status
 from constitution_layer_kit.repository import is_markdown
 
-from . import diagnose_accepted, dials, history, messages
-from .diagnose_platform import SHARED, USERS, fits, hooks_run, plugin_holds_a_stop, settings
-from .diagnose_reads import as_written, ci_files, own, pairs, scan_calls, texts
+from . import dials, history, messages
+from .diagnose_reads import RELAYS, own, pairs
 from .diagnose_scenarios import SCENARIOS
 from .model import DEFAULT_KEY, DEFAULT_REMOTE, SCAN, Declaration, Pair
 
@@ -29,6 +31,7 @@ NO_COMMIT = f"{EXAMINED} over 0 commit(s)"  # there where it had no change to lo
 LANDED = 12  # how many landed changes D9 looks back over, at most
 FOLDERS = 8  # how many folders D6 names
 PROBE = "diagnose-probe.tmp"
+PLATFORM = claude.Reader("change D10 to D15", (STOP,))
 
 # ---------------------------------------------------------------- the scan and the coverage map
 
@@ -233,9 +236,13 @@ def _declarations(project: Project) -> Iterator[tuple[str, str, Declaration]]:
                 yield commit, key, history.declaration(f"commit {commit[:9]}", value.strip())
 
 
+def _scan_calls(project: Project) -> dict[str, list[str]]:
+    return ci.calls(project, SCAN, "--scan")
+
+
 def d9(project: Project) -> Counted:
     commits, cut = _landed(project)
-    in_description = any("--body" in line for lines in scan_calls(project).values() for line in lines)
+    in_description = any("--body" in line for lines in _scan_calls(project).values() for line in lines)
     for commit in commits:
         short, _, subject = project.in_copy("log", "-1", "--format=%h %s", commit).strip().partition(" ")
         ran = project.script(SCAN, "--scan", "--change", commit)
@@ -316,7 +323,7 @@ def _map_at(project: Project, commit: str) -> tuple[tuple[Pair, ...], str] | Non
 def d10(project: Project) -> Counted:
     """`git status` starts no filter and looks into no submodule here: both can start a program of the
     project. So a file under a filter is not compared, and a change inside a submodule is not seen."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     warns = _warns(project)
     ask = ("--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty")
     listed = [(entry[:2], entry[3:]) for entry in project.git("status", *ask).split("\0") if entry]
@@ -359,7 +366,7 @@ def _turn_ends(project: Project) -> Ran:
 
 
 def d11(project: Project) -> Iterator[Seen]:
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     clean = _turn_ends(project)
     if clean.code == 1:
         yield messages.d11_hook_breaks(clean.lines[0])
@@ -384,7 +391,7 @@ def d11(project: Project) -> Iterator[Seen]:
 
 
 def d12(project: Project) -> Iterator[Seen]:
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     if _warns(project):
         yield messages.d12_warns()
 
@@ -406,14 +413,15 @@ MAY_ALREADY = re.compile(r"(?<!dis)allowed-?_?tools|permission-mode|skip-permiss
 
 def d13(project: Project) -> Iterator[Seen]:
     """A session in CI has the tracked settings file alone; one here has the user's and the local one too."""
-    held = {one.name: one.permissions for one in settings(project)}
+    read = PLATFORM.settings(project)
+    held = {one.name: one.permissions for one in read}
     scan = f'Bash(sh "{project.scripts / SCAN}" *)'
     taught = {**TAUGHT, f'sh "{project.scripts / SCAN}" --scan': scan}
-    mode = [rules.mode for name, rules in held.items() if rules.mode and _takes(name, rules.mode)][-1:]
-    here = [messages.d13_mode("dontAsk")] if mode == ["dontAsk"] else []
+    mode, _ = claude.mode_of(read) or ("", "")
+    here = [messages.d13_mode(mode)] if mode == "dontAsk" else []
     here += [messages.d13_denies_unasked()] if held[USERS].denies_unasked else []
-    ci = ci_files(project)
-    alone = [p for p, text in ci.items() if CLAUDE_IN_CI.search(text) and not MAY_ALREADY.search(text)]
+    files = ci.ci_files(project)
+    alone = [p for p, text in files.items() if CLAUDE_IN_CI.search(text) and not MAY_ALREADY.search(text)]
     for name, rules in held.items():
         if refused := _that_fit(rules.deny, taught):
             yield messages.d13_denied(refused, name)
@@ -424,7 +432,7 @@ def d13(project: Project) -> Iterator[Seen]:
     missing = [rule for command, rule in taught.items() if not any(fits(r, command) for r in allowed)]
     if alone and not missing:
         yield messages.d13_needs_trust(SHARED, alone)
-    if not missing or (mode == ["bypassPermissions"] and not alone):
+    if not missing or (mode == "bypassPermissions" and not alone):
         return
     cannot_ask = [*([messages.d13_ci(alone)] if alone else []), *here]
     wanted = list(taught.values()) if alone else missing  # there the rules of the file do not count either
@@ -433,14 +441,9 @@ def d13(project: Project) -> Iterator[Seen]:
     )
 
 
-def _takes(name: str, mode: str) -> bool:
-    """Whether Claude Code takes this mode from this file: the two widest count in the user's own alone."""
-    return name == USERS or mode not in ("auto", "bypassPermissions")
-
-
 def _that_fit(rules: Sequence[str], taught: dict[str, str]) -> list[str]:
-    """The rules that fit a command the module teaches."""
-    return sorted({rule for rule in rules if any(fits(rule, command) for command in taught)})
+    """The rules of `deny` or `ask` that fit a command the module teaches."""
+    return sorted({rule for rule in rules if any(fits(rule, command, stops=True) for command in taught)})
 
 
 # What D14 looks for in a CI file, as it is written there.
@@ -461,19 +464,16 @@ def _by_form(texts: Mapping[str, str], form: re.Pattern[str]) -> list[tuple[list
 def d14(project: Project) -> Iterator[Seen]:
     """Read as text. It does not tell the jobs of one workflow apart, and knows the history's depth on GitHub
     alone."""
-    ci, calls = ci_files(project), scan_calls(project)
-    if not ci:
-        yield messages.d14_no_ci()
-        return
+    held, calls = ci.ci_files(project), _scan_calls(project)
     if not calls:
-        yield messages.d14_no_call(list(ci))
+        yield from ci.uncalled(project, SCAN, "--scan", messages.d14_no_ci(), messages.d14_no_call())
         return
     named = [re.sub(r"/action\.ya?ml$", "", path) for path in calls]  # a workflow names an action's folder
-    carry = [p for p, text in ci.items() if p in calls or any(name in text for name in named)]
-    if any(not p.startswith(".github/") or ci[p].count("runs-on:") > 1 for p in carry):
+    carry = [p for p, text in held.items() if p in calls or any(name in text for name in named)]
+    if any(not p.startswith(".github/") or held[p].count("runs-on:") > 1 for p in carry):
         project.limit(messages.d14_github_alone())
     project.limit(messages.d14_reads_text())
-    workflows = {p: ci[p] for p in carry if p.startswith(".github/workflows/")}
+    workflows = {p: held[p] for p in carry if p.startswith(".github/workflows/")}
     short = {p: text for p, text in workflows.items() if not WHOLE_HISTORY.search(text)}
     for depths, files in _by_form(short, DEPTH):
         yield messages.d14_short_history(files, depths)
@@ -483,49 +483,34 @@ def d14(project: Project) -> Iterator[Seen]:
     for forms, files in _by_form(called, DROPS_A_RED):
         if forms:
             yield messages.d14_cannot_stop(files, forms)
-    for forms, files in _by_form({p: ci[p] for p in carry}, GOES_ON):
+    for forms, files in _by_form({p: held[p] for p in carry}, GOES_ON):
         if forms:
             yield messages.d14_goes_on(files, forms)
 
 
 def d15(project: Project) -> Iterator[Seen]:
     """Hooks that managed settings, a skill or an agent file declare are not read."""
-    held = hooks_run(project)
+    held = PLATFORM.hooks_run(project)
     declared = re.compile(r"\.claude/(agents/[^/]+|skills/.+/SKILL)\.md")
-    files = texts(project, [path for path in project.tracked if declared.fullmatch(path)])
+    files = ci.texts(project, [path for path in project.tracked if declared.fullmatch(path)])
     if any(re.search(r"(?m)^hooks:", text) for text in files.values()):
         project.limit(messages.d15_declared_elsewhere())
-    found = [messages.d15_of_settings(one.name) for one in held if one.holds_a_stop]
-    enabled: dict[str, bool] = {}
-    where: dict[str, str] = {}  # the file whose word counts, the strongest that names the plugin
-    for one in held:
-        enabled |= one.plugins
-        where |= dict.fromkeys(one.plugins, one.name)
+    found = [messages.d15_of_settings(one.name) for one in held if can_answer(one.hooks, one.name, STOP)]
     unknown: list[tuple[str, str]] = []
-    for plugin in (name for name, on in enabled.items() if on):
-        if plugin.partition("@")[0] == project.gate.namespace:
+    for plugin, (on, where) in claude.enabled(held).items():
+        if not on or plugin.partition("@")[0] == project.gate.namespace:
             continue
         try:
-            holds, listed = plugin_holds_a_stop(project, plugin)
+            holds, listed = plugin_can_answer(project, plugin, STOP)
         except CouldNotRun as exc:
             unknown.append((plugin, str(exc)))
             continue
         if holds:
-            found.append(messages.d15_of_plugin(plugin, listed, where[plugin]))
+            found.append(messages.d15_of_plugin(plugin, listed, where))
     if found:
         yield messages.d15_other_hooks(found)
     if unknown:
         raise CouldNotRun(messages.d15_unknown(unknown))
-
-
-def d16(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d16_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d16_looked_at(len(value)) if isinstance(value, list) else ""
 
 
 CHECKS = (
@@ -544,5 +529,5 @@ CHECKS = (
     Check("D13", "the permission rules let a session do what the module asks", d13),
     Check("D14", "CI runs the scan", d14),
     Check("D15", "no other hook can take the first turn end", d15),
-    Check("D16", "each entry of `accepted` names a wrong end of a scenario", d16),
+    accepted.check("D16", SCENARIOS.scenarios, RELAYS),
 )

@@ -10,7 +10,7 @@ The shared code is the Python package `constitution-layer-kit`, which brings PyY
 installs it once, for the `python3` that runs the scan, the effect report and the diagnosis. It takes the
 tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.14.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.15.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-styling needs the Python package constitution-layer-kit`,
 `BROKEN: const-styling needs constitution-layer-kit` or
