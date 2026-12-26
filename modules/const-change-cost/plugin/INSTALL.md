@@ -27,7 +27,9 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
    the same after each turn, for its own session only. Where Claude Code has moved that session's
-   transcript, it first logs the new place in the start log. The skill `share-costs` tells a session how to put the counts into a pull
+   transcript, it first logs the new place in the start log. At a start, one more line comes while a
+   counted model has no official price, or while the project's saved prices cannot be read. The skill
+   `share-costs` tells a session how to put the counts into a pull
    request and a merge commit. It tells the session to share them only when a person starts it. A person starts
    it by a command, or by asking the session to open a pull request or make a merge. A hook never
    starts it. The pinned ccusage comes with the plugin as a manifest and a lockfile in its folder
@@ -52,8 +54,33 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 <a id="dials"></a>
 ## Settings
 
-This module has no dials of its own, and step 6 says what its effect report reads from
-`constitution.yaml`.
+The module works with no setting. It has one, in the project's `constitution.yaml`: the official price of a
+model that the pinned ccusage does not know. The numbers are dollars per single token. Each is the number of
+the [price page](https://platform.claude.com/docs/en/about-claude/pricing), divided by 1,000,000.
+
+```yaml
+const-change-cost:
+  pricing_overrides:        # default: none; the plugin's own list, then the model's family, give the price
+    claude-example-9-1:     # an example: write the model and the numbers of the page
+      inputCostPerToken: 0.000004
+      outputCostPerToken: 0.00002
+      cacheCreationInputTokenCost: 0.000005    # the page's cache write of 5 minutes
+      cacheReadInputTokenCost: 0.0000002
+      fastMultiplier: 2     # optional: how many times this price a reply in fast mode costs
+```
+
+A price above $0.001 for one token is refused: it was most likely copied per million. A setting that cannot
+be read never stops the count. The count goes on without it, says what is wrong and exits 1. The next
+session's start says it too.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Give a new model its official price.** Set `pricing_overrides` to an entry for the model. Each commit that
+  lacked the price is counted again while its transcript stands. The skill `share-costs` tells a session how.
+
+After a change, run `count-costs.sh --all` of step 3. It refuses a key the module does not know. Step 6 says
+what the effect report reads from the same file.
 
 ## Run and observe
 
@@ -62,7 +89,8 @@ This module has no dials of its own, and step 6 says what its effect report read
    sh "<plugin root>/scripts/count-costs.sh" --all
    ```
    A commit is counted once its window is complete, which is when the session has a record dated after
-   the commit. Each count is one line, written once and never made again. Where it knows no data folder
+   the commit. Each count is one line. It is made again only where a model of it had no official price, and kept
+   only with the same tokens and no worse price. Where it knows no data folder
    to install ccusage into, it says so: start a session in this project, which records the data
    folder, and run it again.
 4. **The report**, run by a person or by a session at their word, from anywhere in the clone:
@@ -80,7 +108,10 @@ This module has no dials of its own, and step 6 says what its effect report read
    A model's name can be a path, so the trailers, the block and the notes show only its last part.
    `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
    The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
-   publishes every count and cost. Every cost is the list price of ccusage's table at the pinned version, not what anyone paid.
+   publishes every count and cost. Every cost is a list price, not what anyone paid.
+   A model that the pinned ccusage does not know gets the price the project saved, else the official one the
+   plugin ships. Else it gets the price of the newest model of its family in those two lists. Such a cost reads
+   "about $…", and the line names both models.
    The skill `share-costs` runs `--pr` and `--trailer` for a pull request or a merge that the person asks for.
    A session that cannot ask, such as `claude -p` or mode `dontAsk`, is refused them unless rules or its
    permission mode allow them. These three rules do, in `permissions.allow` or after `--allowedTools`:
@@ -106,7 +137,8 @@ This module has no dials of its own, and step 6 says what its effect report read
    `Bash(gh pr merge *)`.
    `--notes` and `setup-commit-log.sh` get no rule, since they wait for a person's word. `count-costs.sh --all`
    gets none, since it can install ccusage with `npm`. Without it, the lines leave out each commit that no pass
-   has counted yet, such as one made in the same turn. Their last line says how many were counted.
+   has counted yet, such as one made in the same turn. A price saved in that turn does not reach the lines
+   either: they still read "about" until a later pass. Their last line says how many were counted.
 5. Where the logs live: the two logs and the file of counts, in the folder `const-change-cost/` of the
    clone's git common directory. Every worktree of the clone shares them: the start log, the commit log
    and the file of counts. They are never committed or pushed, and the module writes no file in the working tree.
@@ -119,8 +151,7 @@ This module has no dials of its own, and step 6 says what its effect report read
    sh <plugin root>/scripts/effect-report.sh --transcripts <dir> --since <YYYY-MM-DD>
    ```
    `<dir>` is the folder where Claude Code keeps this project's session transcripts. A run by hand
-   reads sessions only through that folder. This module has no dials of its own, and the report is
-   its only part that reads `constitution.yaml`. It takes the kernel keys, the namespaces'
+   reads sessions only through that folder. The report reads `constitution.yaml` too. It takes the kernel keys, the namespaces'
    territories and, under `const-change-cost`, the keys `severity` and `log_dir`. Leave `log_dir`
    unset: no other part writes to that folder, so the report would find no session there. `--since`
    keeps what happened on or after that date. It blocks nothing and is never red: exit 0 once
