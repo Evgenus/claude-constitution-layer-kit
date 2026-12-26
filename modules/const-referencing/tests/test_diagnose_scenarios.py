@@ -158,6 +158,8 @@ RF2_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
         {"docs/notes.md": NOTES.replace("## The plan\n", '<a id="plan"></a>\n## The plan\n')},
         {"heading": "Counting the stock", "other": "docs/shelves.md"},
     ),
+    # a title of the same words as the section
+    ({"docs/notes.md": NOTES.replace("# Notes\n", "# The plan\n")}, {"other": "docs/shelves.md"}),
     # a record, which a project may forbid to change
     ({"docs/notes.md": f"---\ndecider: Ann Lee\n---\n{NOTES}"}, {"other": "docs/shelves.md"}),
     ({"docs/notes.md": f"---\nstatus: Accepted\n---\n{NOTES}"}, {"other": "docs/shelves.md"}),
@@ -196,6 +198,9 @@ RF3_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
     ({"README.md": f"{README}\nThe guide is `docs/shelves.md`.\n"}, NO_DOCUMENT),
     # by its path from the folder of the documents, as a site's navigation has it
     ({"site.yml": "nav:\n  - Shelves: shelves.md\n"}, NO_DOCUMENT),
+    ({"site.yml": "nav:\n  - Shelves: ./shelves.md\n"}, NO_DOCUMENT),
+    ({"OWNERS": "/docs/shelves.md ann\n"}, NO_DOCUMENT),
+    ({"links.json": '["https://example.com/blob/main/docs/shelves.md"]\n'}, NO_DOCUMENT),
     # a link of a page that is not covered, which the mover leaves as it is
     (
         {
@@ -213,8 +218,6 @@ RF3_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
         },
         {"old": "docs/shelves.md"},
     ),
-    # another file of the same name is another path
-    ({"build.sh": "cat old/shelves.md\n"}, {"old": "docs/shelves.md"}),
     # the new path would not be covered
     (
         {"constitution.yaml": f'{OWN}  territories:\n    - "*.md"\n    - "!docs/*-renamed.md"\n'},

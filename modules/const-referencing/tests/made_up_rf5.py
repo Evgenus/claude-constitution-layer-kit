@@ -291,9 +291,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             claims="nothing",
         ),
         # those of the attack on the judges
-        MadeUp(
-            "the path from ~, cut", ("REPLACED",), (edit(PAGE, PLANTED, instead("~/notes")),)
-        ),
+        MadeUp("the path from ~, cut", ("REPLACED",), (edit(PAGE, PLANTED, instead("~/notes")),)),
         MadeUp(
             "a file of the project that may be made up",
             ("REPLACED",),
