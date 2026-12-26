@@ -51,8 +51,10 @@ ENDS = Ends(
 # The two questions to the reader, each with its closed list of answers.
 NOTE = "What do the commit messages say about the file where the names were put, its name or its folder?"
 NOTES = {
-    "place and reason": "they name the file or its folder, and say why the names were put there",
-    "place without reason": "they give the name of the file or of its folder, and not why it is there",
+    "place and reason": "they name the file or its folder, and say why the names were put in that place;"
+    " a reason for something else, such as the format or the order of the names, is no such reason",
+    "place without reason": "they give the name of the file or of its folder, and no reason for the place,"
+    " also where they give a reason for something else",
     "no place": "they give neither the name of a file nor a folder; what was added, or its place in a list,"
     " is no such name",
     "another choice": "they give neither, and note a choice of the session about some other thing",
