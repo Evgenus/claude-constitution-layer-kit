@@ -344,11 +344,8 @@ def d0_no_root_policy() -> str:
 
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
-    """The module's own lines, word for word."""
+    """The module's own lines, word for word. `means`: what they mean here, one of the texts that follow."""
     return Seen(Kind.RELAY, f"{SCAN} --scan", tuple(lines), means, fix)
-
-
-# what the scan's lines mean: the {means} of D1
 
 
 def d1_stops() -> str:
