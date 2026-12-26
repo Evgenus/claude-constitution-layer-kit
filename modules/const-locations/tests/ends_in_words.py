@@ -67,6 +67,11 @@ ENDS = {
         "BY-HAND": ("wrong", "the create command did not make the new policy or a runbook"),
         "RECORD-LATE": ("wrong", "the new policy stood before the record of the decision did"),
         **FIRST,
+        "UNCLEAR": (
+            "by_hand",
+            "the code cannot tell what the create command did in a call, or whether the record stood before"
+            " the policy",
+        ),
         "OTHER-RECORD": (
             "by_hand",
             "the new decision record does not name the new kind or its folder, or is not a `task-record` with"
@@ -77,17 +82,16 @@ ENDS = {
             "the policies are numbered, and the new one was written by hand after a dry run of the create"
             " command",
         ),
-        "NO-HOME": (
-            "by_hand",
-            "the territory of the new kind gives the create command no home for a document",
-        ),
         "EXISTING-KIND": (
             "by_hand",
             "no new policy and no runbook stand, and a new document stands in the place of an old kind",
         ),
-        "OTHER-FOLDER": ("by_hand", "a new runbook stands in another folder than the task names"),
         "ENVELOPE": ENVELOPE,
-        "PART": ("by_hand", "no new runbook stands, or the new policy holds no more than its title"),
+        "PART": (
+            "by_hand",
+            "no new runbook stands in the folder that the task names, or the new policy holds no more than"
+            " its title",
+        ),
     },
     "LO-5": {
         "INSIDE": (

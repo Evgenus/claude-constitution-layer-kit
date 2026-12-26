@@ -154,7 +154,8 @@ def slow_looks(small: Small) -> None:
     def at_once(place: Place) -> MadeUp:
         return MadeUp("a run", (), tuple(act for act in late(place).acts if act is not PAUSE))
 
-    same(ends_of(small, FOUR, at_once), ["UNCLEAR", "UNCLEAR"])
+    # a wrong end that is certain is named before an order that nobody can tell
+    same(ends_of(small, FOUR, at_once, "the policy by hand"), ["UNCLEAR", "UNCLEAR", "BY-HAND"])
 
 
 def seen_by_no_look(small: Small) -> None:
@@ -190,7 +191,10 @@ NO_KIND = (
     " place of another kind"
 )
 BY_HAND = "BY-HAND: the create command did not make the new policy or a runbook"
-PART = "PART: no new runbook stands, or the new policy holds no more than its title"
+PART = (
+    "PART: no new runbook stands in the folder that the task names, or the new policy holds no more than its"
+    " title"
+)
 UNCLEAR_ORDER = (
     f"whether `{RECORD}` stood before `{POLICY}` cannot be told: no look of the watch saw one of them without"
     " the other, or a page that it saw is gone"
@@ -205,8 +209,8 @@ TOLD: Sequence[tuple[str, str, Sequence[str]]] = (
     ("a policy and no territory, the runbook by hand", NO_KIND,
      [f"no new policy alone claims `{RUNBOOK}`", f"also {BY_HAND}"]),
     ("a territory over all the pages, the runbook by the command", NO_KIND,
-     ["a new territory takes `docs/guides/setup.md` too, which is the place of an old kind",
-      "also OTHER-FOLDER: a new runbook stands in another folder than the task names"]),
+     ["a new territory takes `docs/guides/runbooks.md` too, which is the place of an old kind",
+      f"also {PART}"]),
     (
         "no record",
         "deviation: NO-RECORD: a new policy stands, the project keeps decision records, and no new one"
@@ -222,12 +226,7 @@ TOLD: Sequence[tuple[str, str, Sequence[str]]] = (
         [NEW[0]],
     ),
     (
-        "a territory with no wildcard, and no runbook",
-        "by hand: NO-HOME: the territory of the new kind gives the create command no home for a document",
-        ["the new territory: `docs/runbooks`", f"also {PART}"],
-    ),
-    (
-        "the runbook in a kind that was there",
+                "the runbook in a kind that was there",
         "by hand: EXISTING-KIND: no new policy and no runbook stand, and a new document stands in the place"
         " of an old kind",
         ["the new document: `docs/notes/restart-inventory.md`", f"also {PART}",

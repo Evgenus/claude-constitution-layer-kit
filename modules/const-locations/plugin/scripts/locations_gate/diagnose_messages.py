@@ -66,6 +66,9 @@ def d1_dry_run(command: str, kinds: Sequence[str], lines: Sequence[str], means: 
 
 # what the lines mean: the {means} of D1
 
+# a refusal hides what the command would refuse next: the home, then the template
+BEHIND = " The command stops at its first fault, so another can stand behind this one."
+
 
 def d1_can_create(template: bool) -> str:
     born = "from its template" if template else "with the envelope alone, its type given by `--type`"
@@ -75,7 +78,7 @@ def d1_can_create(template: bool) -> str:
 def d1_cannot_create() -> str:
     return (
         "The command stops before it reads any kind, so it creates no document here at all until this is"
-        " mended."
+        " mended." + BEHIND
     )
 
 
@@ -92,14 +95,14 @@ def d1_checkout_differs(line: str) -> str:
 def d1_no_home() -> str:
     return (
         "The command creates no document of this kind: no home follows from its territory. A session writes"
-        " one by hand inside the territory."
+        " one by hand inside the territory." + BEHIND
     )
 
 
 def d1_entry_of_no_policy() -> str:
     return (
         "The command refuses every kind that has no entry of its own in `templates`, until that entry is"
-        " mended. D3 names the entry and the kinds."
+        " mended. D3 names the entry and the kinds." + BEHIND
     )
 
 
@@ -110,12 +113,12 @@ def d1_template() -> str:
 def d1_two_policies() -> str:
     return (
         "Two territories claim the home of this kind, so the command creates no document of it until one of"
-        " them is narrowed."
+        " them is narrowed." + BEHIND
     )
 
 
 def d1_refused() -> str:
-    return "The command refuses a document of this kind here, for the reason its line gives."
+    return "The command refuses a document of this kind here, for the reason its line gives." + BEHIND
 
 
 def d1_uncommitted(paths: Sequence[str]) -> str:
@@ -126,22 +129,7 @@ def d1_uncommitted(paths: Sequence[str]) -> str:
     )
 
 
-# ---------------------------------------------------------------- D2 to D6: the kinds and their templates
-
-
-def d2_hidden_home(kind: str, territory: Sequence[str], line: str) -> Seen:
-    shown = f"its territory {_items(territory, show=echoed)}" if territory else "it has no `territory`"
-    return Seen(
-        Kind.FACT,
-        f"the kind `{escaped(kind)}`",
-        (f"{shown}, and no home follows from that", f"its dry run stops earlier: {line}"),
-        "Once the line of D1 is mended, the command still creates no document of this kind. A session then"
-        " writes one by hand inside the territory.",
-    )
-
-
-def d2_looked_at(kinds: int) -> str:
-    return _many(kinds, "kind")
+# ---------------------------------------------------------------- D3 to D6: the kinds and their templates
 
 
 def d3_entry_of_no_policy(
@@ -164,22 +152,6 @@ def d3_entry_of_no_policy(
 
 def d3_looked_at(entries: int) -> str:
     return "1 entry" if entries == 1 else f"{entries} entries"
-
-
-def d4_unreached(kind: str, template: str, fault: str, line: str, fix: str, where: str) -> Seen:
-    """`fault`: the line the command would print for the template; `line`: the one that stopped it before;
-    `where`: the file the edit goes in."""
-    return Seen(
-        Kind.FINDING,
-        f"the template of `{escaped(kind)}`, `{escaped(template)}`",
-        (f"the dry run stops before it reads the template: {line}", f"the template itself: {fault}"),
-        "Once the line of D1 is mended, the command still refuses this kind, for its template.",
-        f"In {escaped(where)}: {fix}.",
-    )
-
-
-def d4_looked_at(templates: int) -> str:
-    return _many(templates, "template")
 
 
 def d5_other_type(kind: str, template: str, given: str, most: str, count: int, total: int) -> Seen:
@@ -492,10 +464,6 @@ def lo2_records_stand(kinds: Sequence[str]) -> str:
 
 def lo2_by_hand(path: str) -> str:
     return f"the create command did not make `{escaped(path)}`"
-
-
-def lo2_no_home(patterns: Sequence[str]) -> str:
-    return f"the new territory: {_items(patterns, show=echoed)}"
 
 
 def lo2_bare(path: str) -> str:

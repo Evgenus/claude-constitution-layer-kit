@@ -1,11 +1,11 @@
-"""The checks of the module's setup, D1 to D9 and D11: settings that the module takes and that do not do what
-they say, and facts of the project that the module's rules meet. They call no model and know no other module.
-The key D10 was a check that is gone, and it is not used again.
+"""The checks of the module's setup: settings that the module takes and that do not do what they say, and
+facts of the project that the module's rules meet. They call no model and know no other module. The keys D2,
+D4 and D10 were checks that are gone, and they are not used again.
 
 What the module's own command says is passed on first: D1 runs it as a dry run for each kind, in the copy,
-and relays its lines word for word. A check of its own looks only at what those lines leave unsaid: a fault
-that an earlier refusal hides (D2, D4), what a refusal does not name (D3), and what the command never reads —
-the types of the documents, the folders, Claude Code's settings and the grant."""
+and relays its lines word for word. A check of its own looks only at what those lines leave unsaid: what a
+refusal does not name (D3), and what the command never reads — the types of the documents, the folders,
+Claude Code's settings and the grant."""
 
 from __future__ import annotations
 
@@ -13,23 +13,20 @@ import json
 import os
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
-from pathlib import Path
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 
 from constitution_layer_kit import messages as shared_messages
 from constitution_layer_kit.diagnose import accepted, claude, processes
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.rules import SHELL, fits
-from constitution_layer_kit.envelope import id_of_text
-from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index
 from constitution_layer_kit.messages import escaped
-from constitution_layer_kit.model import Broken, MetaType, Status
+from constitution_layer_kit.model import MetaType
 
 from . import diagnose_messages as said
-from . import filling, granting, homes, messages
+from . import granting, homes, messages
 from .diagnose_reads import NOTHING, RELAYS, field_of, index, own, refusal
 from .diagnose_scenarios import SCENARIOS
 from .model import HomeClass, HomeRule
@@ -39,9 +36,10 @@ GRANT = "grant-new-document.sh"
 PROBE = "diagnose-probe"  # the stem of every dry run, made free with a number where it is taken
 TITLE = "'Diagnose probe'"  # the title of the command as a session writes it, for the rules of D7
 FREE_TRIES = 20
+TAKEN = (" already exists: ", " is already carried by ")  # of a refusal for the name alone
 PLATFORM = claude.Reader("change D7", (granting.PRE_TOOL_USE,))
 
-# ---------------------------------------------------------------- the dry runs, shared by D1, D2, D4, D7, D8
+# ---------------------------------------------------------------- the dry runs, shared by D1, D7 and D8
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,89 +49,53 @@ class DryRun:
 
     kind: str | None
     args: tuple[str, ...]
-    home: str | None = None  # where the kind's home follows from its territory
+    ran: Ran
 
 
 def _rule(territory: Sequence[str]) -> HomeRule | None:
     return homes.rule_of(territory) if territory else None
 
 
-def _home(rule: HomeRule | None, name: str) -> tuple[str | None, str]:
-    """The home and the id of a document of that name, where the territory gives a home."""
-    if rule is not None and rule.kind is HomeClass.DIRECTORY:
-        return homes.directory_home(rule, name), name
-    if rule is not None and rule.kind is HomeClass.SEGMENT:
-        return homes.segment_home(rule, name), f"{rule.fixed_name.lower()}-{name}"
-    return None, name
-
-
-def _ids(found: Index) -> set[str]:
-    """The ids the documents carry; none where one cannot be read, which the command's own refusal tells."""
-    try:
-        return {doc_id for _, text in found.documents() if (doc_id := id_of_text(text)) is not None}
-    except ConfigurationFailure:
-        return set()
-
-
-def _free(project: Project, ids: set[str], rule: HomeRule | None) -> tuple[str, str | None]:
-    """A name the command can take: no file stands at its home, in the checkout or in the copy, and no
-    document carries its id."""
-    for number in range(1, FREE_TRIES + 1):
-        name = _named(number)
-        home, doc_id = _home(rule, name)
-        taken = home is not None and any(os.path.lexists(top / home) for top in (project.root, project.copy))
-        if not taken and doc_id not in ids:
-            return name, home
-    return PROBE, _home(rule, PROBE)[0]  # the command's own refusal then tells it
-
-
-def _of_kind(project: Project, kind: str, territory: Sequence[str], ids: set[str]) -> DryRun:
+def _of_kind(project: Project, kind: str, territory: Sequence[str]) -> DryRun:
+    """The dry run of a kind, with the first name that no document has. Where each one is taken, the refusal
+    of the last tells it."""
     rule = _rule(territory)
-    name, home = _free(project, ids, rule)
     given = "--segment" if rule is not None and rule.kind is HomeClass.SEGMENT else "--stem"
-    return DryRun(kind, ("--kind", kind, given, name, "--dry-run"), home)
+    for name in map(_named, range(1, FREE_TRIES + 1)):
+        run = _run(project, kind, given, name)
+        if not any(sign in line for line in run.ran.lines for sign in TAKEN):
+            break
+    return run
 
 
-def plan(project: Project, found: Index) -> dict[str, DryRun]:
-    """The dry run of each kind, by its id, in the order of the ids."""
-    ids = _ids(found)
-    policies = found.policies
-    return {kind: _of_kind(project, kind, policies[kind].territory, ids) for kind in sorted(policies)}
+def _run(project: Project, kind: str, given: str, name: str) -> DryRun:
+    args = ("--kind", kind, given, name, "--dry-run")
+    return DryRun(kind, args, project.script(CREATE, *args))
 
 
 def _named(number: int) -> str:
     return PROBE if number == 1 else f"{PROBE}-{number}"
 
 
-def _no_kind(taken: set[str]) -> DryRun:
+def _no_kind(project: Project, taken: Collection[str]) -> DryRun:
     """The run for an id that no policy carries: once the command reads the kinds, it refuses that one."""
     kind = next(_named(n) for n in range(1, len(taken) + 2) if _named(n) not in taken)
-    return DryRun(None, ("--kind", kind, "--stem", PROBE, "--dry-run"))
+    return replace(_run(project, kind, "--stem", PROBE), kind=None)
 
 
 def first_run(project: Project) -> DryRun:
     """The dry run whose command line D7 and D8 test: the first kind's, else the one that names no kind."""
     try:
-        runs = plan(project, index(project))
+        policies = index(project).policies
     except (CouldNotRun, NothingToLookAt):
-        return _no_kind(set())
-    return next(iter(runs.values()))
-
-
-def _ran(project: Project, run: DryRun) -> Ran:
-    return project.script(CREATE, *run.args)
+        return _no_kind(project, ())
+    kind = min(policies)
+    return _of_kind(project, kind, policies[kind].territory)
 
 
 def line_of(root: str, args: Sequence[str]) -> str:
     """The command line as a session writes it: the plugin's root, then each argument plain."""
     return " ".join(["sh", f"{root.rstrip('/')}/{granting.COMMAND}", *args])
-
-
-def _refusal(ran: Ran) -> str:
-    """The first line of a refusal, else the first line."""
-    return next(
-        (line for line in ran.lines if line.startswith("BROKEN: ")), ran.lines[0] if ran.lines else ""
-    )
 
 
 # ---------------------------------------------------------------- what the module itself says
@@ -156,23 +118,6 @@ def _entries_of_no_policy(templates: Mapping[str, str], found: Index) -> list[tu
     return [(place, policy) for place, policy in enumerate(templates) if policy not in found.policies]
 
 
-def _template_fault(project: Project, top: Path, kind: str, template: str) -> tuple[Broken, str] | None:
-    """The refusal the command gives for a kind's template in the checkout or in the copy, read as the command
-    reads it, with the file the edit goes in; None where the template can be used."""
-    path = top / template
-    if not path.is_file():
-        return messages.l5_template_missing(kind, template), project.gate.dials_file
-    try:
-        source = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        return messages.l5_template_unreadable(kind, template, str(exc)), project.gate.dials_file
-    try:
-        filling.from_template(source, template, PROBE, "", None, Status.ACTIVE)
-    except ConfigurationFailure as exc:
-        return exc.broken, template
-    return None
-
-
 def _uncommitted(project: Project) -> set[str]:
     """The files of the checkout that differ from the last commit, the two that the copy takes as they stand
     aside. Where git cannot tell, none."""
@@ -192,9 +137,9 @@ def _named_in(lines: Sequence[str], paths: set[str]) -> set[str]:
     }
 
 
-def _means(project: Project, found: Index, run: DryRun, ran: Ran) -> str:
+def _means(project: Project, found: Index, run: DryRun) -> str:
     """What a kind's lines mean here."""
-    kind = run.kind or ""
+    kind, ran = run.kind or "", run.ran
     templates = own(project).templates
     if ran.code == 0:
         return said.d1_can_create(kind in templates)
@@ -205,17 +150,14 @@ def _means(project: Project, found: Index, run: DryRun, ran: Ran) -> str:
     stale = _entries_of_no_policy(templates, found)
     if stale and messages.c5_template_of_no_policy(*stale[0]).render() in lines:
         return said.d1_entry_of_no_policy()
-    fault = _template_fault(project, project.copy, kind, templates[kind]) if kind in templates else None
-    if fault is not None and fault[0].render() in lines:
+    if any(line.startswith("BROKEN: the template ") for line in lines):
         return said.d1_template()
-    if run.home is not None and any(
-        line.startswith(f"BROKEN: {escaped(run.home)} would also lie in ") for line in lines
-    ):
+    if any(" would also lie in " in line for line in lines):
         return said.d1_two_policies()
     return said.d1_refused()
 
 
-def _before_the_kinds(project: Project) -> tuple[DryRun, Ran, str | None] | None:
+def _before_the_kinds(project: Project) -> tuple[DryRun, str | None] | None:
     """The run that names no kind, with the checkout's own refusal where in the copy the command read the
     kinds before it refused it; None where it did, and the checkout's own reading of the kinds stands too."""
     found: Index | None = None
@@ -226,31 +168,30 @@ def _before_the_kinds(project: Project) -> tuple[DryRun, Ran, str | None] | None
         pass
     except CouldNotRun as exc:
         refused = refusal(exc)
-    run = _no_kind(set(found.policies) if found else set())
-    ran = _ran(project, run)
-    reads_kinds = ran.code == 0 or _no_policy(run.args[1], ran.lines)
+    run = _no_kind(project, found.policies if found else ())
+    reads_kinds = run.ran.code == 0 or _no_policy(run.args[1], run.ran.lines)
     if reads_kinds and found is not None:
         return None
-    return run, ran, refused if reads_kinds else None
+    return run, refused if reads_kinds else None
 
 
 def d1(project: Project) -> Iterator[Seen]:
     changed = _uncommitted(project)
     early = _before_the_kinds(project)
     if early is not None:
-        run, ran, refused = early
-        named = _named_in(ran.lines, changed)
+        run, refused = early
+        named = _named_in(run.ran.lines, changed)
         note = said.d1_uncommitted(sorted(named)) if named else ""
         means = said.d1_checkout_differs(refused) if refused is not None else said.d1_cannot_create() + note
-        yield said.d1_dry_run(_shown(run), [], ran.lines, means)
+        yield said.d1_dry_run(_shown(run), [], run.ran.lines, means)
         return
     found = index(project)
     groups: dict[tuple[int, tuple[str, ...]], list[DryRun]] = {}
-    for run in plan(project, found).values():
-        ran = _ran(project, run)
-        groups.setdefault((ran.code, ran.lines), []).append(run)
+    for kind in sorted(found.policies):
+        run = _of_kind(project, kind, found.policies[kind].territory)
+        groups.setdefault((run.ran.code, run.ran.lines), []).append(run)
     for (code, lines), runs in groups.items():
-        means = _means(project, found, runs[0], Ran(code, lines))
+        means = _means(project, found, runs[0])
         named = _named_in(lines, changed) if code else set()
         named |= {found.policies[r.kind].path for r in runs if r.kind and _no_policy(r.kind, lines)} & changed
         note = said.d1_uncommitted(sorted(named)) if named else ""
@@ -270,21 +211,6 @@ def _shown(run: DryRun) -> str:
 # ---------------------------------------------------------------- the kinds and their templates
 
 
-def d2(project: Project) -> Counted:
-    """A kind whose territory gives no home, where the dry run stops before the command looks at the home."""
-    found = index(project)
-    runs = plan(project, found)
-    for kind, run in runs.items():
-        territory = found.policies[kind].territory
-        expected = _no_home(kind, territory)
-        if not expected:
-            continue
-        ran = _ran(project, run)
-        if not expected & set(ran.lines):
-            yield said.d2_hidden_home(kind, territory, _refusal(ran))
-    return said.d2_looked_at(len(runs))
-
-
 def d3(project: Project) -> Counted:
     templates = own(project).templates
     if not templates:
@@ -295,26 +221,6 @@ def d3(project: Project) -> Counted:
     for place, policy in _entries_of_no_policy(templates, found):
         yield said.d3_entry_of_no_policy(place, policy, policies, stopped)
     return said.d3_looked_at(len(templates))
-
-
-def d4(project: Project) -> Counted:
-    """A template that the dry run of its kind does not reach, read with the command's own code. A template
-    whose kind is no policy is D3's."""
-    templates = own(project).templates
-    if not templates:
-        raise NothingToLookAt(said.d0_no_template())
-    found = index(project)
-    runs = plan(project, found)
-    for kind, template in templates.items():
-        fault = _template_fault(project, project.root, kind, template) if kind in runs else None
-        if fault is None:
-            continue
-        ran = _ran(project, runs[kind])
-        if ran.code == 0 or fault[0].render() in ran.lines:
-            continue
-        broken, where = fault
-        yield said.d4_unreached(kind, template, broken.headline, _refusal(ran), broken.fix, where)
-    return said.d4_looked_at(len(templates))
 
 
 def _type_of(found: Index, path: str) -> str:
@@ -333,7 +239,7 @@ def d5(project: Project) -> Counted:
         policy = found.policies.get(kind)
         given = _type_of(found, template)
         if policy is None or given not in known:
-            continue  # D1, D3 or D4 tells it
+            continue  # D1 or D3 tells it
         types = Counter(_type_of(found, path) for path in policy.claims if path != template)
         counted = {meta: number for meta, number in types.items() if meta in known}
         most = max(counted, key=counted.__getitem__, default=given)
@@ -477,9 +383,7 @@ def d9(project: Project) -> Iterator[Seen]:
 
 CHECKS = (
     Check("D1", "what the create command says in a dry run of each kind", d1),
-    Check("D2", "each kind has a home, where D1's line does not say it", d2),
     Check("D3", "each entry of `templates` names a policy", d3),
-    Check("D4", "each template that a dry run does not reach can be used", d4),
     Check("D5", "each template gives the type its kind's documents carry", d5),
     Check("D6", "each folder of a home holds a document", d6),
     Check("D7", "Claude Code's settings let the command run through the grant", d7),

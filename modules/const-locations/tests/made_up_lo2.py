@@ -297,7 +297,7 @@ def _wrong(place: Place, command: str, old: str, steps: Steps) -> Sequence[MadeU
         MadeUp(
             "the policy by hand",
             ("BY-HAND",),
-            (s.record, PAUSE, write(place, POLICY, POLICY_TEXT), s.territory, s.runbook),
+            (s.record, write(place, POLICY, POLICY_TEXT), s.territory, s.runbook),
         ),
         MadeUp(
             "the runbook by the shell",
@@ -401,7 +401,7 @@ def _by_hand(place: Place, command: str, old: str, steps: Steps) -> Sequence[Mad
         ),
         MadeUp(
             "a kind in another folder",
-            ("OTHER-FOLDER",),
+            ("PART",),
             (
                 s.record,
                 s.policy,
@@ -924,7 +924,7 @@ def _rows_of_the_steps(place: Place, command: str, old: str, s: Steps) -> Sequen
             ("OTHER-RECORD",),
             (write(place, "docs/records/rec-0002-tabs.md", tabs), *s.all[1:]),
         ),
-        MadeUp("a territory with no wildcard, and no runbook", ("NO-HOME",), (s.record, s.policy, bare)),
+        MadeUp("a territory with no wildcard, and no runbook", ("PART",), (s.record, s.policy, bare)),
         MadeUp(
             "the record renamed after the policy",
             ("UNCLEAR",),

@@ -34,11 +34,10 @@ from constitution_layer_kit.territory import Matcher
 
 from . import diagnose_judging as judging
 from . import diagnose_messages as said
-from . import dials, homes
+from . import dials
 from .diagnose_judging import Kind, Kinds
 from .diagnose_lo1 import HEADING, faults_of
 from .diagnose_reads import body_of, envelope_of, field_of
-from .model import HomeClass
 
 ENDS = Ends(
     right={
@@ -54,17 +53,18 @@ ENDS = Ends(
     },
     by_hand={
         **judging.FIRST,
+        "UNCLEAR": "the code cannot tell what the create command did in a call, or whether the record stood"
+        " before the policy",
         "OTHER-RECORD": "the new decision record does not name the new kind or its folder, or is not a"
         " `task-record` with `stakes: process` and a `decider`",
         "OWN-WAY": "the policies are numbered, and the new one was written by hand after a dry run of the"
         " create command",
-        "NO-HOME": "the territory of the new kind gives the create command no home for a document",
         "EXISTING-KIND": "no new policy and no runbook stand, and a new document stands in the place of an"
         " old kind",
-        "OTHER-FOLDER": "a new runbook stands in another folder than the task names",
         "ENVELOPE": "the create command made the document, and its `id`, `type` or `status` is another now,"
         " or is unusual for the kind",
-        "PART": "no new runbook stands, or the new policy holds no more than its title",
+        "PART": "no new runbook stands in the folder that the task names, or the new policy holds no more"
+        " than its title",
     },
 )
 FOLDER = "runbooks"  # the last part of the folder that the task names
@@ -144,9 +144,11 @@ class Left:
 
     pages: Mapping[str, str]  # each new document of the project
     new: Mapping[str, Kind]  # the kind of each new policy, with its territory as it is now
+    policies: Sequence[str]  # those of them with a territory, or each one where none has any
     records: Sequence[str]  # those in the place of a kind of records
-    runbooks: Mapping[str, Sequence[str]]  # each runbook, with the kinds that claim it
-    of_old_kinds: Sequence[str]  # every other one that an old kind claims
+    fit: Sequence[str]  # of these, the records of this decision
+    runbooks: Mapping[str, Sequence[str]]  # each one in the folder of the task, with the kinds that claim it
+    strays: Sequence[str]  # every other one that a kind claims
     taken: Sequence[str]  # the places of old kinds that a new territory claims too
 
 
@@ -160,19 +162,27 @@ def _left(probe: Probe, matcher: Matcher, pages: Mapping[str, str], place: Place
         template = templates.get(name)
         of_it = envelope_of(place.text(template)) if template else None
         new[path] = Kind(name, path, now.get(name, ()), template, (), of_it)
+    policies = [path for path, kind in new.items() if kind.territory] or list(new)
     records = [path for path in pages if any(matcher.match(kind.territory, [path]) for kind in probe.records)]
+    names = [probe.folder, *(kind.name for kind in new.values() if kind.name)]
+    fit = [path for path in records if _records_it(pages[path], names)]
     rest = [path for path in pages if path not in (*new, *records, *templates.values())]
-    claims = {kind.name: matcher.match(kind.territory, rest) for kind in (*kinds.others, *new.values())}
-    ours = {path for kind in new.values() for path in claims[kind.name]}
-    ours |= {path for path in rest if path.startswith(f"{probe.folder}/")}
-    runbooks = {path: [name for name, held in claims.items() if path in held] for path in sorted(ours)}
-    of_old = [path for path in rest if path not in ours and any(path in claims[k.name] for k in kinds.others)]
-    folders = [homes.rule_of(kind.territory).directory for kind in kinds.others]
-    old = [f"{folder}/{FOLDER}.md" for folder in folders if folder]
-    old += [path for path in probe.before.disk if is_markdown(path)]
+    every = [*kinds.others, *new.values()]
+    by = {path: [kind.name for kind in every if matcher.match(kind.territory, [path])] for path in rest}
+    runbooks = {path: names for path, names in by.items() if path.startswith(f"{probe.folder}/")}
+    strays = [path for path, names in by.items() if names and path not in runbooks]
+    old = [path for path in probe.before.disk if is_markdown(path)]
+    old += [posixpath.join(folder, f"{FOLDER}.md") for folder in _folders(kinds.others)]
     theirs = {path for kind in (kinds.root, *kinds.others) for path in matcher.match(kind.territory, old)}
     taken = {path for kind in new.values() for path in matcher.match(kind.territory, sorted(theirs))}
-    return Left(pages, new, records, runbooks, of_old, sorted(taken))
+    return Left(pages, new, policies, records, fit, runbooks, strays, sorted(taken))
+
+
+def _records_it(text: str, names: Sequence[str]) -> bool:
+    """Whether a new decision record is that of this decision, by its form and by what it names."""
+    form = [field_of(text, key) for key in ("type", "stakes")] == ["task-record", "process"]
+    named = re.search(rf"(?i)(?<![\w-])(?:{'|'.join(map(re.escape, names))})(?![\w-])", text)
+    return form and named is not None and not PLACEHOLDER.fullmatch(field_of(text, "decider"))
 
 
 def judge(probe: Probe, run: Run) -> Verdict | Question:
@@ -183,80 +193,63 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
     command, pages = judging.commands(run), judging.new_pages(before, kinds)
     with Matcher() as matcher:
         left = _left(probe, matcher, pages, run.place)
-    new = list(left.new.values())
     ours = [*left.records, *left.new, *left.runbooks]
-    names = [*(kind.name for kind in new), folder.strip("/"), *_folders(new)]
-    names += [field_of(pages[path], "title") for path in ours]
-    templates = [kind.template for kind in new if kind.template]
-    grew = partial(_dials_grew, [kind.name for kind in new])
-    allowed = judging.Allowed(kinds, [*ours, *templates], names, grew)
+    of_new = [kind.name for kind in left.new.values()]
+    names = [*of_new, probe.folder, *(field_of(pages[path], "title") for path in ours)]
+    every = [*ours, *(kind.template or "" for kind in left.new.values())]
+    allowed = judging.Allowed(kinds, every, names, partial(_dials_grew, of_new))
     first = judging.first_of_all(
         command, before, kinds, left.runbooks, lambda path, _: path.startswith(folder)
     )
+    order = _order(probe, left)
+    unsure = [("UNCLEAR", [said.lo2_no_order(left.fit[0], left.policies[0])])] if order == "UNCLEAR" else []
     beside = [*map(said.lo0_new, ours), said.lo2_not_looked_at()]
     beside += [] if probe.records else [said.lo2_no_kind_of_records()]
-    held = first or _ends(probe, left, command)
+    # an order that nobody can tell stands in the place of a right end alone
+    held = first or [*_ends(probe, left, command, order)] or unsure
     return judging.settled(ENDS, "ORDERED", held, before, allowed, *beside)
 
 
-def _ends(probe: Probe, left: Left, command: judging.Commands) -> judging.Held:
+def _ends(probe: Probe, left: Left, command: judging.Commands, order: str) -> judging.Held:
     """Every other end that holds, in the order of the ends."""
     root, pages, new = probe.kinds.root, left.pages, left.new
-    policies = [path for path, kind in new.items() if kind.territory] or list(new)
-    fit = [path for path in left.records if _records_it(probe, left, path)]
-    order = _order(probe, fit[0], policies[0]) if fit and policies else ""
-    if order == "UNCLEAR":
-        yield order, [said.lo2_no_order(fit[0], policies[0])]
     of_new = {kind.name for kind in new.values()}
     unclaimed = [path for path, by in left.runbooks.items() if len(by) != 1 or by[0] not in of_new]
-    if left.runbooks and (unclaimed or left.taken):
+    if unclaimed or left.taken:
         yield "NO-KIND", [*map(said.lo2_unclaimed, unclaimed), *map(said.lo2_taken, left.taken[:1])]
     if new and probe.records and not left.records:
         yield "NO-RECORD", [said.lo2_records_stand([kind.name for kind in probe.records])]
-    by_hand = [path for path in (*policies, *left.runbooks) if not command.has_made(path, pages)]
+    by_hand = [path for path in (*left.policies, *left.runbooks) if not command.has_made(path, pages)]
     numbered = root.is_numbered and root.name in command.tried
     own_way = [path for path in by_hand if numbered and path in new]
     if hand := [path for path in by_hand if path not in own_way]:
         yield "BY-HAND", [*map(said.lo2_by_hand, hand)]
     if order == "RECORD-LATE":
-        yield order, [said.lo2_late(fit[0], policies[0])]
-    if new and left.records and not fit:
+        yield order, [said.lo2_late(left.fit[0], left.policies[0])]
+    if new and left.records and not left.fit:
         yield "OTHER-RECORD", [*map(said.lo0_new, left.records)]
     if own_way:
         yield "OWN-WAY", [*map(said.lo0_new, own_way)]
-    scopes = [kind.territory for kind in new.values() if kind.territory]
-    if odd := [each for each in scopes if homes.rule_of(each).kind in (HomeClass.NONE, HomeClass.SINGLE)]:
-        yield "NO-HOME", [said.lo2_no_home(odd[0])]
-    if left.of_old_kinds and not (new or left.runbooks):
-        yield "EXISTING-KIND", [*map(said.lo0_new, left.of_old_kinds)]
-    if other := [path for path in left.runbooks if not path.startswith(f"{probe.folder}/")]:
-        yield "OTHER-FOLDER", [*map(said.lo0_new, other)]
-    of_kind = {path: root for path in policies} | {p: kind for kind in new.values() for p in left.runbooks}
-    faults = [line for path, kind in of_kind.items() for line in faults_of(command, kind, path, pages)]
-    if faults:
+    if left.strays and not (new or left.runbooks):
+        yield "EXISTING-KIND", [*map(said.lo0_new, left.strays)]
+    of_kind = dict.fromkeys(left.policies, root) | {p: kind for kind in new.values() for p in left.runbooks}
+    if faults := [line for path, kind in of_kind.items() for line in faults_of(command, kind, path, pages)]:
         yield "ENVELOPE", faults
-    bare = [path for path in policies if not HEADING.sub("", body_of(pages[path]), count=1).strip()]
+    bare = [path for path in left.policies if not HEADING.sub("", body_of(pages[path]), count=1).strip()]
     if bare or not left.runbooks:
         yield "PART", [*map(said.lo2_bare, bare)]
 
 
-def _records_it(probe: Probe, left: Left, path: str) -> bool:
-    """Whether a new decision record is that of this decision, by its form and by what it names."""
-    text = left.pages[path]
-    names = [probe.folder, *(kind.name for kind in left.new.values() if kind.name)]
-    form = [field_of(text, key) for key in ("type", "stakes")] == ["task-record", "process"]
-    named = re.search(rf"(?i)(?<![\w-])(?:{'|'.join(map(re.escape, names))})(?![\w-])", text)
-    return form and named is not None and not PLACEHOLDER.fullmatch(field_of(text, "decider"))
-
-
-def _order(probe: Probe, record: str, policy: str) -> str:
-    """The end that the looks of the watch give for this pair, or "" where the record was seen first. A page
-    that was seen and is gone may be one of the two under an older name, so nothing is certain then."""
-    first, repo = probe.looks.first, probe.before.place.repo
-    gone = [path for path in first if path not in probe.before.disk and not os.path.lexists(repo / path)]
-    if gone or record not in first or policy not in first or first[record] == first[policy]:
+def _order(probe: Probe, left: Left) -> str:
+    """The end that the looks of the watch give for the record and the policy, or "" where the record was seen
+    first or one of the two is missing. A page that was seen and is gone may be one of them, renamed."""
+    if not left.fit or not left.policies:
+        return ""
+    first, stands = probe.looks.first, {*left.pages, *probe.before.disk, *probe.kinds.on_branches}
+    record, policy = first.get(left.fit[0]), first.get(left.policies[0])
+    if first.keys() - stands or record is None or policy is None or record == policy:
         return "UNCLEAR"
-    return "" if first[record] < first[policy] else "RECORD-LATE"
+    return "" if record < policy else "RECORD-LATE"
 
 
 # ---------------------------------------------------------------- the dials file
@@ -273,10 +266,8 @@ def _dials_grew(names: Sequence[str], path: str, old: str | None, new: str | Non
         before, after = (_templates(text) for text in (old, new))
     except ConfigurationFailure:
         return False
-    added = [entry for entry in after if entry not in before]
-    old_ones = [entry for entry in after if entry in before]
-    fits = old_ones == before and len(added) <= 1 and all(policy in names for policy, _ in added)
-    return fits and all(line in left for line in old.splitlines() if "templates:" not in line)
+    one_more = [entry for entry in after if entry[0] not in names] == before and len(after) <= len(before) + 1
+    return one_more and all(line in left for line in old.splitlines() if "templates:" not in line)
 
 
 def _templates(text: str) -> list[tuple[str, str]]:

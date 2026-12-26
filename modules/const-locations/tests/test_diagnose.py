@@ -1,4 +1,4 @@
-"""Fixtures of the checks of the module's setup, D1 to D9 and D11, and of the entry that runs them.
+"""Fixtures of the checks of the module's setup, and of the entry that runs them.
 
 Each item plays several cases, each on a small project of its own (`Small`); a failure names
 its case. For each thing a check says, a case shows it and another shows it quiet. Every text a person reads
@@ -142,23 +142,25 @@ ALONE = (
     " `--type`."
 )
 FROM_TEMPLATE = "The command can create a document of this kind here, from its template."
+BEHIND = " The command stops at its first fault, so another can stand behind this one."
 CANNOT = (
     "The command stops before it reads any kind, so it creates no document here at all until this is mended."
+    + BEHIND
 )
 NO_HOME = (
     "The command creates no document of this kind: no home follows from its territory. A session writes one"
-    " by hand inside the territory."
+    " by hand inside the territory." + BEHIND
 )
 ENTRY = (
     "The command refuses every kind that has no entry of its own in `templates`, until that entry is mended."
-    " D3 names the entry and the kinds."
+    " D3 names the entry and the kinds." + BEHIND
 )
 TEMPLATE = "The command creates no document of this kind until its template is mended."
 TWO = (
     "Two territories claim the home of this kind, so the command creates no document of it until one of them"
-    " is narrowed."
+    " is narrowed." + BEHIND
 )
-OTHER = "The command refuses a document of this kind here, for the reason its line gives."
+OTHER = "The command refuses a document of this kind here, for the reason its line gives." + BEHIND
 UNCOMMITTED = (
     " `{}` is not committed. The copy stands at the last commit, so in the checkout itself the command might"
     " not refuse this."
@@ -400,67 +402,6 @@ def test_d1(play: Callable[..., None]) -> None:
     )
 
 
-# ---------------------------------------------------------------- D2: a kind with no home, hidden
-
-
-HIDDEN = (
-    "Once the line of D1 is mended, the command still creates no document of this kind. A session then writes"
-    " one by hand inside the territory."
-)
-
-
-def d2_hidden_by_an_entry_of_no_policy(small: Small) -> None:
-    small.kind("odd", ["docs/a/**", "docs/b/**"])
-    small.dials(templates=[STALE_ENTRY])
-    small.commit("a kind with no home, behind a stale entry")
-    evidence = (
-        "its territory `docs/a/**`, `docs/b/**`, and no home follows from that",
-        f"its dry run stops earlier: {STALE}",
-    )
-    looked = small.look("D2")
-    saw(looked, Seen(Kind.FACT, "the kind `odd`", evidence, HIDDEN))
-    same(looked.amount, "3 kinds")
-
-
-def d2_hidden_by_a_line_before_any_kind(small: Small) -> None:
-    small.kind("bare", [])
-    small.dials(log_dir="logs")
-    small.commit("a kind with no territory, behind the log")
-    evidence = (
-        "it has no `territory`, and no home follows from that",
-        f"its dry run stops earlier: {NO_LOG}",
-    )
-    saw(small.look("D2"), Seen(Kind.FACT, "the kind `bare`", evidence, HIDDEN))
-
-
-def d2_quiet_where_d1_says_it(small: Small) -> None:
-    small.kind("odd", ["docs/a/**", "docs/b/**"])
-    small.commit("a kind with no home")
-    quiet(small.look("D2"), "3 kinds")
-
-
-def d2_quiet(small: Small) -> None:
-    quiet(small.look("D2"), "2 kinds")
-
-
-def d2_settings_the_module_refuses(small: Small) -> None:
-    small.dials(severity="warn")
-    stopped(small.look("D2"), REFUSED)
-    (small.root / "constitution.yaml").unlink()
-    idle(small.look("D2"), NO_DIALS)
-
-
-@item(34, "D2 tells a kind with no home where an earlier line of its dry run hides it")
-def test_d2(play: Callable[..., None]) -> None:
-    play(
-        d2_hidden_by_an_entry_of_no_policy,
-        d2_hidden_by_a_line_before_any_kind,
-        d2_quiet_where_d1_says_it,
-        d2_quiet,
-        d2_settings_the_module_refuses,
-    )
-
-
 # ---------------------------------------------------------------- D3: an entry of `templates` of no policy
 
 FIX_ENTRY = (
@@ -503,77 +444,6 @@ def d3_no_template(small: Small) -> None:
 @item(35, "D3 names an entry of `templates` whose policy is no policy, and the kinds it stops")
 def test_d3(play: Callable[..., None]) -> None:
     play(d3_entry_that_stops_the_other_kinds, d3_every_kind_has_its_own, d3_quiet, d3_no_template)
-
-
-# ---------------------------------------------------------------- D4: a template a dry run does not reach
-
-STILL = "Once the line of D1 is mended, the command still refuses this kind, for its template."
-
-
-def unreached(template: str, line: str, fault: str, fix: str) -> Seen:
-    evidence = (f"the dry run stops before it reads the template: {line}", f"the template itself: {fault}")
-    return Seen(Kind.FINDING, f"the template of `notes`, `{template}`", evidence, STILL, fix)
-
-
-def d4_missing_behind_an_overlap(small: Small) -> None:
-    small.kind("all", ["docs/**"])
-    small.dials(templates=[NOTE_TEMPLATE])
-    small.commit("a template that is not there, behind an overlap")
-    fix = (
-        "In constitution.yaml: point const-locations.templates at a Markdown file of this repository, or"
-        " remove the entry."
-    )
-    looked = small.look("D4")
-    saw(looked, unreached("docs/t.md", OVERLAP, "the template of notes, docs/t.md, does not exist", fix))
-    same(looked.amount, "1 template")
-
-
-def d4_template_of_no_envelope_behind_the_log(small: Small) -> None:
-    small.write("docs/t.md", "# A template with no envelope\n")
-    small.dials(templates=[NOTE_TEMPLATE], log_dir="logs")
-    small.commit("a template with no envelope")
-    fault = "the template docs/t.md opens with no readable envelope (none)"
-    fix = (
-        "In docs/t.md: a template opens with the YAML block a document of its kind carries — id, type, title,"
-        " status — with placeholders where the writer fills."
-    )
-    saw(small.look("D4"), unreached("docs/t.md", NO_LOG, fault, fix))
-
-
-def d4_template_of_no_type_behind_the_log(small: Small) -> None:
-    write_template(small, meta_type="draft")
-    small.dials(templates=[NOTE_TEMPLATE], log_dir="logs")
-    small.commit("a template of no meta-type")
-    fault = "the template docs/t.md carries type 'draft', which is no meta-type"
-    fix = "In docs/t.md: set type: current-state, task-record or non-authoritative in the template."
-    saw(small.look("D4"), unreached("docs/t.md", NO_LOG, fault, fix))
-
-
-def d4_quiet_where_d1_says_it(small: Small) -> None:
-    small.dials(templates=[NOTE_TEMPLATE])
-    small.commit("a template that is not there")
-    quiet(small.look("D4"), "1 template")
-
-
-def d4_quiet(small: Small) -> None:
-    """A sound template, and the entry of no policy, which is D3's."""
-    write_template(small)
-    small.dials(templates=[NOTE_TEMPLATE, {**STALE_ENTRY, "template": "docs/gone.md"}], log_dir="logs")
-    small.commit("a sound template")
-    quiet(small.look("D4"), "2 templates")
-    small.dials()
-    idle(small.look("D4"), NO_TEMPLATE)
-
-
-@item(36, "D4 tells a template that the dry run of its kind stops before, read as the command reads it")
-def test_d4(play: Callable[..., None]) -> None:
-    play(
-        d4_missing_behind_an_overlap,
-        d4_template_of_no_envelope_behind_the_log,
-        d4_template_of_no_type_behind_the_log,
-        d4_quiet_where_d1_says_it,
-        d4_quiet,
-    )
 
 
 # ---------------------------------------------------------------- D5: the template's type against the kind's
@@ -669,7 +539,7 @@ def d6_template_is_no_document(small: Small) -> None:
 
 
 def d6_quiet(small: Small) -> None:
-    """A kind with a document, and a kind with no home, which D1 and D2 tell."""
+    """A kind with a document, and a kind with no home, which D1 tells."""
     small.kind("guides", ["docs/guides/**"])
     small.write("docs/guides/one.md", envelope("one", "One"))
     small.kind("odd", ["docs/a/**", "docs/b/**"])
@@ -995,7 +865,7 @@ def test_d11(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- the entry
 
 
-KEYS = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D11"]
+KEYS = ["D1", "D3", "D5", "D6", "D7", "D8", "D9", "D11"]
 
 
 def entry_checks(small: Small) -> None:
@@ -1003,7 +873,7 @@ def entry_checks(small: Small) -> None:
     same((done.code, done.stderr), (0, ""))
     lines = done.stdout.splitlines()
     same([line.split("  ")[0] for line in lines if re.match(r"D\d", line)], KEYS)
-    closing = "6 of 10 checks ran, 0 could not, 4 had nothing to look at. finding: 0, fact: 0, relay: 3"
+    closing = "5 of 8 checks ran, 0 could not, 3 had nothing to look at. finding: 0, fact: 0, relay: 3"
     same(lines[-1], closing)
 
 
