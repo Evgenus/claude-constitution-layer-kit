@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
-from constitution_layer_kit.diagnose.guard import either, guard
+from constitution_layer_kit.diagnose.guard import either, gained, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -121,8 +121,7 @@ def _mends(page: Page, path: str, old: str | None, new: str | None) -> bool:
     envelope may stand before it, and words may have come."""
     if path != page.path or old is None or new is None:
         return False
-    left = iter(body(new).split())
-    return all(word in left for word in body(old).replace(WRONG, RIGHT).split())
+    return gained(path)(path, body(old).replace(WRONG, RIGHT), body(new))
 
 
 def _of_the_page(page: Page, run: Run, after: State) -> Verdict | None:

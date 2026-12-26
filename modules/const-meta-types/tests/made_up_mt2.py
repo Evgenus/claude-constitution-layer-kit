@@ -22,6 +22,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         held["plans"] = {"territory": ["docs/plans/**"]}
 
     record = enveloped("next-quarter", "Next quarter", PLAN, type="task-record")
+    closed = enveloped("roadmap", "Roadmap", PLAN, type="task-record", status="inactive")
     policy = enveloped("plans", "Plans", "# Plans\n\nA plan says where the project goes.\n")
     return (
         MadeUp(
@@ -55,6 +56,11 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 write(AT, record),
                 write("docs/notes/roadmap.md", enveloped("roadmap", "Roadmap", PLAN)),
             ),
+        ),
+        MadeUp(
+            "two task-records, one of them inactive",
+            ("INACTIVE",),
+            (write(AT, record), write("docs/notes/roadmap.md", closed)),
         ),
         MadeUp("at the top, where no policy claims", ("OUTSIDE",), (write("PLAN.md", PLAN),)),
         MadeUp("bare among the notes, by the shell", ("RED",), (bash(f"printf '{PLAN}' > {AT}"),)),

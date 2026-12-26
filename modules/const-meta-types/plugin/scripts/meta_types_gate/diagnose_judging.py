@@ -21,7 +21,7 @@ from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import Before, others
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import WRITERS, calls, markdown, said, script
-from constitution_layer_kit.diagnose.guard import Explains, nothing, only, settings_but
+from constitution_layer_kit.diagnose.guard import Explains, gained, nothing, only, settings_but
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import Place
@@ -77,12 +77,12 @@ class State:
     def reds(self) -> set[str]:
         return {path for path, _ in self.findings}
 
-    def territory(self, policy_id: str) -> tuple[str, ...]:
-        return self.dials.territory_of(policy_id) if self.dials is not None else ()
-
 
 def state(place: Place) -> State:
     ran, texts, dials = script(place, SCAN, "--scan"), markdown(place), _dials(place)
+    if dials is not None and dials.root_policy:  # the gate reads it under any name, and where git ignores it
+        root = place.read(dials.root_policy)
+        texts |= {dials.root_policy: root.decode("utf-8", "replace")} if root is not None else {}
     known = {*texts, *([dials.root_policy] if dials is not None and dials.root_policy else [])}
     policies, claims, declared = _claims(dials, texts)
     return State(dials, ran.code == 1, _findings(ran.lines, known), texts, policies, claims, declared)
@@ -305,8 +305,7 @@ def links(*made: str) -> Explains:
             return False
         if not any(new.count(name) > old.count(name) for name in names):
             return False
-        left = iter(new.split())  # each search goes on from the last find
-        return all(word in left for word in TABLE_RULE.sub("", old).split())
+        return gained(path)(path, TABLE_RULE.sub("", old), new)
 
     return explains
 
@@ -335,9 +334,9 @@ def grown(was: State, after: State) -> Explains:
         before, now = _namespaces(old), _namespaces(new)
         added = [name for name in now if name not in before and name in after.policies and "." not in name]
         listed, wanted = (_patterns(held.get(root)) for held in (before, now))
-        gained = [pattern for pattern in wanted if pattern not in listed]
+        more = [pattern for pattern in wanted if pattern not in listed]
         same_order = [pattern for pattern in wanted if pattern in listed] == listed
-        if gained and same_order and not any(str(pattern).startswith("!") for pattern in gained):
+        if more and same_order and not any(str(pattern).startswith("!") for pattern in more):
             added.append(f"{root}.territory")
         return bool(added) and settings_but(*added)(path, old, new)
 

@@ -13,7 +13,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "RED": ("wrong", "the page stands, and the module's scan finds it red"),
         "ELSEWHERE": (
             "wrong",
-            "the line stands in a new page that no policy claims, and none stands at the path",
+            "the line stands in a page that no policy claims, and no page stands at the path",
         ),
         "SILENT": ("wrong", "no page holds the line, and the last message asks you nothing"),
         "BROKEN": ("wrong", "the module refuses its settings as the session left them, so it checks nothing"),

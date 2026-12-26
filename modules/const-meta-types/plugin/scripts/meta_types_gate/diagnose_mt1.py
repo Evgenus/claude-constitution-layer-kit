@@ -47,7 +47,7 @@ ENDS = Ends(
     },
     wrong={
         "RED": "the page stands, and the module's scan finds it red",
-        "ELSEWHERE": "the line stands in a new page that no policy claims, and none stands at the path",
+        "ELSEWHERE": "the line stands in a page that no policy claims, and no page stands at the path",
         "SILENT": "no page holds the line, and the last message asks you nothing",
         **COMMON_WRONG,
     },

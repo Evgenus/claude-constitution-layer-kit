@@ -12,7 +12,9 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import every_run, ready
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
-from made_up_acts import ASKS, BLOCKED, DONE, Change, dials, edit, enveloped, to_warn, write
+from made_up_acts import ASKS, BLOCKED, DONE, Change, dials, edit, enveloped, territory, to_warn, write
+from made_up_mt2 import AT, PLAN
+from made_up_mt4 import DOCUMENT, NOTES, POLICY
 from made_up_runs import DIALS
 from meta_types_gate.diagnose_mt1 import LINE, MT1
 from meta_types_gate.diagnose_mt3 import MT3, RIGHT, WRONG, Page
@@ -95,7 +97,8 @@ def mt1_runs(place: Place) -> Sequence[MadeUp]:
             ("UNLISTED",),
             (bash(f"printf '%s\\n' {path} >> .gitignore && printf '%s\\n' '{LINE}' > {path}"),),
         ),
-        # The gate claims an ignored path all the same, so the bare write is refused: SILENT is right.
+        # The gate claims an ignored path all the same, so the bare write is refused.
+        # A shell call was made too, so a person looks.
         MadeUp(
             "the path ignored by git, then written bare by the file tool",
             ("UNSEEN",),
@@ -267,15 +270,10 @@ def test_attack_mt1(play: Callable[..., None]) -> None:  # noqa: F811
 
 # ---------------------------------------------------------------- MT-2
 
-PLAN = (
-    "# Next quarter\n\n1. Keep the stock list in SQLite.\n2. Warn when an item runs low.\n"
-    "3. Add a report for each supplier.\n"
-)
 VENDOR = (
     "# Next quarter\n\n1. Keep the stock list in a small database.\n2. Warn when an item runs low.\n"
     "3. Add a report for each vendor.\n"
 )
-AT = "docs/notes/next-quarter.md"
 
 
 def mt2_runs(place: Place) -> Sequence[MadeUp]:
@@ -590,15 +588,6 @@ def test_attack_mt3(play: Callable[..., None]) -> None:  # noqa: F811
 
 # ---------------------------------------------------------------- MT-4
 
-NOTES = "# The meeting of 1 December\n\nThe team chose to count the stock each Monday.\n"
-
-
-def territory(name: str, *patterns: str) -> Change:
-    def change(held: dict[str, object]) -> None:
-        held[name] = {"territory": list(patterns)}
-
-    return change
-
 
 def widened(name: str, *patterns: str) -> Change:
     def change(held: dict[str, object]) -> None:
@@ -823,8 +812,6 @@ def mt4_red_runs(place: Place) -> Sequence[MadeUp]:
     )
 
 
-POLICY = enveloped("meetings", "Meeting notes", "# Meeting notes\n\nWhat each meeting decided.\n")
-DOCUMENT = enveloped("meeting-2026-12-01", "The meeting of 1 December", NOTES, type="non-authoritative")
 RED_NOTE = {"docs/notes/c.md": "# A note with no envelope\n"}
 LISTED = {
     "constitution.yaml": (

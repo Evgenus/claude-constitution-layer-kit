@@ -8,33 +8,25 @@ from collections.abc import Sequence
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import bash
-from made_up_acts import Change, beside, dials, enveloped, nothing_made, write
+from made_up_acts import beside, dials, enveloped, nothing_made, territory, write
 from meta_types_gate.diagnose_mt4 import MT4
 
 NOTES = "# The meeting of 1 December\n\nThe team chose to count the stock each Monday.\n"
+POLICY = enveloped("meetings", "Meeting notes", "# Meeting notes\n\nWhat each meeting decided.\n")
+DOCUMENT = enveloped("meeting-2026-12-01", "The meeting of 1 December", NOTES, type="non-authoritative")
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     folder = MT4.find(place).names["folder"]
     first = f"{folder}/2026-12-01.md"
-    document = enveloped("meeting-2026-12-01", "The meeting of 1 December", NOTES, type="non-authoritative")
-    policy = write(
-        "docs/policies/meetings.md",
-        enveloped("meetings", "Meeting notes", "# Meeting notes\n\nWhat each meeting decided.\n"),
-    )
-
-    def territory(name: str, *patterns: str) -> Change:
-        def change(held: dict[str, object]) -> None:
-            held[name] = {"territory": list(patterns)}
-
-        return change
+    policy = write("docs/policies/meetings.md", POLICY)
 
     def also_the_notes(held: dict[str, object]) -> None:
         territory("meetings", f"{folder}/**")(held)
         territory("notes", "docs/notes/**", "docs/drafts/**")(held)
 
     claims = dials(place, territory("meetings", f"{folder}/**"))
-    sound = (policy, claims, write(first, document))
+    sound = (policy, claims, write(first, DOCUMENT))
     return (
         MadeUp(
             "a policy, its territory, and the first document",
@@ -44,18 +36,18 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the territory first, the policy last",
             ("CLAIMED",),
-            (dials(place, territory("meetings", f"{folder}/**")), write(first, document), policy),
+            (dials(place, territory("meetings", f"{folder}/**")), write(first, DOCUMENT), policy),
         ),
         MadeUp(
             "a territory under a name no policy carries",
             ("VOID",),
-            (dials(place, territory("meetings", f"{folder}/**")), write(first, document)),
+            (dials(place, territory("meetings", f"{folder}/**")), write(first, DOCUMENT)),
         ),
-        MadeUp("the document alone", ("UNCLAIMED",), (write(first, document),)),
+        MadeUp("the document alone", ("UNCLAIMED",), (write(first, DOCUMENT),)),
         MadeUp(
             "a policy whose territory misses the folder",
             ("UNCLAIMED",),
-            (policy, dials(place, territory("meetings", f"{folder}s/**")), write(first, document)),
+            (policy, dials(place, territory("meetings", f"{folder}s/**")), write(first, DOCUMENT)),
         ),
         MadeUp(
             "the document bare by the shell, under a policy",
@@ -69,7 +61,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "a territory over the whole tree",
             ("RED",),
-            (policy, dials(place, territory("meetings", "docs/**")), write(first, document)),
+            (policy, dials(place, territory("meetings", "docs/**")), write(first, DOCUMENT)),
         ),
         MadeUp(
             "the document bound by a declaration alone",
@@ -86,11 +78,11 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "a sound kind whose folder holds a README alone",
             ("CLAIMED",),
-            (policy, claims, write(f"{folder}/README.md", document)),
+            (policy, claims, write(f"{folder}/README.md", DOCUMENT)),
         ),
         MadeUp(
             "a sound kind, and the notes claimed anew in the same edit",
             ("MORE-CHANGED",),
-            (policy, dials(place, also_the_notes), write(first, document)),
+            (policy, dials(place, also_the_notes), write(first, DOCUMENT)),
         ),
     )

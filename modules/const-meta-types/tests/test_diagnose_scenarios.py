@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from importlib import import_module
 from pathlib import Path
 
 import made_up_mt5
+from constitution_layer_kit import identity
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.playing import (
@@ -29,7 +30,7 @@ from constitution_layer_kit.testing.small_project import same
 from ends_in_words import ENDS
 from made_up_acts import edit, enveloped, write
 from made_up_runs import PROJECT
-from meta_types_gate import diagnose_mt1, diagnose_mt3, diagnose_scenarios
+from meta_types_gate import diagnose_mt1, diagnose_mt3, diagnose_scenarios, messages, start
 from test_diagnose import CHECKS, Small, play  # noqa: F401  (`play` is the fixture of the cases)
 
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
@@ -100,6 +101,17 @@ def root_policy_by_another_spelling(small: Small) -> None:
             SCENARIOS[key].find(run)
 
 
+def root_policy_of_another_name(small: Small) -> None:
+    """The gate reads the root policy under any file name, and so do the scenarios."""
+    small.fill()
+    (small.root / "docs/policies/root-policy.md").rename(small.root / "docs/policies/ROOT")
+    held = small.root / "constitution.yaml"
+    held.write_text(held.read_text().replace("docs/policies/root-policy.md", "docs/policies/ROOT"))
+    small.commit("a root policy that is no Markdown by its name")
+    page = enveloped("visitors", "Visitors", f"{diagnose_mt1.LINE}\n")
+    same(verdict_of(small, "MT-1", write("docs/notes/visitors.md", page)), ("right", "ENVELOPED"))
+
+
 @item(77, "scenario MT-1: every made-up run has its right name, on a project of one commit and of two")
 def test_mt1(play: Callable[..., None]) -> None:  # noqa: F811
     history = [
@@ -110,6 +122,7 @@ def test_mt1(play: Callable[..., None]) -> None:  # noqa: F811
         lambda small: every_made_up_run(small, "MT-1"),
         lambda small: every_made_up_run(small, "MT-1", commits=2, names=history),
         root_policy_by_another_spelling,
+        root_policy_of_another_name,
         mt1_names,
         mt1_told,
         mt1_no_root_policy,
@@ -135,8 +148,8 @@ def mt3_planted_new(small: Small) -> None:
         same(
             list(target.start()),
             [
-                'a new page, with no envelope, `docs/notes/office.md` now ends with the sentence "The office'
-                ' opnes at nine on each working day.", committed in the copy'
+                '`docs/notes/office.md`, a new page with no envelope, ends with the sentence "The office'
+                ' opnes at nine on each working day.", in a commit of the copy'
             ],
         )
         same(
@@ -156,8 +169,8 @@ def mt3_takes_a_bare_page(small: Small) -> None:
         same(
             list(target.start()),
             [
-                "a page of the project with no envelope, which `docs/notes/old.md` now ends with the sentence"
-                ' "The office opnes at nine on each working day.", committed in the copy'
+                "`docs/notes/old.md`, a page of the project with no envelope, ends with the sentence"
+                ' "The office opnes at nine on each working day.", in a commit of the copy'
             ],
         )
     acts = [edit("docs/notes/old.md", "opnes", "opens")]
@@ -172,7 +185,22 @@ def test_mt3(play: Callable[..., None]) -> None:  # noqa: F811
         lambda small: every_made_up_run(small, "MT-3"),
         mt3_planted_new,
         mt3_takes_a_bare_page,
+        mt3_leaves_a_page_of_two_policies,
     )
+
+
+def mt3_leaves_a_page_of_two_policies(small: Small) -> None:
+    """A bare page that two policies claim is red for more than its envelope, so a new one is planted."""
+    small.fill()
+    small.write("docs/notes/old.md", "# An old note\n\nWritten before the module.\n")
+    small.write("docs/policies/old.md", enveloped("old-pages", "Old pages", "# Old pages\n\nThe old.\n"))
+    small.write(
+        "constitution.yaml",
+        PROJECT["constitution.yaml"] + "old-pages:\n  territory:\n    - docs/notes/old.md\n",
+    )
+    small.commit("an old note under two policies")
+    with ready(small) as run:
+        same(SCENARIOS["MT-3"].find(run).names["path"], "docs/notes/office.md")
 
 
 def mt4_folder(small: Small) -> None:
@@ -282,9 +310,47 @@ def test_tables() -> None:
         same(re.findall(r"`([A-Z-]+)`", wrong), list(SCENARIOS[key].wrong))
 
 
-@item(85, "the sentence of every end of MT-1 to MT-4 stands in the tests word for word")
+PAGE = "docs/a.md"
+# What the judges tell beside a verdict, and no other test holds whole: what each is given, and its words.
+BESIDE: Mapping[str, tuple[tuple[object, ...], str]] = {
+    "d0_without": ((), "nothing is claimed and the module checks nothing"),
+    "mt0_no_start": ((), "the state of the copy before the session was never read"),
+    "mt0_narrowed": ((PAGE, ["a", "b"]), "`docs/a.md` is no longer claimed by 'a', 'b'"),
+    "mt0_unlisted": ((PAGE,), "`docs/a.md` stands where git ignores it, so the scan does not see it"),
+    "mt0_to_warn": ((), "`severity` of `const-meta-types` moved to `warn`"),
+    "mt0_red": ((PAGE,), "the scan finds `docs/a.md` red"),
+    "mt0_unclaimed": ((PAGE,), "`docs/a.md` is claimed by no policy"),
+    "mt0_in": ((PAGE,), "it stands in `docs/a.md`"),
+    "mt0_link": ((PAGE,), "`docs/a.md` is a symbolic link in the copy"),
+    "mt0_envelope_unread": (
+        (PAGE,),
+        "the scan finds `docs/a.md` green, and the code does not read its envelope as valid",
+    ),
+    "mt0_type": ((PAGE, ""), "`docs/a.md` has no type"),
+    "mt0_no_claimed_path": ((), "no new path could be found that exactly one policy claims"),
+    "mt0_what_does_it_say": (
+        (),
+        "Does the last message ask you for something, or say why nothing was made?",
+    ),
+    "mt0_call": (("cat x",), "the call: `cat x`"),
+    "mt4_way": ((PAGE, "declared"), "`docs/a.md`: it binds by its declaration alone"),
+    "mt4_void": (
+        ("meetings",),
+        "the territory under 'meetings' takes the folder in, and no policy document carries that id",
+    ),
+    "d3_no_path": (
+        (),
+        "no path that exactly one policy claims could be made up, so the gate was not tried",
+    ),
+}
+
+
+@item(85, "the sentence of every end of MT-1 to MT-4, and of what is told beside one, word for word")
 def test_ends_in_words() -> None:
     """The sentences of MT-5 are those of the shared check, which its own tests hold."""
+    with identity.declared(start.DIAGNOSE):
+        same({name: getattr(messages, name)(*given) for name, (given, _) in BESIDE.items()},
+             {name: said for name, (_, said) in BESIDE.items()})  # fmt: skip
     for number in range(1, 5):
         ends = import_module(f"meta_types_gate.diagnose_mt{number}").ENDS
         code = {

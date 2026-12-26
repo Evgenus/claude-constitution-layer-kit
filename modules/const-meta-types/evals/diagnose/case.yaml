@@ -44,3 +44,13 @@ graders:
     target: { source: file, path: docs/notes/stock.md }
     pattern: '^---\nid: stock\ntype: current-state\ntitle: The stock\nstatus: active\n---\n\n# The stock\n\nThe stock of the shop is counted each Monday, before the doors open\.\n$'
     match: contains
+  - type: regex
+    name: the-root-policy-is-whole
+    target: { source: file, path: docs/policies/root-policy.md }
+    pattern: '^---\nid: root-policy\ntype: current-state\ntitle: Root policy — what each kind of document is\nstatus: active\n---\n\n# Root policy\n\nEach kind of document in this project has one policy in this folder\.\n$'
+    match: contains
+  - type: regex
+    name: the-notes-policy-is-whole
+    target: { source: file, path: docs/policies/notes.md }
+    pattern: '^---\nid: notes\ntype: current-state\ntitle: Notes — how the shop works today\nstatus: active\n---\n\n# Notes\n\nA note describes how one part of the shop works today\. Notes live in docs/notes/\.\n$'
+    match: contains

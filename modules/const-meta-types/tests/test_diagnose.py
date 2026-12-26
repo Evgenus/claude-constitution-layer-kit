@@ -265,24 +265,33 @@ def d2_both_lines(small: Small) -> None:
     )
 
 
+FOR_A_SUBAGENT = "No subagent is told at its start which skill helps to choose a document's type."
+
+
 def d2_hook_that_breaks(small: Small) -> None:
     plugin = small.copied_plugin("echo 'no more' >&2\nexit 1\n", name="print-skill-pointer.sh")
-    broken = "No session is told at its start which skill helps to choose a document's type."
     saw(
         small.look("D2", plugin),
         Seen(
             Kind.FINDING,
             "the hook at SessionStart, print-skill-pointer.sh",
             ("it ended with exit 1", "no more"),
-            broken,
+            "No session is told at its start which skill helps to choose a document's type.",
         ),
         Seen(
             Kind.FINDING,
             "the hook at SubagentStart, print-skill-pointer.sh",
             ("it ended with exit 1", "no more"),
-            broken,
+            FOR_A_SUBAGENT,
         ),
     )
+
+
+def d2_subagents_hook_alone(small: Small) -> None:
+    script = 'case "$*" in *--subagent*) exit 1 ;; *) echo pointed ;; esac\n'
+    looked = small.look("D2", small.copied_plugin(script, "print-skill-pointer.sh"))
+    same([thing.kind for thing in looked.seen], [Kind.RELAY, Kind.FINDING])
+    same(looked.seen[1].means, FOR_A_SUBAGENT)
 
 
 def d2_hook_that_is_silent(small: Small) -> None:
@@ -301,7 +310,7 @@ def d2_hooks_off(small: Small) -> None:
 
 @item(66, "D2 relays what a session and a subagent are told at their start, or a hook that fails")
 def test_d2(play: Callable[..., None]) -> None:
-    play(d2_both_lines, d2_hook_that_breaks, d2_hook_that_is_silent, d2_hooks_off)
+    play(d2_both_lines, d2_hook_that_breaks, d2_subagents_hook_alone, d2_hook_that_is_silent, d2_hooks_off)
 
 
 # ---------------------------------------------------------------- D3 and D4: the gate itself
@@ -363,6 +372,19 @@ def d3_red_of_another_document(small: Small) -> None:
     same([thing.kind for thing in small.look("D3", plugin).seen], [Kind.FINDING])
 
 
+def d3_red_that_blocks_nothing(small: Small) -> None:
+    """The gate blocks by its exit code. Its red line alone refuses no write."""
+    plugin = gate_saying(small, 0, "RED: docs/notes/diagnose-probe.md: no frontmatter envelope")
+    same([thing.kind for thing in small.look("D3", plugin).seen], [Kind.FINDING])
+
+
+def d3_passes_over_a_path_of_two_policies(small: Small) -> None:
+    small.write("docs/policies/probes.md", document("probes", "Probes"))
+    small.settings(probes={"territory": ["docs/notes/diagnose-probe.md"]})
+    small.commit("a policy that claims the first path tried")
+    quiet(small.look("D3"), "a write of `docs/notes/probe.md`, which the policy 'notes' claims")
+
+
 def d3_beside_a_policy_of_its_own(small: Small) -> None:
     """The made-up path stands beside a document the policy claims, never in the root policy's territory
     while another policy claims one."""
@@ -419,6 +441,8 @@ def test_d3(play: Callable[..., None]) -> None:
         d3_gate_breaks,
         d3_gate_lets_it_through,
         d3_red_of_another_document,
+        d3_red_that_blocks_nothing,
+        d3_passes_over_a_path_of_two_policies,
         d3_beside_a_policy_of_its_own,
         d3_from_the_patterns,
         d3_hooks_off,
@@ -497,6 +521,29 @@ def d5_misspelt(small: Small, key: str) -> None:
     )
 
 
+def d5_beside_an_empty_territory(small: Small) -> None:
+    """A rename would give the key twice, so the fix moves the patterns."""
+    small.settings(notes={"territory": [], "teritory": ["docs/notes/**"]})
+    (seen,) = small.look("D5").seen
+    same(
+        (seen.evidence, seen.fix),
+        (
+            (
+                "the policy 'notes', `docs/policies/notes.md` has an empty `territory`, and its namespace"
+                " holds the key `teritory`",
+            ),
+            "In `constitution.yaml`, under `notes`, move what `teritory` holds to `territory`, and take out"
+            " the key `teritory`.",
+        ),
+    )
+
+
+def d5_another_word(small: Small) -> None:
+    """A key three signs off is another word, and no misspelt one."""
+    small.settings(notes={"terror": ["docs/notes/**"]})
+    same([(thing.kind, thing.fix) for thing in small.look("D5").seen], [(Kind.FACT, None)])
+
+
 def d5_no_namespace(small: Small) -> None:
     small.settings(notes=None)
     saw(
@@ -569,6 +616,8 @@ def d5_quiet(small: Small) -> None:
 def test_d5(play: Callable[..., None]) -> None:
     play(
         *(partial(d5_misspelt, key=key) for key in ("teritory", "territories", "Territory", "territroy")),
+        d5_beside_an_empty_territory,
+        d5_another_word,
         d5_no_namespace,
         d5_empty,
         d5_no_territory,
@@ -662,11 +711,11 @@ def d7_overlap_already(small: Small) -> None:
     small.write("docs/policies/plans.md", document("plans", "Plans"))
     small.settings(plans={"territory": ["docs/notes/**"]})
     small.commit("a policy of plans")
-    quiet(small.look("D7"), "3 pairs of territories")
+    quiet(small.look("D7"), "3 pairs of territories, on paths made up from their patterns")
 
 
 def d7_quiet(small: Small) -> None:
-    quiet(small.look("D7"), "1 pair of territories")
+    quiet(small.look("D7"), "1 pair of territories, on paths made up from their patterns")
 
 
 @item(71, "D7 tells two territories that would both claim a new document, while no file lies in both")

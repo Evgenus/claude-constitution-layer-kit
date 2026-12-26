@@ -27,16 +27,15 @@ from constitution_layer_kit.territory import Matcher
 from . import dials, messages
 
 RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its settings
-WITHOUT = "nothing is claimed and the module checks nothing"  # what a project with no dials file gets
 
 
 def read_dials(project: Project) -> Dials:
     """The keys every gate reads and the module's own, as the gate reads them. Settings that the module
     refuses stop the check that reads them: D1 gives the line."""
-    shared_dials.own(project, dials.parse, RELAYS, WITHOUT)
+    shared_dials.own(project, dials.parse, RELAYS, messages.d0_without())
     found = project.dials
     if found is None:  # `own` said so already
-        raise NothingToLookAt(WITHOUT)
+        raise NothingToLookAt(messages.d0_without())
     return found
 
 

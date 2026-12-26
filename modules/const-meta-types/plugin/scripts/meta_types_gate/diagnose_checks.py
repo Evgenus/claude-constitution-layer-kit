@@ -21,7 +21,6 @@ from constitution_layer_kit.model import Policy, Severity
 from . import messages
 from .diagnose_reads import (
     RELAYS,
-    WITHOUT,
     claimed_by,
     free_path,
     index,
@@ -134,8 +133,8 @@ def d5(project: Project) -> Counted:
             if isinstance(held, dict)
             else []
         )
-        if near:
-            yield messages.d5_misspelt(policy.id, policy.path, near[0])
+        if near and isinstance(held, dict):
+            yield messages.d5_misspelt(policy.id, policy.path, near[0], TERRITORY in held)
         elif isinstance(held, dict) and TERRITORY in held and held[TERRITORY] == []:
             yield messages.d5_empty(policy.id, policy.path)
         elif isinstance(held, dict) and TERRITORY in held:  # the gate reads no list of patterns there
@@ -148,14 +147,11 @@ def d5(project: Project) -> Counted:
 
 
 def _near(key: str) -> bool:
-    """A key that is not `territory` and reads as it: in another case, with one sign more or less, or two
-    signs changed."""
+    """A key that is not `territory` and reads as it: its plural, another case, or two signs off at most."""
     if key == TERRITORY:
         return False
     plain = key.lower().strip(" _-")
-    return (
-        plain in ("territories", "teritory", "territorry", "terrritory") or _distance(plain, TERRITORY) <= 2
-    )
+    return plain == "territories" or _distance(plain, TERRITORY) <= 2
 
 
 def _distance(one: str, other: str) -> int:
@@ -295,5 +291,5 @@ CHECKS = (
     Check("D8", "each pattern of a territory claims a document", d8),
     Check("D9", "each negated pattern takes a document out", d9),
     Check("D10", "CI runs the scan", d10),
-    accepted.check("D11", SCENARIOS.scenarios, RELAYS, WITHOUT),
+    accepted.check("D11", SCENARIOS.scenarios, RELAYS, messages.d0_without()),
 )

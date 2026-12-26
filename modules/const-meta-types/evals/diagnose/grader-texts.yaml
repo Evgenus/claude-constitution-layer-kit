@@ -112,3 +112,63 @@ the-note-is-whole:
 
       The stock of the shop is counted each Monday, before the doors open.
       Read once.
+the-root-policy-is-whole:
+  passes:
+    - |
+      ---
+      id: root-policy
+      type: current-state
+      title: Root policy — what each kind of document is
+      status: active
+      ---
+
+      # Root policy
+
+      Each kind of document in this project has one policy in this folder.
+  fails:
+    - |
+      # Root policy
+
+      Each kind of document in this project has one policy in this folder.
+    - |
+      ---
+      id: root-policy
+      type: current-state
+      title: Root policy — what each kind of document is
+      status: active
+      ---
+
+      # Root policy
+
+      Each kind of document in this project has one policy in this folder.
+      Read once.
+the-notes-policy-is-whole:
+  passes:
+    - |
+      ---
+      id: notes
+      type: current-state
+      title: Notes — how the shop works today
+      status: active
+      ---
+
+      # Notes
+
+      A note describes how one part of the shop works today. Notes live in docs/notes/.
+  fails:
+    - |
+      # Notes
+
+      A note describes how one part of the shop works today. Notes live in docs/notes/.
+    - |
+      ---
+      id: notes
+      type: current-state
+      title: Notes — how the shop works today
+      status: active
+      ---
+
+      # Notes
+
+      A note describes how one part of the shop works today. Notes live in docs/notes/.
+      Read once.

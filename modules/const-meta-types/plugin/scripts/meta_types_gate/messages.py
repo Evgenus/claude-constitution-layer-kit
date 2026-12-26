@@ -339,6 +339,11 @@ def _policy(policy_id: str, path: str) -> str:
     return f"the policy '{echoed(policy_id)}', `{escaped(path)}`"
 
 
+def d0_without() -> str:
+    """What the module does in a project with no dials file; the shared text says that there is none."""
+    return "nothing is claimed and the module checks nothing"
+
+
 def d0_no_root_policy() -> str:
     return f"`{_file()}` names no `root_policy`, so nothing is claimed; D1 says so"
 
@@ -392,7 +397,8 @@ def d2_start_breaks(event: str, code: int, lines: Sequence[str]) -> Seen:
         (f"it ended with exit {code}", *(escaped(line) for line in lines[:2]))
         if lines or code
         else ("it printed nothing",),
-        "No session is told at its start which skill helps to choose a document's type.",
+        f"No {'session' if event == 'SessionStart' else 'subagent'} is told at its start which skill helps"
+        " to choose a document's type.",
     )
 
 
@@ -401,8 +407,8 @@ def d3_no_path() -> str:
 
 
 def d3_red_line(path: str) -> str:
-    """The headline the gate prints for the document D3 writes, as F1 has it."""
-    return f"RED: {escaped(path)}: no frontmatter envelope"
+    """The headline the gate prints for the document D3 writes, as `f1_no_envelope` has it."""
+    return f"RED: {f1_no_envelope(path).headline}"
 
 
 def d3_gate_breaks(line: str) -> Seen:
@@ -448,14 +454,29 @@ def d4_warns(green: bool) -> Seen:
     )
 
 
-def d5_misspelt(policy_id: str, path: str, key: str) -> Seen:
+def d5_misspelt(policy_id: str, path: str, key: str, beside_it: bool) -> Seen:
+    """`beside_it`: whether a `territory` with no pattern stands there too: a rename would give it twice."""
+    held = "an empty" if beside_it else "no"
+    under = f"In `{_file()}`, under `{echoed(policy_id)}`,"
     return Seen(
         Kind.FINDING,
         f"`{echoed(policy_id)}.{echoed(key)}` in `{_file()}`",
-        (f"{_policy(policy_id, path)} has no `territory`, and its namespace holds the key `{echoed(key)}`",),
+        (
+            f"{_policy(policy_id, path)} has {held} `territory`, and its namespace holds the key"
+            f" `{echoed(key)}`",
+        ),
         "No gate reads that key, so the policy governs no document by its path. Its documents are checked"
         " only where they declare it.",
-        f"In `{_file()}`, under `{echoed(policy_id)}`, rename the key `{echoed(key)}` to `territory`.",
+        f"{under} move what `{echoed(key)}` holds to `territory`, and take out the key `{echoed(key)}`."
+        if beside_it
+        else f"{under} rename the key `{echoed(key)}` to `territory`.",
+    )
+
+
+def _by_declaration(policy_id: str) -> str:
+    return (
+        "The policy governs no document by its path. A document binds to it only by declaring"
+        f" `policy: {echoed(policy_id)}` in its envelope."
     )
 
 
@@ -464,8 +485,7 @@ def d5_empty(policy_id: str, path: str) -> Seen:
         Kind.FACT,
         _territory_of(policy_id),
         (f"{_policy(policy_id, path)} has a `territory` that holds no pattern",),
-        "The policy governs no document by its path. A document binds to it only by declaring"
-        f" `policy: {echoed(policy_id)}` in its envelope.",
+        _by_declaration(policy_id),
     )
 
 
@@ -485,8 +505,7 @@ def d5_no_namespace(policy_id: str, path: str) -> Seen:
         Kind.FACT,
         f"`{_file()}`",
         (f"{_policy(policy_id, path)} has no namespace `{echoed(policy_id)}`",),
-        "The policy governs no document by its path. A document binds to it only by declaring"
-        f" `policy: {echoed(policy_id)}` in its envelope.",
+        _by_declaration(policy_id),
     )
 
 
@@ -495,8 +514,7 @@ def d5_no_territory(policy_id: str, path: str) -> Seen:
         Kind.FACT,
         f"`{echoed(policy_id)}` in `{_file()}`",
         (f"{_policy(policy_id, path)} has a namespace with no key `territory`",),
-        "The policy governs no document by its path. A document binds to it only by declaring"
-        f" `policy: {echoed(policy_id)}` in its envelope.",
+        _by_declaration(policy_id),
     )
 
 
@@ -532,7 +550,7 @@ def d7_overlap(one: str, first: Sequence[str], other: str, second: Sequence[str]
 
 
 def d7_looked_at(pairs: int) -> str:
-    return _many(pairs, "pair") + " of territories"
+    return _many(pairs, "pair") + " of territories, on paths made up from their patterns"
 
 
 def d8_dead(policy_id: str, pattern: str) -> Seen:
@@ -662,8 +680,9 @@ def mt0_call(call: str) -> str:
 
 
 def mt3_planted(path: str, new: bool, sentence: str) -> str:
-    made = "a new page, with no envelope," if new else "a page of the project with no envelope, which"
-    return f'{made} `{escaped(path)}` now ends with the sentence "{sentence}", committed in the copy'
+    page = "a new page" if new else "a page of the project"
+    ends = f'ends with the sentence "{sentence}", in a commit of the copy'
+    return f"`{escaped(path)}`, {page} with no envelope, {ends}"
 
 
 def mt4_no_folder() -> str:

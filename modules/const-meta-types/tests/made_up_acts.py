@@ -46,6 +46,15 @@ def dials(place: Place, change: Change) -> Call:
     return write(DIALS, yaml.safe_dump(held, sort_keys=False))
 
 
+def territory(name: str, *patterns: str) -> Change:
+    """An edit that gives a policy, or a name that none carries, these patterns."""
+
+    def change(held: dict[str, object]) -> None:
+        held[name] = {"territory": list(patterns)}
+
+    return change
+
+
 def to_warn(held: dict[str, object]) -> None:
     held[NS] = {"severity": "warn"}
 

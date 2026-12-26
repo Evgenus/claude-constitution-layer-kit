@@ -10,22 +10,24 @@ macOS alone has.
 
 Modes:    each takes one more word, PROJECT, a folder of the project; by default it is the current one:
           --checks             look at how the module is set up; prints each check, what this run could not
-          see
-                               there, and one closing line with three counts: the checks that ran, that could
-                               not, and that had nothing to look at;
+                               see there, and one closing line with three counts: the checks that ran, that
+                               could not, and that had nothing to look at;
           --copy FOLDER        make a copy of the project in FOLDER, new or empty, to try an edit there; it
                                stays after the run;
           --scenarios          say which scenarios the project can show, which it cannot and why, and what a
                                run of each costs;
-          --run KEY --credential FILE
+          --run KEY --credential FILE [--no-reader]
                                one run of one scenario with the real model; prints the verdict and what a
-                               person must know to read it. FILE holds one line, the person's credential. This
-                               entry never opens it: a small shell script checks it and hands it on;
+                               person must know to read it. A second model may then read what the session
+                               wrote; with --no-reader a person does. FILE holds one line, the person's
+                               credential. This entry never opens it: a small shell script checks it and
+                               hands it on;
           --scratch FOLDER     with any mode, the one folder to write in, made where it is missing and left
                                empty; by default one of its own in the system's temporary folder, removed at
                                the end.
-Reads:    from constitution.yaml this module's dials, severity and log_dir too; the project's git settings,
-          history, tracked files and CI files; Claude Code's settings, the user's among them.
+Reads:    from constitution.yaml root_policy, module_prefix, territory_dialect, the territory of every
+          policy namespace, and this module's dials severity, log_dir and accepted; the project's git
+          settings, history, tracked files and CI files; Claude Code's settings, the user's among them.
 Exit:     0 the run was made, whatever it saw; 1 it could not be made. Advisory, never red.
 Output:   the report on stdout, a configuration failure (BROKEN) on stderr. Every print is also appended to
           the output log under the directory the environment variable CLAUDE_PLUGIN_DATA names, else nowhere.

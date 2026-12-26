@@ -18,7 +18,7 @@ A line that starts `BROKEN: const-meta-types needs the Python package constituti
 ## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
-   session). It brings four parts.
+   session). It brings five parts.
    - The gate: a hook that fires before every `Write` and `Edit`. It examines Markdown files inside
      the territories declared in the repository's `constitution.yaml` and nothing else. Every red of
      the gate carries, after its count line, a line naming the skill.
@@ -33,6 +33,7 @@ A line that starts `BROKEN: const-meta-types needs the Python package constituti
      repository and policy, remembered in the memo of step 5. With no log location, or an event that
      names no session, there is no memo entry and nothing is pointed.
    - The skill `choose-meta-type`, which helps to pick the type of a document.
+   - The skill `diagnose`, which looks at this setup with you. It runs only when you type it (step 7).
 
 <a id="dials"></a>
 ## Settings
