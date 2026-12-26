@@ -47,7 +47,7 @@ MODULES="const-catalogs const-change-cost const-decision-records const-doc-budge
 const-locations const-meta-types const-questions const-referencing const-styling const-task-close"
 GATES="references meta-types catalogs decision-records open-questions style language budgets
 list-handles carry-lists shared-links shared-package yaml-style module-links handle-forms aspects portability gate-lists
-schema-mirror copies dials-schema profiles resolved-paths layered-items shared-tests dead-code duplication eval-receipts rollout-status run-evals module-mutation bare-install session-load guide $(for m in $MODULES; do printf 'install-%s session-%s ' "$m" "$m"; done)task-close"
+schema-mirror copies dials-schema profiles resolved-paths layered-items shared-tests dead-code duplication eval-receipts eval-graders reader-receipts rollout-status run-evals run-reader-cases module-mutation bare-install session-load guide $(for m in $MODULES; do printf 'install-%s session-%s ' "$m" "$m"; done)task-close"
 EXTRAS="branch-gate setup-claude $(for m in $MODULES; do printf 'fixtures-%s lint-%s types-%s ' "$m" "$m" "$m"; done)lint types layered-fixture"
 
 job() {
@@ -98,12 +98,13 @@ commands() {
         language) scan sh modules/const-language/plugin/scripts/check-language.sh --scan ;;
         budgets) scan sh modules/const-doc-budgets/plugin/scripts/check-budgets.sh --scan ;;
         list-handles) scan sh modules/const-interaction/plugin/scripts/check-list-handles.sh --scan ;;
-        carry-lists | shared-links | shared-package | yaml-style | module-links | handle-forms | aspects | portability | gate-lists | copies | schema-mirror | dials-schema | profiles | resolved-paths | layered-items | shared-tests | dead-code | duplication | eval-receipts | rollout-status)
+        carry-lists | shared-links | shared-package | yaml-style | module-links | handle-forms | aspects | portability | gate-lists | copies | schema-mirror | dials-schema | profiles | resolved-paths | layered-items | shared-tests | dead-code | duplication | eval-receipts | eval-graders | reader-receipts | rollout-status)
             echo "python3 scripts/check-$1.py"
             echo "python3 scripts/check-$1.py --self-test" ;;
         bare-install) echo "python3 scripts/check-bare-install.py --self-test" ;;
         session-load) echo "python3 scripts/check-session-load.py --self-test" ;;
         run-evals) echo "python3 scripts/run-evals.py --self-test" ;;
+        run-reader-cases) echo "python3 scripts/run-reader-cases.py --self-test" ;;
         # the mutation report's own fixture; the report itself runs in jobs of the workflow and is no entry, since it judges nothing
         module-mutation) echo "python3 scripts/module-mutation.py --self-test" ;;
         guide)

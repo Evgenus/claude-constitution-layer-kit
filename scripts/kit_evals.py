@@ -10,8 +10,9 @@ receipt per module in `scripts/eval-receipts.json`, written by `scripts/run-eval
                  removed, one model id of lowercase letters, digits, `.` and `-`.
   `eval_files`   what a session of the module loads, and its cases: every file git tracks under
                  `modules/<module>/`, links followed, save `MODULE.md` and `README.md` at the top of the
-                 module's folder, the plugin's `plugin/INSTALL.md`, and the folders `tests/` and
-                 `evals/results/`. A link to a folder stands for
+                 module's folder, the plugin's `plugin/INSTALL.md`, the folders `tests/` and
+                 `evals/results/`, and each case's `grader-texts.yaml`: neither a session nor the eval reads
+                 it, only the free check `scripts/check-eval-graders.py` does. A link to a folder stands for
                  every file git tracks under the folder it leads to, each named through the link; a link to a
                  file, for that file. A link that leads outside the kit, or to nothing, is an `EvalError`.
                  A link that leads to the shared package, `shared/constitution_layer_kit/`, is not followed:
@@ -56,6 +57,7 @@ from pathlib import Path
 EVAL_MODEL = "scripts/eval-model"
 RECEIPTS = "scripts/eval-receipts.json"
 EVALS = "evals"
+GRADER_TEXTS = "grader-texts.yaml"  # beside a case: the made-up texts its regex graders must pass and fail
 EVAL_IMAGE = (
     "scripts/eval-container/Dockerfile"  # the image every case runs in; a change to it stales every receipt
 )
@@ -136,7 +138,12 @@ def tracked(root: Path, folder: str) -> list[str]:
 
 
 def left_out(name: str) -> bool:
-    return name in LEFT_OUT_FILES or any(name == f or name.startswith(f"{f}/") for f in LEFT_OUT_FOLDERS)
+    texts = name.startswith(f"{EVALS}/") and name.endswith(f"/{GRADER_TEXTS}")
+    return (
+        texts
+        or name in LEFT_OUT_FILES
+        or any(name == f or name.startswith(f"{f}/") for f in LEFT_OUT_FOLDERS)
+    )
 
 
 def eval_files(root: Path, module: str) -> list[tuple[str, Path]]:

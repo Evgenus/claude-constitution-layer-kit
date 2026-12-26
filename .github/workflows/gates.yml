@@ -77,9 +77,10 @@ jobs:
           curl -fsSL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
             | tar -xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      # a module's job and install-guide run claude; the kit's install self-test calls none, so kit installs neither
-      - name: Node for Claude Code
-        if: startsWith(matrix.job, 'const-') || matrix.job == 'install-guide'
+      # a module's job and install-guide run claude, which npm installs; in the job kit, whose install self-test
+      # calls no claude, scripts/check-eval-graders.py runs the patterns of the eval graders, which are JavaScript
+      - name: Node, for Claude Code and the eval graders
+        if: startsWith(matrix.job, 'const-') || matrix.job == 'install-guide' || matrix.job == 'kit'
         uses: actions/setup-node@v7
         with:
           node-version: &node "22" # the anchor `node`, which the mutation samples read through its alias
