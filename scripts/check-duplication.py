@@ -7,7 +7,8 @@ its lines or more on one side, blank lines and comments counted and import lines
 branch since its merge base with the trunk, and on the trunk the last landed change, both with the working
 tree. So a small edit inside an old copy, code that moves down as lines come in above it, and a file whose
 rename git holds are green. An edit of ten lines or more in an old copy is red, and so is a block that has a
-copy and moves elsewhere, since git gives both as added. A block under `MIN_TOKENS` tokens is too small to be a copy, whatever its lines.
+copy and moves elsewhere, since git gives both as added. A block under `MIN_TOKENS` tokens is too small to be
+a copy, whatever its lines.
 
 The tool's own baseline is not used. It knows a copy by its content, so one edited line of an old copy makes
 a new one.
