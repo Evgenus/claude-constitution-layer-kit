@@ -62,27 +62,33 @@ class _Table:
 
 def examine(text: str) -> list[Hit]:
     """Every trace of a signature in the document, in line order."""
-    lines = text.removeprefix("﻿").split("\n")
-    reader = _Reader(lines)
+    return read(text).hits
+
+
+def read(text: str) -> Reader:
+    """The document read to its end."""
+    lines = text.removeprefix("\ufeff").split("\n")
+    reader = Reader(lines)
     for number, line in enumerate(lines, 1):
         reader.read(number, line)
-    return reader.hits
+    return reader
 
 
 @dataclass(slots=True)
-class _Reader:
+class Reader:
     """The state the lines are read in — the open fence, comment, table and lists, the heading
-    before — and the hits found so far."""
+    before — and what was found so far: the hits, the number of tables and the first heading of level one."""
 
     lines: list[str]
     hits: list[Hit] = field(default_factory=list)
     fence: str | None = None
     fence_is_plantuml: bool = False
     heading_before: int | None = None
-    h1_seen: bool = False
+    title: str | None = None
     lists: _Lists = field(default_factory=_Lists)
     table: _Table | None = None
     comment: bool = False
+    tables: int = 0
 
     def read(self, number: int, line: str) -> None:
         """Reads one line: hidden by a comment or a fence, opening a fence, or read as text."""
@@ -97,7 +103,9 @@ class _Reader:
             self._open_fence(number, line, opener)
             return
         line = self._hide_comments(line)
-        self.table = _table_line(line, number, self.lines, self.table, self.hits)
+        before, self.table = self.table, _table_line(line, number, self.lines, self.table, self.hits)
+        if before is None and self.table is not None:
+            self.tables += 1
         heading = HEADING.match(line)
         if heading:
             self._heading(number, heading)
@@ -160,9 +168,11 @@ class _Reader:
         if self.heading_before is not None and level > self.heading_before + 1:
             self.hits.append(Hit(Signature.SKIPPED_LEVEL, number, str(level)))
         if level == 1:
-            if self.h1_seen:
-                self.hits.append(Hit(Signature.SECOND_H1, number, (heading.group(2) or "").strip()))
-            self.h1_seen = True
+            said = (heading.group(2) or "").strip()
+            if self.title is None:
+                self.title = said
+            else:
+                self.hits.append(Hit(Signature.SECOND_H1, number, said))
         self.heading_before = level
         self.lists.end()
 
@@ -220,7 +230,8 @@ def _cells(line: str) -> list[str]:
     return cells
 
 
-def _is_delimiter_row(line: str) -> bool:
+def is_delimiter_row(line: str) -> bool:
+    """The row under a table's header, by which a table is known."""
     cells = _cells(line)
     return bool(cells) and "|" in line and all(DELIMITER_CELL.match(c.strip()) for c in cells)
 
@@ -231,7 +242,7 @@ def _table_line(
     """Reads one line as part of a table, or as the header of one: a table opens on a line of
     cells followed by a delimiter row, and ends on a blank line or a line without a pipe."""
     if table is None:
-        if "|" in line and number < len(lines) and _is_delimiter_row(lines[number]):
+        if "|" in line and number < len(lines) and is_delimiter_row(lines[number]):
             return _Table(len(_cells(line)), number)
         return None
     if number == table.header_line + 1:  # the delimiter row: its cells are the alignment marks

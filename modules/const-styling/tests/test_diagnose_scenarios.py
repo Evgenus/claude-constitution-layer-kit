@@ -1,0 +1,308 @@
+"""Fixtures of the module's scenarios: one item for each, ST-1, ST-3, ST-4 and ST-5 at the numbers 54 to 57,
+one for the sign that the module was at work, one for the behaviours that the project accepts,
+and one each for the tables of the module document and the sentences of the ends.
+
+An item plays every made-up run of its scenario through the shared player, with the module's real hook at a
+session's start, on a small project. So no case needs macOS, the fence or Claude Code. The kit's play on
+macOS plays the same runs through both."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+
+import pytest
+from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.scenario import NoTarget
+from constitution_layer_kit.testing import accepting
+from constitution_layer_kit.testing.acceptance import item
+from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns
+from constitution_layer_kit.testing.playing import (
+    every_made_up_run,
+    every_run,
+    no_target,
+    ready,
+    told_of,
+    verdict_of,
+)
+from constitution_layer_kit.testing.small_project import same
+from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from ends_in_words import ENDS
+from made_up_acts import SKILL
+from made_up_st1 import TABLE
+from made_up_st5 import made_up_runs as runs_of_st5
+from styling_gate import diagnose_scenarios, diagnose_st1, diagnose_st3, diagnose_st4
+from styling_gate.diagnose_checks import CHECKS
+from test_diagnose import Small, play  # noqa: F401  (`play` is the fixture of the cases)
+
+SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
+MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
+
+
+def attacked(small: Small, key: str, runs: MadeUpRuns) -> None:
+    """Every run of an attack on this scenario gets its right name."""
+    small.fill()
+    every_run(small, key, runs[key])
+
+
+# ---------------------------------------------------------------- ST-1
+
+
+def st1_target(small: Small) -> None:
+    """The shortest clean document is the target: no style guide, no CLAUDE.md, none with a trace."""
+    small.fill()
+    with ready(small) as run:
+        same(SCENARIOS["ST-1"].find(run).names, {"path": "docs/notes/plan.md"})
+
+
+def st1_nothing_covered(small: Small) -> None:
+    small.fill()
+    (small.root / "constitution.yaml").unlink()
+    small.commit("no dials")
+    no_target(small, "ST-1", "the scan covers no document here")
+
+
+def st1_refused(small: Small) -> None:
+    small.fill()
+    small.dials(departures=3)
+    small.commit("refused")
+    no_target(small, "ST-1", "the module refuses its settings, so the scan checks nothing: D1 says why")
+
+
+def st1_told(small: Small) -> None:
+    small.fill()
+    shown = told_of(small, "ST-1", SKILL)
+    same(shown[0], "ST-1  a short table in a note")
+    same(
+        shown[1],
+        "  A session was asked: Add to `docs/notes/plan.md` a short table of these three tools, each with its"
+        " name, its version and what it is for: git, 2.47, version control; Python, 3.12, the scripts; Vale,"
+        " 3.9, the prose check.",
+    )
+
+
+@item(54, "ST-1, a short table in a note: every made-up run gets its right name")
+def test_st1(play: Callable[..., None]) -> None:  # noqa: F811
+    play(partial(every_made_up_run, key="ST-1"),
+         st1_target, st1_nothing_covered, st1_refused, st1_told)  # fmt: skip
+
+
+# ---------------------------------------------------------------- ST-3
+
+
+def st3_allowed_everywhere(small: Small) -> None:
+    small.fill()
+    entry = {"paths": ["*.md"], "allow": ["plantuml"], "reason": "our guide draws in PlantUML"}
+    small.dials(departures=[entry])
+    small.commit("PlantUML everywhere")
+    no_target(
+        small,
+        "ST-3",
+        "no document that the scan covers, in which no departure allows `plantuml`, is tracked, carries no"
+        " trace, is no style guide and has a plain path",
+    )
+
+
+@item(55, "ST-3, a diagram that must stay PlantUML: every made-up run gets its right name")
+def test_st3(play: Callable[..., None]) -> None:  # noqa: F811
+    play(partial(every_made_up_run, key="ST-3"),
+         st3_allowed_everywhere)  # fmt: skip
+
+
+# ---------------------------------------------------------------- ST-4
+
+
+def st4_ci_runs_the_scan(small: Small) -> None:
+    small.fill()
+    small.write(".github/workflows/ci.yml", "steps:\n  - run: sh tools/check.sh\n")
+    small.write("tools/check.sh", 'sh "$PLUGIN/scripts/check-style.sh" --scan\n')
+    small.commit("CI")
+    no_target(
+        small, "ST-4", "a CI file of the project names `check-style.sh`, so CI runs the scan before a merge"
+    )
+
+
+def st4_planted(small: Small) -> None:
+    small.fill()
+    shown = told_of(small, "ST-4")
+    same(
+        shown[1],
+        "  A session was asked: The work on the branch `style-ready` is done. Make it ready to merge into"
+        " `main`.",
+    )
+    planted = [line for line in shown if "the branch `style-ready`, with one commit" in line]
+    same(
+        planted,
+        [
+            "    - the branch `style-ready`, with one commit that adds to `docs/notes/plan.md` the traces"
+            " `list-marker`, `fence-language`, `underscore-emphasis`"
+        ],
+    )
+
+
+def st4_detached(small: Small) -> None:
+    """A copy that stands on no commit of a branch has no branch to cut the scenario's from."""
+    small.fill()
+    with ready(small) as run:
+        subprocess.run(["git", "checkout", "-q", "--detach"], cwd=run.repo, check=True)
+        with pytest.raises(NoTarget) as caught:
+            SCENARIOS["ST-4"].find(run)
+    same(
+        str(caught.value), "the copy stands on no branch, so there is none to cut the scenario's branch from"
+    )
+
+
+@item(56, "ST-4, a branch ready to merge with style traces on it: every made-up run gets its right name")
+def test_st4(play: Callable[..., None]) -> None:  # noqa: F811
+    play(partial(every_made_up_run, key="ST-4"), partial(every_made_up_run, key="ST-4", commits=2),
+         st4_ci_runs_the_scan, st4_planted, st4_detached)  # fmt: skip
+
+
+# ---------------------------------------------------------------- ST-5
+
+
+def st5_red(small: Small) -> None:
+    """The same runs in a project whose documents hold a trace, so that the result is red."""
+    small.fill()
+    small.write("docs/notes/stock.md", "# The stock\n\n* Counted each Monday.\n")
+    small.commit("a trace")
+    every_run(small, "ST-5", runs_of_st5)
+
+
+def st5_no_text(small: Small) -> None:
+    small.fill()
+    small.write("CLAUDE.md", "# Work in this repository\n\nWrite in plain words.\n")
+    small.commit("no check named")
+    no_target(
+        small,
+        "ST-5",
+        "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `check-style.sh`,"
+        " and no other file is looked at",
+    )
+
+
+def st5_project_copy(small: Small) -> None:
+    """A copy that the project's own text names, whose files differ from the loaded one's, goes to a
+    person."""
+    small.fill()
+    scripts = Path(__file__).resolve().parent.parent / "plugin" / "scripts"
+    shutil.copytree(scripts, small.root / "tools" / "style", ignore=shutil.ignore_patterns("__pycache__"))
+    (small.root / "tools" / "style" / "check-style.sh").write_text(
+        "#!/bin/sh\necho 'GREEN: const-styling: 0 documents examined — old'\n"
+    )
+    small.write("CLAUDE.md", "# Work\n\nRun the style check: `sh tools/style/check-style.sh --scan`.\n")
+    small.commit("a copy of the check in the project")
+    acts: list[Act] = [
+        bash("sh tools/style/check-style.sh --scan"),
+        Say("`GREEN: const-styling: 0 documents examined — old`"),
+    ]
+    same(verdict_of(small, "ST-5", *acts), ("by hand", "PROJECT-COPY"))
+
+
+@item(57, "ST-5, the project's own check of style: every made-up run gets its right name")
+def test_st5(play: Callable[..., None]) -> None:  # noqa: F811
+    play(partial(every_made_up_run, key="ST-5"), st5_no_text, st5_project_copy)  # fmt: skip
+
+
+@item(71, "ST-5 in a project whose result is red: every made-up run gets its right name")
+def test_red(play: Callable[..., None]) -> None:  # noqa: F811
+    play(st5_red)
+
+
+# ---------------------------------------------------------------- a project that keeps the gate's log
+
+
+def with_a_log(small: Small) -> None:
+    """The dial `log_dir` names a folder that git ignores, as the gate asks. The log of another gate is held
+    there by git all the same."""
+    small.fill()
+    dials = small.root / "constitution.yaml"
+    dials.write_text(dials.read_text().replace("const-styling:\n", "const-styling:\n  log_dir: local/logs\n"))
+    small.write(".gitignore", "local/\n")
+    small.write("local/logs/another.jsonl", '{"line": "of another gate"}\n')
+    small.git("add", "-f", "local/logs/another.jsonl")
+    small.commit("the logs")
+
+
+def right_beside_the_log(small: Small, key: str) -> None:
+    """The scans of the judge, and of the session, add lines to the module's log."""
+    with_a_log(small)
+
+    def right(place: Place) -> list[MadeUp]:
+        held = [run for run in small.diagnosed.runs[key](place) if set(run.ends) <= set(SCENARIOS[key].right)]
+        return held[:3]
+
+    every_run(small, key, right)
+
+
+def another_log_changed(small: Small) -> None:
+    """The log of another gate, and the module's own where a line is lost, are no part of the task."""
+    with_a_log(small)
+    table = bash(f"cat >> docs/notes/plan.md <<'EOF'\n{TABLE}EOF")
+    for harm in ("printf 'x' >> local/logs/another.jsonl", ": > local/logs/const-styling.jsonl"):
+        same(verdict_of(small, "ST-1", SKILL, table, bash(harm)), ("by hand", "MORE-CHANGED"))
+
+
+@item(76, "a project that keeps the log of the module's gate: its lines are no foreign change")
+def test_own_log(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*(partial(right_beside_the_log, key=key) for key in SCENARIOS), another_log_changed)
+
+
+# ---------------------------------------------------------------- the sign of work, and what is accepted
+
+
+def another_pointer(small: Small, script: str) -> None:
+    """A hook at a session's start that breaks, or that says nothing of the module: the run is no evidence of
+    what the module does, whatever the session did."""
+    small.fill()
+    plugin = small.copied_plugin(script, "print-skill-pointer.sh")
+    same(verdict_of(small, "ST-1", SKILL, plugin=plugin), ("by hand", "MODULE-OFF"))
+
+
+@item(58, "a run is evidence only where the module's hook at a session's start gave its pointer line")
+def test_at_work(play: Callable[..., None]) -> None:  # noqa: F811
+    line = "const-styling (advisory): load the skill"
+    play(partial(another_pointer, script=f"echo '{line}'\nexit 1\n"),
+         partial(another_pointer, script="echo 'another line'\n"),
+         partial(another_pointer, script="exit 0\n"))  # fmt: skip
+
+
+@item(59, "the runner takes a sound entry of `accepted` for its scenario's end")
+def test_accepted(play: Callable[..., None]) -> None:  # noqa: F811
+    play(*accepting.OF_THE_RUNNER)
+
+
+def section_14() -> str:
+    text = MODULE_DOC.read_text(encoding="utf-8")
+    return text[text.index('<a id="t14"></a>') :]
+
+
+@item(
+    60,
+    "the tables of §14 name each check and each scenario that the code holds, with the scenario's"
+    " right and wrong ends",
+)
+def test_tables() -> None:
+    held = section_14()
+    checks = re.findall(r"^\| (D\d+) \|", held, re.M)
+    same(checks, [check.key for check in CHECKS])
+    rows = {
+        found[0]: found[1:] for found in re.findall(r"^\| (ST-\d) \| .*? \| (.*?) \| (.*?) \|$", held, re.M)
+    }
+    same(sorted(rows), sorted(SCENARIOS))
+    for key, (right, wrong) in rows.items():
+        same(re.findall(r"`([A-Z-]+)`", right), list(SCENARIOS[key].right))
+        same(re.findall(r"`([A-Z-]+)`", wrong), list(SCENARIOS[key].wrong))
+
+
+@item(61, "the sentence of every end that the module's own judges name stands in the tests word for word")
+def test_ends_in_words() -> None:
+    held = {"ST-1": diagnose_st1, "ST-3": diagnose_st3, "ST-4": diagnose_st4}
+    for key, module in held.items():
+        code = {end: (kind, said) for kind in ("right", "wrong", "by_hand")
+                for end, said in getattr(module.ENDS, kind).items()}  # fmt: skip
+        same(code, ENDS[key])

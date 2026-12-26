@@ -10,9 +10,10 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import echoed
 
 from . import messages
-from .model import DEFAULT_TERRITORIES, Departure, Signature, StylingDials
+from .model import ACCEPTED, DEFAULT_TERRITORIES, Departure, Signature, StylingDials
 
-KEYS = (LOG_DIR_KEY, "territories", "guides", "departures")  # no severity: the gate blocks nothing
+# No severity: the gate blocks nothing. Any value of `accepted` is taken here; the diagnosis judges it.
+KEYS = (LOG_DIR_KEY, "territories", "guides", "departures", ACCEPTED)
 ENTRY_KEYS = ("paths", "allow", "reason")
 
 

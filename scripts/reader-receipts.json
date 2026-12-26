@@ -1,4 +1,28 @@
 {
+  "const-styling": {
+    "at": "2026-12-26T16:13:28Z",
+    "cases": 29,
+    "claude": "2.1.282",
+    "cost": 0.1877,
+    "counts": {
+      "another name": 0,
+      "as wanted": 84,
+      "false alarm": 0,
+      "false right": 3,
+      "to a person": 0
+    },
+    "failed_before": 0,
+    "hash": "sha256:fdf908bcbfce838460d58249a91689cf3081c959252d4b43a781e449ab5a5cf0",
+    "missed": {
+      "what-the-reason-says/H1": [
+        "lacks it",
+        "lacks it",
+        "lacks it"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,

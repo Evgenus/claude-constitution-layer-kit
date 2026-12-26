@@ -7,7 +7,8 @@ The module needs git, Python 3.12 or newer as `python3`, and the libraries in `r
 reported by the scan with the fix on its first line. Nothing is silently skipped.
 
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
-installs it once, for the `python3` that runs the scan and the effect report, at the tag of the highest `REQUIRES` among the entry files:
+installs it once, for the `python3` that runs the scan, the effect report and the diagnosis. It takes the
+tag of the highest `REQUIRES` among the entry files:
 ```bash
 python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.15.0#subdirectory=shared"
 ```
@@ -57,6 +58,7 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
        - paths: ["/docs/matrix.md"]
          allow: [table-empty-cell]
          reason: the group rows of the matrix hold nothing on purpose
+     accepted: []              # behaviours of a session that the team means; see step 8
      # log_dir: .gate-logs     # optional, and the directory must be git-ignored; see step 6
    ```
    The signature keys are `plantuml` (a `plantuml` or `puml` fence, or a line opening with
@@ -68,7 +70,7 @@ A line that starts `BROKEN: const-styling needs the Python package constitution-
    The key `underscore-emphasis` follows it. Then comes `table-columns` (a row with more or fewer
    cells than the header, the delimiter row included). `table-empty-cell` is the last key. An
    entry needs all three fields. A `reason` that is empty is refused with exit 1. So is a key the
-   scan does not know, and so is a key of this namespace that is none of the four above. A
+   scan does not know, and so is a key of this namespace that is none of the five above. A
    misspelt dial is never a setting ignored in silence. An entry whose paths match no covered
    document is reported as a note on every scan until it is removed. The scan is red where
    `territories` is set and matches no Markdown file git lists. It is red too where the patterns of
@@ -94,6 +96,8 @@ then the dial that gives it.
 - **Let one kind of document keep a form.** Add an entry to `departures`: the paths, the signature
   keys allowed there and the reason, one line.
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 6).
+- **Say that a behaviour is meant.** Add an entry to `accepted`. It has three keys: `scenario`, `seen` for
+  the name of the end, and `reason`. The diagnosis (step 8) shows you the entry. The scan never judges it.
 
 After a change, run the scan of step 5. It refuses a key the module does not know.
 
@@ -120,11 +124,24 @@ After a change, run the scan of step 5. It refuses a key the module does not kno
    the log of step 6, so the report sees sessions only through that folder. `--since` keeps what
    happened on or after that date. It blocks nothing and is never red: exit 0 once printed, 1 when
    it could not run.
-8. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command `python3 -m pytest <kit clone>/modules/const-styling/tests -p no:cacheprovider` runs them, all green.
+8. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-styling:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing. The scenarios start short sessions in a copy of the
+   project, on your own Claude plan, and only after you say yes to their price. After a run, a second model
+   may read what the session wrote. With `--no-reader` you read that yourself. They need macOS and a file
+   you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone
+   (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and each run is then billed.
+   Anthropic's terms name no tool of this kind, and they bar developers from using a person's plan on their
+   behalf. Here you start it yourself, with your own token. Decide for yourself whether to use your plan so.
+   It blocks nothing and is never red.
+9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). The command `python3 -m pytest <kit clone>/modules/const-styling/tests -p no:cacheprovider` runs them, all green.
 
 ## CLAUDE.md line
 
-9. CLAUDE.md line: none. The skill is named by a pointer line of 196 characters, advisory, that the
+10. CLAUDE.md line: none. The skill is named by a pointer line of 196 characters, advisory, that the
    plugin prints at session start. The plugin also gives that line to every subagent at its start.
    The last line of every red of the scan names the skill too. The defaults ride on the skill and
    the traces on the scan. The scan itself
