@@ -318,8 +318,9 @@ def _entry(name: str) -> str:
     return f"the entry '{name}' of `{_ns()}.ceilings` in `{_file()}`"
 
 
-def d0_no_dials() -> str:
-    return f"there is no `{_file()}`, so the module measures nothing"
+def d0_without() -> str:
+    """What the module does in a project that has no dials file."""
+    return "the module measures nothing"
 
 
 def d0_refused() -> str:
@@ -334,32 +335,8 @@ def d0_no_report(line: str) -> str:
     return f"the history report could not run: {escaped(line) or 'it printed nothing'}"
 
 
-def d0_hooks_off(name: str) -> str:
-    return f"`disableAllHooks` stands in {name}, so no hook runs here"
-
-
-def d0_switched_off(name: str) -> str:
-    return f"`enabledPlugins` of {name} switches this module off, so its hook does not run here"
-
-
-def d0_users_settings() -> str:
-    return "the user's settings.json"
-
-
-def d0_not_json(name: str, error: str) -> str:
-    return f"{escaped(name)} cannot be read: {escaped(error)}"
-
-
-def d0_no_object(name: str) -> str:
-    return f"{escaped(name)} holds no JSON object"
-
-
-def d0_other_form(name: str, key: str) -> str:
-    return f"{escaped(name)} holds a `{echoed(key)}` of another form than Claude Code's"
-
-
-def d0_managed() -> str:
-    return "Managed settings stand on this machine. They are not read, and they can switch hooks off."
+def d0_none_at_warning() -> str:
+    return "no ceiling is at warning"
 
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
@@ -429,10 +406,6 @@ def d3_at_warning(name: str, overs: Sequence[str]) -> Seen:
     )
 
 
-def d4_none_at_warning() -> str:
-    return "no ceiling is at warning"
-
-
 def d4_ready(ceiling: Ceiling, first: datetime.date, last: datetime.date, thumb: int) -> Seen:
     return Seen(
         Kind.FACT,
@@ -485,9 +458,12 @@ def d6_write_it_as(name: str, pattern: str) -> str:
     return f"In {_entry(name)}, write the pattern as `{echoed(pattern)}`."
 
 
-def d6_write_the_case(name: str, path: str) -> str:
+def d6_write_the_case(name: str, path: str, dotted: bool) -> str:
+    """`dotted`: the pattern also has a leading `./`, which the same edit takes off."""
+    how = "with no leading `./` and " if dotted else ""
     return (
-        f"Git lists `{escaped(path)}`. In {_entry(name)}, write the pattern in the letter case of the files."
+        f"Git lists `{escaped(path)}`. In {_entry(name)}, write the pattern {how}in the letter case of the"
+        " files."
     )
 
 
@@ -651,6 +627,10 @@ def d12_looked_at(entries: int) -> str:
     return _many(entries, "entry") if entries == 1 else f"{entries} entries"
 
 
+def d13_no_negation() -> str:
+    return "no ceiling has a negated pattern"
+
+
 def d13_hidden(name: str, paths: Sequence[str]) -> Seen:
     return Seen(
         Kind.FACT,
@@ -659,69 +639,6 @@ def d13_hidden(name: str, paths: Sequence[str]) -> Seen:
         "These documents are measured by no ceiling, and nothing says why. A document that must stand over"
         " its ceiling takes an entry of `departures`, with its reason.",
     )
-
-
-def d14_no_entry() -> str:
-    return "`accepted` holds no entry"
-
-
-def _accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    """`number`: the place of the entry, or None for the whole dial."""
-    what = f"`{_ns()}.accepted`" if number is None else f"`{_ns()}.accepted`, entry {number}"
-    means = "It accepts nothing. A run reads it as if it were not there."
-    return Seen(Kind.FINDING, what, (evidence,), means, fix)
-
-
-def d14_no_list() -> Seen:
-    fix = f"In `{_file()}`, write it as a list, each entry with `scenario`, `seen` and `reason`."
-    return _accepts_nothing(None, "it is no list", fix)
-
-
-def _given(key: str, value: object) -> str:
-    """What an entry gives under a key. YAML reads a bare `no` or `3` as something else than text."""
-    return f"`{key}: {echoed(value)}`" if isinstance(value, str) else f"`{key}` holds no text"
-
-
-def d14_other_form(number: int, keys: Sequence[str]) -> Seen:
-    evidence = (
-        f"its keys are {', '.join(f'`{echoed(key)}`' for key in keys[:SHOWN_ITEMS])}"
-        if keys
-        else "it has no keys"
-    )
-    fix = f"In `{_file()}`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    return _accepts_nothing(number, evidence, fix)
-
-
-def d14_no_reason(number: int) -> Seen:
-    return _accepts_nothing(
-        number, "`reason` holds no text", f"In `{_file()}`, write in `reason` why the project means it."
-    )
-
-
-def d14_no_scenario(number: int, scenario: object, keys: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{key}`" for key in keys)
-    evidence = f"{_given('scenario', scenario)}, and the module has the scenarios {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d14_no_end(number: int, scenario: str, seen: object, ends: Sequence[str]) -> Seen:
-    named = ", ".join(f"`{end}`" for end in ends)
-    evidence = f"{_given('seen', seen)}, and the wrong ends of {scenario} are {named}"
-    return _accepts_nothing(number, evidence)
-
-
-def d14_twice(number: int, first: int, scenario: str, seen: str) -> Seen:
-    return Seen(
-        Kind.FINDING,
-        f"`{_ns()}.accepted`, entry {number}",
-        (f"it names the end `{seen}` of {scenario}, as entry {first} does",),
-        "One reason alone is told: that of the first entry that has one.",
-        f"In `{_file()}`, keep one of the two.",
-    )
-
-
-def d14_looked_at(entries: int) -> str:
-    return "1 entry" if entries == 1 else f"{entries} entries"
 
 
 # ---------------------------------------------------------------- the scenarios: what their judges say

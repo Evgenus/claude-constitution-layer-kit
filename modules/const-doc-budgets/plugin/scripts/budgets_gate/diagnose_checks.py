@@ -7,28 +7,27 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.model import Severity
 
-from . import diagnose_accepted, messages
-from .diagnose_platform import hooks_run
+from . import messages
 from .diagnose_reads import (
+    RELAYS,
     SCAN,
     SESSION_START,
-    as_written,
     by_window,
     ceilings,
-    ci_files,
     documents,
     holding,
     lifted,
     overs,
     own,
-    scan_calls,
 )
 from .diagnose_scenarios import SCENARIOS
 from .model import WINDOW_DAYS, Level, characters
@@ -36,6 +35,8 @@ from .model import WINDOW_DAYS, Level, characters
 FOLDERS = 8  # how many folders D5 names
 NO_CEILING = " under 0 ceiling(s) "  # in the scan's count line where nothing is measured
 MEASURED_NONE = ": 0 document(s) measured "  # in its green where the ceilings hold no document
+STARTED = (SCAN, SCAN.replace(".sh", ".py"))  # the file that a shell runs first, and the one it starts
+PLATFORM = claude.Reader()
 
 # ---------------------------------------------------------------- what the module itself says
 
@@ -72,7 +73,8 @@ def d2(project: Project) -> Counted:
 
 
 def d3(project: Project) -> Iterator[Seen]:
-    ceilings(project)
+    if not any(ceiling.level is Level.WARNING for ceiling in ceilings(project)):
+        raise NothingToLookAt(messages.d0_none_at_warning())
     ran = _scan(project)
     if ran.code == 1:
         raise CouldNotRun(messages.d0_refused())
@@ -92,7 +94,7 @@ def d4(project: Project) -> Counted:
     or more of data."""
     young = [ceiling for ceiling in ceilings(project) if ceiling.level is Level.WARNING]
     if not young:
-        raise NothingToLookAt(messages.d4_none_at_warning())
+        raise NothingToLookAt(messages.d0_none_at_warning())
     data = by_window(project, young, to_its_end=False)
     for ceiling in young:
         held = data.get(ceiling.name)
@@ -134,13 +136,14 @@ def d6(project: Project) -> Counted:
 
 
 def _closer(project: Project, name: str, pattern: str, paths: list[str]) -> str | None:
-    """The fix where the pattern reaches a file without a leading `./`, or in another letter case."""
+    """The fix where the pattern reaches a file without a leading `./`, or in another letter case, or with
+    both changes."""
     plain = pattern.removeprefix("./")
     if plain != pattern and project.match([plain], paths):
         return messages.d6_write_it_as(name, plain)
     lowered = {path.lower(): path for path in paths}
     hit = sorted(project.match([plain.lower()], list(lowered)))
-    return messages.d6_write_the_case(name, lowered[hit[0]]) if hit else None
+    return messages.d6_write_the_case(name, lowered[hit[0]], plain != pattern) if hit else None
 
 
 def d7(project: Project) -> Counted:
@@ -183,7 +186,7 @@ def d9(project: Project) -> Iterator[Seen]:
     """The hook in a copy, on a document over its ceiling: one that it holds and no departure lifts, made
     longer by one character more than its room. It must say so after the write, as the level and the
     severity ask."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     found = own(project)
     if not found.ceilings:
         raise NothingToLookAt(messages.d0_no_ceiling())
@@ -239,12 +242,15 @@ def d10(project: Project) -> Iterator[Seen]:
 
 
 def d11(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d11_no_ci()
-    elif not scan_calls(project):
-        yield messages.d11_no_call(sorted(ci))
+    """Read as text: a line that starts the scan is taken to run it. The history report is no scan, so a line
+    with `--since` is none."""
+    held = (
+        line for name in STARTED for lines in ci.calls(project, name, "--scan").values() for line in lines
+    )
+    if any("--since" not in line for line in held):
+        return
+    files = [path for path in project.tracked if re.fullmatch(ci.CI, path)]
+    yield messages.d11_no_call(files) if files else messages.d11_no_ci()
 
 
 # ---------------------------------------------------------------- the departures and what hides a document
@@ -273,26 +279,17 @@ def d12(project: Project) -> Counted:
 def d13(project: Project) -> Iterator[Seen]:
     """A negated pattern of a ceiling that leaves a document under no ceiling at all."""
     found = ceilings(project)
+    negated = [ceiling for ceiling in found if any(pattern.startswith("!") for pattern in ceiling.paths)]
+    if not negated:
+        raise NothingToLookAt(messages.d13_no_negation())
     paths = documents(project)
     held = holding(project.matcher, found, paths)
-    for ceiling in found:
-        if not any(pattern.startswith("!") for pattern in ceiling.paths):
-            continue
+    for ceiling in negated:
         wanted = [pattern for pattern in ceiling.paths if not pattern.startswith("!")]
         out = project.match(wanted, paths) - project.match(list(ceiling.paths), paths)
         hidden = sorted(path for path in out if path not in held)
         if hidden:
             yield messages.d13_hidden(ceiling.name, hidden)
-
-
-def d14(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d14_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d14_looked_at(len(value)) if isinstance(value, list) else ""
 
 
 CHECKS = (
@@ -309,5 +306,5 @@ CHECKS = (
     Check("D11", "CI runs the scan", d11),
     Check("D12", "each departure lifts a document over its ceiling", d12),
     Check("D13", "no negated pattern leaves a document under no ceiling", d13),
-    Check("D14", "each entry of `accepted` names a wrong end of a scenario", d14),
+    accepted.check("D14", SCENARIOS.scenarios, RELAYS, messages.d0_without()),
 )
