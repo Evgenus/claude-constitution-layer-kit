@@ -152,7 +152,7 @@ keys it reads.
 9. Optional, the diagnosis: how this module is set up here. Type `/const-interaction:diagnose`, or run
    the checks alone: `sh <plugin root>/scripts/diagnose.sh --checks`. They call no model and change
    nothing. The scenarios run short sessions in a copy of the project, on macOS, after your yes to their
-   price. They need a file of one line that only you can read: `CLAUDE_CODE_OAUTH_TOKEN=<token>` from
+   price. A second model may then read what the session wrote; with `--no-reader` you do. They need a file of one line that only you can read: `CLAUDE_CODE_OAUTH_TOKEN=<token>` from
    `claude setup-token`, or `ANTHROPIC_API_KEY=<key>`, billed per run. Anthropic's terms name no tool of
    this kind, so whether to use your plan here is your choice. It blocks nothing and is never red.
 10. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-interaction/tests -p no:cacheprovider` — all green.

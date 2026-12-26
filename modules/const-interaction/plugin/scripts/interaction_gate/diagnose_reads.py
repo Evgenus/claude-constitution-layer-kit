@@ -9,12 +9,12 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
-from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
+from constitution_layer_kit.diagnose import dials as shared_dials
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.repository import is_markdown
 
-from . import checks, messages, modes
+from . import checks, modes
 from . import dials as own_dials
 from .model import DEFAULT_DESTRUCTIVE, DEFAULT_READER_LISTS, InteractionDials, Key
 
@@ -23,11 +23,6 @@ SCAN = "check-list-handles.sh"
 SESSION_START = "session-start.sh"
 CAP = 10_000  # the platform's cap on a hook's plain stdout, in characters
 
-# The CI files of the services these checks know, as git lists them.
-CI = (
-    r"\.github/(workflows/[^/]+|actions/.+)\.ya?ml|\.gitlab-ci\.yml|\.circleci/config\.yml|\.travis\.yml"
-    r"|azure-pipelines\.yml|bitbucket-pipelines\.yml|\.buildkite/[^/]+\.ya?ml|Jenkinsfile"
-)
 
 # Items of plain prose, such as a list holds where nobody keyed it: a form of `handles` that takes one of
 # them takes plain words as a key, so the scan passes such a list.
@@ -40,22 +35,18 @@ PLAIN_ITEMS = (
 )
 
 
+RELAYS = "K1"  # the check that passes on the gate's own line where the module refuses its settings
+WITHOUT = "the shell gate examines nothing and the list scan claims nothing"  # with no dials file
+
+
 def as_written(project: Project) -> Mapping[str, object]:
     """The module's settings as they stand in the dials file, before the module reads them."""
-    try:
-        if project.dials is None:
-            raise NothingToLookAt(messages.k0_no_dials())
-        return project.dials.own
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.k0_refused()) from exc
+    return shared_dials.as_written(project, RELAYS, WITHOUT)
 
 
 def own(project: Project) -> InteractionDials:
     """The module's dials. Settings the module refuses stop the check that reads them: K1 gives the line."""
-    try:
-        return own_dials.parse(as_written(project))
-    except ConfigurationFailure as exc:
-        raise CouldNotRun(messages.k0_refused()) from exc
+    return shared_dials.own(project, own_dials.parse, RELAYS, WITHOUT)
 
 
 def severity_warns(project: Project) -> bool:
@@ -103,6 +94,8 @@ def probes(found: InteractionDials) -> list[str]:
 
 def lost(before: InteractionDials, after: InteractionDials) -> list[str]:
     """The commands that the gate stopped under the first dials and lets pass under the second."""
+    if before == after:
+        return []
     return [
         command
         for command in probes(before)
@@ -125,18 +118,3 @@ def takes_plain_words(handle: str, items: Sequence[str] = PLAIN_ITEMS) -> str | 
     except re.error:
         return None
     return next((item for item in items if checks.handled(item, [form])), None)
-
-
-def ci_files(project: Project) -> list[str]:
-    pattern = re.compile(CI)
-    return [path for path in project.tracked if pattern.fullmatch(path)]
-
-
-def scan_calls(project: Project) -> list[str]:
-    """The files that name the list scan: the CI files, and the files they name, one level deep."""
-    ci = {path: project.text(path) or "" for path in ci_files(project)}
-    whole = "\n".join(ci.values())
-    named = [path for path in project.tracked if path in whole and path not in ci and not is_markdown(path)]
-    named = [path for path in named if (project.root / path).is_file()]  # a submodule is a folder
-    texts = {**ci, **{path: project.text(path) or "" for path in named}}
-    return sorted(path for path, text in texts.items() if SCAN.removesuffix(".sh") in text)

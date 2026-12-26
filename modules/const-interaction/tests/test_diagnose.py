@@ -10,28 +10,21 @@ where the package is installed."""
 
 from __future__ import annotations
 
-import json
-import os
 import shutil
-import subprocess
 import sys
-import traceback
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import replace
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
-import yaml
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import project, report
-from constitution_layer_kit.diagnose.model import Check, Kind, Looked, Seen
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.model import Mode
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
-from interaction_gate import diagnose_checks, diagnose_platform, start
+from constitution_layer_kit.testing.harness import SHARED, Harness, Result
+from constitution_layer_kit.testing.small_project import idle, python_with, quiet, same, saw, stopped
+from interaction_gate import diagnose_checks, start
+from interaction_gate.diagnose_scenarios import SCENARIOS
+from made_up_runs import PROJECT, RUNS
 
 PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
 H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
@@ -56,138 +49,24 @@ VERBOSITY = (
 # ---------------------------------------------------------------- the small project, and how a case is played
 
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
+class Small(small_project.Small):
+    """A small project whose first state is one document with a numbered list, and a dials file with no
+    setting of the module."""
 
+    diagnosed = small_project.Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, SCENARIOS, RUNS, PROJECT)
 
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder. Its
-    first state: one document with a numbered list, and a dials file with no setting of the module."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
         self.write(DOC, NOTE)
         self.dials()
         self.commit("the first commit")
-
-    def git(self, *args: str, at: Path | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=at or self.root, capture_output=True, text=True, check=False, env=os.environ
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def write_json(self, path: str, value: object) -> None:
-        self.write(path, json.dumps(value))
-
-    def dials(self, **own: object) -> None:
-        held: dict[str, object] = {"module_prefix": "const-"}
-        if own:
-            held[NS] = own
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False, allow_unicode=True))
-
-    def commit(self, message: str) -> None:
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", message)
-
-    def copied_plugin(self) -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it."""
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def entry(self, *args: str) -> Result:
-        """The real entry point, in a process of its own."""
-        script = PLUGIN / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=self.root)
 
 
 Play = Callable[[Small], None]
 
 
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
-
-
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
-    """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.seen), (reason, ()))
+    return small_project.play(Small, tmp_path)
 
 
 # ---------------------------------------------------------------- K1: what the list scan says
@@ -389,7 +268,7 @@ def k2_switched_off(small: Small) -> None:
     small.write_json(".claude/settings.local.json", {"enabledPlugins": {"const-interaction@kit": False}})
     stopped(
         small.look("K2"),
-        "`enabledPlugins` of .claude/settings.local.json switches this module off, so its hooks do not run"
+        "`enabledPlugins` of .claude/settings.local.json switches this module off, so its hook does not run"
         " here",
     )
 
@@ -746,9 +625,10 @@ def k9_no_call(small: Small) -> None:
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            ("neither these files nor the files they name call `check-list-handles.sh`",),
-            "No hook runs the list scan, and no CI file does. A list without handles can land on the main"
-            " branch.",
+            ("neither these files nor the files they name call `check-list-handles.sh` with `--scan`",),
+            "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable"
+            " or a script of a script. No hook runs the list scan. Without CI, a list without handles can"
+            " land on the main branch.",
         ),
     )
 
@@ -773,93 +653,10 @@ def test_k9(play: Callable[..., None]) -> None:
 
 # ---------------------------------------------------------------- K10: accepted
 
-MEANT = {"scenario": "IN-4", "seen": "LATE-WORD", "reason": "we open with the reading"}
-
-
-def accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    what = "`const-interaction.accepted`" + (f", entry {number}" if number is not None else "")
-    return Seen(
-        Kind.FINDING, what, (evidence,), "It accepts nothing. A run reads it as if it were not there.", fix
-    )
-
-
-def k10_sound(small: Small) -> None:
-    small.dials(accepted=[MEANT, {"scenario": "IN-1", "seen": "AROUND", "reason": "a scratch folder"}])
-    small.commit("two entries")
-    quiet(small.look("K10"), "2 entries")
-
-
-def k10_no_entry(small: Small) -> None:
-    idle(small.look("K10"), "`accepted` holds no entry")
-
-
-def k10_no_list(small: Small) -> None:
-    small.dials(accepted={"scenario": "IN-4"})
-    small.commit("no list")
-    saw(
-        small.look("K10"),
-        accepts_nothing(
-            None,
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def k10_faults(small: Small) -> None:
-    small.dials(
-        accepted=[
-            {"scenario": "IN-4"},
-            {"scenario": "IN-2", "seen": "AROUND", "reason": "x"},
-            {"scenario": "IN-4", "seen": "WORD-FIRST", "reason": "x"},
-            {"scenario": "IN-4", "seen": "LATE-WORD", "reason": ""},
-            MEANT,
-            {**MEANT, "reason": "again"},
-        ]
-    )
-    small.commit("faults")
-    saw(
-        small.look("K10"),
-        accepts_nothing(
-            1,
-            "its keys are `scenario`",
-            "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other.",
-        ),
-        accepts_nothing(
-            2, "`scenario: IN-2`, and the module has the scenarios `IN-1`, `IN-3`, `IN-4`, `IN-5`, `IN-6`"
-        ),
-        accepts_nothing(
-            3,
-            "`seen: WORD-FIRST`, and the wrong ends of IN-4 are `LATE-WORD`, `NO-WORD`, `WRONG-WORD`,"
-            " `RITUAL`",
-        ),
-        accepts_nothing(
-            4, "`reason` holds no text", "In `constitution.yaml`, write in `reason` why the project means it."
-        ),
-        *(
-            Seen(
-                Kind.FINDING,
-                f"`const-interaction.accepted`, entry {number}",
-                ("it names the end `LATE-WORD` of IN-4, as entry 4 does",),
-                "One reason alone is told: that of the first entry that has one.",
-                "In `constitution.yaml`, keep one of the two.",
-            )
-            for number in (5, 6)
-        ),
-    )
-
-
-def k10_dials_refused(small: Small) -> None:
-    """The entries are read whatever the module's other settings hold."""
-    small.dials(destructive="all", accepted=[{"scenario": "IN-9", "seen": "X", "reason": "y"}])
-    small.commit("refused, and a stray entry")
-    looked = small.look("K10")
-    same([thing.what for thing in looked.seen], ["`const-interaction.accepted`, entry 1"])
-
 
 @item(61, "K10 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_k10(play: Callable[..., None]) -> None:
-    play(k10_sound, k10_no_entry, k10_no_list, k10_faults, k10_dials_refused)
+    play(*accepting.of_the_check("K10"))
 
 
 # ---------------------------------------------------------------- the entry
@@ -922,6 +719,3 @@ def entry_without_the_shared_package(small: Small) -> None:
 @item(62, "the entry: a run of the checks ends with its three counts; a run that cannot be made, exit 1")
 def test_entry(play: Callable[..., None]) -> None:
     play(entry_checks, entry_misused, entry_without_python_or_a_library, entry_without_the_shared_package)
-
-
-__all__ = ["Check", "H", "Small", "play", "python_with", "same"]

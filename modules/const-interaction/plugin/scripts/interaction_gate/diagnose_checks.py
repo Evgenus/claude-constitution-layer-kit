@@ -11,23 +11,22 @@ import shutil
 from collections import Counter
 from collections.abc import Iterator
 
-from constitution_layer_kit.diagnose import processes
+from constitution_layer_kit.diagnose import accepted, ci, claude, processes
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 
-from . import diagnose_accepted, messages
-from .diagnose_platform import hooks_run
+from . import messages
 from .diagnose_reads import (
     CAP,
     GATE,
+    RELAYS,
     SCAN,
     SESSION_START,
+    WITHOUT,
     as_written,
-    ci_files,
     documents,
     own,
     plain,
-    scan_calls,
     severity_warns,
     takes_plain_words,
 )
@@ -36,6 +35,7 @@ from .diagnose_scenarios import SCENARIOS
 FOLDERS = 8  # how many folders K8 names
 DEAD = "matches no Markdown file git lists"  # the line of L2 of the list scan
 VERBOSITY = "const-interaction: verbosity is "  # the one fixed line after the rules
+PLATFORM = claude.Reader()
 NEARLY_ALL = 0.9  # the share of the documents a negated pattern takes out, from which K7 tells it
 
 # ---------------------------------------------------------------- what the module itself says
@@ -59,7 +59,7 @@ def k1(project: Project) -> Iterator[Seen]:
 
 
 def _started(project: Project) -> Ran:
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     event = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(project.copy)}
     return project.script(SESSION_START, stdin=json.dumps({**event, "session_id": "diagnose"}))
 
@@ -99,7 +99,7 @@ def k3(project: Project) -> Counted:
 def k4(project: Project) -> Counted:
     """Each entry's plain command, handed to the shell gate in a copy as the platform hands a shell call. At
     `block` it must ask; at `warn` it must report and let the command run."""
-    hooks_run(project)
+    PLATFORM.hooks_run(project)
     found = own(project)
     if not found.destructive:
         raise NothingToLookAt(messages.k4_empty())
@@ -194,22 +194,7 @@ def k8(project: Project) -> Iterator[Seen]:
 
 
 def k9(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.k9_no_ci()
-    elif not scan_calls(project):
-        yield messages.k9_no_call(sorted(ci))
-
-
-def k10(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.k10_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.k10_looked_at(len(value)) if isinstance(value, list) else ""
+    yield from ci.uncalled(project, SCAN, "--scan", messages.k9_no_ci(), messages.k9_no_call())
 
 
 CHECKS = (
@@ -222,5 +207,5 @@ CHECKS = (
     Check("K7", "each pattern of `territories` does what it says", k7),
     Check("K8", "which documents the list scan leaves out", k8),
     Check("K9", "CI runs the list scan", k9),
-    Check("K10", "each entry of `accepted` names a wrong end of a scenario", k10),
+    accepted.check("K10", SCENARIOS.scenarios, RELAYS, WITHOUT),
 )
