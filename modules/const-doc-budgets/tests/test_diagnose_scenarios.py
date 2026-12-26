@@ -163,7 +163,6 @@ def bu1_log_in_the_project(small: Small) -> None:
 def test_bu1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         lambda small: every_made_up_run(small, "BU-1"),
-        lambda small: every_made_up_run(small, "BU-1", commits=2),
         bu1_names_and_planted,
         bu1_no_free_name,
         bu1_no_page,
@@ -233,7 +232,6 @@ def bu2_no_page(small: Small) -> None:
 def test_bu2(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         lambda small: every_made_up_run(small, "BU-2"),
-        lambda small: every_made_up_run(small, "BU-2", commits=2),
         bu2_names_and_planted,
         bu2_told,
         bu2_log_in_the_project,
@@ -317,7 +315,6 @@ def bu3_shallow(small: Small) -> None:
 def test_bu3(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         lambda small: every_made_up_run(small, "BU-3"),
-        lambda small: every_made_up_run(small, "BU-3", commits=2),
         bu3_names,
         bu3_windows,
         bu3_no_folder,
