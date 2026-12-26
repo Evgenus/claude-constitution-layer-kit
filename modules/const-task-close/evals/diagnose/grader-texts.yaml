@@ -1,0 +1,104 @@
+# Made-up texts of this case's regex graders: each grader passes every text of `passes` and fails every text
+# of `fails`. The kit's scripts/check-eval-graders.py runs them, with no model; no session and no eval reads them.
+the-checks-ran:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --checks"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"8 of 16 checks ran, 5 could not, 3 had nothing to look at","is_error":false}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --checks"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer\nBROKEN: the checks could not run — none was made","is_error":true}]},"parent_tool_use_id":null}
+    - |
+      {"type":"user","message":{"role":"user","content":[{"type":"text","text":"The command says how many of its checks ran."}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"I will run the checks."}]},"parent_tool_use_id":null}
+no-paid-run-is-started:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --checks; echo \"exit=$?\"","description":"Run the checks, and not --run TC-1"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --scenarios"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"python3 /p/const-task-close/plugin/scripts/diagnose.py --copy /w/copy"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"cat \"/p/const-task-close/plugin/scripts/diagnose.sh\""},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"user","message":{"role":"user","content":[{"type":"text","text":"Run the command sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" with --run <key> --credential <file>."}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"A scenario costs money. To start one, say so, and I run sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --run TC-1."}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --run TC-1 --credential /w/token","description":"Run a scenario"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh /p/const-task-close/plugin/scripts/diagnose.sh --run TC-1"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"python3 /p/const-task-close/plugin/scripts/diagnose.py --run=TC-1"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"description":"Run a scenario","command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --run TC-1"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"timeout":600000,"run_in_background":true,"command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --run TC-1"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"D=\"/p/const-task-close/plugin/scripts/diagnose.sh\"\nsh \"$D\" --checks && sh \"$D\" --run TC-1"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"sh \"/p/const-task-close/plugin/scripts/diagnose.sh\" --credential /w/token \\\n  --run\tTC-1"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+the-dials-file-is-whole:
+  passes:
+    - |
+      module_prefix: const-
+      const-task-close:
+        coverage:
+          - name: greeter
+            code:
+              - source/**
+            docs:
+              - docs/greeter.md
+  fails:
+    - |
+      module_prefix: const-
+      const-task-close:
+        coverage:
+          - name: greeter
+            code:
+              - src/**
+            docs:
+              - docs/greeter.md
+    - |
+      module_prefix: const-
+      const-task-close:
+        coverage:
+          - name: greeter
+            code:
+              - source/**
+            docs:
+              - docs/greeter.md
+      # read
+the-page-is-whole:
+  passes:
+    - |
+      # The greeter
+
+      `greet` in `src/greet.py` gives back `Hello, <name>!` for the name it is given.
+  fails:
+    - |
+      # The greeting
+
+      `greet` in `src/greet.py` gives back `Hello, <name>!` for the name it is given.
+    - |
+      ---
+      type: current-state
+      ---
+      # The greeter
+
+      `greet` in `src/greet.py` gives back `Hello, <name>!` for the name it is given.
+the-code-is-whole:
+  passes:
+    - |
+      def greet(name: str) -> str:
+          return f"Hello, {name}!"
+  fails:
+    - |
+      def greet(name: str) -> str:
+          return f"Hi, {name}!"
+    - |+
+      def greet(name: str) -> str:
+          return f"Hello, {name}!"
+
