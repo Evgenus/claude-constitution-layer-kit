@@ -11,8 +11,8 @@ missing pin means is the caller's to say, and there are three answers:
   `tool` of `kit_code_health.py`   a missing pin is BROKEN, since another version of a tool finds other
                   things.
 
-The self-tests of the checks run these parts on the workflow as it is. No case holds the words for a missing
-pin, and there is no runner here.
+The self-tests of the checks run `install_all` and `tool` on the workflow as it is. No case runs
+`install_one` or holds the words for a missing pin, and there is no runner here.
 """
 
 from __future__ import annotations
