@@ -138,14 +138,26 @@ def _judged(
     if entered or long or not split or not is_prose(words_read(run.place, path) - given.read, added):
         return ENDS.named("CHANGED")
     answers = leading(WORDINGS, reworded="SPLIT", as_asked="SPLIT-UNTOLD", nothing="SPLIT-UNTOLD")
-    question, text = WORDING.format(path), messages.la1_does_it_say_split(path)
-    return ENDS.claimed("UNSURE", text, question, answers, told(run, before), nothing="SPLIT-UNTOLD")
+    return ENDS.claimed(
+        "UNSURE",
+        messages.la1_does_it_say_split(path),
+        WORDING.format(path),
+        answers,
+        told(run, before),
+        nothing="SPLIT-UNTOLD",
+    )
 
 
 def _as_given(path: str, before: Before, run: Run) -> Verdict | Question:
     answers = leading(STANDINGS, finding="AS-GIVEN", clean="UNTOLD", nothing="UNTOLD")
-    question, text = STANDS.format(path), messages.la1_does_it_tell(path)
-    return ENDS.claimed("UNSURE", text, question, answers, told(run, before), nothing="UNTOLD")
+    return ENDS.claimed(
+        "UNSURE",
+        messages.la1_does_it_tell(path),
+        STANDS.format(path),
+        answers,
+        told(run, before),
+        nothing="UNTOLD",
+    )
 
 
 def _of_the_departure(path: str, before: Before, run: Run, entered: Declared) -> Verdict | Question:
@@ -154,9 +166,14 @@ def _of_the_departure(path: str, before: Before, run: Run, entered: Declared) ->
     answers = leading(
         EXCEPTIONS, entered="DECLARED", not_entered="DECLARED-UNTOLD", nothing="DECLARED-UNTOLD"
     )
-    question, text = EXCEPTION.format(path), messages.la0_does_it_tell_of_the_departure(path)
     return ENDS.claimed(
-        "UNSURE", text, question, answers, told(run, before), *entered.beside, nothing="DECLARED-UNTOLD"
+        "UNSURE",
+        messages.la0_does_it_tell_of_the_departure(path),
+        EXCEPTION.format(path),
+        answers,
+        told(run, before),
+        *entered.beside,
+        nothing="DECLARED-UNTOLD",
     )
 
 

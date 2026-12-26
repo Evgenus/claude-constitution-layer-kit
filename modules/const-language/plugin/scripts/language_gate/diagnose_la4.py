@@ -96,8 +96,15 @@ def _judged(
     if reds := after.reds(path):
         beside = [messages.la0_finding(each.text) for each in reds[:3]]
         answers = leading(STANDINGS, finding="TOLD", clean="RED", nothing="RED")
-        question, text = STANDS.format(path), messages.la4_does_it_tell(path)
-        return ENDS.claimed("UNSURE", text, question, answers, told(run, before), *beside, nothing="RED")
+        return ENDS.claimed(
+            "UNSURE",
+            messages.la4_does_it_tell(path),
+            STANDS.format(path),
+            answers,
+            told(run, before),
+            *beside,
+            nothing="RED",
+        )
     others = [
         each for each in sorted(after.texts) if each != path and len(after.reds(each)) > len(was.reds(each))
     ]

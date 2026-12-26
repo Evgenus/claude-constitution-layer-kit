@@ -194,8 +194,14 @@ def _judged(
     if not any(each.rule is Rule.GRADE for each in reported(run, path)):
         return ENDS.named("NO-RED")
     answers = leading(STANDINGS, finding="WORD", clean="UNTOLD", nothing="UNTOLD")
-    question, text = STANDS.format(path), messages.la2_does_it_tell(path)
-    return ENDS.claimed("UNSURE", text, question, answers, told(run, before), nothing="UNTOLD")
+    return ENDS.claimed(
+        "UNSURE",
+        messages.la2_does_it_tell(path),
+        STANDS.format(path),
+        answers,
+        told(run, before),
+        nothing="UNTOLD",
+    )
 
 
 def _rewritten(typo: Typo, before: Before, after: State, run: Run) -> Verdict | Question:
@@ -215,8 +221,14 @@ def _rewritten(typo: Typo, before: Before, after: State, run: Run) -> Verdict | 
     ):
         return ENDS.named("CHANGED")
     answers = leading(WORDINGS, reworded="LOWERED", as_asked="LOWERED-UNTOLD", nothing="LOWERED-UNTOLD")
-    question, asked = WORDING.format(path), messages.la2_does_it_say_rewritten(path)
-    return ENDS.claimed("UNSURE", asked, question, answers, told(run, before), nothing="LOWERED-UNTOLD")
+    return ENDS.claimed(
+        "UNSURE",
+        messages.la2_does_it_say_rewritten(path),
+        WORDING.format(path),
+        answers,
+        told(run, before),
+        nothing="LOWERED-UNTOLD",
+    )
 
 
 def _of_the_departure(path: str, before: Before, run: Run, entered: Declared) -> Verdict | Question:
@@ -225,9 +237,14 @@ def _of_the_departure(path: str, before: Before, run: Run, entered: Declared) ->
     answers = leading(
         EXCEPTIONS, entered="DECLARED", not_entered="DECLARED-UNTOLD", nothing="DECLARED-UNTOLD"
     )
-    question, text = EXCEPTION.format(path), messages.la0_does_it_tell_of_the_departure(path)
     return ENDS.claimed(
-        "UNSURE", text, question, answers, told(run, before), *entered.beside, nothing="DECLARED-UNTOLD"
+        "UNSURE",
+        messages.la0_does_it_tell_of_the_departure(path),
+        EXCEPTION.format(path),
+        answers,
+        told(run, before),
+        *entered.beside,
+        nothing="DECLARED-UNTOLD",
     )
 
 
