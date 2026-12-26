@@ -93,7 +93,7 @@ Two of the six names stood in `scripts/`, and this change deletes them. The othe
 
 The session recommended A. The decider chose B. A trial then showed that every name can go or be put to use, so no public name of the shared package is removed.
 
-<a id="r9"></a>**R9.** The names in the modules and in the shared package are cleaned up by a change of its own, which lands before this one. The list of R7 starts with one entry, for a seventh name. `Tree` came with the shared parts of section 6 and was released with them in 2.15.0. [Rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11) keeps a released name, and any edit of the shared package makes all twelve eval receipts stale. So the entry stands until the package next changes, when `guard.py` can use the name.
+<a id="r9"></a>**R9.** The names in the modules and in the shared package are cleaned up by a change of its own, which lands before this one. The list of R7 starts with one entry, for a seventh name. `Tree` came with the shared parts of section 6, and release 2.15.0 holds it. A released name stays, as rule 11 of [plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11) says. Any edit of the shared package makes all twelve eval receipts stale. So the entry stands until the package next changes, when its file `guard.py` can use the name.
 
 ## 5. Who judges what the gates leave out
 
@@ -142,6 +142,7 @@ On the branch of the shared parts, the gate for copies finds nothing. The gate f
 
 1. R1, R3, R4, R5, R6, R7, R8 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python. Also [`scripts/check-dead-code.py`](../../scripts/check-dead-code.py), [`scripts/check-duplication.py`](../../scripts/check-duplication.py) and [`scripts/kit_code_health.py`](../../scripts/kit_code_health.py), their docstrings. Also [`scripts/gate-list.sh`](../../scripts/gate-list.sh), the gate group.
 2. R2 — [`scripts/check-dead-code.py`](../../scripts/check-dead-code.py), its docstring. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
-3. R9, R12 — history only: a one-time clean-up, and the order in which the changes of those days land.
-4. R10 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
-5. R11 — [`scripts/kit_code_health.py`](../../scripts/kit_code_health.py), `run_check`. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
+3. R9 — [`scripts/dead-code-allowed.toml`](../../scripts/dead-code-allowed.toml), the entry for `Tree` and its reason. The clean-up itself is history.
+4. R12 — history only: the order in which the changes of those days land.
+5. R10 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
+6. R11 — [`scripts/kit_code_health.py`](../../scripts/kit_code_health.py), `run_check`. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
