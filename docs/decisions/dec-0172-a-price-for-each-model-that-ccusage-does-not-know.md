@@ -1,5 +1,5 @@
 ---
-id: dec-0171-a-price-for-each-model-that-ccusage-does-not-know
+id: dec-0172-a-price-for-each-model-that-ccusage-does-not-know
 type: task-record
 title: A model that ccusage does not know gets the official price, or a named estimate from its family
 status: inactive
