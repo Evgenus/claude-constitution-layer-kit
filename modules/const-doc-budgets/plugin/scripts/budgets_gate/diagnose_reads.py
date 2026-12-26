@@ -96,14 +96,14 @@ def number(text: str) -> int:
 
 @dataclass(frozen=True, slots=True)
 class Data:
-    """What the report says of one ceiling over its days: its first and last day with data, the longest
-    document of those days, and the rule of thumb over it. No document: `longest` and `thumb` are None."""
+    """What the report says of one ceiling over its days: the first and the last day on which it held a
+    document, the longest document of those days, and the rule of thumb over it."""
 
     first: datetime.date
     last: datetime.date
-    longest: int | None
-    path: str | None
-    thumb: int | None
+    longest: int
+    path: str
+    thumb: int
 
     @property
     def days(self) -> int:
@@ -113,28 +113,21 @@ class Data:
 def report_data(lines: Sequence[str], ends: Mapping[str, datetime.date | None]) -> dict[str, Data]:
     """For each ceiling of `ends`, its data from the report's day lines up to its last day, or to the last
     commit where that is None. The report has no end of its own: it reads up to the last commit, so a window
-    that ends before is read from its days alone."""
-    days: dict[str, list[tuple[datetime.date, str | None, int | None]]] = {}
+    that ends before is read from its days alone. A day on which the ceiling held no document is no day of
+    data, so a ceiling with no such day is left out."""
+    days: dict[str, list[tuple[datetime.date, str, int]]] = {}
     for line in lines:
-        if held := DAY.fullmatch(line):
+        if (held := DAY.fullmatch(line)) and held["longest"]:
             day = datetime.date.fromisoformat(held["day"])
-            length = number(held["longest"]) if held["longest"] else None
-            days.setdefault(held["name"], []).append((day, held["path"], length))
+            days.setdefault(held["name"], []).append((day, held["path"], number(held["longest"])))
     found: dict[str, Data] = {}
     for name, end in ends.items():
         within = [each for each in days.get(name, []) if end is None or each[0] <= end]
         if not within:
             continue
-        top = longest(
-            [(path, length) for _, path, length in within if path is not None and length is not None]
-        )
-        found[name] = Data(
-            within[0][0],
-            within[-1][0],
-            top[1] if top else None,
-            top[0] if top else None,
-            rule_of_thumb(top[1]) if top else None,
-        )
+        top = longest([(path, length) for _, path, length in within])
+        assert top is not None  # there is a day with a document
+        found[name] = Data(within[0][0], within[-1][0], top[1], top[0], rule_of_thumb(top[1]))
     return found
 
 

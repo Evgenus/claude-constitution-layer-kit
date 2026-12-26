@@ -96,7 +96,7 @@ def d4(project: Project) -> Counted:
     data = by_window(project, young, to_its_end=False)
     for ceiling in young:
         held = data.get(ceiling.name)
-        if held is not None and held.thumb is not None and held.days >= WINDOW_DAYS:
+        if held is not None and held.days >= WINDOW_DAYS:
             yield messages.d4_ready(ceiling, held.first, held.last, held.thumb)
     return messages.d4_looked_at(len(young))
 
@@ -154,9 +154,7 @@ def d7(project: Project) -> Counted:
     named = {name for departure in found.departures for name in departure.allow}
     for ceiling in found.ceilings:
         held = data.get(ceiling.name)
-        if held is None or held.thumb is None or held.longest is None or held.path is None:
-            continue
-        if held.thumb != ceiling.max:
+        if held is not None and held.thumb != ceiling.max:
             yield messages.d7_other_number(
                 ceiling, held.longest, held.path, held.thumb, held.first, held.last, ceiling.name in named
             )

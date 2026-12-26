@@ -536,6 +536,11 @@ def d4_young(small: Small) -> None:
     quiet(small.look("D4"), "1 ceiling at warning")
 
 
+def d4_days_before_the_first_document(small: Small) -> None:
+    late_group(small, "warning")
+    quiet(small.look("D4"), "1 ceiling at warning")
+
+
 def d4_none_at_warning(small: Small) -> None:
     small.dials(ceilings=[ceiling(level="error", end="2026-12-01")])
     small.commit("at error", date="2026-12-01")
@@ -553,6 +558,7 @@ def test_d4(play: Callable[..., None]) -> None:
         partial(d4_ready, day="2026-12-05", days=34),
         partial(d4_ready, day="2026-12-01", days=30),
         d4_young,
+        d4_days_before_the_first_document,
         d4_none_at_warning,
         d4_no_ceiling,
     )
@@ -826,14 +832,35 @@ def d8_no_data_in_the_window(small: Small) -> None:
             Kind.FINDING,
             ENTRY,
             (
-                "it is at error on the window 2026-09-01 to 2026-10-05, and the history report finds no day"
-                " of data in it",
+                "it is at error on the window 2026-09-01 to 2026-10-05, and the history report finds no"
+                " document of it there",
             ),
-            "The gate takes the window as it is written. The history holds no commit in it, so the ceiling"
-            " blocks on no data at all.",
-            short_data("", "", 0).fix,
+            "The gate takes the window as it is written. No data of this history stand behind the ceiling. It"
+            " may never have had any, or the history was squashed or imported after the ceiling was set.",
         ),
     )
+
+
+def late_group(small: Small, level: str) -> None:
+    """The project has commits on each side of a window of 34 days, and the group its first document on the
+    last five days of it."""
+    small.dials(ceilings=[ceiling(paths=["docs/late/**"], level=level, end="2026-12-05")])
+    small.commit("the setting", date=FIRST_DAY)
+    small.write("docs/late/a.md", NOTE)
+    small.commit("the group's first document", date="2026-11-30")
+    small.commit("a later day", date="2026-12-05")
+
+
+def d8_days_before_the_first_document(small: Small) -> None:
+    late_group(small, "error")
+    saw(small.look("D8"), short_data("2026-11-01 to 2026-12-05", "2026-11-30 to 2026-12-05", 5))
+
+
+def d8_exactly_thirty_days(small: Small) -> None:
+    small.dials(ceilings=[ceiling(level="error", end="2026-12-01")])
+    small.commit("at error", date=FIRST_DAY)
+    small.commit("a later day", date="2026-12-01")
+    quiet(small.look("D8"), "1 ceiling at error")
 
 
 def d8_quiet(small: Small) -> None:
@@ -849,7 +876,14 @@ def d8_none_at_error(small: Small) -> None:
 
 @item(38, "D8 names a ceiling at error whose window holds fewer than 30 days of data")
 def test_d8(play: Callable[..., None]) -> None:
-    play(d8_short_data, d8_no_data_in_the_window, d8_quiet, d8_none_at_error)
+    play(
+        d8_short_data,
+        d8_no_data_in_the_window,
+        d8_days_before_the_first_document,
+        d8_exactly_thirty_days,
+        d8_quiet,
+        d8_none_at_error,
+    )
 
 
 # ---------------------------------------------------------------- D9 to D11: the hook after a write and CI

@@ -556,11 +556,11 @@ def d8_no_data(ceiling: Ceiling) -> Seen:
         _entry(ceiling.name),
         (
             f"it is at error on the window {ceiling.window.start.isoformat()} to"
-            f" {ceiling.window.end.isoformat()}, and the history report finds no day of data in it",
+            f" {ceiling.window.end.isoformat()}, and the history report finds no document of it there",
         ),
-        "The gate takes the window as it is written. The history holds no commit in it, so the ceiling"
-        " blocks on no data at all.",
-        f"In {_entry(ceiling.name)}, set `level: warning` until 30 days of data stand behind it.",
+        "The gate takes the window as it is written. No data of this history stand behind the ceiling. It may"
+        " never have had any, or the history was squashed or imported after the ceiling was set.",
+        None,
     )
 
 
