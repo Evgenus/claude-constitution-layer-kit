@@ -94,7 +94,8 @@ item outside your own branch only after it has landed.
   procedure for the kind, start from it and bring this number and this name to it.
 
 If the write is blocked, the message names the number to take. Take it; do not argue with a
-count.
+count. A README or an index, never a document of the kind, is no item: take it out by
+`"!<path>"` in the entry's `territory`.
 
 ## 4. Two items under one number
 

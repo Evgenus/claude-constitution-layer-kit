@@ -105,14 +105,23 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
             )
 
 
+def _or_no_item() -> str:
+    """The way out for a file that is no item. A name that shows a number is never such a file."""
+    return (
+        ". A README or an index, never a document of the kind, is no item: take it out of the territory by"
+        f' "!<path>" in the entry\'s `territory` in {_file()}'
+    )
+
+
 def k1_name_without_form(rel: str, stem: str, catalog: Catalog, take: NameToTake) -> Finding:
+    shows_a_number = catalog.number_shown(stem) is not None
     return Finding(
         Key.K1,
         f"{escaped(rel)}: file name '{echoed(stem)}' is not {_form(catalog)}, {FORM_OF}"
         f" '{catalog.prefix}', whose territory holds this file",
         "an item of a numbered kind is cited by its number, and a citation resolves only when the"
         " number stands in the file's name, in one form for the whole catalog",
-        _name_to_take(catalog, take),
+        _name_to_take(catalog, take) + ("" if shows_a_number else _or_no_item()),
     )
 
 

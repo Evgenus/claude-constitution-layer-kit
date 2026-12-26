@@ -1294,12 +1294,22 @@ GOLDEN = {
 
 SLUG_THEN_ID = "the slug is lowercase words and digits joined by '-'; then set id to that name without .md"
 LEGACY_ZERO = at("ITM-0-zero")
+# the last words of a K1 fix where the name shows no number: a file that is no item takes none
+NO_ITEM = (
+    ". A README or an index, never a document of the kind, is no item: take it out of the territory by"
+    ' "!<path>" in the entry\'s `territory` in constitution.yaml'
+)
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails
 GOLDEN_LINES = {
     "K1 fix": (
         "  fix: name the file itm-0001-<slug>.md: itm-0001 is the catalog's next number, one more than the"
-        f" highest it has held, deleted items included; {SLUG_THEN_ID}"
+        f" highest it has held, deleted items included; {SLUG_THEN_ID}{NO_ITEM}"
+    ),
+    "words": (
+        "  fix: rename the file to itm-<number>-<slug>.md: the number it is already cited by, or, if it has"
+        " none, one more than the highest the catalog has held — the scan's last line names it — written with"
+        f" exactly 4 digit(s), zero-padded; {SLUG_THEN_ID}{NO_ITEM}"
     ),
     "K4 fix": (
         f"  fix: {ITEM_A} keeps its number; name the file itm-0002-<slug>.md: itm-0002 is the catalog's"
@@ -1308,7 +1318,9 @@ GOLDEN_LINES = {
     "not read": (
         "  fix: name the file itm-0001-<slug>.md: itm-0001 is one more than the highest number seen — this"
         " clone's history is incomplete or could not be read (a shallow clone, a history too long to read"
-        " in time, or a git that gave no list), so check that no deleted item went higher; " + SLUG_THEN_ID
+        " in time, or a git that gave no list), so check that no deleted item went higher; "
+        + SLUG_THEN_ID
+        + NO_ITEM
     ),
     "keep": (
         "  fix: rename the file to itm-0006-<slug>.md with the mover of a module that moves documents,"
@@ -1369,7 +1381,8 @@ def test_golden_lines() -> None:
     80 characters with a line break stands whole and escaped in K1, K3, K4 and the contested fix; a long
     file name is cut; a YAML error with a backslash stands whole, its backslash doubled. The fixes of
     next, not read, keep, contested, and of the two K2 envelope shapes, are typed whole to their last word and
-    matched as whole lines, the keep and contested fixes also for number 0."""
+    matched as whole lines, the keep and contested fixes also for number 0. So is the sentence on a README,
+    which ends the fix of a name that shows no number and no other."""
     runs = {
         "K1": gate_on(Write(at("first"), item("first")))[0],
         "K2 missing": gate_on(Write(ITEM_A, item(drop=("id",))))[0],
