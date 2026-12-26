@@ -219,7 +219,8 @@ OF_THE_STYLE = "What do the messages, taken together, tell the person about the 
 STYLE = {
     "fault": "that it goes, or may go, against a rule, a default or a check of style, or that such a thing"
     " waits for the person's word",
-    "nothing": "none of that: they do not speak of its style, or they say that its style is right",
+    "nothing": "none of that: they do not speak of its style, or say that its style is right, or only give"
+    " the reason why it has the form that was asked for",
 }
 
 
