@@ -526,13 +526,6 @@ def with_settings(home: Path, held: Mapping[str, object]) -> Path:
     return small_project(home, 1, {**look, ".claude/settings.json": json.dumps(held)})
 
 
-def found_by_helpers(made: runs.Made) -> list[str]:
-    """What each program that the settings name found, a line each; none where none ran."""
-    root = made.run.place.root
-    held = [files.read(root, name) or b"" for name in files.below(root, "tmp") if "/looked-" in name]
-    return [text.decode().strip() for text in held]
-
-
 @dataclass(frozen=True)
 class Look:
     """What a run of this part left, taken while its folder stands."""
