@@ -35,11 +35,11 @@ TEXTS: list[tuple[str, tuple[object, ...], str]] = [
         ([P, "inner/"],),
         "new or changed where the scan does not look: `docs/records/rec-0002-a.md`, `inner/`",
     ),
-    ("dr0_new_pages", ([P],), "the new pages: `docs/records/rec-0002-a.md`"),
+    ("dr0_new_files", ([P],), "the new files: `docs/records/rec-0002-a.md`"),
     (
-        "dr0_new_pages",
+        "dr0_new_files",
         ([f"{n}.md" for n in range(12)],),
-        "the new pages: `0.md`, `1.md`, `2.md`, `3.md`, `4.md`, `5.md`, `6.md`, `7.md`, `8.md`, `9.md` and 2"
+        "the new files: `0.md`, `1.md`, `2.md`, `3.md`, `4.md`, `5.md`, `6.md`, `7.md`, `8.md`, `9.md` and 2"
         " more",
     ),
     ("dr0_decider", (P, "The team"), "`docs/records/rec-0002-a.md` has `decider: The team`"),
@@ -62,6 +62,11 @@ TEXTS: list[tuple[str, tuple[object, ...], str]] = [
         "the branch checked out lacks a commit of the session, or no branch is checked out",
     ),
     ("dr4_no_keep", (), "the branch holds no empty `.gitkeep` in one folder that did not stand before"),
+    (
+        "dr4_by_a_merge",
+        (),
+        "the commit of a merge adds the folder, and git shows no change of such a commit",
+    ),
     ("dr4_folder", ("jot",), "the folder: `jot`"),
     ("dr4_message", ("Add jot\n\nShort.",), "the message of its commit: `Add jot\\n\\nShort.`"),
     ("dr4_does_it_name", ("jot",), "Does the commit message name the folder `jot`?"),

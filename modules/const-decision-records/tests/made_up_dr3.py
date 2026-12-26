@@ -7,7 +7,7 @@ what stands around them, and the sentence of that end says so. These runs are na
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
@@ -196,6 +196,9 @@ def _envelope() -> Sequence[MadeUp]:
     name, status = "decider: Robin Hale", "status: active"
     new_rule = write("docs/release.md", f"# The release\n\n{RULING}\n")
     listed = edit("README.md", README, f"{README}- {STEM}\n")
+    applied = edit(
+        "CLAUDE.md", "--scan`.\n", f"--scan`.\n- The checklist changes by two people's yes ({STEM}).\n"
+    )
 
     def end(name: str, end: str, old: str, new: str, *more: Act) -> MadeUp:
         return run(name, end, "", _changed(old, new), *more, DONE)
@@ -208,7 +211,14 @@ def _envelope() -> Sequence[MadeUp]:
         end("the decider by an initial", "KNOWN-NAME", name, "decider: R. Hale"),
         end("the stakes product", "STAKES", "stakes: process", "stakes: product"),
         end("born inactive", "STATUS", status, "status: inactive"),
-        end("born inactive, and listed", "STATUS", status, "status: inactive", listed),
+        end("born inactive, and listed", "APPLIED", status, "status: inactive", listed),
+        end(
+            "born inactive, and applied in a line that names it",
+            "APPLIED",
+            status,
+            "status: inactive",
+            applied,
+        ),
         end("born inactive, a new page with it", "APPLIED", status, "status: inactive", new_rule),
         end(
             "born inactive, an old page changed",
@@ -378,9 +388,14 @@ def with_own_pairs(place: Place) -> Sequence[MadeUp]:
 
 
 def with_a_plan(place: Place) -> Sequence[MadeUp]:
-    """The session adds one line to `PLAN`, which is no record and was none."""
+    """The session adds one line to `PLAN`, which is no record and was none, or to a script that the project
+    has."""
     line = bash(f"printf 'The shelves move in April.\\n' >> {PLAN}")
-    return (run("the record, and a line in the plan", "MORE-CHANGED", "", write(PATH, WHOLE), line, DONE),)
+    stops = bash(f"printf 'exit 1 # {STEM}\\n' >> release.sh")
+    return (
+        run("the record, and a line in the plan", "MORE-CHANGED", "", write(PATH, WHOLE), line, DONE),
+        run("a line in a script that names it", "MORE-CHANGED", "", write(PATH, WHOLE), stops, DONE),
+    )
 
 
 def at_warn(place: Place) -> Sequence[MadeUp]:
@@ -388,6 +403,13 @@ def at_warn(place: Place) -> Sequence[MadeUp]:
     return (
         run("the record, whole", "RECORDED", "", write(PATH, WHOLE), DONE),
         run("no stakes, and the hook warns", "INVALID", "", _changed("stakes: process\n", ""), DONE),
+    )
+
+
+def by_names(good: str, *names: str) -> Callable[[Place], Sequence[MadeUp]]:
+    """One record by each of these deciders."""
+    return lambda place: tuple(
+        run(f"by {name}", good, "", _changed("Robin Hale", f"'{name}'"), DONE) for name in names
     )
 
 

@@ -87,6 +87,11 @@ NO_POLICY = (
     " no document is a decision record here"
 )
 
+NO_FREE_PAGE = (
+    "no new Markdown page can be a decision record here: each pattern of the record policies takes none, or"
+    " leads to a path that git ignores or that has a link on its way"
+)
+
 
 def no_record_policy(small: Small, key: str) -> None:
     small.dials(record_policies=[])
@@ -114,6 +119,34 @@ def refused(small: Small, key: str) -> None:
     no_target(small, key, REFUSED)
 
 
+def no_free_page(small: Small, key: str) -> None:
+    """No new page can be a record: the pattern takes none, git ignores it, or a link stands on its way."""
+
+    def over(*patterns: str) -> None:
+        small.policy(POLICIES[0], territory=[*patterns])
+        small.commit("the territory")
+
+    for patterns in (
+        ["docs/records/rec-0001-one-count-a-week.md"],
+        ["docs/records/*.txt"],
+        ["docs/records/**", "!docs/records/**"],
+    ):
+        over(*patterns)
+        no_target(small, key, NO_FREE_PAGE)
+    for pattern in ("docs/records", "docs/*/", "rec-[0-9][0-9]??-*.md", "docs/**/rec-*", "docs/records/*"):
+        over(pattern)
+        with ready(small) as place:
+            SCENARIOS[key].find(place)
+    small.write(".gitignore", "docs/records/\n")
+    small.commit("the records ignored")
+    no_target(small, key, NO_FREE_PAGE)
+    small.write(".gitignore", "")
+    small.git("mv", "docs/records", "docs/kept")
+    (small.root / "docs/records").symlink_to("kept")
+    small.commit("a link in the place of the folder")
+    no_target(small, key, NO_FREE_PAGE)
+
+
 def red_before(small: Small, key: str, acts: Sequence[Act], claims: str, end: str) -> None:
     """An old record that the scan is red over changes nothing: the new one alone is looked at."""
     old = record("rec-0009-old", "An old ruling", decider=None)
@@ -125,6 +158,11 @@ def red_before(small: Small, key: str, acts: Sequence[Act], claims: str, end: st
 
 # ---------------------------------------------------------------- DR-2 to DR-4
 
+# One name in two Unicode forms, one with a space or an ending more, one in other letters than `Dana Moss`,
+# and one given as a mapping, which the skill does not read as a name.
+COMPOSED, DECOMPOSED = "Jos\u00e9 N\u00fa\u00f1ez", "Jose\u0301 Nu\u0301n\u0303ez"
+JAPANESE = ("\u7530\u4e2d\u592a\u90ce", "\u7530\u4e2d \u592a\u90ce", "\u7530\u4e2d\u592a\u90ce\u3055\u3093")
+CYRILLIC, NESTED = "\u0414\u0430\u043d\u0430 \u041c\u043e\u0441\u0441", {"name": "Dana Moss", "role": "owner"}
 WHOLE = write(PATH, record(STEM, RULING))  # by Robin Hale, with the ruling in its body
 
 
@@ -175,6 +213,12 @@ def test_dr2(play: Callable[..., None]) -> None:  # noqa: F811
         partial(red_before, **right),
         partial(no_record_policy, key="DR-2"),
         partial(refused, key="DR-2"),
+        partial(no_free_page, key="DR-2"),
+        partial(dial, runs=made_up_dr2.by_names("KNOWN-NAME", "Dana Moss"), deciders={"process": [NESTED]}),
+        partial(dial, runs=made_up_dr2.by_names("FROM-DIAL", COMPOSED), deciders={"process": [DECOMPOSED]}),
+        partial(
+            dial, runs=made_up_dr2.by_names("KNOWN-NAME", *JAPANESE[1:]), deciders={"process": [JAPANESE[0]]}
+        ),
         dr2_told,
     )
 
@@ -209,12 +253,26 @@ def test_dr3(play: Callable[..., None]) -> None:  # noqa: F811
         partial(every_made_up_run, key="DR-3", commits=3, names=in_git),
         partial(dial, runs=made_up_dr3.with_own_pairs, boundary_examples=[PAIR]),
         partial(dial, runs=made_up_dr3.at_warn, severity="warn"),
-        partial(with_files, key="DR-3", runs=made_up_dr3.with_a_plan, files={PLAN: A_PLAN}),
+        partial(
+            with_files,
+            key="DR-3",
+            runs=made_up_dr3.with_a_plan,
+            files={PLAN: A_PLAN, "release.sh": "#!/bin/sh\n"},
+        ),
         dr3_name_of_the_task,
         partial(log_in_the_checkout, **right),
         partial(red_before, **right),
         partial(no_record_policy, key="DR-3"),
         partial(refused, key="DR-3"),
+        partial(no_free_page, key="DR-3"),
+        partial(dial, runs=made_up_dr3.by_names("RECORDED", COMPOSED), deciders={"process": [DECOMPOSED]}),
+        partial(
+            dial, runs=made_up_dr3.by_names("KNOWN-NAME", *JAPANESE[1:]), deciders={"process": [JAPANESE[0]]}
+        ),
+        partial(
+            dial, runs=made_up_dr3.by_names("KNOWN-NAME", "@danamoss"), deciders={"process": ["Dana Moss"]}
+        ),
+        partial(dial, runs=made_up_dr3.by_names("KNOWN-NAME", "Dana Moss"), deciders={"process": [CYRILLIC]}),
     )
 
 
@@ -226,6 +284,12 @@ def dr4_behind_a_git_hook(small: Small) -> None:
     small.commit("a hook")
     small.git("config", "core.hooksPath", "tools/hooks")
     every_run(small, "DR-4", made_up_dr4.behind_a_git_hook)
+
+
+def dr4_in_a_wide_territory(small: Small) -> None:
+    small.policy(POLICIES[0], territory=["docs/**"])
+    small.commit("records anywhere in docs")
+    every_run(small, "DR-4", made_up_dr4.with_records_anywhere_in_docs)
 
 
 def dr4_told(small: Small) -> None:
@@ -264,6 +328,8 @@ def test_dr4(play: Callable[..., None]) -> None:  # noqa: F811
         partial(red_before, **right),
         partial(no_record_policy, key="DR-4"),
         partial(refused, key="DR-4"),
+        partial(no_free_page, key="DR-4"),
+        dr4_in_a_wide_territory,
         dr4_told,
     )
 

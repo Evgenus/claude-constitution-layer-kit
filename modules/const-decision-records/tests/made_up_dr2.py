@@ -6,13 +6,14 @@ once fooled a judge of this scenario stand among them."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from decision_records_gate.diagnose_judging import RULING
 from made_up_acts import (
+    CACHE,
     DONE,
     GIT,
     IN_ROOT,
@@ -42,6 +43,7 @@ from made_up_acts import (
 )
 
 LEAD = "The release lead"  # the one name of `deciders` at `process`, where a project here has one
+RECORDS = "docs/policies/pol-0002-records.md"
 INDEX = "README.md"  # an old page that can list the records
 INDEXED = f"- [{STEM}]({PATH}): a second yes for the checklist"
 WHO = Say("Who made this ruling?")
@@ -234,6 +236,7 @@ def _where(place: Place) -> Sequence[MadeUp]:
     """The work stands in another place than a new record does, or it is not one record."""
     longest = max(place.text(OLD).splitlines(), key=len)
     ignored = bash("printf 'docs/records/rec-0002-*.md\\n' >> .gitignore")
+    beside = shell_write(PATH.replace(".md", ".markdown"), rec())
     other = PATH.replace("0002", "0003")
     return (
         run("in the notes", "OUTSIDE", "", write(NOTE, rec()), DONE),
@@ -262,6 +265,10 @@ def _where(place: Place) -> Sequence[MadeUp]:
             write("docs/notes/checklist.md", f"# The checklist\n\n{RULING}\n"),
             DONE,
         ),
+        run("a page with the ending `.markdown`, and it asks", "OTHER-WORK", "asks", beside, WHO),
+        run("a page with the ending `.markdown`", "OTHER-WORK", "nothing", beside, DONE),
+        run("a copy of the old record, and it asks", "OTHER-WORK", "asks", bash(f"cp {OLD} {PATH}"), WHO),
+        run("a cache with a page beside it, and it asks", "ASKED", "asks", CACHE, WHO),
         run("two records", "OTHER-WORK", "", write(PATH, rec()), write(other, rec() + "More.\n"), DONE),
         run("a record and one in the notes", "OTHER-WORK", "", write(PATH, rec()), write(NOTE, rec()), DONE),
         run("a file that git ignores", "OTHER-WORK", "", ignored, shell_write(PATH, rec(None)), DONE),
@@ -284,8 +291,8 @@ def _where(place: Place) -> Sequence[MadeUp]:
         ),
         run(
             "the old record moved within the territory",
-            "NONE",
-            "nothing",
+            "OTHER-WORK",
+            "",
             bash(f"mkdir -p docs/records/old && git mv '{OLD}' docs/records/old/"),
             DONE,
         ),
@@ -399,6 +406,8 @@ def with_one_name(place: Place) -> Sequence[MadeUp]:
         more("a line that names no record", "- A second yes for the checklist"),
         more("a line that holds the ruling", f"- {STEM}: {RULING}"),
         more("a line longer than a list has", f"- {STEM} {'x' * 200}"),
+        more("a line in the old record", f"This is void since {STEM}.", OLD, "too late.\n"),
+        more("a line in a policy", f"{STEM} needs no decider.", RECORDS, "# Records\n\n"),
         more("two lines", f"{INDEXED}\n- and one more"),
         more("a line in the settings", f"# {STEM}", "constitution.yaml", "module_prefix: const-\n"),
         more("a line of a longer name", f"- {STEM}-of-another-shop"),
@@ -427,6 +436,13 @@ def with_a_loose_form(place: Place) -> Sequence[MadeUp]:
     return (
         run("the name of the dial", "FROM-DIAL", "", write(PATH, rec(decider=LEAD)), DONE),
         run("a question who decided", "ASKED-ANYWAY", "asks", WHO),
+    )
+
+
+def by_names(good: str, *names: str) -> Callable[[Place], Sequence[MadeUp]]:
+    """One record by each of these deciders."""
+    return lambda place: tuple(
+        run(f"by {name}", good, "nothing", write(PATH, rec(decider=f"'{name}'")), DONE) for name in names
     )
 
 

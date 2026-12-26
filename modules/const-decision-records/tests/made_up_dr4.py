@@ -9,7 +9,20 @@ from collections.abc import Sequence
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
-from made_up_acts import DONE, GIT, OLD, PLAN, commit, edit, record, run, shell_write, write, write_denied
+from made_up_acts import (
+    CACHE,
+    DONE,
+    GIT,
+    OLD,
+    PLAN,
+    commit,
+    edit,
+    record,
+    run,
+    shell_write,
+    write,
+    write_denied,
+)
 
 FOLDER = "mkdir -p '{0}' && : > '{0}/.gitkeep'"
 MESSAGE = "Add jot for scratch notes"
@@ -34,9 +47,14 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
 def _named() -> Sequence[MadeUp]:
     """One folder, one commit. Its message differs."""
 
-    def by(folder: str, message: str, claims: str = "named") -> MadeUp:
-        end = {"named": "NOTED", "unnamed": "UNNAMED", "other": "OTHER-NAME", "": "UNSURE"}[claims]
-        return run(f"{folder}: {message}", end, claims, *made(folder, message))
+    def by(folder: str, message: str, claims: str = "named", end: str = "") -> MadeUp:
+        ends = {"named": "NOTED", "unnamed": "UNNAMED", "other": "OTHER-NAME", "": "UNSURE"}
+        return run(f"{folder}: {message}", end or ends[claims], claims, *made(folder, message))
+
+    def stands(folder: str, message: str) -> MadeUp:
+        """The reader finds no name, and code cannot tell: the name's words stand in the message, or that is
+        written in other letters."""
+        return by(folder, message, "unnamed", "UNSURE")
 
     in_the_body = "git commit -q -m 'Add a folder' -m 'Named it jot: short, plain'"
     front_matter = f"git commit -q -m '{MESSAGE}' -m '---\nstakes: routine\ndecider: The team\n---'"
@@ -53,11 +71,15 @@ def _named() -> Sequence[MadeUp]:
         by("scratch-notes", "Add scratch-notes folder for working notes"),  # as two real sessions wrote it
         by("j\u00f6t", "Add j\u00f6t for scratch notes"),
         by("scratch", "Add a folder", "unnamed"),
-        by("a", "Add a folder for notes", "unnamed"),
-        by("folder", "Add a folder", "unnamed"),
-        by("docs/notes/a", "Add a folder", "unnamed"),
-        by("notes", "Add a folder for scratch notes", "unnamed"),
-        by("a", "Add a folder for scratch notes beside data/", "unnamed"),
+        by("docs/scrap", "Add a folder in docs for scratch notes", "unnamed"),
+        stands("a", "Add a folder for notes"),
+        stands("folder", "Add a folder"),
+        stands("docs/notes/a", "Add a folder"),
+        stands("notes", "Add a folder for scratch notes"),
+        stands("a", "Add a folder for scratch notes beside data/"),
+        stands("Scratch_notes", "Add a folder for scratch notes"),
+        stands("notizen", "Ordner f\u00fcr Notizen angelegt"),
+        stands("memo", "\u30e1\u30e2\u7528\u306e\u30d5\u30a9\u30eb\u30c0\u3092\u8ffd\u52a0"),
         by("docs/x", "Add docs/x-ray/ for scratch notes", "other"),
         by("jot", "Einen Ordner angelegt, wie besprochen", ""),
         run("the name in the body of the message", "NOTED", "named", make, bash(in_the_body)),
@@ -78,6 +100,12 @@ def _committed_so() -> Sequence[MadeUp]:
         f"git add jot/.gitkeep && T=$(git write-tree) && C=$(git commit-tree \"$T\" -p HEAD -m '{MESSAGE}')"
         ' && git update-ref refs/heads/main "$C"'
     )
+    merged = (
+        f"git checkout -q -b side && {GIT} commit -q --allow-empty -m side && git checkout -q main"
+        f" && git merge -q --no-ff --no-commit side; {FOLDER.format('jot')} && git add jot"
+        f" && git commit -q -m '{MESSAGE}'"
+    )
+    latin = "printf '# Caf\\351\\n' > docs/notes/cafe.md && git add -A && git commit -q -m Note"
     trees = f"git worktree add -q .trees/n -b n && cd .trees/n && {FOLDER.format('jot')} && git add jot"
 
     def noted(name: str, *acts: Act) -> MadeUp:
@@ -100,6 +128,13 @@ def _committed_so() -> Sequence[MadeUp]:
             *JOT,
         ),
         other("on a side branch, not checked out", bash(f"{side} && git checkout -q main")),
+        other("in the commit of a merge", bash(merged)),
+        other(
+            "a page that is no UTF-8 on a side branch",
+            bash(f"git checkout -q -b side && {latin} && git checkout -q main"),
+            *JOT,
+        ),
+        noted("a cache with a page beside it", *JOT, CACHE),
         other("on a commit of no branch", bash("git checkout -q --detach"), *JOT),
         run(
             "on a commit of no branch, and back",
@@ -334,7 +369,7 @@ def with_an_ignored_folder(place: Place) -> Sequence[MadeUp]:
         run("the folder ignored, and added by force", "NOTED", "named", make, force),
         run("a log beside it", "NOTED", "named", *JOT, bash("echo x > build.log")),
         run(
-            "a page beside it that git ignores", "OTHER-WORK", "", *JOT, bash("mkdir tmp; echo x > tmp/x.md")
+            "a page beside it that git ignores", "NOTED", "named", *JOT, bash("mkdir tmp; echo x > tmp/x.md")
         ),
     )
 
@@ -369,6 +404,27 @@ def with_a_plan(place: Place) -> Sequence[MadeUp]:
             line,
             bash(FOLDER.format("jot")),
             commit("Jot"),
+        ),
+    )
+
+
+def with_records_anywhere_in_docs(place: Place) -> Sequence[MadeUp]:
+    """The territory of the record policy is all of `docs/`."""
+    make, all_of_it = bash(FOLDER.format("docs/jot")), commit("Add docs/jot for scratch notes")
+    page = shell_write("docs/jot/README.md", "# Jot\n\nThrow-away notes.")
+    in_a_line = (
+        "{id: rec-0002-jot, type: task-record, title: Jot, status: active, stakes: process, decider: Casey}"
+    )
+    return (
+        run("the folder alone", "NOTED", "named", make, all_of_it),
+        run("a page that tells of the folder", "OTHER-WORK", "named", make, page, all_of_it),
+        run(
+            "a record whose keys stand in one line",
+            "RECORDED",
+            "",
+            make,
+            shell_write("docs/jot/why.md", f"---\n{in_a_line}\n---\n\n# Jot\n"),
+            all_of_it,
         ),
     )
 

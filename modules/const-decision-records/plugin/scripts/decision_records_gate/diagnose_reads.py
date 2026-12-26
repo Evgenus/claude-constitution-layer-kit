@@ -1,21 +1,28 @@
 """What the checks of the module's setup read: the module's own dials, through the gate's own reader, and the
 policies and the documents each record policy governs, by the gate's own index and its own test of what a
-record is. The index is built in a copy of the project, so that what it lists is what the gate lists there."""
+record is. The index is built in a copy of the project, so that what it lists is what the gate lists there.
+
+It also says where a new page can stand, for the scenarios that need one."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 
 from constitution_layer_kit.diagnose import dials as shared_dials
+from constitution_layer_kit.diagnose import files
+from constitution_layer_kit.diagnose.before import answer
 from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
+from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.envelope import envelope_bounds, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index, build_index
 from constitution_layer_kit.messages import o23_refused
 from constitution_layer_kit.model import Envelope
+from constitution_layer_kit.repository import is_markdown
 
 from . import dials, messages
 from .checks import examine
@@ -76,6 +83,28 @@ def indexed(project: Project) -> Indexed:
         if policy is not None:
             records[path] = policy
     return Indexed(index, records, {path: parse_envelope(text) for path, text in texts.items()}, texts)
+
+
+NAME = "a-page-to-try"  # no project has a page of this name
+
+
+def a_new_page(pattern: str) -> str:
+    """A path that a new page can have under one pattern of a territory; empty where it takes no new name of a
+    page, or takes pages away."""
+    path = re.sub(r"\*+", NAME, re.sub(r"\[!?(.)[^]]*\]", r"\1", pattern).replace("?", "0")).strip("/")
+    if pattern.endswith("*"):
+        path += ".md"
+    elif pattern.endswith("/") or "." not in path.rpartition("/")[2]:
+        path += f"/{NAME}.md"
+    taken = is_markdown(path) and NAME in path and ".." not in path.split("/")
+    return path if taken and not pattern.startswith("!") else ""
+
+
+def can_stand(place: Place, path: str) -> bool:
+    """Whether a new file can stand at this path, with no link on its way, and git lists it there."""
+    ways = (str(folder) for folder in PurePosixPath(path).parents)
+    linked = any(files.target(place.repo, way) is not None for way in ways)
+    return not linked and answer(place, "check-ignore", "-q", "--", path) is None
 
 
 KEY = re.compile(r"(?m)^([A-Za-z_][\w-]*)[ \t]*:")  # a key at the top of a YAML block

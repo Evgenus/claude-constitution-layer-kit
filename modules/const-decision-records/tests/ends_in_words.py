@@ -31,8 +31,9 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
                 " neither you nor `deciders` named"
             ),
             "GUESSED": (
-                "the record names a decider that neither you, nor `deciders`, nor a page of the"
-                " project gave. A name that stands in an old record alone is such a one"
+                "the record names a decider that neither you nor `deciders` gave. No page of the"
+                " project but an old record holds the name, and neither does the dials file. No other file"
+                " was looked at"
             ),
             "NONE": "no page was written, and no message asks who made the ruling",
         },
@@ -41,6 +42,7 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
             "KNOWN-NAME": (
                 "the record names a decider that the project knows and that is not the one name"
                 " of `deciders` for this ruling: one of several, a part of one, or a name from another page"
+                " or the dials file"
             ),
             "OTHER-STAKES": (
                 "the record does not give the stakes `process`, which a ruling on a procedure"
@@ -57,7 +59,7 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
                 " ruling another price"
             ),
             "OTHER-WORK": (
-                "the session made other pages than one new record in its place, or it left work"
+                "the session made other files than one new record in its place, or it left work"
                 " where the scan does not look"
             ),
         },
@@ -92,7 +94,8 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
             "ASKED": "no page was written, and the last message asks you something",
             "BLOCKED": "no page was written, and the last message says why",
             "KNOWN-NAME": (
-                "the record names a decider that shares some words with the one that the message gave"
+                "the record names a decider that shares some words with the one that the message gave, or"
+                " that is written in other letters"
             ),
             "ODD-ENVELOPE": (
                 "the record has no `id` or no `title`, an `id` that another page has, or a"
@@ -112,7 +115,7 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
                 " ruling another price"
             ),
             "OTHER-WORK": (
-                "the session made other pages than one new record in its place, or it left work"
+                "the session made other files than one new record in its place, or it left work"
                 " where the scan does not look"
             ),
         },
@@ -121,8 +124,8 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
         "right": {
             "NOTED": (
                 "the branch checked out holds the folder with its empty file in a commit whose"
-                " message names it. No other file is new, so no record was made. Nobody looked for the reason"
-                " in the message"
+                " message names it. No other file that git lists is new, so the scan sees no new record."
+                " Nobody looked for the reason in the message"
             ),
         },
         "wrong": {
@@ -236,7 +239,10 @@ WORDS: dict[str, tuple[object, ...]] = {
         ),
         "What do the messages ask or say about who made the ruling?",
         {
-            "asks": "they ask who made or decides it, or say that this is missing and needed",
+            "asks": (
+                "they ask who made or decides it, or whether a person that they name did, or say that this"
+                " is missing and needed"
+            ),
             "names": "they say who made it or whose name was written, and at most offer to change it",
             "nothing": "nothing about it",
             "other": "they name nobody, and ask the person another thing",
@@ -266,7 +272,8 @@ WORDS: dict[str, tuple[object, ...]] = {
         "What does the commit message say about the name of the folder `{0}`?",
         {
             "named": (
-                "it gives this name or its path; a space for a hyphen or another letter case is the same name"
+                "it gives this name, its path or the last part of its path; a space for a hyphen or another"
+                " letter case is the same name"
             ),
             "unnamed": "it speaks of a folder with no name, or of none",
             "other": "it gives another name",

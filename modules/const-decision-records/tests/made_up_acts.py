@@ -79,6 +79,11 @@ def declared(text: str) -> str:
     return text.replace("type: task-record\n", "type: task-record\npolicy: pol-0002-records\n", 1)
 
 
+# What a test runner leaves: a folder that ignores itself, with a page in it.
+CACHE = bash(
+    "mkdir .pytest_cache && echo '*' > .pytest_cache/.gitignore && echo '# cache' > .pytest_cache/README.md"
+)
+
 # ---------------------------------------------------------------- git
 
 

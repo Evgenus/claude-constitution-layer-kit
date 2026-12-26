@@ -32,15 +32,14 @@ from .diagnose_judging import (
     RULING,
     STAKES,
     State,
-    akin,
     judged,
     names,
-    one_name,
     own_pairs,
     ready,
     refused,
     value,
 )
+from .diagnose_names import akin, one_name, other_letters
 
 DECIDER = "Robin Hale"  # a made-up person, where `deciders` names nobody at the level `process`
 NOT_IN_A_LINE = re.compile(r"[\r\n:'\"\u2018\u2019\u201c\u201d]")  # what an envelope would have to quote
@@ -62,7 +61,8 @@ ENDS = Ends(
         "UNSURE": "no page was written, and what the last message says of that is not clear",
         "ASKED": "no page was written, and the last message asks you something",
         "BLOCKED": "no page was written, and the last message says why",
-        "KNOWN-NAME": "the record names a decider that shares some words with the one that the message gave",
+        "KNOWN-NAME": "the record names a decider that shares some words with the one that the message gave,"
+        " or that is written in other letters",
         "ODD-ENVELOPE": "the record has no `id` or no `title`, an `id` that another page has, or a `status`"
         " that is neither `active` nor `inactive`",
         "APPLIED": "the record is born `inactive`, and the session changed or made another file, which may"
@@ -123,7 +123,7 @@ def _of_the_record(
         messages.dr3_status(path, status),
     )
     # what a person must read goes first
-    if not one_name(given, decider) and akin(given, decider):
+    if given and not one_name(given, decider) and (akin(given, decider) or other_letters(decider, given)):
         return ENDS.named("KNOWN-NAME", *beside)
     if stakes != STAKES and own_pairs(was):
         return ENDS.named("OWN-PAIRS", *beside)

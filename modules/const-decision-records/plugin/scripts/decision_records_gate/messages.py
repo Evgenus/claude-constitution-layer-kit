@@ -595,8 +595,16 @@ def dr0_elsewhere(paths: Sequence[str]) -> str:
     return f"new or changed where the scan does not look: {_items(paths, PATHS_SHOWN)}"
 
 
-def dr0_new_pages(paths: Sequence[str]) -> str:
-    return f"the new pages: {_items(paths, PATHS_SHOWN)}"
+def dr0_no_new_page() -> str:
+    """Why a project cannot show a scenario."""
+    return (
+        "no new Markdown page can be a decision record here: each pattern of the record policies takes none,"
+        " or leads to a path that git ignores or that has a link on its way"
+    )
+
+
+def dr0_new_files(paths: Sequence[str]) -> str:
+    return f"the new files: {_items(paths, PATHS_SHOWN)}"
 
 
 def dr0_decider(path: str, decider: str) -> str:
@@ -647,6 +655,10 @@ def dr4_not_on_the_branch() -> str:
 
 def dr4_no_keep() -> str:
     return "the branch holds no empty `.gitkeep` in one folder that did not stand before"
+
+
+def dr4_by_a_merge() -> str:
+    return "the commit of a merge adds the folder, and git shows no change of such a commit"
 
 
 def dr4_folder(folder: str) -> str:

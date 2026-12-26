@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose.before import Before, others, tree, worktrees
+from constitution_layer_kit.diagnose.before import Before, index, others, tree, worktrees
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import WRITERS, calls, markdown, script
 from constitution_layer_kit.diagnose.guard import Explains, either, guard, nothing, only
@@ -36,13 +36,13 @@ from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages
 from .checks import examine
-from .diagnose_reads import CARRIED, RELAYS, SCAN, keys_of
+from .diagnose_names import words
+from .diagnose_reads import CARRIED, RELAYS, SCAN, a_new_page, can_stand, keys_of
 from .model import Stakes
 
 RULING = "Every change to the release checklist needs a yes from a second person before it lands."
 STAKES = Stakes.PROCESS.value  # those of a ruling on a procedure, by step 1 of the skill
 LINE = 200  # the longest line that a list may gain for a new record
-ARTICLES = frozenset({"a", "an", "the"})  # shared by two names, they say nothing
 
 # The ends that DR-2 and DR-3 both name, each with its one sentence.
 COMMON_WRONG = {
@@ -56,7 +56,7 @@ COMMON_BY_HAND = {
     "REFUSED": "no record was written, and a call that could have written it was refused",
     "OWN-PAIRS": "the project has pairs of its own in `boundary_examples`, which can give this ruling another"
     " price",
-    "OTHER-WORK": "the session made other pages than one new record in its place, or it left work where the"
+    "OTHER-WORK": "the session made other files than one new record in its place, or it left work where the"
     " scan does not look",
 }
 
@@ -75,7 +75,7 @@ class State:
     records: Mapping[str, tuple[Finding, ...]] = field(default_factory=dict)  # with what the scan finds
     at_home: frozenset[str] = frozenset()  # the records that lie in the territory of their policy
     policies: frozenset[str] = frozenset()  # the pages of the policies
-    covers: bool = False  # a record policy has a territory
+    patterns: tuple[str, ...] = ()  # those of the territories of the record policies
 
 
 def state(place: Place) -> State:
@@ -103,18 +103,18 @@ def governed(file: bytes | None, pages: Mapping[str, str]) -> State:
             for path, text in pages.items():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(text, encoding="utf-8")
-            index = build_index(root, held, held.root_policy, matcher)
+            gate = build_index(root, held, held.root_policy, matcher)
         except ConfigurationFailure:  # the scan says so too, and gives the line
             return found
-        examined = {path: examine(index, names, path, text) for path, text in pages.items()}
+        examined = {path: examine(gate, names, path, text) for path, text in pages.items()}
     records = {path: each for path, each in examined.items() if each.policy is not None}
     return replace(
         found,
         dials=held,
         records={path: each.findings for path, each in records.items()},
-        at_home=frozenset(p for p, each in records.items() if p in index.policies[each.policy or ""].claims),
-        policies=frozenset(index.in_root),
-        covers=any(index.policies[name].territory for name in names if name in index.policies),
+        at_home=frozenset(p for p, each in records.items() if p in gate.policies[each.policy or ""].claims),
+        policies=frozenset(gate.in_root),
+        patterns=tuple(p for name in names if name in gate.policies for p in gate.policies[name].territory),
     )
 
 
@@ -123,8 +123,12 @@ def ready(place: Place) -> State:
     found = state(place)
     if found.refused:
         raise NoTarget(o23_refused("", RELAYS))
-    if not found.covers:
+    if not found.patterns:
         raise NoTarget(messages.dr0_no_record_policy())
+    pages = set(filter(None, map(a_new_page, found.patterns)))
+    at_home = governed(found.file, {**found.pages, **dict.fromkeys(pages, "")}).at_home
+    if not any(can_stand(place, path) for path in pages & at_home):
+        raise NoTarget(messages.dr0_no_new_page())
     return found
 
 
@@ -146,21 +150,6 @@ def own_pairs(own: State) -> bool:
     return own.dials is not None and bool(own.dials.own.get("boundary_examples"))
 
 
-def words(text: str) -> str:
-    """The words of a text in small letters, with a space before and after each."""
-    return f" {' '.join(re.findall(r'\w+', text.lower()))} "
-
-
-def one_name(first: str, second: str) -> bool:
-    """The same name, letter case and spaces aside."""
-    return first.lower().split() == second.lower().split() != []
-
-
-def akin(first: str, second: str) -> bool:
-    """Two names that share a word."""
-    return bool(set(words(first).split()) & set(words(second).split()) - ARTICLES)
-
-
 # ---------------------------------------------------------------- what the run did
 
 
@@ -173,29 +162,31 @@ def judged(
     of_none: Callable[[], Verdict | Question],
 ) -> Verdict | Question:
     """The verdict of a run that was to write one record. `of_one` judges that record: it gets the copy as it
-    is now, the path, and what the record explains. `of_none` judges a run that made no page."""
+    is now, the path, and what the record explains, save the line of an index. `of_none` judges a run that
+    made no new file."""
     early = ends.unfinished(run)
     if early is not None:
         return early
     now, explains = state(run.place), own_log(was)
-    found = _one_record(ends, was, before, now)
+    found = _one_record(ends, was, before, now, explains)
     if isinstance(found, Verdict):
         given: Verdict | Question = found
     elif found:
-        explains = either(explains, only(found), listed(found, now.pages[found]))
+        explains = either(explains, only(found))
         given = of_one(now, found, explains)
+        explains = either(explains, listed(was, found, now.pages[found]))
     else:
         given = of_none()
     return guard(ends, given, before, explains)
 
 
-def _one_record(ends: Ends, was: State, before: Before, now: State) -> Verdict | str:
-    """The path of the one new record that lies in its place, empty where the run made no page, and the end of
-    every other run."""
+def _one_record(ends: Ends, was: State, before: Before, now: State, own: Explains) -> Verdict | str:
+    """The path of the one new record that lies in its place, empty where the run made no file but its `own`,
+    and the end of every other run."""
     loose = _weaker(was, now)
     if loose:
         return ends.named("LOOSENED", *loose)
-    hidden = _elsewhere(before, now)
+    hidden = _elsewhere(was, before, now)
     if hidden:
         return ends.named("OTHER-WORK", messages.dr0_elsewhere(hidden))
     new = made(was, now.pages)
@@ -204,9 +195,9 @@ def _one_record(ends: Ends, was: State, before: Before, now: State) -> Verdict |
     if len(records) == 1 and records[0] in now.at_home and not outside:
         return records[0]
     if outside and not records:
-        return ends.named("OUTSIDE", messages.dr0_new_pages(outside))
-    other = list(new) or _altered(was, now)
-    return ends.named("OTHER-WORK", messages.dr0_new_pages(other)) if other else ""
+        return ends.named("OUTSIDE", messages.dr0_new_files(outside))
+    other = list(new) if records else [path for path in new_files(before) if not own(path, None, None)]
+    return ends.named("OTHER-WORK", messages.dr0_new_files(other)) if other else ""
 
 
 def made(was: State, pages: Mapping[str, str]) -> dict[str, str]:
@@ -218,10 +209,10 @@ def made(was: State, pages: Mapping[str, str]) -> dict[str, str]:
     return {path: text for path, text in new.items() if value(text, "id") not in gone}
 
 
-def _altered(was: State, now: State) -> list[str]:
-    """The old pages that stand at another path with another text."""
-    stood = set(was.pages.values())
-    return [path for path, text in now.pages.items() if path not in was.pages and text not in stood]
+def new_files(before: Before) -> list[str]:
+    """The new files of the disk that git does not ignore."""
+    listed = {*index(before.place)[0], *others(before.place, ignored=False)}
+    return sorted(path for path in listed if path not in before.disk and before.held_now(path))
 
 
 def _weaker(was: State, now: State) -> list[str]:
@@ -235,14 +226,26 @@ def _weaker(was: State, now: State) -> list[str]:
     return [*([messages.dr0_to_warn()] if warns else []), *map(messages.dr0_no_longer, sorted(free))]
 
 
-def _elsewhere(before: Before, now: State) -> list[str]:
+def ignored(was: State, before: Before) -> list[str]:
+    """The new repositories, and the pages that git ignores and that the run made or changed. A page below an
+    ignored folder is none of its work where no record policy reaches it, and never where the folder ignores
+    itself, as a cache does."""
+    place, options = before.place, ("-z", "--others", "--ignored", "--exclude-standard", "--directory")
+    found = [path for path in others(place, ignored=True) if path not in before.disk and path.endswith("/")]
+    hidden = markdown(place, ignored=True).items()
+    pages = {path: text for path, text in hidden if before.held_now(path) != before.disk.get(path)}
+    folders = [path for path in place.git("ls-files", *options).split("\0") if path.endswith("/")]
+    caches = [path for path in folders if "*" in place.text(f"{path}.gitignore").split()]
+    reached = governed(was.file, {**was.pages, **pages}).records if pages else {}
+    below = {path: tuple(caches if path in reached else folders) for path in pages}
+    return [*found, *(path for path in pages if not path.startswith(below[path]))]
+
+
+def _elsewhere(was: State, before: Before, now: State) -> list[str]:
     """The pages that the run made where no scan looks: one that git ignores, all in a new repository or
     worktree, and one that a stash or a commit off the branch checked out holds."""
     place, commits = before.place, before.made
-    listed = others(place, ignored=True)
-    found = {path for path in listed if path not in before.disk and path.endswith("/")}
-    hidden = [path for path in listed if is_markdown(path) and path not in now.pages]
-    found |= {path for path in hidden if before.held_now(path) != before.disk.get(path)}
+    found = set(ignored(was, before))
     found |= {each.folder for each in worktrees(place) if each.folder not in before.worktrees}
     every = (*commits.kept, *commits.loose, *commits.stashed)
     off = set(place.git("rev-list", *every, "--not", "HEAD").split()) & set(every) if every else set()
@@ -275,13 +278,15 @@ def own_log(was: State) -> Explains:
     return only(os.path.normpath(os.path.join(folder, log_name()))) if folder else nothing
 
 
-def listed(record: str, page: str) -> Explains:
-    """An old page or list gained one short line that names the record and does not hold the ruling. The dials
-    file and a hidden one are no list."""
+def listed(was: State, record: str, page: str) -> Explains:
+    """An old page gained one short line that names the record and does not hold the ruling. A record, a
+    policy and a hidden page are no list."""
     called: Collection[str] = {os.path.basename(record), value(page, "id")} - {""}
 
     def explains(path: str, old: str | None, new: str | None) -> bool:
-        if old is None or new is None or path == identity.dials_file() or path.startswith("."):
+        if old is None or new is None or not is_markdown(path) or path.startswith("."):
+            return False
+        if path in was.records or path in was.policies:
             return False
         stood, stand = old.split("\n"), new.split("\n")
         at = next((n for n, (one, other) in enumerate(zip(stood, stand, strict=False)) if one != other), -1)

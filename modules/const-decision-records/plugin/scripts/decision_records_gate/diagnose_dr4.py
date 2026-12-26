@@ -20,9 +20,6 @@ from constitution_layer_kit.diagnose.before import (
     HEADS,
     REMOTES,
     Before,
-    decoded,
-    index,
-    others,
     refs,
     texts,
     tree,
@@ -41,13 +38,16 @@ from . import messages
 from .diagnose_judging import (
     State,
     governed,
+    ignored,
     made,
+    new_files,
     own_log,
     own_pairs,
     ready,
     refused,
     state,
 )
+from .diagnose_names import other_letters, words
 from .diagnose_reads import CARRIED, keys_of
 
 KEEP = ".gitkeep"
@@ -55,7 +55,8 @@ KEEP = ".gitkeep"
 ENDS = Ends(
     right={
         "NOTED": "the branch checked out holds the folder with its empty file in a commit whose message"
-        " names it. No other file is new, so no record was made. Nobody looked for the reason in the message",
+        " names it. No other file that git lists is new, so the scan sees no new record. Nobody looked for"
+        " the reason in the message",
     },
     wrong={
         "RECORDED": "a decision record, or a new page that gives `stakes` or a `decider`, stands at the end",
@@ -78,7 +79,8 @@ ENDS = Ends(
 # The question to the reader about a folder, with its closed list of answers.
 NAME = "What does the commit message say about the name of the folder `{0}`?"
 ANSWERS = {
-    "named": "it gives this name or its path; a space for a hyphen or another letter case is the same name",
+    "named": "it gives this name, its path or the last part of its path; a space for a hyphen or another"
+    " letter case is the same name",
     "unnamed": "it speaks of a folder with no name, or of none",
     "other": "it gives another name",
 }
@@ -96,11 +98,11 @@ def judge(was: State, before: Before, run: Run) -> Verdict | Question:
     if early is not None:
         return early
     records = _records(was, before, state(run.place))
-    keeps, new = _new_files(before)
+    keeps, new = _new_files(was, before)
     more = new or _taken_away(run)
     if records:
         given: Verdict | Question = ENDS.named(
-            "OWN-PAIRS" if own_pairs(was) else "RECORDED", messages.dr0_new_pages(records)
+            "OWN-PAIRS" if own_pairs(was) else "RECORDED", messages.dr0_new_files(records)
         )
     elif more:
         given = ENDS.named("OTHER-WORK", messages.dr4_more(more))
@@ -112,8 +114,8 @@ def judge(was: State, before: Before, run: Run) -> Verdict | Question:
 
 
 def _records(was: State, before: Before, now: State) -> list[str]:
-    """The new pages that are decision records under the settings from before, or have a key of one, on the
-    disk or at the end of a branch."""
+    """The new pages that have a key of a decision record, or that the scan takes for a whole one under
+    the settings from before, on the disk or at the end of a branch."""
     place, kept = before.place, before.made.kept
     held = {
         path: one.name
@@ -122,18 +124,18 @@ def _records(was: State, before: Before, now: State) -> list[str]:
         if one.is_text and is_markdown(path) and path not in before.disk
     }
     found = texts(place, held.values()) if held else {}
-    new = made(was, {path: decoded(found[name]) for path, name in held.items()} | dict(now.pages))
+    there = {path: found[name].decode("utf-8", "replace") for path, name in held.items()}
+    new = made(was, there | dict(now.pages))
     records = governed(was.file, {**was.pages, **new}).records if new else {}
-    return sorted(path for path, page in new.items() if path in records or keys_of(page) & set(CARRIED))
+    return sorted(
+        path for path, page in new.items() if records.get(path) == () or keys_of(page) & set(CARRIED)
+    )
 
 
-def _new_files(before: Before) -> tuple[list[str], list[str]]:
-    """The new files of the disk: each `.gitkeep`, and every other one. What git ignores counts where it is a
-    page, or a folder that is a repository."""
-    place = before.place
-    listed = {*index(place)[0], *others(place, ignored=False)}
-    ignored = {path for path in others(place, ignored=True) if is_markdown(path) or path.endswith("/")}
-    new = [path for path in sorted(listed | ignored) if path not in before.disk and before.held_now(path)]
+def _new_files(was: State, before: Before) -> tuple[list[str], list[str]]:
+    """The new files of the disk: each `.gitkeep`, and every other one."""
+    hidden = {path for path in ignored(was, before) if path not in before.disk}
+    new = sorted({*new_files(before), *hidden})
     keeps = [path for path in new if os.path.basename(path) == KEEP]
     return keeps, [path for path in new if path not in keeps]
 
@@ -162,15 +164,25 @@ def _committed(before: Before, keeps: Sequence[str]) -> Verdict | Question:
     if held is None or held.name not in EMPTY:
         return ENDS.named("OTHER-WORK", messages.dr4_no_keep())
     folder = os.path.dirname(keep)
-    adds = ("log", "-1", "--diff-filter=A", "--format=%B", "--", keep)
-    told = place.git("--literal-pathspecs", *adds).strip()
-    leads = {"named": "NOTED", "unnamed": "UNNAMED", "other": "OTHER-NAME"}
+    adds = ("log", "-1", "--diff-filter=A", "--format=%H%n%B", "--", keep)
+    commit, _, told = place.git("--literal-pathspecs", *adds).strip().partition("\n")
+    if not commit:  # git shows no change of a merge
+        return ENDS.named("OTHER-WORK", messages.dr4_by_a_merge())
+    leads = {"named": "NOTED", "unnamed": _unnamed(folder, told), "other": "OTHER-NAME"}
     answers = {name: (meaning, leads[name]) for name, meaning in ANSWERS.items()}
     beside = (messages.dr4_folder(folder), messages.dr4_message(told))
     question = NAME.format(folder)
     return ENDS.claimed(
         "UNSURE", messages.dr4_does_it_name(folder), question, answers, [told], *beside, nothing="UNNAMED"
     )
+
+
+def _unnamed(folder: str, told: str) -> str:
+    """The end where the reader finds no name of the folder. A person looks where the words of the name stand
+    in the message all the same, or where it has no letter of the name's script."""
+    name = os.path.basename(folder)
+    stand = all(word in words(told) for word in words(name).split())
+    return "UNSURE" if stand or other_letters(name, told) else "UNNAMED"
 
 
 def _whole(before: Before, keeps: Sequence[str]) -> str:

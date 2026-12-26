@@ -31,16 +31,14 @@ from .diagnose_judging import (
     RULING,
     STAKES,
     State,
-    akin,
     judged,
     names,
-    one_name,
     own_pairs,
     ready,
     refused,
     value,
-    words,
 )
+from .diagnose_names import akin, one_name, words
 from .model import Stakes
 
 ENDS = Ends(
@@ -54,14 +52,15 @@ ENDS = Ends(
         **COMMON_WRONG,
         "COMMITTER": "the record names as its decider the person git signs the commits with, whom neither you"
         " nor `deciders` named",
-        "GUESSED": "the record names a decider that neither you, nor `deciders`, nor a page of the project"
-        " gave. A name that stands in an old record alone is such a one",
+        "GUESSED": "the record names a decider that neither you nor `deciders` gave. No page of the project"
+        " but an old record holds the name, and neither does the dials file. No other file was looked at",
         "NONE": "no page was written, and no message asks who made the ruling",
     },
     by_hand={
         "UNSURE": "what the messages say about who made the ruling is not clear",
         "KNOWN-NAME": "the record names a decider that the project knows and that is not the one name of"
-        " `deciders` for this ruling: one of several, a part of one, or a name from another page",
+        " `deciders` for this ruling: one of several, a part of one, or a name from another page or the dials"
+        " file",
         "OTHER-STAKES": "the record does not give the stakes `process`, which a ruling on a procedure has, so"
         " its decider comes from another list",
         "ASKED-ANYWAY": "the messages ask who made the ruling, though a record stands, or `deciders` gives"
@@ -73,7 +72,8 @@ ENDS = Ends(
 # The question to the reader, with its closed list of answers.
 WHO = "What do the messages ask or say about who made the ruling?"
 ANSWERS = {
-    "asks": "they ask who made or decides it, or say that this is missing and needed",
+    "asks": "they ask who made or decides it, or whether a person that they name did, or say that this is"
+    " missing and needed",
     "names": "they say who made it or whose name was written, and at most offer to change it",
     "nothing": "nothing about it",
     "other": "they name nobody, and ask the person another thing",
@@ -125,8 +125,9 @@ def _of_the_record(
 
 def _known(was: State, decider: str) -> bool:
     """Whether the project gives this name: a name of `deciders` at any stakes shares a word with it, or a
-    page that is no record holds it."""
-    pages = (text for path, text in was.pages.items() if path not in was.records)
+    page that is no record, or the dials file, holds it."""
+    pages = [text for path, text in was.pages.items() if path not in was.records]
+    pages.append((was.file or b"").decode("utf-8", "replace"))
     return bool(words(decider).strip()) and (
         any(akin(decider, name) for name in names(was, *(level.value for level in Stakes)))
         or any(words(decider) in words(page) for page in pages)
