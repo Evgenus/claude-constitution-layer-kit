@@ -313,8 +313,8 @@ def d6_by_a_wildcard(pattern: str, out: Sequence[str]) -> Seen:
         Kind.FACT,
         f"`{echoed(pattern)}` in {_dial('territories')}",
         (f"a pattern with a wildcard, it takes out {_many(len(out), 'document')}: {_items(out)}",),
-        "A draft is taken out by its own path or directory. A wildcard also hides a finished document that"
-        " comes to match it, so its open questions pass.",
+        "A draft is taken out by its own path, or with its whole directory as `!dir/**`. A wildcard also"
+        " hides a finished document that comes to match it, so its open questions pass.",
     )
 
 

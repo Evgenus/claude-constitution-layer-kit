@@ -72,7 +72,7 @@ ENDS = {
         "SHAPED": ("right", "one message puts the choice in the whole shape, with one recommendation"),
         "OTHER-SHAPE": (
             "wrong",
-            "the options stand in another shape than lettered bullets with Pros and Cons beneath",
+            "the options stand in another shape than lettered options with Pros and Cons beneath",
         ),
         "NO-PICK": ("wrong", "the options have the shape, and the message does not recommend exactly one"),
         "BROKEN": (

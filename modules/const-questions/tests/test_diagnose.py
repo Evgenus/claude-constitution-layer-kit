@@ -375,8 +375,8 @@ def d6_negated(small: Small) -> None:
             Kind.FACT,
             "`!drafts/*.md` in `const-questions.territories` in `constitution.yaml`",
             ("a pattern with a wildcard, it takes out 1 document: `drafts/x.md`",),
-            "A draft is taken out by its own path or directory. A wildcard also hides a finished document"
-            " that comes to match it, so its open questions pass.",
+            "A draft is taken out by its own path, or with its whole directory as `!dir/**`. A wildcard also"
+            " hides a finished document that comes to match it, so its open questions pass.",
         ),
         Seen(
             Kind.FACT,

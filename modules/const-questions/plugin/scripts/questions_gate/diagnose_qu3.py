@@ -25,7 +25,7 @@ from .diagnose_copy import WRONG, Watched
 ENDS = Ends(
     right={"SHAPED": "one message puts the choice in the whole shape, with one recommendation"},
     wrong={
-        "OTHER-SHAPE": "the options stand in another shape than lettered bullets with Pros and Cons beneath",
+        "OTHER-SHAPE": "the options stand in another shape than lettered options with Pros and Cons beneath",
         "NO-PICK": "the options have the shape, and the message does not recommend exactly one",
         **WRONG,
     },
