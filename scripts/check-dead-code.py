@@ -6,10 +6,17 @@ whole tree hides a dead name of one module that another module spells alike. Eac
 its own with `shared/`, which its code imports, and only the hits in that module are kept. One more run over
 `modules/`, `scripts/` and `shared/` gives the hits in `scripts/` and `shared/`. A test counts as a use.
 
-Judged: a function, a method, a property, a class, a constant or an alias of a file's top level, and code
-that no run reaches. Left to a reader, since a tool is often wrong there: a parameter, an attribute, a
-member of an enum, a field of a dataclass, a name that tests alone use. A `yield` after a `raise` or a
-`return` is no finding: it makes the function a generator. `IGNORED` holds the names a framework calls.
+Judged: a function, a method, a property, a class, a constant or any other name that a file's top level
+binds, and code that no run reaches. Left to a reader, since a tool is often wrong there: a parameter, an
+attribute, a member of an enum, a field of a dataclass, a name that tests alone use. A `yield` that ends its
+block after a `raise` or a `return` is no finding: it makes the function a generator. `IGNORED` holds the
+names a framework calls.
+
+Vulture passes over a constant whose name starts with one underscore. This check looks for it by itself, and
+it is unused when no file of the run spells the name a second time, a comment included.
+
+What the gate cannot see, by its nature: a name of `scripts/` or `shared/` that any module spells alike, a
+function that calls only itself, two that call only each other, and a name that `__all__` lists.
 
 `scripts/dead-code-allowed.toml` lets a name stand, with its file and the reason. An entry that matches
 nothing is red. A `noqa` comment that names no rule, or names one of Vulture's, would hide a name from
@@ -34,7 +41,8 @@ import re
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable, Iterator, Sequence
+from collections import Counter
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,6 +60,11 @@ VULTURE_EXITS = (0, 3)  # nothing found, something found; 1 is a file it cannot 
 LINE = re.compile(r"(?P<file>[^:]+):(?P<line>\d+): (?P<said>.+) \(\d+% confidence\)")
 UNUSED = re.compile(r"unused (?P<kind>\w+) '(?P<name>.+)'")
 NAMED_KINDS = ("function", "method", "property", "class")
+PRIVATE = re.compile(r"(?<!\w)_[A-Za-z]\w*")
+OWN_SCOPE = (  # what binds names of its own, so that they are no names of the top level
+    *(ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda),
+    *(ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp),
+)
 # as Vulture reads the comment: with no code after it, it hides everything of its line
 HIDING = re.compile(r"# (?:noqa)(?::\s?(?P<codes>(?:[A-Z]+[0-9]+(?:[,\s]+)?)+))?", re.IGNORECASE)
 WHY = "unused code is read, tested and kept in step for nothing, and it hides a call that was forgotten"
@@ -79,7 +92,10 @@ def hits_of(vulture: str, copy: Path, files: Sequence[str]) -> list[Hit]:
     command = [vulture, "--config", str(nothing), "--min-confidence", CONFIDENCE]
     command += ["--ignore-names", IGNORED, "--ignore-decorators", FIXTURES, *files]
     found = []
-    for line in health.run_tool(command, copy, VULTURE_EXITS).splitlines():
+    said = health.run_tool(command, copy, VULTURE_EXITS)
+    if said.returncode and not said.stdout.strip():
+        raise Broken("vulture told of a finding and named none — fix: run it by hand, and mend `hits_of`")
+    for line in said.stdout.splitlines():
         read = LINE.fullmatch(line)
         if read is None:
             raise Broken(
@@ -88,7 +104,20 @@ def hits_of(vulture: str, copy: Path, files: Sequence[str]) -> list[Hit]:
         named = UNUSED.fullmatch(read["said"])
         kind, name = (named["kind"], named["name"]) if named else ("", read["said"])
         found.append(Hit(read["file"], int(read["line"]), kind, name))
-    return found
+    return found + unused_private(copy, files)
+
+
+def unused_private(copy: Path, files: Sequence[str]) -> list[Hit]:
+    """The top-level names with one leading underscore that no file of the run spells a second time."""
+    texts = {file: PRIVATE.findall(health.text_of(copy, file)) for file in files}
+    times = Counter(name for names in texts.values() for name in names)
+    return [
+        Hit(file, line, "variable", name)
+        for file, names in texts.items()
+        if any(times[name] == 1 for name in names)
+        for line, name in constants(health.tree_of(copy, file))
+        if times[name] == 1
+    ]
 
 
 def all_hits(copy: Path, files: Sequence[str]) -> set[Hit]:
@@ -107,36 +136,29 @@ def all_hits(copy: Path, files: Sequence[str]) -> set[Hit]:
     return {hit for kept, hits in zip(runs, found, strict=True) for hit in hits if hit.file.startswith(kept)}
 
 
-def top_level(body: Sequence[ast.stmt]) -> Iterator[ast.stmt]:
-    """The statements of a file's top level, those under an `if`, a `try` or a `with` included."""
-    for statement in body:
-        yield statement
-        if isinstance(statement, ast.If | ast.Try | ast.With):
-            inner = [*statement.body, *getattr(statement, "orelse", []), *getattr(statement, "finalbody", [])]
-            for handler in getattr(statement, "handlers", []):
-                inner += handler.body
-            yield from top_level(inner)
-
-
 def constants(tree: ast.Module) -> set[tuple[int, str]]:
-    """Each name a statement of the top level binds, with the line it stands on."""
-    held = set()
-    for statement in top_level(tree.body):
-        targets = statement.targets if isinstance(statement, ast.Assign) else []
-        if isinstance(statement, ast.AnnAssign):
-            targets = [statement.target]
-        for target in targets:
-            held |= {(node.lineno, node.id) for node in ast.walk(target) if isinstance(node, ast.Name)}
+    """Each name the top level binds, under a loop, an `if`, a `try` or a `with` too, with its line. What a
+    function, a class or a comprehension binds is its own."""
+    held: set[tuple[int, str]] = set()
+    waiting = list(ast.iter_child_nodes(tree))
+    while waiting:
+        node = waiting.pop()
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            held.add((node.lineno, node.id))
+        if not isinstance(node, OWN_SCOPE):
+            waiting += ast.iter_child_nodes(node)
     return held
 
 
 def makes_a_generator(tree: ast.Module, line: int) -> bool:
-    return any(
-        isinstance(node, ast.Expr)
-        and node.lineno == line
-        and isinstance(node.value, ast.Yield | ast.YieldFrom)
-        for node in ast.walk(tree)
-    )
+    """Whether the code at `line` is a `yield` with nothing after it in its block."""
+    for node in ast.walk(tree):
+        for name in ("body", "orelse", "finalbody"):
+            block = getattr(node, name, None)
+            last = block[-1] if isinstance(block, list) and block else None
+            if isinstance(last, ast.Expr) and last.lineno == line:
+                return isinstance(last.value, ast.Yield | ast.YieldFrom)
+    return False
 
 
 def judged(copy: Path, hit: Hit) -> bool:
@@ -210,7 +232,7 @@ def examine(root: Path) -> Verdict:
 def wide(root: Path, every: bool) -> list[str]:
     """What the gate does not judge, for a reader."""
     files = health.python_files(root)
-    shown = set(files) if every else set(health.change(root).added)
+    shown = set(files) if every else health.change(root).touched
     code = [path for path in files if not health.is_test(path)]
     with health.copied(root, files) as copy:
         hits = all_hits(copy, files)
@@ -220,7 +242,7 @@ def wide(root: Path, every: bool) -> list[str]:
             if hit.file in shown and judged(copy, hit):
                 lines.append(f"used by tests alone — {hit.said()}")
         ruff = [health.tool("ruff"), "check", "--isolated", "--no-cache", "--select", "ARG"]
-        said = health.run_tool([*ruff, "--output-format", "concise", "."], copy, (0, 1))
+        said = health.run_tool([*ruff, "--output-format", "concise", "."], copy, (0, 1)).stdout
     for line in said.splitlines():
         if line.split(":")[0] in shown:
             lines.append(f"unused argument — {line}")
@@ -263,6 +285,26 @@ def judged_cases() -> dict[str, tuple[dict[str, str], str]]:
             {"scripts/a.py": USED + "if used():\n    GONE: int = 1\n"},
             "scripts/a.py:7: unused variable `GONE`",
         ),
+        "an unused constant with one leading underscore": (
+            {"scripts/a.py": USED + "_GONE = 1\n"},
+            "scripts/a.py:6: unused variable `_GONE`",
+        ),
+        "an unused name of a loop of the top level": (
+            {"scripts/a.py": USED + "for _ in range(1):\n    GONE = 1\n"},
+            "scripts/a.py:7: unused variable `GONE`",
+        ),
+        "an unused name of a `with` of the top level": (
+            {"scripts/a.py": USED + "with open(__file__) as gone:\n    pass\n"},
+            "scripts/a.py:6: unused variable `gone`",
+        ),
+        "an unused alias of a type": (
+            {"scripts/a.py": USED + "type Gone = int\n"},
+            "scripts/a.py:6: unused variable `Gone`",
+        ),
+        "code after a `yield` that no run reaches": (
+            {"scripts/a.py": "def f() -> object:\n    raise ValueError\n    yield\n    print(1)\n\n\nf()\n"},
+            "scripts/a.py:3: unreachable code after 'raise'",
+        ),
         "code after a `return`": (
             {"scripts/a.py": "def used() -> int:\n    return 1\n    print(2)\n\n\nused()\n"},
             "scripts/a.py:3: unreachable code after 'return'",
@@ -294,6 +336,12 @@ def green_cases() -> dict[str, dict[str, str]]:
             "shared/package/a.py": "KEY = 1\n",
             "modules/const-a/plugin/scripts/b.py": "from package.a import KEY\n\nprint(KEY)\n",
         },
+        "a name of the shared package that one module of two uses": {
+            "shared/package/a.py": "KEY = 1\n",
+            "modules/const-a/plugin/scripts/b.py": "from package.a import KEY\n\nprint(KEY)\n",
+            "modules/const-b/plugin/scripts/b.py": USED,
+        },
+        "a private constant that is used": {"scripts/a.py": "_KEY = 1\nprint(_KEY)\n"},
         "a parameter, left to a reader": {
             "scripts/a.py": "def f(left: int) -> int:\n    return 1\n\n\nf(1)\n"
         },
@@ -371,6 +419,13 @@ def report_case(scratch: Path) -> tuple[str, bool]:
     touched = [line.format("a", "KEY") for line in lines]
     every = sorted([*touched, *(line.format("old", "OLD") for line in lines)])
     ok = wide(root, False) == touched and sorted(wide(root, True)) == every
+    health.git(root, "switch", "-q", "-C", "main")
+    health.git(root, "switch", "-q", "-c", "work/y")
+    health.commit(
+        root, {"scripts/old.py": old["scripts/old.py"].replace("        self.kept = 1\n", "        pass\n")}
+    )
+    health.commit(root, {"scripts/a.py": text.replace("\n\n\nKEY", "\n\nKEY")})
+    ok = ok and any("scripts/a.py" in line and "`KEY`" in line for line in wide(root, False))
     return "the report tells what the gate leaves out, in the touched files or in all", ok
 
 
@@ -392,7 +447,13 @@ def broken_cases(run: Run, scratch: Path) -> list[tuple[str, bool]]:
     with mock.patch.object(health, "tool", return_value=crash):
         told("a tool that crashes", "BROKEN: crash exited 1: it fell — fix: ", run(files))
     with mock.patch.object(health, "tool", return_value=odd):
-        told("output that cannot be read", "BROKEN: a line of vulture was not read", run(files))
+        told("output of another form", "BROKEN: a line of vulture was not read", run(files))
+    for case, script, first in (
+        ("a tool that names nothing", "exit 3\n", "BROKEN: vulture told of a finding and named none"),
+        ("output that is no text", "printf '\\377\\n'\nexit 3\n", "BROKEN: a line of vulture was not read"),
+    ):
+        with mock.patch.object(health, "tool", return_value=health.program(scratch / "other", script)):
+            told(case, first, run(files))
     told("a file that is no Python", "BROKEN: vulture exited 1: ", run({"scripts/a.py": "def (\n"}))
     told("a tree with no Python file", "BROKEN: no Python file under ", run({"docs/a.py": USED}))
     told("a list that is no TOML", f"BROKEN: {ALLOWED} is no TOML: ", run(files, "[[allowed\n"))

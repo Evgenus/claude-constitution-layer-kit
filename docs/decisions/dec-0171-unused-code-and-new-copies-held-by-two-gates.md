@@ -39,7 +39,7 @@ The session recommended A. The rule guards against machinery for imagined failur
 
 <a id="r1"></a>**R1.** The kit's Python in `modules/`, `scripts/` and `shared/` is held by two entries of the gate group, `dead-code` and `duplication`, in the job `kit`. They are kit tooling, never shipped in a module.
 
-<a id="r2"></a>**R2.** `scripts/check-dead-code.py` is red for a function, a method, a property, a class or a top-level constant that nothing uses. It is red too for code that no run reaches. It runs Vulture on each module alone with the shared package. One more run over all the code judges `scripts/` and `shared/`. A use in a test counts. Parameters, attributes, members of an enum, fields of a dataclass and names that tests alone use are left to the reader. A `yield` that no run reaches is no finding, since it makes its function a generator.
+<a id="r2"></a>**R2.** `scripts/check-dead-code.py` is red for a function, a method, a property, a class or a name of a file's top level that nothing uses. It is red too for code that no run reaches. It runs Vulture on each module alone with the shared package. A run over the whole tree would hide a dead name that another module spells alike. One more run over all the code judges `scripts/` and `shared/`. Vulture passes over a top-level name with one leading underscore, so the check looks for those itself. A use in a test counts. Parameters, attributes, members of an enum, fields of a dataclass and names that tests alone use are left to the reader. A `yield` that no run reaches and that ends its block is no finding, since it makes its function a generator.
 
 <a id="r3"></a>**R3.** Both checks run their tool at the version that the CI workflow pins. A tool that is missing, stands at another version or crashes is BROKEN, never green. So are output that cannot be read and an empty tree.
 
@@ -59,9 +59,9 @@ jscpd can keep a baseline of its own. It knows a copy by its content, so one edi
 
 The session recommended A, which catches whole small helpers at a low rate of reds. The decider chose A.
 
-<a id="r4"></a>**R4.** `scripts/check-duplication.py` is red for a copy when the change adds ten of its lines or more on one side. Import lines are not counted. The change is the one that the range check of [`const-task-close`](../requirements.md#const-task-close) judges, with the working tree. Older copies are not judged. A block that has a copy and moves to another place is red.
+<a id="r4"></a>**R4.** `scripts/check-duplication.py` is red for a copy when the change adds ten of its lines or more on one side. Import lines are not counted. The change is a work branch since its merge base with `main`, and on `main` the last landed change, both with the working tree. Older copies are not judged. A block that has a copy and moves to another place is red. So is an old copy in which the change edits ten lines or more. A block under 25 tokens is too small to count.
 
-<a id="r5"></a>**R5.** A copy with a side in test code is left to the reader: `tests/`, the shared `testing/` and `layered-fixture/`. A copy between two entry files at the top of a module's `plugin/scripts/` is left out too. Their opening block runs before the shared package can be imported.
+<a id="r5"></a>**R5.** A copy with a side in test code is left to the reader: `tests/`, the shared `testing/` and `layered-fixture/`. A copy between two entry files at the top of a module's `plugin/scripts/` is left to the reader too, wherever it stands in them. Those files open with one block on purpose, since it runs before the shared package can be imported. A file that is left out never hides a copy between two that are judged.
 
 ## 3. How a copy that is meant to stay passes
 
@@ -132,7 +132,9 @@ The session recommended A. The decider chose A, and asked that each change merge
 
 The commits before the one that creates this record built the two checks, on `scripts/kit_code_health.py`, which both share. The commit that creates this record states the rulings in the documents that the list below names. The record is born `inactive`.
 
-The finished checks were replayed on 2026-12-26. Of the last 140 merges, 94 touch Python, and the gate for copies would be red on 11 of them. Of the last 40, it would be red on two, `2c3eb5bb` and `2056b92a`. It names three pairs there, two blocks of ten lines and one of 41. Each is a real copy. The gate for unused code would be red for one new name in those 40, `found_by_helpers`, and it is a true finding.
+A verifier who did not build the checks found twelve faults in them on 2026-12-26. Most were ways past a gate with no word. The new agent found two more on its first run. A later commit mends them, and the self-tests gain cases for them. One fault was the least size of a block. The analysis had tried 50 tokens, and a common function of ten lines holds fewer. At 25 tokens the last 40 merges give the same two reds as in section 2.
+
+The mended checks were replayed the same day. Of the last 140 merges, 94 touch Python, and the gate for copies would be red on 14 of them. Of the last 40, it would be red on two, `2c3eb5bb` and `2056b92a`. It names three pairs there, two blocks of ten lines and one of 41. Each is a real copy. The gate for unused code would be red for one new name in those 40, `found_by_helpers`, and it is a true finding.
 
 On the branch of the shared parts, the gate for copies finds nothing. The gate for unused code finds one name there, `Tree`.
 

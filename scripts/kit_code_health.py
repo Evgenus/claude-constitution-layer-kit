@@ -9,9 +9,11 @@ pinned tool on a copy of them, and report in one form. The parts are:
                    file of the kit or of a person changes what it finds, and no `.gitignore` hides a file.
   `tool`           the command of a tool at the version `.github/workflows/gates.yml` pins. A tool that is
                    missing, or stands at another version, is `Broken`: another version finds other things.
-  `change`         the change under judgment, chosen as the range check of const-task-close chooses it: on a
-                   work branch from its merge base with the trunk, on the trunk the last landed change. It
-                   holds the lines of each Python file that the change adds, the working tree included.
+  `change`         the change under judgment: a work branch since its merge base with the trunk, and on the
+                   trunk the last landed change, both with the working tree. The range check of
+                   const-task-close starts from the same place, save where the local trunk and the remote's
+                   have parted: there this one takes the merge base nearest to the branch. It holds the
+                   Python files the change touches and the lines each of them gains.
   `is_test`        whether a file is test code: `tests/`, the shared `testing/`, the fixture gate of
                    `layered-fixture/`.
 
@@ -28,7 +30,6 @@ import importlib.metadata
 import io
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -72,7 +73,8 @@ class Verdict:
 class Change:
     base: str  # the commit the change starts after
     label: str  # the change in words, for the last line
-    added: dict[str, frozenset[int]]  # the lines each Python file gains
+    added: dict[str, frozenset[int]]  # the lines each Python file gains, a file that gains none left out
+    touched: frozenset[str]  # every Python file of the change, one that only loses lines included
 
 
 def git(root: Path, *args: str) -> str:
@@ -105,6 +107,10 @@ def text_of(root: Path, path: str) -> str:
         return (root / path).read_text(encoding="utf-8")
     except UnicodeDecodeError as bad:
         raise Broken(f"{path} is not UTF-8 — fix: save it as UTF-8") from bad
+    except OSError as bad:
+        raise Broken(
+            f"{path} cannot be read: {bad.strerror} — fix: give yourself the right to read it"
+        ) from bad
 
 
 def tree_of(root: Path, path: str) -> ast.Module:
@@ -115,12 +121,14 @@ def tree_of(root: Path, path: str) -> ast.Module:
 
 
 @contextlib.contextmanager
-def copied(root: Path, files: Sequence[str]) -> Iterator[Path]:
+def copied(root: Path, files: Sequence[str], placed: Callable[[str], str] = str) -> Iterator[Path]:
+    """A copy of the files, each at the path that `placed` gives it."""
     with tempfile.TemporaryDirectory(prefix="code-health-") as name:
         copy = Path(name).resolve()
         for path in files:
-            (copy / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(root / path, copy / path)
+            target = copy / placed(path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text_of(root, path), encoding="utf-8")
         yield copy
 
 
@@ -147,19 +155,25 @@ def tool(name: str) -> str:
     raise Broken(f"{name} is installed with no program of its name — {fix} --force-reinstall")
 
 
-def run_tool(command: Sequence[str], folder: Path, good: Sequence[int]) -> str:
-    """What a tool prints; an exit it does not give for a finished run is `Broken`."""
+def run_tool(command: Sequence[str], folder: Path, good: Sequence[int]) -> subprocess.CompletedProcess[str]:
+    """A run of a tool; an exit it does not give for a finished run is `Broken`."""
     name = Path(command[0]).name
     try:
         done = subprocess.run(
-            command, cwd=folder, capture_output=True, text=True, timeout=TOOL_SECONDS, check=False
+            command,
+            cwd=folder,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=TOOL_SECONDS,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as bad:
         raise Broken(f"{name} did not run to its end: {bad} — fix: run the check again") from bad
     if done.returncode not in good:
         said = ((done.stderr + done.stdout).strip().splitlines() or ["no message"])[0]
         raise Broken(f"{name} exited {done.returncode}: {said} — fix: repair what it names")
-    return done.stdout
+    return done
 
 
 def is_test(path: str) -> bool:
@@ -200,6 +214,10 @@ def added_lines(diff: str) -> dict[str, frozenset[int]]:
             skip -= not line.startswith("\\")
         elif line.startswith("+++ "):
             path = line[4:].rstrip("\t").removeprefix("b/")
+            if path.startswith('"'):
+                raise Broken(
+                    f"git quotes the name {path} — fix: rename the file, with no quote, backslash or tab"
+                )
         elif hunk := HUNK.match(line):
             gone, first, new = int(hunk[1] or 1), int(hunk[2]), int(hunk[3] or 1)
             skip = gone + new
@@ -209,15 +227,19 @@ def added_lines(diff: str) -> dict[str, frozenset[int]]:
 
 def change(root: Path) -> Change:
     base, label = base_of(root)
+    # each option answers a setting of a person or an attribute of a file that would change what is read
     diff = git(
-        root, "diff", "-U0", "-M", "-l0", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/",
-        "--dst-prefix=b/", base, "--", "*.py",
+        root, "diff", "-U0", "--inter-hunk-context=0", "--text", "-M", "-l0", "--no-color", "--no-ext-diff",
+        "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", base, "--", "*.py",
     )  # fmt: skip
     added = added_lines(diff)
     for path in git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", "*.py").split("\0"):
         if path and not (root / path).is_symlink():
             added[path] = frozenset(range(1, len(text_of(root, path).splitlines()) + 1))
-    return Change(base, label, added)
+    named = git(root, "diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", base, "--", "*.py").split(
+        "\0"
+    )
+    return Change(base, label, added, frozenset(filter(None, named)) | added.keys())
 
 
 def report(verdict: Verdict) -> int:

@@ -3,18 +3,22 @@
 
 jscpd finds the blocks that stand twice in the Python of `modules/`, `scripts/` and `shared/`. The tree holds
 older copies, and they are not judged: a copy is a finding when the change under judgment adds `NEW_LINES` of
-its lines or more on one side, import lines not counted. The change is the one the range check of
-const-task-close would judge: a work branch since its merge base with the trunk, and on the trunk the last
-landed change, both with the working tree. So an edit inside an old copy, a renamed file and code that only
-moved up or down are green. A block that already had a copy and moves to another place is red, since git
-gives it as added there.
+its lines or more on one side, import lines not counted. The change is a work branch since its merge base
+with the trunk, and on the trunk the last landed change, both with the working tree. So a small edit inside
+an old copy, code that moves down as lines come in above it, and a file whose rename git holds are green. An
+edit of ten lines or more in an old copy is red, and so is a block that has a copy and moves elsewhere, since
+git gives both as added. A block under `MIN_TOKENS` tokens is too small to be a copy, whatever its lines.
 
 The tool's own baseline is not used. It knows a copy by its content, so one edited line of an old copy makes
 a new one.
 
-Left out: a copy with a side in test code (`tests/`, the shared `testing/`, `layered-fixture/`), which a
-reader judges; and a copy between two entry files, `modules/<name>/plugin/scripts/<entry>.py`. Those open
-with the same block on purpose, since it runs before the shared package can be imported.
+Left out: test code (`tests/`, the shared `testing/`, `layered-fixture/`), which a reader judges; and a copy
+between two entry files, `modules/<name>/plugin/scripts/<entry>.py`, wherever it stands in them. Those open
+with the same block on purpose, since it runs before the shared package can be imported. A copy inside one
+entry file, or between one and a file of another kind, is judged.
+
+jscpd pairs each block with the first file that holds it, and names no other pair. So the gate gives it no
+test code, and it puts the entry files last: a file left out never stands between two that are judged.
 
 A copy that is meant to stay is declared by a trailer, in the last paragraph of the message of a commit of
 the change: `Copy-Kept: <file> <file> — <reason>`. It covers every copy between those two files that this
@@ -24,14 +28,14 @@ one that matches no copy, is a note and no finding, since a pushed message is no
 
 Modes:  no arguments      judge the change;
         --report [--all]  what the gate leaves to a reader, in the files the change touches or in all:
-                          every exact copy, the older ones and those in test code included, copies with
-                          other names in them, and functions that are nearly the same;
-        --self-test       prove the check on throwaway repositories, jscpd run for real: green for a tree
-                          with no change, an old copy that moved down, one that was edited, a renamed file, a
-                          new entry file, a copy in a test, one of too few lines, imports alone and a
-                          declared copy; red for a copy inside `scripts/`, one across modules, one inside a
-                          file, one not committed yet, one on the trunk, and for a marker that hides; BROKEN
-                          for a tool that crashes or writes no report, and for a clone with no trunk.
+                          every exact copy, the older ones and those left out above included, copies with
+                          other names in them, and functions that are nearly the same, each with the number
+                          of its lines the change adds;
+        --self-test       prove the check on throwaway repositories, jscpd run for real: green for old copies
+                          in every ordinary edit, for what is left out and for a declared copy; red for a new
+                          copy wherever it stands, whatever else holds the block and whatever a person's git
+                          configuration says; red for a marker that hides; BROKEN for a run that could not
+                          judge.
 Exit:   0 green; 2 a finding; 1 the check could not run.
 """
 
@@ -52,10 +56,12 @@ import kit_code_health as health
 from kit_code_health import EXIT_GREEN, EXIT_RED, Broken, Finding, Verdict
 
 NEW_LINES = 10  # the fewest added lines of one side that make a copy new
-MIN_TOKENS, MIN_LINES = 50, 5  # the smallest copy jscpd tells of
+MIN_TOKENS, MIN_LINES = 25, 5  # the smallest copy jscpd tells of; ten lines of code hold more
+WIDE_TOKENS = 50  # the same for the report, where smaller blocks would bury the rest
 TRAILER = "Copy-Kept"
-DECLARED = re.compile(r"(?P<one>\S+) (?P<two>\S+) (?:—|--|-) (?P<reason>\S.*)")
+DECLARED = re.compile(r"(?P<one>\S+) (?P<two>\S+) (?:—|–|--|-) (?P<reason>\S.*)")
 ENTRY = re.compile(r"modules/[^/]+/plugin/scripts/[^/]+\.py")
+LAST = "zz-entries/"  # the folder of the copy that jscpd reads last
 MARKER = "jscpd:" + "ignore"  # in two parts, so that this file does not hold it
 WHY = "a fix made in one copy is missed in the other, and no test shows it"
 
@@ -74,7 +80,6 @@ class Side:
 class Clone:
     one: Side
     two: Side
-    kind: str = "exact"
 
     @property
     def files(self) -> frozenset[str]:
@@ -99,22 +104,25 @@ def clones(copy: Path, *options: str) -> list[Clone]:
 
 
 def side(held: dict[str, Any]) -> Side:
-    return Side(held["name"], held["start"], held["end"])
+    return Side(held["name"].removeprefix(LAST), int(held["start"]), int(held["end"]))
 
 
 def clone_of(held: dict[str, Any]) -> Clone:
     one, two = sorted((side(held["firstFile"]), side(held["secondFile"])))
-    return Clone(one, two, held["kind"])
+    return Clone(one, two)
 
 
-def exact(copy: Path) -> list[Clone]:
-    return clones(copy, "--min-tokens", str(MIN_TOKENS), "--min-lines", str(MIN_LINES))
+def exact(copy: Path, tokens: int) -> list[Clone]:
+    return clones(copy, "--min-tokens", str(tokens), "--min-lines", str(MIN_LINES))
+
+
+def placed(path: str) -> str:
+    return LAST + path if ENTRY.fullmatch(path) else path
 
 
 def judged(clone: Clone) -> bool:
-    if any(health.is_test(file) for file in clone.files):
-        return False
-    return not all(ENTRY.fullmatch(file) for file in clone.files)
+    """Whether the gate judges the copy: not where its sides are two entry files."""
+    return len(clone.files) == 1 or not all(ENTRY.fullmatch(file) for file in clone.files)
 
 
 def imports(root: Path, file: str) -> set[int]:
@@ -130,8 +138,7 @@ def new_lines(root: Path, clone: Clone, added: dict[str, frozenset[int]]) -> int
     """The lines of the copy that the change adds, on the side where it adds more."""
     counts = [0]
     for place in (clone.one, clone.two):
-        gained = added.get(place.file, frozenset()) & set(range(place.first, place.last + 1))
-        if len(gained) >= NEW_LINES:
+        if gained := added.get(place.file, frozenset()) & set(range(place.first, place.last + 1)):
             counts.append(len(gained - imports(root, place.file)))
     return max(counts)
 
@@ -175,8 +182,8 @@ def examine(root: Path) -> Verdict:
     files = health.python_files(root)
     change = health.change(root)
     findings = markers(root, files)
-    with health.copied(root, files) as copy:
-        found = exact(copy)
+    with health.copied(root, [path for path in files if not health.is_test(path)], placed) as copy:
+        found = exact(copy, MIN_TOKENS)
     kept, unread = declarations(root, change.base)
     notes = [f"the trailer `{TRAILER}: {value}` names no two files and a reason" for value in unread]
     used = set()
@@ -198,23 +205,23 @@ def examine(root: Path) -> Verdict:
 def wide(root: Path, every: bool) -> list[str]:
     """What the gate does not judge, for a reader: each copy once, under the first kind that finds it."""
     files = health.python_files(root)
-    shown = set(files) if every else set(health.change(root).added)
+    change = health.change(root)
+    shown = set(files) if every else change.touched
     lines: list[str] = []
-    told: set[tuple[Side, Side]] = set()
+    told: set[Clone] = set()
     with health.copied(root, files) as copy:
         kinds = (
-            ("the same", exact(copy)),
+            ("the same", exact(copy, WIDE_TOKENS)),
             ("the same but for names", clones(copy, "--ignore-identifiers", "--min-tokens", "70")),
             ("nearly the same function", clones(copy, "--similarity=0.85", "--kind", "ast")),
         )
     for word, found in kinds:
         for clone in found:
-            pair = (clone.one, clone.two)
-            entries = all(ENTRY.fullmatch(file) for file in clone.files)
-            if pair in told or entries or not clone.files & shown:
+            if clone in told or not clone.files & shown:
                 continue
-            told.add(pair)
-            lines.append(f"{word} — {clone.one} and {clone.two}")
+            told.add(clone)
+            count = new_lines(root, clone, change.added)
+            lines.append(f"{word} — {clone.one} and {clone.two}, {count} line(s) added by the change")
     return lines
 
 
@@ -321,6 +328,7 @@ def red_cases(scratch: Path) -> list[tuple[str, bool]]:
         root = branch(scratch, before, after)
         size = int(right.split("-")[-1]) - int(right.split(":")[1].split("-")[0]) + 1
         cases.append((f"{case} is red, the report its literal text", red(root, left, right, size, files)))
+    cases += hidden_cases(scratch)
     waiting = branch(scratch, one, {})
     (waiting / "scripts/b.py").write_text(alone("b") + BLOCK, encoding="utf-8")
     sides = ("scripts/a.py:5-16", "scripts/b.py:5-16")
@@ -334,9 +342,91 @@ def red_cases(scratch: Path) -> list[tuple[str, bool]]:
     health.commit(trunk, {"scripts/c.py": alone("c")})
     code, said = health.captured(examine, trunk)
     cases.append(("and it is an old copy once another change landed", code == EXIT_GREEN))
+    health.git(trunk, "switch", "-q", "--detach", "main~1")
+    health.git(trunk, "branch", "-f", "main", "HEAD")
+    code, said = health.captured(examine, trunk)
+    cases.append(("a detached checkout of the trunk is judged as the trunk", code == EXIT_RED))
+    stale = branch(scratch, one, {"scripts/b.py": alone("b") + BLOCK})
+    health.git(stale, "update-ref", "refs/remotes/origin/main", "HEAD")
+    health.commit(stale, {"scripts/c.py": alone("c")})
+    code, said = health.captured(examine, stale)
+    cases.append(("a landed copy is old where the local trunk is behind the remote's", code == EXIT_GREEN))
     code, said = health.captured(examine, branch(scratch, {**OLD, "scripts/c.py": f"# {MARKER}-start\n"}, {}))
     first = f"RED: scripts/c.py: the text `{MARKER}` hides code of this file from the check\n"
     cases.append(("a marker that hides code is red", code == EXIT_RED and said.startswith(first)))
+    return cases
+
+
+SHORT = """def load(path: str) -> str | None:
+    if not path:
+        return None
+    try:
+        with open(path) as held:
+            text = held.read()
+    except OSError:
+        return None
+
+    return text
+"""
+
+
+def hidden_cases(scratch: Path) -> list[tuple[str, bool]]:
+    """New copies that something else could keep from the gate: a second holder of the block, its size, its
+    text, a setting of a person, an attribute of a file."""
+    work = "modules/const-{}/plugin/scripts/gate/work.py".format
+    entry = "modules/const-{}/plugin/scripts/check-{}.py".format
+    test = "modules/const-a/tests/t.py"
+
+    def held(*paths: str, text: str = BLOCK) -> dict[str, str]:
+        return {path: alone(path) + text for path in paths}
+
+    twice = alone("a") + BLOCK + "\n\nprint(f)\n\n\n" + BLOCK
+    header = '"""\n++ b/scripts/other.py\n"""\n'
+    changes: dict[str, tuple[dict[str, str], dict[str, str], str, str]] = {
+        "a copy whose block an older test holds too": (
+            held(test, work("b")), held(work("c")), work("b"), work("c")
+        ),
+        "two new copies beside one in a test": (held(test), held(work("b"), work("c")), work("b"), work("c")),
+        "a new entry file that copies a file of another kind, an old entry file holding the block too": (
+            held(entry("a", "a"), work("c")), held(entry("b", "b")), entry("b", "b"), work("c")
+        ),
+        "a new file that copies an entry file": (
+            held(entry("a", "a")), held(work("b")), entry("a", "a"), work("b")
+        ),
+        "a block pasted twice into one entry file": (
+            {}, {entry("a", "a"): twice}, entry("a", "a"), entry("a", "a")
+        ),
+        "a copied function of ten short lines": (
+            held("scripts/a.py", text=SHORT), held("scripts/b.py", text=SHORT), "scripts/a.py", "scripts/b.py"
+        ),
+        "a copy after a hunk whose text looks like the header of a file": (
+            {**held("scripts/a.py"), "scripts/b.py": alone("b")},
+            {"scripts/b.py": header + alone("b") + BLOCK}, "scripts/a.py", "scripts/b.py",
+        ),
+    }  # fmt: skip
+    cases = []
+    for case, (before, after, one, two) in changes.items():
+        root = branch(scratch, {"scripts/base.py": alone("base"), **before}, {**after})
+        code, said = health.captured(examine, root)
+        named = [
+            line for line in said.splitlines() if line.startswith(f"RED: {one}:") and f" and {two}:" in line
+        ]
+        cases.append((f"{case} is red", code == EXIT_RED and len(named) == 1))
+    names = [f"NAME_{n} = {n}\n" for n in range(20)]
+    small = {"scripts/b.py": "".join(names), **held("scripts/a.py")}
+    edited = {"scripts/b.py": "".join(["NAME_0 = 7\n", *names[1:-1], "NAME_19 = 7\n"])}
+    for name, value in (
+        ("diff.interHunkContext", "40"), ("diff.noprefix", "true"), ("diff.external", "false"),
+        ("color.ui", "always"), ("diff.renames", "false"),
+    ):  # fmt: skip
+        root = branch(scratch, small, {**edited, **held("scripts/c.py")})
+        health.git(root, "config", name, value)
+        code, said = health.captured(examine, root)
+        ok = code == EXIT_RED and " and scripts/c.py:5-16 hold" in said
+        cases.append((f"a new copy is red under the setting {name}", ok))
+    root = branch(scratch, small, {".gitattributes": "*.py -diff\n", **held("scripts/c.py")})
+    code, said = health.captured(examine, root)
+    cases.append(("a new copy is red where git is told that Python is no text", code == EXIT_RED))
     return cases
 
 
@@ -400,14 +490,16 @@ def report_case(scratch: Path) -> tuple[str, bool]:
         "scripts/e.py": alone("e") + other,
     }
     root = branch(scratch, OLD, after)
-    old = "the same — scripts/a.py:5-16 and scripts/b.py:5-16"
+    old = "the same — scripts/a.py:5-16 and scripts/b.py:5-16, 0 line(s) added by the change"
     part, whole = wide(root, False), wide(root, True)
     ok = (
-        "the same — scripts/d.py:5-16 and scripts/tests/c.py:5-16" in part
+        "the same — scripts/d.py:5-16 and scripts/tests/c.py:5-16, 12 line(s) added by the change" in part
         and old not in part
         and old in whole
     )
     ok = ok and any(line.startswith("the same but for names — ") and "scripts/e.py" in line for line in part)
+    shorter = branch(scratch, OLD, {"scripts/a.py": OLD["scripts/a.py"].replace("print(__name__)\n", "")})
+    ok = ok and wide(shorter, False) == [old.replace("a.py:5-16", "a.py:4-15")]
     root = branch(scratch, {"scripts/a.py": alone("a") + BLOCK}, {"scripts/b.py": alone("b") + near})
     ok = ok and any(line.startswith("nearly the same function — ") for line in wide(root, False))
     return "the report tells what the gate leaves out, in the touched files or in all", ok
@@ -423,6 +515,7 @@ def broken_cases(scratch: Path) -> list[tuple[str, bool]]:
     root = branch(scratch, OLD, {})
     for name, script, first in (
         ("crash", "echo it fell >&2\nexit 1\n", "BROKEN: crash exited 1: it fell — fix: "),
+        ("no text", "printf '\\377' >&2\nexit 1\n", "BROKEN: no text exited 1: "),
         ("silent", "exit 0\n", "BROKEN: the report of jscpd was not read: FileNotFoundError"),
     ):
         program = health.program(scratch / name, script)
@@ -430,6 +523,8 @@ def broken_cases(scratch: Path) -> list[tuple[str, bool]]:
             told(f"a tool that is {name}", first, health.captured(examine, root))
     small = branch(scratch, {"scripts/a.py": "A = 1\n"}, {})
     told("a run that read no file", "BROKEN: jscpd read no file", health.captured(examine, small))
+    quoted = branch(scratch, OLD, {'scripts/"c".py': alone("c") + BLOCK})
+    told("a name that git quotes", "BROKEN: git quotes the name ", health.captured(examine, quoted))
     health.git(root, "branch", "-D", "main")
     told(
         "a clone with no trunk", "BROKEN: no branch main, local or of origin", health.captured(examine, root)
