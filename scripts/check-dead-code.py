@@ -8,7 +8,8 @@ its own with `shared/`, which its code imports, and only the hits in that module
 
 Judged: a function, a method, a property, a class, a constant or any other name that a file's top level
 binds, and code that no run reaches. Left to a reader, since a tool is often wrong there: a parameter, an
-attribute, a member of an enum, a field of a dataclass, a name that tests alone use. A `yield` that ends its
+attribute, a local variable, an import, a member of an enum, a field of a dataclass or any other name of a
+class's body, and a name that tests alone use, a check's own `--self-test` among them. A `yield` that ends its
 block after a `raise` or a `return` is no finding: it makes the function a generator. `IGNORED` holds the
 names a framework calls.
 
@@ -21,8 +22,9 @@ What the gate cannot see, by its nature: a name of `scripts/` or `shared/` that 
 function that calls only itself, two that call only each other, and a name that `__all__` lists.
 
 `scripts/dead-code-allowed.toml` lets a name stand, with its file and the reason. An entry that matches
-nothing is red. A `noqa` comment that names no rule, or names one of Vulture's, would hide a name from
-the tool, so it is red too: an exception stands in that file, never in the code.
+nothing is red. A `noqa` comment that names no rule, one of Vulture's or `F841`, which Vulture reads as its
+own, would hide a name from the tool. So it is red too: an exception stands in that file, never in the code. A
+`noqa: F401` hides an import alone, which this check does not judge.
 
 Modes:  no arguments      judge the kit;
         --report [--all]  what the gate leaves to a reader, in the files the change touches or in all: the
@@ -30,7 +32,8 @@ Modes:  no arguments      judge the kit;
         --self-test       prove the check on throwaway repositories, Vulture run for real: red for each kind
                           judged, for a name another module spells alike, for an entry that matches nothing
                           and for a comment that hides; green for each kind left out and for a live entry;
-                          BROKEN for a tool that is missing, stands at another version or crashes, for a
+                          BROKEN for a tool that is missing, stands at another version, crashes or prints
+                          output that cannot be read, for a
                           list that cannot be read and for a tree with no Python file.
 Exit:   0 green; 2 a finding; 1 the check could not run.
 """
@@ -195,7 +198,8 @@ def hiding(copy: Path, files: Sequence[str]) -> list[Finding]:
                     Finding(
                         f"{path}:{number}: a `noqa` comment hides this line from the check",
                         "an exception hidden in the code is seen by no one who reads the list of them",
-                        f"name the Ruff rule it is for, or take it out and add an entry to {ALLOWED}",
+                        "take it out, or name the one Ruff rule it is for, F841 excepted; a name that must"
+                        f" stay takes an entry in {ALLOWED}",
                     )
                 )
     return found

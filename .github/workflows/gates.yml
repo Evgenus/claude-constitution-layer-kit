@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the carry-lists and range checks read the whole history; an install reads its commit's source there
+          fetch-depth: 0 # the carry-lists, range and duplication checks read the whole history; an install reads its commit's source there
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

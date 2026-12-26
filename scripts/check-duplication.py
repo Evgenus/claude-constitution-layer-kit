@@ -3,18 +3,19 @@
 
 jscpd finds the blocks that stand twice in the Python of `modules/`, `scripts/` and `shared/`. The tree holds
 older copies, and they are not judged: a copy is a finding when the change under judgment adds `NEW_LINES` of
-its lines or more on one side, import lines not counted. The change is a work branch since its merge base
-with the trunk, and on the trunk the last landed change, both with the working tree. So a small edit inside
-an old copy, code that moves down as lines come in above it, and a file whose rename git holds are green. An
-edit of ten lines or more in an old copy is red, and so is a block that has a copy and moves elsewhere, since
-git gives both as added. A block under `MIN_TOKENS` tokens is too small to be a copy, whatever its lines.
+its lines or more on one side, blank lines and comments counted and import lines not. The change is a work
+branch since its merge base with the trunk, and on the trunk the last landed change, both with the working
+tree. So a small edit inside an old copy, code that moves down as lines come in above it, and a file whose
+rename git holds are green. An edit of ten lines or more in an old copy is red, and so is a block that has a
+copy and moves elsewhere, since git gives both as added. A block under `MIN_TOKENS` tokens is too small to be a copy, whatever its lines.
 
 The tool's own baseline is not used. It knows a copy by its content, so one edited line of an old copy makes
 a new one.
 
 Left out: test code (`tests/`, the shared `testing/`, `layered-fixture/`), which a reader judges; and a copy
-between two entry files, `modules/<name>/plugin/scripts/<entry>.py`, wherever it stands in them. Those open
-with the same block on purpose, since it runs before the shared package can be imported. A copy inside one
+between two entry files, `modules/<name>/plugin/scripts/<entry>.py`. Those open with the same block on
+purpose, since it runs before the shared package can be imported. The pair is left out wherever the copy
+stands in them, since nothing marks where that block ends. A copy inside one
 entry file, or between one and a file of another kind, is judged.
 
 jscpd pairs each block with the first file that holds it, and names no other pair. So the gate gives it no
@@ -28,7 +29,7 @@ one that matches no copy, is a note and no finding, since a pushed message is no
 `jscpd:` with `ignore` after it in a file hides code from the tool, so it is red.
 
 Modes:  no arguments      judge the change;
-        --report [--all]  what the gate leaves to a reader, in the files the change touches or in all:
+        --report [--all]  the copies a reader judges, in the files the change touches or in all:
                           every exact copy, the older ones and those left out above included (with `--all`
                           only those of `WIDE_TOKENS` tokens or more), copies with other names in them, and
                           functions that are nearly the same, each with the number
@@ -36,8 +37,8 @@ Modes:  no arguments      judge the change;
         --self-test       prove the check on throwaway repositories, jscpd run for real: green for old copies
                           in every ordinary edit, for what is left out and for a declared copy; red for a new
                           copy wherever it stands, whatever else holds the block and whatever a person's git
-                          configuration says; red for a marker that hides; BROKEN for a run that could not
-                          judge.
+                          configuration says; red for a marker that hides; BROKEN for a tool that is missing,
+                          crashes or prints a report that cannot be read, and for a clone with no trunk.
 Exit:   0 green; 2 a finding; 1 the check could not run.
 """
 
