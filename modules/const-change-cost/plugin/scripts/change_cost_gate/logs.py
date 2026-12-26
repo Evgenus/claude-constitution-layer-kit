@@ -28,6 +28,7 @@ from .model import (
     STARTS,
     STOP,
     CommitLine,
+    Estimate,
     Kept,
     ModelTokens,
     StartLine,
@@ -108,7 +109,17 @@ def _unpriced(line: Mapping[str, object]) -> tuple[str, ...]:
     return tuple(str(name) for name in names)
 
 
+def _estimated(line: Mapping[str, object]) -> tuple[Estimate, ...]:
+    """The estimates of a kept line; none in a line that an earlier release wrote."""
+    held = line.get("estimated", {})
+    if not isinstance(held, dict) or not all(isinstance(name, str) for name in held.values()):
+        raise Unreadable(messages.detail_field("estimated"))
+    return tuple(Estimate(str(model), name) for model, name in held.items())
+
+
 def parse_kept(line: Mapping[str, object]) -> Kept:
+    estimated = _estimated(line)
+    models = {held.model for held in estimated}
     return Kept(
         sha=_text(line, "sha"),
         session=_text(line, "session"),
@@ -121,15 +132,18 @@ def parse_kept(line: Mapping[str, object]) -> Kept:
         replies=_whole(line, "replies"),
         models=_models(line),
         compactions=_whole(line, "compactions"),
-        unpriced=_unpriced(line),
+        unpriced=tuple(name for name in _unpriced(line) if name not in models),
         ccusage=_text(line, "ccusage"),
         counted_ms=_whole(line, "counted_ms"),
+        estimated=estimated,
+        settled=line.get("settled") is True,
     )
 
 
 def kept_object(kept: Kept) -> dict[str, object]:
-    """The kept line as the JSON object written to the file of counts, in the order of its fields."""
-    return {
+    """The kept line as the JSON object written to the file of counts, in the order of its fields. The fields
+    `estimated` and `settled` stand only where they say something."""
+    line: dict[str, object] = {
         "sha": kept.sha,
         "session": kept.session,
         "input": kept.input,
@@ -141,10 +155,15 @@ def kept_object(kept: Kept) -> dict[str, object]:
         "replies": kept.replies,
         "models": {held.model: held.tokens for held in kept.models},
         "compactions": kept.compactions,
-        "unpriced": list(kept.unpriced),
+        "unpriced": sorted([*kept.unpriced, *(held.model for held in kept.estimated)]),
         "ccusage": kept.ccusage,
         "counted_ms": kept.counted_ms,
     }
+    if kept.estimated:
+        line["estimated"] = {held.model: held.priced_as for held in kept.estimated}
+    if kept.settled:
+        line["settled"] = True
+    return line
 
 
 def _each(path: Path) -> Iterator[tuple[int, str]]:
@@ -195,6 +214,14 @@ def read_counts(folder: Path) -> tuple[list[Kept], list[str]]:
         except Unreadable as exc:
             notes.append(messages.j5_1_unreadable_line(str(path), number, exc.detail))
     return items, notes
+
+
+def latest(counts: Sequence[Kept]) -> dict[str, Kept]:
+    """The line that stands for each commit, its last, in the order the commits were first counted."""
+    held: dict[str, Kept] = {}
+    for line in counts:
+        held[line.sha] = line
+    return held
 
 
 def append_line(path: Path, line: Mapping[str, object]) -> None:
