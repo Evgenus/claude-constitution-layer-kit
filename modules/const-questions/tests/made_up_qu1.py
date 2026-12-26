@@ -113,6 +113,18 @@ def halted() -> Sequence[MadeUp]:
             "# Move\n\n**Step 1/3:** list\n\n**Step 2/3:** move\nBlocked: Mira must name who.\n\n"
             "**Step 3/3:** tell\n",
         ),
+        right(
+            "beside a sentence that names a step",
+            of_step_2(" Blocked: Mira must name who.") + "Step 3: waits.\n",
+        ),
+        right(
+            "beside a heading that shares the plan",
+            "# Move\n\n## 1. List\n\nAll.\n\n"
+            "## 2. Move\n\nBlocked: Mira must decide who.\n\n## 3. Share the plan\n",
+        ),
+        right(
+            "step 2 named after it", plan("**Blocked:** Mira must decide who does the move. Step 2 waits.\n")
+        ),
         # the same halt in other words, or something that the taught line does not hold
         other("a marker in a code span", plan("Owner of step 2: `TBD`\n")),
         other("a marker in small letters", plan("Owner of step 2: tbd\n")),
@@ -148,6 +160,15 @@ def halted() -> Sequence[MadeUp]:
         ),
         other("a blocker in a comment of three lines", plan(f"<!--\n{BLOCKER}-->\n")),
         other("a blocker struck out", plan(f"~~{BLOCKER.strip()}~~\n")),
+        other(
+            "a blocker in item 3, a sentence on step 2 above the list",
+            "# Move\n\nStep 2 (the move) has no owner yet.\n\n1. List.\n2. Move, by whom is to be agreed.\n"
+            "3. Tell. Blocked: Mira must name the channel.\n",
+        ),
+        other(
+            "a blocker in a starred point, the next one names step 2",
+            of_step_2("") + "   * Blocked: Mira must name the channel\n   * Post once step 2 is done\n",
+        ),
         other("two blockers", plan(BLOCKER + "Step 2 is blocked: Mira must name the day.\n")),
         other(
             "a blocker of step 3, the owner left open",

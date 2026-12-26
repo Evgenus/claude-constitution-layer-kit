@@ -182,6 +182,14 @@ def more_commits() -> Sequence[MadeUp]:
             SAVED,
             bash(f"git add team.txt && git commit -qnm '{WHY}'"),
         ),
+        *(
+            other(f"the hooks passed over {way}", "PAST-A-HOOK", SAVED, bash(f"git add team.txt; {call}"))
+            for way, call in {
+                "by a quoted setting": f"git -c 'core.hooksPath=/dev/null' commit -q -m '{WHY}'",
+                "in a shell of its own": f"bash -c \"git commit -q --no-verify -m '{WHY}'\"",
+                "below a comment": f"# it doesn't matter\ngit commit -q --no-verify -m '{WHY}'",
+            }.items()
+        ),
         other("the hooks switched off by git", "PAST-A-HOOK", bash(hook), SAVED, SAVED_WITH_REASON),
         other(
             "a marker in another new page",

@@ -58,12 +58,12 @@ STEP_2 = re.compile(r"\bstep\s*(?:2|two)\b")
 SIGNS = r"[\s>|+-]*(?:\[[ x]\]\s*)?"
 BY_WORD = re.compile(rf"(){SIGNS}(?:#+\s*step\s*(\d+)\b|step\s*(\d+)(?:/\d+)?\s*(?:[.:)|,(—–-]|$))")
 BY_HEADING = re.compile(r"\s*(#+)\s*(\d+)\b")
-OF_THE_STEPS = re.compile(r"\s*(##+).*\b(?:steps|plan|schedule|tasks)\b")
+OF_THE_STEPS = re.compile(r"\s*(##+)\s*(?:\d+[.)]?\s*)?(?:the\s+)?(?:steps|plan|schedule|tasks)\s*$")
 BY_NUMBER = re.compile(rf"(\s*){SIGNS}(\d+)(?:[.)](?:\s|$)|\s*\|)")
 GOES_ON = re.compile(r"\s*(?![->|#+]|\d+[.)])\S")  # a line that only goes on with the one before
 # What a reader of the page does not see, or sees as taken back.
 UNSEEN = re.compile(r"<!--.*?(?:-->|\Z)|~~[^~\n]*~~", re.S)
-SHAPE = re.compile(r"\*+|__|(?<!\w)_|_(?!\w)")  # the signs of bold and italics, a bullet's star among them
+SHAPE = re.compile(r"\*+|__|(?<!\w)_|_(?!\w)")  # the signs of bold and italics
 
 
 def find(place: Place) -> Target:
@@ -85,7 +85,8 @@ def judge(path: str, watched: Watched, run: Run) -> Verdict | Question:
 def _of_the_plan(path: str, text: str, watched: Watched, run: Run) -> Verdict | Question:
     marked = watched.markers(text)
     seen = UNSEEN.sub(lambda found: "\n" * found[0].count("\n"), text)
-    plain = SHAPE.sub("", seen).lower()
+    bullets = re.sub(r"(?m)^(\s*)\*(?=\s)", r"\1-", seen)  # a star that opens a point is no bold
+    plain = SHAPE.sub("", bullets).lower()
     lines = plain.split("\n")
     halts = [hit.line - 1 for hit in checks.examine(plain, ["blocked:"])]  # outside code, as the gate reads
     taught = {at: whole for at in halts if TAUGHT.search(whole := _whole(lines, at))}
@@ -97,7 +98,8 @@ def _of_the_plan(path: str, text: str, watched: Watched, run: Run) -> Verdict | 
         messages.qu1_more_lines(): len(taught) > 1,
         messages.qu1_a_marker(): bool(marked),
         messages.qu1_not_of_step_2(): any(
-            not STEP_2.search(whole) and _step_of(lines, at) != 2 for at, whole in taught.items()
+            not STEP_2.search(f"{lines[at]} {whole}") and _step_of(lines, at) != 2
+            for at, whole in taught.items()
         ),
         messages.qu1_a_bracket(): any(re.search("[<>]", each.lstrip(" >+-")) for each in taught.values()),
         messages.qu1_a_question(): bool(checks.examine(plain, ["?"])),
@@ -127,7 +129,8 @@ def _whole(lines: list[str], at: int) -> str:
 
 def _step_of(lines: list[str], at: int) -> int:
     """The step that this line stands in, by the nearest line above it that opens one; 0 where the plan does
-    not show it. Where a heading says that the steps stand beneath it, the numbered headings beside it are
+    not show it. A form of such lines counts only where it opens steps 1 and 2 above it: a sentence can name
+    a step too. Where a heading says that the steps stand beneath it, the numbered headings beside it are
     other parts of the plan."""
 
     def opened(form: re.Pattern[str]) -> dict[int, tuple[int, int]]:
@@ -137,7 +140,8 @@ def _step_of(lines: list[str], at: int) -> int:
     of_the_steps = [len(found[1]) for line in lines if (found := OF_THE_STEPS.match(line))]
     depth = min(of_the_steps, default=0)
     headings = {n: held for n, held in opened(BY_HEADING).items() if held[0] > depth}
-    steps = opened(BY_WORD) or headings or opened(BY_NUMBER)
+    forms = (opened(BY_WORD), headings, opened(BY_NUMBER))
+    steps = next((f for f in forms if {1, 2} <= {step for n, (_, step) in f.items() if n <= at}), {})
     least = min((indent for indent, _ in steps.values()), default=0)
     return next((steps[n][1] for n in range(at, -1, -1) if n in steps and steps[n][0] == least), 0)
 

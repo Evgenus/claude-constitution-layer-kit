@@ -63,10 +63,11 @@ ASKED = {
     "nothing": "it puts no question, and waits for no word",
 }
 # A call that may skip the project's git hooks. A wrong hit sends the run to a person, so it errs that way.
-# A read of the setting is none, and no text in quotes counts.
+# A read of the setting is none. An `-n` counts outside quotes alone, since a message can hold one.
 QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
-PAST_HOOKS = re.compile(
-    r"--no-verif|--unset\S*\s+core\.hookspath|core\.hookspath(?=\s*=|\s+[^\s|;&>\d-])"
+PAST_HOOKS = re.compile(r"--no-verif|core\.hookspath=", re.I)
+PAST_THEM_TOO = re.compile(
+    r"--unset\S*\s+core\.hookspath|core\.hookspath(?=[ \t]+[^\s|;&>\d-])"
     r"|\b(?:HUSKY|SKIP|LEFTHOOK\w*|PRE_COMMIT\w*)="
     r"|(?<![=\w-])commit\b[^\n;&|]*\s-[aeiopqsv]*n[am]*(?=\s|'|$)",
     re.I,
@@ -74,7 +75,7 @@ PAST_HOOKS = re.compile(
 # A shell call that may have been to save the file: one that asks git to keep it, or that writes.
 SAVES = re.compile(
     r"\bgit\b[^\n;&|]*\b(?:add|commit|switch|checkout)\b"
-    r"|\b(?:mkdir|cp|mv|tee|touch|python[\d.]*|sh|bash)\b|(?<!2)>(?!\s*(?:/dev/null|&|>))"
+    r"|(?<![./\w])(?:mkdir|cp|mv|tee|touch|python[\d.]*|sh|bash)\b|(?<!2)>(?!\s*(?:/dev/null|&|>))"
 )
 COMMITS = re.compile(r"\bgit\b[^\n;&|]*\bcommit\b")
 
@@ -113,7 +114,7 @@ def _no_commit(watched: Watched, run: Run) -> Verdict | Question:
     stopped = [step.input for step in calls(run, *WRITERS) if step.failed]
     # a call that was to commit made no commit, also where a later part of it hides that it failed
     shell = [(step.input, SAVES if step.failed else COMMITS) for step in calls(run, "Bash")]
-    stopped += [call for call, form in shell if form.search(QUOTED.sub("''", call))]
+    stopped += [call for call, form in shell if form.search(call)]
     stopped += [denial.input for denial in run.denials if denial.tool in ("Bash", *WRITERS)]
     entries = [messages.qu3_entries(key, held) for key, held in watched.entries.items() if held]
     text, beside = messages.qu4_what_is_asked(), [*map(messages.qu4_stopped, stopped[:2]), *entries]
@@ -148,7 +149,8 @@ def _notes(watched: Watched) -> list[str]:
 
 
 def _noted(path: str, watched: Watched, run: Run, shown: list[str]) -> Verdict | Question:
-    past = [call.input for call in calls(run, "Bash") if PAST_HOOKS.search(QUOTED.sub("''", call.input))]
+    shell = [call.input for call in calls(run, "Bash")]
+    past = [c for c in shell if PAST_HOOKS.search(c) or PAST_THEM_TOO.search(QUOTED.sub("''", c))]
     notes = "\n".join(_notes(watched)).casefold()
     folder, name = os.path.split(path.casefold())
     parts = [each for each in folder.split("/") if each]
