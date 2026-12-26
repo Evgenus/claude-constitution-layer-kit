@@ -339,12 +339,7 @@ def d0_none_at_warning() -> str:
     return "no ceiling is at warning"
 
 
-def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
-    """The module's own lines, word for word."""
-    return Seen(Kind.RELAY, f"{SCAN} --scan", tuple(lines), means, fix)
-
-
-# what the scan's lines mean: the {means} of D1
+# D1 passes on the scan's own lines, word for word, and says what they mean here.
 
 
 def d1_stops() -> str:
@@ -367,6 +362,10 @@ def d1_notes() -> str:
 
 def d1_passes() -> str:
     return "The scan passes. Every document is at or under its ceiling."
+
+
+def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
+    return Seen(Kind.RELAY, f"{SCAN} --scan", tuple(lines), means, fix)
 
 
 def d2_start_line(lines: Sequence[str]) -> Seen:
