@@ -36,7 +36,7 @@ from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages
-from .diagnose_reads import SCAN, Said, as_text, lifted, said_by
+from .diagnose_reads import Said, as_text, lifted, said_by
 from .model import Departure, Key, LanguageDials, Level, Rule
 from .prepare import prepare, without_code
 
@@ -144,7 +144,8 @@ class State:
 
 
 def state(place: Place) -> State:
-    found, ran, texts = read_dials(place, dials.parse), script(place, SCAN, "--scan"), markdown(place)
+    found, texts = read_dials(place, dials.parse), markdown(place)
+    ran = script(place, messages.SCAN, "--scan")
     own = own_settings(place) or {}
     severity, log_dir = (str(own.get(key) or "") for key in ("severity", "log_dir"))
     covered: set[str] = set()

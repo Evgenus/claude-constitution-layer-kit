@@ -12,11 +12,11 @@ import re
 from constitution_layer_kit.diagnose.own_check import OwnCheck
 from constitution_layer_kit.diagnose.scenario import Scenario
 
-from .diagnose_reads import SCAN
+from . import messages
 
 CHECK = OwnCheck(
     about="the check of plain language",
-    names=(SCAN, SCAN.replace(".sh", ".py")),
+    names=(messages.SCAN, messages.SCAN.replace(".sh", ".py")),
     count=re.compile(r"(?:GREEN: const-language: |RED: \d+ finding\(s\) — )\d+ document\(s\) examined"),
     skip=re.compile(r"GREEN: const-language: 0 documents examined"),
 )

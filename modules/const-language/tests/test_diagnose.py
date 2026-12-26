@@ -451,13 +451,24 @@ def d5_off(small: Small) -> None:
     )
 
 
+def d5_needed_at_warning(small: Small) -> None:
+    """A finding at warning is a note with a tail of its own, and the page fails the rule all the same."""
+    small.write(DOC, NOTE + "\nWe utilize the list. Needless to say, close the door.\n")
+    small.dials(
+        departures=[{"paths": [DOC], "allow": ["simpler", "forbidden"], "reason": "it stands"}],
+        levels={"simpler": "warning", "forbidden": "warning"},
+    )
+    small.commit("two phrases that stand")
+    quiet(small.look("D5"), "1 entry")
+
+
 def d5_no_departure(small: Small) -> None:
     idle(small.look("D5"), "`departures` holds no entry")
 
 
 @item(42, "D5 tells a departure that allows rules no document it matches fails")
 def test_d5(play: Callable[..., None]) -> None:
-    play(d5_not_needed, d5_needed, d5_off, d5_no_departure)
+    play(d5_not_needed, d5_needed, d5_needed_at_warning, d5_off, d5_no_departure)
 
 
 def d6_wider(small: Small) -> None:

@@ -23,7 +23,6 @@ from constitution_layer_kit.territory import Matcher
 from . import dials, messages, modes, vale
 from .model import Key, LanguageDials, Level, Rule
 
-SCAN = "check-language.sh"
 POINTER = "print-skill-pointer.sh"
 
 RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its dials
@@ -119,8 +118,8 @@ def said_by(lines: Sequence[str]) -> list[Said]:
         if head is None:
             continue
         for key, form in FORMS:
-            held = form.search(head["rest"])
-            if held is not None and held.start() == 0:
+            held = form.match(head["rest"])
+            if held is not None:
                 number = held.groupdict().get("number")
                 value = float(number) if number is not None else None
                 found.append(Said(key, head["path"], value, note, body))

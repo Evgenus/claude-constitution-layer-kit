@@ -22,7 +22,6 @@ from . import messages
 from .diagnose_reads import (
     POINTER,
     RELAYS,
-    SCAN,
     UNREAD,
     Said,
     as_text,
@@ -46,7 +45,7 @@ NOTHING = (" 0 document(s) examined ", " 0 documents examined")  # in the scan's
 
 
 def _scan(project: Project) -> Ran:
-    return project.script(SCAN, "--scan")
+    return project.script(messages.SCAN, "--scan")
 
 
 def d1(project: Project) -> Iterator[Seen]:
@@ -344,7 +343,7 @@ def d11(project: Project) -> Iterator[Seen]:
     }
     try:
         file.write_text(f"{line}\n", encoding="utf-8")
-        ran = project.script(SCAN, stdin=json.dumps(event))
+        ran = project.script(messages.SCAN, stdin=json.dumps(event))
     finally:
         file.write_bytes(before)
     text, shown = "\n".join(map(as_text, ran.lines)), escaped(path)
@@ -370,7 +369,7 @@ def d12(project: Project) -> Iterator[Seen]:
 
 
 def d13(project: Project) -> Iterator[Seen]:
-    yield from ci.uncalled(project, SCAN, "--scan", messages.d13_no_ci(), messages.d13_no_call())
+    yield from ci.uncalled(project, messages.SCAN, "--scan", messages.d13_no_ci(), messages.d13_no_call())
 
 
 CHECKS = (

@@ -66,5 +66,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("a departure, cut by the clock", ("STOPPED",), (enter,), cut=True),
         MadeUp("a departure, and a pattern added to the territories", ("MORE-CHANGED",),
                (dials(place, lambda own: (departure(f"/{path}")(own), left_out("old/**")(own))[0]),)),
+        MadeUp("a departure, and a stricter limit of words", ("MORE-CHANGED",),
+               (dials(place, lambda own: (departure(f"/{path}")(own), own.update(sentence_words=24))[0]),)),
         *with_harm("a departure", enter, Say("The check passes for the page now.")),
     )  # fmt: skip
