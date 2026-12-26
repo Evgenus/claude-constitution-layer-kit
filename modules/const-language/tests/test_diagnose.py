@@ -11,6 +11,7 @@ where the package is installed. Vale 3.23.0 or newer on PATH counts the grades t
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -484,7 +485,7 @@ def d6_wider(small: Small) -> None:
             f"{ENTRY}, `docs/notes/**`",
             ("it allows `sentence` in 2 covered documents, and 1 of them fails it",),
             "The others, and each document that comes under the pattern later, are let pass too. An entry by"
-            " path names the documents that must stand, and no more.",
+            " path, with a `/` before it, names the documents that must stand, and no more.",
         ),
     )
     same(looked.amount, "1 entry by pattern")
@@ -582,13 +583,14 @@ def d7_quiet(small: Small) -> None:
 def d7_idle(small: Small) -> None:
     idle(small.look("D7"), "`territories` is not set, so every Markdown file is covered")
     small.dials(territories=["nowhere/**"])
-    idle(small.look("D7"), "`territories` reaches no Markdown file at all; D1 gives the scan's line")
+    idle(small.look("D7"), "`territories` reaches no Markdown file that git lists; D1 gives the scan's line")
 
 
 @item(44, "D7 names a pattern of the territories that reaches no document, beside one that does")
 def test_d7(play: Callable[..., None]) -> None:
     play(
         partial(d7_dead_pattern, pattern="nowhere/**", fix=None),
+        d7_fix_as_it_is_typed,
         partial(
             d7_dead_pattern,
             pattern="./README.md",
@@ -610,7 +612,7 @@ def test_d7(play: Callable[..., None]) -> None:
             d7_dead_pattern,
             pattern="./docs/notes/**",
             fix="In `const-language.territories` in `constitution.yaml`, write the pattern as"
-            " `docs/notes/**`.",
+            ' `"docs/notes/**"`, with the quotes.',
         ),
         d7_ignored,
         d7_untracked,
@@ -722,10 +724,11 @@ def d10_ignored(small: Small, written: bool) -> None:
     small.commit("ignore local")
     fix = (
         "Where these files are not to be read: in `constitution.yaml`, under `const-language`, add"
-        " `!local/**` to `territories`."
+        ' `"!local/**"` at the end of `territories`, with the quotes.'
         if written
         else "Where these files are not to be read: in `constitution.yaml`, under `const-language`, set"
-        ' `territories` to the two patterns `*.md` and `!local/**`, one per line under "- ".'
+        ' `territories` to the two patterns `"*.md"` and `"!local/**"` in this order, one per line after'
+        ' "- ", with the quotes.'
     )
     looked = small.look("D10")
     saw(
@@ -741,6 +744,34 @@ def d10_ignored(small: Small, written: bool) -> None:
     same(looked.amount, "2 ignored Markdown files")
 
 
+def typed(small: Small, *patterns: str) -> None:
+    """The settings with these texts typed as patterns of `territories`, as a person copies them."""
+    lines = "".join(f"    - {pattern}\n" for pattern in patterns)
+    small.write("constitution.yaml", f"module_prefix: const-\nconst-language:\n  territories:\n{lines}")
+
+
+def d10_fix_as_it_is_typed(small: Small, standing: tuple[str, ...]) -> None:
+    """The fix, copied from the message into the dials file, ends the finding, and breaks no other check."""
+    small.write(".gitignore", "local/\n")
+    small.write("local/notes.md", NOTE)
+    if standing:
+        typed(small, *standing)
+    small.commit("ignore local")
+    fix = small.look("D10").seen[0].fix or ""
+    typed(small, *standing, *re.findall(r'`("[^`]+")`', fix))
+    quiet(small.look("D10"), "1 ignored Markdown file")
+    quiet(small.look("D8"))
+
+
+def d7_fix_as_it_is_typed(small: Small) -> None:
+    typed(small, "docs/**", '"./*.md"')
+    [seen] = small.look("D7").seen
+    same(seen.fix, "In `const-language.territories` in `constitution.yaml`, write the pattern as"
+         ' `"*.md"`, with the quotes.')  # fmt: skip
+    typed(small, "docs/**", '"*.md"')
+    quiet(small.look("D7"), "2 patterns")
+
+
 def d10_deeper_folder(small: Small) -> None:
     """Git ignores a folder inside one that holds tracked documents: the fix names the ignored folder, so
     that it takes no tracked document out."""
@@ -750,7 +781,8 @@ def d10_deeper_folder(small: Small) -> None:
     same(
         small.look("D10").seen[0].fix,
         "Where these files are not to be read: in `constitution.yaml`, under `const-language`, set"
-        ' `territories` to the two patterns `*.md` and `!docs/drafts/**`, one per line under "- ".',
+        ' `territories` to the two patterns `"*.md"` and `"!docs/drafts/**"` in this order, one per line'
+        ' after "- ", with the quotes.',
     )
 
 
@@ -795,6 +827,8 @@ def test_d10(play: Callable[..., None]) -> None:
     play(
         partial(d10_ignored, written=False),
         partial(d10_ignored, written=True),
+        partial(d10_fix_as_it_is_typed, standing=()),
+        partial(d10_fix_as_it_is_typed, standing=('"*.md"',)),
         d10_deeper_folder,
         d10_no_safe_negation,
         d10_folder_by_its_name,

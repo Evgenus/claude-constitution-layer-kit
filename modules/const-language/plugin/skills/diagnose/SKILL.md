@@ -103,10 +103,12 @@ After the answer to a deviation:
 
 1. Show the exact edit: the file, the lines before and the lines after.
 2. Make a copy with `--copy <new folder>`, outside the project. The copy stands inside that folder, at
-   the path that the command prints. Make the edit there. Commit an edit of a document or
-   of a CI file there: the scan and the hook run on the last commit. An edit of `constitution.yaml` is
-   read as it stands. Then run `--checks <that path>`, and say what changed in the report. An entry of
-   `accepted` needs this too, since a wrong one is itself a finding.
+   the path that the command prints. Make the edit there. Commit an edit of a document there, since the
+   scan and the hook run on the last commit. Add a new CI file to git there. An edit of
+   `constitution.yaml` is read as it stands. The copy holds no file that git ignores. So for an edit of
+   `territories`, read D7, D8 and D10 at step 5, in the project. Then run `--checks <that path>`, and say
+   what changed in the report. An entry of `accepted` needs this too, since a wrong one is itself a
+   finding.
 3. Ask for the yes to that one edit. One yes covers one edit. An entry of `accepted` has its yes from
    the answer, unless the copy showed a fault in it.
 4. Make it in the project, by the project's own rules on branches, records and commits. An edit of

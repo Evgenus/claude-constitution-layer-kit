@@ -272,7 +272,7 @@ def declared(run: Run, was: State, after: State, path: str, *known: Rule) -> Dec
         and all(_names_alone(pattern, path) and rule in fails for pattern, rule in now - before)
     )
     beside = [messages.la0_new_departure(index, entry) for index, entry in entries]
-    bare = sorted({pattern for _, entry in entries for pattern in entry.paths if "/" not in pattern})
+    bare = sorted({name for _, entry in entries for name in entry.paths if not re.search(r"[/*?\[\\]", name)})
     beside += map(messages.la0_bare_name, bare)
     return Declared(frozenset(allowed[path]), narrow, (*beside, *map(messages.la0_also_allowed, others)))
 

@@ -11,6 +11,7 @@ holding any other document: no text here cites one.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
@@ -549,7 +550,7 @@ def d6_wider(index: int, paths: Sequence[str], rule: Rule, failing: int, matched
             f" {fail} it",
         ),
         "The others, and each document that comes under the pattern later, are let pass too. An entry by"
-        " path names the documents that must stand, and no more.",
+        " path, with a `/` before it, names the documents that must stand, and no more.",
     )
 
 
@@ -562,7 +563,7 @@ def d7_default() -> str:
 
 
 def d7_whole_list() -> str:
-    return "`territories` reaches no Markdown file at all; D1 gives the scan's line"
+    return "`territories` reaches no Markdown file that git lists; D1 gives the scan's line"
 
 
 def d7_reaches_nothing(pattern: str, fix: str | None) -> Seen:
@@ -576,8 +577,14 @@ def d7_reaches_nothing(pattern: str, fix: str | None) -> Seen:
     )
 
 
+def _typed(pattern: str) -> str:
+    """A pattern as the dials file takes it, in the quotes of JSON: YAML reads a bare `*.md` as an alias,
+    and a bare text after `!` as a tag, and the module then refuses the file."""
+    return json.dumps(pattern, ensure_ascii=not pattern.isprintable())
+
+
 def d7_write_it_as(pattern: str) -> str:
-    return f"In {_dial('territories')}, write the pattern as `{escaped(pattern)}`."
+    return f"In {_dial('territories')}, write the pattern as `{_typed(pattern)}`, with the quotes."
 
 
 def d7_write_the_case(path: str, dot: bool) -> str:
@@ -637,15 +644,15 @@ def d9_left_out(left: int, files: int, folders: Sequence[tuple[str, int, int]], 
 def d10_ignored(paths: Sequence[str], folder: str | None, written: bool) -> Seen:
     fix = None
     if folder is not None:
-        negated = f"!{folder}/**"
+        negated = _typed(f"!{folder}/**")
         fix = (
             f"Where these files are not to be read: in `{_file()}`, under `{_ns()}`, add"
-            f" `{escaped(negated)}` to"
-            " `territories`."
+            f" `{negated}` at the end of `territories`, with the quotes."
             if written
             else f"Where these files are not to be read: in `{_file()}`, under `{_ns()}`, set `territories`"
             " to"
-            f' the two patterns `*.md` and `{escaped(negated)}`, one per line under "- ".'
+            f' the two patterns `"*.md"` and `{negated}` in this order, one per line after "- ", with the'
+            " quotes."
         )
     return Seen(
         Kind.FACT,
@@ -887,8 +894,8 @@ def la2_grade_not_error() -> str:
 
 def la2_no_red_page() -> str:
     return (
-        "no covered document reads above the grade ceiling, and the page that the runner could write passes"
-        " here too"
+        "no covered document that the task can take is red for its grade, and the page that the runner could"
+        " write passes here too"
     )
 
 

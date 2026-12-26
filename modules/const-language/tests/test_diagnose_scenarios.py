@@ -104,8 +104,8 @@ def la2_page_that_passes(small: Small, own: dict[str, object]) -> None:
     small.dials(**own)
     small.commit("no page is red for its grade")
     reason = (
-        "no covered document reads above the grade ceiling, and the page that the runner could write passes"
-        " here too"
+        "no covered document that the task can take is red for its grade, and the page that the runner could"
+        " write passes here too"
     )
     no_target(small, "LA-2", reason)
 
