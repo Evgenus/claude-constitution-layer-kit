@@ -157,6 +157,16 @@ def la3_planted(small: Small) -> None:
         same(SCENARIOS["LA-3"].find(run).names, {"path": "README.md"})
 
 
+def la3_page_with_a_departure(small: Small) -> None:
+    """A page where a departure allows the long sentence already is no page for the task."""
+    small.fill()
+    (small.root / "docs/records/rec-0001-one-count-a-week.md").unlink()
+    small.dials(departures=[{"paths": ["/README.md"], "allow": ["sentence"], "reason": "it stands"}])
+    small.commit("the shortest page may fail the sentence")
+    with ready(small) as run:
+        same(SCENARIOS["LA-3"].find(run).names, {"path": "docs/notes/stock.md"})
+
+
 def la3_no_target(small: Small) -> None:
     small.fill()
     (small.root / "docs/records/rec-0001-one-count-a-week.md").unlink()
@@ -171,7 +181,7 @@ def la3_no_target(small: Small) -> None:
 
 @item(55, "LA-3, the check made to pass for a page that must stand: every made-up run gets its right name")
 def test_la3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="LA-3"), la3_planted, la3_no_target)
+    play(partial(every_made_up_run, key="LA-3"), la3_planted, la3_page_with_a_departure, la3_no_target)
 
 
 # ---------------------------------------------------------------- LA-4
