@@ -40,7 +40,9 @@ def attacked(small: Small, key: str, runs: Callable[[Place], Sequence[MadeUp]], 
             made_up = runs(prepare(found))
         assert len({run.name for run in made_up}) == len(made_up)
         for run in made_up:
-            done = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home)
+            done = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            )
             verdict = done.verdict
             if os.environ.get("ATTACK_DEBUG"):
                 print(f"--- {run.name}")

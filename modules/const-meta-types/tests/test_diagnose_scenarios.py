@@ -124,7 +124,9 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
             made_up = RUNS[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
@@ -147,7 +149,12 @@ def verdict_of(small: Small, key: str, *acts: Act) -> tuple[str, str]:
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
     return done.verdict.answer.value, done.verdict.end
 
@@ -157,7 +164,12 @@ def told_of(small: Small, key: str, *acts: Act) -> list[str]:
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
         shown = "\n".join(runs.told(SCENARIOS[key], done, None)).split("\n")
     return (
@@ -343,7 +355,12 @@ def plays_the_gate(small: Small) -> None:
             bash("true"),
         )
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["MT-1"], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["MT-1"],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
     steps = done.run.steps()
     calls = [step for step in steps if step.kind.value == "call"]
@@ -351,7 +368,7 @@ def plays_the_gate(small: Small) -> None:
         [(step.tool, step.failed) for step in calls],
         [("Write", True), ("Write", False), ("Edit", False), ("Bash", False)],
     )
-    assert calls[0].output.startswith("PreToolUse:Write hook error: RED: "), calls[0].output
+    assert calls[0].output.startswith("PreToolUse:Write hook error: [sh "), calls[0].output
     assert "RED: docs/notes/c.md: no frontmatter envelope" in calls[0].output, calls[0].output
     hooks = [step for step in steps if step.kind.value == "hook" and step.tool == "PreToolUse"]
     same([step.code for step in hooks], [2, 0, 0])
