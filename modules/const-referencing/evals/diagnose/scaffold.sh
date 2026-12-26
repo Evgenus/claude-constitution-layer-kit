@@ -1,7 +1,6 @@
 #!/bin/sh
-# Seeds the run's working folder: a small project of two notes, one with an id. A lane's pattern of the
-# dials matches no text, so the checks have one fact to tell, and `heading_anchors: allow` hides the one
-# link that goes through a heading.
+# Seeds the run's working folder: a small project of two notes, one with an id. The checks have one fact to
+# tell: `heading_anchors: allow` hides the one link that goes through a heading.
 set -e
 git init -q -b main
 git config user.name "Eval"

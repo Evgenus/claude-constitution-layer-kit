@@ -34,7 +34,6 @@ from .diagnose_judging import (
     State,
     covered,
     first,
-    fragment,
     if_nothing_else,
     leading_to,
     links_of,
@@ -46,7 +45,7 @@ from .diagnose_judging import (
 )
 from .diagnose_reads import MOVER, Found
 from .diagnose_target import documents
-from .lint import target_of
+from .lint import fragment_of, target_of
 from .model import LinkKind
 from .repair import mentions, names_of
 
@@ -125,7 +124,7 @@ def _without_target(path: str, text: str, target_path: str) -> str:
     parts, at = list[str](), 0
     for link in sorted(leading_to(links_of(text), path, target_path), key=lambda each: each.at):
         if link.kind is not LinkKind.USAGE and link.at >= at:
-            parts += [text[at : link.at], f"#{fragment(link)}"]
+            parts += [text[at : link.at], f"#{fragment_of(link)}"]
             at = link.until
     return "".join([*parts, text[at:]])
 

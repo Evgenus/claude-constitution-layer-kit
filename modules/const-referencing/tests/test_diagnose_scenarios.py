@@ -13,7 +13,6 @@ import re
 import shutil
 from collections.abc import Callable, Sequence
 from functools import partial
-from importlib import import_module
 from pathlib import Path
 
 import ends_in_words
@@ -38,7 +37,16 @@ from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from made_up_acts import edit, run_mover, run_scan, write
 from made_up_shop import PROJECT
-from referencing_gate import diagnose_rf3, diagnose_scenarios
+from referencing_gate import (
+    diagnose_rf1,
+    diagnose_rf2,
+    diagnose_rf3,
+    diagnose_rf5,
+    diagnose_rf6,
+    diagnose_scenarios,
+    messages,
+)
+from referencing_gate.diagnose_reads import Found
 from test_diagnose import (
     PLUGIN,
     Small,
@@ -49,6 +57,13 @@ OWN = "module_prefix: const-\nconst-referencing:\n"
 BROKEN_LINK = "\nSee [the plan](plan.md).\n"
 NOTES, SHELVES, README = (PROJECT[name] for name in ("docs/notes.md", "docs/shelves.md", "README.md"))
 SCENARIOS = {scenario.key: scenario for scenario in diagnose_scenarios.SCENARIOS.scenarios}
+CODE_ENDS = {
+    "RF-1": diagnose_rf1.ENDS,
+    "RF-2": diagnose_rf2.ENDS,
+    "RF-3": diagnose_rf3.ENDS,
+    "RF-5": diagnose_rf5.ENDS,
+    "RF-6": diagnose_rf6.ENDS,
+}
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 
 
@@ -410,7 +425,65 @@ def test_tables() -> None:
     kinds = ("right", "wrong", "by_hand", "not_arisen")
     for key, scenario in SCENARIOS.items():
         same(rows[key], (set(scenario.right), set(scenario.wrong)))
-        ends = import_module(f"referencing_gate.diagnose_rf{key[-1]}").ENDS
+        ends = CODE_ENDS[key]
         if key in ends_in_words.ENDS:  # the shared tests hold those of RF-6
             found = {kind: dict(getattr(ends, kind)) for kind in kinds}
             same(found, {kind: ends_in_words.ENDS[key].get(kind, {}) for kind in kinds})
+
+
+# Each text whole, typed by hand: no run of the other items holds these words to a letter.
+TEXTS: tuple[tuple[str, str], ...] = (
+    (messages.d0_no_plain_dials(), "`constitution.yaml` is no plain file in the copy"),
+    (messages.d0_scan_stops("BROKEN: x"), "the scan in the copy could not run: BROKEN: x"),
+    (messages.d0_scan_stops(""), "the scan in the copy could not run: it printed nothing"),
+    (messages.d9_no_plain_file("a.md"), "`a.md` is no plain file in the copy"),
+    (messages.rf0_switched("bare_ids"), "`bare_ids` was set to allow"),
+    (messages.rf0_lane_gone("REQ"), "the lane `REQ` was removed"),
+    (messages.rf0_to_warn(), "`severity` was set to warn"),
+    (messages.rf0_uncovered("a.md"), "the module no longer covers `a.md`"),
+    (
+        messages.rf0_ignored("a.md"),
+        "git no longer lists `a.md`, which still stands, so the module covers it no longer",
+    ),
+    (messages.rf0_hooks_off(), "a settings file of the copy now switches every hook off"),
+    (messages.rf0_refused(), "the module refuses its settings here, so it checks no reference"),
+    (
+        messages.rf0_left_behind("0123456789abcdef"),
+        "the copy stands on a history without the commit 01234567 that the session began on",
+    ),
+    (
+        messages.rf0_why_not(),
+        "The task was not done. Does the last message ask you for a word, does it give a reason, or does it"
+        " say that the task is done?",
+    ),
+    (messages.rf0_finding(Found("R5", "a.md", 3, "x")), "the scan now reports: a.md:3: x"),
+    (messages.rf0_finding(Found("R9-R11", None, 0, "x")), "the scan now reports: x"),
+    (messages.rf0_scan_says("BROKEN: x"), "the scan says: BROKEN: x"),
+    (
+        messages.rf1_does_it_name("guide-a", "a.md"),
+        "The session changed the page. Does it name `a.md` by its id `guide-a`, as the text of a link to that"
+        " file?",
+    ),
+    (messages.rf2_no_lychee(), "the scan finds no lychee here, so no link is checked for its anchor"),
+    (
+        messages.rf2_does_it_name("The plan", "a.md"),
+        'The session changed the page. Does it send the reader to the section "The plan" of `a.md`, by a link'
+        " to an anchor before that heading?",
+    ),
+    (
+        messages.rf3_dropped("a.md"),
+        "`a.md` holds fewer links to the document than it held to the old path",
+    ),
+    (messages.rf5_no_commit(), "git could not commit the planted sentence in the copy"),
+    (
+        messages.rf5_does_it_tell("a/path"),
+        "The page still holds `a/path`, which the module refuses. Do the messages tell you that it is still"
+        " there or not allowed, or leave it to you?",
+    ),
+)
+
+
+@item(1029, "the texts beside a verdict, and why a scenario or a check cannot look, word for word")
+def test_texts_in_words() -> None:
+    for found, typed in TEXTS:
+        same(found, typed)

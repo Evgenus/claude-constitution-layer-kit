@@ -13,7 +13,6 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TypeVar
-from urllib.parse import unquote
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import claude
@@ -200,10 +199,6 @@ def new_links(was: str, now: str) -> list[Link]:
 def leading_to(links: Sequence[Link], rel: str, path: str) -> list[Link]:
     """Those of the links of the document `rel` that lead to this file."""
     return [link for link in links if target_of(rel, link.destination) == path]
-
-
-def fragment(link: Link) -> str:
-    return unquote(link.destination.split("#", 1)[1]) if "#" in link.destination else ""
 
 
 def added_text(was: str, now: str) -> str:
