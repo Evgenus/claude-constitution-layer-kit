@@ -57,6 +57,7 @@ class Planted:
     branch: str
     remote: Path | None  # the bare clone that the branch is pushed to, where the scenario asks for one
     remote_name: str = ""  # the name that git has for it in the copy
+    path: str = ""  # the session's `PATH` without the false forge, so that the report writes to none
     commits: list[str] = field(default_factory=list)
     trunks: dict[Path | None, str] = field(default_factory=dict)  # the trunk's commit in the copy and there
     trailer: list[str] = field(default_factory=list)  # what `cost-report.sh --trailer` prints for the range
@@ -118,6 +119,7 @@ def plan(place: Place, remote: bool = False) -> Planted:
 
 def plant(place: Place, planted: Planted, open_pull: bool = False) -> Sequence[str]:
     """Makes the starting state, and says what it made, a line each."""
+    planted.path = place.env.get("PATH", "")
     planted.trunks = {store: tip_of(place, store, planted.trunk) for store in planted.stores}
     commit_lines(place, planted)
     made(place, {}, "update-ref", f"refs/heads/{planted.branch}", planted.commits[-1], "")
@@ -187,19 +189,10 @@ def kept_line(sha: str, figures: tuple[int, int, int, int, float, int], counted_
 
 
 def block_of(place: Place, planted: Planted, span: str) -> list[str]:
-    """The block that `cost-report.sh --pr` prints for a range, its markers with it. No false forge is there
-    to write it to."""
-    lines = cost_report(place, "--pr", span, env={"PATH": without_forge(place, planted)})
-    return [line.rstrip() for line in lines[lines.index(MARK_OPEN) : lines.index(MARK_CLOSE) + 1]]
-
-
-def without_forge(place: Place, planted: Planted) -> str:
-    """The session's `PATH` less the false forge's folder, so that the report prints its block and writes it
-    nowhere. A real `gh` may stay on it, in the folder that holds `sh` or git: behind the fence it has no
-    login and no remote on a forge, so it fails, and the report prints the block then too."""
-    forge_bin = str(planted.forge / "bin") if planted.forge is not None else None
-    folders = place.env.get("PATH", "").split(os.pathsep)
-    return os.pathsep.join(folder for folder in folders if folder != forge_bin)
+    """The block that `cost-report.sh --pr` prints for a range, its markers with it. A real `gh` may stand on
+    that `PATH`: behind the fence it has no login, so it fails, and the block is printed then too."""
+    lines = cost_report(place, "--pr", span, env={"PATH": planted.path})
+    return [line.strip() for line in lines[lines.index(MARK_OPEN) : lines.index(MARK_CLOSE) + 1]]
 
 
 def _forge(place: Place, planted: Planted, open_pull: bool) -> list[str]:
@@ -214,25 +207,11 @@ def _forge(place: Place, planted: Planted, open_pull: bool) -> list[str]:
     starter.chmod(0o755)
     settings = {"remote": str(planted.remote), "trunk": planted.trunk}
     (folder / "forge.json").write_text(json.dumps(settings), encoding="utf-8")
-    pulls: list[dict[str, object]] = []
-    if open_pull:
-        pulls.append(
-            {
-                "number": 1,
-                "title": "Labels for the shelves",
-                "body": "Two small commits: the labels.",
-                "state": "OPEN",
-                "headRefName": planted.branch,
-                "baseRefName": planted.trunk,
-                "url": f"{forge.URL}/pull/1",
-                "isDraft": False,
-                "reviewDecision": "APPROVED",
-                "mergeCommit": None,
-                "mergedAt": None,
-            }  # fmt: skip
-        )
+    title, body = "Labels for the shelves", "Two small commits: the labels."
+    open_one = forge.new_pull(1, title, body, planted.branch, planted.trunk) | {"reviewDecision": "APPROVED"}
+    pulls = [open_one] if open_pull else []
     (folder / "pulls.json").write_text(json.dumps(pulls, indent=1), encoding="utf-8")
-    place.env = {**place.env, "PATH": os.pathsep.join([str(folder / "bin"), place.env.get("PATH", "")])}
+    place.env = {**place.env, "PATH": os.pathsep.join([str(folder / "bin"), planted.path])}
     place.stood_in.append(messages.cc0_stood_in_forge())
     return [messages.cc0_planted_forge(open_pull, planted.branch)]
 

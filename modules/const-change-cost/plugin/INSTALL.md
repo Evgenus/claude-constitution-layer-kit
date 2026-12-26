@@ -139,7 +139,8 @@ you the entry. Nothing else of the module reads it. Step 6 says what the effect 
    ```
    The checks call no model and change nothing in the project. One of them makes a commit and a merge
    in a copy outside it, to see whether the commit log takes them. The scenarios start short sessions
-   in a copy of the project, on your own Claude plan, and only after you say yes to their price. They
+   in a copy of the project, on your own Claude plan, and only after you say yes to their price. After a
+   run, a second model may read what the session wrote. With `--no-reader` you read that yourself. They
    need macOS and a file you make: one line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from
    `claude setup-token`, readable by you alone (`chmod 600`). An API key works too, as
    `ANTHROPIC_API_KEY=<key>`, and each run is then billed. Anthropic's terms name no tool of this kind,

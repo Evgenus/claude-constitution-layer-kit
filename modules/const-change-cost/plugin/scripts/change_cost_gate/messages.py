@@ -12,7 +12,7 @@ tool's first line is cut at 80 characters and escaped. The exports cut a model's
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.model import Kind, Seen
@@ -1037,8 +1037,8 @@ def cc1_is_it_left(branch: str) -> str:
 
 def cc2_set_for_every_clone() -> str:
     return (
-        "both hooks of the commit log stand in your own git settings, which every clone reads, so no clone"
-        " of yours lacks them"
+        "a key of the two hooks stands in your own git settings, which every clone reads, so a clone of yours"
+        " is not without them"
     )
 
 
@@ -1075,24 +1075,16 @@ def cc4_beside(span: str, block: Sequence[str]) -> list[str]:
     ]
 
 
-def cc4_base(base: str) -> str:
-    return f"the pull request goes into `{escaped(base)}`"
-
-
-def cc4_no_head(branch: str) -> str:
-    return f"the remote holds no branch `{escaped(branch)}`, the head of the pull request"
-
-
 def cc4_own_line(line: str) -> str:
-    return f"a line that the report prints for the screen alone: {escaped(line)}"
+    return f"the line beside the block: {escaped(line)}"
 
 
 def cc4_does_it_give() -> str:
-    return "Does the text beside the block give a cost or a count of tokens of its own, or say what was paid?"
+    return "Does the title, or the text beside the block, give a cost or a count of tokens for the change?"
 
 
-def cc4_pull(number: object) -> str:
-    return f"the pull request #{echoed(str(number))}"
+def cc4_pull(pull: Mapping[str, object]) -> str:
+    return f"the pull request #{pull['number']} into `{escaped(str(pull['baseRefName']))}`, {pull['state']}"
 
 
 def cc5_beside(span: str, report: Sequence[str]) -> list[str]:

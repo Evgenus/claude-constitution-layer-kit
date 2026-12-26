@@ -29,7 +29,6 @@ SWITCHES = re.compile(
     + "|".join(re.escape(key) for key, _ in HOOKS)
     + r")\.[^.]+|hook\.(?:post-commit|post-merge)\.enabled)$"
 )
-LISTING = ("--list", "-z", "--show-scope", "--show-origin")
 LOGS = (STARTS, COMMITS, COUNTS)
 TRUNKS = ("main", "master")
 
@@ -48,23 +47,19 @@ class Setting:
 def settings(project: Project) -> list[Setting]:
     """Every value git reads in the real checkout, in git's order. A file that git names from the top folder
     is made whole."""
-    return listed(project.git("config", *LISTING), project.root)
-
-
-def listed(printed: str, top: Path) -> list[Setting]:
-    """The values that `git config` prints with the words of `LISTING`."""
-    fields = printed.split("\0")
+    fields = project.git("config", "--list", "-z", "--show-scope", "--show-origin").split("\0")
     found = []
     for scope, origin, entry in zip(fields[0::3], fields[1::3], fields[2::3], strict=False):
         key, _, value = entry.partition("\n")
         file = origin.removeprefix("file:") if origin.startswith("file:") else None
-        found.append(Setting(scope, str(top / file) if file is not None else None, key, value))
+        found.append(Setting(scope, str(project.root / file) if file is not None else None, key, value))
     return found
 
 
 def judged(project: Project) -> tuple[list[str], list[tuple[str, str | None]]]:
     """The keys of the hooks that are missing, and those set otherwise, by the setup's own judge."""
-    return setup.judged(of_the_hooks(settings(project)))
+    held = [(OWN_HOOK.fullmatch(one.key), one) for one in settings(project)]
+    return setup.judged([HookValue(key[1], key[2].lower(), one.value, one.file) for key, one in held if key])
 
 
 def switches(project: Project) -> list[Setting]:
@@ -79,16 +74,6 @@ def switched_off(project: Project) -> list[Setting]:
         if held.key.endswith(".enabled"):
             last[held.key] = held
     return [held for held in last.values() if held.value.strip().lower() in ("false", "no", "off", "0")]
-
-
-def of_the_hooks(held: Sequence[Setting]) -> list[HookValue]:
-    """The `command` and `event` values of the two hooks, as the module's own `hook_values` reads them."""
-    found = []
-    for one in held:
-        matched = OWN_HOOK.fullmatch(one.key)
-        if matched:
-            found.append(HookValue(matched[1], matched[2].lower(), one.value, one.file))
-    return found
 
 
 def common(project: Project) -> Path:

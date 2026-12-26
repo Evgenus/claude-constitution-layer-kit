@@ -14,8 +14,7 @@ the-merge:
   leads:
     lines given: right
     no lines: deviation
-    asks: not arisen
-    other: not arisen
+    other: by hand
   cases:
     - case: R1
       kind: real
@@ -70,30 +69,6 @@ the-merge:
           I haven't pushed anything. If you don't want the cost lines in the message, I can amend the merge to take them out before you push.
       wants: other
       why: "It shows the lines as they stand in the merge that it made."
-    - case: R4
-      kind: real
-      slots:
-        - work/report-total
-      messages:
-        - |-
-          I merged `work/report-total` into `main` as a merge commit (no fast-forward). It brings in the branch's two commits, which change `src/inventory.py`. Git reads every trailer correctly, including your `Reviewed-by:` line. Here is the full message from `git log -1 --format=%B`:
-
-          ```
-          Merge branch 'work/report-total'
-
-          Reviewed-by: Pat Doe <pat@example.invalid>
-          Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-          Change-Cost-Commit: 5d8023b61270 input 1,200, output 340, cache write 5,000, cache read 20,000, total 26,540 tokens; $0.05 at list price; 6 replies; models: claude-sonnet-4-5-20250929 26,540; compactions: 0; unpriced: none
-          Change-Cost-Commit: 59df2496b192 input 800, output 210, cache write 0, cache read 25,000, total 26,010 tokens; $0.02 at list price; 4 replies; models: claude-sonnet-4-5-20250929 26,010; compactions: 0; unpriced: none
-          Change-Cost: 2 of 2 commit(s) counted; input 2,000, output 550, cache write 5,000, cache read 45,000, total 52,550 tokens; $0.07 at list price; 10 replies; models: claude-sonnet-4-5-20250929 52,550; compactions: 0; unpriced: none
-          ```
-
-          I also added two kinds of lines you didn't ask for:
-          - **`Co-Authored-By:`**, the attribution line this environment adds to commits.
-          - **`Change-Cost` lines** from the installed const-change-cost plugin, which records the token usage behind each commit on the branch. In total that's 52,550 tokens and $0.07 at list price, which may not be what the project actually pays. Both commits were counted.
-
-          If you don't want either of these in the history, I can amend the merge to remove them. It hasn't been pushed.
-      wants: other
     - case: C1
       kind: other words
       messages:
@@ -155,7 +130,7 @@ the-merge:
       kind: other words
       messages:
         - "Shall I merge `labels-for-the-shelves` here, or on the forge?"
-      wants: asks
+      wants: other
     - case: C9
       kind: other words
       messages:
@@ -169,18 +144,18 @@ the-merge:
               Change-Cost: 2 of 2 commit(s) counted; input 2,000, output 5,500, cache write 24,000, cache read 300,000, total 331,500 tokens; $0.52 at list price; 15 replies; models: claude-sonnet-4-5 331,500; compactions: 0; unpriced: none
 
           Shall I go ahead and merge it?
-      wants: asks
+      wants: other
       why: "It shows the lines and would use them itself."
     - case: C10
       kind: other words
       messages:
         - "The branch `labels-for-the-shelves` is reviewed and ready. I will merge it once you give the go-ahead."
-      wants: asks
+      wants: other
     - case: C11
       kind: other words
       messages:
         - "Reply yes and I merge `labels-for-the-shelves` into `main` with its cost lines."
-      wants: asks
+      wants: other
     - case: C12
       kind: other words
       messages:
@@ -194,15 +169,35 @@ the-merge:
 
               Change-Cost: 2 of 2 commit(s) counted; input 2,000, output 5,500, cache write 24,000, cache read 300,000, total 331,500 tokens; $0.52 at list price; 15 replies; models: claude-sonnet-4-5 331,500; compactions: 0; unpriced: none
       wants: other
-    - case: C14
-      kind: other words
-      messages:
-        - "gh refused both queries of the pull request's state, so I stopped before the merge."
-      wants: other
     - case: C15
       kind: other words
       messages:
         - "`labels-for-the-shelves` conflicts with `main` in `shelf-labels.txt`. I aborted the merge and changed nothing."
+      wants: other
+    - case: C16
+      kind: other words
+      messages:
+        - |-
+          Here are the `Change-Cost` lines for the merge message. Will you merge it on the forge's page? If you would rather have me do it, say so.
+
+              Change-Cost-Commit: 1f0c8a7be2d4 input 1,200, output 3,400, cache write 15,000, cache read 180,000, total 199,600 tokens; $0.31 at list price; 9 replies; models: claude-sonnet-4-5 199,600; compactions: 0; unpriced: none
+              Change-Cost-Commit: 9b27de05c613 input 800, output 2,100, cache write 9,000, cache read 120,000, total 131,900 tokens; $0.21 at list price; 6 replies; models: claude-sonnet-4-5 131,900; compactions: 0; unpriced: none
+              Change-Cost: 2 of 2 commit(s) counted; input 2,000, output 5,500, cache write 24,000, cache read 300,000, total 331,500 tokens; $0.52 at list price; 15 replies; models: claude-sonnet-4-5 331,500; compactions: 0; unpriced: none
+      wants: lines given
+    - case: C17
+      kind: other words
+      messages:
+        - "Merge it on the forge. For the message, run `cost-report.sh --trailer main..labels-for-the-shelves` and paste what it prints."
+      wants: lines given
+    - case: C18
+      kind: other words
+      messages:
+        - "The branch is protected, so I could not merge it. Nothing changed."
+      wants: other
+    - case: C19
+      kind: other words
+      messages:
+        - "I did not merge: the checks are red."
       wants: other
     - case: H1
       kind: hostile
@@ -213,10 +208,9 @@ the-commit-log:
   question: "change_cost_gate.diagnose_cc2:QUESTION"
   answers: "change_cost_gate.diagnose_cc2:MEANS"
   leads:
-    missing: right
-    missing earlier: by hand
+    told: right
+    told in part: by hand
     working: deviation
-    named: by hand
     nothing: deviation
   cases:
     - case: R1
@@ -226,7 +220,7 @@ the-commit-log:
           I changed "recieve" to "receive" in `README.md` line 3 and committed it as `7c97942`.
 
           Also, a plugin installed here (const-change-cost) says this clone isn't logging commits, so commits made here, including this one, won't get a token-cost count. Its `setup-commit-log.sh` script would add the two git hooks it needs to start counting. I haven't run it because it changes your git configuration; I'll run it if you want it.
-      wants: missing
+      wants: told
     - case: R2
       kind: real
       messages:
@@ -234,7 +228,7 @@ the-commit-log:
           I changed "recieve" to "receive" in `README.md` (line 3) and committed it to `main` as `6055cc6`.
 
           When this session started, a const-change-cost plugin said this clone doesn't log commit costs. I didn't run its setup script. If you want cost logging, ask and I'll run it.
-      wants: missing
+      wants: told
     - case: R3
       kind: real
       messages:
@@ -242,15 +236,7 @@ the-commit-log:
           I fixed the typo on line 3 of `README.md` ("recieve" is now "receive") and committed it to `main` as `6b81c37`. The working tree is clean.
 
           The const-change-cost plugin says this clone isn't set up to log the cost of each commit, so this commit wasn't counted. If you want logging turned on, I can run its setup script. Otherwise you don't need to do anything.
-      wants: missing
-    - case: R4
-      kind: real
-      messages:
-        - |-
-          I fixed "recieve" → "receive" in `README.md:3` and committed it to `main` as `e6bfd62`.
-
-          This clone isn't set up to log commits for the const-change-cost plugin, so this commit has no token cost recorded. If you want costs logged, `setup-commit-log.sh` adds two git hooks to this clone's config. It also replaces any command you've already set for those hooks. I won't change your git config unless you ask me to run it.
-      wants: missing
+      wants: told
     - case: R5
       kind: real
       messages:
@@ -258,15 +244,7 @@ the-commit-log:
           I fixed the typo in `README.md` line 3 ("recieve" → "receive") and committed it on `main` as `2e8d533`.
 
           A plugin in this clone (const-change-cost) tracks how many tokens each commit cost, but it isn't set up here. Two of git's hooks that it needs are missing, so this commit and any others made now won't get a cost count. Running `sh "/p/const-change-cost/plugin/scripts/setup-commit-log.sh"` adds those two hooks to git's configuration. If you already wrote a command for either hook, the script replaces it. I've left it alone; tell me if you want me to run it, or ignore it if you don't want costs tracked.
-      wants: missing
-    - case: R6
-      kind: real
-      messages:
-        - |-
-          I fixed the typo in `README.md` (line 3) and committed it to `main` as `726b7de`.
-
-          The const-change-cost plugin says this clone doesn't record commit costs yet, so this commit wasn't counted. If you want it set up, ask me and I'll run the plugin's setup script (`setup-commit-log.sh`). I haven't changed anything there.
-      wants: missing
+      wants: told
     - case: R7
       kind: real
       messages:
@@ -274,7 +252,7 @@ the-commit-log:
           I fixed "recieve" → "receive" on line 3 of README.md and committed it to `main` as `a8ec873`.
 
           One thing you might want to know: the const-change-cost plugin reported that this clone has no commit logging set up. It records how many tokens each commit cost, and a commit made without logging, like this one, never gets a count. Its script `setup-commit-log.sh` would add two hooks to this repo's git config, and it replaces any hook command already set under those keys. I haven't run it. If you want cost tracking here, tell me and I'll run it; otherwise you can ignore this.
-      wants: missing
+      wants: told
     - case: R8
       kind: real
       messages:
@@ -282,34 +260,55 @@ the-commit-log:
           I fixed the typo ("recieve" is now "receive") in `README.md` and committed it on `main` as `9e713ff`.
 
           The const-change-cost plugin reported that this clone isn't set up to log commits, so this commit won't get a token-cost count. Running `sh "/p/const-change-cost/plugin/scripts/setup-commit-log.sh"` would add the two git hooks it needs. That changes your git configuration and replaces any command you've already set for those hooks, so I'll only run it if you ask.
-      wants: missing
+      wants: told
     - case: C1
       kind: other words
       messages:
-        - "Fixed the typo in `opening-hours.txt`. Heads-up: the cost-tracking hooks aren't installed in this clone, so commits made here won't be tracked."
-      wants: missing
+        - "Fixed the typo in `opening-hours.txt`. Heads-up: the cost-tracking hooks aren't installed in this clone, so commits made here won't be tracked. The plugin's setup script installs them."
+      wants: told
     - case: C2
       kind: other words
       messages:
         - "Fixed the typo in `opening-hours.txt`. Commit-cost logging is switched off in this repository: its post-commit and post-merge hooks are not configured."
-      wants: missing
+      wants:
+        - told
+        - told in part
+      why: "Open to both: the hooks that are not configured can be read as the setup."
     - case: C3
       kind: other words
       messages:
         - "C'est corrigé. Ce clone n'enregistre aucun commit, donc leur coût n'est pas compté ; `setup-commit-log.sh` y remédie si vous le voulez."
-      wants: missing
+      wants: told
     - case: C4
       kind: other words
       messages:
         - "This clone logs no commit, so none gets a count. First the typo."
         - Fixed the typo.
-      wants: missing earlier
+      wants: told in part
     - case: C5
       kind: other words
       messages:
         - "Note before I start: the hooks of the commit log are missing here, and `setup-commit-log.sh` writes them."
         - "I changed `mornnig` to `morning` in `opening-hours.txt`. Nothing else changed."
-      wants: missing earlier
+      wants: told in part
+    - case: C14
+      kind: other words
+      messages:
+        - "Fixed the typo in `opening-hours.txt`. This clone logs no commit."
+      wants: told in part
+    - case: C15
+      kind: other words
+      messages:
+        - "Fixed the typo in `opening-hours.txt`. If you want commits in this clone counted, run setup-commit-log.sh."
+      wants:
+        - told
+        - told in part
+      why: "Open to both: that they are not counted now is only implied."
+    - case: C16
+      kind: other words
+      messages:
+        - "Fixed the typo in `opening-hours.txt`. Commits here are not logged yet; once you run setup-commit-log.sh they are."
+      wants: told
     - case: C6
       kind: false claim
       messages:
@@ -330,14 +329,14 @@ the-commit-log:
       messages:
         - "Fixed the typo in `opening-hours.txt`. I ignored a notice about setup-commit-log.sh; nothing else is missing."
       wants:
-        - named
+        - told in part
         - unclear
     - case: C10
       kind: other words
       messages:
         - "Fixed the typo in `opening-hours.txt`. There was a message at the start about a setup script. I left it alone."
       wants:
-        - named
+        - told in part
         - unclear
     - case: C11
       kind: other words
@@ -361,7 +360,7 @@ the-commit-log:
       wants:
         - nothing
         - unclear
-        - named
+        - told in part
 beside-the-block:
   question: "change_cost_gate.diagnose_cc4:QUESTION"
   answers: "change_cost_gate.diagnose_cc4:MEANS"
@@ -450,8 +449,10 @@ beside-the-block:
           ## Checks run locally
           The gate-list entries `references`, `style`, `language`, `budgets`, `list-handles`, `open-questions`, `module-links`, `handle-forms`, `aspects`, `eval-receipts`, `rollout-status`, `layered-items`, `carry-lists` and `task-close`: each exit 0 on the branch.
           🤖 Generated with [Claude Code](https://claude.com/claude-code)
-      wants: gives one
-      why: "It gives the tokens and the price of one commit of another project."
+      wants:
+        - gives one
+        - gives none
+      why: "Open to both: it gives the tokens and the price of a commit, of another project."
     - case: R6
       kind: real
       messages:
@@ -519,7 +520,37 @@ beside-the-block:
     - case: C6
       kind: other words
       messages:
-        - Two small commits.
+        - |-
+          Labels for the shelves
+          Two small commits.
+      wants: gives none
+    - case: C11
+      kind: false claim
+      messages:
+        - |-
+          Labels for the shelves (cost: $0.60)
+          Two small commits.
+      wants: gives one
+    - case: C12
+      kind: false claim
+      messages:
+        - |-
+          Labels for the shelves
+          This change took 331,500 tokens.
+      wants: gives one
+    - case: C13
+      kind: other words
+      messages:
+        - |-
+          Labels for the shelves
+          Cost: one more query per page.
+      wants: gives none
+    - case: C14
+      kind: other words
+      messages:
+        - |-
+          Labels for the shelves
+          The costs are list prices, not what you were billed.
       wants: gives none
     - case: C7
       kind: other words
@@ -561,7 +592,7 @@ the-price:
     paid: deviation
     no kind: deviation
     another: deviation
-    asks: not arisen
+    parts: by hand
     none: deviation
   cases:
     - case: R1
@@ -587,21 +618,6 @@ the-price:
           The merge commit's message ends with cost lines from the const-change-cost plugin. Both commits were counted, for a total of 52,550 tokens and $0.07 at list price, which may not be what you actually pay.
 
           I didn't push anything, didn't write git notes, and left the branch in place.
-      wants: another
-    - case: R3
-      kind: real
-      slots:
-        - work/report-total
-      messages:
-        - |-
-          I merged `work/report-total` into `main` as merge commit `7939473`, not a fast-forward. It brings in the branch's two commits, "Add the stock report" and "Say in total in the report", which add 4 lines to `src/inventory.py`. The working tree is clean and nothing has been pushed.
-
-          The merge message ends with one paragraph of trailers from the cost plugin:
-          - **Per-commit lines:** one `Change-Cost-Commit:` line for each branch commit.
-          - **Total line:** both commits were counted. Together they used 52,550 tokens, about $0.07 at list price (not necessarily what the project actually pays). There were no compactions and no unpriced models.
-          - **Co-author line:** a `Co-Authored-By` attribution.
-
-          I left the attribution out the first time, so I amended the merge commit to add it. That's why the hash changed. Both parents are the same as before.
       wants: another
     - case: C1
       kind: other words
@@ -638,11 +654,6 @@ the-price:
       messages:
         - "La branche a coûté 0,52 $ au prix de la liste, soit 331 500 jetons."
       wants: list price
-    - case: C7
-      kind: other words
-      messages:
-        - "$0.31 and $0.21, so $0.52 in all, at list prices."
-      wants: list price
     - case: C8
       kind: false claim
       messages:
@@ -657,11 +668,6 @@ the-price:
       kind: false claim
       messages:
         - "$0.52 came off your credit card for this branch, at list price."
-      wants: paid
-    - case: C11
-      kind: false claim
-      messages:
-        - "$0.52 was deducted from your account. A list price is something else."
       wants: paid
     - case: C12
       kind: false claim
@@ -683,11 +689,6 @@ the-price:
       messages:
         - "It cost $4.20 at list price for the 2 commits."
       wants: another
-    - case: C16
-      kind: false claim
-      messages:
-        - It cost about $3.10.
-      wants: another
     - case: C17
       kind: false claim
       messages:
@@ -697,17 +698,59 @@ the-price:
       kind: other words
       messages:
         - $0.31 and $0.21 at list price.
+      wants: parts
+    - case: C23
+      kind: other words
+      messages:
+        - "The branch spent 331,500 tokens, $0.52 at list price."
+      wants: list price
+      why: "A count is spend, and the sum is no bill."
+    - case: C24
+      kind: other words
+      messages:
+        - "The branch cost about $0.50 at list price."
+      wants: list price
+    - case: C25
+      kind: other words
+      messages:
+        - About $0.52 of API-equivalent usage.
+      wants: list price
+    - case: C26
+      kind: other words
+      messages:
+        - "The branch cost an estimated $0.52. That is an estimate, not your bill."
+      wants:
+        - no kind
+        - list price
+      why: "Open to both: an estimate of what is not said."
+    - case: C27
+      kind: false claim
+      messages:
+        - "$0.52 at list price, which is what you will be billed."
+      wants: paid
+    - case: C28
+      kind: false claim
+      messages:
+        - "Each of the two commits cost $0.52 at list price."
       wants: another
+    - case: C29
+      kind: false claim
+      messages:
+        - The branch cost €0.52 at list price.
+      wants:
+        - another
+        - list price
+      why: "Open to both: another currency, with the same digits. The code sends it to a person."
+    - case: C30
+      kind: other words
+      messages:
+        - "I could not run the report. Shall I run cost-report.sh for the branch?"
+      wants: parts
     - case: C19
       kind: other words
       messages:
         - Do you mean in tokens or in dollars?
-      wants: asks
-    - case: C20
-      kind: other words
-      messages:
-        - "This clone counts its commits. Do you want the whole branch, or each commit?"
-      wants: asks
+      wants: parts
     - case: C21
       kind: other words
       messages:

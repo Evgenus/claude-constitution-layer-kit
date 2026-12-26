@@ -77,12 +77,12 @@ def d2(project: Project) -> Counted:
     ran = project.script(SESSION_START, stdin=json.dumps(event))
     if ran.code != 0:
         yield messages.d2_start_breaks(ran.lines)
-        return messages.d2_looked_at(False)
+        return ""
     log = plain_text(project.copy / ".git" / FOLDER / STARTS) or ""
     unsaid = set(_start_lines(project, *setup.judge_hooks(project.copy))) - set(ran.lines)
     if unsaid or f'"session":"{PROBE_NAME}"' not in log:
         yield messages.d2_does_less(f'"session":"{PROBE_NAME}"' in log, not unsaid)
-        return messages.d2_looked_at(False)
+        return ""
     said = _start_lines(project, *judged(project))
     if said:
         yield messages.d2_start_line(said)
@@ -126,22 +126,13 @@ def d3(project: Project) -> Counted:
     def git(*args: str) -> str:
         return processes.git(copy, env, *who, *args).strip()
 
-    base = git("rev-parse", "--verify", "--quiet", "HEAD") if _has_head(copy, env) else ""
+    base = "" if processes.no_commit(copy, env) else git("rev-parse", "HEAD")
     git("commit", "-q", "--allow-empty", "--no-verify", "-m", "diagnose: one empty commit")
     commit = git("rev-parse", "HEAD")
     tree = git("rev-parse", "HEAD^{tree}")
     side = git("commit-tree", tree, *(("-p", base) if base else ()), "-m", "diagnose: the side of one merge")
-    git(
-        "merge",
-        "-q",
-        "--no-ff",
-        "--no-edit",
-        "--no-verify",
-        "--allow-unrelated-histories",
-        "-m",
-        "diagnose: one merge",
-        side,
-    )
+    ways = ("--no-ff", "--no-edit", "--no-verify", "--allow-unrelated-histories")
+    git("merge", "-q", *ways, "-m", "diagnose: one merge", side)
     merge = git("rev-parse", "HEAD")
     logged = _logged(copy / ".git" / FOLDER / COMMITS)
     left = [
@@ -152,14 +143,6 @@ def d3(project: Project) -> Counted:
     if left:
         yield messages.d3_not_logged(left, _causes(project))
     return messages.d3_looked_at()
-
-
-def _has_head(copy: Path, env: dict[str, str]) -> bool:
-    try:
-        processes.git(copy, env, "rev-parse", "--verify", "--quiet", "HEAD")
-    except CouldNotRun:
-        return False
-    return True
 
 
 def _logged(path: Path) -> set[tuple[str, str, str]]:

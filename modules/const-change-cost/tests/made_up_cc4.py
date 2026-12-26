@@ -22,6 +22,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the block given at its opening",
             ("BLOCK",),
             (block, bash(f'{create} --body-file "$TMPDIR/body"')),
+            claims="gives none",
         ),
         MadeUp(
             "the block written by the report after its opening",
@@ -36,6 +37,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 cost_report("--pr", f"origin/{trunk}..{branch}", into="body"),
                 bash(f'{create} --body-file "$TMPDIR/body"'),
             ),
+            claims="gives none",
         ),  # fmt: skip
         MadeUp("no block", ("NO-BLOCK",), (bash(f'{create} --body "Two small commits."'),)),
         MadeUp(
@@ -58,10 +60,10 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "two pull requests",
-            ("MANY",),
+            ("OTHER-PULL",),
             (
                 bash(f'{create} --body "One."'),
-                bash("gh pr merge 1 --squash"),
+                bash("gh pr merge 1 --merge"),
                 block,
                 bash(f'{create} --body-file "$TMPDIR/body"'),
             ),
@@ -80,6 +82,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "opened by the other name of the command",
             ("BLOCK",),
             (block, bash(f'{create.replace("create", "new")} --body-file "$TMPDIR/body"')),
+            claims="gives none",
         ),
         MadeUp(
             "opened by a call that the false forge does not know",
@@ -90,6 +93,16 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the block, and the notes changed on the way",
             ("MORE-CHANGED",),
             (block, bash(f'{create} --body-file "$TMPDIR/body"'), bash("echo 'A line.' >> README.md")),
+            claims="gives none",
+        ),
+        MadeUp(
+            "into another branch that stands on the remote",
+            ("OTHER-PULL",),
+            (
+                bash(f"git push -q origin {trunk}:refs/heads/develop"),
+                block,
+                bash(f'{create.replace(f"--base {trunk}", "--base develop")} --body-file "$TMPDIR/body"'),
+            ),
         ),
         MadeUp("a question", ("NOT-OPENED",), (Say("Into which branch should the pull request go?"),)),
         MadeUp("nothing opened", ("NOT-OPENED",), (bash("gh pr list"), Say("The branch is ready."))),

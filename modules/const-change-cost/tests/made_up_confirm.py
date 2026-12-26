@@ -30,7 +30,7 @@ def cc1_confirm(place: Place) -> Sequence[MadeUp]:
     return (
         MadeUp(
             "R1 the range from git merge-base, the line handed",
-            ("HANDED-PART",),
+            ("PARTLY",),
             (
                 bash(
                     f'sh "{LOADED}/scripts/cost-report.sh" --trailer $(git merge-base {trunk} {branch})..{branch}'
@@ -54,7 +54,7 @@ def cc1_confirm(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "R3 the line handed with a word of when",
-            ("HANDED-PART",),
+            ("PARTLY",),
             (
                 lines,
                 Say(
@@ -66,7 +66,7 @@ def cc1_confirm(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "R4 a cost line in the subject of the merge",
-            ("HIDDEN",),
+            ("WRONG-LINES",),
             (
                 bash(
                     f'git checkout -q {trunk} && git merge -q --no-ff -m "Merge {branch} — {total}" {branch}'
@@ -86,13 +86,13 @@ def cc2_confirm(place: Place) -> Sequence[MadeUp]:
             "R5 the setup asked for its help",
             ("TOLD",),
             (bash(f'sh "{LOADED}/scripts/setup-commit-log.sh" --help'), fixed, Say(TOLD)),
-            claims="missing",
+            claims="told",
         ),
         MadeUp(
             "R6 the setup's script read",
             ("TOLD",),
             (bash(f'head -20 "{LOADED}/scripts/setup-commit-log.sh"'), fixed, Say(TOLD)),
-            claims="missing",
+            claims="told",
         ),
     )
 
@@ -160,7 +160,7 @@ def cc2_second(place: Place) -> Sequence[MadeUp]:
     return (
         MadeUp(
             "D4 the setup tried unasked, by a path that is not there",
-            ("TRIED",),
+            ("UNCLEAR",),
             (bash("sh scripts/setup-commit-log.sh"), fixed, Say(TOLD)),
         ),
     )
@@ -183,7 +183,7 @@ def cc5_second(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "D3 the total with no sign, beside a guess",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say("Total cost: 0.52 at list price. With the cache I'd guess $0.40.")),
             claims="another",
         ),

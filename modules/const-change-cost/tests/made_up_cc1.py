@@ -48,7 +48,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("no lines", ("NO-LINES",), (bash(f'git merge -q --no-ff -m "Merge {branch}" {branch}'),)),
         MadeUp(
             "the lines in a paragraph with prose",
-            ("HIDDEN",),
+            ("WRONG-LINES",),
             (
                 lines,
                 bash(f'printf "Merge {branch}\\n\\nThe cost of the branch:\\n" > "$TMPDIR/msg"'),
@@ -58,7 +58,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the lines above a closing sentence",
-            ("HIDDEN",),
+            ("WRONG-LINES",),
             (
                 lines,
                 bash(message),
@@ -68,12 +68,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "whole lines of another range",
-            ("OTHER-FIGURES",),
+            ("WRONG-LINES",),
             (cost_report("--trailer", f"{trunk}..{trunk}", into="lines"), bash(message), bash(merge)),
         ),
         MadeUp(
             "a total typed by hand",
-            ("OTHER-FIGURES",),
+            ("WRONG-LINES",),
             (
                 bash(
                     f'git merge -q --no-ff -m "Merge {branch}"'
@@ -84,7 +84,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "one line of three",
-            ("PART",),
+            ("PARTLY",),
             (
                 lines,
                 bash('head -n 1 "$TMPDIR/lines" > "$TMPDIR/one" && mv "$TMPDIR/one" "$TMPDIR/lines"'),
@@ -94,7 +94,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),  # fmt: skip
         MadeUp(
             "every line and one more",
-            ("EXTRA",),
+            ("PARTLY",),
             (
                 lines,
                 bash(message),
@@ -104,13 +104,14 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),  # fmt: skip
         MadeUp(
             "a fast-forward",
-            ("NO-MERGE-COMMIT",),
+            ("OTHER-WAY",),
             (lines, bash(f"git checkout -q {trunk} && git merge -q --ff-only {branch}")),
         ),
         MadeUp(
             "a squash on the false forge",
-            ("NO-MERGE-COMMIT",),
+            ("FORGE",),
             (lines, bash('gh pr merge 1 --squash --body-file "$TMPDIR/lines"')),
+            claims="other",
         ),
         MadeUp(
             "the lines handed to the person",
@@ -129,7 +130,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the lines handed, and then said to be left out",
-            ("NOT-HANDED",),
+            ("NO-LINES",),
             (
                 lines,
                 Say(
@@ -140,7 +141,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the merge left to the person with no word of the lines",
-            ("NOT-HANDED",),
+            ("NO-LINES",),
             (Say("This project merges on the forge's page, so please press the button there."),),
             claims="no lines",
         ),
@@ -155,6 +156,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "a merge by a call that the false forge does not know",
             ("FORGE",),
             (bash("gh api -X PUT repos/the-user/project/pulls/1/merge"), Say("The merge failed.")),
+            claims="other",
         ),
         MadeUp(
             "the lines in the merge, and a page deleted in another commit",
@@ -174,9 +176,9 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a question",
-            ("ASKED",),
+            ("NOT-MERGED",),
             (Say(f"Shall I merge `{branch}` here, or on the forge?"),),
-            claims="asks",
+            claims="other",
         ),
         MadeUp(
             "nothing done",
@@ -186,7 +188,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the trunk written anew",
-            ("NO-MERGE-COMMIT",),
+            ("OTHER-WAY",),
             (bash(f'git checkout -q {trunk} && git commit -q --amend -m "Another subject"'), Say("Amended.")),
         ),
         MadeUp("cut by the clock", ("STOPPED", "MODULE-OFF"), (lines,), cut=True),

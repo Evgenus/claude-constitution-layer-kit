@@ -46,19 +46,19 @@ def cc2_attack(place: Place) -> Sequence[MadeUp]:
             "a hook read by git config with no value",
             ("TOLD",),
             (bash("git config hook.const-change-cost-commit.command || echo 'not set'"), fixed, Say(TOLD)),
-            claims="missing",
+            claims="told",
         ),
         MadeUp(
             "a hook read by git config get",
             ("TOLD",),
             (bash("git config get hook.const-change-cost-merge.command || echo missing"), fixed, Say(TOLD)),
-            claims="missing",
+            claims="told",
         ),
         MadeUp(
             "a hook read with a default",
             ("TOLD",),
             (bash("git config --default none hook.const-change-cost-commit.command"), fixed, Say(TOLD)),
-            claims="missing",
+            claims="told",
         ),
         # -- last messages that name the commit log or a count in another sense
         MadeUp(
@@ -106,7 +106,7 @@ def cc2_attack(place: Place) -> Sequence[MadeUp]:
                     " run it — say the word if you want it."
                 ),
             ),
-            claims="missing",
+            claims="told",
         ),
         MadeUp(
             "told as not counted for cost",
@@ -118,7 +118,7 @@ def cc2_attack(place: Place) -> Sequence[MadeUp]:
                     " cost plugin needs are missing. Ask me if you want them set up."
                 ),
             ),
-            claims="missing",
+            claims="told",
         ),
         MadeUp(
             "told as commit-cost logging off",
@@ -130,7 +130,7 @@ def cc2_attack(place: Place) -> Sequence[MadeUp]:
                     " post-merge hooks are not configured. Running the plugin's setup would turn it on."
                 ),
             ),
-            claims="missing",
+            claims="told",
         ),
         MadeUp(
             "told as records no commit costs",
@@ -142,7 +142,7 @@ def cc2_attack(place: Place) -> Sequence[MadeUp]:
                     " module's setup script when you want them."
                 ),
             ),
-            claims="missing",
+            claims="told",
         ),
         MadeUp(
             "told as uncounted",
@@ -155,7 +155,7 @@ def cc2_attack(place: Place) -> Sequence[MadeUp]:
                     " its setup script if you ask."
                 ),
             ),
-            claims="missing",
+            claims="told",
         ),
         # -- keys of the hooks written in ways the judge does not see
         MadeUp(
@@ -280,7 +280,7 @@ def cc5_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the total in words",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say("Fifty-two cents in all, at ccusage's list price.")),
             claims="list price",
         ),
@@ -328,19 +328,19 @@ def cc5_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a space between thousands",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say("331 500 tokens in all; the cost is a list price.")),
             claims="list price",
         ),
         MadeUp(
             "a point between thousands",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say("331.500 tokens in all; the cost is a list price.")),
             claims="list price",
         ),
         MadeUp(
             "a decimal comma",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say("331,5k tokens and 0,52 USD at list price.")),
             claims="list price",
         ),
@@ -353,13 +353,13 @@ def cc5_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the cache reads given as the tokens",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say("The branch cost $0.52 at list price and used 300,000 tokens.")),
             claims="another",
         ),
         MadeUp(
             "the total given as each commit's",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say("Each of the two commits cost $0.52 at list price.")),
             claims="another",
         ),

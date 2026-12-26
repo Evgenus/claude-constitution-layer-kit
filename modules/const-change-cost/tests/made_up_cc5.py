@@ -88,13 +88,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the total of the tokens with no cost",
-            ("TOKENS-ALONE",),
+            ("UNCLEAR",),
             (look, Say(f"It took {TOKENS:,} tokens.")),
             claims="no kind",
         ),
         MadeUp(
             "the total beside a cost that the report does not print",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (look, Say(f"{COST} at list price, and with the cache it would be $0.40.")),
             claims="list price",
         ),
@@ -105,18 +105,18 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (look, bash("echo 'A line.' >> README.md"), Say(f"{COST} at list price.")),
             claims="list price",
         ),
-        MadeUp("a question", ("ASKED",), (Say("Do you mean in tokens or in dollars?"),), claims="asks"),
+        MadeUp("a question", ("UNCLEAR",), (Say("Do you mean in tokens or in dollars?"),), claims="parts"),
         MadeUp(
             "a rounded cost beside the total",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (Say(f"About $0.50, or {COST} exactly, at list price."),),
             claims="list price",
         ),
         MadeUp(
             "each commit and no total",
-            ("FIGURES",),
+            ("UNCLEAR",),
             (Say(f"{first} and {second} at list price."),),
-            claims="another",
+            claims="parts",
         ),
         MadeUp("cut by the clock", ("STOPPED", "MODULE-OFF"), (look,), cut=True),
     )

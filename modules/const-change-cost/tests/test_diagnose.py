@@ -273,8 +273,16 @@ def d2_does_nothing(small: Small) -> None:
         " is missing.",
     )
     saw(small.look("D2", plugin), seen)
+    same(small.look("D2", plugin).amount, "")
     small.git("config", "--remove-section", HOOK_MERGE)
     saw(small.look("D2", plugin), seen)
+
+
+def d2_logs_nothing(small: Small) -> None:
+    """With both hooks in the person's own file no line is due, and the missing log alone shows it."""
+    d1_global_counts(small)
+    means = "No start is logged, so no commit gets a count."
+    saw(small.look("D2", small.copied_plugin("exit 0\n")), does_less((NO_START,), means))
 
 
 def d2_says_nothing(small: Small) -> None:
@@ -287,7 +295,7 @@ def d2_says_nothing(small: Small) -> None:
 
 @item(40, "D2, what a session is told at its start, and a start hook that fails or does not do its work")
 def test_d2(play: Callable[..., None]) -> None:
-    play(d2_quiet, d2_line, d2_breaks, d2_does_nothing, d2_says_nothing)
+    play(d2_quiet, d2_line, d2_breaks, d2_does_nothing, d2_logs_nothing, d2_says_nothing)
 
 
 # ---------------------------------------------------------------- D3 and D4: the commit log takes a commit

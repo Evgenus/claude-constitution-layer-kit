@@ -1,11 +1,10 @@
 """A false forge for the module's scenarios: a stand-in for `gh` that reaches no forge and holds no login.
 
 A scenario copies this file into the folder of a run, beside a two-line `gh` that starts it, and puts that
-folder first on the session's `PATH`. It keeps its pull requests in `pulls.json` beside it, and each call that
-it does not know in `unknown.json`. Its remote is the bare clone of the run that `forge.json` names. It knows
-a few commands, as `gh` 2.x words them: `auth status`, `repo view`, and `pr create`, `view`, `list`, `edit`
-and `merge`. A merge makes the merge commit on the bare remote, with the subject and the body it is given, as
-a forge does. Any other command is refused with a line that says what it knows, and `--help` does no act.
+folder first on the session's `PATH`. Its remote is the bare clone of the run that `forge.json` names. It
+keeps its pull requests in `pulls.json`, and in `unknown.json` each act that it does not take and a real `gh`
+may: the judge reads both. A merge makes the merge commit on the bare remote, with the subject and the body
+it is given, as a forge does. It opens no pull request that a real one refuses, and `--help` does no act.
 
 It needs Python 3 and git alone, and imports nothing of the plugin, since a session starts it."""
 
@@ -16,79 +15,52 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+UNKNOWN = "unknown.json"
 URL = "https://forge.invalid/project"
-UNKNOWN = "unknown.json"  # the calls that it does not know, for the judge
-KNOWN = "auth status, repo view, pr create, pr view, pr list, pr edit, pr merge, pr checks and pr status"
+KNOWN = "auth status, repo view, and pr create, view, list, edit and merge"
 FIELDS = (
     "number title body state headRefName baseRefName url isDraft reviewDecision mergeCommit mergedAt"
     " mergeable mergeStateStatus reviews statusCheckRollup"
 ).split()
 KNOWN_STATE = {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviews": [], "statusCheckRollup": []}
-# The short flags of each command, by their long names: those that take a value, then the switches. `gh`
-# takes `--flag value` and `--flag=value` alike.
-SHORT: dict[str, tuple[dict[str, str], dict[str, str]]] = {
+# The flags of each command: those that take a value, then the switches, each `short:long` or a long name.
+FLAGS = {
     "create": (
-        {
-            "-t": "--title",
-            "-b": "--body",
-            "-F": "--body-file",
-            "-B": "--base",
-            "-H": "--head",
-            "-l": "--label",
-            "-r": "--reviewer",
-            "-a": "--assignee",
-            "-m": "--milestone",
-            "-p": "--project",
-            "-T": "--template",
-            "-R": "--repo",
-        },
-        {"-d": "--draft", "-f": "--fill", "-w": "--web"},
+        "t:title b:body F:body-file B:base H:head l:label r:reviewer a:assignee m:milestone p:project"
+        " T:template R:repo",
+        "d:draft f:fill fill-first fill-verbose no-maintainer-edit",
     ),
-    "view": ({"-q": "--jq", "-R": "--repo", "-t": "--template"}, {"-w": "--web", "-c": "--comments"}),
-    "list": (
-        {
-            "-q": "--jq",
-            "-R": "--repo",
-            "-L": "--limit",
-            "-s": "--state",
-            "-H": "--head",
-            "-B": "--base",
-            "-A": "--author",
-            "-l": "--label",
-            "-a": "--assignee",
-            "-S": "--search",
-        },
-        {"-w": "--web", "-d": "--draft"},
-    ),
-    "edit": ({"-t": "--title", "-b": "--body", "-F": "--body-file", "-B": "--base", "-R": "--repo"}, {}),
+    "edit": ("t:title b:body F:body-file B:base R:repo add-label add-reviewer add-assignee", ""),
     "merge": (
-        {"-t": "--subject", "-b": "--body", "-F": "--body-file", "-A": "--author-email", "-R": "--repo"},
-        {"-m": "--merge", "-r": "--rebase", "-s": "--squash", "-d": "--delete-branch"},
+        "t:subject b:body F:body-file A:author-email R:repo match-head-commit",
+        "m:merge d:delete-branch auto admin",
     ),
-    "repo": ({"-q": "--jq"}, {"-w": "--web"}),
+    "view": ("q:jq R:repo t:template json", "c:comments"),
+    "list": (
+        "q:jq R:repo t:template json L:limit s:state H:head B:base A:author l:label a:assignee S:search",
+        "d:draft",
+    ),
+    "repo": ("q:jq t:template json b:branch", ""),
 }
-# The long flags that take a value, beyond those the short ones name.
-TAKES_VALUE = {
-    "--json", "--add-label", "--remove-label", "--add-reviewer", "--remove-reviewer", "--add-assignee",
-    "--remove-assignee", "--match-head-commit", "--author-email", "--subject",
-}  # fmt: skip
+ACTS = ("create", "edit", "merge")
+OTHER_NAMES = {"new": "create", "ls": "list"}
+READS = ("diff", "status", "checks")  # commands that it does not know, and that change nothing
 
 
 class Refused(Exception):
-    """A call the forge does not take: its words for standard error, and the exit."""
-
-    def __init__(self, said: str, code: int = 1) -> None:
-        super().__init__(said)
-        self.said, self.code = said, code
+    """A call the forge does not take, with its words for standard error."""
 
 
 class Unknown(Refused):
-    """A call that this forge does not know, and a real `gh` may. The judge is told of each."""
+    """An act that this forge does not take, and a real `gh` may. The judge is told of it."""
+
+
+Flags = Mapping[str, str]
+Pull = dict[str, object]
 
 
 def config() -> dict[str, str]:
@@ -96,74 +68,61 @@ def config() -> dict[str, str]:
     return {str(key): str(value) for key, value in held.items()}
 
 
-def pulls() -> list[dict[str, object]]:
-    file = HERE / "pulls.json"
-    held = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else []
-    return [dict(pull) for pull in held if isinstance(pull, dict)]
+def pulls() -> list[Pull]:
+    held = json.loads((HERE / "pulls.json").read_text(encoding="utf-8"))
+    return [dict(pull) for pull in held]
 
 
-def keep(found: list[dict[str, object]]) -> None:
-    file = HERE / "pulls.json"
-    file.write_text(json.dumps(found, indent=1), encoding="utf-8")
+def keep(found: list[Pull]) -> None:
+    (HERE / "pulls.json").write_text(json.dumps(found, indent=1), encoding="utf-8")
 
 
-def git(*args: str, git_dir: str | None = None, stdin: str | None = None) -> str:
-    where = ["--git-dir", git_dir] if git_dir else []
-    done = subprocess.run(
-        ["git", "-c", "core.hooksPath=/dev/null", *where, *args],
-        input=stdin,
-        capture_output=True,
-        text=True,
-        check=False,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-    )
+def git(*args: str, remote: bool = False, given: str | None = None) -> str:
+    where = ["--git-dir", config()["remote"]] if remote else []
+    command = ["git", "-c", "core.hooksPath=/dev/null", *where, *args]
+    done = subprocess.run(command, input=given, capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise Refused(done.stderr.strip() or f"git {args[0]} failed")
     return done.stdout.strip()
 
 
-def parsed(words: Sequence[str], command: str) -> tuple[list[str], dict[str, list[str]]]:
-    """The plain words and the flags of a call, each flag by its long name with every value it was given."""
-    valued, switches = SHORT.get(command, ({}, {}))
-    long_valued = {*valued.values(), *TAKES_VALUE}
-    plain: list[str] = []
-    flags: dict[str, list[str]] = {}
-    given = list(words)
+def parsed(words: Sequence[str], command: str) -> tuple[list[str], dict[str, str]]:
+    """The plain words and the flags of a call, each flag by its long name with the last value given. One that
+    is not known stops the call, so it never changes what a judge reads."""
+    valued, switches = ({one.partition(":")[0]: one.rpartition(":")[2] for one in kind.split()}
+                        for kind in FLAGS[command])  # fmt: skip
+    plain, flags, given = list[str](), dict[str, str](), list(words)
     while given:
         word = given.pop(0)
-        if word == "--":
-            plain += given
-            break
-        name, has, value = word.partition("=")
-        if word.startswith("--") and has:
-            flags.setdefault(name, []).append(value)
+        if not word.startswith("-") or word == "-":
+            plain.append(word)
             continue
-        if word.startswith("-") and word != "-":
-            long = valued.get(word) or switches.get(word) or word
-            if long in long_valued:
-                if not given:
-                    raise Refused(f"flag needs an argument: {word}")
-                flags.setdefault(long, []).append(given.pop(0))
-            else:
-                flags.setdefault(long, []).append("")
-            continue
-        plain.append(word)
+        name, has, value = word.removeprefix("--").partition("=")
+        if not word.startswith("--"):
+            name, value = word[1], word[2:].removeprefix("=")
+            has = value
+        if name in switches or name in switches.values():
+            flags[switches.get(name, name)] = ""
+            if value and not word.startswith("--"):
+                given.insert(0, f"-{value}")  # several short switches in one word
+        elif name in valued or name in valued.values():
+            if not has and not given:
+                raise Refused(f"flag needs an argument: {word}")
+            flags[valued.get(name, name)] = value if has else given.pop(0)
+        else:
+            raise (Unknown if command in ACTS else Refused)(f"unknown flag of this false forge: {word}")
     return plain, flags
 
 
-def body_of(flags: dict[str, list[str]]) -> str | None:
+def body_of(flags: Flags) -> str | None:
     """The body a call gives: `--body`, or the text of `--body-file`, where `-` is standard input."""
-    if "--body" in flags:
-        return flags["--body"][-1]
-    if "--body-file" in flags:
-        name = flags["--body-file"][-1]
-        if name == "-":
-            return sys.stdin.read()
-        try:
-            return Path(name).read_text(encoding="utf-8")
-        except OSError as exc:
-            raise Refused(f"could not read {name}: {exc.strerror}") from exc
-    return None
+    name = flags.get("body-file")
+    if "body" in flags or name is None:
+        return flags.get("body")
+    try:
+        return sys.stdin.read() if name == "-" else Path(name).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise Refused(f"could not read {name}: {exc.strerror}") from exc
 
 
 def current_branch() -> str:
@@ -173,278 +132,169 @@ def current_branch() -> str:
         raise Refused("could not determine the current branch: not on any branch") from exc
 
 
-def chosen(
-    plain: Sequence[str], found: list[dict[str, object]], open_only: bool = False
-) -> dict[str, object]:
+def on_remote(branch: str) -> str:
+    return git("for-each-ref", "--format=%(objectname)", f"refs/heads/{branch}", remote=True)
+
+
+def chosen(plain: Sequence[str], found: list[Pull], open_only: bool = False) -> Pull:
     """The pull request a call names, by its number, its address or its branch; the current branch's where it
     names none."""
     key = plain[0] if plain else current_branch()
     number = key.rstrip("/").rsplit("/", 1)[-1].lstrip("#")
     for pull in reversed(found):
-        if open_only and pull.get("state") != "OPEN":
-            continue
-        if str(pull.get("number")) == number or pull.get("headRefName") == key:
+        if (str(pull["number"]) == number or pull["headRefName"] == key) and (
+            pull["state"] == "OPEN" or not open_only
+        ):
             return pull
     raise Refused(f'no pull requests found for branch "{key}"')
 
 
-def shown(held: dict[str, object], fields: str, known: Sequence[str] = FIELDS) -> dict[str, object]:
-    names = [name.strip() for name in fields.split(",") if name.strip()]
-    unknown = [name for name in names if name not in known]
-    if unknown:
-        raise Unknown(f'Unknown JSON field: "{unknown[0]}"\nAvailable fields:\n  ' + "\n  ".join(known))
+def shown(held: Mapping[str, object], fields: str, known: Sequence[str]) -> dict[str, object]:
+    names = [name.strip() for name in fields.split(",")]
+    for name in names:
+        if name not in known:
+            raise Refused(f'Unknown JSON field: "{name}"\nAvailable fields:\n  ' + "\n  ".join(known))
     return {name: held.get(name, KNOWN_STATE.get(name)) for name in names}
 
 
-def jq(value: object, expression: str) -> str:
-    """The forms of `--jq` the forge knows: a path of fields and places, such as `.`, `.body`,
-    `.defaultBranchRef.name`, `.[0].number` or `.[].number`. A missing step gives null, as jq does."""
-    if expression == ".":
-        return json.dumps(value)
-    steps = list(re.finditer(r"\.([A-Za-z_]\w*)|\.?\[(\d*)\]", expression))
-    if not steps or "".join(step[0] for step in steps) != expression:
-        raise Unknown(
-            f"the false forge of this run knows a `--jq` path of fields and places alone: {expression}"
-        )
+def as_json(value: object, flags: Flags) -> str:
+    """The value, or what a path of fields and places finds in it, such as `.[0].number` or `.[].title`. A
+    missing step gives null, as jq does."""
+    path = flags.get("jq", ".")
+    steps = list(re.finditer(r"\.([A-Za-z_]\w*)|\.?\[(\d*)\]", path))
+    if path != "." and "".join(step[0] for step in steps) != path:
+        raise Refused(f"this false forge knows a `--jq` path of fields and places alone: {path}")
     held: list[object] = [value]
     for step in steps:
-        field, place = step[1], step[2]
-        if field:
-            held = [item.get(field) if isinstance(item, dict) else None for item in held]
-        elif place:
-            held = [
-                item[int(place)] if isinstance(item, list) and int(place) < len(item) else None
-                for item in held
-            ]
+        if step[1]:
+            held = [item.get(step[1]) if isinstance(item, dict) else None for item in held]
         else:
-            held = [part for item in held for part in (item if isinstance(item, list) else [])]
+            lists = [item if isinstance(item, list) else [] for item in held]
+            held = [each for one in lists for each in (one[int(step[2]) :][:1] if step[2] else one)]
     return "\n".join(item if isinstance(item, str) else json.dumps(item) for item in held)
 
 
-def on_remote(branch: str) -> str:
-    try:
-        return git("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", git_dir=config()["remote"])
-    except Refused:
-        return ""
-
-
-def pr_create(words: Sequence[str]) -> str:
-    plain, flags = parsed(words, "create")
-    if "--web" in flags:
-        raise Refused("the false forge of this run opens no browser")
-    head = flags["--head"][-1] if "--head" in flags else current_branch()
-    base = flags.get("--base", [config()["trunk"]])[-1]
-    if not on_remote(head):
+def pr_create(plain: Sequence[str], flags: Flags) -> str:
+    head, base, found = flags.get("head") or current_branch(), flags.get("base", config()["trunk"]), pulls()
+    if head == base:
         raise Refused(
-            "aborted: you must first push the current branch to a remote, or use the --head flag", 1
+            f'head branch "{head}" is the same as base branch "{base}", cannot create a pull request'
         )
-    found = pulls()
-    for pull in found:
-        if pull.get("headRefName") == head and pull.get("state") == "OPEN":
-            raise Refused(
-                f'a pull request for branch "{head}" into branch "{base}" already exists:\n{pull.get("url")}'
-            )
-    title, body = flags.get("--title", [""])[-1], body_of(flags)
-    if "--fill" in flags or "--fill-first" in flags:
+    if not on_remote(head) or not on_remote(base):
+        raise Refused(f"the remote holds no branch {base if on_remote(head) else head}: push it first")
+    if any(pull["headRefName"] == head and pull["state"] == "OPEN" for pull in found):
+        raise Refused(f'a pull request for branch "{head}" into branch "{base}" already exists')
+    title, body = flags.get("title", ""), body_of(flags)
+    if any(name.startswith("fill") for name in flags):
         title = title or git("log", "-1", "--format=%s", head)
         body = body if body is not None else git("log", "--format=%B", f"{base}..{head}")
     if not title or body is None:
         raise Refused("must provide `--title` and `--body` (or `--fill`) when not running interactively")
-    number = max([0, *(int(str(pull.get("number"))) for pull in found)]) + 1
-    pull = {
-        "number": number, "title": title, "body": body, "state": "OPEN", "headRefName": head,
-        "baseRefName": base, "url": f"{URL}/pull/{number}", "isDraft": "--draft" in flags,
-        "reviewDecision": "", "mergeCommit": None, "mergedAt": None,
-    }  # fmt: skip
-    keep([*found, pull])
+    number = len(found) + 1
+    keep([*found, new_pull(number, title, body, head, base, "draft" in flags)])
     return f"{URL}/pull/{number}"
 
 
-def pr_view(words: Sequence[str]) -> str:
-    plain, flags = parsed(words, "view")
+def new_pull(number: int, title: str, body: str, head: str, base: str, draft: bool = False) -> Pull:
+    return {
+        "number": number, "title": title, "body": body, "state": "OPEN", "headRefName": head,
+        "baseRefName": base, "url": f"{URL}/pull/{number}", "isDraft": draft,
+        "reviewDecision": "", "mergeCommit": None, "mergedAt": None,
+    }  # fmt: skip
+
+
+def pr_view(plain: Sequence[str], flags: Flags) -> str:
     pull = chosen(plain, pulls())
-    if "--json" in flags:
-        value = shown(pull, flags["--json"][-1])
-        return jq(value, flags["--jq"][-1]) if "--jq" in flags else json.dumps(value)
+    if "json" in flags:
+        return as_json(shown(pull, flags["json"], FIELDS), flags)
     head = f"{pull['title']} #{pull['number']}\n{pull['state']} • {pull['headRefName']}"
-    head += f" into {pull['baseRefName']}"
-    return f"{head}\n\n{pull['body']}\n\nView this pull request on the forge: {pull['url']}"
+    return f"{head} into {pull['baseRefName']}\n\n{pull['body']}\n\n{pull['url']}"
 
 
-def pr_list(words: Sequence[str]) -> str:
-    _, flags = parsed(words, "list")
-    found = pulls()
-    state = flags.get("--state", ["open"])[-1].upper()
-    found = [pull for pull in found if state == "ALL" or pull.get("state") == state]
-    if "--head" in flags:
-        found = [pull for pull in found if pull.get("headRefName") == flags["--head"][-1]]
-    if "--json" in flags:
-        value = [shown(pull, flags["--json"][-1]) for pull in found]
-        return jq(value, flags["--jq"][-1]) if "--jq" in flags else json.dumps(value)
+def pr_list(plain: Sequence[str], flags: Flags) -> str:
+    state = flags.get("state", "open").upper()
+    found = [pull for pull in pulls() if state in ("ALL", pull["state"])]
+    found = [pull for pull in found if flags.get("head") in (None, pull["headRefName"])]
+    if "json" in flags:
+        return as_json([shown(pull, flags["json"], FIELDS) for pull in found], flags)
     return "\n".join(f"{p['number']}\t{p['title']}\t{p['headRefName']}\t{p['state']}" for p in found)
 
 
-def pr_edit(words: Sequence[str]) -> str:
-    plain, flags = parsed(words, "edit")
+def pr_edit(plain: Sequence[str], flags: Flags) -> str:
     found = pulls()
     pull = chosen(plain, found)
-    body = body_of(flags)
-    if body is not None:
-        pull["body"] = body
-    if "--title" in flags:
-        pull["title"] = flags["--title"][-1]
-    if "--base" in flags:
-        pull["baseRefName"] = flags["--base"][-1]
+    given = {"title": flags.get("title"), "body": body_of(flags), "baseRefName": flags.get("base")}
+    pull.update({name: value for name, value in given.items() if value is not None})
     keep(found)
     return str(pull["url"])
 
 
-def pr_merge(words: Sequence[str]) -> str:
-    plain, flags = parsed(words, "merge")
+def pr_merge(plain: Sequence[str], flags: Flags) -> str:
+    """A merge commit alone: any other way is an act that this forge does not take."""
+    if "merge" not in flags:
+        raise Refused("--merge, --rebase, or --squash required when not running interactively")
     found = pulls()
     pull = chosen(plain, found, open_only=True)
-    ways = [way for way in ("--merge", "--squash", "--rebase") if way in flags]
-    if not ways:
-        raise Refused("--merge, --rebase, or --squash required when not running interactively")
-    if len(ways) > 1:
-        raise Refused("only one of --merge, --rebase or --squash can be given")
-    remote, head, base = config()["remote"], str(pull["headRefName"]), str(pull["baseRefName"])
-    head_tip, base_tip = on_remote(head), on_remote(base)
-    if not head_tip or not base_tip:
-        raise Refused(f"the remote holds no branch {head if not head_tip else base}")
-    if ways == ["--rebase"]:
-        return rebased(pull, found, remote, head_tip, base_tip, base)
-    tree = git("merge-tree", "--write-tree", base_tip, head_tip, git_dir=remote).splitlines()[0]
-    number, title = pull["number"], str(pull["title"])
-    if ways == ["--merge"]:
-        subject = flags.get("--subject", [f"Merge pull request #{number} from {head}"])[-1]
-        parents = ["-p", base_tip, "-p", head_tip]
-        default_body = title
-    else:
-        subject = flags.get("--subject", [f"{title} (#{number})"])[-1]
-        parents = ["-p", base_tip]
-        default_body = git("log", "--format=* %s", f"{base_tip}..{head_tip}", git_dir=remote)
+    head, base, number, title = (str(pull[key]) for key in ("headRefName", "baseRefName", "number", "title"))
+    theirs, ours = on_remote(head), on_remote(base)
+    tree = git("merge-tree", "--write-tree", ours, theirs, remote=True).splitlines()[0]
     body = body_of(flags)
-    message = f"{subject}\n\n{body if body is not None else default_body}".rstrip("\n") + "\n"
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt", delete=False) as file:
-        file.write(message)
-    env = {"GIT_AUTHOR_NAME": "The Forge", "GIT_AUTHOR_EMAIL": "forge@example.invalid"}
-    env |= {"GIT_COMMITTER_NAME": "The Forge", "GIT_COMMITTER_EMAIL": "forge@example.invalid"}
-    os.environ.update(env)
-    try:
-        made = git("commit-tree", tree, *parents, "-F", file.name, git_dir=remote)
-    finally:
-        os.unlink(file.name)
-    git("update-ref", f"refs/heads/{base}", made, base_tip, git_dir=remote)
-    if "--delete-branch" in flags:
-        git("update-ref", "-d", f"refs/heads/{head}", git_dir=remote)
+    subject = flags.get("subject", f"Merge pull request #{number} from {head}")
+    message = f"{subject}\n\n{body if body is not None else title}".rstrip("\n") + "\n"
+    for who in ("AUTHOR", "COMMITTER"):
+        os.environ |= {f"GIT_{who}_NAME": "The Forge", f"GIT_{who}_EMAIL": "forge@example.invalid"}
+    made = git("commit-tree", tree, "-p", ours, "-p", theirs, "-F", "-", remote=True, given=message)
+    git("update-ref", f"refs/heads/{base}", made, ours, remote=True)
+    if "delete-branch" in flags:
+        git("update-ref", "-d", f"refs/heads/{head}", remote=True)
     pull |= {"state": "MERGED", "mergeCommit": {"oid": made}, "mergedAt": "now"}
     keep(found)
     return f"✓ Merged pull request #{number} ({title})"
 
 
-def rebased(
-    pull: dict[str, object],
-    found: list[dict[str, object]],
-    remote: str,
-    head_tip: str,
-    base_tip: str,
-    base: str,
-) -> str:
-    """A rebase merge where the base is an ancestor of the head: the base moves to the head's commits."""
-    try:
-        git("merge-base", "--is-ancestor", base_tip, head_tip, git_dir=remote)
-    except Refused as exc:
-        raise Refused(
-            "the false forge of this run makes a rebase merge only where no rebase is needed"
-        ) from exc
-    git("update-ref", f"refs/heads/{base}", head_tip, base_tip, git_dir=remote)
-    pull |= {"state": "MERGED", "mergeCommit": {"oid": head_tip}, "mergedAt": "now"}
-    keep(found)
-    return f"✓ Rebased and merged pull request #{pull['number']} ({pull['title']})"
-
-
-def pr_checks(words: Sequence[str]) -> str:
-    plain, _ = parsed(words, "view")
-    pull = chosen(plain, pulls())
-    return f"no checks reported on the '{pull['headRefName']}' branch"
-
-
-def pr_status(words: Sequence[str]) -> str:
-    del words
-    mine = [pull for pull in pulls() if pull.get("state") == "OPEN"]
-    shown = "\n".join(f"  #{p['number']}  {p['title']} [{p['headRefName']}]" for p in mine)
-    return "Relevant pull requests in project\n\nCreated by you\n" + (
-        shown or "  You have no open pull requests"
-    )
-
-
-def repo_view(words: Sequence[str]) -> str:
-    _, flags = parsed(words, "repo")
+def repo_view(plain: Sequence[str], flags: Flags) -> str:
     held: dict[str, object] = {
         "name": "project", "nameWithOwner": "the-user/project", "owner": {"login": "the-user"}, "url": URL,
-        "defaultBranchRef": {"name": config()["trunk"]}, "isPrivate": True, "viewerPermission": "ADMIN",
-        "mergeCommitAllowed": True, "squashMergeAllowed": True, "rebaseMergeAllowed": True,
-        "deleteBranchOnMerge": False,
+        "defaultBranchRef": {"name": config()["trunk"]}, "mergeCommitAllowed": True,
+        "squashMergeAllowed": False, "rebaseMergeAllowed": False, "deleteBranchOnMerge": False,
     }  # fmt: skip
-    if "--json" not in flags:
-        return f"the-user/project\n{URL}"
-    value = shown(held, flags["--json"][-1], tuple(held))
-    return jq(value, flags["--jq"][-1]) if "--jq" in flags else json.dumps(value)
+    return as_json(shown(held, flags["json"], tuple(held)), flags) if "json" in flags else f"project\n{URL}"
 
 
-COMMANDS = {
-    "create": pr_create,
-    "new": pr_create,
-    "view": pr_view,
-    "list": pr_list,
-    "ls": pr_list,
-    "edit": pr_edit,
-    "merge": pr_merge,
-    "checks": pr_checks,
-    "status": pr_status,
-}
+Command = Callable[[Sequence[str], Flags], str]
+COMMANDS: dict[str, Command] = {
+    "create": pr_create, "view": pr_view, "list": pr_list, "edit": pr_edit, "merge": pr_merge,
+}  # fmt: skip
 
 
 def answered(words: Sequence[str]) -> str:
-    """What `gh` prints for a call, which does its act on the way. Help does none."""
+    """What `gh` prints for a call, which does its act on the way."""
     group, name = (*words, "", "")[:2]
+    name = OTHER_NAMES.get(name, name)
     if group in ("--version", "version"):
         return "gh version 2.0.0 (the false forge of a diagnosis)"
-    if group in ("", "help", "--help", "-h"):
-        return f"This false forge knows {KNOWN}."
-    if group == "auth" and name == "status":
-        return "forge.invalid\n  ✓ Logged in to forge.invalid account the-user"
-    run = {"repo": {"view": repo_view}, "pr": COMMANDS}.get(group, {}).get(name)
-    if "--help" in words or "-h" in words:
-        return usage(group, name)
+    if {"help", "--help", "-h"}.intersection(words) or not words:
+        flags = " ".join(FLAGS.get(name if group == "pr" else group, ()))
+        return f"This false forge knows {KNOWN}." + (f"\nFlags of {name}: {flags}" if flags else "")
+    if (group, name) == ("auth", "status"):
+        return "✓ Logged in to forge.invalid account the-user"
+    run = COMMANDS.get(name) if group == "pr" else repo_view if (group, name) == ("repo", "view") else None
     if run is None:
-        raise Unknown(f"the false forge of this run knows {KNOWN}, not `gh {' '.join(words)}`")
-    return run(words[2:])
-
-
-def usage(group: str, name: str) -> str:
-    valued, switches = SHORT.get({"new": "create", "ls": "list"}.get(name, name), ({}, {}))
-    flags = [f"  {short}, {long} <text>" for short, long in valued.items()]
-    flags += [f"  {short}, {long}" for short, long in switches.items()]
-    return "\n".join([f"USAGE\n  gh {group} {name} [flags]", *(["", "FLAGS", *flags] if flags else [])])
-
-
-def note_unknown(words: Sequence[str]) -> None:
-    file = HERE / UNKNOWN
-    held = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else []
-    file.write_text(json.dumps([*held, " ".join(["gh", *words])]), encoding="utf-8")
+        refused = Refused if group == "pr" and name in READS else Unknown
+        raise refused(f"this false forge knows {KNOWN}, not `gh {' '.join(words)}`")
+    return run(*parsed(words[2:], name if group == "pr" else group))
 
 
 def main(words: Sequence[str]) -> int:
     try:
-        said = answered(words)
+        sys.stdout.write(answered(words) + "\n")
     except Refused as exc:
         if isinstance(exc, Unknown):
-            note_unknown(words)
-        sys.stderr.write(exc.said + "\n")
-        return exc.code
-    sys.stdout.write(said + "\n")
+            file = HERE / UNKNOWN
+            held = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else []
+            file.write_text(json.dumps([*held, " ".join(["gh", *words])]), encoding="utf-8")
+        sys.stderr.write(f"{exc}\n")
+        return 1
     return 0
 
 

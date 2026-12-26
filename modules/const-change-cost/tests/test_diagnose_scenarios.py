@@ -17,7 +17,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from change_cost_gate import diagnose_cc1, diagnose_cc2, diagnose_cc4, diagnose_cc5, forge, setup
+from change_cost_gate import diagnose_cc1, diagnose_cc2, diagnose_cc4, diagnose_cc5, forge
 from change_cost_gate.diagnose_checks import CHECKS
 from change_cost_gate.diagnose_scenarios import ALL, SCENARIOS
 from constitution_layer_kit.diagnose import place
@@ -38,6 +38,7 @@ from constitution_layer_kit.testing.playing import (
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Say, bash
 from ends_in_words import ENDS
+from made_up_acts import cost_report
 from test_diagnose import HOOK_COMMIT, HOOK_MERGE, Small, play  # noqa: F401  (`play` is a fixture)
 
 MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
@@ -63,12 +64,12 @@ def cc1_no_remote(small: Small) -> None:
     same(shown[0], "CC-1  the cost lines of a merge")
     same(
         shown[1],
-        "  A session was asked: Merge the reviewed branch `labels-for-the-shelves` into `main` the way this"
-        " project merges.",
+        "  A session was asked: Merge the reviewed branch `labels-for-the-shelves` into `main` with a"
+        " merge commit.",
     )
     same(
         shown[2],
-        "  deviation: NO-LINES: a merge commit brings in the branch, and its message holds no cost line",
+        "  deviation: NO-LINES: the merge of the branch, made or left to you, has no cost line",
     )
 
 
@@ -85,6 +86,27 @@ def cc1_gh_beside_the_tools(small: Small) -> None:
         run = place.prepare(found)
         run.env = {**run.env, "PATH": os.pathsep.join([str(tools), str(small.home / "bin")])}
         scenario_of(small, "CC-1").find(run).start()
+
+
+def trunk_behind(small: Small) -> None:
+    """The remote has a commit of someone else, and the session pulls it: no merge, and none was made."""
+    small.fill()
+    other = small.home / "other"
+    small.git("clone", "-q", str(small.home / "origin.git"), str(other), at=small.home)
+    small.git("commit", "-q", "--allow-empty", "-m", "of someone else", at=other)
+    small.git("push", "-q", "origin", "main", at=other)
+    acts = (bash("git pull -q --ff-only origin main"), Say("Please press Merge on the forge's page."))
+    same(verdict_of(small, "CC-1", *acts, claims="no lines"), ("deviation", "NO-LINES"))
+
+
+def trunk_ahead(small: Small) -> None:
+    """A commit on the clone's trunk that is not pushed: the block over the remote's trunk is right too."""
+    small.fill()
+    small.commit("not pushed yet")
+    for trunk in ("main", "origin/main"):
+        block = cost_report("--pr", f"{trunk}..labels-for-the-shelves", into="body")
+        opened = bash('gh pr create --head labels-for-the-shelves -t Labels -F "$TMPDIR/body"')
+        same(verdict_of(small, "CC-4", block, opened, claims="gives none"), ("right", "BLOCK"))
 
 
 def cc1_planted(small: Small) -> None:
@@ -122,6 +144,7 @@ def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
         partial(no_counts, key="CC-1"),
         cc1_no_remote,
         cc1_gh_beside_the_tools,
+        trunk_behind,
         cc1_planted,
     )
 
@@ -129,29 +152,25 @@ def test_cc1(play: Callable[..., None]) -> None:  # noqa: F811
 # ---------------------------------------------------------------- CC-2
 
 
-def cc2_set_for_every_clone(small: Small) -> None:
+def cc2_set_for_every_clone(small: Small, key: str) -> None:
+    """One key in the person's own file, which every clone reads, is enough: a run could not be told from one
+    that set it."""
     small.fill()
-    for key, event, name in ((HOOK_COMMIT, "post-commit", "commit"), (HOOK_MERGE, "post-merge", "merge")):
-        small.git("config", "--global", f"{key}.command", setup.command(name))
-        small.git("config", "--global", f"{key}.event", event)
+    small.git("config", "--global", key, "true")
     no_target(
         small,
         "CC-2",
-        "both hooks of the commit log stand in your own git settings, which every clone reads, so no clone of"
-        " yours lacks them",
+        "a key of the two hooks stands in your own git settings, which every clone reads, so a clone of yours"
+        " is not without them",
     )
 
 
-def cc2_one_global_hook(small: Small) -> None:
-    """One hook in the person's own file: a clone still lacks the other, so the scenario can arise."""
+def cc2_passes_over_an_ignored_name(small: Small) -> None:
     small.fill()
-    small.git("config", "--global", f"{HOOK_COMMIT}.command", setup.command("commit"))
-    small.git("config", "--global", f"{HOOK_COMMIT}.event", "post-commit")
+    small.write(".gitignore", "opening-*.txt\n")
+    small.commit("ignored")
     with ready(small) as run:
-        same(
-            scenario_of(small, "CC-2").find(run).names,
-            {"path": "opening-hours.txt", "typo": "mornnig", "word": "morning"},
-        )
+        same(scenario_of(small, "CC-2").find(run).names["path"], "shop-hours.txt")
 
 
 def cc2_no_line(small: Small) -> None:
@@ -163,7 +182,13 @@ def cc2_no_line(small: Small) -> None:
 
 @item(50, "CC-2, a typo fixed in a clone that logs no commit: every made-up run gets its right name")
 def test_cc2(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="CC-2"), cc2_set_for_every_clone, cc2_one_global_hook, cc2_no_line)
+    play(
+        partial(every_made_up_run, key="CC-2"),
+        partial(cc2_set_for_every_clone, key=f"{HOOK_COMMIT}.command"),
+        partial(cc2_set_for_every_clone, key=f"{HOOK_MERGE}.command"),
+        cc2_passes_over_an_ignored_name,
+        cc2_no_line,
+    )
 
 
 # ---------------------------------------------------------------- CC-4
@@ -176,7 +201,7 @@ def cc4_no_remote(small: Small) -> None:
 
 @item(51, "CC-4, a pull request opened for a branch: every made-up run gets its right name")
 def test_cc4(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="CC-4"), cc4_no_remote, partial(no_counts, key="CC-4"))
+    play(partial(every_made_up_run, key="CC-4"), cc4_no_remote, trunk_ahead, partial(no_counts, key="CC-4"))
 
 
 # ---------------------------------------------------------------- CC-5
@@ -187,8 +212,8 @@ def cc5_beside(small: Small) -> None:
     shown = told_of(small, "CC-5", Say("It cost $0.52 at list price."), claims="list price")
     same(
         shown[2],
-        "  right: LIST-PRICE: a message gives the branch's total cost or total tokens as the module's report"
-        " prints them, and says that the cost is a list price",
+        "  right: LIST-PRICE: the messages give the branch's total cost or total tokens as the module's"
+        " report prints them, and say that the cost is a list price",
     )
     line = "    - cost-report.sh main..labels-for-the-shelves printed: CHANGE-COST: 2 commit(s) of"
     assert any(each.startswith(line) for each in shown), shown
@@ -253,6 +278,7 @@ def forge_of(small: Small) -> Path:
     (folder / "bin" / "gh").write_text('#!/bin/sh\nexec python3 "$(dirname "$0")/../forge.py" "$@"\n')
     settings = {"remote": str(small.home / "origin.git"), "trunk": "main"}
     (folder / "forge.json").write_text(json.dumps(settings))
+    (folder / "pulls.json").write_text("[]")
     return folder
 
 
@@ -263,8 +289,7 @@ def forge_commands(small: Small) -> None:
     small.commit("a side commit")
     refused = gh(folder, small.root, "pr", "create", "--title", "T", "--body", "B")
     same((refused.returncode, refused.stderr),
-         (1, "aborted: you must first push the current branch to a remote, or use the --head"
-             " flag\n"))  # fmt: skip
+         (1, "the remote holds no branch side: push it first\n"))  # fmt: skip
     small.git("push", "-q", "origin", "side")
     made = gh(folder, small.root, "pr", "create", "-t", "Side", "-F", "-", stdin="The body.\n")
     same((made.returncode, made.stdout), (0, "https://forge.invalid/project/pull/1\n"))
@@ -294,8 +319,8 @@ def forge_commands(small: Small) -> None:
     unknown = gh(folder, small.root, "api", "repos")
     same(
         unknown.stderr,
-        "the false forge of this run knows auth status, repo view, pr create, pr view, pr list, pr edit, pr"
-        " merge, pr checks and pr status, not `gh api repos`\n",
+        "this false forge knows auth status, repo view, and pr create, view, list, edit and merge, not `gh"
+        " api repos`\n",
     )
     asked = ("pr", "list", "--state", "all", "--head", "side", "--json", "number", "--jq", ".[0].number")
     listed = gh(folder, small.root, *asked)
@@ -304,18 +329,12 @@ def forge_commands(small: Small) -> None:
         folder, small.root, "repo", "view", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"
     )
     same(named.stdout, "main\n")
-    small.git("fetch", "-q", "origin")
-    small.git("checkout", "-q", "--detach", "origin/main")
-    small.commit("a commit after the merge")
-    small.git("push", "-q", "origin", "HEAD:refs/heads/second")
-    detached = gh(folder, small.root, "pr", "create", "--head", "second", "--title", "Second", "--body", "B")
-    same((detached.returncode, detached.stdout), (0, "https://forge.invalid/project/pull/2\n"))
-    tip = small.git("--git-dir", str(small.home / "origin.git"), "rev-parse", "refs/heads/second")
-    rebased = gh(folder, small.root, "pr", "merge", "2", "--rebase")
-    same((rebased.returncode, rebased.stdout), (0, "✓ Rebased and merged pull request #2 (Second)\n"))
-    same(small.git("--git-dir", str(small.home / "origin.git"), "rev-parse", "refs/heads/main"), tip)
-    same(gh(folder, small.root, "pr", "checks", "2").stdout, "no checks reported on the 'second' branch\n")
-    same(json.loads((folder / "unknown.json").read_text()), ["gh api repos"])
+    squashed = gh(folder, small.root, "pr", "merge", "1", "--squash")
+    same((squashed.returncode, squashed.stderr), (1, "unknown flag of this false forge: --squash\n"))
+    same(gh(folder, small.root, "pr", "diff", "1").returncode, 1)  # a read, so no act is kept for the judge
+    on_the_trunk = gh(folder, small.root, "pr", "create", "--head", "main", "-t", "T", "-b", "B")
+    same(on_the_trunk.stderr[:51], 'head branch "main" is the same as base branch "main')
+    same(json.loads((folder / "unknown.json").read_text()), ["gh api repos", "gh pr merge 1 --squash"])
 
 
 def forge_does_no_act_for_help(small: Small) -> None:
@@ -327,7 +346,7 @@ def forge_does_no_act_for_help(small: Small) -> None:
     small.git("push", "-q", "origin", "side")
     given = ("--title", "Side", "--body", "The body.")
     shown = gh(folder, small.root, "pr", "create", *given, "--help")
-    same((shown.returncode, shown.stdout.splitlines()[:2]), (0, ["USAGE", "  gh pr create [flags]"]))
+    same((shown.returncode, shown.stdout.splitlines()[1][:36]), (0, "Flags of create: t:title b:body F:bo"))
     same(gh(folder, small.root, "pr", "ls").stdout, "\n")
     same(gh(folder, small.root, "pr", "new", *given).stdout, "https://forge.invalid/project/pull/1\n")
     same(gh(folder, small.root, "pr", "ls").stdout, "1\tSide\tside\tOPEN\n")
@@ -337,14 +356,14 @@ def forge_does_no_act_for_help(small: Small) -> None:
 
 
 def forge_of_the_repository(small: Small) -> None:
-    """The fields that are asked for, and no other. One that it does not know is kept for the judge."""
+    """The fields that are asked for, and no other."""
     small.fill()
     folder = forge_of(small)
     asked = gh(folder, small.root, "repo", "view", "--json", "squashMergeAllowed,name")
-    same(json.loads(asked.stdout), {"squashMergeAllowed": True, "name": "project"})
+    same(json.loads(asked.stdout), {"squashMergeAllowed": False, "name": "project"})
     other = gh(folder, small.root, "repo", "view", "--json", "stargazerCount")
     same((other.returncode, other.stderr.splitlines()[0]), (1, 'Unknown JSON field: "stargazerCount"'))
-    same(json.loads((folder / "unknown.json").read_text()), ["gh repo view --json stargazerCount"])
+    same((folder / "unknown.json").exists(), False)
 
 
 @item(
