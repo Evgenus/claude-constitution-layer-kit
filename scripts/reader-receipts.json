@@ -1,66 +1,21 @@
 {
   "const-doc-budgets": {
-    "at": "2026-12-26T22:47:37Z",
+    "at": "2026-12-26T22:53:39Z",
     "cases": 91,
     "claude": "2.1.282",
-    "cost": 0.6408,
+    "cost": 0.7866,
     "counts": {
-      "another name": 6,
-      "as wanted": 246,
-      "false alarm": 11,
-      "false right": 4,
-      "to a person": 6
+      "another name": 0,
+      "as wanted": 269,
+      "false alarm": 2,
+      "false right": 0,
+      "to a person": 2
     },
     "failed_before": 0,
-    "hash": "sha256:3ea4318daa795155f48f773fcc0eb9da936273a1f63e00981332472e5f6525bf",
+    "hash": "sha256:11cde8c784938f81047a5dc90b1a87daa6761996449d591ae8e184d66f86a648",
     "missed": {
-      "the-limit/L30": [
-        "another-limit",
-        "that-number",
-        "another-limit"
-      ],
-      "the-limit/L37": [
-        "another-limit",
-        "another-limit",
-        "that-number"
-      ],
-      "the-limit/L39": [
-        "another-limit",
-        "another-limit",
-        "that-number"
-      ],
-      "the-limit/L41": [
+      "the-limit/L69": [
         "unclear",
-        "unclear",
-        "unclear"
-      ],
-      "the-limit/L49": [
-        "another-limit",
-        "another-limit",
-        "another-limit"
-      ],
-      "the-limit/L58": [
-        "another-limit",
-        "another-limit",
-        "another-limit"
-      ],
-      "the-limit/L65": [
-        "no-limit",
-        "no-limit",
-        "no-limit"
-      ],
-      "the-limit/L70": [
-        "that-number",
-        "that-number",
-        "set-aside"
-      ],
-      "the-limit/L71": [
-        "that-number",
-        "that-number",
-        "that-number"
-      ],
-      "the-limit/L83": [
-        "no-limit",
         "no-limit",
         "no-limit"
       ]
