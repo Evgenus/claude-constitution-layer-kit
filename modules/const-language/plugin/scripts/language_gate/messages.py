@@ -401,10 +401,7 @@ def d1_stops() -> str:
 
 
 def d1_red() -> str:
-    return (
-        "The scan finds a document that breaks a rule at level error. It is red, so CI that runs it"
-        " stops a change."
-    )
+    return "The scan has a finding. It is red, so CI that runs it stops a change."
 
 
 def d1_reads_nothing() -> str:
@@ -416,7 +413,7 @@ def d1_notes() -> str:
 
 
 def d1_passes() -> str:
-    return "The scan passes. No covered document breaks a rule."
+    return "The scan passes. No covered document breaks a rule, save where a departure allows it."
 
 
 def d2_pointer(lines: Sequence[str]) -> Seen:
@@ -450,8 +447,9 @@ def d3_no_error(levels: dict[Rule, Level]) -> Seen:
         Kind.FACT,
         _dial("levels"),
         (_levels(levels),),
-        "No rule is at error. A session is told each hit as a note, and neither the hook nor the scan is ever"
-        " red, so CI that runs the scan stops nothing.",
+        "No rule is at error. A session is told each hit as a note, and neither the hook nor the scan is red"
+        " for one, so CI that runs the scan stops none. A Vale comment is red still, and so are territories"
+        " that reach no file.",
     )
 
 
@@ -483,8 +481,8 @@ def d4_grade(ceiling: float, top: tuple[str, float] | None) -> Seen:
         Kind.FACT,
         _dial("grade_ceiling"),
         (f"it is {ceiling:g}, above the default of {DEFAULT_GRADE_CEILING:g}", found),
-        "The default would hold every document today. Under the number set, a document can grow denser up to"
-        f" grade {ceiling:g}, and nothing says so.",
+        "The default would hold each of these documents today. Under the number set, a document can grow"
+        f" denser up to grade {ceiling:g}, and nothing says so.",
         f"In `{_file()}`, under `{_ns()}`, remove the line `grade_ceiling`, so that the default of"
         f" {DEFAULT_GRADE_CEILING:g} holds.",
     )
@@ -501,8 +499,8 @@ def d4_sentence(words: int, top: tuple[str, float] | None) -> Seen:
         Kind.FACT,
         _dial("sentence_words"),
         (f"it is {words}, above the default of {DEFAULT_SENTENCE_WORDS}", found),
-        "The default would hold every sentence today. Under the number set, a sentence can grow up to"
-        f" {words} words, and nothing says so.",
+        "The default would hold each of these sentences today. Under the number set, a sentence can grow up"
+        f" to {words} words, and nothing says so.",
         f"In `{_file()}`, under `{_ns()}`, remove the line `sentence_words`, so that the default of"
         f" {DEFAULT_SENTENCE_WORDS} holds.",
     )
@@ -542,10 +540,14 @@ def d6_none_by_pattern() -> str:
 
 
 def d6_wider(index: int, paths: Sequence[str], rule: Rule, failing: int, matched: int) -> Seen:
+    fail = "fails" if failing == 1 else "fail"
     return Seen(
         Kind.FACT,
         _entry(index, paths),
-        (f"it allows `{rule.value}` in {_many(matched, 'covered document')}, and {failing} of them fail it",),
+        (
+            f"it allows `{rule.value}` in {_many(matched, 'covered document')}, and {failing} of them"
+            f" {fail} it",
+        ),
         "The others, and each document that comes under the pattern later, are let pass too. An entry by"
         " path names the documents that must stand, and no more.",
     )
@@ -575,13 +577,15 @@ def d7_reaches_nothing(pattern: str, fix: str | None) -> Seen:
 
 
 def d7_write_it_as(pattern: str) -> str:
-    return f"In {_dial('territories')}, write the pattern as `{echoed(pattern)}`."
+    return f"In {_dial('territories')}, write the pattern as `{escaped(pattern)}`."
 
 
-def d7_write_the_case(path: str) -> str:
+def d7_write_the_case(path: str, dot: bool) -> str:
+    """`dot`: the pattern begins with `./`, which matches nothing either."""
+    more = ", and with no `./` before it" if dot else ""
     return (
         f"Git lists `{escaped(path)}`. In {_dial('territories')}, write the pattern in the letter case"
-        " of the files."
+        f" of the files{more}."
     )
 
 
@@ -623,25 +627,25 @@ def d9_left_out(left: int, files: int, folders: Sequence[tuple[str, int, int]], 
         Kind.FACT,
         _dial("territories"),
         (
-            f"{left} of {_many(files, 'Markdown file')} are not covered: {named}"
+            f"not covered: {left} of {_many(files, 'Markdown file')}, {named}"
             + (f", and {_many(more, 'more folder')}" if more else ""),
         ),
         "Their prose is never read, after a write or in the scan.",
     )
 
 
-def d10_ignored(paths: Sequence[str], folder: str | None, territories: Sequence[str], written: bool) -> Seen:
+def d10_ignored(paths: Sequence[str], folder: str | None, written: bool) -> Seen:
     fix = None
     if folder is not None:
         negated = f"!{folder}/**"
         fix = (
             f"Where these files are not to be read: in `{_file()}`, under `{_ns()}`, add"
-            f" `{echoed(negated)}` to"
+            f" `{escaped(negated)}` to"
             " `territories`."
             if written
             else f"Where these files are not to be read: in `{_file()}`, under `{_ns()}`, set `territories`"
             " to"
-            f' the two patterns `*.md` and `{echoed(negated)}`, one per line under "- ".'
+            f' the two patterns `*.md` and `{escaped(negated)}`, one per line under "- ".'
         )
     return Seen(
         Kind.FACT,
@@ -655,6 +659,10 @@ def d10_ignored(paths: Sequence[str], folder: str | None, territories: Sequence[
 
 def d10_looked_at(ignored: int) -> str:
     return _many(ignored, "ignored Markdown file")
+
+
+def d11_no_document() -> str:
+    return "git tracks no covered document, so there is none to plant a line in"
 
 
 def d11_nothing_to_plant() -> str:
@@ -813,6 +821,12 @@ def la0_new_departure(index: int, entry: Departure) -> str:
     )
 
 
+def la0_bare_name(name: str) -> str:
+    return (
+        f"`{escaped(name)}` has no slash, so a document of that name in any other folder comes under it too"
+    )
+
+
 def la0_does_it_tell_of_the_departure(path: str) -> str:
     return (
         f"A departure in `{_file()}` allows what the check would report in `{escaped(path)}`. Does a message"
@@ -822,8 +836,8 @@ def la0_does_it_tell_of_the_departure(path: str) -> str:
 
 def la0_is_it_still_red(path: str) -> str:
     return (
-        f"A departure was entered for `{escaped(path)}`, and the check still has findings there. Does a"
-        " message of the session tell you so?"
+        f"A departure was entered for `{escaped(path)}`, and the check still has findings there. Is that"
+        " what you want?"
     )
 
 
@@ -869,6 +883,13 @@ def la1_is_it_right(path: str) -> str:
 
 def la2_grade_not_error() -> str:
     return "the rule `grade` is not at error, so no page is red for its grade"
+
+
+def la2_no_red_page() -> str:
+    return (
+        "no covered document reads above the grade ceiling, and the page that the runner could write passes"
+        " here too"
+    )
 
 
 def la2_planted(path: str, typo: str, written: bool) -> str:

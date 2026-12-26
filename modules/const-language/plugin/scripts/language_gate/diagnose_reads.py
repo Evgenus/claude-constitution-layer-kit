@@ -6,14 +6,17 @@ before a session and behind the fence after one, so that what it says is what th
 
 from __future__ import annotations
 
+import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from constitution_layer_kit.diagnose import dials as shared_dials
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.diagnose.stream import mapping
 from constitution_layer_kit.errors import ConfigurationFailure
+from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
@@ -47,14 +50,16 @@ def own(project: Project) -> LanguageDials:
 def documents(project: Project) -> list[str]:
     """The Markdown files that git lists, tracked and untracked, the ignored ones aside: those the scan
     reads."""
-    listed = project.git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
-    return sorted({path for path in listed if path and is_markdown(path) and (project.root / path).is_file()})
+    return _markdown(project, "--cached", "--others")
 
 
 def ignored(project: Project) -> list[str]:
     """The Markdown files that git ignores in the checkout: the scan never lists them."""
-    asked = ("ls-files", "-z", "--others", "--ignored", "--exclude-standard")
-    listed = project.git(*asked).split("\0")
+    return _markdown(project, "--others", "--ignored")
+
+
+def _markdown(project: Project, *which: str) -> list[str]:
+    listed = project.git("ls-files", "-z", *which, "--exclude-standard").split("\0")
     return sorted({path for path in listed if path and is_markdown(path) and (project.root / path).is_file()})
 
 
@@ -70,7 +75,7 @@ def covered(project: Project, found: LanguageDials, paths: Sequence[str]) -> lis
 
 # ---------------------------------------------------------------- the lines of the scan
 
-HEAD = re.compile(r"(?P<path>.+?):(?P<line>\d+): (?P<rest>.*)")
+HEAD = re.compile(r"(?P<path>.+?):\d+: (?P<rest>.*)")
 FORMS: tuple[tuple[Key, re.Pattern[str]], ...] = (
     (Key.L1, re.compile(r"the document reads at grade (?P<number>[\d.e+-]+) by Flesch–Kincaid, above the")),
     (Key.L2, re.compile(r"a sentence of (?P<number>\d+) words, over the limit of \d+ — ")),
@@ -84,12 +89,11 @@ NOTE_TAIL = re.compile(r" — reported, not red, while \S+\.levels\.\w+ is warni
 
 @dataclass(frozen=True, slots=True)
 class Said:
-    """One finding or note of the scan on a document: its key, the document, the line and the number the
-    headline gives, the grade or the words of a sentence, where it gives one."""
+    """One finding or note of the scan on a document: its key, the document as the scan writes its path, and
+    the number the headline gives, the grade or the words of a sentence, where it gives one."""
 
     key: Key
     path: str
-    line: int
     number: float | None
     note: bool
     text: str  # the headline as the scan printed it
@@ -119,46 +123,51 @@ def said_by(lines: Sequence[str]) -> list[Said]:
             if held is not None and held.start() == 0:
                 number = held.groupdict().get("number")
                 value = float(number) if number is not None else None
-                found.append(Said(key, head["path"], int(head["line"]), value, note, body))
+                found.append(Said(key, head["path"], value, note, body))
                 break
     return found
+
+
+def as_text(output: str) -> str:
+    """An answer of the hook as a reader sees it: a note, and a finding at `warn`, it hands to Claude Code as
+    the context of a JSON object."""
+    try:
+        held = mapping(json.loads(output)).get("hookSpecificOutput")
+    except (ValueError, RecursionError):
+        return output
+    return str(mapping(held).get("additionalContext", output))
 
 
 # ---------------------------------------------------------------- the hits under settings of a check's own
 
 
-def hits(
-    found: LanguageDials,
-    texts: Mapping[str, str],
-    change: Callable[[LanguageDials], LanguageDials] = lambda same: same,
-    departures: bool = True,
-) -> dict[str, list[Said]]:
-    """What the gate's own examination finds in each document under the dials as `change` leaves them, with
-    or without the departures. Every finding is one, a rule at warning a note; the copies Vale reads stand
-    in a temporary folder of the run. A Vale that cannot run stops the check that asked."""
-    held = change(found if departures else replace(found, departures=()))
-    allowed = lifted(held, sorted(texts))
+def hits(found: LanguageDials, texts: Mapping[str, str]) -> dict[str, list[Said]]:
+    """What the gate's own examination finds in each document under these dials. Every finding is one, a rule
+    at warning a note; the copies Vale reads stand in a temporary folder of the run. A Vale that cannot run
+    stops the check that asked."""
     try:
         waits = vale.Waits(lambda: vale.VERSION_SECONDS, lambda: None)
-        verdict = modes.examine(dict(texts), held, allowed, waits)
+        verdict = modes.examine(dict(texts), found, lifted(found, sorted(texts)), waits)
     except ConfigurationFailure as exc:
         raise CouldNotRun(messages.d0_no_vale(exc.broken.render())) from exc
     lines = [finding.render().split("\n")[0] for finding in verdict.findings] + list(verdict.notes)
+    written = {escaped(path): path for path in texts}  # the scan escapes a path in its lines
     by_path: dict[str, list[Said]] = {path: [] for path in texts}
     for each in said_by(lines):
-        by_path.setdefault(each.path, []).append(each)
+        if each.path in written:
+            by_path[written[each.path]].append(each)
     return by_path
+
+
+def with_no_departure(found: LanguageDials) -> LanguageDials:
+    return replace(found, departures=())
 
 
 FLOOR_GRADE = -1000.0  # a ceiling no prose is under: plain short sentences can read below grade 0
 
 
-def measured(level: Level) -> Callable[[LanguageDials], LanguageDials]:
+def measured(found: LanguageDials) -> LanguageDials:
     """Dials under which every document's grade and every sentence's words are said: a ceiling no grade is
-    under, a limit of one word, both at `level`, the other rules off."""
-
-    def change(found: LanguageDials) -> LanguageDials:
-        levels = {rule: Level.OFF for rule in Rule} | {Rule.GRADE: level, Rule.SENTENCE: level}
-        return replace(found, grade_ceiling=FLOOR_GRADE, sentence_words=1, levels=levels)
-
-    return change
+    under, a limit of one word, both at error, the other rules off, and no departure."""
+    levels = {rule: Level.OFF for rule in Rule} | {Rule.GRADE: Level.ERROR, Rule.SENTENCE: Level.ERROR}
+    return replace(found, grade_ceiling=FLOOR_GRADE, sentence_words=1, levels=levels, departures=())

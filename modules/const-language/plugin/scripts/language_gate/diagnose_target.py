@@ -24,14 +24,7 @@ PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can na
 INSTRUCTIONS = frozenset({"CLAUDE.md", "AGENTS.md", "CLAUDE.local.md"})
 PERSON = ("user.name=The User", "user.email=user@example.invalid", "commit.gpgSign=false")
 # Short sentences of short words, each a plain line no rule reports: the planted texts are made of them.
-LINES = (
-    "The shop opens at eight.",
-    "We count the stock each week.",
-    "The count goes in the book.",
-    "Each shelf has its own sheet.",
-    "A full box goes to the back.",
-    "The last one out shuts the door.",
-)
+LINES = ("The shop opens at eight.", "We count the stock each week.")
 
 
 @dataclass(frozen=True, slots=True)

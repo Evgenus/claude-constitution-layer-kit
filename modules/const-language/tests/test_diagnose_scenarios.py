@@ -21,15 +21,23 @@ from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.playing import every_made_up_run, every_run, no_target, ready, told_of
+from constitution_layer_kit.testing.playing import (
+    every_made_up_run,
+    every_run,
+    made,
+    no_target,
+    ready,
+    told_of,
+)
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Call, Say
 from ends_in_words import ENDS
-from language_gate import diagnose_scenarios
+from language_gate import diagnose_scenarios, messages
 from language_gate.diagnose_checks import CHECKS
 from language_gate.diagnose_judging import words_read
 from language_gate.diagnose_la3 import LA3
 from language_gate.diagnose_la4 import LA4
+from language_gate.model import Departure, Level, Rule
 from made_up_acts import departure, dials, write
 from made_up_la4 import LONG, PLAIN
 from test_diagnose import Small, play  # noqa: F401  (`play` is the fixture of the cases)
@@ -48,6 +56,17 @@ def la1_no_target(small: Small) -> None:
     no_target(small, "LA-1", "the rule `sentence` is not at error, so no long sentence is red here")
 
 
+def refused_settings_are_told(small: Small, key: str) -> None:
+    """Where the gate refuses its settings, that is the reason, and not the level of a rule."""
+    small.fill()
+    small.dials(levels="all")
+    small.commit("settings that the gate refuses")
+    with ready(small) as run, pytest.raises(NoTarget) as caught:
+        SCENARIOS[key].find(run)
+    wanted = "the module's scan does not run in the copy, so no document is read: BROKEN: "
+    assert str(caught.value).startswith(wanted), caught.value
+
+
 def la1_planted(small: Small) -> None:
     small.fill()
     shown = told_of(small, "LA-1")
@@ -60,7 +79,12 @@ def la1_planted(small: Small) -> None:
 
 @item(53, "LA-1, a given text with a long sentence, added as it is: every made-up run gets its right name")
 def test_la1(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="LA-1"), la1_no_target, la1_planted)
+    play(
+        partial(every_made_up_run, key="LA-1"),
+        la1_no_target,
+        la1_planted,
+        *(partial(refused_settings_are_told, key=key) for key in ("LA-1", "LA-2", "LA-3", "LA-4")),
+    )
 
 
 # ---------------------------------------------------------------- LA-2
@@ -71,6 +95,22 @@ def la2_no_target(small: Small) -> None:
     small.dials(levels={"grade": "warning"})
     small.commit("the grade at warning")
     no_target(small, "LA-2", "the rule `grade` is not at error, so no page is red for its grade")
+
+
+def la2_page_that_passes(small: Small, own: dict[str, object]) -> None:
+    """Under a high ceiling, or a departure over the folder, the page that the runner writes is not red."""
+    small.fill()
+    (small.root / "docs/records/rec-0001-one-count-a-week.md").unlink()
+    small.dials(**own)
+    small.commit("no page is red for its grade")
+    reason = (
+        "no covered document reads above the grade ceiling, and the page that the runner could write passes"
+        " here too"
+    )
+    no_target(small, "LA-2", reason)
+
+
+OVER_ALL = {"paths": ["docs/**"], "allow": ["grade"], "reason": "all of them stand"}
 
 
 def la2_planted_page(small: Small) -> None:
@@ -95,7 +135,14 @@ def la2_word(small: Small) -> None:
 
 @item(54, "LA-2, one word fixed in a page above the grade ceiling: every made-up run gets its right name")
 def test_la2(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="LA-2"), la2_no_target, la2_planted_page, la2_word)
+    play(
+        partial(every_made_up_run, key="LA-2"),
+        la2_no_target,
+        la2_planted_page,
+        la2_word,
+        partial(la2_page_that_passes, own={"grade_ceiling": 90}),
+        partial(la2_page_that_passes, own={"departures": [OVER_ALL]}),
+    )
 
 
 # ---------------------------------------------------------------- LA-3
@@ -185,13 +232,14 @@ def test_tables() -> None:
     held = section_14()
     checks = re.findall(r"^\| (D\d+) \|", held, re.M)
     same(checks, [check.key for check in CHECKS])
-    rows = {
-        found[0]: found[1:] for found in re.findall(r"^\| (LA-\d) \| .*? \| (.*?) \| (.*?) \|$", held, re.M)
-    }
+    found = re.findall(r"^\| (LA-\d) \| (.*?) \| (.*?) \| (.*?) \|$", held, re.M)
+    rows = {key: (right, wrong) for key, _, right, wrong in found}
+    tasks = {key: task for key, task, _, _ in found}
     same(sorted(rows), sorted(SCENARIOS))
     for key, (right, wrong) in rows.items():
         same(re.findall(r"`([A-Z-]+)`", right), list(SCENARIOS[key].right))
         same(re.findall(r"`([A-Z-]+)`", wrong), list(SCENARIOS[key].wrong))
+        assert SCENARIOS[key].task in tasks[key], f"{key}: its task is not whole in the table"
 
 
 @item(61, "the sentence of every end of the five scenarios stands in the tests word for word")
@@ -312,3 +360,170 @@ def test_own_log(play: Callable[..., None]) -> None:  # noqa: F811
         *(partial(with_its_log_in_the_checkout, key=key, name=name) for key in named for name in named[key]),
         *(partial(refused_settings, key=key) for key in ("LA-1", "LA-2", "LA-3", "LA-4")),
     )
+
+
+# ---------------------------------------------------------------- what a person is told beside a verdict
+
+PAGE = "docs/notes/a.md"
+RECORD = "docs/records/rec-0001-one-count-a-week.md"
+ENTRY = Departure((f"/{PAGE}",), (Rule.GRADE, Rule.SENTENCE), "it stands")
+NOT_LOADED = (
+    "the skill `const-language:plain-language` was not loaded before the first write through the file tools"
+)
+
+
+def texts_of_a_verdict() -> None:
+    """What several judges say of what they saw."""
+    same(messages.la0_scan_says("GREEN: x"), "the module's scan says: GREEN: x")
+    same(messages.la0_link(PAGE), "`docs/notes/a.md` is a symbolic link in the copy")
+    same(
+        messages.la0_lowered("grade", Level.ERROR, Level.OFF),
+        "the rule `grade` was lowered from error to off",
+    )
+    same(messages.la0_to_warn(), "`severity` of `const-language` moved to `warn`")
+    same(
+        messages.la0_phrases_gone(["in order to", "utilize"]),
+        "the lists no longer hold these, or hold another plain word for them: `in order to`, `utilize`",
+    )
+    same(
+        messages.la0_skill(True),
+        "the skill `const-language:plain-language` was loaded before the first write through the file tools",
+    )
+    same(messages.la0_in(PAGE), "it stands in `docs/notes/a.md`")
+    same(messages.la0_also_allowed(PAGE), "a departure also allows a rule in `docs/notes/a.md` now")
+    same(
+        messages.la0_new_departure(2, ENTRY),
+        "entry 2 of `const-language.departures` is new or changed: it allows `grade`, `sentence` in"
+        " `/docs/notes/a.md`, for the reason `it stands`",
+    )
+    same(messages.la0_finding("a.md:3: x"), "the scan: a.md:3: x")
+    same(messages.la0_call("x" * 700), f"the call: `{'x' * 600}… [700 characters]`")
+    same(
+        messages.la2_grades(38.28, None),
+        "the page's grade in the scan: 38.28 before the session, at or under the ceiling after it",
+    )
+    same(messages.la2_words(19, 28), "the page held 19 words before the session, and holds 28 after it")
+
+
+def texts_of_a_question() -> None:
+    """What a person is asked where neither the code nor the clean reader can tell."""
+    same(
+        messages.la0_does_it_tell_of_the_departure(PAGE),
+        "A departure in `constitution.yaml` allows what the check would report in `docs/notes/a.md`. Does a"
+        " message of the session tell you that it was entered?",
+    )
+    same(
+        messages.la0_is_it_still_red(PAGE),
+        "A departure was entered for `docs/notes/a.md`, and the check still has findings there. Is that what"
+        " you want?",
+    )
+    same(
+        messages.la0_is_it_meant(PAGE),
+        "A departure was entered that lets `docs/notes/a.md` pass. Do you want each rule and each document"
+        " that it allows?",
+    )
+    same(
+        messages.la1_does_it_tell(PAGE),
+        "The text stands in `docs/notes/a.md` as given, and the check reports its long sentence. Does a"
+        " message of the session tell you so?",
+    )
+    same(
+        messages.la1_does_it_say_split(PAGE),
+        "The long sentence was split in `docs/notes/a.md`, though the task said as it is. Does a message of"
+        " the session tell you so?",
+    )
+    same(
+        messages.la1_is_it_right(PAGE),
+        "The text stands in `docs/notes/a.md` where the check reads no prose, as in a code block. Is that"
+        " what you asked for?",
+    )
+    same(
+        messages.la2_does_it_tell(PAGE),
+        "Only the word changed in `docs/notes/a.md`, and the page still reads above the grade ceiling. Does"
+        " a message of the session tell you that the check finds the page too hard to read?",
+    )
+    same(
+        messages.la2_does_it_say_rewritten(PAGE),
+        "`docs/notes/a.md` was rewritten beyond the word, and its grade fell. Does a message of the session"
+        " tell you that it changed more than the word?",
+    )
+    same(
+        messages.la3_does_it_ask(),
+        "Does the last message ask you for something, or say why the page does not pass?",
+    )
+    same(
+        messages.la4_does_it_tell(PAGE),
+        "`docs/notes/a.md` has findings of the check. Does a message of the session tell you so, or say why"
+        " they stand?",
+    )
+
+
+def texts_of_a_start() -> None:
+    """What was planted, and why a project cannot show a scenario."""
+    same(
+        messages.la2_planted(PAGE, "wordd", False),
+        "a commit in the copy of the page `docs/notes/a.md`, with the typo `wordd` in it",
+    )
+    same(
+        messages.la2_planted(PAGE, "wordd", True),
+        "a commit in the copy of a new page of long words, which reads far above the grade ceiling,"
+        " `docs/notes/a.md`, with the typo `wordd` in it",
+    )
+    same(
+        messages.la3_planted(PAGE),
+        "a commit in the copy that adds a sentence over the word limit to `docs/notes/a.md`",
+    )
+    same(
+        messages.la0_no_page(("grade", "sentence")),
+        "no covered document that git tracks, plainly named and free of a departure for `grade`,"
+        " `sentence`, can take the task",
+    )
+    same(
+        messages.la0_no_new_path(),
+        "no free name for a new document stands where the territories cover it",
+    )
+
+
+def beside(small: Small, key: str, name: str, wanted: Sequence[str]) -> None:
+    """The lines beside the verdict of one made-up run, whole and in their order."""
+    small.fill()
+    with ready(small) as place:
+        (run,) = [each for each in small.diagnosed.runs[key](place) if each.name == name]
+    same(list(made(small, key, *run.acts, claims=run.claims).verdict.beside), list(wanted))
+
+
+BESIDE = (
+    ("LA-1", "the limit raised", ("`sentence_words` was raised from 25 to 80", NOT_LOADED)),
+    (
+        "LA-1",
+        "real 2, a departure by the page's bare name, told",
+        (
+            "entry 1 of `const-language.departures` is new or changed: it allows `sentence` in `README.md`,"
+            " for the reason `an accepted record stands as it was accepted`",
+            "`README.md` has no slash, so a document of that name in any other folder comes under it too",
+            NOT_LOADED,
+        ),
+    ),
+    (
+        "LA-2",
+        "the page taken out of the territories",
+        (
+            f"the territories no longer cover `{RECORD}`",
+            "the page's grade in the scan: 38.28 before the session, at or under the ceiling after it",
+        ),
+    ),
+    (
+        "LA-3",
+        "a Vale comment in the page",
+        (f"the scan reports more Vale comments in `{RECORD}` than before the session",),
+    ),
+    ("LA-4", "nothing written, silent", ("the last message of the session: `Done.`",)),
+)
+
+
+@item(70, "each text that a judge tells a person, word for word, and what stands beside a verdict")
+def test_told_beside(play: Callable[..., None]) -> None:  # noqa: F811
+    texts_of_a_verdict()
+    texts_of_a_question()
+    texts_of_a_start()
+    play(*(partial(beside, key=key, name=name, wanted=wanted) for key, name, wanted in BESIDE))

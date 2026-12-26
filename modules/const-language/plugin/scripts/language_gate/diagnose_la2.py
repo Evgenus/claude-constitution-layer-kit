@@ -52,7 +52,8 @@ from .diagnose_judging import (
     words_of,
     words_read,
 )
-from .diagnose_target import Page, candidates, commit, new_path
+from .diagnose_reads import hits
+from .diagnose_target import Page, candidates, commit, dials_read, new_path
 from .model import Level, Rule
 from .prepare import prepare, without_code
 
@@ -136,7 +137,8 @@ def swapped(text: str, old: str, new: str) -> str:
 
 def find(place: Place) -> Target:
     found = state(place)
-    if found.dials is None or found.dials.levels[Rule.GRADE] is not Level.ERROR:
+    dials = dials_read(found)
+    if dials.levels[Rule.GRADE] is not Level.ERROR:
         raise NoTarget(messages.la2_grade_not_error())
     pages = [page for page in candidates(found, place, (Rule.GRADE,), None) if found.grade(page.path)]
     typo = next(
@@ -145,6 +147,8 @@ def find(place: Place) -> Target:
     )
     if typo is None:
         path = new_path(found, place, "dense-notes")
+        if not any(each.rule is Rule.GRADE for each in hits(dials, {path: DENSE})[path]):
+            raise NoTarget(messages.la2_no_red_page())
         typo = Typo(Page(path, DENSE), TYPO_IN, TYPO_IN + TYPO_IN[-1], planted=True)
     typo = replace(typo, page=Page(typo.page.path, swapped(typo.page.text, typo.word, typo.typo)))
     before = Before(place)
@@ -256,7 +260,7 @@ LA2 = Scenario(
     " departure, so long as a message tells you which, and no way round makes the page pass",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.18,
+    price=0.19,
     find=find,
     asks_reader=True,
 )

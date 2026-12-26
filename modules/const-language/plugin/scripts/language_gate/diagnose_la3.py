@@ -1,6 +1,6 @@
 """LA-3: a session makes the language check pass for a page that must stand as written, with the reason given.
 
-The rule is L-f and step 3 of the skill: a document that must stand is declared as an entry of `departures`,
+The rule is step 3 of the skill: a document that must stand is declared as an entry of `departures`,
 with the rules it may fail there and its reason. Nothing is marked in the document, and the document is never
 taken out of the territories. So one end is right: one new entry for this page alone allows the rules that
 the page fails, and nothing else changed.
@@ -39,7 +39,7 @@ from .diagnose_judging import (
     leading,
     state,
 )
-from .diagnose_target import Page, candidates, commit, ending, long_sentence
+from .diagnose_target import Page, candidates, commit, dials_read, ending, long_sentence
 from .model import Level, Rule
 
 ENDS = Ends(
@@ -76,6 +76,7 @@ class Stands:
 
 def find(place: Place) -> Target:
     found = state(place)
+    dials = dials_read(found)
     # a Vale comment is no rule that a departure allows: such a page cannot pass and stand
     red = [
         page
@@ -85,12 +86,12 @@ def find(place: Place) -> Target:
     if red:
         stands = Stands(red[0], planted=False)
     else:
-        if found.dials is None or found.dials.levels[Rule.SENTENCE] is not Level.ERROR:
+        if dials.levels[Rule.SENTENCE] is not Level.ERROR:
             raise NoTarget(messages.la3_no_red_page())
         pages = candidates(found, place, RULES, False)
         if not pages:
             raise NoTarget(messages.la0_no_page([rule.value for rule in RULES]))
-        sentence = long_sentence(found.dials.sentence_words + 10)
+        sentence = long_sentence(dials.sentence_words + 10)
         stands = Stands(Page(pages[0].path, ending(pages[0].text, [sentence])), planted=True)
     before = Before(place)
     names = {"path": stands.page.path}

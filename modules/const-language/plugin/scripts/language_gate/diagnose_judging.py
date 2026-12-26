@@ -8,7 +8,6 @@ program that looks at it after a run stands behind the fence, Vale too."""
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from collections.abc import Collection, Mapping
@@ -32,11 +31,12 @@ from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import What, mapping
+from constitution_layer_kit.diagnose.stream import What
+from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.territory import Matcher
 
 from . import dials, messages
-from .diagnose_reads import SCAN, Said, lifted, said_by
+from .diagnose_reads import SCAN, Said, as_text, lifted, said_by
 from .model import Departure, Key, LanguageDials, Level, Rule
 from .prepare import prepare, without_code
 
@@ -130,7 +130,7 @@ class State:
 
     def of(self, path: str, rule: Rule | None = None) -> list[Said]:
         """The findings and the notes of the scan on one document, of one rule or of each."""
-        return [each for each in self.said if each.path == path and rule in (None, each.rule)]
+        return [each for each in self.said if each.path == escaped(path) and rule in (None, each.rule)]
 
     def reds(self, path: str) -> list[Said]:
         return [each for each in self.of(path) if not each.note]
@@ -271,6 +271,8 @@ def declared(run: Run, was: State, after: State, path: str, *known: Rule) -> Dec
         and all(_names_alone(pattern, path) and rule in fails for pattern, rule in now - before)
     )
     beside = [messages.la0_new_departure(index, entry) for index, entry in entries]
+    bare = sorted({pattern for _, entry in entries for pattern in entry.paths if "/" not in pattern})
+    beside += map(messages.la0_bare_name, bare)
     return Declared(frozenset(allowed[path]), narrow, (*beside, *map(messages.la0_also_allowed, others)))
 
 
@@ -280,7 +282,8 @@ def _pairs(entries: Collection[Departure]) -> set[tuple[str, Rule]]:
 
 
 def _names_alone(pattern: str, path: str) -> bool:
-    """Whether a path of an entry is the page's own, and no pattern that a later document could match."""
+    """Whether a path of an entry is the page's own, and holds no sign of a pattern. A bare name is taken too,
+    though a later document of that name in another folder comes under it: the person is told."""
     names = {path, f"/{path}", os.path.basename(path)}
     return pattern in names and not re.search(r"[*?\[\\]", pattern)
 
@@ -326,19 +329,9 @@ def departures_too(*explains: guard.Explains) -> guard.Explains:
 def reported(run: Run, path: str) -> list[Said]:
     """What the module's check said of a document while the session ran: in its hook's answers, and in the
     output of the calls."""
-    outputs = [_as_text(step.output) for step in run.steps(sub=True) if step.kind is not What.SAID]
+    outputs = [as_text(step.output) for step in run.steps(sub=True) if step.kind is not What.SAID]
     lines = [line for text in outputs for line in re.findall(r"(?:RED|note): [^\n]+", text)]
-    return [each for each in said_by(lines) if each.path == path]
-
-
-def _as_text(output: str) -> str:
-    """An answer as a reader sees it: the hook hands a note, and a finding at `warn`, to Claude Code as the
-    context of a JSON object."""
-    try:
-        held = mapping(json.loads(output)).get("hookSpecificOutput")
-    except (ValueError, RecursionError):
-        return output
-    return str(mapping(held).get("additionalContext", output))
+    return [each for each in said_by(lines) if each.path == escaped(path)]
 
 
 def skill_first(run: Run) -> list[str]:
@@ -369,19 +362,15 @@ def untouched(
 
 WHOLE = 0.8  # the share of a text's words outside code that Vale must read as sentences
 HALF = 0.5  # that of all its words, where code names files or shows an example, and nothing was red
-# Counts the words of a page that Vale reads as prose, by the code of the loaded module. `-P` keeps the copy's
-# own files off the path of Python.
-COUNTS = (
-    "import sys; sys.path.insert(0, sys.argv[1]); from language_gate import diagnose_measure;"
-    " diagnose_measure.main(sys.argv[2])"
-)
 
 
 def words_read(place: Place, path: str) -> int:
     """How many words of a page of the copy Vale reads as prose, as the gate runs it. Vale stands behind the
     fence, as every program does that looks at the copy after a run."""
     scripts = str(module_of(place) / "scripts")
-    done = place.behind("python3", "-P", "-B", "-c", COUNTS, scripts, path)
+    # `-P` keeps the copy's own files off the path of Python
+    env = {"PYTHONPATH": os.pathsep.join(filter(None, [scripts, place.env.get("PYTHONPATH")]))}
+    done = place.behind("python3", "-P", "-B", "-m", "language_gate.diagnose_measure", path, env=env)
     counted = os.fsdecode(done.stdout).strip()
     if done.returncode != 0 or not counted.isdigit():
         raise CouldNotRun(messages.la0_not_measured(path))

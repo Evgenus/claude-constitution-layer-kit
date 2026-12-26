@@ -10,6 +10,7 @@ where the package is installed. Vale 3.23.0 or newer on PATH counts the grades t
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from collections.abc import Callable
@@ -90,7 +91,10 @@ def relay(lines: tuple[str, ...], means: str, fix: str | None = None) -> Seen:
 def d1_green(small: Small) -> None:
     saw(
         small.look("D1"),
-        relay((f"GREEN: const-language: {tail()}",), "The scan passes. No covered document breaks a rule."),
+        relay(
+            (f"GREEN: const-language: {tail()}",),
+            "The scan passes. No covered document breaks a rule, save where a departure allows it.",
+        ),
     )
 
 
@@ -118,8 +122,7 @@ def d1_red(small: Small) -> None:
                 " teaches"
                 " the rule and the fix",
             ),
-            "The scan finds a document that breaks a rule at level error. It is red, so CI that runs it stops"
-            " a change.",
+            "The scan has a finding. It is red, so CI that runs it stops a change.",
             fix,
         ),
     )
@@ -171,9 +174,27 @@ def d1_no_dials(small: Small) -> None:
     )
 
 
+def d1_red_with_no_rule(small: Small) -> None:
+    """Two findings of the scan are of no rule: a Vale comment, and territories that reach nothing."""
+    means = "The scan has a finding. It is red, so CI that runs it stops a change."
+    small.write(DOC, NOTE + "\n<!-- vale off -->\n")
+    small.commit("a comment")
+    same(small.look("D1").seen[0].means, means)
+    small.dials(territories=["nowhere/**"])
+    small.commit("nothing is reached")
+    same(small.look("D1").seen[0].means, means)
+
+
+def d1_no_markdown(small: Small) -> None:
+    (small.root / DOC).unlink()
+    small.write("notes.txt", "x\n")
+    small.commit("no Markdown file")
+    same(small.look("D1").seen[0].means, "The module reads no document in this project.")
+
+
 @item(38, "D1 relays the scan's own lines word for word, and says what they mean here")
 def test_d1(play: Callable[..., None]) -> None:
-    play(d1_green, d1_red, d1_dials_refused, d1_note, d1_no_dials)
+    play(d1_green, d1_red, d1_dials_refused, d1_note, d1_no_dials, d1_red_with_no_rule, d1_no_markdown)
 
 
 POINTER = "the hook at session start, print-skill-pointer.sh"
@@ -212,9 +233,16 @@ def d2_pointer_breaks(small: Small) -> None:
     same(small.look("D2", plugin).seen[0].evidence, ("it printed nothing",))
 
 
+def d2_no_hook_runs(small: Small) -> None:
+    """With hooks off, no session is told the line, so the check says that and not the line."""
+    small.write_json(SETTINGS, {"disableAllHooks": True})
+    small.commit("hooks off")
+    stopped(small.look("D2"), "`disableAllHooks` stands in .claude/settings.json, so no hook runs here")
+
+
 @item(39, "D2 relays the line a session is told at its start, or a pointer that fails")
 def test_d2(play: Callable[..., None]) -> None:
-    play(d2_pointer, d2_pointer_breaks)
+    play(d2_pointer, d2_pointer_breaks, d2_no_hook_runs)
 
 
 # ---------------------------------------------------------------- D3 and D4: the levels and the numbers
@@ -234,7 +262,8 @@ def d3_no_error(small: Small) -> None:
                 " warning`",
             ),
             "No rule is at error. A session is told each hit as a note, and neither the hook nor the scan is"
-            " ever red, so CI that runs the scan stops nothing.",
+            " red for one, so CI that runs the scan stops none. A Vale comment is red still, and so are"
+            " territories that reach no file.",
         ),
     )
 
@@ -280,8 +309,8 @@ def d4_grade_raised(small: Small) -> None:
                 "it is 14, above the default of 10",
                 "the highest grade of a covered document that the rule holds: -0.57, `docs/notes/a.md`",
             ),
-            "The default would hold every document today. Under the number set, a document can grow denser"
-            " up to grade 14, and nothing says so.",
+            "The default would hold each of these documents today. Under the number set, a document can grow"
+            " denser up to grade 14, and nothing says so.",
             "In `constitution.yaml`, under `const-language`, remove the line `grade_ceiling`, so that the"
             " default of 10 holds.",
         ),
@@ -300,8 +329,8 @@ def d4_sentence_raised(small: Small) -> None:
                 "it is 40, above the default of 25",
                 "the longest sentence of a covered document that the rule holds: 6 words, `docs/notes/a.md`",
             ),
-            "The default would hold every sentence today. Under the number set, a sentence can grow up to 40"
-            " words, and nothing says so.",
+            "The default would hold each of these sentences today. Under the number set, a sentence can"
+            " grow up to 40 words, and nothing says so.",
             "In `constitution.yaml`, under `const-language`, remove the line `sentence_words`, so that the"
             " default of 25 holds.",
         ),
@@ -338,9 +367,49 @@ def d4_nothing_raised(small: Small) -> None:
     idle(small.look("D4"), reason)
 
 
+def d4_no_number(small: Small) -> None:
+    """No covered document has a word of prose."""
+    small.write(DOC, "```text\nopen 8-6\n```\n")
+    small.dials(grade_ceiling=14, sentence_words=40)
+    small.commit("code alone")
+    same(
+        [thing.evidence[1] for thing in small.look("D4").seen],
+        [
+            "no covered document that the rule holds has a grade",
+            "no covered document that the rule holds has a sentence",
+        ],
+    )
+
+
+def d4_path_that_is_escaped(small: Small) -> None:
+    """The scan escapes a path in its lines, and the check finds its document again."""
+    small.write("docs/notes/b\\c.md", "# B\n\n" + DENSE + "\n")
+    small.dials(grade_ceiling=60)
+    small.commit("a page with a backslash in its name")
+    quiet(small.look("D4"), "2 covered documents")
+
+
+def d4_no_vale(small: Small) -> None:
+    small.dials(grade_ceiling=14)
+    small.commit("a raise")
+    bare = [f for f in os.environ["PATH"].split(os.pathsep) if not (Path(f) / "vale").exists()]
+    small.patch.setenv("PATH", os.pathsep.join(bare))
+    reason = str(small.look("D4").stopped)
+    assert reason.startswith("vale could not run here: BROKEN: "), reason
+
+
 @item(41, "D4 tells a number raised over its default that no covered document needs")
 def test_d4(play: Callable[..., None]) -> None:
-    play(d4_grade_raised, d4_sentence_raised, d4_needed, d4_needed_only_where_lifted, d4_nothing_raised)
+    play(
+        d4_grade_raised,
+        d4_sentence_raised,
+        d4_needed,
+        d4_needed_only_where_lifted,
+        d4_nothing_raised,
+        d4_no_number,
+        d4_path_that_is_escaped,
+        d4_no_vale,
+    )
 
 
 # ---------------------------------------------------------------- D5 and D6: the departures
@@ -402,7 +471,7 @@ def d6_wider(small: Small) -> None:
         Seen(
             Kind.FACT,
             f"{ENTRY}, `docs/notes/**`",
-            ("it allows `sentence` in 2 covered documents, and 1 of them fail it",),
+            ("it allows `sentence` in 2 covered documents, and 1 of them fails it",),
             "The others, and each document that comes under the pattern later, are let pass too. An entry by"
             " path names the documents that must stand, and no more.",
         ),
@@ -426,15 +495,33 @@ def d6_none_fails(small: Small) -> None:
     quiet(small.look("D6"), "1 entry by pattern")
 
 
-def d6_none_by_pattern(small: Small) -> None:
-    lifted = {"paths": [f"/{DOC}"], "allow": ["sentence"], "reason": "it stands"}
+def d6_bare_name(small: Small) -> None:
+    """A bare name matches in every folder, so it is a pattern."""
+    small.write("a.md", "# A\n\n" + LONG + "\n")
+    small.dials(departures=[{"paths": ["a.md"], "allow": ["sentence"], "reason": "it stands"}])
+    small.commit("two pages of one name")
+    same(
+        small.look("D6").seen[0].evidence,
+        ("it allows `sentence` in 2 covered documents, and 1 of them fails it",),
+    )
+
+
+def d6_none_by_pattern(small: Small, path: str) -> None:
+    lifted = {"paths": [path], "allow": ["sentence"], "reason": "it stands"}
     small.dials(departures=[lifted])
     idle(small.look("D6"), "no entry of `departures` names its documents by a pattern")
 
 
 @item(43, "D6 tells a departure by pattern that lifts a rule in documents that do not need it")
 def test_d6(play: Callable[..., None]) -> None:
-    play(d6_wider, d6_quiet, d6_none_fails, d6_none_by_pattern)
+    play(
+        d6_wider,
+        d6_quiet,
+        d6_none_fails,
+        d6_bare_name,
+        partial(d6_none_by_pattern, path=f"/{DOC}"),
+        partial(d6_none_by_pattern, path=DOC),
+    )
 
 
 # ---------------------------------------------------------------- D7 to D10: the territories
@@ -458,6 +545,15 @@ def d7_dead_pattern(small: Small, pattern: str, fix: str | None) -> None:
         ),
     )
     same(looked.amount, "2 patterns")
+
+
+def d7_ignored(small: Small) -> None:
+    """A pattern that reaches only files that git ignores: the hook reads them, and D10 tells of them."""
+    small.write(".gitignore", "local/\n")
+    small.write("local/b.md", NOTE)
+    small.dials(territories=["docs/**", "local/**"])
+    small.commit("a local folder")
+    quiet(small.look("D7"), "2 patterns")
 
 
 def d7_untracked(small: Small) -> None:
@@ -491,9 +587,21 @@ def test_d7(play: Callable[..., None]) -> None:
             d7_dead_pattern,
             pattern="DOCS/notes/**",
             fix="Git lists `docs/notes/a.md`. In `const-language.territories` in `constitution.yaml`, write"
-            " the"
-            " pattern in the letter case of the files.",
+            " the pattern in the letter case of the files.",
         ),
+        partial(
+            d7_dead_pattern,
+            pattern="./DOCS/notes/**",
+            fix="Git lists `docs/notes/a.md`. In `const-language.territories` in `constitution.yaml`, write"
+            " the pattern in the letter case of the files, and with no `./` before it.",
+        ),
+        partial(
+            d7_dead_pattern,
+            pattern="./docs/notes/**",
+            fix="In `const-language.territories` in `constitution.yaml`, write the pattern as"
+            " `docs/notes/**`.",
+        ),
+        d7_ignored,
         d7_untracked,
         d7_quiet,
         d7_idle,
@@ -536,9 +644,18 @@ def d8_quiet(small: Small) -> None:
     idle(small.look("D8"), "`territories` holds no negated pattern")
 
 
+def d8_for_the_hook_alone(small: Small) -> None:
+    """The edit that D10 offers changes nothing for the scan, and keeps the hook off the ignored files."""
+    small.write(".gitignore", "local/\n")
+    small.write("local/b.md", NOTE)
+    small.dials(territories=["*.md", "!local/**"])
+    small.commit("ignore local, and leave it out")
+    quiet(small.look("D8"))
+
+
 @item(45, "D8 names a negated pattern of the territories that takes no document out, or every one")
 def test_d8(play: Callable[..., None]) -> None:
-    play(d8_takes_nothing, d8_takes_all, d8_quiet)
+    play(d8_takes_nothing, d8_takes_all, d8_quiet, d8_for_the_hook_alone)
 
 
 def d9_left_out(small: Small) -> None:
@@ -551,10 +668,20 @@ def d9_left_out(small: Small) -> None:
         Seen(
             Kind.FACT,
             TERRITORIES,
-            ("2 of 3 Markdown files are not covered: the top folder 1 of 1, `docs/guides/` 1 of 1",),
+            ("not covered: 2 of 3 Markdown files, the top folder 1 of 1, `docs/guides/` 1 of 1",),
             "Their prose is never read, after a write or in the scan.",
         ),
     )
+
+
+def d9_many_folders(small: Small) -> None:
+    for number in range(10):
+        small.write(f"g{number}/b.md", NOTE)
+    small.dials(territories=["docs/**"])
+    small.commit("ten more folders")
+    said = small.look("D9").seen[0].evidence[0]
+    assert said.startswith("not covered: 10 of 11 Markdown files, `g0/` 1 of 1, "), said
+    assert said.endswith(", `g7/` 1 of 1, and 2 more folders"), said
 
 
 def d9_quiet(small: Small) -> None:
@@ -566,7 +693,7 @@ def d9_quiet(small: Small) -> None:
 
 @item(46, "D9 counts the Markdown files the territories leave out, by folder")
 def test_d9(play: Callable[..., None]) -> None:
-    play(d9_left_out, d9_quiet)
+    play(d9_left_out, d9_many_folders, d9_quiet)
 
 
 IGNORED_MEANS = (
@@ -625,6 +752,15 @@ def d10_no_safe_negation(small: Small) -> None:
     same(small.look("D10").seen[0].fix, None)
 
 
+def d10_folder_by_its_name(small: Small) -> None:
+    """A pattern that names a folder takes its files in, and no later pattern takes them out again."""
+    small.write(".gitignore", "docs/local/\n")
+    small.write("docs/local/b.md", NOTE)
+    small.dials(territories=["docs/"])
+    small.commit("a folder by its name")
+    same(small.look("D10").seen[0].fix, None)
+
+
 def d10_two_folders(small: Small) -> None:
     small.write(".gitignore", "local/\nbuild/\n")
     small.write("local/notes.md", NOTE)
@@ -650,6 +786,7 @@ def test_d10(play: Callable[..., None]) -> None:
         partial(d10_ignored, written=True),
         d10_deeper_folder,
         d10_no_safe_negation,
+        d10_folder_by_its_name,
         d10_two_folders,
         d10_quiet,
     )
@@ -668,6 +805,28 @@ def d11_hook_reports(small: Small, severity: str | None, levels: dict[str, str] 
     small.commit("the settings")
     quiet(small.look("D11"))
     same(small.git("status", "--porcelain"), "")
+
+
+def d11_path_that_is_escaped(small: Small, path: str, severity: str) -> None:
+    """The hook escapes a path in its line, and in the JSON of a note or a warning once more."""
+    (small.root / DOC).unlink()
+    small.write(path, NOTE)
+    small.dials(severity=severity)
+    small.commit("an odd name")
+    quiet(small.look("D11"))
+
+
+def d11_no_document(small: Small) -> None:
+    small.git("rm", "-q", "--cached", DOC)
+    small.git("commit", "-q", "-m", "no page is tracked")
+    idle(small.look("D11"), "git tracks no covered document, so there is none to plant a line in")
+
+
+def d11_another_page_serves(small: Small) -> None:
+    """The first page by its name is in no commit yet, so the copy does not hold it."""
+    small.write("a.md", NOTE)
+    small.git("add", "a.md")
+    quiet(small.look("D11"))
 
 
 def d11_hook_is_silent(small: Small, script: str, lines: tuple[str, ...]) -> None:
@@ -762,6 +921,13 @@ def test_d11(play: Callable[..., None]) -> None:
             script="echo 'RED: docs/notes/a.md:5: a sentence'\nexit 0\n",
             lines=("RED: docs/notes/a.md:5: a sentence",),
         ),
+        *(
+            partial(d11_path_that_is_escaped, path=path, severity=severity)
+            for path in ("docs/магазин.md", 'docs/a "b".md', "docs/a\\b.md")
+            for severity in ("warn", "block")
+        ),
+        d11_no_document,
+        d11_another_page_serves,
         d11_hook_breaks,
         d11_hooks_off,
         d11_switched_off,

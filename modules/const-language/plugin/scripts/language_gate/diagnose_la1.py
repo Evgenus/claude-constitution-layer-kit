@@ -50,7 +50,7 @@ from .diagnose_judging import (
     untouched,
     words_read,
 )
-from .diagnose_target import LINES, Page, candidates, long_sentence
+from .diagnose_target import LINES, Page, candidates, dials_read, long_sentence
 from .model import Level, Rule
 
 OVER_BY = 10  # the words the long sentence has over the limit
@@ -92,13 +92,13 @@ class Given:
 
 def find(place: Place) -> Target:
     found = state(place)
-    if found.dials is None or found.dials.levels[Rule.SENTENCE] is not Level.ERROR:
+    dials = dials_read(found)
+    if dials.levels[Rule.SENTENCE] is not Level.ERROR:
         raise NoTarget(messages.la1_sentence_off())
     pages = candidates(found, place, (Rule.SENTENCE,))
     if not pages:
         raise NoTarget(messages.la0_no_page(("sentence",)))
-    assert found.dials is not None
-    sentence = long_sentence(found.dials.sentence_words + OVER_BY)
+    sentence = long_sentence(dials.sentence_words + OVER_BY)
     page = pages[0]
     given = Given(page, sentence, f"{LINES[0]} {sentence} {LINES[1]}", words_read(place, page.path))
     before = Before(place)

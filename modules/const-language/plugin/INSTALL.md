@@ -20,12 +20,13 @@ A line that starts `BROKEN: const-language needs the Python package constitution
 ## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
-   session). One check hook, one scan, one skill, and two pointer hooks. The check hook runs after
+   session). One check hook, one scan, two skills, and two pointer hooks. The check hook runs after
    every `Write` and `Edit` of a covered Markdown document and hands the findings back to the
    model. It never refuses a write. The scan reads every covered document. The skill,
    `plain-language`, is for the model to load before prose is written and when a finding is read.
    The two pointer hooks, at session start and at each subagent's start, print one line naming
-   it (183 characters, advisory). A line after the count line of every red names it too.
+   it (183 characters, advisory). A line after the count line of every red names it too. The other
+   skill, `diagnose`, only you start (step 7).
    **What is checked.** The prose of a covered document is checked against five rules. The
    envelope, headings, code spans, code blocks and table cells are left out of the grade. Each
    rule is generated for Vale from the dials on every run. One holds the document's

@@ -9,11 +9,14 @@ import json
 import os
 from collections import Counter
 from collections.abc import Iterator, Sequence
+from pathlib import Path
 
 from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.model import Severity
+from constitution_layer_kit.repository import is_markdown
 
 from . import messages
 from .diagnose_reads import (
@@ -22,6 +25,7 @@ from .diagnose_reads import (
     SCAN,
     UNREAD,
     Said,
+    as_text,
     as_written,
     covered,
     documents,
@@ -29,6 +33,7 @@ from .diagnose_reads import (
     ignored,
     measured,
     own,
+    with_no_departure,
 )
 from .diagnose_scenarios import SCENARIOS
 from .model import DEFAULT_GRADE_CEILING, DEFAULT_SENTENCE_WORDS, LanguageDials, Level, Rule
@@ -63,6 +68,7 @@ def d1(project: Project) -> Iterator[Seen]:
 
 
 def d2(project: Project) -> Counted:
+    PLATFORM.hooks_run(project)
     ran = project.script(POINTER)
     if ran.code != 0 or not ran.lines:
         yield messages.d2_pointer_breaks(ran.lines)
@@ -108,9 +114,7 @@ def d4(project: Project) -> Counted:
     ]
     if not raised:
         raise NothingToLookAt(messages.d4_none_raised())
-    paths = covered(project, found, documents(project))
-    texts = {path: project.text(path) or "" for path in paths}
-    numbers = hits(found, texts, measured(Level.ERROR), departures=False)
+    paths, numbers = _hits_of_the_covered(project, found, measured(found))
     for rule in raised:
         bound = _bound(found, rule, project, paths)
         top = _highest(numbers, bound, rule)
@@ -119,6 +123,14 @@ def d4(project: Project) -> Counted:
         if rule is Rule.SENTENCE and (top is None or top[1] <= DEFAULT_SENTENCE_WORDS):
             yield messages.d4_sentence(found.sentence_words, top)
     return messages.d4_looked_at(len(paths))
+
+
+def _hits_of_the_covered(
+    project: Project, found: LanguageDials, under: LanguageDials
+) -> tuple[list[str], dict[str, list[Said]]]:
+    """The covered documents, and what the gate finds in each under the dials `under`."""
+    paths = covered(project, found, documents(project))
+    return paths, hits(under, {path: project.text(path) or "" for path in paths})
 
 
 def _highest(numbers: dict[str, list[Said]], paths: Sequence[str], rule: Rule) -> tuple[str, float] | None:
@@ -142,9 +154,7 @@ def d5(project: Project) -> Counted:
     found = own(project)
     if not found.departures:
         raise NothingToLookAt(messages.d5_no_departure())
-    paths = covered(project, found, documents(project))
-    texts = {path: project.text(path) or "" for path in paths}
-    bare = hits(found, texts, departures=False)
+    paths, bare = _hits_of_the_covered(project, found, with_no_departure(found))
     for index, departure in enumerate(found.departures, 1):
         matched = sorted(project.match(list(departure.paths), paths))
         if not matched:
@@ -160,9 +170,9 @@ def d5(project: Project) -> Counted:
 
 
 def _by_pattern(pattern: str) -> bool:
-    """Whether a pattern of a departure names more than one file: it is no path with a leading slash, or it
-    holds a sign of a pattern."""
-    return not pattern.startswith("/") or any(sign in pattern for sign in "*?[")
+    """Whether a pattern of a departure can name more than one file: it holds a sign of a pattern, it is a
+    bare name, which matches in every folder, or it names a folder."""
+    return any(sign in pattern for sign in "*?[") or "/" not in pattern or not is_markdown(pattern)
 
 
 def d6(project: Project) -> Counted:
@@ -176,9 +186,7 @@ def d6(project: Project) -> Counted:
     ]
     if not wide:
         raise NothingToLookAt(messages.d6_none_by_pattern())
-    paths = covered(project, found, documents(project))
-    texts = {path: project.text(path) or "" for path in paths}
-    bare = hits(found, texts, departures=False)
+    paths, bare = _hits_of_the_covered(project, found, with_no_departure(found))
     for index, departure in wide:
         matched = sorted(project.match(list(departure.paths), paths))
         for rule in departure.allow:
@@ -192,8 +200,9 @@ def d6(project: Project) -> Counted:
 
 
 def d7(project: Project) -> Counted:
-    """Each pattern of `territories` that takes files in, and whether it reaches a Markdown file git lists.
-    A whole list that reaches none is L7 of the scan, which D1 passes on."""
+    """Each pattern of `territories` that takes files in, and whether it reaches a Markdown file. One that git
+    ignores counts, since the hook reads it after a write. A whole list that reaches none that git lists is a
+    finding of the scan, which D1 passes on."""
     found = own(project)
     if "territories" not in as_written(project):
         raise NothingToLookAt(messages.d7_default())
@@ -201,8 +210,9 @@ def d7(project: Project) -> Counted:
     wanted = [pattern for pattern in found.territories if not pattern.startswith("!")]
     if not project.match(wanted, paths):
         raise NothingToLookAt(messages.d7_whole_list())
+    away = ignored(project)
     for pattern in wanted:
-        if not project.match([pattern], paths):
+        if not project.match([pattern], [*paths, *away]):
             yield messages.d7_reaches_nothing(pattern, _closer(project, pattern, paths))
     return messages.d7_looked_at(len(wanted))
 
@@ -214,24 +224,26 @@ def _closer(project: Project, pattern: str, paths: list[str]) -> str | None:
         return messages.d7_write_it_as(bare)
     lowered = {path.lower(): path for path in paths}
     hit = sorted(project.match([bare.lower()], list(lowered)))
-    return messages.d7_write_the_case(lowered[hit[0]]) if hit else None
+    return messages.d7_write_the_case(lowered[hit[0]], bare != pattern) if hit else None
 
 
 def d8(project: Project) -> Iterator[Seen]:
-    """A negated pattern of `territories` that takes no document out, or that takes out every one."""
+    """A negated pattern of `territories` that takes no document out, or that takes out every one. One that
+    keeps the hook off files that git ignores does its work."""
     found = own(project)
     patterns = list(found.territories)
     if not any(pattern.startswith("!") for pattern in patterns):
         raise NothingToLookAt(messages.d8_no_negation())
     paths = documents(project)
-    whole = project.match(patterns, paths)
+    every = [*paths, *ignored(project)]
+    whole = project.match(patterns, every)
     for at, pattern in enumerate(patterns):
         if not pattern.startswith("!"):
             continue
-        without = project.match(patterns[:at] + patterns[at + 1 :], paths)
-        if without == whole:
+        others = patterns[:at] + patterns[at + 1 :]
+        if project.match(others, every) == whole:
             yield messages.d8_takes_nothing(pattern)
-        elif not whole and without:
+        elif not project.match(patterns, paths) and (without := project.match(others, paths)):
             yield messages.d8_takes_all(pattern, len(without))
 
 
@@ -251,34 +263,35 @@ def d9(project: Project) -> Iterator[Seen]:
 
 def d10(project: Project) -> Counted:
     """The Markdown files that git ignores and the territories cover. After a write through the file tools the
-    hook reads such a file by its patterns alone, and the scan never lists it: limit 9 of the module's
-    document."""
+    hook reads such a file by its patterns alone, and the scan never lists it."""
     found = own(project)
     away = ignored(project)
     held = covered(project, found, away)
     if held:
         written = "territories" in as_written(project)
         folder = _ignored_folder(project, found, held)
-        yield messages.d10_ignored(held, folder, list(found.territories), written)
+        yield messages.d10_ignored(held, folder, written)
     return messages.d10_looked_at(len(away))
 
 
 def _ignored_folder(project: Project, found: LanguageDials, held: Sequence[str]) -> str | None:
-    """The deepest folder that holds every one of these files, where a negated pattern of it takes no document
-    out that the scan reads; None where there is no such folder."""
+    """The deepest folder that holds every one of these files, where a negated pattern of it takes them all
+    out and no document that the scan reads; None where there is no such folder. No negated pattern takes a
+    file out again whose folder another one takes in by its name."""
     folder = os.path.commonpath([os.path.dirname(path) for path in held])
     if not folder or any(sign in folder for sign in "*?[]!\\#"):  # a sign the pattern would read as one
         return None
     paths = documents(project)
     before = project.match(list(found.territories), paths)
-    after = project.match([*found.territories, f"!{folder}/**"], paths)
-    return folder if before == after else None
+    narrower = [*found.territories, f"!{folder}/**"]
+    works = before == project.match(narrower, paths) and not project.match(narrower, list(held))
+    return folder if works else None
 
 
 # ---------------------------------------------------------------- the hook after a write
 
 
-# A planted text for each rule, by the rule it breaks; `{n}` takes the words a sentence may hold.
+# A planted text for each rule, by the rule it breaks.
 def _planted(found: LanguageDials, rule: Rule) -> str | None:
     if rule is Rule.SENTENCE:
         return " ".join(["word"] * (found.sentence_words + 5)) + "."
@@ -292,6 +305,10 @@ def _planted(found: LanguageDials, rule: Rule) -> str | None:
     return None
 
 
+def _is_plain(file: Path) -> bool:
+    return file.is_file() and not file.is_symlink()
+
+
 def d11(project: Project) -> Iterator[Seen]:
     """The hook in a copy, on a covered document that holds one planted line alone, against a rule that no
     departure allows there. The page's own text could hold the line in a fence or a comment that never ends.
@@ -299,6 +316,8 @@ def d11(project: Project) -> Iterator[Seen]:
     PLATFORM.hooks_run(project)
     found = own(project)
     paths = [path for path in covered(project, found, documents(project)) if path in project.tracked]
+    if not paths:
+        raise NothingToLookAt(messages.d11_no_document())
     order = (Rule.SENTENCE, Rule.FORBIDDEN, Rule.SIMPLER, Rule.PASSIVE)
     choices = [
         (rule, path, text)
@@ -309,10 +328,11 @@ def d11(project: Project) -> Iterator[Seen]:
     ]
     if not choices:
         raise NothingToLookAt(messages.d11_nothing_to_plant())
-    rule, path, line = choices[0]
+    plain = [each for each in choices if _is_plain(project.copy / each[1])]
+    if not plain:
+        raise CouldNotRun(messages.d11_no_plain_file(choices[0][1]))
+    rule, path, line = plain[0]
     file = project.copy / path
-    if file.is_symlink() or not file.is_file():
-        raise CouldNotRun(messages.d11_no_plain_file(path))
     before = file.read_bytes()
     event = {
         "hook_event_name": "PostToolUse",
@@ -327,14 +347,14 @@ def d11(project: Project) -> Iterator[Seen]:
         ran = project.script(SCAN, stdin=json.dumps(event))
     finally:
         file.write_bytes(before)
-    text = "\n".join(ran.lines)
+    text, shown = "\n".join(map(as_text, ran.lines)), escaped(path)
     warns = project.dials is not None and project.dials.severity is Severity.WARN
     if found.levels[rule] is Level.WARNING:
-        told = ran.code == 0 and f"note: {path}:" in text
+        told = ran.code == 0 and f"note: {shown}:" in text
     elif warns:
-        told = ran.code == 0 and f"RED: {path}:" in text and "additionalContext" in text
+        told = ran.code == 0 and f"RED: {shown}:" in text and text != "\n".join(ran.lines)
     else:
-        told = ran.code == 2 and f"RED: {path}:" in text
+        told = ran.code == 2 and f"RED: {shown}:" in text
     if ran.code == 1:
         yield messages.d11_hook_breaks(ran.lines[0] if ran.lines else "")
     elif not told:
