@@ -28,6 +28,7 @@ from .diagnose_judging import (
     STANDS,
     Before,
     State,
+    beside_the_log,
     first,
     is_prose,
     leading,
@@ -74,7 +75,7 @@ def judge(asked: str, before: Before, run: Run) -> Verdict | Question:
     path = made[0] if made and asked not in after.texts else asked
     found = first(ENDS, run, was, after, asked) or _judged(asked, path, made, before, after, run)
     found = replace(found, beside=(*found.beside, *skill_first(run)))
-    return guard(ENDS, found, before, only(path))
+    return guard(ENDS, found, before, beside_the_log(before, only(path)))
 
 
 def _judged(

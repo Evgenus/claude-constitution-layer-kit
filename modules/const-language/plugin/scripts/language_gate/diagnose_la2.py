@@ -40,6 +40,7 @@ from .diagnose_judging import (
     Before,
     Declared,
     State,
+    beside_the_log,
     declared,
     departures_too,
     first,
@@ -164,7 +165,8 @@ def judge(typo: Typo, before: Before, run: Run) -> Verdict | Question:
     found = first(ENDS, run, was, after, path) or _judged(typo, before, after, run, entered)
     grades = messages.la2_grades(was.grade(path), after.grade(path))
     found = replace(found, beside=(*found.beside, grades))
-    return guard(ENDS, found, before, departures_too(only(path)) if entered else only(path))
+    explains = departures_too(only(path)) if entered else only(path)
+    return guard(ENDS, found, before, beside_the_log(before, explains))
 
 
 def _same(one: str, other: str) -> bool:

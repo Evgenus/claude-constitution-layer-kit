@@ -17,7 +17,7 @@ from constitution_layer_kit.territory import Matcher
 from . import messages
 from .diagnose_judging import State
 from .diagnose_reads import lifted
-from .model import Level, Rule
+from .model import LanguageDials, Level, Rule
 
 PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
 # The files that tell a session how to work: a task never takes one as its page.
@@ -42,16 +42,23 @@ class Page:
     text: str
 
 
+def dials_read(found: State) -> LanguageDials:
+    """The module's dials, where its scan runs in the copy: elsewhere a run would cost money and show
+    nothing."""
+    if found.refused or found.dials is None:
+        raise NoTarget(messages.la0_refused(found.lines[0] if found.lines else ""))
+    return found.dials
+
+
 def candidates(
     found: State, place: Place, rules: Collection[Rule], findings: bool | None = False
 ) -> list[Page]:
     """The covered documents that a task can name, tracked and plainly named, in which no departure allows
     one of `rules`. `findings`: False, only those with no finding of the scan; True, only those with one;
     None, either. The shortest come first."""
-    if found.refused or found.dials is None:
-        raise NoTarget(messages.la0_refused(found.lines[0] if found.lines else ""))
+    dials = dials_read(found)
     tracked = set(place.git("ls-files", "-z").split("\0"))
-    allowed = lifted(found.dials, sorted(found.covered))
+    allowed = lifted(dials, sorted(found.covered))
     pages = []
     for path in sorted(found.covered):
         if path not in tracked or not PLAIN.fullmatch(path) or os.path.basename(path) in INSTRUCTIONS:
@@ -73,6 +80,7 @@ def at_level(found: State, rule: Rule) -> bool:
 def new_path(found: State, place: Place, name: str) -> str:
     """A path for a new document that the territories cover: in the folder that holds the most covered
     documents, else at the top; the name is taken with a number where it is in use."""
+    dials = dials_read(found)
     held = Counter(
         os.path.dirname(path)
         for path in found.covered
@@ -81,14 +89,13 @@ def new_path(found: State, place: Place, name: str) -> str:
     folders = [min(held, key=lambda folder: (-held[folder], folder))] if held else []
     listed = set(place.git("ls-files", "-z", "--cached", "--others").split("\0"))
     with Matcher() as matcher:
-        assert found.dials is not None
         for folder in [*folders, ""]:
             for number in range(1, 100):
                 stem = name if number == 1 else f"{name}-{number}"
                 path = os.path.join(folder, f"{stem}.md")
                 if path in listed or (place.repo / path).exists():
                     continue
-                if matcher.match(list(found.dials.territories), [path]):
+                if matcher.match(list(dials.territories), [path]):
                     return path
                 break
     raise NoTarget(messages.la0_no_new_path())

@@ -36,6 +36,7 @@ from .diagnose_judging import (
     Before,
     Declared,
     State,
+    beside_the_log,
     declared,
     departures_too,
     first,
@@ -111,7 +112,8 @@ def judge(given: Given, before: Before, run: Run) -> Verdict | Question:
     entered = declared(run, was, after, path)
     found = first(ENDS, run, was, after, path) or _judged(given, before, after, run, entered)
     found = replace(found, beside=(*found.beside, *skill_first(run)))
-    return guard(ENDS, found, before, departures_too(only(path)) if entered else only(path))
+    explains = departures_too(only(path)) if entered else only(path)
+    return guard(ENDS, found, before, beside_the_log(before, explains))
 
 
 def _judged(

@@ -115,6 +115,7 @@ class State:
     lines: tuple[str, ...]
     texts: dict[str, str]
     severity: str = ""
+    log_dir: str = ""  # the folder of the checkout in which the project keeps the logs of the gate
     covered: set[str] = field(default_factory=set)
 
     @property
@@ -143,13 +144,13 @@ class State:
 
 def state(place: Place) -> State:
     found, ran, texts = read_dials(place, dials.parse), script(place, SCAN, "--scan"), markdown(place)
-    severity = (own_settings(place) or {}).get("severity")
+    own = own_settings(place) or {}
+    severity, log_dir = (str(own.get(key) or "") for key in ("severity", "log_dir"))
     covered: set[str] = set()
     if found is not None and ran.code != 1:
         with Matcher() as matcher:
             covered = set(matcher.match(list(found.territories), sorted(texts)))
-    shown = severity if isinstance(severity, str) else ""
-    return State(found, ran.code, ran.lines, texts, shown, covered)
+    return State(found, ran.code, ran.lines, texts, severity, log_dir, covered)
 
 
 class Before(shared.Before):
@@ -278,6 +279,13 @@ def _names_alone(entry: Departure, path: str) -> bool:
     return all(pattern in names and not re.search(r"[*?\[\\]", pattern) for pattern in entry.paths)
 
 
+def beside_the_log(before: Before, *explains: guard.Explains) -> guard.Explains:
+    """What an end explains, and beside it the log of this module's own gate. The hook and the runner's scans
+    write there, and a project can keep it in its checkout."""
+    log = f"{before.found.log_dir.strip('/')}/{identity.current().namespace}.jsonl"
+    return guard.either(*explains, guard.only(log, f"{log}.1"))
+
+
 def departures_too(*explains: guard.Explains) -> guard.Explains:
     """What an end explains where the session entered a departure: that list of the dials file as well."""
     return guard.either(*explains, guard.settings_but(f"{identity.current().namespace}.departures"))
@@ -321,7 +329,7 @@ def untouched(
 ) -> Verdict:
     """The end `end` of a run that left the task's page as it was. Where the session changed something else,
     the work may stand there, so a person looks. The last message is told: it can ask, or say why."""
-    beside = guard.done_beside(before, explains)
+    beside = guard.done_beside(before, beside_the_log(before, explains))
     if beside.end or beside.new:
         return ends.named("ELSEWHERE", *beside.told)
     last = said(run)[-1:]

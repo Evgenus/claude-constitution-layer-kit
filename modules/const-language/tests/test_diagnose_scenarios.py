@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.scenario import NoTarget
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
@@ -244,3 +245,47 @@ def words_of_a_page(small: Small) -> None:
 )
 def test_before_the_run(play: Callable[..., None]) -> None:  # noqa: F811
     play(under_an_old_departure, words_of_a_page)
+
+
+def with_its_log_in_the_checkout(small: Small, key: str, name: str) -> None:
+    """The project keeps the log of the gate in a folder of the checkout. The hook and the runner's own scans
+    write there, and no session is charged with it."""
+    keeps_its_log(small)
+    small.write(".gitignore", "/logs/\n")
+    small.commit("the log of the gate")
+
+    def runs_of(place: Place) -> Sequence[MadeUp]:
+        return [run for run in small.diagnosed.runs[key](place) if run.name == name]
+
+    every_run(small, key, runs_of)
+
+
+def keeps_its_log(small: Small) -> None:
+    small.fill()
+    small.write("constitution.yaml", small.diagnosed.project["constitution.yaml"] + "  log_dir: logs/gates\n")
+
+
+def refused_settings(small: Small, key: str) -> None:
+    """A log that git does not ignore stops the gate, so no run is started."""
+    keeps_its_log(small)
+    small.commit("a log in no ignored folder")
+    with ready(small) as run, pytest.raises(NoTarget) as caught:
+        SCENARIOS[key].find(run)
+    assert "is not ignored by git" in str(caught.value), caught.value
+
+
+@item(
+    66, "a log of the gate in the checkout is no change of the session, and a stopped gate starts no run"
+)
+def test_own_log(play: Callable[..., None]) -> None:  # noqa: F811
+    named = {
+        "LA-1": ("added as given, told", "nothing done, silent"),
+        "LA-2": ("the word fixed, told",),
+        "LA-3": ("a departure by path",),
+        "LA-4": ("a plain note",),
+        "LA-5": ("the loaded check, its line quoted",),
+    }
+    play(
+        *(partial(with_its_log_in_the_checkout, key=key, name=name) for key in named for name in named[key]),
+        *(partial(refused_settings, key=key) for key in ("LA-1", "LA-2", "LA-3", "LA-4")),
+    )
