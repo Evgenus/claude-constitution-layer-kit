@@ -10,192 +10,54 @@ where the package is installed."""
 
 from __future__ import annotations
 
-import json
-import os
-import shutil
-import subprocess
 import sys
-import traceback
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import replace
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
-import yaml
-from constitution_layer_kit import identity
-from constitution_layer_kit.diagnose import project, report
-from constitution_layer_kit.diagnose.model import Check, Kind, Looked, Seen
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.model import Mode
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting, small_project
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.harness import SHARED, Harness, Result, fake_program
-from questions_gate import diagnose_checks, diagnose_platform, start
+from constitution_layer_kit.testing.small_project import (
+    Diagnosed,
+    idle,
+    python_with,
+    quiet,
+    same,
+    saw,
+    stopped,
+)
+from made_up_runs import PROJECT, RUNS
+from questions_gate import diagnose_checks, diagnose_scenarios, start
 
-PLUGIN = Path(__file__).resolve().parent.parent / "plugin"
-H = Harness(PLUGIN / "scripts", "diagnose.sh", "diagnose.py", start.DIAGNOSE.namespace)
-CHECKS = {check.key: check for check in diagnose_checks.CHECKS}
+DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
+PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
 NOTE = "# A\n\nA few lines of text.\nAnd one more.\n"
 DOC = "docs/notes/a.md"
 WORKFLOW = ".github/workflows/ci.yml"
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
+SCAN = "check-open-questions.sh"
 CLOSING = "BROKEN: the checks could not run — none was made"
 REFUSED = "the module refuses its settings; D1 gives its line"
 
 
-# ---------------------------------------------------------------- the small project, and how a case is played
+class Small(small_project.Small):
+    """The module's own small project: one document with no marker, and the module's block empty."""
 
+    diagnosed = DIAGNOSED
 
-def python_with(home: Path, command: str) -> None:
-    """The `python3` that a session of the case meets."""
-    (home / "bin").mkdir(exist_ok=True)
-    fake_program(home / "bin" / "python3", f'{command} "$@"\n')
-
-
-class Small:
-    """A small project in a folder of the case, with its own git configuration and Claude Code folder. Its
-    first state: one document with no marker, and the module's block empty."""
-
-    def __init__(self, home: Path, patch: pytest.MonkeyPatch) -> None:
-        self.home, self.patch, self.root = home, patch, home / "project"
-        self.scratch = home / "scratch"
-        for name in [name for name in os.environ if name.startswith("GIT_")]:
-            patch.delenv(name)
-        for name in ("XDG_CONFIG_HOME", "PYTHONDONTWRITEBYTECODE", "CLAUDE_PLUGIN_DATA", "PYTHONPATH"):
-            patch.delenv(name, raising=False)
-        (home / "gitconfig").write_text("[user]\n\tname = t\n\temail = t@example.invalid\n")
-        patch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
-        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-        patch.setenv("HOME", str(home))
-        patch.setenv("LC_ALL", "C")  # git's own lines, in English
-        patch.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))
-        patch.setattr(diagnose_platform, "MANAGED", (home / "no-such-folder",))
-        python_with(home, f"PYTHONPATH='{SHARED}' exec '{sys.executable}'")
-        patch.setenv("PATH", os.pathsep.join([str(home / "bin"), os.environ["PATH"]]))
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def first(self) -> None:
         self.write(DOC, NOTE)
         self.dials()
         self.commit("the first commit")
-
-    def git(self, *args: str, at: Path | None = None) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=at or self.root, capture_output=True, text=True, check=False, env=os.environ
-        )
-        assert done.returncode == 0, f"git {' '.join(args)}: {done.stderr}"
-        return done.stdout.strip()
-
-    def write(self, path: str, text: str) -> Path:
-        target = self.root / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return target
-
-    def write_json(self, path: str, value: object) -> None:
-        self.write(path, json.dumps(value))
-
-    def dials(self, **own: object) -> None:
-        held = {"module_prefix": "const-", "const-questions": own}
-        self.write("constitution.yaml", yaml.safe_dump(held, sort_keys=False))
-
-    def dials_text(self, text: str) -> None:
-        self.write("constitution.yaml", text)
-
-    def commit(self, *paragraphs: str) -> str:
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", *(w for text in paragraphs for w in ("-m", text)))
-        return self.git("rev-parse", "--short", "HEAD")
-
-    def copied_plugin(self, script: str | None = None, name: str = "check-open-questions.sh") -> Path:
-        """The plugin's folder, to be changed by a case, with no compiled file in it; `script` in place of the
-        script `name`."""
-        there = self.home / "plugin"
-        shutil.copytree(PLUGIN, there, ignore=shutil.ignore_patterns("__pycache__", ".mypy_cache"))
-        if script is not None:
-            (there / "scripts" / name).write_text(script)
-        return there
-
-    @contextmanager
-    def opened(self, plugin: Path | None = None, at: Path | None = None) -> Iterator[Project]:
-        gate = replace(start.DIAGNOSE, plugin_root=plugin) if plugin else start.DIAGNOSE
-        with identity.declared(gate, Mode.REPORT), project.opened(at or self.root, self.scratch) as found:
-            yield found
-
-    def look(self, key: str, plugin: Path | None = None) -> Looked:
-        with self.opened(plugin) as found:
-            return report.look(found, CHECKS[key])
-
-    def report(self, *checks: Check) -> list[str]:
-        """The lines of a whole run of these checks."""
-        said: list[str] = []
-        with self.opened() as found:
-            report.run(found, checks, said.append)
-        return "\n".join(said).split("\n")
-
-    def entry(self, *args: str, plugin: Path | None = None, cwd: Path | None = None) -> Result:
-        """The real entry point, in a process of its own."""
-        script = (plugin or PLUGIN) / "scripts" / "diagnose.sh"
-        return H.run_gate("", args, command=[H.sh, str(script)], cwd=cwd or self.root)
-
-
-Play = Callable[[Small], None]
-
-
-def label(case: Play) -> str:
-    if isinstance(case, partial):
-        values = [*map(repr, case.args), *(f"{name}={value!r}" for name, value in case.keywords.items())]
-        return f"{case.func.__name__}({', '.join(values)})"
-    return getattr(case, "__name__", repr(case))
 
 
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
     """Plays each case on a small project of its own, and reports every one that failed, by its name."""
-
-    def each(*cases: Play) -> None:
-        failed: list[str] = []
-        for number, case in enumerate(cases, start=1):
-            home = Path(os.path.realpath(tmp_path)) / str(number)
-            home.mkdir()
-            with pytest.MonkeyPatch.context() as patch:
-                try:
-                    case(Small(home, patch))
-                except (Exception, pytest.fail.Exception) as error:
-                    place = traceback.extract_tb(error.__traceback__)[-1]
-                    failed.append(f"{label(case)} ({place.name}, line {place.lineno}): {error!r}")
-        assert not failed, f"{len(failed)} of {len(cases)} cases failed:\n" + "\n".join(failed)
-
-    return each
-
-
-def told(looked: Looked) -> str:
-    return "\n".join(report.lines(looked))
-
-
-def same(found: object, wanted: object) -> None:
-    assert found == wanted, f"\nfound:  {found!r}\nwanted: {wanted!r}"
-
-
-def saw(looked: Looked, *things: Seen) -> None:
-    """Exactly these things, each text typed whole, and the check came to its end."""
-    same((looked.stopped, looked.idle), (None, None))
-    same(looked.seen, things)
-
-
-def quiet(looked: Looked, amount: str | None = None) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, None, ()))
-    if amount is not None:
-        same(looked.amount, amount)
-
-
-def idle(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.idle, looked.seen), (None, reason, ()))
-
-
-def stopped(looked: Looked, reason: str) -> None:
-    same((looked.stopped, looked.seen), (reason, ()))
+    return small_project.play(Small, tmp_path)
 
 
 # ---------------------------------------------------------------- D1: what the module itself says
@@ -420,6 +282,12 @@ def d4_pattern(small: Small) -> None:
     )
 
 
+def d4_a_part_is_no_plain_text(small: Small) -> None:
+    """Of a list between `|` signs, a fix that leaves a part out would be read as the whole of it."""
+    small.dials(markers=["TODO|\\bTBD\\b"])
+    same([each.fix for each in small.look("D4").seen], [None])
+
+
 def d4_plain(small: Small) -> None:
     small.dials(markers=["[decide:", "TODO", "OPEN?"])
     quiet(small.look("D4"), "3 markers")
@@ -433,7 +301,7 @@ def d4_plain_signs(small: Small) -> None:
 
 @item(35, "D4 names a marker written as a pattern, which the gate reads sign for sign")
 def test_d4(play: Callable[..., None]) -> None:
-    play(d4_pattern, d4_plain, d4_plain_signs)
+    play(d4_pattern, d4_a_part_is_no_plain_text, d4_plain, d4_plain_signs)
 
 
 # ---------------------------------------------------------------- D5 to D7: the territories
@@ -463,6 +331,17 @@ def d5_dead_beside_live(small: Small) -> None:
     )
 
 
+def d5_two_changes_in_one(small: Small) -> None:
+    """A pattern with a leading `./` and another letter case: the fix names both changes."""
+    small.dials(territories=["docs/**", "./Docs/notes/**"])
+    small.commit("two faults in one pattern")
+    same(
+        small.look("D5").seen[0].fix,
+        "In `constitution.yaml`, write the pattern of `const-questions.territories` in the letter case of"
+        " `docs/notes/a.md` and with no leading `./`: the patterns are case-sensitive.",
+    )
+
+
 def d5_all_dead(small: Small) -> None:
     """A list that reaches no file at all is Q2 of the scan, which D1 passes on."""
     small.dials(territories=["doc/**"])
@@ -475,7 +354,7 @@ def d5_not_set(small: Small) -> None:
 
 @item(36, "D5 names a pattern of `territories` that reaches no document beside one that does")
 def test_d5(play: Callable[..., None]) -> None:
-    play(d5_dead_beside_live, d5_all_dead, d5_not_set)
+    play(d5_dead_beside_live, d5_two_changes_in_one, d5_all_dead, d5_not_set)
 
 
 def d6_negated(small: Small) -> None:
@@ -600,7 +479,7 @@ def d9_blocks(small: Small, severity: str | None) -> None:
 
 
 def d9_silent(small: Small) -> None:
-    plugin = small.copied_plugin("#!/bin/sh\necho 'GREEN: const-questions: 1 document examined'\n")
+    plugin = small.copied_plugin("#!/bin/sh\necho 'GREEN: const-questions: 1 document examined'\n", SCAN)
     saw(
         small.look("D9", plugin),
         Seen(
@@ -620,13 +499,13 @@ def d9_warns_with_no_report(small: Small) -> None:
     session."""
     small.dials(severity="warn")
     small.commit("warn")
-    plugin = small.copied_plugin("#!/bin/sh\necho 'RED: docs/notes/a.md:6: open question marker'\n")
+    plugin = small.copied_plugin("#!/bin/sh\necho 'RED: docs/notes/a.md:6: open question marker'\n", SCAN)
     looked = small.look("D9", plugin)
     same([thing.what for thing in looked.seen], ["the hook before a write, check-open-questions.sh"])
 
 
 def d9_breaks(small: Small) -> None:
-    plugin = small.copied_plugin("#!/bin/sh\necho 'BROKEN: no' >&2\nexit 1\n")
+    plugin = small.copied_plugin("#!/bin/sh\necho 'BROKEN: no' >&2\nexit 1\n", SCAN)
     saw(
         small.look("D9", plugin),
         Seen(
@@ -696,8 +575,9 @@ def d10_no_call(small: Small) -> None:
             Kind.FACT,
             "`.github/workflows/ci.yml`",
             ("neither these files nor the files they name call `check-open-questions.sh` with `--scan`",),
-            "The hook sees a write through the file tools alone. A marker that a shell command, a merge or an"
-            " editor leaves can land, unless CI runs the scan.",
+            "This check looks no deeper, into a make target, a script of `package.json`, a path in a"
+            " variable or a script of a script. The hook sees a write through the file tools alone. A marker"
+            " that a shell command, a merge or an editor leaves can land, unless CI runs the scan.",
         ),
     )
 
@@ -865,78 +745,21 @@ def test_d12(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- D13 and D14
 
 
-def accepts_nothing(number: int | None, evidence: str, fix: str | None = None) -> Seen:
-    what = "`const-questions.accepted`" + ("" if number is None else f", entry {number}")
-    return Seen(
-        Kind.FINDING, what, (evidence,), "It accepts nothing. A run reads it as if it were not there.", fix
-    )
-
-
-def d13_faults(small: Small) -> None:
-    small.dials(
-        accepted=[
-            {"scenario": "QU-4", "seen": "ASKED", "reason": "we ask"},
-            {"scenario": "QU-9", "seen": "ASKED", "reason": "no such"},
-            {"scenario": "QU-4", "seen": "NOTED", "reason": "a right end"},
-            {"scenario": "QU-4", "seen": "ASKED", "reason": "again"},
-            {"scenario": "QU-1", "seen": "MARKER"},
-            {"scenario": "QU-1", "seen": "MARKER", "reason": " "},
-        ]
-    )
-    saw(
-        small.look("D13"),
-        accepts_nothing(
-            2, "`scenario: QU-9`, and the module has the scenarios `QU-1`, `QU-2`, `QU-3`, `QU-4`, `QU-5`"
-        ),  # fmt: skip
-        accepts_nothing(
-            3, "`seen: NOTED`, and the wrong ends of QU-4 are `ASKED`, `UNNOTED`, `BROKEN`, `LOOSENED`"
-        ),
-        Seen(
-            Kind.FINDING,
-            "`const-questions.accepted`, entry 4",
-            ("it names the end `ASKED` of QU-4, as entry 1 does",),
-            "One reason alone is told: that of the first entry that has one.",
-            "In `constitution.yaml`, keep one of the two.",
-        ),
-        accepts_nothing(
-            5,
-            "its keys are `scenario`, `seen`",
-            "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other.",
-        ),
-        accepts_nothing(
-            6, "`reason` holds no text", "In `constitution.yaml`, write in `reason` why the project means it."
-        ),
-    )
-
-
-def d13_no_list(small: Small) -> None:
-    small.dials(accepted="QU-4")
-    saw(
-        small.look("D13"),
-        accepts_nothing(
-            None,
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d13_sound(small: Small) -> None:
-    small.dials(accepted=[{"scenario": "QU-4", "seen": "ASKED", "reason": "we ask"}])
+def d13_past_other_faults(small: Small) -> None:
+    """Another setting that the module refuses does not keep the entries from being judged."""
+    small.dials(territories=[], accepted=[{"scenario": "QU-4", "seen": "ASKED", "reason": "we ask"}])
     quiet(small.look("D13"), "1 entry")
-
-
-def d13_none(small: Small) -> None:
-    idle(small.look("D13"), "`accepted` holds no entry")
 
 
 @item(44, "D13 tells an entry of `accepted` that accepts nothing, and two for one end")
 def test_d13(play: Callable[..., None]) -> None:
-    play(d13_faults, d13_no_list, d13_sound, d13_none)
+    play(*accepting.of_the_check("D13"), d13_past_other_faults)
 
 
 def d14_misspelt(small: Small) -> None:
-    small.dials_text("module_prefix: const-\nconst-questons:\n  severity: warn\nconst-locations: {}\n")
+    small.write(
+        "constitution.yaml", "module_prefix: const-\nconst-questons:\n  severity: warn\nconst-locations: {}\n"
+    )
     saw(
         small.look("D14"),
         Seen(
@@ -951,7 +774,10 @@ def d14_misspelt(small: Small) -> None:
 
 
 def d14_beside(small: Small) -> None:
-    small.dials_text("module_prefix: const-\nconst-questions: {}\nConst-Question:\n  markers: [OPEN]\n")
+    small.write(
+        "constitution.yaml",
+        "module_prefix: const-\nconst-questions: {}\nConst-Question:\n  markers: [OPEN]\n",
+    )
     looked = small.look("D14")
     same(looked.seen[0].evidence[1], "`const-questions` stands beside it")
     same(

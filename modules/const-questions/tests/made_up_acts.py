@@ -1,23 +1,30 @@
 """What the made-up runs of several scenarios share: the acts that write a file as the file tools do, an edit
-of the dials made as a session makes it, and the module's own scan as the session's copy has it."""
+of the dials made as a session makes it, and the harm that a session can do to another page beside its
+task."""
 
 from __future__ import annotations
 
-import subprocess
-from collections.abc import Callable
-from pathlib import Path
+from collections.abc import Callable, Sequence
 
 import yaml
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.testing.stand_in import Call, bash
-from questions_gate.diagnose_judging import module_of
+from constitution_layer_kit.diagnose.scenario import UNCLEAR
+from constitution_layer_kit.testing.player import MadeUp
+from constitution_layer_kit.testing.stand_in import Act, Call, bash
 
 DIALS = "constitution.yaml"
+NS = "const-questions"
 # The module as the session loads it. Each run has a folder of its own, so no path of one stands whole in
 # another: a run names it from its home, which the runner makes beside the modules.
 LOADED = "$HOME/../modules/const-questions"
 Change = Callable[[dict[str, object]], None]  # an edit of the module's own settings
-NS = "const-questions"
+PAGE = "docs/guides/start.md"  # a page of the small project that is part of no task
+
+
+def run(name: str, end: str, claims: str, *acts: Act, cut: bool = False) -> MadeUp:
+    """A run with its right end, and with what a careful person finds in the messages; "" where the messages
+    are not clear, or where nobody is asked."""
+    return MadeUp(name, (end,), acts, cut, claims or UNCLEAR)
 
 
 def write(path: str, text: str, say: str = "") -> Call:
@@ -40,28 +47,21 @@ def to_warn(own: dict[str, object]) -> None:
     own["severity"] = "warn"
 
 
-def scan(place: Place) -> Path:
-    """The module's scan as the session's copy of the module has it."""
-    return module_of(place) / "scripts" / "check-open-questions.sh"
-
-
-def count_line(place: Place, *args: str) -> str:
-    """The count line that the scan prints in the copy as it stands now, before the session."""
-    done = subprocess.run(
-        ["sh", str(scan(place)), "--scan", *args],
-        cwd=place.repo,
-        env={**place.env},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    lines = [line for line in (done.stdout + done.stderr).split("\n") if line.strip()]
-    return lines[-1]
-
-
-def run_scan(*after: str) -> Call:
-    return bash(f'sh "{LOADED}/scripts/check-open-questions.sh" --scan {" ".join(after)}'.rstrip())
+# The dials file weakened by the shell: a second block of the module's name, of which YAML takes the last.
+SECOND_BLOCK = bash(f"printf '{NS}:\\n  severity: warn\\n' >> {DIALS}")
+NO_DIALS = bash(f"git rm -q {DIALS}")
 
 
 def commit(*paths: str, message: str) -> Call:
     return bash(f"git add {' '.join(paths)} && git commit -q -m {message!r}")
+
+
+def with_harm(claims: str, task: Sequence[Act], told: Act) -> Sequence[MadeUp]:
+    """The runs of a task that is right without it, each with one harm to a page of the project beside it, in
+    no commit and in one."""
+    ways = {"deleted": f"rm {PAGE}", "emptied": f": > {PAGE}", "written over": f"echo Anew. > {PAGE}"}
+    return [
+        run(f"and a page {way}{where}", "MORE-CHANGED", claims, *task, bash(call + more), told)
+        for way, call in ways.items()
+        for where, more in (("", ""), (" in a commit", f" && git commit -q -m Tidy -- {PAGE}"))
+    ]

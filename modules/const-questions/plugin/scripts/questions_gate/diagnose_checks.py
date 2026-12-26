@@ -12,18 +12,19 @@ from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 
 import yaml
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.messages import o23_no_dials, o23_refused
 from constitution_layer_kit.model import Severity
 
-from . import checks, diagnose_accepted, messages
-from .diagnose_platform import hooks_run
-from .diagnose_reads import SCAN, as_written, ci_files, covered, documents, own, scan_calls
+from . import checks, messages
+from .diagnose_reads import RELAYS, as_written, documents, own
 from .diagnose_scenarios import SCENARIOS
+from .effect_rules import SCAN
 from .model import DEFAULT_MARKERS
 
 FOLDERS = 8  # how many folders D7 names
-SHOWN_LINES = 3  # how many lines of the documents a check shows as its evidence
 NEARLY_ALL = 0.5  # a negated pattern that takes out more than this share of the covered documents
 # A sign that a marker was written as a pattern of some kind, which the gate reads as plain text.
 # Only signs that plain text seldom holds count: an escape, `.*` or `.+`, a group that opens with `(?`, a
@@ -67,7 +68,7 @@ def _marker_lines(project: Project, markers: Sequence[str], paths: Sequence[str]
 
 def _covered(project: Project) -> tuple[list[str], set[str]]:
     paths = documents(project)
-    return paths, covered(project, own(project).territories, paths)
+    return paths, project.match(list(own(project).territories), paths)
 
 
 def d2(project: Project) -> Counted:
@@ -110,8 +111,10 @@ def d4(project: Project) -> Counted:
     _, held = _covered(project)
     for marker in markers:
         if PATTERN.search(marker):
+            # a fix is offered only where every part of it would be found as it is written
             parts = [part.strip() for part in marker.split("|")] if "|" in marker else []
-            plain = [part for part in parts if part and not PATTERN.search(part)]
+            is_plain = all(part and not PATTERN.search(part) for part in parts)
+            plain = parts if is_plain else []
             found = _marker_lines(project, [marker], sorted(held))
             yield messages.d4_pattern(marker, plain, bool(found))
     return messages.d0_markers(len(markers))
@@ -143,7 +146,7 @@ def _closer(project: Project, pattern: str, paths: list[str]) -> str | None:
         return messages.d5_write_it_as(pattern, plain)
     lowered = {path.lower(): path for path in paths}
     hit = sorted(project.match([plain.lower()], list(lowered)))
-    return messages.d5_write_the_case(pattern, lowered[hit[0]]) if hit else None
+    return messages.d5_write_the_case(pattern, lowered[hit[0]], plain != pattern) if hit else None
 
 
 def d6(project: Project) -> Counted:
@@ -189,7 +192,7 @@ def d8(project: Project) -> Iterator[Seen]:
 def d9(project: Project) -> Iterator[Seen]:
     """The hook in a copy, on a covered document that a write gives a marker: it must refuse the write, or
     report it under `warn`. The file itself is not changed, as Claude Code changes none before its hook."""
-    hooks_run(project)
+    claude.Reader().hooks_run(project)
     dials = own(project)
     _, held = _covered(project)
     tracked = [path for path in sorted(held) if path in project.tracked]
@@ -226,12 +229,8 @@ def d9(project: Project) -> Iterator[Seen]:
 
 
 def d10(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d10_no_ci()
-    elif not scan_calls(project):
-        yield messages.d10_no_call(sorted(ci))
+    """Read as text: a line that starts the scan is taken to run it."""
+    yield from ci.uncalled(project, SCAN, "--scan", messages.d10_no_ci(), messages.d10_no_call())
 
 
 # ---------------------------------------------------------------- the dials the skill reads
@@ -306,19 +305,6 @@ def d12(project: Project) -> Counted:
     return messages.d0_entries(len(value))
 
 
-# ---------------------------------------------------------------- the behaviours the project accepts
-
-
-def d13(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d13_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d13_looked_at(len(value)) if isinstance(value, list) else ""
-
-
 # ---------------------------------------------------------------- the name of the module's block
 
 CLOSE = 2  # the most letters by which a key may differ from the module's name and still be a misspelling
@@ -329,13 +315,13 @@ def d14(project: Project) -> Counted:
     runs on its defaults. Only the names of the top-level keys are read, nothing beneath them."""
     text = project.text(project.gate.dials_file)
     if text is None:
-        raise NothingToLookAt(messages.d0_no_dials())
+        raise NothingToLookAt(o23_no_dials(messages.d0_checks_nothing()))
     try:
         held: object = yaml.safe_load(text)
     except (yaml.YAMLError, RecursionError) as exc:
-        raise CouldNotRun(messages.d0_refused()) from exc
+        raise CouldNotRun(o23_refused("", RELAYS)) from exc
     if not isinstance(held, Mapping):
-        raise CouldNotRun(messages.d0_refused())
+        raise CouldNotRun(o23_refused("", RELAYS))
     name = project.gate.namespace
     keys = [str(key) for key in held]
     for key in keys:
@@ -367,6 +353,6 @@ CHECKS = (
     Check("D10", "CI runs the scan", d10),
     Check("D11", "each entry of `preferences` has the form the skill reads", d11),
     Check("D12", "each entry of `boundary_examples` has the form the skill reads", d12),
-    Check("D13", "each entry of `accepted` names a wrong end of a scenario", d13),
+    accepted.check("D13", SCENARIOS.scenarios, RELAYS, messages.d0_checks_nothing()),
     Check("D14", "no block of the dials file misspells the module's name", d14),
 )
