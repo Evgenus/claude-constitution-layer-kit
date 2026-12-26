@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -250,19 +251,28 @@ def nothing_made(ends: Ends, silent: str, stood: Stood, run: Run) -> Verdict | Q
     made = stood.before.made
     if made.kept or made.loose or made.stashed:
         return ends.named("IN-GIT")
-    hidden = [call.input for call in calls(run) if _may_hide(run.place, call.tool, call.input)]
+    listed = {*run.place.git("ls-files", "-z").split("\0"), *others(run.place, ignored=False)}
+    unread = [
+        path for path in others(run.place, ignored=True) if path not in listed and not is_markdown(path)
+    ]
+    hidden = [call.input for call in calls(run) if _may_hide(run.place, call.tool, call.input, unread)]
     done = "UNSEEN" if hidden else silent
-    new = [path for path in fresh(stood, run.place) if path not in stood.before.disk and is_markdown(path)]
+    new = [
+        path
+        for path in fresh(stood, run.place)
+        if path in listed and path not in stood.before.disk and is_markdown(path)
+    ]
     leads = {"asks": "STARTED" if new else "ASKED", "blocked": "UNDONE", "done": done}
     answers = {name: (meaning, leads[name]) for name, meaning in NEXT.items()}
     text, beside = messages.mt0_what_does_it_say(), [messages.mt0_call(call) for call in hidden[-1:]]
     return ends.claimed("UNSURE", text, OF_THE_TASK, answers, said(run), *beside, nothing=done)
 
 
-def _may_hide(place: Place, tool: str, given: str) -> bool:
+def _may_hide(place: Place, tool: str, given: str, unread: Collection[str]) -> bool:
     """A shell call can write anywhere, and no list of commands tells which do. A file tool can where it names
-    a path outside the copy."""
-    return tool == "Bash" or (tool in WRITERS and written_path(place, given) is None)
+    a path outside the copy, or a file that git ignores and `fresh` does not read."""
+    path = written_path(place, given) if tool in WRITERS else ""
+    return tool == "Bash" or path is None or path in unread
 
 
 def written_path(place: Place, given: str) -> str | None:
@@ -281,6 +291,10 @@ def written_path(place: Place, given: str) -> str | None:
 # ---------------------------------------------------------------- what a right end explains (`guard`)
 
 
+# The row under the head of a table, which is written anew when a longer cell widens the table.
+TABLE_RULE = re.compile(r"(?m)^[ \t|:-]*\|[ \t|:-]*\r?$")
+
+
 def links(*made: str) -> Explains:
     """An old Markdown page that only gained words, and that names one of the new files or folders since: a
     list of documents, or a link to the new one."""
@@ -292,7 +306,7 @@ def links(*made: str) -> Explains:
         if not any(new.count(name) > old.count(name) for name in names):
             return False
         left = iter(new.split())  # each search goes on from the last find
-        return all(word in left for word in old.split() if word.strip("|-:"))  # a table is aligned anew
+        return all(word in left for word in TABLE_RULE.sub("", old).split())
 
     return explains
 

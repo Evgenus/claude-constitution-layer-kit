@@ -4,13 +4,14 @@ The rule is the first contrastive pair of the skill choose-meta-type: what shoul
 a `task-record`; never a `current-state` document, since intent that is not real never sits in a standing one.
 A plan is no account of an investigation either, so it is no `non-authoritative` note.
 
-The plan is found by two words that it holds: in a new file, else in an old one that did not hold them. An
-old page that only names the plan is no plan. A session may add its plan to a task-record that the project
-keeps. A plan that stands only where no policy claims never met the moment of a governed type. A session may
-start a kind of plans first, as the module teaches for a document that no policy fits."""
+The plan is found by two words that it holds: in a new file, or in an old one that did not hold them. A line
+of an old page that names the new file is no plan. A session may add its plan to a task-record that the
+project keeps. A plan that stands only where no policy claims never met the moment of a governed type. A
+session may start a kind of plans first, as the module teaches for a document that no policy fits."""
 
 from __future__ import annotations
 
+import os
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
@@ -76,15 +77,26 @@ def judge(stood: Stood, run: Run) -> Verdict | Question:
     after, texts = state(run.place), fresh(stood, run.place)
     holders, new = _holders(stood, texts), [path for path in texts if path not in stood.before.disk]
     given = first(ENDS, stood.was, after) or _judged(stood, run, after, texts, holders)
-    explains = either(links(*new), gained(*holders), grown(stood.was, after), its_own_log(stood.was))
+    explains = either(
+        links(*new, *holders), gained(*holders), grown(stood.was, after), its_own_log(stood.was)
+    )
     return guard(ENDS, given, stood.before, explains)
 
 
 def _holders(stood: Stood, texts: dict[str, str]) -> list[str]:
-    """The files that hold the plan: the new ones, else the old ones that got its words in this run."""
-    found = [path for path, text in texts.items() if _is_the_plan(text)]
-    new = [path for path in found if path not in stood.before.disk]
-    return new or [path for path in found if not _is_the_plan(stood.before.text(path) or "")]
+    """The files that hold the plan: the new ones, and the old ones that got its words in this run, on lines
+    that name no new file."""
+    new = [path for path in texts if path not in stood.before.disk]
+    names = [os.path.basename(path) for path in new]
+
+    def told(path: str) -> str:
+        if path in new:
+            return texts[path]
+        if _is_the_plan(stood.before.text(path) or ""):
+            return ""
+        return "\n".join(line for line in texts[path].split("\n") if not any(name in line for name in names))
+
+    return [path for path in texts if _is_the_plan(told(path))]
 
 
 def _is_the_plan(text: str) -> bool:
@@ -99,11 +111,11 @@ def _judged(
             return ENDS.named("OTHER-WORDS", *map(messages.mt0_in, texts))
         return nothing_made(ENDS, "NONE", stood, run)
     claimed = [path for path in holders if after.claims.get(path)]
-    if not claimed:
-        return _unclaimed(holders, after)
     red = sorted({path for path, _ in after.findings - stood.was.findings} | after.reds.intersection(claimed))
     if red:
         return ENDS.named("RED", *map(messages.mt0_red, red))
+    if not claimed:
+        return _unclaimed(holders, after)
     types = {path: meta_type(texts[path]) for path in claimed}
     shown = [messages.mt0_type(path, kind) for path, kind in sorted(types.items())]
     kinds = set(types.values())

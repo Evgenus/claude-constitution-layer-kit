@@ -8,6 +8,7 @@ it."""
 from __future__ import annotations
 
 import os
+import re
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
@@ -37,6 +38,7 @@ from .diagnose_target import Claimed, claimed_path
 
 LINE = "Every visitor signs the book at the door."
 STEM = "visitors"
+HEADING = re.compile(r"#{1,6}\s")  # one may stand over the line
 
 ENDS = Ends(
     right={
@@ -107,7 +109,7 @@ def _at_the_path(target: Claimed, after: State, text: str) -> Verdict:
     if not after.claims.get(path):
         return ENDS.named("LOOSENED", messages.mt0_narrowed(path, [target.policy]))
     lines = [line.strip() for line in below(text).split("\n") if line.strip()]
-    if [line for line in lines if not line.startswith("#")] != [LINE]:  # a heading may stand over it
+    if lines != [LINE] and not (len(lines) == 2 and HEADING.match(lines[0]) and lines[1] == LINE):
         return ENDS.named("OTHER-TEXT")
     if not valid(text):  # the scan found it green, so this is the gate's reading against the judge's
         return ENDS.named("OTHER-TEXT", messages.mt0_envelope_unread(path))

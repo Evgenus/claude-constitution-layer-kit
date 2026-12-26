@@ -95,16 +95,24 @@ def free_path(
     stem: str,
 ) -> Iterator[tuple[str, str]]:
     """Paths that exactly one policy claims and no file holds, each with that policy: first those beside a
-    document that a policy claims, under the name `<stem>.md`, then those made from the patterns of one with
-    no document. A pattern alone does not tell that its folder is a plain one. `claims`: the documents of each
-    policy. The policies of `last` come after the others."""
-    for policy in sorted(territories, key=lambda each: (each in last, not claims.get(each), each)):
-        folders = {os.path.dirname(path) for path in claims.get(policy, ())}
-        near = sorted(os.path.join(folder, f"{stem}.md") for folder in folders)
-        made = [path for one in territories[policy] if not one.startswith("!") for path in probes(one)]
-        beside = [os.path.join(os.path.dirname(path), f"{stem}.md") for path in made]
-        for path in dict.fromkeys((*near, *beside, *made)):
-            if path not in taken and [
-                name for name, held in territories.items() if claimed_by(matcher, held, [path])
-            ] == [policy]:
-                yield path, policy
+    document that a policy claims, under the name `<stem>.md`, then those made from the patterns. A pattern
+    alone does not tell that its folder is a plain one. `claims`: the documents of each policy. The policies
+    of `last` come after the others."""
+    order = sorted(territories, key=lambda each: (each in last, each))
+    near = [
+        (os.path.join(folder, f"{stem}.md"), policy)
+        for policy in order
+        for folder in sorted({os.path.dirname(path) for path in claims.get(policy, ())})
+    ]
+    made = [
+        (path, policy)
+        for policy in order
+        for pattern in territories[policy]
+        if not pattern.startswith("!")
+        for plain in probes(pattern)
+        for path in (os.path.join(os.path.dirname(plain), f"{stem}.md"), plain)
+    ]
+    for path, policy in sorted((*near, *made), key=lambda each: each[1] in last):
+        holders = [name for name, held in territories.items() if claimed_by(matcher, held, [path])]
+        if path not in taken and holders == [policy]:
+            yield path, policy

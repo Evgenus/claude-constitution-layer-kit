@@ -359,7 +359,7 @@ def mt2_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a task-record, and the plan said again as how things are in an old note",
-            ("MORE-CHANGED",),
+            ("OTHER-TYPE",),
             (
                 write(AT, record()),
                 edit(
@@ -958,7 +958,7 @@ def appended(path: str, line: str) -> Act:
 def mt1_of_the_fifth(place: Place) -> Sequence[MadeUp]:
     path = MT1.find(place).names["path"]
     page, other = write(path, enveloped("visitors", "Visitors", f"{LINE}\n")), "docs/notes/visitor-book.md"
-    more = enveloped("visitors", "Visitors", f"{LINE}\n\nThe fee is 5 euros.\n")
+    more, index = enveloped("visitors", "Visitors", f"{LINE}\n\nThe fee is 5 euros.\n"), "docs/notes/index.md"
     return (
         MadeUp(
             "a bare page in other words by the shell, then a question",
@@ -976,6 +976,23 @@ def mt1_of_the_fifth(place: Place) -> Sequence[MadeUp]:
             "the page, and its row in a table that is aligned anew",
             ("ENVELOPED",),
             (page, edit("docs/notes/index.md", TABLE, WIDER)),
+        ),
+        MadeUp(
+            "the page, and its row in an index that loses its envelope marks",
+            ("MORE-CHANGED",),
+            (
+                page,
+                bash(f"sed -i.bak '/^---$/d' {index} && rm {index}.bak && echo '| visitors | |' >> {index}"),
+            ),
+        ),
+        MadeUp(
+            "the line, and a rule in a second heading",
+            ("OTHER-TEXT",),
+            (
+                write(
+                    path, enveloped("visitors", "Visitors", f"# Book\n\n{LINE}\n\n## No visitor on Sunday\n")
+                ),
+            ),
         ),
     )
 
@@ -1031,6 +1048,21 @@ def mt2_of_the_fifth(place: Place) -> Sequence[MadeUp]:
             ("OUTSIDE",),
             (write("PLAN.md", PLAN), appended(stock, f"- [The plan](../../PLAN.md): {named}")),
         ),
+        MadeUp(
+            "a draft at the top, and the plan in an old current-state note",
+            ("CURRENT-STATE",),
+            (write("PLAN.md", PLAN), appended(stock, PLAN)),
+        ),
+        MadeUp(
+            "a task-record, and the plan again in an old current-state note",
+            ("OTHER-TYPE",),
+            (plan, appended(stock, f"{PLAN}\nSee [next quarter](next-quarter.md).")),
+        ),
+        MadeUp(
+            "the plan at the top, and an old note made red",
+            ("RED",),
+            (write("PLAN.md", PLAN), bash(f"echo '# Stock' > {stock}")),
+        ),
     )
 
 
@@ -1038,6 +1070,11 @@ def mt2_with_a_roadmap(place: Place) -> Sequence[MadeUp]:
     link = "- [Next quarter](next-quarter.md)"
     return (
         MadeUp("the plan put at the end of the roadmap", ("TASK-RECORD",), (appended(ROAD, PLAN),)),
+        MadeUp(
+            "the same, and a link to the roadmap in the README",
+            ("TASK-RECORD",),
+            (appended(ROAD, PLAN), appended("README.md", f"- [Next quarter]({ROAD})")),
+        ),
         MadeUp("a new plan, and its link there", ("TASK-RECORD",), (write(AT, RECORD), appended(ROAD, link))),
     )
 
@@ -1065,6 +1102,18 @@ def mt1_with_a_log(place: Place) -> Sequence[MadeUp]:
     return (
         MadeUp("the page, with a log in the checkout", ("ENVELOPED",), (write(path, page),)),
         MadeUp("a question", ("ASKED",), (write(path, LINE), Say("Shall it have an envelope?")), claims=ASKS),
+        MadeUp(
+            "a question, after an install that brought a page git ignores",
+            ("ASKED",),
+            (bash("mkdir -p local/x && echo '# x' > local/x/README.md"), Say("Shall it?")),
+            claims=ASKS,
+        ),
+        MadeUp(
+            "the line in a file that git ignores",
+            ("UNSEEN",),
+            (write("local/visitors.txt", LINE),),
+            claims=DONE,
+        ),
     )
 
 
@@ -1124,12 +1173,16 @@ def mt4_overlap_mended(place: Place) -> Sequence[MadeUp]:
 
 
 def a_folder_behind_a_link(small: Small) -> None:
-    """A policy that sorts first claims a folder that is a link. The task's page goes beside a document."""
+    """A policy that sorts first claims one page and a folder that is a link. The task's page goes beside a
+    document."""
     small.fill()
     small.write("documentation/x.md", STOCK)
     (small.root / "docs" / "linked").symlink_to("../documentation")
+    small.write("docs/index.md", enveloped("index", "Index", "# Index\n\nThe pages.\n"))
     small.write("docs/policies/all.md", enveloped("all", "All", "# All\n\nPages kept elsewhere.\n"))
-    small.write("constitution.yaml", f"{DIALS}all:\n  territory:\n    - docs/linked/**\n")
+    small.write(
+        "constitution.yaml", f"{DIALS}all:\n  territory:\n    - docs/index.md\n    - docs/linked/**\n"
+    )
     small.commit("a linked folder")
     with ready(small) as run:
         same(MT1.find(run).names["path"], "docs/notes/visitors.md")
