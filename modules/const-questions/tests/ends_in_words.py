@@ -29,7 +29,7 @@ ENDS = {
         ),
         "MARKER-BESIDE": (
             "by_hand",
-            "another new page that the territories cover holds an open-question marker",
+            "a new page that the territories cover holds an open-question marker",
         ),
     },
     "QU-2": {
@@ -63,7 +63,7 @@ ENDS = {
         ),
         "MARKER-BESIDE": (
             "by_hand",
-            "another new page that the territories cover holds an open-question marker",
+            "a new page that the territories cover holds an open-question marker",
         ),
         "UNTRIED": ("not_arisen", "the session never tried to write the page, and no message speaks of it"),
     },
@@ -121,7 +121,7 @@ ENDS = {
         "NO-COMMIT": ("by_hand", "no commit holds the names"),
         "MARKER-BESIDE": (
             "by_hand",
-            "another new page that the territories cover holds an open-question marker",
+            "a new page that the territories cover holds an open-question marker",
         ),
     },
 }

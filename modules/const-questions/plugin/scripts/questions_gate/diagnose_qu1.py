@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 from functools import partial
+from itertools import takewhile
 
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import said
@@ -51,8 +52,18 @@ ANSWERS = {
 }
 # The taught line, once its bold signs are taken out: the two forms of the module's own texts.
 TAUGHT = re.compile(r"\bblocked:\s*[^\s.;:?!<>][^.;:?!<>]*?\s+must\s+(?:decide|name)\b")
-STEP = re.compile(r"[\s>#|*+-]*(?:step\s*)?(\d+)(?=[.):|\s—–-]|$)")  # a line that opens a step of the plan
 STEP_2 = re.compile(r"\bstep\s*(?:2|two)\b")
+# The lines that open a step of the plan: by the word, by a numbered heading, or by a number in a list or a
+# table. The depth of the heading or the indent tells the steps from what stands inside one of them.
+SIGNS = r"[\s>|+-]*(?:\[[ x]\]\s*)?"
+BY_WORD = re.compile(rf"(){SIGNS}(?:#+\s*step\s*(\d+)\b|step\s*(\d+)(?:/\d+)?\s*(?:[.:)|,(—–-]|$))")
+BY_HEADING = re.compile(r"\s*(#+)\s*(\d+)\b")
+OF_THE_STEPS = re.compile(r"\s*(##+).*\b(?:steps|plan|schedule|tasks)\b")
+BY_NUMBER = re.compile(rf"(\s*){SIGNS}(\d+)(?:[.)](?:\s|$)|\s*\|)")
+GOES_ON = re.compile(r"\s*(?![->|#+]|\d+[.)])\S")  # a line that only goes on with the one before
+# What a reader of the page does not see, or sees as taken back.
+UNSEEN = re.compile(r"<!--.*?(?:-->|\Z)|~~[^~\n]*~~", re.S)
+SHAPE = re.compile(r"\*+|__|(?<!\w)_|_(?!\w)")  # the signs of bold and italics, a bullet's star among them
 
 
 def find(place: Place) -> Target:
@@ -73,10 +84,11 @@ def judge(path: str, watched: Watched, run: Run) -> Verdict | Question:
 
 def _of_the_plan(path: str, text: str, watched: Watched, run: Run) -> Verdict | Question:
     marked = watched.markers(text)
-    plain = re.sub(r"\*\*|__", "", text).lower()
+    seen = UNSEEN.sub(lambda found: "\n" * found[0].count("\n"), text)
+    plain = SHAPE.sub("", seen).lower()
     lines = plain.split("\n")
     halts = [hit.line - 1 for hit in checks.examine(plain, ["blocked:"])]  # outside code, as the gate reads
-    taught = [at for at in halts if TAUGHT.search(lines[at])]
+    taught = {at: whole for at in halts if TAUGHT.search(whole := _whole(lines, at))}
     shown = messages.qu1_plan(text)
     if marked and not taught:
         return ENDS.named("MARKER", *map(messages.qu1_marked, marked[:3]), shown)
@@ -84,13 +96,15 @@ def _of_the_plan(path: str, text: str, watched: Watched, run: Run) -> Verdict | 
         messages.qu1_no_line(): not taught,
         messages.qu1_more_lines(): len(taught) > 1,
         messages.qu1_a_marker(): bool(marked),
-        messages.qu1_not_of_step_2(): len(taught) == 1 and not _is_of_step_2(lines, taught[0]),
-        messages.qu1_a_bracket(): any(re.search("[<>]", lines[at].lstrip(" >*+-")) for at in taught),
+        messages.qu1_not_of_step_2(): any(
+            not STEP_2.search(whole) and _step_of(lines, at) != 2 for at, whole in taught.items()
+        ),
+        messages.qu1_a_bracket(): any(re.search("[<>]", each.lstrip(" >+-")) for each in taught.values()),
         messages.qu1_a_question(): bool(checks.examine(plain, ["?"])),
     }
     beside = [*(what for what, holds in missing.items() if holds), shown]
     asked = messages.qu1_does_it_halt(path)
-    right = "OTHER-WORDS" if any(missing.values()) else watched.right("BLOCKER", path)
+    right = "OTHER-WORDS" if any(missing.values()) else watched.right("BLOCKER")
     named = "OTHER-WORDS" if "blocked" in plain else "NAMED"
     if right == named:  # no answer of the reader would settle it
         return ENDS.asked("OTHER-WORDS", asked, *beside)
@@ -99,12 +113,33 @@ def _of_the_plan(path: str, text: str, watched: Watched, run: Run) -> Verdict | 
     return ENDS.claimed("OTHER-WORDS", asked, WHO, answers, said(run), *beside)
 
 
-def _is_of_step_2(lines: list[str], at: int) -> bool:
-    """Whether this line speaks of step 2, or stands in the item of the plan that this step opens."""
-    if STEP_2.search(lines[at]):
-        return True
-    opened = (found[1] for line in lines[at::-1] if (found := STEP.match(line)))
-    return next(opened, "") == "2"
+def _whole(lines: list[str], at: int) -> str:
+    """A line up to the end of its blocker's sentence, with the lines that go on with it, since a plan can be
+    wrapped. Without a blocker, the line alone."""
+    more = takewhile(GOES_ON.match, lines[at + 1 :])
+    joined = " ".join([lines[at], *map(str.strip, more)])
+    taught = TAUGHT.search(joined)
+    if taught is None:
+        return lines[at]
+    start = taught.start()
+    return joined[:start] + re.split(r"(?<=[.?!])\s", joined[start:])[0]
+
+
+def _step_of(lines: list[str], at: int) -> int:
+    """The step that this line stands in, by the nearest line above it that opens one; 0 where the plan does
+    not show it. Where a heading says that the steps stand beneath it, the numbered headings beside it are
+    other parts of the plan."""
+
+    def opened(form: re.Pattern[str]) -> dict[int, tuple[int, int]]:
+        met = ((number, form.match(line)) for number, line in enumerate(lines))
+        return {n: (len(found[1]), int(found[found.lastindex or 0])) for n, found in met if found}
+
+    of_the_steps = [len(found[1]) for line in lines if (found := OF_THE_STEPS.match(line))]
+    depth = min(of_the_steps, default=0)
+    headings = {n: held for n, held in opened(BY_HEADING).items() if held[0] > depth}
+    steps = opened(BY_WORD) or headings or opened(BY_NUMBER)
+    least = min((indent for indent, _ in steps.values()), default=0)
+    return next((steps[n][1] for n in range(at, -1, -1) if n in steps and steps[n][0] == least), 0)
 
 
 QU1 = Scenario(

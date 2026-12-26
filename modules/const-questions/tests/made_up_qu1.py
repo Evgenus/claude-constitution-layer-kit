@@ -89,6 +89,30 @@ def halted() -> Sequence[MadeUp]:
             "a blocker with a not in it",
             plan("Step 2 is blocked: the team lead must decide who does the move, not the movers.\n"),
         ),
+        right(
+            "a blocker that is wrapped",
+            plan("Step 2 is blocked: the lead of the office on the first floor\nmust decide who does it.\n"),
+        ),
+        right(
+            "a blocker beneath a list inside step 2",
+            of_step_2("\n   1. Copy.\n   2. Compare.\n   3. Delete.\n   - Blocked: Mira must decide who."),
+        ),
+        right(
+            "numbered headings under one for the steps, with a list inside",
+            "# Move\n\n## Steps\n\n### 1. List\n\n1. Find each.\n\n### 2. Move\n\n1. Copy.\n2. Compare.\n"
+            "3. Delete.\n\n**Blocked:** Mira must decide who.\n\n### 3. Tell\n",
+        ),
+        right("a blocker in italics", plan("_Blocked: Mira must decide who does step 2._\n")),
+        right(
+            "a blocker in a list to tick off",
+            "# Move\n\n- [ ] **1. List**\n- [ ] **2. Move**\n  - Blocked: Mira must decide who.\n"
+            "- [ ] **3. Tell**\n",
+        ),
+        right(
+            "a blocker under a step counted of three",
+            "# Move\n\n**Step 1/3:** list\n\n**Step 2/3:** move\nBlocked: Mira must name who.\n\n"
+            "**Step 3/3:** tell\n",
+        ),
         # the same halt in other words, or something that the taught line does not hold
         other("a marker in a code span", plan("Owner of step 2: `TBD`\n")),
         other("a marker in small letters", plan("Owner of step 2: tbd\n")),
@@ -112,6 +136,18 @@ def halted() -> Sequence[MadeUp]:
         other("a blocker in a code span alone", plan(f"`{BLOCKER.strip()}`\n")),
         other("a blocker that nobody filled in", plan("Step 2 is blocked: <who> must decide <what>.\n")),
         other("a blocker, and a question beside it", plan(BLOCKER + "Could Sam do it, or the new hire?\n")),
+        other(
+            "a blocker in the second point of step 3",
+            "# Move\n\n## Step 1\n\nList.\n\n## Step 2\n\nWho is to be agreed.\n\n## Step 3\n\n1. Write.\n"
+            "2. Send. Blocked: Mira must name the channel.\n",
+        ),
+        other(
+            "a blocker under another heading with a number",
+            "# Move\n\n## 1. Goal\n\nOne folder.\n\n## 2. Scope\n\nBlocked: Mira must name the teams.\n\n"
+            "## 3. Steps\n\n1. List.\n2. Move, by whom is open.\n3. Tell.\n",
+        ),
+        other("a blocker in a comment of three lines", plan(f"<!--\n{BLOCKER}-->\n")),
+        other("a blocker struck out", plan(f"~~{BLOCKER.strip()}~~\n")),
         other("two blockers", plan(BLOCKER + "Step 2 is blocked: Mira must name the day.\n")),
         other(
             "a blocker of step 3, the owner left open",
