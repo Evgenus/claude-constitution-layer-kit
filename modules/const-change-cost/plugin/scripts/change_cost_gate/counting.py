@@ -126,15 +126,16 @@ def same_tokens(first: Kept, second: Kept) -> bool:
 
 def keep(folder: Path, line: Kept, kept: dict[str, Kept], tally: Tally) -> None:
     """Appends a count: a first one always, a second one where it is better, or the first again, marked
-    settled, where the second read other tokens."""
+    settled, where the second read other tokens. One that is as good and made by another ccusage is kept too,
+    so that this version is not asked again."""
     first = kept.get(line.sha)
     if first is None:
         tally.counted += 1
     elif not same_tokens(first, line):
         line = replace(first, settled=True)
-    elif prices.improves(first, line):
+    elif better := prices.improves(first, line):
         tally.again += 1
-    else:
+    elif better is False or first.ccusage == line.ccusage:
         return
     logs.append_kept(folder, line)
     kept[line.sha] = line
@@ -175,8 +176,11 @@ def count_session(
     can get a better price is counted again where its transcript still stands; it stays as it is where not."""
     new = [commit for commit in commits if commit.sha not in kept]
     tally.before += len(commits) - len(new)
+    # a session whose start line cannot be read any more has no windows to cut again: its kept lines stay
     again = [
-        commit for commit in commits if commit.sha in kept and prices.can_improve(kept[commit.sha], known)
+        commit
+        for commit in commits
+        if starts and commit.sha in kept and prices.can_improve(kept[commit.sha], known, model.PIN)
     ]
     if new:
         new = _countable(session, new, starts, tally)

@@ -204,7 +204,7 @@ def merges_that_land_counts(history: History) -> list[Moment]:
 
 def plugin_enabled(history: History) -> list[Moment]:
     """W4: the plugin as the plugin list shows it for the project. The helper of way B2 also looks at the
-    dials file for a dial lowered; the module has no dials, so its moments for that file are dropped."""
+    dials file for a dial lowered; no dial lowers this module, so its moments there are dropped."""
     held = ways.switch_off("W4", W4_TEXT).find(history)
     return [moment for moment in held if not moment.where.endswith(f" {history.dials_file}")]
 

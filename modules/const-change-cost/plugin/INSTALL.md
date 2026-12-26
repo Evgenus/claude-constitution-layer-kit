@@ -27,7 +27,9 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
    it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
    the same after each turn, for its own session only. Where Claude Code has moved that session's
-   transcript, it first logs the new place in the start log. The skill `share-costs` tells a session how to put the counts into a pull
+   transcript, it first logs the new place in the start log. At a start, one more line comes while a
+   counted model has no official price, or while the project's saved prices cannot be read. The skill
+   `share-costs` tells a session how to put the counts into a pull
    request and a merge commit. It tells the session to share them only when a person starts it. A person starts
    it by a command, or by asking the session to open a pull request or make a merge. A hook never
    starts it. The pinned ccusage comes with the plugin as a manifest and a lockfile in its folder
@@ -52,8 +54,9 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 <a id="dials"></a>
 ## Settings
 
-This module has no dials of its own, and step 6 says what its effect report reads from
-`constitution.yaml`.
+The module works with no setting. It has one, `const-change-cost.pricing_overrides` in `constitution.yaml`:
+the official price of a model that the pinned ccusage does not know. Step 4 shows its form. Step 6 says what
+the effect report reads from that file.
 
 ## Run and observe
 
@@ -62,7 +65,8 @@ This module has no dials of its own, and step 6 says what its effect report read
    sh "<plugin root>/scripts/count-costs.sh" --all
    ```
    A commit is counted once its window is complete, which is when the session has a record dated after
-   the commit. Each count is one line, written once and never made again. Where it knows no data folder
+   the commit. Each count is one line. It is made again only where a model of it gets a better price, and only with
+   the same tokens. Where it knows no data folder
    to install ccusage into, it says so: start a session in this project, which records the data
    folder, and run it again.
 4. **The report**, run by a person or by a session at their word, from anywhere in the clone:

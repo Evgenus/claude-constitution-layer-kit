@@ -83,7 +83,7 @@ def j4_not_counted() -> str:
 
 def j4_no_project_prices() -> str:
     """The closing line of a pass that counted without the project's prices, after its own line."""
-    return "BROKEN: the count ran without the project's own prices — the commits above were counted"
+    return "BROKEN: the count ran without the project's own prices — its line COUNTED says what was counted"
 
 
 # ---------------------------------------------------------------- the notes
@@ -338,9 +338,13 @@ def detail_negative(model: str, key: str) -> str:
 
 def detail_too_large(model: str, key: str, value: float) -> str:
     return (
-        f"{key} of {echoed(model)} is {value:g}, too large for one token: the price page gives dollars per"
-        " million tokens"
+        f"{key} of {echoed(model)} is {echoed(str(value))}, too large for one token: the price page gives"
+        " dollars per million tokens"
     )
+
+
+def detail_no_times(model: str, key: str) -> str:
+    return f"{key} of {echoed(model)} says how many times the plain price a fast reply costs, 1 to 100"
 
 
 def j6_17_bad_price(detail: str) -> Broken:
@@ -397,6 +401,14 @@ def j20_no_price(models: Sequence[str]) -> str:
         " it, so their cost is an estimate or falls short. Before you share a cost, load the skill"
         f" {_ns()}:share-costs and do its step 7: read the price on the official page and save it in"
         f" {identity.dials_file()}."
+    )
+
+
+def j21_unread_prices(broken: Broken) -> str:
+    """The failure as the count says it, for the session: no session sees the count's own output."""
+    return (
+        f"{_ns()} (advisory): no commit is counted at the project's own prices — {broken.headline}. Tell the"
+        f" person before a cost is shared. The fix: {broken.fix}."
     )
 
 

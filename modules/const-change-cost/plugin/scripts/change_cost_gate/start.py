@@ -201,13 +201,25 @@ def _start(argv: Sequence[str], output: Output) -> int:
         output.out(messages.j1_start_line(missing, str(SESSION.plugin_root)))
     if wrong:
         output.out(messages.j1_wrong_line(wrong, str(SESSION.plugin_root)))
-    # A setting that cannot be read is said by the count, which this start runs too.
-    known, _ = prices.load(repo_root(directory) or directory)
-    counts, _ = logs.read_counts(logs.folder_of(common))
+    _say_prices(output, directory, logs.folder_of(common))
+    return 0
+
+
+def _say_prices(output: Output, directory: Path, folder: Path) -> None:
+    """The line about the project's prices where they cannot be read, else that about a counted model with no
+    official price. The start is logged by now, so nothing here may fail the hook: what cannot be read of the
+    counts is the report's to say."""
+    known, failure = prices.load(repo_root(directory) or directory)
+    if failure is not None:
+        output.out(messages.j21_unread_prices(failure.broken))
+        return
+    try:
+        counts, _ = logs.read_counts(folder)
+    except OSError:
+        return
     lacking = prices.lacking(logs.latest(counts).values(), known)
     if lacking:
         output.out(messages.j20_no_price(lacking))
-    return 0
 
 
 def start_main(argv: Sequence[str]) -> int:

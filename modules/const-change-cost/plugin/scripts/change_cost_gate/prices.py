@@ -13,7 +13,6 @@ that the count writes for one window. No price here is used for a model that ccu
 from __future__ import annotations
 
 import json
-import math
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -35,6 +34,7 @@ NEEDED = (
 OPTIONAL = ("fastMultiplier",)
 # The dearest price of the page is far below it: a larger number is a price per million tokens.
 MOST_PER_TOKEN = 0.001
+MOST_TIMES = 100  # a reply in fast mode costs a few times the plain price
 FAST = "-fast"  # what ccusage adds to the name of a model whose reply ran in fast mode
 _CLAUDE = re.compile(r"claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)")
 _EXPONENT = re.compile(r"\d+[eE][-+]?\d+")  # `4e-6`, which YAML 1.1 reads as text
@@ -82,7 +82,8 @@ class Prices:
 
     def of(self, name: str) -> Priced | None:
         listed = (*self.project, *self.shipped)
-        named = next((held for held in listed if held.model == name), None)
+        plain = name.removesuffix(FAST)
+        named = next((held for wanted in (name, plain) for held in listed if held.model == wanted), None)
         if named is not None:
             return Priced(named, estimate=False)
         wanted = version_of(name)
@@ -103,16 +104,19 @@ class Prices:
 
 
 def configuration(missing: Iterable[str], prices: Prices) -> str | None:
-    """The text of the configuration file that gives ccusage a price for each model of `missing` that gets
-    one, under the model's own name; None where none does. A reply in fast mode carries the model's plain
-    name in the transcript, and ccusage finds its price there."""
-    overrides = {}
-    for name in missing:
-        plain = name.removesuffix(FAST)
-        held = prices.of(plain)
-        if held is not None:
-            overrides[plain] = dict(held.price.fields)
-    return json.dumps({"defaults": {"pricingOverrides": overrides}}) if overrides else None
+    """The text of the configuration file that gives ccusage a price for each model of `missing`; None where
+    no list has one for any of them. A price stands under the name ccusage marked and under the plain name of
+    a reply in fast mode. A model with no price stands there with a price of zero: ccusage would otherwise
+    give it that of a model whose name is a part of its own, and say nothing."""
+    held = {name: prices.of(name) for name in missing}
+    if not any(held.values()):
+        return None
+    overrides: dict[str, dict[str, float]] = {}
+    for name, priced in held.items():
+        overrides[name] = dict(priced.price.fields) if priced is not None else dict.fromkeys(NEEDED, 0.0)
+    for name in held:
+        overrides.setdefault(name.removesuffix(FAST), overrides[name])
+    return json.dumps({"defaults": {"pricingOverrides": overrides}})
 
 
 def estimates(names: Iterable[str], prices: Prices) -> tuple[Estimate, ...]:
@@ -125,11 +129,14 @@ def estimates(names: Iterable[str], prices: Prices) -> tuple[Estimate, ...]:
     return tuple(found)
 
 
-def can_improve(kept: Kept, prices: Prices) -> bool:
-    """Whether a kept line would get a better price now: a model with none has one, or a model with an
-    estimate has its own. A line marked settled is never asked again."""
-    if kept.settled:
+def can_improve(kept: Kept, prices: Prices, version: str) -> bool:
+    """Whether a kept line could get a better price now: a model with none has one, or a model with an
+    estimate has its own. So could one that a ccusage of another version than `version` counted, whose own
+    table may know the model. A line marked settled is never asked again."""
+    if kept.settled or not (kept.unpriced or kept.estimated):
         return False
+    if kept.ccusage != version:
+        return True
     if any(prices.of(name) is not None for name in kept.unpriced):
         return True
     return any(
@@ -138,8 +145,9 @@ def can_improve(kept: Kept, prices: Prices) -> bool:
     )
 
 
-def improves(before: Kept, after: Kept) -> bool:
-    """Whether the second count is better in one model and worse in none. A worktree whose dials file lacks a
+def improves(before: Kept, after: Kept) -> bool | None:
+    """Whether the second count is better in one model and worse in none; None where it is as good in each. A
+    worktree whose dials file lacks a
     price that another's holds would otherwise turn an official price back into an estimate."""
 
     def grade(kept: Kept, name: str) -> int:
@@ -149,11 +157,14 @@ def improves(before: Kept, after: Kept) -> bool:
 
     names = [held.model for held in before.models]
     grades = [(grade(before, name), grade(after, name)) for name in names]
-    return all(new >= old for old, new in grades) and any(new > old for old, new in grades)
+    if all(new == old for old, new in grades):
+        return None
+    return all(new >= old for old, new in grades)
 
 
 def lacking(kept: Iterable[Kept], prices: Prices) -> tuple[str, ...]:
-    """The Claude models of the kept lines that have no official price in either list now, sorted."""
+    """The Claude models of the kept lines, each with a version in its name, that have no official price in
+    either list now, sorted."""
     names = {name for line in kept for name in (*line.unpriced, *(held.model for held in line.estimated))}
     return tuple(
         sorted(
@@ -164,14 +175,17 @@ def lacking(kept: Iterable[Kept], prices: Prices) -> tuple[str, ...]:
     )
 
 
-def _number(model: str, key: str, value: object, most: float) -> float:
+def _number(model: str, key: str, value: object) -> float:
     if isinstance(value, str) and _EXPONENT.fullmatch(value):
         value = float(value)
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, int | float) or value != value:
         raise ConfigurationFailure(messages.j6_17_bad_price(messages.detail_no_number(model, key)))
     if value < 0:
         raise ConfigurationFailure(messages.j6_17_bad_price(messages.detail_negative(model, key)))
-    if value > most:
+    if key in OPTIONAL:
+        if not 1 <= value <= MOST_TIMES:
+            raise ConfigurationFailure(messages.j6_17_bad_price(messages.detail_no_times(model, key)))
+    elif value > MOST_PER_TOKEN:
         raise ConfigurationFailure(messages.j6_17_bad_price(messages.detail_too_large(model, key, value)))
     return float(value)
 
@@ -197,11 +211,7 @@ def parse(listed: object) -> tuple[Price, ...]:
         found.append(
             Price(
                 model,
-                tuple(
-                    (key, _number(model, key, entry[key], math.inf if key in OPTIONAL else MOST_PER_TOKEN))
-                    for key in known
-                    if key in entry
-                ),
+                tuple((key, _number(model, key, entry[key])) for key in known if key in entry),
             )
         )
     return tuple(found)

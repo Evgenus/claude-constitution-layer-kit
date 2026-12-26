@@ -289,11 +289,11 @@ def count(counter: Ccusage, folder: Path, session: str, known: prices.Prices = p
         report = parse_report(_run(counter, folder, ["--id", session], session))
         missing = parse_unpriced(_run(counter, folder, [], session))
         text = prices.configuration(missing, known) if missing else None
-        still = missing
+        still = [name for name in missing if known.of(name) is None]
         if text is not None:
             config = _written(folder, text, session)
             report = parse_report(_run(counter, folder, ["--id", session], session, config))
-            still = parse_unpriced(_run(counter, folder, [], session, config))
+            still += parse_unpriced(_run(counter, folder, [], session, config))
     except NotAReport as exc:
         raise ConfigurationFailure(
             messages.j6_6_no_count(session, messages.detail_ccusage_output(exc.detail), str(counter.launcher))

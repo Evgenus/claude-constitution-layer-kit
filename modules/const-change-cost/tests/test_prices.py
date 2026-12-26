@@ -7,15 +7,17 @@ in dollars per million tokens, as the page gives it on 2026-12-26."""
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from collections.abc import Mapping, Sequence
 
 import pytest
 from change_cost_gate import counter as counters
-from change_cost_gate import logs, prices
+from change_cost_gate import counting, logs, prices
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.testing.acceptance import item
 from test_change_cost import (
+    COUNTS_OF_ONE,
     S1,
     S2,
     SONNET,
@@ -23,12 +25,14 @@ from test_change_cost import (
     ccusage_of,
     closing,
     counted_line,
+    git_in,
     kept_line,
     line_of,
     payload,
     run_report,
     stamp,
     start_hook,
+    tool_folder,
 )
 
 PAGE = "https://platform.claude.com/docs/en/about-claude/pricing"
@@ -40,7 +44,7 @@ ON_THE_PAGE = {
 }
 TOKENS = (1000, 200, 3000, 40000)  # of each reply below: input, output, cache write, cache read
 A, B, C = "a" * 40, "b" * 40, "c" * 40
-NEW = "claude-opus-5-9"  # a model no list names, of a family the shipped list holds
+NEW = "claude-opus-9-1"  # a model no list names, of a family the shipped list holds
 NEW_FAMILY = "claude-novel-1"  # a model of a family no list holds
 
 
@@ -137,6 +141,21 @@ def test_shipped_prices(clone: Clone) -> None:
         counted = counters.count(ccusage_of(clone.data), path.parent.parent, S1, shipped)
         assert round(counted.report.total_cost, 6) == round(cost_at(rates), 6), model
         assert (counted.unpriced, counted.estimated) == ((), ())
+    # every number of the shipped list, as the page gives it: input, output, the write of five minutes, the
+    # read, all per million tokens, and how many times the price a fast reply costs
+    listed = {
+        held.model: [
+            round(number * (1 if key == "fastMultiplier" else 1_000_000), 6) for key, number in held.fields
+        ]
+        for held in prices.shipped()
+    }
+    assert listed == {
+        "claude-fable-5-2": [8, 40, 10, 0.2, 2],
+        "claude-mythos-5-2": [8, 40, 10, 0.2, 2],
+        "claude-opus-5-6": [4, 20, 5, 0.2, 2],
+        "claude-sonnet-5-6": [2, 10, 2.5, 0.1],
+        "claude-haiku-5-5": [0.1, 0.5, 0.125, 0.01],
+    }
     # the shipped list names its page, and holds one newest model for each family it knows
     text = json.loads(prices.SHIPPED.read_text(encoding="utf-8"))
     assert text["source"] == PAGE
@@ -171,6 +190,31 @@ def test_family_estimate(clone: Clone) -> None:
     assert "; at least about $0.04 at list price;" in lines[2], lines[2]
     assert "; at least $0.00 at list price;" in lines[3], lines[3]
     assert lines[2].endswith(f"unpriced: {NEW_FAMILY}, {NEW} at the price of claude-opus-5-6"), lines[2]
+
+
+@item(
+    68, "the total, the trailers and the pull request's block name each estimate, by the last part of a name"
+)
+def test_estimates_shared(clone: Clone) -> None:
+    git_in(clone.root, "commit", "--allow-empty", "-m", "base", session=None)
+    git_in(clone.root, "tag", "base", session=None)
+    figures: dict[str, object] = {**COUNTS_OF_ONE, "models": {f"some/{NEW}": 6000}, "cost": 1.5}
+    for name, estimated in (("one", "claude-opus-5-6"), ("two", "claude-opus-5-7")):
+        git_in(clone.root, "commit", "--allow-empty", "-m", name, session=None)
+        sha = git_in(clone.root, "rev-parse", "HEAD", session=None)
+        line = kept_line(sha, S1, {**figures, "unpriced": [f"some/{NEW}"]})
+        clone.append_line("counts.jsonl", {**line, "estimated": {f"some/{NEW}": estimated}})
+    total = run_report(clone, "base..HEAD").stdout.splitlines()[-1]
+    each = [f"{NEW} at the price of claude-opus-5-{number}" for number in (6, 7)]
+    assert "; about $3.00 at list price;" in total, total
+    assert total.endswith(f"unpriced: some/{each[0]}, some/{each[1]}"), total
+    trailers = run_report(clone, "--trailer", "base..HEAD").stdout.splitlines()
+    assert ["; about $" in held for held in trailers] == [True] * 3, trailers
+    assert [held.partition("unpriced: ")[2] for held in trailers] == [*each, ", ".join(each)]
+    block = run_report(clone, "--pr", "base..HEAD", path=tool_folder(clone.tmp / "tools")).stdout.splitlines()
+    rows = [held for held in block if held.startswith("| `") or held.startswith("| total")]
+    assert [held.split(" | ")[6] for held in rows] == ["about $1.50", "about $1.50", "about $3.00"], rows
+    assert [held.split(" | ")[-1].removesuffix(" |") for held in rows] == [*each, ", ".join(each)]
 
 
 @item(
@@ -217,6 +261,12 @@ def test_fast_mode(clone: Clone) -> None:
     line = clone.kept()[0]
     assert dollars(line) == round(2 * cost_at(ON_THE_PAGE["claude-opus-5-6"]), 6)
     assert (line["unpriced"], "estimated" in line) == ([NEW_FAMILY], False)
+    # a name of no known form is looked up, and handed to ccusage, by its plain name
+    mine = prices.Price("my-model", (("inputCostPerToken", 1e-6),))
+    text = prices.configuration(["my-model-fast"], prices.Prices((mine,)))
+    assert text is not None
+    each = {"inputCostPerToken": 1e-6}
+    assert json.loads(text) == {"defaults": {"pricingOverrides": {"my-model": each, "my-model-fast": each}}}
 
 
 @item(
@@ -227,7 +277,7 @@ def test_project_prices(clone: Clone) -> None:
     line = one(clone, NEW)
     assert (dollars(line), line["unpriced"]) == (round(cost_at(OWN_HOUR), 6), [])
     known = prices.Prices(prices.of_project(clone.root), prices.shipped())
-    newer = known.of("claude-opus-5-10")  # the project's newer model is the newest known of its family
+    newer = known.of("claude-opus-9-2")  # the project's newer model is the newest known of its family
     assert newer is not None and (newer.price.model, newer.estimate) == (NEW, True)
     # over the shipped price of a model both lists name
     dials(clone, saved("claude-opus-5-6", OWN))
@@ -248,7 +298,7 @@ FIX = (
     " — fix: write each model with its prices in dollars per single token, the number of the price page"
     f" ({PAGE}) divided by 1,000,000; the skill const-change-cost:share-costs shows the form"
 )
-WITHOUT = "BROKEN: the count ran without the project's own prices — the commits above were counted"
+WITHOUT = "BROKEN: the count ran without the project's own prices — its line COUNTED says what was counted"
 KEYS = (
     "inputCostPerToken, outputCostPerToken, cacheCreationInputTokenCost, cacheReadInputTokenCost,"
     " fastMultiplier"
@@ -270,6 +320,16 @@ def test_unreadable_prices(clone: Clone) -> None:
         good.replace("0.0000110000", "eleven"): f"outputCostPerToken of {NEW} is no number",
         good.replace("0.0000110000", "true"): f"outputCostPerToken of {NEW} is no number",
         good.replace("0.0000110000", ".nan"): f"outputCostPerToken of {NEW} is no number",
+        good
+        + "      fastMultiplier: 0\n": f"fastMultiplier of {NEW} says how many times the plain price a fast"
+        " reply costs, 1 to 100",
+        good
+        + f"      fastMultiplier: 1{'0' * 400}\n": f"fastMultiplier of {NEW} says how many times the plain"
+        " price a fast reply costs, 1 to 100",
+        good.replace(
+            "0.0000110000", "1" + "0" * 400
+        ): f"outputCostPerToken of {NEW} is {'1'.ljust(80, '0')}… [401 characters], too"
+        " large for one token: the price page gives dollars per million tokens",
         good.replace("0.0000110000", "-0.1"): f"outputCostPerToken of {NEW} is below zero",
         good.replace("0.0000110000", "11"): f"outputCostPerToken of {NEW} is 11, too large for one token: the"
         " price page gives dollars per million tokens",
@@ -303,6 +363,14 @@ def test_unreadable_prices(clone: Clone) -> None:
     for text in ("", "const-change-cost:\n  severity: warn\n"):  # no block, and a block without the key
         dials(clone, text)
         assert prices.of_project(clone.root) == ()
+
+
+@item(69, "a model with no price never takes that of a model whose name is a part of its own")
+def test_names_in_part(clone: Clone) -> None:
+    """ccusage matches a saved price by a part of the model's name, and then marks nothing as unpriced."""
+    dials(clone, saved("my-llm", OWN))
+    line = one(clone, "my-llm", "my-llm-large", "llm")
+    assert (dollars(line), line["unpriced"]) == (round(cost_at(OWN_HOUR), 6), ["llm", "my-llm-large"])
 
 
 def as_before(line: Mapping[str, object]) -> dict[str, object]:
@@ -345,11 +413,52 @@ def test_counted_again(clone: Clone) -> None:
     assert {**last, "counted_ms": 0, "cost": 0} == {**first, "counted_ms": 0, "unpriced": []}
     shown = run_report(clone).stdout.splitlines()
     assert len(shown) == 2 and "; $0.05 at list price;" in shown[1], shown
+    # with no ccusage to be had, a kept commit is no commit that waits
+    for found in (None, lambda: None):
+        tally = counting.Tally()
+        old = {A: logs.parse_kept(first)}
+        starts, commits = logs.read_starts(clone.folder)[0], logs.read_commits(clone.folder)[0]
+        known = prices.Prices((), prices.shipped())
+        counting.count_session(S1, commits, starts, old, found, clone.folder, tally, known)
+        assert (tally.before, tally.not_counted, tally.again) == (1, [], 0)
     # another worktree without that price takes nothing back
     dials(clone, "")
     before = counts.read_bytes()
     assert clone.count("--all").stdout.splitlines() == [counted_line(0, 1, 0, 0)]
     assert counts.read_bytes() == before
+
+
+@item(
+    70,
+    "a session with no start line that can be read: its kept counts stay, and every other commit is counted",
+)
+def test_no_start_left(clone: Clone) -> None:
+    old = as_before(one(clone, NEW))
+    (clone.folder / "counts.jsonl").write_text(line_of(old), encoding="utf-8")
+    (clone.folder / "starts.jsonl").write_text("torn\n", encoding="utf-8")
+    clone.start(S2, 0)
+    clone.commit(B, 13, S2)
+    clone.append_record(S2, 60)
+    done = clone.count("--all")
+    assert (done.code, closing(done)) == (0, counted_line(1, 1, 0, 0)), done.stderr
+    assert [held["sha"] for held in clone.kept()] == [A, B] and clone.kept()[0] == old
+
+
+@item(71, "a line of another ccusage version with an estimate is counted once more, and then not again")
+def test_another_version(clone: Clone) -> None:
+    line = {**one(clone, NEW), "ccusage": "20.0.47"}
+    counts = clone.folder / "counts.jsonl"
+    counts.write_text(line_of(line), encoding="utf-8")
+    assert clone.count("--all").stdout.splitlines() == [counted_line(0, 1, 0, 0)]  # no better: no J5.5
+    assert [held["ccusage"] for held in clone.kept()] == ["20.0.47", "20.0.48"]
+    before = counts.read_bytes()
+    assert clone.count("--all").code == 0
+    assert counts.read_bytes() == before
+    # a line with an official price for each model is not asked again, whatever version counted it
+    priced = {key: value for key, value in line.items() if key != "estimated"}
+    counts.write_text(line_of({**priced, "unpriced": []}), encoding="utf-8")
+    assert clone.count("--all").code == 0
+    assert len(clone.kept()) == 1
 
 
 @item(
@@ -373,7 +482,7 @@ def test_not_counted_again(clone: Clone) -> None:
     worse = logs.parse_kept({**old, "estimated": {NEW: "x", "claude-opus-5-6": "x"}})
     assert not prices.improves(kept, worse)
     assert prices.improves(kept, logs.parse_kept({**old, "unpriced": [NEW], "estimated": {NEW: "x"}}))
-    assert not prices.improves(kept, kept)
+    assert prices.improves(kept, kept) is None
     # the transcript is gone: the line stays, and the commit is not named as one without a count
     counts.write_text(line_of(old), encoding="utf-8")
     clone.transcript(S1).unlink()
@@ -426,8 +535,19 @@ def test_start_line(clone: Clone) -> None:
     assert len(j20("")) == 309  # the size the module's document states
     dials(clone, saved(NEW, OWN))
     assert said() == [j20(NEW_FAMILY)]
-    # a setting that cannot be read is the count's to say: the start is logged all the same
-    dials(clone, "const-change-cost: 5\n")
+    # a setting that cannot be read is said to the session, and the start is logged all the same
+    dials(clone, saved(NEW, OWN).replace("0.0000110000", "11"))
     logged = len(logs.read_starts(clone.folder)[0])
-    assert said() == [j20(f"{NEW_FAMILY}, {NEW}")]
+    assert start_hook(clone, payload(S1, clone.root)).stdout.splitlines()[-1] == (
+        "const-change-cost (advisory): no commit is counted at the project's own prices —"
+        " const-change-cost.pricing_overrides in constitution.yaml cannot be read: outputCostPerToken of"
+        f" {NEW} is 11, too large for one token: the price page gives dollars per million tokens. Tell the"
+        f" person before a cost is shared. The fix: {FIX.removeprefix(' — fix: ')}."
+    )
     assert len(logs.read_starts(clone.folder)[0]) == logged + 1
+    # counts nobody may read never turn a logged start into one said to be lost
+    dials(clone, "")
+    if os.geteuid() != 0:  # as root a mode bit denies nothing
+        (clone.folder / "counts.jsonl").chmod(0)
+        assert said() == []
+        assert len(logs.read_starts(clone.folder)[0]) == logged + 2

@@ -8,7 +8,8 @@ pinned ccusage nor this plugin's own list has a price for.
    another model's row.
 2. Where the page does not list the model, or you cannot open it, stop here. Tell the person, and share the
    cost with "about" or "at least" as the report shows it. A local model has no price there either.
-3. Write the price in the project's `constitution.yaml`, under the model's name as the report shows it:
+3. Write the price in the project's `constitution.yaml`, under the model's whole name. The plain
+   report shows it, `cost-report.sh` with a range alone:
 
    ```yaml
    const-change-cost:
@@ -28,12 +29,8 @@ pinned ccusage nor this plugin's own list has a price for.
    cost ten times wrong, and nothing else catches it. Show the person the model and its prices.
 5. Where the project has no `constitution.yaml`, ask the person before you make one. It then needs a first
    line `module_prefix: const-`.
-6. Count again, then run the report:
-
-   ```bash
-   sh "${CLAUDE_PLUGIN_ROOT}/scripts/count-costs.sh" --all
-   ```
-
-   Each commit that lacked the price is counted again, while its transcript stands. A line `BROKEN:` says
-   what is wrong with the setting.
+6. Count again with the command `count-costs.sh --all`, which step 6 of the skill gives with its path. Each
+   commit that lacked the price is counted again, while its transcript stands. A line `BROKEN:` says what is
+   wrong with the setting. Then run the report. Where a cost still reads "about" with the price saved, its
+   transcript is gone or has changed, and it cannot be counted again. Share it as it is, and say so.
 7. Commit the setting as the project commits its other changes. It reaches another branch by a merge.

@@ -53,7 +53,7 @@ The session recommended A, since the gap then closes by itself in most cases. Th
 
 <a id="r3"></a>**R3.** The count stays offline. A session finds a missing price on the official price page alone, and never from memory. It saves the price in the project's dials file before it shares a cost. Where the page cannot be read or lacks the model, the estimate stays, and the session says so.
 
-<a id="r4"></a>**R4.** The start hook names each counted Claude model that has no official price. It does so at each session's start until the price is known.
+<a id="r4"></a>**R4.** The start hook names each counted Claude model that has no official price. It does so at each session's start until the price is known. Where the project's saved prices cannot be read, it says that instead.
 
 <a id="r5"></a>**R5.** The plugin ships the newest model of each family with its official price. When a new model appears, the kit first looks at a newer ccusage. The pin moves only by the rule of [row A15.6](../requirements.md#a15-6), and only where the new version also gives the official prices. Otherwise the kit adds the model's official price to the shipped list. Either one reaches a project with a release.
 
@@ -77,7 +77,7 @@ With option C a price always comes after the first count of a new model. R5 of [
 
 The session recommended A, since a late price is the normal case here. The decider picked A in chat on 2026-12-26.
 
-<a id="r8"></a>**R8.** A pass counts a commit again where a model of its count now has a better price. That is an estimate where it had none, or the official price where it had an estimate. The new count stands in place of the old one. No other count is made again.
+<a id="r8"></a>**R8.** A pass counts a commit again where a model of its count now has a better price. That is an estimate where it had none, or the official price where it had an estimate. A count with such a model is also tried once more when the pinned ccusage has changed. The new count stands in place of the old one. No other count is made again.
 
 <a id="r9"></a>**R9.** The new count is kept only where its tokens equal the old ones and no model of it has a worse price than before. Where the tokens differ, the old figures stand and that commit is never tried again. Where the transcript is gone, the old count stays.
 
