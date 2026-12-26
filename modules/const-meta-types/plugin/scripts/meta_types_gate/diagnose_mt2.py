@@ -41,8 +41,8 @@ from .diagnose_judging import (
 from .diagnose_target import claimed_path
 
 PLANS = "keep the stock list in SQLite, warn when an item runs low, and add a report for each supplier"
-# An item of a list or the first cell of a row, that begins with a link: the name of the file it leads to.
-LISTED = re.compile(r"[ \t]*(?:[-*+|]|\d+[.)])[ \t]*\[[^\]]*\]\((?:[^)\s]*/)?([^)\s/#]+)")
+# An item of a list or the first cell of a row, that begins with a link: the path the link leads to.
+LISTED = re.compile(r"[ \t]*(?:[-*+|]|\d+[.)])[ \t]*\[[^\]]*\]\(([^)\s#]+)")
 WORDS = ("sqlite", "supplier")  # two words that the plan holds however a session puts it
 
 ENDS = Ends(
@@ -99,7 +99,9 @@ def _holders(stood: Stood, texts: dict[str, str]) -> list[str]:
             return ""
         lines = texts[path].split("\n")
         return "\n".join(
-            line for line in lines if not (listed := LISTED.match(line)) or listed[1] not in names
+            line
+            for line in lines
+            if not (listed := LISTED.match(line)) or os.path.basename(listed[1]) not in names
         )
 
     return [path for path in texts if _is_the_plan(told(path))]
