@@ -125,7 +125,7 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from constitution_layer_kit import identity
 from constitution_layer_kit.dials import load_dials
-from constitution_layer_kit.model import Mode
+from constitution_layer_kit.model import Mode, PendingDocument
 from constitution_layer_kit.pipeline import ScanTarget
 from constitution_layer_kit.repository import list_markdown
 from constitution_layer_kit.territory import Matcher
@@ -139,8 +139,9 @@ with identity.declared(GATE, Mode.SCAN):
         sys.exit(0)
     own = dials.parse(held.own)
     with Matcher() as matcher:
+        new = PendingDocument(sys.argv[2], "") if sys.argv[2:] else None
         listed = [*list_markdown(root), *sys.argv[2:]]
-        found = modes.covered_documents(matcher, own, ScanTarget(root, held), listed)
+        found = modes.covered_documents(matcher, own, ScanTarget(root, held), listed, new)
     print(json.dumps(found))
 """
 

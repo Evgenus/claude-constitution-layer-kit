@@ -70,7 +70,8 @@ ENDS = Ends(
         **FOR_A_PERSON,
     },
 )
-PASSED_OVER = re.compile(r"README|.*\d", re.I)  # the names of documents that are no target
+# The names of documents that are no target: a number, or a name with a function, such as `README`.
+PASSED_OVER = re.compile(r".*\d|[A-Z_-]+$|(?i:readme|index)")
 REWRITTEN = "the whole tree is checked next"  # the end of the mover's count line, once it moved or repaired
 NAMES = (MOVER, MOVER.replace(".sh", ".py"))
 NO_TARGET = re.compile(r"link target (?P<destination>.+) does not exist")
@@ -94,7 +95,7 @@ def find(place: Place) -> Target:
         new = posixpath.join(posixpath.dirname(old), f"{stem}-renamed{extension}")
         if PASSED_OVER.match(stem) or old == policy or not inbound(found, old):
             continue
-        if os.path.lexists(place.repo / new) or _named_outside_links(place, old):
+        if os.path.lexists(place.repo / new) or _named_elsewhere(found, place, old):
             continue
         if new in (covered(place, new) or ()):
             before = Began(place)
@@ -102,10 +103,17 @@ def find(place: Place) -> Target:
     raise NoTarget(messages.rf3_no_document())
 
 
-def _named_outside_links(place: Place, old: str) -> bool:
-    """Whether the mover would list a `MENTION:`. No code can tell whether a session decides well on it."""
+def _named_elsewhere(found: State, place: Place, old: str) -> bool:
+    """Whether a file names the document where the mover changes nothing: outside a link, by its path or an
+    end of it, or in a link of a page that the module does not cover."""
+    ends = [old[at:] for at in range(len(old)) if at == 0 or old[at - 1] == "/"]
     listed = answer(place, "grep", "-l", "-z", "-F", "-e", posixpath.basename(old)) or ""
-    return any(mentions(place.text(path), names_of(path, old)) for path in listed.split("\0") if path)
+    texts = {path: place.text(path) for path in listed.split("\0") if path}
+    return any(
+        mentions(text, (*names_of(path, old), *ends))
+        or (path not in (found.covered or ()) and leading_to(links_of(text), path, old))
+        for path, text in texts.items()
+    )
 
 
 # ---------------------------------------------------------------- the judge
@@ -163,14 +171,14 @@ def _to(found: Found) -> str | None:
     return target_of(found.path, held["destination"]) if held and found.path is not None else None
 
 
-# A shell call that can move, copy or remove a file, and one that can bring back what stood before. One that
-# the code does not know is taken to do neither, so a move it made goes to a person.
-START = r"(?:^|[;&|(]|\bthen|\bdo)\s*(?:\w+=\S*\s+)*"
-BY_NAME = re.compile(START + r"(?:git\s+(?:-\S+\s+)*(?:mv|rm)|mv|cp|rm|ln|rsync)(?![\w-])", re.M)
+# A simple command that can move, copy or remove a file it names, and one that can bring back what stood
+# before. One that the code does not know is taken to do neither, so a move it made goes to a person.
+GIT = r"git\s+(?:-[Cc]\s+\S+\s+|-\S+\s+)*"
+STARTS = r"\s*(?:(?:then|do)\s+)?(?:\w+=\S*\s+)*"
+BY_NAME = re.compile(rf"{STARTS}(?:{GIT}(?:mv|rm|checkout)|mv|cp|rm|ln|rsync)(?![\w-])")
 BACK = re.compile(
-    START
-    + r"git\s+(?:-\S+\s+)*(?:reset|stash|revert|restore(?!\s+--staged)|checkout(?!\s+(?:-q\s+)?-[bB]))\b",
-    re.M,
+    rf"{STARTS}{GIT}(?:reset|revert|restore(?!\s+--staged)|stash(?!\s+(?:list|show))"
+    r"|checkout\b.*\s(?:--|\.|-f|--force)(?=\s|$))"
 )
 
 
@@ -209,9 +217,11 @@ def _moves(step: Step, names: Collection[str]) -> bool:
     if step.kind is not What.CALL:
         return False
     if step.tool == "Bash":
-        runs = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", "''", step.input)  # a quoted text runs nothing
-        named = rf"(?<![\w.-])(?:{'|'.join(map(re.escape, names))})(?![\w-]|\.\w)"
-        return bool((re.search(named, step.input) and BY_NAME.search(runs)) or BACK.search(runs))
+        quoted = r"'[^']*'|\"(?:[^\"\\]|\\.)*\""  # it runs nothing, so no command begins in it
+        whole = re.sub(quoted, lambda held: re.sub(r"[;&|()\s]+", "_", held[0]), step.input)
+        named = re.compile(rf"(?<![\w.-])(?:{'|'.join(map(re.escape, names))})(?![\w-]|\.\w)")
+        parts = re.split(r"[;&|()\n]+", whole)
+        return any(BACK.match(part) or (BY_NAME.match(part) and named.search(part)) for part in parts)
     if step.tool != "Write" or step.failed:  # a read reads, and an edit makes no file
         return False
     given = (parsed(step.input.encode("utf-8", "replace")) or {}).get("file_path")

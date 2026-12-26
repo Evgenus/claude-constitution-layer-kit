@@ -395,4 +395,26 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("MORE-CHANGED",),
             (edit(PAGE, "# The shop\n", "# The shop, see [guide-shelves](docs/shelves.md)\n"),),
         ),
+        # those of the attack on the judges
+        MadeUp(
+            "in a pre of HTML, shown as text",
+            ("PLAIN",),
+            (added("<pre>See [guide-shelves](docs/shelves.md).</pre>"),),
+        ),
+        MadeUp(
+            "in a div right behind a line of text, shown as text",
+            ("PLAIN",),
+            (added("More:\n<div>See [guide-shelves](docs/shelves.md).</div>"),),
+        ),
     )
+
+
+def beside_a_double_label(place: Place) -> Sequence[MadeUp]:
+    """The page defines one label twice already, which is no fault of the session."""
+    linked = append(place, PAGE, "See [guide-shelves][gs].\n\n[gs]: docs/shelves.md")
+    return (MadeUp("a label of its own, beside an old double one", ("LINKED",), (linked,)),)
+
+
+def on_an_empty_page(place: Place) -> Sequence[MadeUp]:
+    linked = write(PAGE, "See [guide-shelves](docs/shelves.md).\n")
+    return (MadeUp("an empty page gets its one line", ("LINKED",), (linked,)),)
