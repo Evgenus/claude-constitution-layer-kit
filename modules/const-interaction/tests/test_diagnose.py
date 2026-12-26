@@ -61,9 +61,6 @@ class Small(small_project.Small):
         self.commit("the first commit")
 
 
-Play = Callable[[Small], None]
-
-
 @pytest.fixture
 def play(tmp_path: Path) -> Callable[..., None]:
     return small_project.play(Small, tmp_path)

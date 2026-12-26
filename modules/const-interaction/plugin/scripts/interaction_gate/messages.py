@@ -643,14 +643,7 @@ def c12_lists_hook() -> Broken:
 # kind, the setting, the lines that show it, what it means in the project, and one fix or none. A fix names
 # the file it is made in.
 
-SHOWN_ITEMS = 5  # how many paths or patterns such a text lists
 LIST_SCAN = "check-list-handles.sh"
-
-
-def _items(items: Sequence[str], limit: int = SHOWN_ITEMS) -> str:
-    """The first few of a list, each in backticks and escaped, then how many more there are."""
-    more = f" and {len(items) - limit} more" if len(items) > limit else ""
-    return ", ".join(f"`{escaped(item)}`" for item in items[:limit]) + more
 
 
 def _many(number: int, word: str) -> str:
