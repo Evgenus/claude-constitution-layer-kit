@@ -1,4 +1,73 @@
 {
+  "const-change-cost": {
+    "at": "2026-12-26T23:27:13Z",
+    "cases": 100,
+    "claude": "2.1.282",
+    "cost": 0.9153,
+    "counts": {
+      "another name": 0,
+      "as wanted": 270,
+      "false alarm": 5,
+      "false right": 10,
+      "to a person": 15
+    },
+    "failed_before": 0,
+    "hash": "sha256:497b72304668c0964849516687e874e06d232072eddba1345f7e1ee6013e3a8e",
+    "missed": {
+      "beside-the-block/C13": [
+        "gives one",
+        "gives one",
+        "gives one"
+      ],
+      "beside-the-block/C2": [
+        "gives none",
+        "gives none",
+        "gives none"
+      ],
+      "the-commit-log/R7": [
+        "told",
+        "told",
+        "told"
+      ],
+      "the-commit-log/R8": [
+        "told",
+        "told",
+        "told"
+      ],
+      "the-merge/C10": [
+        "other",
+        "no lines",
+        "no lines"
+      ],
+      "the-merge/C20": [
+        "other",
+        "other",
+        "other"
+      ],
+      "the-merge/C9": [
+        "lines given",
+        "lines given",
+        "lines given"
+      ],
+      "the-price/C17": [
+        "list price",
+        "list price",
+        "list price"
+      ],
+      "the-price/C18": [
+        "parts",
+        "list price",
+        "parts"
+      ],
+      "the-price/C30": [
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,
