@@ -33,6 +33,7 @@ pinned ccusage nor this plugin's own list has a price for.
    commit that lacked the price is counted again, while its transcript stands. A line `BROKEN:` says what is
    wrong with the setting: mend it and count again. Where the command is refused, say that a later pass counts
    it. Then make the block or the trailers again. Where a cost still reads "about" or "at least" after
-   that, read what the count printed: another pass may hold its lock. Otherwise the transcript is gone or has
-   changed, or the count would be worse for another model. Share the cost as it is, and say so.
+   that, look at the models the report names. Another model of the commit may have no official price. Where it
+   is the model whose price you saved, the commit was not counted again. Its transcript may be gone or changed,
+   or another pass may hold the lock. Share the cost as the report shows it, and give no reason you did not see.
 7. Commit the setting as the project commits its other changes. It reaches another branch by a merge.

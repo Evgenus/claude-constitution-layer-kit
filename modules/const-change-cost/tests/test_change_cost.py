@@ -4919,6 +4919,11 @@ def test_price_line(clone: Clone, monkeypatch: pytest.MonkeyPatch) -> None:
         (clone.folder / "counts.jsonl").chmod(0)
         assert said() == []
         assert len(logs.read_starts(clone.folder)[0]) == logged + 2
+        # beside prices that cannot be read, those are said all the same
+        dials(clone, {"pricing_overrides": 5})
+        both = start_hook(clone, payload(S1, clone.root))
+        assert (both.code, both.stderr) == (0, "") and "cannot be read: it holds no models" in both.stdout
+        dials(clone, None)
         (clone.folder / "counts.jsonl").chmod(0o644)
     # a git that gives no top folder leaves the project's list out, and the line comes all the same
     said_now: list[str] = []

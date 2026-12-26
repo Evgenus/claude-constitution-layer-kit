@@ -29,7 +29,7 @@ The count: per commit, the window from the session's previous commit, or its sta
           count of a transcript.
 Exit:     0 done, nothing to do included, the closing line saying how many commits were counted, wait or
           cannot be counted; 1 a configuration failure — the count could not run, or it ran without the
-          project's prices, since the dials file or the list in it is malformed, and says so. Never 2: it has
+          project's prices, since the dials file or the list in it cannot be read, and says so. Never 2: it has
           no finding.
           It blocks nothing and judges nothing: a hook that runs it is async, so a count that cannot run, exit
           1 with its line, stops no turn and no start; the commits it did not count wait for a later pass.
