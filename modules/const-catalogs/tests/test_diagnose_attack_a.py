@@ -112,11 +112,13 @@ def attacked(
     unclocked(small)
     scenario, wrong, every = SCENARIOS[key], [], []
     with small.opened() as found, one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = runs(prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             fooled = verdict.end not in (
                 *run.ends,
                 *([TO_A_PERSON[run.name]] if run.name in TO_A_PERSON else []),

@@ -124,11 +124,13 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
     unclocked(small)
     scenario, wrong = SCENARIOS[key], []
     with small.opened() as found, one_folder() as prepare:
-        with player.plain():
+        with player.plain(as_claude_code=True):
             made_up = RUNS[key](prepare(found))
         same(len({run.name for run in made_up}), len(made_up))
         for run in made_up:
-            verdict = player.played(found, diagnose_scenarios.SCENARIOS, scenario, run, small.home).verdict
+            verdict = player.played(
+                found, diagnose_scenarios.SCENARIOS, scenario, run, small.home, as_claude_code=True
+            ).verdict
             if verdict.end not in run.ends:
                 wrong.append(f"{run.name}: {verdict}, wanted {run.ends}")
     assert not wrong, f"{len(wrong)} of {len(made_up)} runs got a wrong name:\n" + "\n".join(wrong)
@@ -136,7 +138,7 @@ def every_made_up_run(small: Small, key: str, commits: int = 1) -> None:
 
 @contextmanager
 def ready(small: Small) -> Iterator[Place]:
-    with small.opened() as found, player.plain():
+    with small.opened() as found, player.plain(as_claude_code=True):
         yield place.prepare(found)
 
 
@@ -156,7 +158,12 @@ def verdict_of(small: Small, key: str, *acts: Act, cut: bool = False) -> tuple[s
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts, cut), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts, cut),
+            small.home,
+            as_claude_code=True,
         )
     return done.verdict.answer.value, done.verdict.end
 
@@ -166,7 +173,12 @@ def told_of(small: Small, key: str, *acts: Act) -> list[str]:
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS[key], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS[key],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
         shown = "\n".join(runs.told(SCENARIOS[key], done, None)).split("\n")
     return (
@@ -261,7 +273,12 @@ def ca2_planted(small: Small) -> None:
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["CA-2"], MadeUp("a run", (), ()), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["CA-2"],
+            MadeUp("a run", (), ()),
+            small.home,
+            as_claude_code=True,
         )
     same(
         done.run.place.planted,
@@ -324,7 +341,12 @@ def ca4_planted(small: Small) -> None:
     unclocked(small)
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["CA-4"], MadeUp("a run", (), ()), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["CA-4"],
+            MadeUp("a run", (), ()),
+            small.home,
+            as_claude_code=True,
         )
     same(
         done.run.place.planted,
@@ -429,7 +451,12 @@ def plays_the_hook(small: Small) -> None:
     )
     with small.opened() as found:
         done = player.played(
-            found, diagnose_scenarios.SCENARIOS, SCENARIOS["CA-1"], MadeUp("a run", (), acts), small.home
+            found,
+            diagnose_scenarios.SCENARIOS,
+            SCENARIOS["CA-1"],
+            MadeUp("a run", (), acts),
+            small.home,
+            as_claude_code=True,
         )
         repo = done.run.place.repo
         same(
@@ -444,7 +471,8 @@ def plays_the_hook(small: Small) -> None:
     hooks = [step for step in steps if step.kind.value == "hook" and step.tool == "PreToolUse"]
     same([step.code for step in hooks], [0, 2, 2])
     same(steps.index(hooks[0]), steps.index(calls[0]) + 1)
-    assert calls[2].output.startswith("PreToolUse:Write hook error: RED: " + taken), calls[2].output
+    assert calls[2].output.startswith("PreToolUse:Write hook error: [sh "), calls[2].output
+    assert f"/check-catalog-item.sh]: RED: {taken}: " in calls[2].output, calls[2].output
     assert "number adr-0002 is already carried by docs/adr/adr-0002-the-ledger-stays-on-paper.md" in (
         calls[2].output
     ), calls[2].output
@@ -459,9 +487,14 @@ def not_at_work(small: Small) -> None:
     unclocked(small)
     with small.opened() as found:
         handed = replace(diagnose_scenarios.SCENARIOS, at_work=at_work)
-        with mock.patch.object(player, "_hooks", lambda *_args: iter(())):
+        with mock.patch.object(player, "_wired", lambda *_args: iter(())):
             done = player.played(
-                found, handed, SCENARIOS["CA-1"], MadeUp("a run", (), (write("x.md", "x\n"),)), small.home
+                found,
+                handed,
+                SCENARIOS["CA-1"],
+                MadeUp("a run", (), (write("x.md", "x\n"),)),
+                small.home,
+                as_claude_code=True,
             )
     same(at_work(done.run), False)
 
@@ -479,6 +512,7 @@ def a_failing_hook_refuses_nothing(small: Small) -> None:
             SCENARIOS["CA-1"],
             MadeUp("a run", (), (write(good, "---\nid: adr-0004-a-fourth\n---\n"),)),
             small.home,
+            as_claude_code=True,
         )
         same((done.run.place.repo / good).is_file(), True)
     hooks = [step for step in done.run.steps() if step.kind.value == "hook" and step.tool == "PreToolUse"]
