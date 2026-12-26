@@ -141,5 +141,5 @@ On the branch of the shared parts, the gate for copies finds nothing. The gate f
 1. R1, R3, R4, R5, R6, R7, R8 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python. Also [`scripts/check-dead-code.py`](../../scripts/check-dead-code.py), [`scripts/check-duplication.py`](../../scripts/check-duplication.py) and [`scripts/kit_code_health.py`](../../scripts/kit_code_health.py), their docstrings. Also [`scripts/gate-list.sh`](../../scripts/gate-list.sh), the gate group.
 2. R2 — [`scripts/check-dead-code.py`](../../scripts/check-dead-code.py), its docstring. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
 3. R9, R12 — history only: a one-time clean-up, and the order in which the changes of those days land.
-4. R10 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python. Also [the agent's own file](../../.claude/agents/code-health-reader.md).
+4. R10 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.
 5. R11 — [`scripts/kit_code_health.py`](../../scripts/kit_code_health.py), `run_check`. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g5), the section on the kit's Python.

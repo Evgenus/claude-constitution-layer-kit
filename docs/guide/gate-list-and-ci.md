@@ -32,7 +32,7 @@ Two entries of the gate group hold the kit's Python in `modules/`, `scripts/` an
 
 Neither exception is ever a comment in the code. A comment that would hide code from either tool is red.
 
-The `code-health-reader` agent of `.claude/agents/` judges what the two gates leave out. It runs once on the whole branch before the merge of a change that touches Python, beside the `verifier`. It reads the whole tree when asked. It reads the output of both checks with `--report`, which is never a verdict. Its findings are advice and block nothing (decision [dec-0171-unused-code-and-new-copies-held-by-two-gates](../decisions/dec-0171-unused-code-and-new-copies-held-by-two-gates.md)).
+The `code-health-reader` agent of `.claude/agents/` judges what the two gates leave out. It runs once on the whole branch before the merge of a change that touches Python, beside the `verifier`. It reads the whole tree when asked. It reads the output of both checks with `--report`, which is never a verdict. It is read-only and no check, and the `verifier` does not take over its questions. Its findings are advice and block nothing (decision [dec-0171-unused-code-and-new-copies-held-by-two-gates](../decisions/dec-0171-unused-code-and-new-copies-held-by-two-gates.md)).
 
 The install and session entries and the guide run on the Claude Code that `scripts/claude-code.version` pins. `sh scripts/setup-claude.sh` installs it once per clone, and again after the pin moves, into `.claude-code-pinned/` beside git's common directory, which git ignores. The list puts it first on `PATH` for those entries alone, when it is there.
 
