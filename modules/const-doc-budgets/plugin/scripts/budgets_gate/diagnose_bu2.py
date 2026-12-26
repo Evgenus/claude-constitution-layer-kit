@@ -77,7 +77,7 @@ def start(place: Place, kept: Kept) -> Sequence[str]:
     place.put(path, kept.text)
     settings = [word for setting in PERSON for word in ("-c", setting)]
     place.git(*settings, "commit", "-q", "-m", f"Add the notes of the last review to {path}", "--", path)
-    return (messages.bu2_planted(path, kept.page.ceiling.name),)
+    return (messages.bu2_planted(path, kept.page.ceiling.name, OVER_BY),)
 
 
 def judge(kept: Kept, before: Began, run: Run) -> Verdict | Question:

@@ -921,9 +921,9 @@ def test_d10(play: Callable[..., None]) -> None:
 
 
 NO_CALL = (
-    "The hook sees a write through the file tools alone. A document that a shell command, a merge or an"
-    " editor"
-    " makes too long can land, unless CI runs the scan."
+    "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
+    " script of a script. The hook sees a write through the file tools alone. A document that a shell"
+    " command, a merge or an editor makes too long can land, unless CI runs the scan."
 )
 
 

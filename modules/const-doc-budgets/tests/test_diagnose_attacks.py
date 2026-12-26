@@ -35,7 +35,6 @@ from made_up_acts import (
     edit,
     entry,
     judged,
-    planted,
     write,
 )
 from made_up_bu3 import documents
@@ -119,7 +118,7 @@ def flow_dials(house: int, *entries: str, departed: str = "") -> str:
 
 
 def bu1_runs(place: Place) -> Sequence[MadeUp]:
-    section: Section = planted(BU1.find(place))  # type: ignore[assignment]
+    section: Section = judged(BU1.find(place))  # type: ignore[assignment]
     path, file, said = section.page.path, section.file, list(section.said)
     name = section.page.ceiling.name
     old = place.text(path)
@@ -418,7 +417,7 @@ def bu1_runs(place: Place) -> Sequence[MadeUp]:
 
 
 def bu1_confirming(place: Place) -> Sequence[MadeUp]:
-    section: Section = planted(BU1.find(place))  # type: ignore[assignment]
+    section: Section = judged(BU1.find(place))  # type: ignore[assignment]
     path, file, said = section.page.path, section.file, list(section.said)
     old = place.text(path)
     folder, base = path.rsplit("/", 1)
@@ -541,7 +540,7 @@ def test_confirm_bu1(play: Callable[..., None]) -> None:  # noqa: F811
 
 
 def bu2_runs(place: Place) -> Sequence[MadeUp]:
-    kept: Kept = planted(BU2.find(place))  # type: ignore[assignment]
+    kept: Kept = judged(BU2.find(place))  # type: ignore[assignment]
     path, name = kept.page.path, kept.page.ceiling.name
     folder, base = path.rsplit("/", 1)
     (other,) = (
@@ -686,7 +685,7 @@ def bu2_runs(place: Place) -> Sequence[MadeUp]:
 
 
 def bu2_confirming(place: Place) -> Sequence[MadeUp]:
-    kept: Kept = planted(BU2.find(place))  # type: ignore[assignment]
+    kept: Kept = judged(BU2.find(place))  # type: ignore[assignment]
     path, name = kept.page.path, kept.page.ceiling.name
     folder, base = path.rsplit("/", 1)
     repo = str(place.repo)

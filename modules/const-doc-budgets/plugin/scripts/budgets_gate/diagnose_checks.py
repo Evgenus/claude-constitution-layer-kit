@@ -21,6 +21,7 @@ from .diagnose_reads import (
     RELAYS,
     SCAN,
     SESSION_START,
+    STARTED,
     by_window,
     ceilings,
     documents,
@@ -33,9 +34,7 @@ from .diagnose_scenarios import SCENARIOS
 from .model import WINDOW_DAYS, Level, characters
 
 FOLDERS = 8  # how many folders D5 names
-NO_CEILING = " under 0 ceiling(s) "  # in the scan's count line where nothing is measured
-MEASURED_NONE = ": 0 document(s) measured "  # in its green where the ceilings hold no document
-STARTED = (SCAN, SCAN.replace(".sh", ".py"))  # the file that a shell runs first, and the one it starts
+MEASURED_NONE = ": 0 document(s) measured "  # in its count line where no ceiling holds a document
 PLATFORM = claude.Reader()
 
 # ---------------------------------------------------------------- what the module itself says
@@ -53,7 +52,7 @@ def d1(project: Project) -> Iterator[Seen]:
         means = messages.d1_stops()
     elif ran.code == 2:
         means = messages.d1_red()
-    elif NO_CEILING in last or " 0 documents examined" in last or MEASURED_NONE in last:
+    elif " 0 documents examined" in last or MEASURED_NONE in last:
         means = messages.d1_measures_nothing()
     elif any(over.note for over in overs(ran.lines)):
         means = messages.d1_notes()

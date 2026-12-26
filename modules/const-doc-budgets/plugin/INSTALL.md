@@ -19,9 +19,10 @@ A line that starts `BROKEN: const-doc-budgets needs the Python package constitut
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
    session). One hook after every write, one line at session start while nothing is measured, one
-   scan, one history report, one skill. The hook runs after every `Write` and `Edit` of a Markdown
+   scan, one history report, two skills. The hook runs after every `Write` and `Edit` of a Markdown
    document a ceiling holds and hands an excess back to the model. It never refuses a write. The
-   skill, `set-ceilings`, is offered to the model when a ceiling is set and when a finding is read.
+   skill `set-ceilings` is offered to the model when a ceiling is set and when a finding is read. The
+   skill `diagnose` is started by you alone (step 12).
 
 <a id="dials"></a>
 ## Settings

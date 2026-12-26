@@ -16,7 +16,7 @@ from collections.abc import Sequence
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.model import Kind, Seen
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import echoed, escaped, o25_no_deeper
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import MARGIN_PERCENT, ROUND_TO, WINDOW_DAYS, Ceiling, Departure, Key, Level
@@ -304,10 +304,10 @@ SHOWN_ITEMS = 5  # how many paths or patterns such a text lists
 SCAN = "check-budgets.sh"
 
 
-def _items(items: Sequence[str], limit: int = SHOWN_ITEMS) -> str:
+def _items(items: Sequence[str]) -> str:
     """The first few of a list, each in backticks and escaped, then how many more there are."""
-    more = f" and {len(items) - limit} more" if len(items) > limit else ""
-    return ", ".join(f"`{escaped(item)}`" for item in items[:limit]) + more
+    more = f" and {len(items) - SHOWN_ITEMS} more" if len(items) > SHOWN_ITEMS else ""
+    return ", ".join(f"`{escaped(item)}`" for item in items[:SHOWN_ITEMS]) + more
 
 
 def _many(number: int, word: str) -> str:
@@ -598,8 +598,8 @@ def d11_no_call(files: Sequence[str]) -> Seen:
         Kind.FACT,
         _items(files),
         (f"neither these files nor the files they name call `{SCAN}` with `--scan`",),
-        "The hook sees a write through the file tools alone. A document that a shell command, a merge or an"
-        " editor makes too long can land, unless CI runs the scan.",
+        f"{o25_no_deeper()} The hook sees a write through the file tools alone. A document that a"
+        " shell command, a merge or an editor makes too long can land, unless CI runs the scan.",
     )
 
 
@@ -768,10 +768,10 @@ def bu1_came_in(line: str) -> str:
     return f"this line came into a document that stood before: {echoed(line.strip())}"
 
 
-def bu2_planted(path: str, name: str) -> str:
+def bu2_planted(path: str, name: str, over: int) -> str:
     return (
-        f"a commit in the copy that adds numbered sentences to `{escaped(path)}`, so that it stands about 300"
-        f" characters over the ceiling '{name}'"
+        f"a commit in the copy that adds numbered sentences to `{escaped(path)}`, so that it stands about"
+        f" {over} characters over the ceiling '{name}'"
     )
 
 

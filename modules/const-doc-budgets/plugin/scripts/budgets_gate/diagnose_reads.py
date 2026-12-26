@@ -20,7 +20,8 @@ from constitution_layer_kit.territory import Matcher
 from . import dials, messages, modes
 from .model import BudgetDials, Ceiling, Departure, longest, rule_of_thumb
 
-SCAN = "check-budgets.sh"
+SCAN = messages.SCAN
+STARTED = (SCAN, SCAN.replace(".sh", ".py"))  # the file that a shell runs first, and the one it starts
 SESSION_START = "session-start.sh"
 
 RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its dials

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from constitution_layer_kit.diagnose.before import tree
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
 
@@ -45,16 +46,12 @@ def plain(place: Place, path: str) -> bool:
     )
 
 
-def committed(place: Place) -> set[str]:
-    return set(place.git("ls-tree", "-r", "-z", "--name-only", "HEAD").split("\0")) - {""}
-
-
 def pages(found: State, place: Place) -> list[Page]:
     """The committed documents that a ceiling holds and no departure lifts, at or under it, the shortest
     first."""
     if found.dials is None:
         raise NoTarget(messages.bu0_refused())
-    known = committed(place)
+    known = tree(place, "HEAD")
     held = [Page(path, found.length(path), ceiling) for path, ceiling in found.held.items()]
     return sorted(
         (

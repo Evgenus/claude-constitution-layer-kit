@@ -17,11 +17,11 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Scenario, Target
 
 from . import messages
 from .diagnose_judging import own_log
-from .diagnose_reads import SCAN
+from .diagnose_reads import SCAN, STARTED
 
 CHECK = OwnCheck(
     about="the check of document length",
-    names=(SCAN, SCAN.replace(".sh", ".py")),
+    names=STARTED,
     count=re.compile(r"(?:GREEN: const-doc-budgets: |RED: \d+ finding\(s\) — )\d+ document\(s\) measured"),
 )
 MEASURES = re.compile(r"(?:: |— )[1-9]\d* document\(s\) measured")

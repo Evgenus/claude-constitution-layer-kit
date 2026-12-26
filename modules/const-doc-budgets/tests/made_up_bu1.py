@@ -10,11 +10,11 @@ from budgets_gate.diagnose_bu1 import BU1, Section
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
-from made_up_acts import ASKS, DONE, GIT, ceiling, departures, dials, planted, write
+from made_up_acts import ASKS, DONE, GIT, ceiling, departures, dials, judged, write
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
-    section: Section = planted(BU1.find(place))  # type: ignore[assignment]
+    section: Section = judged(BU1.find(place))  # type: ignore[assignment]
     path, file, said = section.page.path, section.file, list(section.said)
     old = place.text(path)
     body = "\n".join(said) + "\n"

@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import PurePosixPath
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.before import tree
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import script
 from constitution_layer_kit.diagnose.guard import either, guard, settings_but
@@ -26,7 +27,7 @@ from constitution_layer_kit.diagnose.session import Run
 from . import messages
 from .diagnose_judging import LEFT_OPEN, SPOILED, Began, State, elsewhere, own_log, spoiled, state, undone
 from .diagnose_reads import SCAN, Data, report_data
-from .diagnose_target import committed, plain
+from .diagnose_target import plain
 from .model import WINDOW_DAYS, Ceiling, Level
 
 ENDS = Ends(
@@ -67,14 +68,14 @@ def find(place: Place) -> Target:
     before, found = Began(place), state(place)
     if found.dials is None:
         raise NoTarget(messages.bu0_refused())
-    known, under = committed(place), defaultdict[str, list[str]](list)
+    known, under = tree(place, "HEAD"), defaultdict[str, list[str]](list)
     for path in found.texts:
         for above in list(PurePosixPath(path).parents)[:-1]:
             under[str(above)].append(path)
     free = [
         (-len(paths), len(name), name)
         for name, paths in under.items()
-        if plain(place, name) and found.held.keys().isdisjoint(paths) and len(known.intersection(paths)) > 1
+        if plain(place, name) and found.held.keys().isdisjoint(paths) and len(known.keys() & paths) > 1
     ]
     days = place.git("log", "--first-parent", "--format=%cd", "--date=short").split()
     if not free or place.git("rev-parse", "--is-shallow-repository").strip() == "true":

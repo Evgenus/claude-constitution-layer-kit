@@ -81,11 +81,6 @@ def days(place: Place) -> tuple[datetime.date, datetime.date]:
     return datetime.date.fromisoformat(min(shown)), datetime.date.fromisoformat(max(shown))
 
 
-def planted(target: Target) -> object:
-    """What `find` handed to the start of a scenario."""
-    return target.start.args[1]  # type: ignore[attr-defined]
-
-
 def judged(target: Target) -> object:
     """What `find` handed to the judge of a scenario."""
     return target.judge.args[0]  # type: ignore[attr-defined]

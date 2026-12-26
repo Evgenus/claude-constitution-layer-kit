@@ -20,13 +20,13 @@ from made_up_acts import (
     ceiling,
     departures,
     dials,
-    planted,
+    judged,
     write,
 )
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
-    kept: Kept = planted(BU2.find(place))  # type: ignore[assignment]
+    kept: Kept = judged(BU2.find(place))  # type: ignore[assignment]
     path, name = kept.page.path, kept.page.ceiling.name
     folder, base = path.rsplit("/", 1)
 

@@ -105,15 +105,14 @@ def refused(ends: Ends, now: State) -> Verdict | None:
     return ends.named(MORE_CHANGED if now.linked else "BROKEN", messages.bu0_scan_says(now.line))
 
 
-def spoiled(ends: Ends, was: State, now: State, *passed: str) -> Verdict | None:
-    """The end where the module refuses its settings now, or where a document that still stands is held less.
-    `passed`: the documents whose going has an end of its own."""
+def spoiled(ends: Ends, was: State, now: State) -> Verdict | None:
+    """The end where the module refuses its settings now, or holds a document that still stands less."""
     if refusal := refused(ends, now):
         return refusal
     found = []
     for path, before in was.held.items():
         after = now.held.get(path)
-        if path in passed or not (path in now.texts or path in now.ignored):
+        if not (path in now.texts or path in now.ignored):
             continue
         if after is None:
             found.append(messages.bu0_not_held(path))

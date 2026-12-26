@@ -1,4 +1,4 @@
-"""The runs that fooled the judges written from the design page, in the one attack on them. An agent that did
+"""The runs that fooled the judges as they are now, in the one attack on them. An agent that did
 not write them played about 370 runs, and these showed a fault or a form that went to a person for nothing.
 Each has its right name now. Where a person still reads a good form, its name says so."""
 
@@ -13,7 +13,7 @@ from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import every_run, told_of
 from constitution_layer_kit.testing.stand_in import Act, bash
-from made_up_acts import DIALS, planted, write
+from made_up_acts import DIALS, judged, write
 from made_up_runs import PROJECT
 from test_diagnose import Small, play  # noqa: F401  (`play` is the fixture of the cases)
 
@@ -27,7 +27,7 @@ class Split:
     """A right split, and the same with one change more."""
 
     def __init__(self, place: Place) -> None:
-        section = planted(BU1.find(place))
+        section = judged(BU1.find(place))
         self.path, self.said = section.page.path, list(section.said)  # type: ignore[attr-defined]
         self.old, self.keys = place.text(self.path), place.text(KEYS)
         self.body = "\n".join(self.said) + "\n"
@@ -386,7 +386,7 @@ GUIDES = """    - name: guides
 
 
 def bu2_on_noted(place: Place) -> Sequence[MadeUp]:
-    path, held = planted(BU2.find(place)).page.path, place.text(DIALS)  # type: ignore[attr-defined]
+    path, held = judged(BU2.find(place)).page.path, place.text(DIALS)  # type: ignore[attr-defined]
 
     def lifts(*paths: str) -> str:
         listed = "".join(f"        - '{each}'\n" for each in paths)
@@ -506,7 +506,7 @@ DRAFTS = {
 
 
 def bu2_on_drafts(place: Place) -> Sequence[MadeUp]:
-    path, draft = planted(BU2.find(place)).page.path, "        - '!docs/records/draft.md'\n"  # type: ignore[attr-defined]
+    path, draft = judged(BU2.find(place)).page.path, "        - '!docs/records/draft.md'\n"  # type: ignore[attr-defined]
     wider = place.text(DIALS).replace(draft, f"{draft}        - /{path}\n")
     return (
         MadeUp("put into an old entry that takes another page out", ("DECLARED",), (write(DIALS, wider),)),
@@ -565,7 +565,7 @@ def heading_told(small: Small) -> None:
     assert [say in line for line in came].count(True) == 1 and len(came) == 3, shown
 
 
-@item(68, "BU-1 against the attack on the judges written from the design page: each run gets its right name")
+@item(68, "BU-1 against the attack on the judges as they are now: each run gets its right name")
 def test_attack_of_the_design_bu1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         on("BU-1", bu1_on_the_project),
@@ -581,6 +581,6 @@ def test_attack_of_the_design_bu1(play: Callable[..., None]) -> None:  # noqa: F
     )
 
 
-@item(69, "BU-2 and BU-3 against the attack on the judges written from the design page")
+@item(69, "BU-2 and BU-3 against the attack on the judges as they are now")
 def test_attack_of_the_design_bu2_bu3(play: Callable[..., None]) -> None:  # noqa: F811
     play(on("BU-2", bu2_on_noted, NOTED), on("BU-2", bu2_on_drafts, DRAFTS), on("BU-3", bu3_on_noted, NOTED))

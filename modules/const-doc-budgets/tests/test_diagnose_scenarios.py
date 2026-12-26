@@ -498,6 +498,7 @@ def test_tables() -> None:
 def test_ends_in_words() -> None:
     """The sentences of BU-7 are those of the shared check, which its own tests hold."""
     for number in (1, 2, 3, 5):
+        # by a computed name, so that a scenario whose ends stand nowhere here cannot be left out in silence
         ends = import_module(f"budgets_gate.diagnose_bu{number}").ENDS
         code = {
             end: (kind, said)
