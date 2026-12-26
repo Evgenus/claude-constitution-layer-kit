@@ -1,8 +1,8 @@
 """Kit tooling, never shipped in a module: the versions of the Python packages that the kit's CI pins.
 
-`.github/workflows/gates.yml` alone names those versions, each as `"<package>==<version>"`. A script that
-tells a person what to install reads the version there, so that no copy of it drifts. `pinned` is the one
-lookup. What a missing pin means is the caller's to say, and there are three answers:
+`.github/workflows/gates.yml` alone names those versions, each as `"<package>==<version>"`. A message that
+names the version to install reads it there, so that no copy of it drifts. `pinned` is the one lookup. What a
+missing pin means is the caller's to say, and there are three answers:
 
   `install_all`   the install command of several packages, for the message of a check that lacks them. A
                   package with no pin is named bare, so the command still installs it.
@@ -11,7 +11,8 @@ lookup. What a missing pin means is the caller's to say, and there are three ans
   `tool` of `kit_code_health.py`   a missing pin is BROKEN, since another version of a tool finds other
                   things.
 
-The self-tests of the checks prove these parts; there is no runner here.
+The self-tests of the checks run these parts on the workflow as it is. No case holds the words for a missing
+pin, and there is no runner here.
 """
 
 from __future__ import annotations

@@ -50,6 +50,7 @@ KIT = Path(__file__).resolve().parent.parent
 SHARED = Path("shared")
 TESTS = SHARED / "tests"
 PACKAGE = SHARED / "constitution_layer_kit"
+SUITE = Suite(TESTS.as_posix(), "test", f"PYTHONPATH=shared python3 -m pytest {TESTS.as_posix()} -W error")
 WHAT = "the tests of the shared package's own folder do not pass"
 WHY = (
     "they alone test the feedback tools and the shared parts of the diagnosis by themselves, so a defect"
@@ -57,11 +58,10 @@ WHY = (
 )
 FIX = (
     f"read pytest's output above and repair the code under {PACKAGE.as_posix()} or the test under"
-    f" {TESTS.as_posix()}; rerun with PYTHONPATH=shared python3 -m pytest {TESTS.as_posix()} -W error"
+    f" {TESTS.as_posix()}; rerun with {SUITE.command}"
 )
 NONE_COLLECTED = "no test was collected"
 PYTEST_NONE = 5  # pytest's exit when no test was collected
-SUITE = Suite(TESTS.as_posix(), "test", f"PYTHONPATH=shared python3 -m pytest {TESTS.as_posix()} -W error")
 
 
 def environment(root: Path) -> dict[str, str]:

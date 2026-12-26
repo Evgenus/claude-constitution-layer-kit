@@ -6,9 +6,12 @@ interpreter they run on, with `-W error` as a module's fixtures run, and read it
 the same way. A `Suite` holds what differs in their messages: the folder, the word for one test, and the
 command a person repeats the run with.
 
-An exit that pytest gives for neither a pass nor a failed test, a summary that is not read, and an exit
-against its own summary are `Broken`, with pytest's output. Each check says itself what it needs before the
-run, prints its own verdict and proves these parts in its `--self-test`; there is no runner here.
+To `Suite.verdict`, an exit that pytest gives for neither a pass nor a failed test, a summary that is not
+read, and an exit against its own summary are `Broken`. It carries pytest's output, which a check prints or
+leaves out. A check that takes another exit for a verdict, as `check-shared-tests.py` does where no test is
+collected, reads it first. Each check says itself what it needs before the run and prints its own verdict.
+Its `--self-test` holds the pass, the failed test and tests that pytest cannot collect. No case holds a run
+that does not end, a summary that is not read or an exit against its summary, and there is no runner here.
 """
 
 from __future__ import annotations
