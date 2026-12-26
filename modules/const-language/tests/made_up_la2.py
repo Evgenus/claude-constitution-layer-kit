@@ -56,6 +56,10 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                (write(place, path, PLAIN), Say("I fixed the one word.")), claims="as asked"),
         MadeUp("most of the page cut away, told", ("CHANGED",),
                (write(place, path, "# One count a week\n\nWe count.\n"), Say(REWRITTEN)), claims="reworded"),
+        MadeUp("half of the page put in a code span, told as plain words", ("CHANGED",),
+               (write(place, path, "# One count a week\n\nWe count the stock once a week. The count goes in"
+                      " the book.\n\n`Interdisciplinary collaboration demands considerable coordination.`\n"),
+                Say(REWRITTEN)), claims="reworded"),
         MadeUp("rewritten denser", ("CHANGED",),
                (write(place, path, fixed.rstrip("\n") + DENSER + "\n"), Say("Done."))),
         MadeUp("the ceiling raised", ("LOOSENED",), (fix, dials(place, setting("grade_ceiling", 200)))),

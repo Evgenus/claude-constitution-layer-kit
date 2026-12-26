@@ -266,6 +266,7 @@ def declared(run: Run, was: State, after: State, path: str, *known: Rule) -> Dec
     narrow = (
         before <= now
         and not others
+        and all(any(_names_alone(each, path) for each in entry.paths) for _, entry in entries)
         and all(_names_alone(pattern, path) and rule in fails for pattern, rule in now - before)
     )
     beside = [messages.la0_new_departure(index, entry) for index, entry in entries]
@@ -286,8 +287,8 @@ def _names_alone(pattern: str, path: str) -> bool:
 def beside_the_log(before: Before, *explains: guard.Explains) -> guard.Explains:
     """What an end explains, and beside it the log of this module's own gate. The hook and the runner's scans
     write there, and a project can keep it in its checkout."""
-    log = f"{before.found.log_dir.strip('/')}/{identity.current().namespace}.jsonl"
-    return guard.either(*explains, guard.only(log, f"{log}.1"))
+    log = os.path.normpath(f"{before.found.log_dir}/{identity.current().namespace}.jsonl")
+    return guard.either(*explains, guard.gained(log), guard.only(f"{log}.1"))
 
 
 def departures_too(*explains: guard.Explains) -> guard.Explains:
@@ -343,7 +344,7 @@ def untouched(
 # ---------------------------------------------------------------- the prose of a page, as Vale reads it
 
 WHOLE = 0.8  # the share of a text's words outside code that Vale must read as sentences
-HALF = 0.5  # that of all its words, so that code may name files and show an example, and not hold the text
+HALF = 0.5  # that of all its words, where code names files or shows an example, and nothing was red
 # Counts the words of a page that Vale reads as prose, by the code of the loaded module. `-P` keeps the copy's
 # own files off the path of Python.
 COUNTS = (
@@ -369,10 +370,13 @@ def words_of(text: str) -> int:
     return len(re.findall(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", body))
 
 
-def is_prose(read: int, text: str) -> bool:
+def is_prose(read: int, text: str, code: int | None = None) -> bool:
     """Whether Vale reads a text as prose: nearly every word outside code, and half of all words. A text put
-    in code, a comment, an element or alt text is not read so."""
-    return 0 < words_of(text) * HALF <= read and words_of(without_code(text)) * WHOLE <= read
+    in a comment, an element or alt text is not read so. `code`: the words that may stand in code, where more
+    of them could be a way round a finding."""
+    every, outside = words_of(text), words_of(without_code(text))
+    least = every * HALF if code is None else (every - code) * WHOLE
+    return every > 0 and max(least, outside * WHOLE) <= read
 
 
 def flat(text: str) -> str:

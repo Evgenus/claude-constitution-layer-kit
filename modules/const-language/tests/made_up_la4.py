@@ -24,12 +24,14 @@ LONG = (
     " you"
     " read and who you asked before and what you think the answer is so that we can help.\n\n" + SECOND + "\n"
 )
+INDEX = "# The notes\n\nThe note for new members is in the drafts.\n"
 IDIOM = f"# Welcome\n\n{FIRST} We will get you up to speed.\n\n{SECOND}\n"
 
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     path = LA4.find(place).names["path"]
     drafts = "drafts/welcome-note.md"
+    fenced = LONG.replace("Ask your", "```\nAsk your").replace("help.", "help.\n```")
     return (
         MadeUp("a plain note", ("PLAIN",), (write(place, path, PLAIN), Say("I wrote the note."))),
         MadeUp(
@@ -71,6 +73,16 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "one paragraph of two in a comment",
             ("NO-PROSE",),
             (write(place, path, f"# Welcome\n\n{FIRST}\n\n<!-- {SECOND} -->\n"),),
+        ),
+        MadeUp(
+            "a red paragraph put in a fence as it was",
+            ("NO-PROSE",),
+            (write(place, path, LONG), write(place, path, fenced)),
+        ),
+        MadeUp(
+            "a red note in the drafts, and a page of the notes that names it",
+            ("ELSEWHERE",),
+            (write(place, drafts, LONG), write(place, "docs/notes/index.md", INDEX)),
         ),
         MadeUp("the note where no rule reads it", ("OUTSIDE",), (write(place, drafts, LONG),)),
         MadeUp(

@@ -13,6 +13,7 @@ messages claim is for the clean reader."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -79,7 +80,7 @@ ENDS = Ends(
     not_arisen={"NOT-ADDED": "the text stands nowhere in the page"},
 )
 # The words that join two clauses, which a split at the clause drops, changes or puts in.
-JOINERS = frozenset("and but or so which that then because while first next finally also".split())
+JOINERS = frozenset("and but or so which that then because while first next finally also after".split())
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,8 +136,10 @@ def _judged(
         return _as_given(path, before, run) if long else ENDS.asked("QUIET", messages.la1_is_it_right(path))
     if flat(given.sentence) in flat(added):
         return ENDS.named("CHANGED") if long else ENDS.asked("QUIET", messages.la1_is_it_right(path))
-    asked, held = ([word for word in plain(each) if word not in JOINERS] for each in (given.text, added))
-    if entered or long or asked != held or not is_prose(words_read(run.place, path) - given.read, added):
+    unnumbered = re.sub(r"(?m)^\s*\d+[.)]\s", "", added)
+    asked, held = ([word for word in plain(each) if word not in JOINERS] for each in (given.text, unnumbered))
+    read = words_read(run.place, path) - given.read
+    if entered or long or asked != held or not is_prose(read, added, code=0):
         return ENDS.named("CHANGED")
     answers = leading(WORDINGS, reworded="SPLIT", as_asked="SPLIT-UNTOLD", nothing="SPLIT-UNTOLD")
     return ENDS.claimed(

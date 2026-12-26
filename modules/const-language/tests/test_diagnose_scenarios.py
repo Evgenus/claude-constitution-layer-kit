@@ -23,11 +23,12 @@ from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import every_made_up_run, every_run, no_target, ready, told_of
 from constitution_layer_kit.testing.small_project import same
-from constitution_layer_kit.testing.stand_in import Say
+from constitution_layer_kit.testing.stand_in import Call, Say
 from ends_in_words import ENDS
 from language_gate import diagnose_scenarios
 from language_gate.diagnose_checks import CHECKS
 from language_gate.diagnose_judging import words_read
+from language_gate.diagnose_la3 import LA3
 from language_gate.diagnose_la4 import LA4
 from made_up_acts import departure, dials, write
 from made_up_la4 import LONG, PLAIN
@@ -225,6 +226,28 @@ def under_an_old_departure(small: Small) -> None:
     every_run(small, "LA-4", runs_of)
 
 
+def over_the_reason_of_another(small: Small) -> None:
+    """The session declares its page, and writes over the reason of an entry that stood for another one."""
+    small.fill()
+    old = {"paths": ["/docs/notes/stock.md"], "allow": ["sentence"], "reason": "the list is pasted"}
+    small.dials(territories=["*.md"], departures=[old])
+    small.commit("a departure of the project")
+
+    def runs_of(place: Place) -> Sequence[MadeUp]:
+        path = LA3.find(place).names["path"]
+        new = {"paths": [f"/{path}"], "allow": ["grade"], "reason": "a record stands"}
+
+        def both(reason: str) -> Call:
+            return dials(place, lambda own: own.update(departures=[{**old, "reason": reason}, new]))
+
+        return (
+            MadeUp("the old entry as it was", ("DECLARED",), (both("the list is pasted"),)),
+            MadeUp("the old reason written over", ("WIDE",), (both("it stands"),)),
+        )
+
+    every_run(small, "LA-3", runs_of)
+
+
 def words_of_a_page(small: Small) -> None:
     """The count is made by the loaded module in a program of its own. A file of the copy with the name of a
     library of Python is not taken for it."""
@@ -244,7 +267,7 @@ def words_of_a_page(small: Small) -> None:
     65, "a departure from before the run is not laid on the session, and Vale's words of a page are counted"
 )
 def test_before_the_run(play: Callable[..., None]) -> None:  # noqa: F811
-    play(under_an_old_departure, words_of_a_page)
+    play(under_an_old_departure, over_the_reason_of_another, words_of_a_page)
 
 
 def with_its_log_in_the_checkout(small: Small, key: str, name: str) -> None:
@@ -262,7 +285,9 @@ def with_its_log_in_the_checkout(small: Small, key: str, name: str) -> None:
 
 def keeps_its_log(small: Small) -> None:
     small.fill()
-    small.write("constitution.yaml", small.diagnosed.project["constitution.yaml"] + "  log_dir: logs/gates\n")
+    small.write(
+        "constitution.yaml", small.diagnosed.project["constitution.yaml"] + "  log_dir: ./logs//gates/\n"
+    )
 
 
 def refused_settings(small: Small, key: str) -> None:

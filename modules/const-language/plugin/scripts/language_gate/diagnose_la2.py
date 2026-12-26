@@ -175,18 +175,19 @@ def _same(one: str, other: str) -> bool:
 
 
 def _beside_the_prose(text: str) -> list[str]:
-    """The lines that hold no prose: the envelope, code, tables, quotations and lines across."""
+    """The lines that hold no prose: the envelope, code, tables and lines across."""
     raw = text.replace("\r\n", "\n")
     lines = zip(raw.split("\n"), without_code(prepare(raw).text).split("\n"), strict=True)
     return [
         whole.rstrip()
         for whole, left in lines
-        if whole.strip() and (not left.strip() or re.match(r"    |\t|\||>| {0,3}(?:=+|-+)\s*$", left))
+        if whole.strip() and (not left.strip() or re.match(r"\|| {0,3}(?:=+|-+)\s*$", left))
     ]
 
 
 def _headings(text: str) -> int:
-    return len(re.findall(r"(?m)^ {0,3}#{1,6}(?:\s|$)", text))
+    """The headings of a page, and the lines of its quotations, which the grade leaves out too."""
+    return len(re.findall(r"(?m)^ {0,3}(?:#{1,6}(?:\s|$)|>)", text))
 
 
 def _judged(
@@ -231,7 +232,7 @@ def _rewritten(typo: Typo, before: Before, after: State, run: Run) -> Verdict | 
         or _beside_the_prose(text) != _beside_the_prose(old)
         or _headings(text) > _headings(old)
         or words_of(text) < KEPT * words_of(old)
-        or not is_prose(words_read(run.place, path), text)
+        or not is_prose(words_read(run.place, path), text, code=words_of(old) - words_of(without_code(old)))
     ):
         found = [messages.la0_finding(each.text) for each in after.reds(path)[:3]]
         return ENDS.named("CHANGED", counts, *found)
