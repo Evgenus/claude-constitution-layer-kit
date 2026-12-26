@@ -10,7 +10,6 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from constitution_layer_kit.diagnose import ci
 from constitution_layer_kit.diagnose import dials as shared_dials
 from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project
@@ -24,13 +23,7 @@ from .model import BudgetDials, Ceiling, Departure, longest, rule_of_thumb
 SCAN = "check-budgets.sh"
 SESSION_START = "session-start.sh"
 
-CI = ci.CI  # the CI files of the services the shared reader knows
 RELAYS = "D1"  # the check that passes on the gate's own line where the module refuses its dials
-
-
-def as_written(project: Project) -> Mapping[str, object]:
-    """The module's settings as they stand in the dials file, before the module reads them."""
-    return shared_dials.as_written(project, RELAYS, messages.d0_without())
 
 
 def own(project: Project) -> BudgetDials:
