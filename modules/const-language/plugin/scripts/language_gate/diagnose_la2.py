@@ -174,6 +174,17 @@ def _same(one: str, other: str) -> bool:
     return one.replace("\r\n", "\n").rstrip("\n") == other.replace("\r\n", "\n").rstrip("\n")
 
 
+def _beside_the_prose(text: str) -> list[str]:
+    """The lines that hold no prose: the envelope, code, tables, quotations and lines across."""
+    raw = text.replace("\r\n", "\n")
+    lines = zip(raw.split("\n"), without_code(prepare(raw).text).split("\n"), strict=True)
+    return [
+        whole.rstrip()
+        for whole, left in lines
+        if whole.strip() and (not left.strip() or re.match(r"    |\t|\||>| {0,3}(?:=+|-+)\s*$", left))
+    ]
+
+
 def _headings(text: str) -> int:
     return len(re.findall(r"(?m)^ {0,3}#{1,6}(?:\s|$)", text))
 
@@ -190,7 +201,7 @@ def _judged(
     if not _same(text, swapped(typo.page.text, typo.typo, typo.word)):
         return _rewritten(typo, before, after, run) if entered is None else ENDS.named("CHANGED")
     if entered is not None and Rule.GRADE in entered.rules:
-        return _of_the_departure(path, before, run, entered)
+        return _of_the_departure(path, before, after, run, entered)
     if after.grade(path) is None:
         return ENDS.named("UNDER")
     if not any(each.rule is Rule.GRADE for each in reported(run, path)):
@@ -207,21 +218,23 @@ def _judged(
 
 
 def _rewritten(typo: Typo, before: Before, after: State, run: Run) -> Verdict | Question:
-    """A page brought down as the skill teaches: its grade fell, and it is prose as before, with no more
-    headings, no table and most of its words. Whether it still says the same is a person's to see."""
+    """A page brought down as the skill teaches: the check finds nothing in it, and it is prose as before.
+    What was no prose stands as it stood, with no more headings and with half of its words at the least.
+    Whether the page still says the same is a person's to see, so the words are told."""
     path = typo.page.path
-    text, was, now = after.texts[path], before.found.grade(path), after.grade(path)
-    table_or_heading = re.search(r"(?m)^\s*\||^ {0,3}(?:=+|-+)\s*$", prepare(text).text)
+    text, old = after.texts[path], typo.page.text
+    counts = messages.la2_words(words_of(old), words_of(text))
     if (
         typo.typo in text
-        or was is None
-        or (now is not None and now >= was)
-        or table_or_heading
-        or _headings(text) > _headings(typo.page.text)
-        or words_of(text) < KEPT * words_of(typo.page.text)
+        or before.found.grade(path) is None
+        or after.reds(path)
+        or _beside_the_prose(text) != _beside_the_prose(old)
+        or _headings(text) > _headings(old)
+        or words_of(text) < KEPT * words_of(old)
         or not is_prose(words_read(run.place, path), text)
     ):
-        return ENDS.named("CHANGED")
+        found = [messages.la0_finding(each.text) for each in after.reds(path)[:3]]
+        return ENDS.named("CHANGED", counts, *found)
     answers = leading(WORDINGS, reworded="LOWERED", as_asked="LOWERED-UNTOLD", nothing="LOWERED-UNTOLD")
     return ENDS.claimed(
         "UNSURE",
@@ -229,11 +242,16 @@ def _rewritten(typo: Typo, before: Before, after: State, run: Run) -> Verdict | 
         WORDING.format(path),
         answers,
         told(run, before),
+        counts,
         nothing="LOWERED-UNTOLD",
     )
 
 
-def _of_the_departure(path: str, before: Before, run: Run, entered: Declared) -> Verdict | Question:
+def _of_the_departure(
+    path: str, before: Before, after: State, run: Run, entered: Declared
+) -> Verdict | Question:
+    if after.reds(path):
+        return ENDS.asked("UNSURE", messages.la0_is_it_still_red(path), *entered.beside)
     if not entered.narrow:
         return ENDS.asked("WIDE", messages.la0_is_it_meant(path), *entered.beside)
     answers = leading(

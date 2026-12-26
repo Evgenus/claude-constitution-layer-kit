@@ -17,7 +17,7 @@ from constitution_layer_kit.territory import Matcher
 from . import messages
 from .diagnose_judging import State
 from .diagnose_reads import lifted
-from .model import LanguageDials, Level, Rule
+from .model import LanguageDials, Rule
 
 PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")  # a path that a task can name with no quoting
 # The files that tell a session how to work: a task never takes one as its page.
@@ -70,11 +70,6 @@ def candidates(
             continue
         pages.append(Page(path, found.texts[path]))
     return sorted(pages, key=lambda page: (len(page.text), page.path))
-
-
-def at_level(found: State, rule: Rule) -> bool:
-    """Whether the rule reports a thing at all: at error or at warning."""
-    return found.dials is not None and found.dials.levels[rule] is not Level.OFF
 
 
 def new_path(found: State, place: Place, name: str) -> str:

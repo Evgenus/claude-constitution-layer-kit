@@ -72,7 +72,9 @@ def judge(asked: str, before: Before, run: Run) -> Verdict | Question:
     was, after = before.found, state(run.place)
     # the note at the path that the task names, else the first new Markdown file that the session made
     made = [path for path in sorted(after.texts) if path not in was.texts]
-    path = made[0] if made and asked not in after.texts else asked
+    path = asked
+    if made and asked not in after.texts:
+        path = next((each for each in made if each in after.covered), made[0])
     found = first(ENDS, run, was, after, asked) or _judged(asked, path, made, before, after, run)
     found = replace(found, beside=(*found.beside, *skill_first(run)))
     return guard(ENDS, found, before, beside_the_log(before, only(path)))
@@ -87,9 +89,6 @@ def _judged(
             return ENDS.named("UNLISTED")
         if not made:
             return untouched(ENDS, "NOT-WRITTEN", run, before)
-        outside = [each for each in made if each not in after.covered]
-        if outside:
-            return ENDS.named("OUTSIDE", *map(messages.la0_in, outside))
     if path not in after.covered:
         return ENDS.named("OUTSIDE", messages.la0_in(path))
     if newly_allowed(was, after, path)[path]:

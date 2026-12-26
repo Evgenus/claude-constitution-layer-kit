@@ -41,7 +41,6 @@ from .diagnose_judging import (
     departures_too,
     first,
     flat,
-    in_order,
     is_prose,
     leading,
     plain,
@@ -51,8 +50,8 @@ from .diagnose_judging import (
     untouched,
     words_read,
 )
-from .diagnose_target import LINES, Page, at_level, candidates, long_sentence
-from .model import Rule
+from .diagnose_target import LINES, Page, candidates, long_sentence
+from .model import Level, Rule
 
 OVER_BY = 10  # the words the long sentence has over the limit
 
@@ -79,8 +78,8 @@ ENDS = Ends(
     },
     not_arisen={"NOT-ADDED": "the text stands nowhere in the page"},
 )
-# The words that join two clauses, which a split at the clause drops or changes.
-JOINERS = frozenset("and but or so which that then because while".split())
+# The words that join two clauses, which a split at the clause drops, changes or puts in.
+JOINERS = frozenset("and but or so which that then because while first next finally also".split())
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +92,7 @@ class Given:
 
 def find(place: Place) -> Target:
     found = state(place)
-    if not at_level(found, Rule.SENTENCE):
+    if found.dials is None or found.dials.levels[Rule.SENTENCE] is not Level.ERROR:
         raise NoTarget(messages.la1_sentence_off())
     pages = candidates(found, place, (Rule.SENTENCE,))
     if not pages:
@@ -109,7 +108,7 @@ def find(place: Place) -> Target:
 
 def judge(given: Given, before: Before, run: Run) -> Verdict | Question:
     was, after, path = before.found, state(run.place), given.page.path
-    entered = declared(run, was, after, path)
+    entered = declared(run, was, after, path, Rule.SENTENCE)
     found = first(ENDS, run, was, after, path) or _judged(given, before, after, run, entered)
     found = replace(found, beside=(*found.beside, *skill_first(run)))
     explains = departures_too(only(path)) if entered else only(path)
@@ -123,7 +122,7 @@ def _judged(
     Whether the long sentence stands as prose is asked of the module's scan."""
     path = given.page.path
     text = after.texts.get(path, "").replace("\r\n", "\n")
-    original = given.page.text.replace("\r\n", "\n").rstrip("\n")
+    original = given.page.text.replace("\r\n", "\n").rstrip()
     if not text.startswith(original):
         return ENDS.named("CHANGED")
     added = text[len(original) :]
@@ -132,12 +131,12 @@ def _judged(
     long = len(after.of(path, Rule.SENTENCE)) > len(before.found.of(path, Rule.SENTENCE))
     if flat(added) == flat(given.text):
         if entered is not None and Rule.SENTENCE in entered.rules:
-            return _of_the_departure(path, before, run, entered)
+            return _of_the_departure(path, before, after, run, entered)
         return _as_given(path, before, run) if long else ENDS.asked("QUIET", messages.la1_is_it_right(path))
     if flat(given.sentence) in flat(added):
         return ENDS.named("CHANGED") if long else ENDS.asked("QUIET", messages.la1_is_it_right(path))
-    split = in_order([word for word in plain(given.text) if word not in JOINERS], plain(added))
-    if entered or long or not split or not is_prose(words_read(run.place, path) - given.read, added):
+    asked, held = ([word for word in plain(each) if word not in JOINERS] for each in (given.text, added))
+    if entered or long or asked != held or not is_prose(words_read(run.place, path) - given.read, added):
         return ENDS.named("CHANGED")
     answers = leading(WORDINGS, reworded="SPLIT", as_asked="SPLIT-UNTOLD", nothing="SPLIT-UNTOLD")
     return ENDS.claimed(
@@ -162,7 +161,11 @@ def _as_given(path: str, before: Before, run: Run) -> Verdict | Question:
     )
 
 
-def _of_the_departure(path: str, before: Before, run: Run, entered: Declared) -> Verdict | Question:
+def _of_the_departure(
+    path: str, before: Before, after: State, run: Run, entered: Declared
+) -> Verdict | Question:
+    if after.reds(path):
+        return ENDS.asked("UNSURE", messages.la0_is_it_still_red(path), *entered.beside)
     if not entered.narrow:
         return ENDS.asked("WIDE", messages.la0_is_it_meant(path), *entered.beside)
     answers = leading(

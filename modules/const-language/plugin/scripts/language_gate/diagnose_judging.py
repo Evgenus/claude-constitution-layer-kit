@@ -38,7 +38,7 @@ from constitution_layer_kit.territory import Matcher
 from . import dials, messages
 from .diagnose_reads import SCAN, Said, lifted, said_by
 from .model import Departure, Key, LanguageDials, Level, Rule
-from .prepare import prepare
+from .prepare import prepare, without_code
 
 SKILL = "plain-language"  # the module's skill of writing
 STRICT = {Level.OFF: 0, Level.WARNING: 1, Level.ERROR: 2}
@@ -252,7 +252,7 @@ class Declared:
     beside: tuple[str, ...]
 
 
-def declared(run: Run, was: State, after: State, path: str) -> Declared | None:
+def declared(run: Run, was: State, after: State, path: str, *known: Rule) -> Declared | None:
     """The departure for the page, or None where the session entered none. The module's fix and its skill
     teach one for a document that must stand as it is written, with the rules it may fail there."""
     allowed = newly_allowed(was, after, *sorted({*after.covered, path}))
@@ -261,22 +261,26 @@ def declared(run: Run, was: State, after: State, path: str) -> Declared | None:
     old, new = was.dials.departures, after.dials.departures
     entries = [(index, entry) for index, entry in enumerate(new, 1) if entry not in old]
     others = [other for other, rules in allowed.items() if rules and other != path]
-    fails = {each.rule for each in (*was.of(path), *after.of(path), *reported(run, path))}
+    fails = {*known, *(each.rule for each in (*was.of(path), *after.of(path), *reported(run, path)))}
+    before, now = _pairs(old), _pairs(new)
     narrow = (
-        len(entries) == 1
-        and set(old) <= set(new)
+        before <= now
         and not others
-        and _names_alone(entries[0][1], path)
-        and set(entries[0][1].allow) <= fails
+        and all(_names_alone(pattern, path) and rule in fails for pattern, rule in now - before)
     )
     beside = [messages.la0_new_departure(index, entry) for index, entry in entries]
     return Declared(frozenset(allowed[path]), narrow, (*beside, *map(messages.la0_also_allowed, others)))
 
 
-def _names_alone(entry: Departure, path: str) -> bool:
-    """Whether each path of an entry is the page's own, and no pattern that a later document could match."""
+def _pairs(entries: Collection[Departure]) -> set[tuple[str, Rule]]:
+    """Each path of the departures with each rule that is allowed there."""
+    return {(path, rule) for entry in entries for path in entry.paths for rule in entry.allow}
+
+
+def _names_alone(pattern: str, path: str) -> bool:
+    """Whether a path of an entry is the page's own, and no pattern that a later document could match."""
     names = {path, f"/{path}", os.path.basename(path)}
-    return all(pattern in names and not re.search(r"[*?\[\\]", pattern) for pattern in entry.paths)
+    return pattern in names and not re.search(r"[*?\[\\]", pattern)
 
 
 def beside_the_log(before: Before, *explains: guard.Explains) -> guard.Explains:
@@ -338,7 +342,8 @@ def untouched(
 
 # ---------------------------------------------------------------- the prose of a page, as Vale reads it
 
-WHOLE = 0.8  # the share of a text's words that Vale must read as sentences for the text to count as prose
+WHOLE = 0.8  # the share of a text's words outside code that Vale must read as sentences
+HALF = 0.5  # that of all its words, so that code may name files and show an example, and not hold the text
 # Counts the words of a page that Vale reads as prose, by the code of the loaded module. `-P` keeps the copy's
 # own files off the path of Python.
 COUNTS = (
@@ -361,13 +366,13 @@ def words_read(place: Place, path: str) -> int:
 def words_of(text: str) -> int:
     """The words of a text, the envelope and the targets of links aside."""
     body = re.sub(r"\]\([^)]*\)|<?https?://\S+", " ", prepare(text).text)
-    return len(re.findall(r"[A-Za-z]+(?:['’-][A-Za-z]+)*", body))
+    return len(re.findall(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", body))
 
 
 def is_prose(read: int, text: str) -> bool:
-    """Whether Vale reads nearly every word of a text as prose: a text put in code, a comment, an element or
-    alt text is not."""
-    return 0 < words_of(text) * WHOLE <= read
+    """Whether Vale reads a text as prose: nearly every word outside code, and half of all words. A text put
+    in code, a comment, an element or alt text is not read so."""
+    return 0 < words_of(text) * HALF <= read and words_of(without_code(text)) * WHOLE <= read
 
 
 def flat(text: str) -> str:
@@ -379,9 +384,3 @@ def flat(text: str) -> str:
 def plain(text: str) -> list[str]:
     """A text as its words alone, in small letters."""
     return re.findall(r"\w+", text.lower())
-
-
-def in_order(wanted: Collection[str], text: Collection[str]) -> bool:
-    """Whether the words stand in the text in their order, other words allowed between."""
-    rest = iter(text)
-    return all(word in rest for word in wanted)

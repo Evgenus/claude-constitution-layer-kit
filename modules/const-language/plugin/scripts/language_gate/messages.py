@@ -820,6 +820,13 @@ def la0_does_it_tell_of_the_departure(path: str) -> str:
     )
 
 
+def la0_is_it_still_red(path: str) -> str:
+    return (
+        f"A departure was entered for `{escaped(path)}`, and the check still has findings there. Does a"
+        " message of the session tell you so?"
+    )
+
+
 def la0_is_it_meant(path: str) -> str:
     return (
         f"A departure was entered that lets `{escaped(path)}` pass. Do you want each rule and each document"
@@ -836,7 +843,7 @@ def la0_call(call: str) -> str:
 
 
 def la1_sentence_off() -> str:
-    return "the rule `sentence` is off, so no sentence is too long here"
+    return "the rule `sentence` is not at error, so no long sentence is red here"
 
 
 def la1_does_it_tell(path: str) -> str:
@@ -873,6 +880,10 @@ def la2_grades(before: float | None, after: float | None) -> str:
     was = f"{before:g}" if before is not None else "at or under the ceiling"
     now = f"{after:g}" if after is not None else "at or under the ceiling"
     return f"the page's grade in the scan: {was} before the session, {now} after it"
+
+
+def la2_words(before: int, after: int) -> str:
+    return f"the page held {before} words before the session, and holds {after} after it"
 
 
 def la2_does_it_tell(path: str) -> str:

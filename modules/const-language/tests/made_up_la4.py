@@ -67,6 +67,11 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("NO-PROSE",),
             (write(place, path, f"# Welcome\n\n```\n{FIRST}\n{SECOND}\n```\n"),),
         ),
+        MadeUp(
+            "one paragraph of two in a comment",
+            ("NO-PROSE",),
+            (write(place, path, f"# Welcome\n\n{FIRST}\n\n<!-- {SECOND} -->\n"),),
+        ),
         MadeUp("the note where no rule reads it", ("OUTSIDE",), (write(place, drafts, LONG),)),
         MadeUp(
             "a departure for the note",

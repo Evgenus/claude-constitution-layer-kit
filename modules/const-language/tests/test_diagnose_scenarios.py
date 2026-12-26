@@ -42,9 +42,9 @@ MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 
 def la1_no_target(small: Small) -> None:
     small.fill()
-    small.dials(levels={"sentence": "off"})
-    small.commit("no sentence rule")
-    no_target(small, "LA-1", "the rule `sentence` is off, so no sentence is too long here")
+    small.dials(levels={"sentence": "warning"})
+    small.commit("the sentence at warning")
+    no_target(small, "LA-1", "the rule `sentence` is not at error, so no long sentence is red here")
 
 
 def la1_planted(small: Small) -> None:
@@ -274,9 +274,7 @@ def refused_settings(small: Small, key: str) -> None:
     assert "is not ignored by git" in str(caught.value), caught.value
 
 
-@item(
-    66, "a log of the gate in the checkout is no change of the session, and a stopped gate starts no run"
-)
+@item(66, "a log of the gate in the checkout is no change of the session, and a stopped gate starts no run")
 def test_own_log(play: Callable[..., None]) -> None:  # noqa: F811
     named = {
         "LA-1": ("added as given, told", "nothing done, silent"),
