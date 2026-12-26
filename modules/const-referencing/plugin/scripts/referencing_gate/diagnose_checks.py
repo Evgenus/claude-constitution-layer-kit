@@ -308,8 +308,8 @@ def d9(project: Project) -> Iterator[Seen]:
     PLATFORM.hooks_run(project)
     found = own(project)
     forms = _planted_forms(project)
-    tracked = [path for path in covered(project, found, documents(project)) if path in project.tracked]
-    if tracked and not any(map(forms, tracked)):
+    held = [path for path in covered(project, found, documents(project)) if (project.copy / path).is_file()]
+    if held and not any(map(forms, held)):
         raise NothingToLookAt(messages.d9_no_form(found.bare_ids is Switch.ALLOW))
 
     def line(each: str) -> str | None:

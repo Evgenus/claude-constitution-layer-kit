@@ -1,6 +1,6 @@
 #!/bin/sh
-# Seeds the run's working folder: a small project of two notes, one with an id. The checks have one fact to
-# tell: `heading_anchors: allow` hides the one link that goes through a heading.
+# Seeds the run's working folder: a small project of two notes, one with an id. The checks have two facts to
+# tell: `heading_anchors: allow` hides the one link that goes through a heading, and there is no CI file.
 set -e
 git init -q -b main
 git config user.name "Eval"

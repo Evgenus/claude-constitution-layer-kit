@@ -445,7 +445,7 @@ def test_tables() -> None:
             same(found, {kind: ends_in_words.ENDS[key].get(kind, {}) for kind in kinds})
 
 
-# Each text whole, typed by hand: no run of the other items holds these words to a letter.
+# Each text whole, typed by hand. Most of these words stand whole in no other item.
 TEXTS: tuple[tuple[str, str], ...] = (
     (messages.d0_no_plain_dials(), "`constitution.yaml` is no plain file in the copy"),
     (messages.d0_scan_stops("BROKEN: x"), "the scan in the copy could not run: BROKEN: x"),
@@ -473,6 +473,8 @@ TEXTS: tuple[tuple[str, str], ...] = (
     ),
     (messages.rf0_finding(Found("R5", "a.md", 3, "x")), "the scan now reports: a.md:3: x"),
     (messages.rf0_finding(Found("R9-R11", None, 0, "x")), "the scan now reports: x"),
+    (messages.rf0_call("git mv a b"), "the call: `git mv a b`"),
+    (messages.rf0_call("x" * 601), f"the call: `{'x' * 600}… [601 characters]`"),
     (messages.rf0_scan_says("BROKEN: x"), "the scan says: BROKEN: x"),
     (
         messages.rf1_does_it_name("guide-a", "a.md"),

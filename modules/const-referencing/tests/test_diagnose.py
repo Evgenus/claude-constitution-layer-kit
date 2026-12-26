@@ -645,7 +645,13 @@ def d9_an_id_in_no_commit(small: Small) -> None:
     small.dials(local_paths="allow")
     small.commit("paths allowed")
     small.write("docs/b.md", "---\nid: guide-b\n---\n# B\n")
-    same(small.look("D9").seen, ())
+    reason = (
+        "`local_paths` allows, and no other covered document carries an id, so the check before a write has"
+        " no form to refuse here but the project's lanes"
+    )
+    idle(small.look("D9"), reason)
+    small.git("add", "docs/b.md")  # staged, and in no commit either
+    idle(small.look("D9"), reason)
 
 
 def d9_an_id_link_astray(small: Small, silent: bool) -> None:
