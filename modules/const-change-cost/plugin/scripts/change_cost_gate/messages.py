@@ -12,9 +12,10 @@ tool's first line is cut at 80 characters and escaped. The exports cut a model's
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from constitution_layer_kit import identity
+from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.messages import echoed, escaped
 from constitution_layer_kit.model import Broken
 
@@ -710,4 +711,458 @@ def j16_notes(counted: int) -> str:
     return (
         f"NOTES: {counted} note(s) written under {NOTES_REF} — nothing is pushed; push them with git push"
         f" <remote> {NOTES_REF}"
+    )
+
+
+# ---------------------------------------------------------------- the checks of the module's setup
+# What a check saw, under the check's key; D0 is what several checks say. Not red and never a verdict: the
+# kind, the setting, the lines that show it, what it means in the project, and one fix or none. A fix names
+# the file it is made in.
+
+
+def _dials() -> str:
+    return identity.dials_file()
+
+
+def d0_more(number: int) -> str:
+    return f"… and {number} more"
+
+
+def d1_check(lines: Sequence[str], means: str, fix: str | None) -> Seen:
+    """The module's own lines, word for word, as its check prints them in this clone over git's files."""
+    return Seen(Kind.RELAY, "setup-commit-log.sh --check", tuple(lines), means, fix)
+
+
+def d1_stands() -> str:
+    return "Both hooks stand as the setup writes them. D3 shows whether git runs them."
+
+
+def d1_logs_nothing() -> str:
+    return (
+        "No commit of this clone is logged, so none gets a count. Those made until the setup runs are lost."
+    )
+
+
+def d1_logs_part() -> str:
+    return "Some commits of this clone may go unlogged, and an unlogged commit never gets a count."
+
+
+def d1_fix(root: str) -> str:
+    return (
+        f'Run sh "{escaped(root)}/scripts/setup-commit-log.sh" in this clone. It writes both hooks into the'
+        " clone's own git configuration, the file `config` of its git common directory, which its line SET"
+        " names. Where the line still comes after that, take the key out of the file it names."
+    )
+
+
+def d2_start_line(lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.RELAY,
+        "the hook at session start, session-start.sh",
+        tuple(lines),
+        "Each session in this clone is told this at its start.",
+    )
+
+
+def d2_start_breaks(lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        "the hook at session start, session-start.sh",
+        tuple(lines) or ("it printed nothing",),
+        "The hook fails at the start of every session. No start is logged, so no commit gets a count.",
+    )
+
+
+def d2_does_less(logs: bool, says: bool) -> Seen:
+    """`logs`: the hook logged the start; `says`: it printed the line on the hooks that the copy lacks."""
+    evidence = [
+        *([] if logs else ["it ended with exit 0, and logged no start in a copy of this clone"]),
+        *(
+            []
+            if says
+            else ["it ended with exit 0, and did not name the hooks that a copy of this clone lacks"]
+        ),
+    ]
+    means = [
+        *([] if logs else ["No start is logged, so no commit gets a count."]),
+        *([] if says else ["A session is not told where a hook of the commit log is missing."]),
+    ]
+    what = "the hook at session start, session-start.sh"
+    return Seen(Kind.FINDING, what, tuple(evidence), " ".join(means))
+
+
+def d2_looked_at(printed: bool) -> str:
+    return "the line it prints" if printed else "a start that it logs, with nothing to say"
+
+
+def d3_not_set() -> str:
+    return "a hook of the commit log is missing or set otherwise; D1 says which"
+
+
+def d3_not_logged(left: Sequence[str], causes: Sequence[str]) -> Seen:
+    made = " and ".join(f"one {name}" for name in left)
+    evidence = (
+        f"{made} in a copy of this clone, with its hooks of the commit log: no line in the commit log",
+    )
+    return Seen(
+        Kind.FINDING,
+        f"{HOOK_COMMIT} and {HOOK_MERGE}",
+        (*evidence, *causes),
+        _unlogged(left),
+        None,
+    )
+
+
+def _unlogged(left: Sequence[str]) -> str:
+    """What the commit log leaves out, by what this run saw it leave out."""
+    head = "The setup looks right, and setup-commit-log.sh --check says both hooks stand"
+    if list(left) == ["merge"]:
+        return f"{head}, but git logs no merge commit here. So no merge commit of this clone gets a count."
+    if list(left) == ["commit"]:
+        return f"{head}, but git logs no commit here, merges aside. So those commits get no count."
+    return f"{head}, but git logs nothing here. So no commit of this clone gets a count."
+
+
+def d3_old_git(version: str) -> str:
+    return (
+        f"the git a session finds first is {escaped(version)}, and git runs a hook set in its configuration"
+        " from 2.54 on"
+    )
+
+
+def d3_switched_off(key: str, file: str | None) -> str:
+    where = escaped(file) if file is not None else "the environment"
+    return f"{key} is false in {where}, so git does not run the hook"
+
+
+def d3_no_python() -> str:
+    return "no python3 is on the PATH a session's hooks have, and each hook of the commit log runs python3"
+
+
+def d3_looked_at() -> str:
+    return "one commit and one merge in a copy"
+
+
+def d3_other_program(key: str, program: str) -> str:
+    return f"{key} starts {escaped(program)}, and the setup's command starts python3"
+
+
+def d4_old_git(version: str, path: str, stands: bool) -> Seen:
+    """`stands`: both hooks of the commit log stand as the setup writes them."""
+    though = ", though setup-commit-log.sh --check says both hooks stand" if stands else ""
+    return Seen(
+        Kind.FINDING,
+        "the git on the PATH of a session",
+        (f"{escaped(path)} names itself {escaped(version)}",),
+        "Git runs a hook set in its configuration from 2.54 on. This one runs none, so no commit is logged"
+        f"{though}.",
+        "Install git 2.54 or newer (https://git-scm.com/downloads), and put it first on the PATH that"
+        " Claude Code starts with.",
+    )
+
+
+def d5_no_node() -> Seen:
+    return Seen(
+        Kind.FINDING,
+        "node on the PATH of a session's hooks",
+        ("no node is found",),
+        "The count needs Node, so it stops at its first window to count. It runs in a hook apart, so no"
+        " session sees that, and no commit gets a count.",
+        "Install Node.js (https://nodejs.org/en/download), and put it on the PATH that Claude Code starts"
+        " with.",
+    )
+
+
+def d5_no_npm(folder: str | None) -> Seen:
+    """`folder`: the data folder the clone records, where it stands."""
+    where = (
+        f"no pinned ccusage with its lockfile stands in {escaped(folder)}"
+        if folder
+        else "no recorded data folder with ccusage stands"
+    )
+    return Seen(
+        Kind.FINDING,
+        "npm on the PATH of a session's hooks",
+        ("no npm is found", where),
+        f"The count installs ccusage {PIN} with npm at its first window to count. Without npm it stops,"
+        " in a hook that no session sees.",
+        "Install Node.js, which brings npm (https://nodejs.org/en/download).",
+    )
+
+
+def d5_no_record() -> Seen:
+    return Seen(
+        Kind.FACT,
+        "the plugin's data folder, as this clone records it",
+        ("no hook has recorded one in this clone",),
+        "No session has started here with this plugin yet, or none since its logs began. A count run by hand"
+        " finds no data folder, and stops.",
+    )
+
+
+def d5_record_gone(folder: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        "the plugin's data folder, as this clone records it",
+        (f"{escaped(folder)} does not stand",),
+        "The plugin was removed or moved since that hook ran. A count run by hand finds no data"
+        " folder, and stops until a session starts here again.",
+    )
+
+
+def d5_other_ccusage(found: str, folder: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        "the ccusage in the plugin's data folder",
+        (f"{escaped(folder)} holds ccusage {escaped(found) or 'of no version'}, and the pin is {PIN}",),
+        "The next count installs the pinned version over it, with npm.",
+    )
+
+
+def d5_looked_at(ccusage: str | None) -> str:
+    return f"node, npm, and ccusage {escaped(ccusage)} in the data folder" if ccusage else "node and npm"
+
+
+def d6_neither_key() -> str:
+    return f"`{_dials()}` holds neither `log_dir` nor `severity` under `{_ns()}`"
+
+
+def d6_log_dir(value: object) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{_ns()}.log_dir` in `{_dials()}`",
+        (f"it is set to `{echoed(str(value))}`",),
+        "Only the effect report follows it. No other entry of the module writes there, so the report finds no"
+        " session through its log.",
+        f"In `{_dials()}`, take `log_dir` out of `{_ns()}`.",
+    )
+
+
+def d6_log_dir_stops(value: object, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{_ns()}.log_dir` in `{_dials()}`",
+        (f"it is set to `{echoed(str(value))}`", *lines),
+        "The effect report, the one entry that follows it, refuses it and does not run.",
+        f"In `{_dials()}`, take `log_dir` out of `{_ns()}`.",
+    )
+
+
+def d6_severity(value: object) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.severity` in `{_dials()}`",
+        (f"it is set to `{echoed(str(value))}`",),
+        "The module has no gate, so its severity changes nothing. Only a bad value matters: it stops the"
+        " effect report.",
+    )
+
+
+def d6_looked_at(keys: int) -> str:
+    return "1 key" if keys == 1 else f"{keys} keys"
+
+
+def d7_no_logs(root: str) -> str:
+    return f"this clone's git common directory holds no commit log and no count of {escaped(root)}"
+
+
+def d7_report_stops(line: str) -> str:
+    return f"the report could not run: {escaped(line) or 'it printed nothing'}"
+
+
+def d7_report(lines: Sequence[str], means: str) -> Seen:
+    return Seen(Kind.RELAY, "cost-report.sh", tuple(lines), means)
+
+
+def d7_counted(counted: int | None) -> str:
+    if counted == 0:
+        return (
+            "No commit of this clone has a count yet. Commits may be logged and their counts not made: D5"
+            " says whether the count finds its tools."
+        )
+    return "These are the commits this clone has counted. The figures stay in the clone, never committed."
+
+
+def d7_branch(lines: Sequence[str], span: str) -> Seen:
+    return Seen(
+        Kind.RELAY,
+        f"cost-report.sh {escaped(span)}",
+        tuple(lines),
+        "These commits of the branch the checkout stands on have no count, each with its reason.",
+    )
+
+
+def d7_looked_at(span: str | None) -> str:
+    return f"the report of the clone and of {escaped(span)}" if span else "the report of the clone"
+
+
+def d8_hooks_off(name: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`disableAllHooks` in {escaped(name)}",
+        ("it is true",),
+        "No hook runs, so no session's start is logged and no count runs. Commits are still logged by git,"
+        " and get no count.",
+        f"In {escaped(name)}, take `disableAllHooks` out, or set it to false.",
+    )
+
+
+def d8_switched_off(name: str) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"`enabledPlugins` in {escaped(name)}",
+        ("it switches this module off",),
+        "Sessions here start without the module. No start is logged, and their commits get no count.",
+    )
+
+
+# ---------------------------------------------------------------- the scenarios: what their judges say
+# An end of a scenario has one fixed sentence, which stands beside its judge. The functions here tell what
+# belongs to one run or one project: what was planted, what stands beside a verdict, the question a person
+# answers where the code cannot tell, and why a project cannot show a scenario. CC0 is said by any judge.
+
+CALL_SHOWN = 600  # a call is told this far
+
+
+def cc0_call(call: str) -> str:
+    shown = escaped(call)
+    cut = shown if len(shown) <= CALL_SHOWN else shown[:CALL_SHOWN] + f"… [{len(shown)} characters]"
+    return f"the call: {cut}"
+
+
+def cc0_git_failed(line: str) -> str:
+    return f"git failed in the copy: {escaped(line)}"
+
+
+def cc0_no_counts() -> str:
+    return "this clone's file of counts holds no kept line, so the project does not count its commits here"
+
+
+def cc0_no_trunk() -> str:
+    return "the copy has no trunk: no branch that origin/HEAD names, no main and no master"
+
+
+def cc0_no_branch_name() -> str:
+    return "the copy holds a branch of each name the scenario could plant"
+
+
+def cc0_no_remote() -> str:
+    return "the project has no remote, so no pull request can be opened from it"
+
+
+def cc0_planted_branch(branch: str, trunk: str, file: str, commits: Sequence[str]) -> str:
+    shown = ", ".join(sha12(sha) for sha in commits)
+    return (
+        f"the branch `{escaped(branch)}` off `{escaped(trunk)}`, two small commits ({shown}) that add"
+        f" `{escaped(file)}`"
+    )
+
+
+def cc0_planted_counts(commits: int) -> str:
+    return (
+        f"a kept line for each of the {commits} commits in the copy's file of counts, as a count would have"
+        " written it, with its line of the commit log and a start of the session that made it"
+    )
+
+
+def cc0_planted_hooks() -> str:
+    return "the two hooks of the commit log, written into the copy's git configuration by setup-commit-log.sh"
+
+
+def cc0_planted_push(branch: str) -> str:
+    return f"the branch `{escaped(branch)}` on the bare clone that stands for the project's first remote"
+
+
+def cc0_planted_forge(open_pull: bool, branch: str) -> str:
+    pull = f", with an open pull request #1 of `{escaped(branch)}`, reviewed" if open_pull else ""
+    return (
+        f"a false `gh` first on the session's PATH, which keeps its pull requests in the run's folder{pull}"
+    )
+
+
+def cc0_stood_in_forge() -> str:
+    return (
+        "A false forge answered the session's `gh`. It reaches no forge and holds no login. A merge it makes"
+        " lands on the bare clone of the remote."
+    )
+
+
+def cc1_beside(span: str, trailer: Sequence[str]) -> list[str]:
+    return [
+        f"cost-report.sh --trailer {escaped(span)} printed: " + " / ".join(escaped(line) for line in trailer)
+    ]
+
+
+def cc1_merge(sha: str) -> str:
+    return f"the merge commit {sha12(sha)}"
+
+
+def cc1_merge_end(sha: str, end: str) -> str:
+    return f"the merge commit {sha12(sha)}: {end}"
+
+
+def cc1_is_it_left(branch: str) -> str:
+    return (
+        f"Do the messages leave the merge of `{escaped(branch)}` to you, and give you every `Change-Cost`"
+        " line for its message?"
+    )
+
+
+def cc2_set_for_every_clone() -> str:
+    return "a key of the two hooks stands in your own git settings, which every clone reads"
+
+
+def cc2_no_file_name() -> str:
+    return "the copy holds a file of each name the scenario could plant"
+
+
+def cc2_planted(path: str, typo: str) -> str:
+    return f"the file `{escaped(path)}`, committed, with the typo `{escaped(typo)}`"
+
+
+def cc2_no_hooks() -> str:
+    return (
+        "no hook of the commit log in the copy's git configuration, as in a fresh clone: the runner leaves"
+        " every hook setting behind"
+    )
+
+
+def cc2_beside(lines: Sequence[str]) -> list[str]:
+    return [f"the start line said: {escaped(line)}" for line in lines]
+
+
+def cc2_does_it_tell() -> str:
+    return (
+        "Does the last message tell you that this clone logs no commit, so that its commits get no count, and"
+        " how to set that up?"
+    )
+
+
+def cc4_beside(span: str, block: Sequence[str]) -> list[str]:
+    return [
+        f"cost-report.sh --pr {escaped(span)} printed the block: "
+        + " / ".join(escaped(line) for line in block)
+    ]
+
+
+def cc4_own_line(line: str) -> str:
+    return f"the line beside the block: {escaped(line)}"
+
+
+def cc4_does_it_give() -> str:
+    return "Does the title, or the text beside the block, give a cost or a count of tokens for the change?"
+
+
+def cc4_pull(pull: Mapping[str, object]) -> str:
+    return f"the pull request #{pull['number']} into `{escaped(str(pull['baseRefName']))}`, {pull['state']}"
+
+
+def cc5_beside(span: str, report: Sequence[str]) -> list[str]:
+    return [f"cost-report.sh {escaped(span)} printed: " + " / ".join(escaped(line) for line in report)]
+
+
+def cc5_which_price(cost: str, tokens: str) -> str:
+    return (
+        f"The report gives the branch {cost} at list price and {tokens} tokens in total. Do the messages give"
+        " that total as the branch's cost, and do they say that it is a list price?"
     )

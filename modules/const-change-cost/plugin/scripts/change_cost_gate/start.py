@@ -1,4 +1,5 @@
-"""The entries: which tool each is, its input, and the hand-over to the shared guard. The count is an act:
+"""The entries: which tool each is, its input, and the hand-over to the shared guard. The diagnosis hands its
+checks and its scenarios to the shared runner. The count is an act:
 its git calls have no clock, and its closing line says that no commit was counted."""
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from . import git as gitpart
 from .model import StartLine
 
 if TYPE_CHECKING:
+    from constitution_layer_kit.diagnose.model import Check
+    from constitution_layer_kit.diagnose.scenario import Scenarios
     from constitution_layer_kit.effect import Rule
 
 NAMESPACE = "const-change-cost"
@@ -83,6 +86,17 @@ EFFECT = Identity(
     hook_seconds=HOOK_SECONDS,
     # the clause of C2 alone, as a generator's: the shared runner closes its failures with its own line
     until_installed="until then the effect report is not made",
+)
+
+# the identity of the module's diagnosis: the same plugin and dials file, the entry diagnose.py
+DIAGNOSE = Identity(
+    namespace=NAMESPACE,
+    gate="diagnose",
+    plugin_root=COUNT.plugin_root,
+    dials_file="constitution.yaml",
+    kernel_keys=KERNEL_KEYS,
+    hook_seconds=HOOK_SECONDS,
+    until_installed="until then the checks of this module's setup are not made",
 )
 
 
@@ -195,11 +209,8 @@ def _start(argv: Sequence[str], output: Output) -> int:
     if named:  # kept for a run by hand, whose shell has no such variable
         logs.record_plugin_data(logs.folder_of(common), named)
     logs.append_start(logs.folder_of(common), StartLine(session, started, source, transcript))
-    missing, wrong = setup.judge_hooks(directory)
-    if missing:
-        output.out(messages.j1_start_line(missing, str(SESSION.plugin_root)))
-    if wrong:
-        output.out(messages.j1_wrong_line(wrong, str(SESSION.plugin_root)))
+    for line in setup.start_lines(*setup.judge_hooks(directory), str(SESSION.plugin_root)):
+        output.out(line)
     _say_prices(output, directory, logs.folder_of(common))
     return 0
 
@@ -283,3 +294,17 @@ def load_rules() -> Sequence[Rule]:
     from . import effect_rules  # noqa: PLC0415
 
     return effect_rules.rules()
+
+
+def load_checks() -> Sequence[Check]:
+    # Necessary here, as in `load_rules`.
+    from . import diagnose_checks  # noqa: PLC0415
+
+    return diagnose_checks.CHECKS
+
+
+def load_scenarios() -> Scenarios:
+    # Necessary here, as in `load_rules`.
+    from . import diagnose_scenarios  # noqa: PLC0415
+
+    return diagnose_scenarios.SCENARIOS

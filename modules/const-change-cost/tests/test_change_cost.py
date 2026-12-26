@@ -4334,6 +4334,7 @@ ENTRY_FILES = (
         "",
         "BROKEN: the setup could not run — setup-commit-log.sh --check shows what stands",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(
@@ -4704,8 +4705,8 @@ def test_unreadable_prices(clone: Clone) -> None:
         prices.of_project(clone.root)
     assert misspelt.value.broken.render() == (
         "BROKEN: constitution.yaml: const-change-cost.pricing_override is no dial of this module — fix: a"
-        " misspelt dial would be ignored in silence, so none is: write one of pricing_overrides, severity,"
-        " log_dir"
+        " misspelt dial would be ignored in silence, so none is: write one of pricing_overrides, accepted,"
+        " severity, log_dir"
     )
     typed_dials(clone, text)
     # the pass counts without them, at the estimate, says so, and exits 1
