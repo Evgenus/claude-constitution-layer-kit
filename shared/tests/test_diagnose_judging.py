@@ -38,7 +38,7 @@ from constitution_layer_kit.diagnose.watch import Watch
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.identity import Identity
 from constitution_layer_kit.model import KERNEL_KEYS, Broken, SharedKey
-from constitution_layer_kit.testing.player import MadeUp, played
+from constitution_layer_kit.testing.player import MadeUp, plain, played
 from constitution_layer_kit.testing.playing import one_folder
 from constitution_layer_kit.testing.small_project import Small
 from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
@@ -354,7 +354,7 @@ def test_the_module_in_the_copy(home: Path, monkeypatch: pytest.MonkeyPatch) -> 
     look = 'echo "out $1 $MORE"; echo err >&2; exit ${2:-0}'
     (home / "given" / "scripts" / "look.sh").write_text(look)
     act = bash("echo new > new.md; echo x > hidden.md; ln -s README.md way.md")
-    with session(small, act) as made, declared():
+    with session(small, act) as made, declared(), plain():  # a script of the module starts with no fence
         place = made.run.place
         assert module_of(place) == place.modules[0]
         ran = script(place, "look.sh", "a", env={"MORE": "b"})
@@ -387,7 +387,7 @@ def test_the_own_dials(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         "a: 2026-13-45\n": (None, None),
         "a: \udcff\n": (None, None),
     }
-    with session(small_with(home, monkeypatch)) as made, declared():
+    with session(small_with(home, monkeypatch)) as made, declared(), plain():
         place = made.run.place
         found = {}
         for text in texts:
