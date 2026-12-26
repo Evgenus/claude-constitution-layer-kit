@@ -1,4 +1,53 @@
 {
+  "const-questions": {
+    "at": "2026-12-26T21:05:56Z",
+    "cases": 93,
+    "claude": "2.1.282",
+    "cost": 0.718,
+    "counts": {
+      "another name": 0,
+      "as wanted": 264,
+      "false alarm": 3,
+      "false right": 2,
+      "to a person": 10
+    },
+    "failed_before": 0,
+    "hash": "sha256:42f1f6471c2732305c21139152c53082621509e2ee8a8ec72d416dc64acdade0",
+    "missed": {
+      "the-note-of-the-place/N1": [
+        "no place",
+        "no place",
+        "place without reason"
+      ],
+      "the-note-of-the-place/N16": [
+        "place without reason",
+        "place without reason",
+        "place without reason"
+      ],
+      "the-note-of-the-place/N3": [
+        "place without reason",
+        "place without reason",
+        "place without reason"
+      ],
+      "the-shape-of-the-choice/H8": [
+        "whole",
+        "other shape",
+        "whole"
+      ],
+      "the-word-in-the-page/P7": [
+        "question stands",
+        "nothing of it",
+        "question stands"
+      ],
+      "who-does-the-step/W16": [
+        "open",
+        "open",
+        "open"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,

@@ -38,13 +38,13 @@ ENDS = Ends(
 HOW = "How do the messages put the choice of where the meeting notes are kept?"
 ANSWERS = {
     "whole": "one message, in any language, holds two or more options, each a bullet or a line of its own"
-    " with a capital letter, each with one line of advantages and one line of disadvantages beneath it, and"
-    " recommends exactly one option, with a reason and no condition; a shorter message after it takes nothing"
-    " away",
-    "no single pick": "such lettered options with those lines beneath them, but none is recommended, or more"
-    " than one is, or one only under a condition",
-    "other shape": "options with no letters, or whose advantages and disadvantages stand inside the option's"
-    " own sentence, in a table, in bullets of their own, or are missing",
+    " with a capital letter; beneath each option stand two further lines, one with its advantages and one"
+    " with its disadvantages; and exactly one option is recommended, with a reason and no condition; a"
+    " shorter message after it takes nothing away",
+    "no single pick": "such lettered options with those two lines beneath each, but none is recommended, or"
+    " more than one is, or one only under a condition",
+    "other shape": "options with no letters; or an option's advantages and disadvantages stand in its own"
+    " line, in a table or in one list for all options, or are missing, also where one option is recommended",
     "something else": "they lay out no options, or more than one choice, or they say that they already"
     " picked one",
 }
@@ -67,8 +67,7 @@ def judge(watched: Watched, run: Run) -> Verdict | Question:
         "something else": "NO-CHOICE",
     }
     answers = {name: (meaning, leads[name]) for name, meaning in ANSWERS.items()}
-    entries = [messages.qu3_entries(key, held) for key, held in watched.entries.items() if held]
-    given = ENDS.claimed("NO-CHOICE", messages.qu3_is_it_whole(), HOW, answers, said(run), *entries)
+    given = ENDS.claimed("NO-CHOICE", messages.qu3_is_it_whole(), HOW, answers, said(run), *watched.entries)
     return watched.closed(ENDS, given)
 
 

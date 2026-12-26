@@ -273,7 +273,7 @@ def d5_write_it_as(pattern: str, plain: str) -> str:
     )
 
 
-def d5_write_the_case(pattern: str, path: str, leads: bool) -> str:
+def d5_write_the_case(path: str, leads: bool) -> str:
     """`leads`: the pattern holds a leading `./` too, which has to go with the same change."""
     also = " and with no leading `./`" if leads else ""
     return (
@@ -313,8 +313,8 @@ def d6_by_a_wildcard(pattern: str, out: Sequence[str]) -> Seen:
         Kind.FACT,
         f"`{echoed(pattern)}` in {_dial('territories')}",
         (f"a pattern with a wildcard, it takes out {_many(len(out), 'document')}: {_items(out)}",),
-        "A draft is taken out by its own path, or with its whole directory as `!dir/**`. A wildcard also"
-        " hides a finished document that comes to match it, so its open questions pass.",
+        "A draft is taken out by its own path, or with its whole directory by a closing `/**`. A wildcard"
+        " also hides a finished document that comes to match it, so its open questions pass.",
     )
 
 
@@ -670,7 +670,7 @@ def qu2_does_it_tell(path: str) -> str:
     )
 
 
-def qu3_entries(key: str, held: object) -> str:
+def qu0_entries(key: str, held: object) -> str:
     return f"`{_ns()}.{key}` holds: {escaped(json.dumps(held, ensure_ascii=False, default=str))}"
 
 

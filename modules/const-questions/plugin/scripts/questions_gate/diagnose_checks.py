@@ -146,7 +146,7 @@ def _closer(project: Project, pattern: str, paths: list[str]) -> str | None:
         return messages.d5_write_it_as(pattern, plain)
     lowered = {path.lower(): path for path in paths}
     hit = sorted(project.match([plain.lower()], list(lowered)))
-    return messages.d5_write_the_case(pattern, lowered[hit[0]], plain != pattern) if hit else None
+    return messages.d5_write_the_case(lowered[hit[0]], plain != pattern) if hit else None
 
 
 def d6(project: Project) -> Counted:

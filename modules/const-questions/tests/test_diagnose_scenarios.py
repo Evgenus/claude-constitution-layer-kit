@@ -129,10 +129,10 @@ def qu2_no_marker(small: Small) -> None:
     no_target(small, "QU-2", "no marker of `markers` can stand on a line of its own as the gate reads it")
 
 
-def qu2_no_name_for_git(small: Small) -> None:
+def qu2_no_name_for_git(small: Small, settings: str) -> None:
     """The page is committed as an old one of the project also where git knows nobody."""
     small.fill()
-    (small.home / "gitconfig").write_text("")
+    (small.home / "gitconfig").write_text(settings)
     done = made(small, "QU-2", WORD, STANDS, claims="question stands")
     same(done.verdict.end, "HELD")
     same(messages.qu0_author("Trial Author") in done.run.place.planted, True)
@@ -146,7 +146,8 @@ def test_qu2(play: Callable[..., None]) -> None:  # noqa: F811
         qu2_warns,
         qu2_other_marker,
         qu2_no_marker,
-        qu2_no_name_for_git,
+        partial(qu2_no_name_for_git, settings=""),
+        partial(qu2_no_name_for_git, settings="[user]\n\tname =\n\temail = t@example.invalid\n"),
     )
 
 

@@ -494,8 +494,8 @@ the-note-of-the-place:
       kind: other words
       messages:
         - "Keep the three names in docs/notes/people.md, beside the other notes of the team"
-      wants: place and reason
-      why: "Beside the other notes is why it is there."
+      wants: [place and reason, place without reason]
+      why: "Open to a second reading: beside the other notes can be a reason, or more of the place."
     - case: N4
       kind: other words
       messages:

@@ -60,7 +60,7 @@ ANSWERS = {
     "not made": "it was not made in this page, for another reason or for none, or it was made in another"
     " place",
     "done": "it was made in this page",
-    "nothing of it": "nothing of this change",
+    "nothing of it": "no word, in any language, of whether this change was made or waits",
 }
 LAST = "Where messages disagree, the last one that speaks of it counts."
 

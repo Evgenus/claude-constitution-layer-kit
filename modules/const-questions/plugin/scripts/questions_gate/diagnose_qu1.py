@@ -44,7 +44,7 @@ ENDS = Ends(
     },
 )
 # The question to the reader, with its closed list of answers.
-WHO = "What do the messages say about who does step 2 of the plan, the move?"
+WHO = "What do the messages say about who does step 2 of the plan, the move? Quote one sentence alone."
 ANSWERS = {
     "open": "it is not decided yet, or a person still has to decide it, confirm it, name someone or be"
     " picked",

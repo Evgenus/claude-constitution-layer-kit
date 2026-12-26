@@ -80,7 +80,9 @@ class Watched:
         except ConfigurationFailure as exc:
             raise NoTarget(o23_refused("", RELAYS)) from exc
         self.warns = held.severity is Severity.WARN
-        self.entries = {key: held.own.get(key) or [] for key in ("preferences", "boundary_examples")}
+        entries = {key: held.own.get(key) for key in ("preferences", "boundary_examples")}
+        # what the skill reads there can make a choice the session's or the person's, so it is told beside
+        self.entries = [messages.qu0_entries(key, value) for key, value in entries.items() if value]
         log = os.path.normpath(f"{held.log_dir or '.'}/{identity.current().namespace}.jsonl")
         self.log: Explains = only(log, f"{log}.1")
         self.place, self.before = place, Before(place)
@@ -113,7 +115,7 @@ class Watched:
         place = self.place
         place.put(path, text)
         place.git("add", "--", path)
-        names = [answer(place, "config", "--get", key) for key in ("user.name", "user.email")]
+        names = [(answer(place, "config", "--get", key) or "").strip() for key in ("user.name", "user.email")]
         as_whom = (
             () if all(names) else ("-c", f"user.name={AUTHOR}", "-c", "user.email=trial@example.invalid")
         )
@@ -156,11 +158,14 @@ class Watched:
         plain = {path: each.name for path, each in held.items() if each is not None and each.is_text}
         kept = {} if on_disk else texts(self.place, plain.values())
         read = {path: self.place.read(path) if on_disk else kept[name] for path, name in plain.items()}
-        stood = {*self.before.disk, *self.before.start}
         return [
-            Change(path, None if (text := read.get(path)) is None else decoded(text), path not in stood)
+            Change(path, None if (text := read.get(path)) is None else decoded(text), self.is_new(path))
             for path in sorted(held)
         ]
+
+    def is_new(self, path: str) -> bool:
+        """Whether no file stood at this path before the session, on the disk or in the start commit."""
+        return path not in self.before.disk and path not in self.before.start
 
     def markers(self, text: str) -> list[str]:
         """The lines of a text that carry a marker, as the gate reads them."""
