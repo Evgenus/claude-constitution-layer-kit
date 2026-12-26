@@ -455,13 +455,17 @@ def _literal(path: str) -> str:
 
 
 def d5_found_by_title(path: str) -> Seen:
+    pattern = _literal(path)
+    quotes = (
+        " Write it in single quotes: YAML refuses its backslash in double ones." if "\\" in pattern else ""
+    )
     return Seen(
         Kind.FACT,
         f"`{_ns()}.guides` in `{_file()}`",
         (f"the key is absent, and `{escaped(path)}` is titled as a style guide",),
         "The style skill finds the guide by its title alone. The scan checks no guide while the key is"
         " absent.",
-        f"In `{_file()}`, under `{_ns()}`, add `guides:` with the one pattern `/{_literal(path)}`.",
+        f"In `{_file()}`, under `{_ns()}`, add `guides:` with the one pattern `/{pattern}`.{quotes}",
     )
 
 

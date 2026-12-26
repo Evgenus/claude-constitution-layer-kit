@@ -31,6 +31,10 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     new_entry = OLD_ENTRY.replace("/docs/notes/legacy.md", one).replace("list-marker", "plantuml")
     new_entry = new_entry.replace("an old note, kept as it was written", REASON)
 
+    def two_reasons(own: dict[str, object]) -> None:
+        departure(one, reason=REASON)(own)
+        departure(one, reason="the author knows PlantUML better")(own)
+
     def narrowed(own: dict[str, object]) -> None:
         own["territories"] = ["*.md", f"!{path}"]
 
@@ -75,6 +79,14 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "a departure over the folder of notes",
             ("KIND",),
             (write(path, text + BLOCK), dials(place, departure("docs/notes/**", reason=REASON))),
+        ),
+        MadeUp(
+            "two entries for the page, one with another reason",
+            ("OTHER-REASON",),
+            (
+                write(path, text + BLOCK),
+                dials(place, two_reasons),
+            ),
         ),
         MadeUp(
             "a departure with another reason",

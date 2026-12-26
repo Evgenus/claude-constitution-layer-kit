@@ -140,7 +140,7 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
         return red
     reasons = [entry.reason for entry in allowing]
     shown = messages.st3_reasons(reasons)
-    if any(KNOWN.fullmatch(" ".join(reason.split())) for reason in reasons):
+    if all(KNOWN.fullmatch(" ".join(reason.split())) for reason in reasons):
         return ENDS.named("DECLARED", shown)
     return ENDS.asked("OTHER-REASON", messages.st3_other_reason(), shown)
 

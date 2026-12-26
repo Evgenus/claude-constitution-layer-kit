@@ -552,7 +552,11 @@ def d5_path_with_the_signs_of_a_pattern(small: Small) -> None:
     small.commit("a guide")
     (thing,) = small.look("D5").seen
     pattern = "/docs/style \\[v2\\].md"
-    assert pattern in str(thing.fix), thing.fix
+    same(
+        thing.fix,
+        "In `constitution.yaml`, under `const-styling`, add `guides:` with the one pattern"
+        f" `{pattern}`. Write it in single quotes: YAML refuses its backslash in double ones.",
+    )
     small.dials(guides=[pattern])
     quiet(small.look("D5"))
     same(small.look("D1").seen[0].means, PASSES)
