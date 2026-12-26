@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [<project>], each with [--scratch <folder>]"
+    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
 )
 HELP = ("--help", "-h")
 
@@ -48,11 +48,14 @@ def _asked(argv: Sequence[str]) -> Namespace:
     forms.add_argument("--scenarios", action="store_true")
     forms.add_argument("--run", metavar="KEY")
     parser.add_argument("--credential", metavar="FILE")
+    parser.add_argument("--no-reader", action="store_true")
     parser.add_argument("--scratch", metavar="FOLDER")
     parser.add_argument("project", nargs="?", default=".", metavar="PROJECT")
     asked = parser.parse_intermixed_args(list(argv))
     if (asked.run is None) != (asked.credential is None):
         parser.error("--run and --credential go together")
+    if asked.no_reader and asked.run is None:
+        parser.error("--no-reader goes with --run")
     return asked
 
 
@@ -86,5 +89,6 @@ def _made(
             if asked.scenarios:
                 runs.offered(found, handed, output.out)
             else:
-                runs.one(found, handed, asked.run, here / asked.credential, output.out)
+                file, ask_reader = here / asked.credential, not asked.no_reader
+                runs.one(found, handed, asked.run, file, output.out, ask_reader)
     return EXIT_GREEN

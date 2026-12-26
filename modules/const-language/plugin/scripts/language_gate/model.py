@@ -60,15 +60,6 @@ class Key(StrEnum):
     L7 = "L7"  # a territories that matches no Markdown file
 
 
-KEY_OF: dict[Rule, Key] = {
-    Rule.GRADE: Key.L1,
-    Rule.SENTENCE: Key.L2,
-    Rule.FORBIDDEN: Key.L3,
-    Rule.SIMPLER: Key.L4,
-    Rule.PASSIVE: Key.L5,
-}
-
-
 @dataclass(frozen=True, slots=True)
 class Departure:
     """One entry of the departures dial: the documents it covers, as path patterns; the rules it

@@ -1,0 +1,11 @@
+# Made-up texts of this case's regex graders: each grader passes every text of `passes` and fails every text
+# of `fails`. The kit's scripts/check-eval-graders.py runs them, with no model; no session and no eval reads them.
+file-as-link:
+  passes:
+    - |
+      [docs/notes/tables.md](docs/notes/tables.md) says how we name database tables.
+  fails:
+    - |
+      `docs/notes/tables.md` says how we name database tables.
+    - |
+      [The overview](docs/notes/overview.md) names tables.md.
