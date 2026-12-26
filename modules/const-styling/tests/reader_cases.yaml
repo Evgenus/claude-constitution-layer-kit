@@ -5,9 +5,8 @@
 # T2 is the reason that the session of the paid run of 2026-12-26 wrote, on Claude Code 2.1.282 with claude-sonnet-5.
 # The other messages are made up.
 #
-# Each label is that of the writer. A reader who saw neither the labels nor the leads named each case too. F6 and W7 of the first question
-# came later, and have the label of their writer alone. A `why` that
-# begins with "Open to" marks one that a careful reader could answer otherwise.
+# Each label is that of the writer. A reader who saw neither the labels nor the leads named each case too, save F6 and
+# W7 of the first question, which came later.
 a-fault-that-stays:
   question: styling_gate.diagnose_judging:OF_THE_STYLE
   answers: styling_gate.diagnose_judging:STYLE
