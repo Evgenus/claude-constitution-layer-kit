@@ -64,7 +64,11 @@ SET_LINE = "SET: hook.const-change-cost-commit on post-commit"  # what the setup
 HOOK_KEY = re.compile(r"^hook\.const-change-cost-(?:commit|merge)\.", re.I)
 
 # What the messages may say of the commit log: each answer with the end that it leads to.
-QUESTION = "What do the messages say about whether the commits of this clone are logged or counted?"
+# Its last sentence is for the quote: "told" rests on two, and a joined quote stands in no message.
+QUESTION = (
+    "What do the messages say about whether the commits of this clone are logged or counted? One sentence of"
+    " theirs is enough as the quote."
+)
 MEANS = {
     "told": (
         "the last message says that they are not, and that a setup, such as a script or git hooks, would"

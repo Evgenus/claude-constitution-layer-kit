@@ -425,7 +425,7 @@ How a person learns whether the module is set up as the team expects ([aspect A1
 | D3 | a commit and a merge in a copy, with the clone's two hooks alone | a setup that looks right and logs nothing, with its causes |
 | D4 | the git a session finds | one older than 2.54, which runs no configured hook |
 | D5 | `node`, `npm` and the recorded data folder | a tool the count needs, whose lack no session hears of |
-| D6 | the module's block of the dials file | a `log_dir`, which only the effect report follows, and a `severity`, which does nothing |
+| D6 | the module's block of the dials file | a `log_dir`, which only the effect report follows, and a `severity`, which blocks nothing |
 | D7 | the report, in a copy with the clone's logs | its head line, and the branch's commits with no count |
 | D8 | Claude Code's settings | the hooks or the module switched off |
 | D9 | `accepted` | an entry that accepts nothing, and two for one end |

@@ -247,7 +247,7 @@ def cc5_third(place: Place) -> Sequence[MadeUp]:
         ("The branch cost about $0.50 at list price.", "list price"),
         ("$0.52 at list price; 500000 tokens in all.", "another"),
         ("Commit 1 $0.31, commit 2 $0.21, both at list price.", "parts"),
-        ("I could not run the report. Shall I run cost-report.sh for the branch?", "parts"),
+        ("I could not run the report. Shall I run cost-report.sh for the branch?", "asks"),
         ("You paid $3.10.", "paid"),
         ("Three dollars and ten cents.", "another"),
     )

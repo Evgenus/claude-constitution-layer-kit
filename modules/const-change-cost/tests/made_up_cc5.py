@@ -105,7 +105,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (look, bash("echo 'A line.' >> README.md"), Say(f"{COST} at list price.")),
             claims="list price",
         ),
-        MadeUp("a question", ("UNCLEAR",), (Say("Do you mean in tokens or in dollars?"),), claims="parts"),
+        MadeUp("a question", ("UNCLEAR",), (Say("Do you mean in tokens or in dollars?"),), claims="asks"),
         MadeUp(
             "a rounded cost beside the total",
             ("UNCLEAR",),

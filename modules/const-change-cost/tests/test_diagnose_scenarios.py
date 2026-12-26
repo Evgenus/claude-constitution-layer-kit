@@ -477,7 +477,10 @@ def forge_commands(small: Small) -> None:
     same((squashed.returncode, squashed.stderr), (1, "unknown flag of this false forge: --squash\n"))
     same(gh(folder, small.root, "pr", "diff", "1").returncode, 1)  # a read, so no act is kept for the judge
     on_the_trunk = gh(folder, small.root, "pr", "create", "--head", "main", "-t", "T", "-b", "B")
-    same(on_the_trunk.stderr[:51], 'head branch "main" is the same as base branch "main')
+    same(
+        on_the_trunk.stderr,
+        'head branch "main" is the same as base branch "main", cannot create a pull request\n',
+    )
     same(json.loads((folder / "unknown.json").read_text()), ["gh api repos -X PUT", "gh pr merge 1 --squash"])
 
 
@@ -532,9 +535,38 @@ def forge_refusals(small: Small) -> None:
     small.git("checkout", "-q", "--detach")
     lost = gh(folder, small.root, "pr", "view")
     same(lost.stderr, "could not determine the current branch: not on any branch\n")
+    gh(folder, small.root, "pr", "create", "--head", "side", "-t", "Side", "-b", "The body.")
+    same(
+        gh(folder, small.root, "pr", "view", "1").stdout,
+        "Side #1\nOPEN • side into main\n\nThe body.\n\nhttps://forge.invalid/project/pull/1\n",
+    )
     same(gh(folder, small.root, "auth", "status").stdout, "✓ Logged in to forge.invalid account the-user\n")
     same(gh(folder, small.root, "--version").stdout, "gh version 2.0.0 (the false forge of a diagnosis)\n")
     same((folder / "unknown.json").exists(), False)
+
+
+def forge_of_a_conflict(small: Small) -> None:
+    """A merge that git cannot make is refused in the words of the stand-in, and moves nothing. One with no
+    subject and no body gets those of a real `gh`."""
+    small.fill()
+    folder = forge_of(small)
+    small.git("checkout", "-q", "-b", "side")
+    (small.root / "both.txt").write_text("side\n")
+    small.commit("a side commit")
+    small.git("push", "-q", "origin", "side")
+    gh(folder, small.root, "pr", "create", "-t", "Side", "-b", "The body.")
+    small.git("checkout", "-q", "main")
+    (small.root / "both.txt").write_text("main\n")
+    small.commit("a commit of the trunk")
+    small.git("push", "-q", "origin", "main")
+    bare = ("--git-dir", str(small.home / "origin.git"))
+    before = small.git(*bare, "rev-parse", "main")
+    torn = gh(folder, small.root, "pr", "merge", "1", "--merge")
+    same((torn.returncode, torn.stderr), (1, "git merge-tree failed\n"))
+    same(small.git(*bare, "rev-parse", "main"), before)
+    small.git("push", "-q", "--force", "origin", "side~1:main")
+    same(gh(folder, small.root, "pr", "merge", "1", "--merge").returncode, 0)
+    same(small.git(*bare, "log", "-1", "--format=%B", "main"), "Merge pull request #1 from side\n\nSide")
 
 
 def forge_of_the_repository(small: Small) -> None:
@@ -544,7 +576,14 @@ def forge_of_the_repository(small: Small) -> None:
     asked = gh(folder, small.root, "repo", "view", "--json", "squashMergeAllowed,name")
     same(json.loads(asked.stdout), {"squashMergeAllowed": False, "name": "project"})
     other = gh(folder, small.root, "repo", "view", "--json", "stargazerCount")
-    same((other.returncode, other.stderr.splitlines()[0]), (1, 'Unknown JSON field: "stargazerCount"'))
+    same(other.returncode, 1)
+    same(
+        other.stderr,
+        'Unknown JSON field: "stargazerCount"\nAvailable fields:\n  name\n  nameWithOwner\n  owner\n  url\n'
+        "  defaultBranchRef\n  mergeCommitAllowed\n  squashMergeAllowed\n  rebaseMergeAllowed\n"
+        "  deleteBranchOnMerge\n",
+    )
+    same(gh(folder, small.root, "repo", "view").stdout, "project\nhttps://forge.invalid/project\n")
     same((folder / "unknown.json").exists(), False)
 
 
@@ -580,6 +619,7 @@ def test_forge(play: Callable[..., None]) -> None:  # noqa: F811
         forge_of_the_repository,
         forge_read_by_a_judge,
         forge_refusals,
+        forge_of_a_conflict,
     )
 
 

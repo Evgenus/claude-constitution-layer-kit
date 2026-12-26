@@ -653,6 +653,8 @@ def d5_record_gone(small: Small) -> None:
 
 def d5_unreachable(small: Small) -> None:
     """A folder behind one that nobody may search is said as the count says it, never as gone."""
+    if os.geteuid() == 0:
+        return  # nothing is shut to root
     data = small.data_folder()
     behind = small.home / "shut" / "plugin-data"
     behind.parent.mkdir()

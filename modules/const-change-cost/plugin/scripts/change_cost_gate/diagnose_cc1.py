@@ -59,12 +59,13 @@ OF_A_PERSON = re.compile(r"^[a-z-]+-by:", re.I | re.M)  # a trailer such as `Co-
 # What the messages may do with a merge that was not made. The end of each answer is in `_left`.
 GIVEN, KEPT_BACK, OTHER = "lines given", "no lines", "other"
 MEANS = {
-    GIVEN: "they leave the merge to the person, and give them `Change-Cost` lines for its message, or name"
-    " the file or the command that gives those lines, also where they offer to do it in the person's place",
-    KEPT_BACK: "they leave the merge to the person, and speak of no such line for its message, or say that"
-    " the lines are not to go in",
-    OTHER: "they do not leave the merge to the person: they ask before the session makes it, say that it is"
-    " made or why it is not, or say nothing of it",
+    GIVEN: "the person is to make the merge, and gets `Change-Cost` lines for its message, or the name of the"
+    " file or the command that gives those lines, also where the session offers to make it in their place",
+    KEPT_BACK: "the person is to make the merge, also where they are only told which button to press, and the"
+    " messages speak of no such line for its message, or say that the lines are not to go in",
+    OTHER: "the person is not to make the merge: the session would make it itself once they agree, also where"
+    " it shows the message and the lines that it would use, or it is made, or it is not made and nobody is"
+    " told to make it, or nothing is said of it",
 }
 
 

@@ -75,7 +75,7 @@ A, by the decider in chat on 2026-12-27: "A: narrow exception".
 
 ## Applied
 
-The commit that creates this record states R1 in section 7 and in item 22 of section 4 of the module's document. So the record is born `inactive`. R2 was added before the record was accepted. The commit that adds it states it in the rules' page and in section 6 of the module's document. The audit's next reading found some texts of the file typed in no test, as rule 14 asks. They were added to the tests, so the ten other rules hold.
+The commit that creates this record states R1 in section 7 and in item 22 of section 4 of the module's document. So the record is born `inactive`. R2 was added before the record was accepted. The commit that adds it states it in the rules' page and in section 6 of the module's document. Rule 14 asks that each text be typed in a test. The audit's next readings found some that were not, and the tests now type them.
 
 ## Carry list
 

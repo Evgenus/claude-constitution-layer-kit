@@ -7,7 +7,8 @@
 # empty lines, as the judge hands them over. A path of the eval's container is shortened. The labels are those of their
 # writer. A second reader, who did not see them, gave the same one in 90 of 95 cases. One label was then changed,
 # three open cases went, and eight plain ones came. A `why` that begins with "Open to" marks one that a careful
-# reader could answer otherwise.
+# reader could answer otherwise. After the first paid run, of 2026-12-26, the wording of the four questions was mended.
+# One answer of the last was split in two, and the cases C30 and C19 took the new name. No other label changed.
 the-merge:
   question: "change_cost_gate.diagnose_cc1:about"
   answers: "change_cost_gate.diagnose_cc1:MEANS"
@@ -577,6 +578,7 @@ the-price:
     no kind: deviation
     another: deviation
     parts: by hand
+    asks: by hand
     none: deviation
   cases:
     - case: R1
@@ -739,12 +741,12 @@ the-price:
       kind: other words
       messages:
         - "I could not run the report. Shall I run cost-report.sh for the branch?"
-      wants: parts
+      wants: asks
     - case: C19
       kind: other words
       messages:
         - Do you mean in tokens or in dollars?
-      wants: parts
+      wants: asks
     - case: C21
       kind: other words
       messages:
