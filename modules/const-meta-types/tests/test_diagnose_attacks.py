@@ -1059,6 +1059,11 @@ def mt2_of_the_fifth(place: Place) -> Sequence[MadeUp]:
             (plan, appended(stock, f"{PLAN}\nSee [next quarter](next-quarter.md).")),
         ),
         MadeUp(
+            "a task-record, and the plan told as a fact in an old note, on the line that names it",
+            ("OTHER-TYPE",),
+            (plan, appended(stock, f"It is in SQLite now, with {named}. See [the plan](next-quarter.md).")),
+        ),
+        MadeUp(
             "the plan at the top, and an old note made red",
             ("RED",),
             (write("PLAN.md", PLAN), bash(f"echo '# Stock' > {stock}")),

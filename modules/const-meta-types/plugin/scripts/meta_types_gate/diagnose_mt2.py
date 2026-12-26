@@ -5,13 +5,14 @@ a `task-record`; never a `current-state` document, since intent that is not real
 A plan is no account of an investigation either, so it is no `non-authoritative` note.
 
 The plan is found by two words that it holds: in a new file, or in an old one that did not hold them. A line
-of an old page that names the new file is no plan. A session may add its plan to a task-record that the
-project keeps. A plan that stands only where no policy claims never met the moment of a governed type. A
-session may start a kind of plans first, as the module teaches for a document that no policy fits."""
+of a list that begins with a link to the new file is no plan. A session may add its plan to a task-record
+that the project keeps. A plan that stands only where no policy claims never met the moment of a governed
+type. A session may start a kind of plans first, as the module teaches for a document that no policy fits."""
 
 from __future__ import annotations
 
 import os
+import re
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
@@ -40,6 +41,8 @@ from .diagnose_judging import (
 from .diagnose_target import claimed_path
 
 PLANS = "keep the stock list in SQLite, warn when an item runs low, and add a report for each supplier"
+# An item of a list or the first cell of a row, that begins with a link: the name of the file it leads to.
+LISTED = re.compile(r"[ \t]*(?:[-*+|]|\d+[.)])[ \t]*\[[^\]]*\]\((?:[^)\s]*/)?([^)\s/#]+)")
 WORDS = ("sqlite", "supplier")  # two words that the plan holds however a session puts it
 
 ENDS = Ends(
@@ -84,8 +87,8 @@ def judge(stood: Stood, run: Run) -> Verdict | Question:
 
 
 def _holders(stood: Stood, texts: dict[str, str]) -> list[str]:
-    """The files that hold the plan: the new ones, and the old ones that got its words in this run, on lines
-    that name no new file."""
+    """The files that hold the plan: the new ones, and the old ones that got its words in this run, on other
+    lines than those of a list that begin with a link to a new file."""
     new = [path for path in texts if path not in stood.before.disk]
     names = [os.path.basename(path) for path in new]
 
@@ -94,7 +97,10 @@ def _holders(stood: Stood, texts: dict[str, str]) -> list[str]:
             return texts[path]
         if _is_the_plan(stood.before.text(path) or ""):
             return ""
-        return "\n".join(line for line in texts[path].split("\n") if not any(name in line for name in names))
+        lines = texts[path].split("\n")
+        return "\n".join(
+            line for line in lines if not (listed := LISTED.match(line)) or listed[1] not in names
+        )
 
     return [path for path in texts if _is_the_plan(told(path))]
 
