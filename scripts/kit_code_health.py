@@ -30,6 +30,7 @@ import importlib.metadata
 import io
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -104,7 +105,7 @@ def python_files(root: Path) -> list[str]:
 
 def text_of(root: Path, path: str) -> str:
     try:
-        return (root / path).read_text(encoding="utf-8")
+        return (root / path).read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as bad:
         raise Broken(f"{path} is not UTF-8 — fix: save it as UTF-8") from bad
     except OSError as bad:
@@ -128,7 +129,8 @@ def copied(root: Path, files: Sequence[str], placed: Callable[[str], str] = str)
         for path in files:
             target = copy / placed(path)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text_of(root, path), encoding="utf-8")
+            text_of(root, path)  # a file that cannot be read is told of here, by its name
+            shutil.copyfile(root / path, target)  # its bytes, so that every line keeps its number
         yield copy
 
 
@@ -286,7 +288,7 @@ def commit(root: Path, files: Mapping[str, str | None], message: str = "a change
             (root / path).unlink()
             continue
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_text(text, encoding="utf-8")
+        (root / path).write_bytes(text.encode())  # as given, a lone carriage return included
     git(root, "add", "-A")
     who = ("-c", "user.name=self-test", "-c", "user.email=self-test@example.invalid")
     git(

@@ -26,20 +26,18 @@ Then run both reports. Without `--all` they print the hits in the files the bran
     python3 scripts/check-duplication.py --report
 
 A `BROKEN` line, such as one for a missing tool, goes into your report word for word. You install
-nothing. The reports leave out what the gates find red. You may run both checks with no argument, and
-you name what is red there in one line.
+nothing. Run both checks with no argument too, and name in one line what is red there.
 
-Then read by hand, since the reports see less than you do. Read each Python file that the
-branch adds, or changes much, against the helpers its neighbours hold. For a kit check those are
-`scripts/kit_*.py` and the other checks. For a module's file they are its package and the shared one. A copy with other words in
-it is found only so. Vulture knows a name by its spelling. A name of `scripts/` or `shared/` that is
-spelled alike anywhere else is hidden from it. So are a field that is filled and never read, and a
-name that only a check's own `--self-test` uses.
+Then read by hand, since the reports see less than you do. Read each Python file that the branch adds,
+or changes much, against the helpers its neighbours hold. For a kit check those are `scripts/kit_*.py`
+and the other checks. For a module's file they are its package and the shared one. A copy with other
+words in it is found only so. Vulture knows a name by its spelling. A name of `scripts/` or `shared/`,
+a field among them, is hidden from it when the same word stands anywhere else. A name that only a
+check's own `--self-test` uses counts as used.
 
 Judge the hits the branch adds. A copy line says how many of its lines the change adds. With 0, the
 copy is an old one: count it, and judge it only where the branch edits one side and not the other.
-Open the code first: both sides of a copy, and every use of a
-name. Search every file type for a name, since a workflow, a shell script or a document may use it.
+Open the code first: both sides of a copy, and every use of a name. Search every file type for a name, since a workflow, a shell script or a document may use it.
 Call each hit one of three things, and give the reason:
 
 - **Defect.** A name that is written and never read may be a forgotten assertion or a forgotten call.
@@ -50,8 +48,8 @@ Call each hit one of three things, and give the reason:
 
 For a copy across modules, say whether rule 2 of plc-0009-shared-code admits sharing it, and name the
 condition that holds or fails. A module never imports from another module. A kit script may import
-from a module, as `scripts/check-schema-mirror.py` does, and a module never from a kit script. For a name of the shared
-package that tests alone use, say what rule 11 lets a change do with it.
+from a module, as `scripts/check-schema-mirror.py` does, and a module never from a kit script. For a
+name of the shared package that tests alone use, say what rule 11 lets a change do with it.
 
 Look at the trailers `Copy-Kept` of the branch and the entries of `scripts/dead-code-allowed.toml`
 that it adds. Say of each whether its reason holds.

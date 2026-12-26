@@ -12,8 +12,10 @@ attribute, a member of an enum, a field of a dataclass, a name that tests alone 
 block after a `raise` or a `return` is no finding: it makes the function a generator. `IGNORED` holds the
 names a framework calls.
 
-Vulture passes over a constant whose name starts with one underscore. This check looks for it by itself, and
-it is unused when no file of the run spells the name a second time, a comment included.
+Vulture passes over a constant whose name starts with one underscore. This check looks for it by itself, where
+an assignment gives a value to that name alone, and it is unused when no file of the run spells the name a
+second time, a comment included. In `first, _rest = …`, in a loop and in a `with`, the underscore says that
+the name is not used, so it is no finding there.
 
 What the gate cannot see, by its nature: a name of `scripts/` or `shared/` that any module spells alike, a
 function that calls only itself, two that call only each other, and a name that `__all__` lists.
@@ -102,6 +104,8 @@ def hits_of(vulture: str, copy: Path, files: Sequence[str]) -> list[Hit]:
                 f"a line of vulture was not read ({line!r}) — fix: read it, and mend LINE of {__file__}"
             )
         named = UNUSED.fullmatch(read["said"])
+        if read["file"] not in files:
+            raise Broken(f"vulture named a file it was not given ({line!r}) — fix: run it by hand on the kit")
         kind, name = (named["kind"], named["name"]) if named else ("", read["said"])
         found.append(Hit(read["file"], int(read["line"]), kind, name))
     return found + unused_private(copy, files)
@@ -115,7 +119,7 @@ def unused_private(copy: Path, files: Sequence[str]) -> list[Hit]:
         Hit(file, line, "variable", name)
         for file, names in texts.items()
         if any(times[name] == 1 for name in names)
-        for line, name in constants(health.tree_of(copy, file))
+        for line, name in given_alone(health.tree_of(copy, file))
         if times[name] == 1
     ]
 
@@ -148,6 +152,16 @@ def constants(tree: ast.Module) -> set[tuple[int, str]]:
         if not isinstance(node, OWN_SCOPE):
             waiting += ast.iter_child_nodes(node)
     return held
+
+
+def given_alone(tree: ast.Module) -> set[tuple[int, str]]:
+    """The constants that an assignment gives a value to by their name alone, never one of several."""
+    held = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            held |= {(target.lineno, target.id) for target in targets if isinstance(target, ast.Name)}
+    return held & constants(tree)
 
 
 def makes_a_generator(tree: ast.Module, line: int) -> bool:
@@ -341,6 +355,9 @@ def green_cases() -> dict[str, dict[str, str]]:
             "modules/const-a/plugin/scripts/b.py": "from package.a import KEY\n\nprint(KEY)\n",
             "modules/const-b/plugin/scripts/b.py": USED,
         },
+        "a name marked as unused by its underscore": {
+            "scripts/a.py": "first, _rest = 'a b'.split()\nfor _i in range(2):\n    print(first)\n"
+        },
         "a private constant that is used": {"scripts/a.py": "_KEY = 1\nprint(_KEY)\n"},
         "a parameter, left to a reader": {
             "scripts/a.py": "def f(left: int) -> int:\n    return 1\n\n\nf(1)\n"
@@ -450,6 +467,11 @@ def broken_cases(run: Run, scratch: Path) -> list[tuple[str, bool]]:
         told("output of another form", "BROKEN: a line of vulture was not read", run(files))
     for case, script, first in (
         ("a tool that names nothing", "exit 3\n", "BROKEN: vulture told of a finding and named none"),
+        (
+            "output that names another file",
+            "echo 'b.py:1: x (60% confidence)'\nexit 3\n",
+            "BROKEN: vulture named a",
+        ),
         ("output that is no text", "printf '\\377\\n'\nexit 3\n", "BROKEN: a line of vulture was not read"),
     ):
         with mock.patch.object(health, "tool", return_value=health.program(scratch / "other", script)):

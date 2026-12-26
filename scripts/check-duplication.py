@@ -18,7 +18,8 @@ with the same block on purpose, since it runs before the shared package can be i
 entry file, or between one and a file of another kind, is judged.
 
 jscpd pairs each block with the first file that holds it, and names no other pair. So the gate gives it no
-test code, and it puts the entry files last: a file left out never stands between two that are judged.
+test code, puts the entry files last, and reads each entry file that the change touches once more on its own.
+A file or a pair that is left out then hides no copy that is judged.
 
 A copy that is meant to stay is declared by a trailer, in the last paragraph of the message of a commit of
 the change: `Copy-Kept: <file> <file> — <reason>`. It covers every copy between those two files that this
@@ -28,8 +29,9 @@ one that matches no copy, is a note and no finding, since a pushed message is no
 
 Modes:  no arguments      judge the change;
         --report [--all]  what the gate leaves to a reader, in the files the change touches or in all:
-                          every exact copy, the older ones and those left out above included, copies with
-                          other names in them, and functions that are nearly the same, each with the number
+                          every exact copy, the older ones and those left out above included (with `--all`
+                          only those of `WIDE_TOKENS` tokens or more), copies with other names in them, and
+                          functions that are nearly the same, each with the number
                           of its lines the change adds;
         --self-test       prove the check on throwaway repositories, jscpd run for real: green for old copies
                           in every ordinary edit, for what is left out and for a declared copy; red for a new
@@ -46,7 +48,7 @@ import json
 import re
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -56,8 +58,8 @@ import kit_code_health as health
 from kit_code_health import EXIT_GREEN, EXIT_RED, Broken, Finding, Verdict
 
 NEW_LINES = 10  # the fewest added lines of one side that make a copy new
-MIN_TOKENS, MIN_LINES = 25, 5  # the smallest copy jscpd tells of; ten lines of code hold more
-WIDE_TOKENS = 50  # the same for the report, where smaller blocks would bury the rest
+MIN_TOKENS, MIN_LINES = 25, 5  # the smallest copy jscpd tells of; ten lines of code mostly hold more
+WIDE_TOKENS = 50  # the same for the report on every file, where smaller blocks would bury the rest
 TRAILER = "Copy-Kept"
 DECLARED = re.compile(r"(?P<one>\S+) (?P<two>\S+) (?:—|–|--|-) (?P<reason>\S.*)")
 ENTRY = re.compile(r"modules/[^/]+/plugin/scripts/[^/]+\.py")
@@ -86,8 +88,9 @@ class Clone:
         return frozenset({self.one.file, self.two.file})
 
 
-def clones(copy: Path, *options: str) -> list[Clone]:
-    """What jscpd finds in the copied tree, each pair once, by the paths of the kit."""
+def clones(copy: Path, *options: str, small: bool = False) -> list[Clone]:
+    """What jscpd finds in the copied tree, each pair once, by the paths of the kit. It reads no file
+    under the least size, which is a fault of the run unless the tree is known to be `small`."""
     out = Path(tempfile.mkdtemp(prefix="out-", dir=copy))
     command = [health.tool("jscpd"), "--format", "python", "--no-gitignore", "--max-size", "100mb"]
     command += ["--max-lines", "1000000", "--reporters", "json", "--output", str(out), *options, "."]
@@ -98,7 +101,7 @@ def clones(copy: Path, *options: str) -> list[Clone]:
         found = [clone_of(each) for each in held["duplicates"]]
     except (OSError, ValueError, KeyError, TypeError) as bad:
         raise Broken(f"the report of jscpd was not read: {bad!r} — fix: read it, and mend `clones`") from bad
-    if not read:
+    if not read and not small:
         raise Broken("jscpd read no file — fix: run it by hand on the kit, and mend the options of `clones`")
     return sorted(found)
 
@@ -112,8 +115,18 @@ def clone_of(held: dict[str, Any]) -> Clone:
     return Clone(one, two)
 
 
-def exact(copy: Path, tokens: int) -> list[Clone]:
-    return clones(copy, "--min-tokens", str(tokens), "--min-lines", str(MIN_LINES))
+def exact(copy: Path, tokens: int, small: bool = False) -> list[Clone]:
+    return clones(copy, "--min-tokens", str(tokens), "--min-lines", str(MIN_LINES), small=small)
+
+
+def inside_entries(root: Path, touched: Iterable[str]) -> set[Clone]:
+    """The copies inside each touched entry file, read alone, so that no other entry file stands before it."""
+    found: set[Clone] = set()
+    for path in touched:
+        if ENTRY.fullmatch(path) and (root / path).is_file():
+            with health.copied(root, [path], placed) as copy:
+                found.update(exact(copy, MIN_TOKENS, small=True))
+    return found
 
 
 def placed(path: str) -> str:
@@ -183,7 +196,7 @@ def examine(root: Path) -> Verdict:
     change = health.change(root)
     findings = markers(root, files)
     with health.copied(root, [path for path in files if not health.is_test(path)], placed) as copy:
-        found = exact(copy, MIN_TOKENS)
+        found = sorted({*exact(copy, MIN_TOKENS), *inside_entries(root, change.touched)})
     kept, unread = declarations(root, change.base)
     notes = [f"the trailer `{TRAILER}: {value}` names no two files and a reason" for value in unread]
     used = set()
@@ -203,7 +216,7 @@ def examine(root: Path) -> Verdict:
 
 
 def wide(root: Path, every: bool) -> list[str]:
-    """What the gate does not judge, for a reader: each copy once, under the first kind that finds it."""
+    """Every copy, for a reader, those the gate judges included: once, under the first kind that finds it."""
     files = health.python_files(root)
     change = health.change(root)
     shown = set(files) if every else change.touched
@@ -211,7 +224,7 @@ def wide(root: Path, every: bool) -> list[str]:
     told: set[Clone] = set()
     with health.copied(root, files) as copy:
         kinds = (
-            ("the same", exact(copy, WIDE_TOKENS)),
+            ("the same", exact(copy, WIDE_TOKENS if every else MIN_TOKENS)),
             ("the same but for names", clones(copy, "--ignore-identifiers", "--min-tokens", "70")),
             ("nearly the same function", clones(copy, "--similarity=0.85", "--kind", "ast")),
         )
@@ -395,6 +408,13 @@ def hidden_cases(scratch: Path) -> list[tuple[str, bool]]:
         ),
         "a block pasted twice into one entry file": (
             {}, {entry("a", "a"): twice}, entry("a", "a"), entry("a", "a")
+        ),
+        "a block pasted twice into one entry file, another one holding it too": (
+            held(entry("a", "a")), {entry("b", "b"): twice}, entry("b", "b"), entry("b", "b")
+        ),
+        "a copy below a text with lone carriage returns": (
+            held("scripts/a.py"), {"scripts/b.py": 'TEXT = """' + "\r" * 20 + '"""\n' + BLOCK},
+            "scripts/a.py", "scripts/b.py",
         ),
         "a copied function of ten short lines": (
             held("scripts/a.py", text=SHORT), held("scripts/b.py", text=SHORT), "scripts/a.py", "scripts/b.py"
