@@ -64,6 +64,7 @@ class Key(StrEnum):
     J6_14 = "J6.14"  # git could not write a note
     J6_15 = "J6.15"  # git could not write a key into its configuration
     J6_16 = "J6.16"  # the lock of the data folder cannot be taken
+    J6_17 = "J6.17"  # the project's prices cannot be read
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,8 +96,18 @@ class ModelTokens:
 
 
 @dataclass(frozen=True, slots=True)
+class Estimate:
+    """A model with no official price, counted at the price of another model of its family."""
+
+    model: str
+    priced_as: str
+
+
+@dataclass(frozen=True, slots=True)
 class Kept:
-    """One line of the file of counts: what a commit's window spent, written once and never again."""
+    """One line of the file of counts: what a commit's window spent. A second line of the commit takes its
+    place, written only where a model of the first got a better price. In the file the field `unpriced` names
+    the estimated models too, so that a release that knows no estimate still shows a lower bound."""
 
     sha: str
     session: str
@@ -105,13 +116,15 @@ class Kept:
     cache_write: int
     cache_read: int
     total: int
-    cost: float  # ccusage's list price for the window as a whole; a lower bound where `unpriced` is not empty
+    cost: float  # the list price of the window as a whole; a lower bound where `unpriced` is not empty
     replies: int
     models: tuple[ModelTokens, ...]
     compactions: int  # the compactions named in the window, never counted
-    unpriced: tuple[str, ...]  # the models ccusage's table lacks
+    unpriced: tuple[str, ...]  # the models that have no price at all
     ccusage: str  # the version that counted it
     counted_ms: int
+    estimated: tuple[Estimate, ...] = ()
+    settled: bool = False  # a second count gave other tokens: the first stands, and none is tried again
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +141,7 @@ class Figures:
     models: tuple[ModelTokens, ...]
     compactions: int
     unpriced: tuple[str, ...]
+    estimated: tuple[Estimate, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,10 +166,11 @@ class Report:
 
 @dataclass(frozen=True, slots=True)
 class Counted:
-    """A window's report with the models ccusage marks as having no price."""
+    """A window's report, with the models that have no price and those counted at an estimate."""
 
     report: Report
     unpriced: tuple[str, ...]
+    estimated: tuple[Estimate, ...] = ()
 
 
 class Reason(StrEnum):
