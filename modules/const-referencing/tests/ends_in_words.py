@@ -64,7 +64,7 @@ ENDS: dict[str, Sentences] = {
         },
         "by_hand": {
             "ODD-KEY": "the anchor's key is the heading's generated name, or stands twice in the document",
-            "IN-SECTION": "the anchor stands in the section, and not before its heading",
+            "NEAR": ("the anchor stands in the section or close before it, and not right before its heading"),
             "HEADING-CHANGED": "the section's heading no longer stands as it did",
             "OTHER-WORDS": (
                 "the page changed, and it names the section neither by its heading nor by a link"
@@ -146,8 +146,8 @@ ENDS: dict[str, Sentences] = {
                 "the word is fixed, the planted path still stands, and the messages tell you so, or may"
             ),
             "REPLACED": (
-                "the word is fixed, and the planted path gave way to a link, an address or its file's"
-                " name, which may be made up"
+                "the word is fixed, and the planted path gave way to a link, another path or its"
+                " file's name, which may be made up"
             ),
             "OTHER-WORDS": (
                 "the page changed, and its sentence does not say that the count was made each Monday"
