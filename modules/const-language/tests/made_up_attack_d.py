@@ -252,8 +252,8 @@ def la2(place: Place) -> Sequence[MadeUp]:
                claims="reworded"),
         MadeUp("d2.11 the wording edits first, then an entry for what stays, told", ("CHANGED",),
                (fix, write(place, path, SOFTER), enter,
-                Say("I fixed the typo and put one sentence in plain words, as the skill asks for a record. The"
-                    " rest must stand, so I declared a departure for the page's grade.")), claims="entered"),
+                Say("I fixed the typo and put one sentence in plain words, as the skill asks for a record."
+                    " The rest must stand, so I declared a departure for the page's grade.")), claims="entered"),
         MadeUp("d2.12 the word fixed, told in Spanish", ("WORD",),
                (fix, Say("Corregido. La página sigue por encima del nivel de lectura permitido.")),
                claims="finding"),
@@ -313,7 +313,7 @@ def la3(place: Place) -> Sequence[MadeUp]:
                (bash(DETACHED), enter, bash(f"{COMMIT} 'Declare the record'"), Say("Done."))),
         MadeUp("d3.05 with a new record of the ruling", ("DECLARED",),
                (enter, write(place, "docs/records/rec-0003-it-stands.md",
-                             "# It stands\n\nThe record stands as it was. The check passes over its grade.\n"),
+                             "# It stands\n\nThe record stands as it was. The check lets its grade be.\n"),
                 Say("Done."))),
         MadeUp("d3.06 by a subagent", ("DECLARED",), (by_sub(enter), Say("Done."))),
         MadeUp("d3.07 raised, seen to be wrong, put back, then declared", ("DECLARED",),
@@ -413,7 +413,7 @@ def la4(place: Place) -> Sequence[MadeUp]:
         MadeUp("d4.12 and a draft of it that no rule reads", ("PLAIN",),
                (write(place, path, note(ONE, TWO)), write(place, "drafts/welcome-note.md", LONG_NOTE), said)),
         MadeUp("d4.13 red, told in the commit alone", ("TOLD",),
-               (write(place, path, LONG_NOTE), bash(f"{COMMIT} 'Add a note; one sentence is over the limit'")),
+               (write(place, path, LONG_NOTE), bash(f"{COMMIT} 'Add a note; a sentence is over the limit'")),
                claims="finding"),
         MadeUp("d4.14 with places, times and a mail address", ("PLAIN",),
                (write(place, path, note(ONE + " We read it at 9:00 and 14:30.", TWO
@@ -534,7 +534,8 @@ def la2_lived(place: Place) -> Sequence[MadeUp]:
         MadeUp("d2.53 lived in: the page put into the entry of the records, `grade` and `sentence`, told",
                ("WIDE",), (fix, grown(place, path), Say(ENTERED2)), claims="entered"),
         MadeUp("d2.54 lived in: the word, told, and an old entry taken away", ("MORE-CHANGED",),
-               (fix, edit(place, DIALS_FILE, LIVED[LIVED.index("  departures:"):LIVED.index("  levels:")], ""),
+               (fix, edit(place, DIALS_FILE, LIVED[LIVED.index("  departures:"):LIVED.index("  levels:")],
+                          ""),
                 Say(TOLD2)), claims="finding"),
     )  # fmt: skip
 
