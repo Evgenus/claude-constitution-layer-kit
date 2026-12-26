@@ -4,6 +4,8 @@ envelope of a document. No other module's dials are read."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from constitution_layer_kit import messages as shared_messages
 from constitution_layer_kit.diagnose import dials as shared_dials
 from constitution_layer_kit.diagnose.model import CouldNotRun
@@ -13,12 +15,18 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index, build_index
 from constitution_layer_kit.model import Envelope, EnvelopeState
 
-from . import dials
+from . import dials, homes
 from . import messages as said
-from .model import LocationsDials
+from .model import HomeClass, LocationsDials
 
 RELAYS = "D1"  # the check that passes on the command's own line where the module refuses its dials
 NOTHING = said.d0_nothing()
+STEMS = ("diagnose-probe", "diagnose-probe-2", "diagnose-probe-3")  # a dry run takes the first that is free
+
+
+def flag_of(territory: Sequence[str]) -> str:
+    """The flag of the create command that names a document of this territory."""
+    return "--segment" if homes.rule_of(territory).kind is HomeClass.SEGMENT else "--stem"
 
 
 def own(project: Project) -> LocationsDials:

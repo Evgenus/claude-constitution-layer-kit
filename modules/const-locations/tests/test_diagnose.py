@@ -38,7 +38,7 @@ from constitution_layer_kit.testing.small_project import (
     stopped,
 )
 from locations_gate import diagnose_checks, diagnose_scenarios, start
-from made_up_runs import PROJECT, RUNS
+from made_up_runs import PROJECT, RUNS, envelope
 
 DIAGNOSED = Diagnosed(start.DIAGNOSE, diagnose_checks.CHECKS, diagnose_scenarios.SCENARIOS, RUNS, PROJECT)
 PLUGIN = DIAGNOSED.plugin
@@ -48,11 +48,6 @@ ROOT_POLICY = "docs/policies/policies.md"
 
 
 # ---------------------------------------------------------------- the small project, and how a case is played
-
-
-def envelope(doc_id: str, title: str, meta_type: str = "current-state", status: str = "active") -> str:
-    """The four fields every governed document opens with, and its heading."""
-    return f"---\nid: {doc_id}\ntype: {meta_type}\ntitle: {title}\nstatus: {status}\n---\n\n# {title}\n"
 
 
 class Small(small_project.Small):

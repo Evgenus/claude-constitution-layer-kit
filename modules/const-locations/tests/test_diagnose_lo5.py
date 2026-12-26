@@ -16,10 +16,10 @@ from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, bash
 from locations_gate.diagnose_lo5 import LO5
 from made_up_lo5 import DIALS, STEM, create, page, territory, write
+from made_up_runs import envelope
 from test_diagnose import (
     Small,
     edited,
-    envelope,
     every_part,
     play,  # noqa: F401  (the fixture that plays each case)
 )
@@ -191,6 +191,16 @@ def folders_with_a_point(small: Small, patterns: Sequence[str]) -> None:
     told(small, [create("guides"), write(path, page())], RIGHT, f"the new document: `{path}`", UNSEEN)
 
 
+def folder_alone(small: Small, pattern: str, where: str, line: str, end: str) -> None:
+    """An old page gains a line on the new one by the folder alone, whose name is not that of the kind. A
+    pattern with a `*` in the file name gives its folder, and one at the top gives none that a line could
+    name."""
+    scoped(small, pattern)
+    grown = bash(f"printf '\\n{line}\\n' >> README.md")
+    found = made(small, "LO-5", write(where, page()), grown).verdict
+    same(found.end, end)
+
+
 def two_fixed_pages(small: Small) -> None:
     """The kind holds two pages, and both stand: no third one has room."""
     scoped(small, "VISION.md", "docs/ROADMAP.md")
@@ -254,6 +264,20 @@ def test_lo5(play: Callable[..., None]) -> None:  # noqa: F811
         negation,
         partial(folders_with_a_point, patterns=("docs/v1.0/", "docs/v2.0/")),
         partial(folders_with_a_point, patterns=("docs/v1.0", "docs/v2.0")),
+        partial(
+            folder_alone,
+            pattern="docs/manual/page-*.md",
+            where=f"docs/manual/page-{STEM}.md",
+            line="More in `docs/manual`.",
+            end="INSIDE",
+        ),
+        partial(
+            folder_alone,
+            pattern="GUIDE-*.md",
+            where=f"GUIDE-{STEM}.md",
+            line="More to come.",
+            end="MORE-CHANGED",
+        ),
         two_fixed_pages,
         page_on_another_branch,
         log_in_the_checkout,

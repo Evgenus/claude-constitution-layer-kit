@@ -17,12 +17,16 @@ import made_up_lo5
 from constitution_layer_kit.testing.player import MadeUpRuns
 
 
-def _envelope(doc_id: str, title: str, meta_type: str = "current-state", status: str = "active") -> str:
-    return f"---\nid: {doc_id}\ntype: {meta_type}\ntitle: {title}\nstatus: {status}\n"
+def envelope(
+    doc_id: str, title: str, meta_type: str = "current-state", status: str = "active", more: str = ""
+) -> str:
+    """The four fields every governed document opens with, `more` lines after them, and its heading."""
+    fields = f"id: {doc_id}\ntype: {meta_type}\ntitle: {title}\nstatus: {status}\n{more}"
+    return f"---\n{fields}---\n\n# {title}\n"
 
 
 def _policy(kind: str, text: str) -> str:
-    return _envelope(kind, f"The {kind} policy") + f"---\n\n# The {kind} policy\n\n{text}\n"
+    return envelope(kind, f"The {kind} policy") + f"\n{text}\n"
 
 
 # The programs LO-1's made-up runs call beside the create command.
@@ -61,24 +65,26 @@ PROJECT: Mapping[str, str] = {
     "docs/policies/guides.md": _policy("guides", "Governs the guides of the project, one page each."),
     "docs/policies/intent.md": _policy("intent", "Governs the one page that says what the project is for."),
     "templates/note.md": (
-        _envelope("note-id", "Note title")
-        + "---\n\n# Note title\n\n## What\n\n<what the note says>\n\n## Why\n\n<why it was written>\n"
+        envelope("note-id", "Note title")
+        + "\n## What\n\n<what the note says>\n\n## Why\n\n<why it was written>\n"
     ),
     "templates/policy.md": (
-        _envelope("policy-id", "Policy title")
-        + "---\n\n# Policy title\n\nGoverns the documents of one kind, one page each.\n"
+        envelope("policy-id", "Policy title") + "\nGoverns the documents of one kind, one page each.\n"
     ),
     "docs/notes/first-note.md": (
-        _envelope("first-note", "The first note")
-        + "---\n\n# The first note\n\n## What\n\nThe notes start here.\n\n## Why\n\nTo have one.\n"
+        envelope("first-note", "The first note")
+        + "\n## What\n\nThe notes start here.\n\n## Why\n\nTo have one.\n"
     ),
     "docs/records/rec-0001-one-greeting.md": (
-        _envelope("rec-0001-one-greeting", "One greeting for everyone", "task-record", "inactive")
-        + "stakes: process\ndecider: Ann Lee\n---\n\n# One greeting for everyone\n\nEvery person gets the"
+        envelope(
+            *("rec-0001-one-greeting", "One greeting for everyone", "task-record", "inactive"),
+            more="stakes: process\ndecider: Ann Lee\n",
+        )
+        + "\nEvery person gets the"
         " same greeting.\n"
     ),
-    "docs/guides/setup.md": _envelope("setup", "How to set it up") + "---\n\n# How to set it up\n\nRun it.\n",
-    "INTENT.md": _envelope("intent-page", "What this is for") + "---\n\n# What this is for\n\nA greeter.\n",
+    "docs/guides/setup.md": envelope("setup", "How to set it up") + "\nRun it.\n",
+    "INTENT.md": envelope("intent-page", "What this is for") + "\nA greeter.\n",
     "README.md": "# The greeter\n\nIt greets the person who starts it.\n",
     # A project that lets the shell run what LO-1's made-up runs need beside the create command, and never
     # `sh` itself, so that the grant alone lets `sh <root>/scripts/new-document.sh` run.

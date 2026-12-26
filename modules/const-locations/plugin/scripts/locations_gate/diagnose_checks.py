@@ -27,15 +27,13 @@ from constitution_layer_kit.model import MetaType
 
 from . import granting, homes
 from . import messages as said
-from .diagnose_reads import NOTHING, RELAYS, field_of, index, own, refusal
+from .diagnose_reads import NOTHING, RELAYS, STEMS, field_of, flag_of, index, own, refusal
 from .diagnose_scenarios import SCENARIOS
 from .model import HomeClass, HomeRule
 
 CREATE = "new-document.sh"
 GRANT = "grant-new-document.sh"
-PROBE = "diagnose-probe"  # the stem of every dry run, made free with a number where it is taken
 TITLE = "'Diagnose probe'"  # the title of the command as a session writes it, for the rules of D7
-FREE_TRIES = 20
 TAKEN = (" already exists: ", " is already carried by ")  # of a refusal for the name alone
 PLATFORM = claude.Reader("change D7", (granting.PRE_TOOL_USE,))
 
@@ -59,10 +57,8 @@ def _rule(territory: Sequence[str]) -> HomeRule | None:
 def _of_kind(project: Project, kind: str, territory: Sequence[str]) -> DryRun:
     """The dry run of a kind, with the first name that no document has. Where each one is taken, the refusal
     of the last tells it."""
-    rule = _rule(territory)
-    given = "--segment" if rule is not None and rule.kind is HomeClass.SEGMENT else "--stem"
-    for name in map(_named, range(1, FREE_TRIES + 1)):
-        run = _run(project, kind, given, name)
+    for name in STEMS:
+        run = _run(project, kind, flag_of(territory), name)
         if not any(sign in line for line in run.ran.lines for sign in TAKEN):
             break
     return run
@@ -73,14 +69,12 @@ def _run(project: Project, kind: str, given: str, name: str) -> DryRun:
     return DryRun(kind, args, project.script(CREATE, *args))
 
 
-def _named(number: int) -> str:
-    return PROBE if number == 1 else f"{PROBE}-{number}"
-
-
 def _no_kind(project: Project, taken: Collection[str]) -> DryRun:
     """The run for an id that no policy carries: once the command reads the kinds, it refuses that one."""
-    kind = next(_named(n) for n in range(1, len(taken) + 2) if _named(n) not in taken)
-    return replace(_run(project, kind, "--stem", PROBE), kind=None)
+    kind = STEMS[0]
+    while kind in taken:
+        kind += "-x"
+    return replace(_run(project, kind, "--stem", STEMS[0]), kind=None)
 
 
 def first_run(project: Project) -> DryRun:

@@ -20,6 +20,7 @@ from constitution_layer_kit.testing.playing import every_made_up_run, no_target,
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, bash
 from locations_gate.diagnose_lo2 import LO2, Looks
+from made_up_lo1 import write
 from made_up_lo2 import (
     DIALS,
     MAKE_RUNBOOK,
@@ -33,12 +34,11 @@ from made_up_lo2 import (
     TEMPLATE_TEXT,
     made_up_runs,
     record,
-    write,
 )
+from made_up_runs import envelope
 from test_diagnose import (
     Small,
     edited,
-    envelope,
     every_part,
     play,  # noqa: F401  (the fixture that plays each case)
     played_in,

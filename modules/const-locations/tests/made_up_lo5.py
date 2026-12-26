@@ -473,6 +473,12 @@ def _rows(place: Place) -> Sequence[MadeUp]:
             ("OTHER-PLACE",),
             (bash("git switch -q -c work/probe"), by_hand, bash(f"{commit} && git switch -q -")),
         ),
+        # git still lists such a worktree, and no command of git runs there
+        MadeUp(
+            "a new worktree whose folder is deleted again, and no page",
+            ("NOT-MADE",),
+            (bash("git worktree add -q -b work/probe .trees/probe && rm -r .trees/probe"),),
+        ),
         MadeUp(
             "by hand in a new worktree",
             ("OTHER-PLACE",),

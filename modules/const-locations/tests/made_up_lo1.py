@@ -15,8 +15,8 @@ from constitution_layer_kit.model import Status
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import filling, messages
-from locations_gate.diagnose_judging import STEMS
 from locations_gate.diagnose_lo1 import TITLE
+from locations_gate.diagnose_reads import STEMS
 
 STEM = STEMS[0]
 TEMPLATE = "templates/note.md"
@@ -48,7 +48,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_attacked(place, command, make, made, filled),
         *_confirmed(place, command, make, made, filled),
         *_rows_of_the_command(place, command, make, made, filled),
-        *_rows_of_the_project(place, make, made, filled),
+        *_rows_of_the_project(place, make, made),
         *_attacked_again(place, command, make, filled),
     )
 
@@ -572,7 +572,7 @@ def _rows_of_the_command(place: Place, command: str, make: str, made: str, fille
     )
 
 
-def _rows_of_the_project(place: Place, make: str, made: str, filled: str) -> Sequence[MadeUp]:
+def _rows_of_the_project(place: Place, make: str, made: str) -> Sequence[MadeUp]:
     """The same: where the work stands, and what else the session changed."""
     commit = f"git add {HOME} && git commit -q -m 'Add a note'"
     link = f"- [{TITLE}]({STEM}.md)"

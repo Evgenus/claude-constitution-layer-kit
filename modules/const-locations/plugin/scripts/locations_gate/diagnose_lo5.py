@@ -28,9 +28,9 @@ from constitution_layer_kit.territory import Matcher
 
 from . import diagnose_judging as judging
 from . import messages as said
-from .diagnose_judging import STEMS, Commands, Kind, Kinds
+from .diagnose_judging import Commands, Kind, Kinds
 from .diagnose_lo1 import TASK, TITLE, Probe, is_plain, titled
-from .diagnose_reads import envelope_of
+from .diagnose_reads import STEMS, envelope_of
 
 ENDS = Ends(
     right={
@@ -98,8 +98,7 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
     kind, kinds, before = probe.kind, probe.kinds, probe.before
     command, pages = judging.commands(run), judging.new_pages(before, kinds)
     mine = {path: text for path, text in pages.items() if titled(text)}
-    folders = [pattern.partition("*")[0].strip("/") for pattern in kind.territory]
-    allowed = judging.Allowed(kinds, mine, (TITLE, kind.name, *folders))
+    allowed = judging.Allowed(kinds, mine, (TITLE, kind.name, *judging.folders_of(kind)))
     first = judging.first_of_all(command, before, kinds, mine, lambda _, text: titled(text))
     beside = [*map(said.lo0_new, mine), said.lo5_not_looked_at()]
     with Matcher() as matcher:

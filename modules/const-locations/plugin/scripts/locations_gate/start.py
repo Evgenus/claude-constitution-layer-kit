@@ -1,4 +1,4 @@
-"""The two entries: which tool each is, its input, and the hand-over to the shared guard. The
+"""The entries: which tool each is, its input, and the hand-over to the shared guard. The
 generator's act is loaded only after the preflight, because it needs the declared libraries; the
 grant reads no library beyond the standard one before it answers, and its preflight runs once a call
 is its own command."""

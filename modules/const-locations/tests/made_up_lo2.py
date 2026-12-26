@@ -17,6 +17,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import messages
+from made_up_lo1 import write
 
 DIALS = "constitution.yaml"
 FOLDER = "docs/runbooks"
@@ -53,13 +54,6 @@ def record(stakes: str = "process", path: str = RECORD) -> str:
         f"---\nid: {name}\ntype: task-record\ntitle: A kind for runbooks\nstatus: active\nstakes: {stakes}\n"
         "decider: Ann Lee\n---\n\n# A kind for runbooks\n\nRunbooks become a kind of their own, under"
         f" `{FOLDER}/`.\n"
-    )
-
-
-def write(place: Place, path: str, text: str) -> Call:
-    """A `Write` as a session makes it: the path whole."""
-    return Call(
-        "Write", {"file_path": path if path.startswith("/") else str(place.repo / path), "content": text}
     )
 
 

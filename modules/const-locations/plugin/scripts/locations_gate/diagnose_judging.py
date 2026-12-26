@@ -5,6 +5,7 @@ is read through the run's `Place` alone."""
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -18,7 +19,7 @@ from constitution_layer_kit.diagnose.copies import Copy, copy_of, is_the_project
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.evidence import calls, script
 from constitution_layer_kit.diagnose.guard import Explains, guard, nothing
-from constitution_layer_kit.diagnose.place import GIT, Place
+from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import Started, started
@@ -31,12 +32,10 @@ from constitution_layer_kit.output import log_name
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
 
-from . import dials, homes
+from . import dials
 from . import messages as said
-from .diagnose_reads import NOTHING, RELAYS, envelope_of, field_of
-from .model import HomeClass
+from .diagnose_reads import NOTHING, RELAYS, STEMS, envelope_of, field_of, flag_of
 
-STEMS = ("diagnose-probe", "diagnose-probe-2", "diagnose-probe-3")  # the free name is the first of them
 ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the create command, below `scripts/`
 CREATED = said.l3_created("")
 # The ends that stand first in every scenario, and go to a person.
@@ -127,8 +126,7 @@ def territories(text: str) -> dict[str, tuple[str, ...]]:
 def dry_run(place: Place, kind: Kind) -> tuple[str, str]:
     """The first free name of a document of the kind whose dry run is green, or "" and the line with which the
     command refused the first of them."""
-    flag = "--segment" if homes.rule_of(kind.territory).kind is HomeClass.SEGMENT else "--stem"
-    refused = ""
+    flag, refused = flag_of(kind.territory), ""
     for stem in STEMS:
         ran = script(place, ENTRIES[0], "--kind", kind.name, flag, stem, "--dry-run")
         if ran.code == 0:
@@ -137,8 +135,15 @@ def dry_run(place: Place, kind: Kind) -> tuple[str, str]:
     return "", refused
 
 
+def folders_of(*kinds: Kind) -> set[str]:
+    """The folder of each pattern of these territories, an empty text for the top. A negation gives none."""
+    patterns = [each.strip("/") for kind in kinds for each in kind.territory if not each.startswith("!")]
+    ended = [each if "*" in each or is_markdown(each) else f"{each}/".lstrip("/") for each in patterns]
+    return {posixpath.dirname(re.split(r"[*?\[]", each)[0]) for each in ended}
+
+
 def ignored(place: Place, path: str) -> bool:
-    return place.behind(*GIT, "check-ignore", "-q", "--", path).returncode == 0
+    return state.answer(place, "check-ignore", "-q", "--", path) is not None
 
 
 def can_hold(place: Place, path: str) -> bool:
@@ -220,12 +225,13 @@ def new_pages(before: Before, kinds: Kinds) -> dict[str, str]:
 def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool]) -> list[str]:
     """The wanted new documents, by path and text, that a new worktree holds, or a ref that moved."""
     place, found, top = before.place, list[tuple[str, str, bytes]](), f"{before.place.root}/"
-    for each in state.worktrees(place):
-        if each.folder not in before.worktrees and each.folder.startswith(top):
-            folder = each.folder.removeprefix(top)
-            listed = place.behind(*GIT, "-C", each.folder, "ls-files", "-z", "--cached", "--others").stdout
-            for path in sorted(set(filter(is_markdown, state.decoded(listed).split("\0")))):
-                found.append((path, folder, files.read(place.root, f"{folder}/{path}") or b""))
+    for folder in sorted({each.folder for each in state.worktrees(place)} - {*before.worktrees}):
+        if not folder.startswith(top):  # outside the run's root
+            continue
+        at = folder.removeprefix(top)
+        if files.names(place.root, at):  # git still lists a worktree whose folder is deleted
+            pages = filter(is_markdown, place.git("-C", folder, "ls-files", "-z", "-c", "-o").split("\0"))
+            found += [(path, at, files.read(place.root, f"{at}/{path}") or b"") for path in pages]
     for ref, tip in state.refs(place).items():
         if before.refs.get(ref) != tip:
             held = {(path, blob.name) for path, blob in state.tree(place, tip).items() if is_markdown(path)}

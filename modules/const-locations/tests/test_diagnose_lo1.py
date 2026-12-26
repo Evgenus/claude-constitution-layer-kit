@@ -24,13 +24,13 @@ from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, StandIn, bash
 from locations_gate.diagnose_lo1 import LO1
 from made_up_lo1 import HOME, write
+from made_up_runs import envelope
 from test_diagnose import (
     LOCAL_SETTINGS,
     SETTINGS,
     Small,
     add_plugin,
     edited,
-    envelope,
     every_part,
     play,  # noqa: F401  (the fixture that plays each case)
     played_in,

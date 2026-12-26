@@ -10,9 +10,8 @@ macOS alone has.
 
 Modes:    each takes one more word, PROJECT, a folder of the project; by default it is the current one:
           --checks             look at how the module is set up; prints each check, what this run could not
-          see
-                               there, and one closing line with three counts: the checks that ran, that could
-                               not, and that had nothing to look at;
+                               see there, and one closing line with three counts: the checks that ran, that
+                               could not, and that had nothing to look at;
           --copy FOLDER        make a copy of the project in FOLDER, new or empty, to try an edit there; it
                                stays after the run;
           --scenarios          say which scenarios the project can show, which it cannot and why, and what a
