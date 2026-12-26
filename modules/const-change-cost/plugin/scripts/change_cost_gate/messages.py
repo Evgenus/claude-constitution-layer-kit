@@ -81,6 +81,11 @@ def j4_not_counted() -> str:
     return "BROKEN: the count could not run — no commit was counted"
 
 
+def j4_no_project_prices() -> str:
+    """The closing line of a pass that counted without the project's prices, after its own line."""
+    return "BROKEN: the count ran without the project's own prices — the commits above were counted"
+
+
 # ---------------------------------------------------------------- the notes
 
 
@@ -104,6 +109,13 @@ def j5_4_install_lock_held(data: str) -> str:
         f"note: another pass kept the lock on the folder {escaped(data)} for"
         f" {_seconds(INSTALL_LOCK_SECONDS)} s while it installed or ran ccusage — this pass counts nothing,"
         " and the next pass counts what is left"
+    )
+
+
+def j5_5_counted_again(again: int) -> str:
+    return (
+        f"note: {again} commit(s) counted before were counted again: a model that had no official price has a"
+        " better one now"
     )
 
 
@@ -304,6 +316,44 @@ def j6_16_no_install_lock(data: str, detail: str) -> Broken:
     )
 
 
+def detail_no_mapping(model: str) -> str:
+    return f"{echoed(model)} holds no keys" if model else "it holds no models"
+
+
+def detail_unknown_key(model: str, key: str, known: Sequence[str]) -> str:
+    return f"{echoed(model)} holds the key {echoed(key)}, and a price takes {', '.join(known)}"
+
+
+def detail_absent(model: str, keys: Sequence[str]) -> str:
+    return f"{echoed(model)} lacks {', '.join(keys)}"
+
+
+def detail_no_number(model: str, key: str) -> str:
+    return f"{key} of {echoed(model)} is no number"
+
+
+def detail_negative(model: str, key: str) -> str:
+    return f"{key} of {echoed(model)} is below zero"
+
+
+def detail_too_large(model: str, key: str, value: float) -> str:
+    return (
+        f"{key} of {echoed(model)} is {value:g}, too large for one token: the price page gives dollars per"
+        " million tokens"
+    )
+
+
+def j6_17_bad_price(detail: str) -> Broken:
+    """The project's prices. The fix takes no clause: the count goes on without them."""
+    return Broken(
+        Key.J6_17,
+        f"{_ns()}.pricing_overrides in {identity.dials_file()} cannot be read: {detail}",
+        "write each model with its prices in dollars per single token, the number of the price page"
+        f" (https://platform.claude.com/docs/en/about-claude/pricing) divided by 1,000,000; the skill"
+        f" {_ns()}:share-costs shows the form",
+    )
+
+
 # ---------------------------------------------------------------- the start hook and the setup
 
 
@@ -337,6 +387,16 @@ def j1_wrong_line(wrong: Sequence[tuple[str, str | None]], root: str) -> str:
         f" configuration sets {_wrong_keys(wrong)} otherwise than setup-commit-log.sh does. Load"
         f" the skill {_ns()}:share-costs, tell the person, and run"
         f' sh "{escaped(root)}/scripts/setup-commit-log.sh" only when they ask.'
+    )
+
+
+def j20_no_price(models: Sequence[str]) -> str:
+    named = ", ".join(echoed(name) for name in models)
+    return (
+        f"{_ns()} (advisory): commits of this clone used {named}, and the project knows no official price of"
+        " it, so their cost is an estimate or falls short. Before you share a cost, load the skill"
+        f" {_ns()}:share-costs and do its step 7: read the price on the official page and save it in"
+        f" {identity.dials_file()}."
     )
 
 
@@ -460,8 +520,11 @@ def j7_report_broken() -> str:
 
 
 def _money(figures: Figures) -> str:
-    """The cost with two decimals; a lower bound, said so, where a model has no price."""
+    """The cost with two decimals; said as an estimate where a model is counted at another model's price, and
+    as a lower bound where a model has no price."""
     shown = f"${figures.cost:.2f}"
+    if figures.estimated:
+        shown = f"about {shown}"
     return f"at least {shown}" if figures.unpriced else shown
 
 
@@ -470,7 +533,11 @@ def _models(figures: Figures) -> str:
 
 
 def _unpriced(figures: Figures) -> str:
-    return ", ".join(escaped(name) for name in figures.unpriced) or "none"
+    named = [escaped(name) for name in figures.unpriced]
+    named += [
+        f"{escaped(held.model)} at the price of {escaped(held.priced_as)}" for held in figures.estimated
+    ]
+    return ", ".join(named) or "none"
 
 
 def last_part(name: str) -> str:

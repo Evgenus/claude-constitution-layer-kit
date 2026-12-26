@@ -809,7 +809,7 @@ def test_commits_not_counted(clone: Clone) -> None:
     tally = counting.Tally()
     for session, held in counting.commits_of(commits).items():
         own = [line for line in starts if line.session == session]
-        counting.count_session(session, held, own, set(), None, clone.folder, tally)
+        counting.count_session(session, held, own, {}, None, clone.folder, tally)
     gone = str(clone.projects / "gone.jsonl")
     assert tally.not_counted == [
         NotCounted("1" * 40, Reason.NO_SESSION),
@@ -2320,7 +2320,7 @@ def test_no_start_is_made_up(clone: Clone, tmp_path: Path, installed: Path) -> N
     starts, _ = logs.read_starts(clone.folder)
     tally = counting.Tally()
     counting.count_session(
-        S3, commits, [line for line in starts if line.session == S3], set(), None, clone.folder, tally
+        S3, commits, [line for line in starts if line.session == S3], {}, None, clone.folder, tally
     )
     assert tally.not_counted == [NotCounted("a" * 40, Reason.NO_START, S3)]
     # D1: S1's commit at 3 s precedes its first logged start, at 5 s: named J11.3, never kept as 0 tokens;
@@ -2341,7 +2341,7 @@ def test_no_start_is_made_up(clone: Clone, tmp_path: Path, installed: Path) -> N
     commits, _ = logs.read_commits(early.folder)
     starts, _ = logs.read_starts(early.folder)
     tally = counting.Tally()
-    counting.count_session(S1, commits, starts, set(), None, early.folder, tally)
+    counting.count_session(S1, commits, starts, {}, None, early.folder, tally)
     assert tally.not_counted == [
         NotCounted("e" * 40, Reason.NO_START, S1),
         NotCounted("f" * 40, Reason.WAITING, S1),
@@ -2353,7 +2353,7 @@ def test_no_start_is_made_up(clone: Clone, tmp_path: Path, installed: Path) -> N
     commits, _ = logs.read_commits(equal.folder)
     starts, _ = logs.read_starts(equal.folder)
     tally = counting.Tally()
-    counting.count_session(S1, commits, starts, set(), None, equal.folder, tally)
+    counting.count_session(S1, commits, starts, {}, None, equal.folder, tally)
     assert tally.not_counted == [NotCounted("g" * 40, Reason.WAITING, S1)]
     assert report.reason_of("g" * 40, {line.sha: line for line in commits}, {S1: starts}) == NotCounted(
         "g" * 40, Reason.WAITING, S1
@@ -2398,7 +2398,7 @@ def test_start_without_a_transcript_path(clone: Clone) -> None:
     starts, _ = logs.read_starts(clone.folder)
     tally = counting.Tally()
     own_starts = [line for line in starts if line.session == S1]
-    counting.count_session(S1, commits, own_starts, set(), None, clone.folder, tally)
+    counting.count_session(S1, commits, own_starts, {}, None, clone.folder, tally)
     assert tally.not_counted == [NotCounted("a" * 40, Reason.NO_TRANSCRIPT, S1, "")]
     commit_of = {line.sha: line for line in commits}
     assert report.reason_of("a" * 40, commit_of, {S1: own_starts}) == NotCounted(

@@ -13,7 +13,8 @@ Reads:    with --session alone, the hook's event on stdin, where CLAUDE_PLUGIN_D
           from the environment CLAUDE_CODE_SESSION_ID for --session and CLAUDE_PLUGIN_DATA, where the
           pinned ccusage is installed; with CLAUDE_PLUGIN_DATA unset, as in a person's shell, the data
           folder that a hook recorded in the file plugin-data beside the logs.
-          Where it is set, the count records it there. It reads no dials file: the module has no dials.
+          Where it is set, the count records it there; the dials file, for the project's prices, and
+          the plugin's own list, model-prices.json.
 Writes:   the file of counts; and, with --session, one start line, source `stop`, where the event is the
           counted session's and no start line of that session holds its transcript_path. A session with no
           start line gets none.
@@ -21,16 +22,19 @@ The count: per commit, the window from the session's previous commit, or its sta
           milliseconds, cut from the session's own records dated at or after its earliest logged start, and
           counted by the pinned ccusage over a throwaway folder that holds that window alone. A window is
           complete once a record of the session is dated after the commit; an incomplete one waits. Each
-          count is one line of the file of counts, written once and never made again. A commit whose session
+          count is one line of the file of counts. It is made again only where a model of it that had no
+          official price has a better one now, and its tokens come out the same. A commit whose session
           has no logged start, or that was made before its first, gets no count. This file reads no token
           count of a transcript.
 Exit:     0 done, nothing to do included, the closing line saying how many commits were counted, wait or
-          cannot be counted; 1 a configuration failure — the count could not run. Never 2: it has no finding.
+          cannot be counted; 1 a configuration failure — the count could not run, or it ran without the
+          project's prices, since the dials file cannot be read, and says so. Never 2: it has no finding.
           It blocks nothing and judges nothing: a hook that runs it is async, so a count that cannot run, exit
           1 with its line, stops no turn and no start; the commits it did not count wait for a later pass.
 Output:   the closing line and the notes on stdout; BROKEN lines on stderr. Every print is also appended, as
           one record, to the output log, under CLAUDE_PLUGIN_DATA, else nowhere; with --session the record
-          names the session, and the transcript its event names. The dials: none.
+          names the session, and the transcript its event names. The dials: `pricing_overrides`, a price
+          for each model that ccusage's table lacks, in ccusage's own names and per single token.
 
 This file stays parseable by any Python 3 so that an interpreter below the floor gets the
 teaching message rather than a syntax error. It states the release of the Python package

@@ -20,8 +20,9 @@ from constitution_layer_kit.events import read_event
 from constitution_layer_kit.identity import HOOK_SECONDS, Identity
 from constitution_layer_kit.model import KERNEL_KEYS, Mode, ToolEvent
 from constitution_layer_kit.output import Output
+from constitution_layer_kit.repository import repo_root
 
-from . import counting, logs, messages, report, setup
+from . import counting, logs, messages, prices, report, setup
 from . import git as gitpart
 from .model import StartLine
 
@@ -170,8 +171,9 @@ def _event(text: str) -> dict[object, object]:
 
 
 def _start(argv: Sequence[str], output: Output) -> int:
-    """Logs this session's start, and names each hook of the commit log that is missing and each key of one
-    that is set otherwise. The clock is taken first, so that the start is the moment the hook ran."""
+    """Logs this session's start, and names each hook of the commit log that is missing, each key of one that
+    is set otherwise, and each model of the kept counts with no official price. The clock
+    is taken first, so that the start is the moment the hook ran."""
     started = int(time.time() * 1000)
     if argv:
         raise ConfigurationFailure(
@@ -199,6 +201,12 @@ def _start(argv: Sequence[str], output: Output) -> int:
         output.out(messages.j1_start_line(missing, str(SESSION.plugin_root)))
     if wrong:
         output.out(messages.j1_wrong_line(wrong, str(SESSION.plugin_root)))
+    # A setting that cannot be read is said by the count, which this start runs too.
+    known, _ = prices.load(repo_root(directory) or directory)
+    counts, _ = logs.read_counts(logs.folder_of(common))
+    lacking = prices.lacking(logs.latest(counts).values(), known)
+    if lacking:
+        output.out(messages.j20_no_price(lacking))
     return 0
 
 

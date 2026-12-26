@@ -12,8 +12,10 @@ clone, when that folder still stands, and has nowhere to install when none does.
 It is run through the launcher in its `.bin` folder and never through a platform binary by its path, as
 `ccusage claude session --id <session> --json --offline --config <plugin root>/ccusage.json` with
 `CLAUDE_CONFIG_DIR` naming the throwaway folder of one window; a second run without `--id` names the models
-its table lacks. The module's own code reads no token count of a transcript and uses no per-reply cost of
-the output: the figures are those of the output. It passes its own environment on to ccusage; the variables
+its table lacks. Where one of them gets a price from `prices`, both runs are made again with another
+configuration file, written beside the window's folder, that holds that price. The module's own code reads
+no token count of a transcript and uses no per-reply cost of the output: the figures are those of the
+output. It passes its own environment on to ccusage; the variables
 the installed `20.0.48` reads, other than the one set here, did not change its output on the known count."""
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ import json
 import os
 import shutil
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +33,7 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.output import Output
 from constitution_layer_kit.repository import first_line
 
-from . import logs, messages
+from . import logs, messages, prices
 from .model import (
     CCUSAGE_SECONDS,
     INSTALL_LOCK,
@@ -223,7 +225,10 @@ def parse_unpriced(text: str) -> tuple[str, ...]:
     return tuple(sorted(names))
 
 
-def _run(counter: Ccusage, folder: Path, arguments: list[str], session: str) -> str:
+def _run(
+    counter: Ccusage, folder: Path, arguments: list[str], session: str, config: Path | None = None
+) -> str:
+    """One run of ccusage; `config` is the plugin's empty configuration file where none is given."""
     environment = {**os.environ, "CLAUDE_CONFIG_DIR": str(folder)}
     command = [
         str(counter.launcher),
@@ -233,7 +238,7 @@ def _run(counter: Ccusage, folder: Path, arguments: list[str], session: str) -> 
         "--json",
         "--offline",
         "--config",
-        str(counter.plugin_root / "ccusage.json"),
+        str(config or counter.plugin_root / "ccusage.json"),
     ]
     try:
         done = subprocess.run(
@@ -258,13 +263,41 @@ def _run(counter: Ccusage, folder: Path, arguments: list[str], session: str) -> 
     return done.stdout.decode("utf-8", "replace")
 
 
-def count(counter: Ccusage, folder: Path, session: str) -> Counted:
-    """The window in `folder`, counted by ccusage: the session's report, and the models without a price."""
+def _written(folder: Path, text: str, session: str) -> Path:
+    """The configuration of one window, beside its folder and never in it: ccusage reads that folder."""
+    path = folder.parent / f"{folder.name}-prices.json"
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise ConfigurationFailure(messages.j6_9_no_folder(session, str(exc))) from exc
+    return path
+
+
+def _plain(missing: Sequence[str], report: Report) -> tuple[str, ...]:
+    """The models without a price, by the names the report's entries have: ccusage's marks name a model that
+    ran in fast mode with a suffix of its own."""
+    names = {entry.model for entry in report.entries}
+    plain = {name if name in names else name.removesuffix(prices.FAST) for name in missing}
+    return tuple(sorted(plain & names))
+
+
+def count(counter: Ccusage, folder: Path, session: str, known: prices.Prices = prices.Prices()) -> Counted:  # noqa: B008 (frozen)
+    """The window in `folder`, counted by ccusage: the session's report, the models without a price, and those
+    counted at the price of another model of their family. ccusage's own table comes first: `known` is asked
+    only for the models it lacks."""
     try:
         report = parse_report(_run(counter, folder, ["--id", session], session))
-        unpriced = parse_unpriced(_run(counter, folder, [], session))
+        missing = parse_unpriced(_run(counter, folder, [], session))
+        text = prices.configuration(missing, known) if missing else None
+        still = missing
+        if text is not None:
+            config = _written(folder, text, session)
+            report = parse_report(_run(counter, folder, ["--id", session], session, config))
+            still = parse_unpriced(_run(counter, folder, [], session, config))
     except NotAReport as exc:
         raise ConfigurationFailure(
             messages.j6_6_no_count(session, messages.detail_ccusage_output(exc.detail), str(counter.launcher))
         ) from exc
-    return Counted(report, unpriced)
+    unpriced = _plain(still, report)
+    got = [name for name in _plain(missing, report) if name not in unpriced]
+    return Counted(report, unpriced, prices.estimates(got, known))
