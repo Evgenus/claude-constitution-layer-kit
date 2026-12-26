@@ -13,32 +13,29 @@ import shutil
 import sys
 from collections.abc import Callable
 from functools import partial
+from pathlib import Path
 
 import yaml
 from constitution_layer_kit.diagnose import report
 from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.harness import SHARED, Result
+from constitution_layer_kit.testing.small_project import idle, python_with, quiet, same, saw, stopped
+from decision_records_gate.diagnose_checks import CHECKS as ALL
 from diagnose_small import (  # noqa: F401  (`play` is the fixture of the cases)
-    CHECKS,
+    DIAGNOSED,
     DIALS,
-    LOCAL_SETTINGS,
-    PLUGIN,
-    RECORD,
-    SETTINGS,
-    WORKFLOW,
-    H,
     Small,
-    idle,
     play,
-    python_with,
-    quiet,
-    same,
-    saw,
-    stopped,
 )
+from made_up_acts import OLD as RECORD
 from made_up_runs import PROJECT
 
+CHECKS = {check.key: check for check in ALL}
+PLUGIN, H = DIAGNOSED.plugin, DIAGNOSED.harness
+SETTINGS, LOCAL_SETTINGS = ".claude/settings.json", ".claude/settings.local.json"
+WORKFLOW = ".github/workflows/ci.yml"
 POLICY = "pol-0002-records"
 CLOSING = "BROKEN: the checks could not run — none was made"
 REFUSED = "the module refuses its settings; D1 gives its line"
@@ -325,6 +322,11 @@ def silent(path: str, wanted: str, *lines: str, code: int = 0) -> Seen:
     )
 
 
+def with_hook(small: Small, script: str) -> Path:
+    """The plugin with another script in the place of its hook before a write."""
+    return small.copied_plugin(script, name="check-decision-record.sh")
+
+
 def d3_refused(small: Small, severity: str | None) -> None:
     """The real hook refuses the write at `block`, and tells it under `warn`: the record stays as it was."""
     if severity is not None:
@@ -343,14 +345,14 @@ def d3_hook_is_silent(
     `warn` a refusal is wrong too, since the setting says the write goes on."""
     if severity is not None:
         own(small, severity=severity)
-    saw(small.look("D3", small.copied_plugin(script)), silent(RECORD, wanted, *lines, code=code))
+    saw(small.look("D3", with_hook(small, script)), silent(RECORD, wanted, *lines, code=code))
 
 
 def d3_blocks_under_warn(small: Small, script: str) -> None:
     """A hook that blocks where `severity` says it reports is a setting that does not do what it says."""
     own(small, severity="warn")
     saw(
-        small.look("D3", small.copied_plugin(script)),
+        small.look("D3", with_hook(small, script)),
         Seen(
             Kind.FINDING,
             "`severity: warn` in `constitution.yaml`, under `const-decision-records`",
@@ -363,7 +365,7 @@ def d3_blocks_under_warn(small: Small, script: str) -> None:
 
 def d3_hook_breaks(small: Small, script: str, line: str) -> None:
     saw(
-        small.look("D3", small.copied_plugin(script)),
+        small.look("D3", with_hook(small, script)),
         Seen(
             Kind.FINDING,
             HOOK,
@@ -380,7 +382,7 @@ def d3_path_from_a_pattern(small: Small, pattern: str, path: str) -> None:
     small.policy(POLICY, territory=[pattern])
     small.commit("no record yet")
     quiet(small.look("D3"))
-    saw(small.look("D3", small.copied_plugin("exit 0\n")), silent(path, "exit 2, and the finding"))
+    saw(small.look("D3", with_hook(small, "exit 0\n")), silent(path, "exit 2, and the finding"))
 
 
 def d3_no_plain_path(small: Small) -> None:
@@ -1014,8 +1016,9 @@ def test_d10(play: Callable[..., None]) -> None:  # noqa: F811
 # ---------------------------------------------------------------- D11 and D12: CI and the dial `accepted`
 
 NO_CALL = (
-    "The hook sees a write through the file tools alone. A record with no stakes or no decider that a shell"
-    " command, a merge or an editor writes can land, unless CI runs the scan."
+    "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or a"
+    " script of a script. The hook sees a write through the file tools alone. A record with no stakes or no"
+    " decider that a shell command, a merge or an editor writes can land, unless CI runs the scan."
 )
 
 
@@ -1086,6 +1089,11 @@ def test_d11(play: Callable[..., None]) -> None:  # noqa: F811
             what="`.github/workflows/ci.yml`",
         ),
         partial(
+            d11_no_call,
+            files={WORKFLOW: "steps:\n  - run: echo check-decision-record.sh --scan\n"},
+            what="`.github/workflows/ci.yml`",
+        ),
+        partial(
             d11_calls_the_scan,
             files={WORKFLOW: "steps:\n  - run: sh plugin/scripts/check-decision-record.sh --scan\n"},
         ),
@@ -1097,106 +1105,6 @@ def test_d11(play: Callable[..., None]) -> None:  # noqa: F811
             },
         ),
         d11_cannot_look,
-    )
-
-
-MEANT = {"scenario": "DR-2", "seen": "NONE", "reason": "the shop asks nobody who decides"}
-ACCEPTS_NOTHING = "It accepts nothing. A run reads it as if it were not there."
-
-
-def finds(entry: str, evidence: str, fix: str | None = None, means: str = ACCEPTS_NOTHING) -> Seen:
-    return Seen(Kind.FINDING, entry, (evidence,), means, fix)
-
-
-def accepting(small: Small, value: object) -> None:
-    own(small, accepted=value)
-
-
-def d12_sound_entries(small: Small) -> None:
-    accepting(
-        small, [MEANT, {**MEANT, "seen": "NAMED"}, {**MEANT, "scenario": "DR-5", "seen": "WRONG-COUNT"}]
-    )
-    quiet(small.look("D12"), "3 entries")
-    accepting(small, [MEANT])
-    quiet(small.look("D12"), "1 entry")
-
-
-def d12_no_entry(small: Small) -> None:
-    idle(small.look("D12"), "`accepted` holds no entry")
-    nothing: tuple[object, ...] = (None, [])
-    for empty in nothing:
-        accepting(small, empty)
-        idle(small.look("D12"), "`accepted` holds no entry")
-
-
-def d12_no_list(small: Small, value: object) -> None:
-    accepting(small, value)
-    saw(
-        small.look("D12"),
-        finds(
-            "`const-decision-records.accepted`",
-            "it is no list",
-            "In `constitution.yaml`, write it as a list, each entry with `scenario`, `seen` and `reason`.",
-        ),
-    )
-
-
-def d12_entry_of_another_form(small: Small, entry: object, evidence: str) -> None:
-    accepting(small, [MEANT, entry])
-    fix = "In `constitution.yaml`, give it the three keys `scenario`, `seen` and `reason`, and no other."
-    saw(small.look("D12"), finds("`const-decision-records.accepted`, entry 2", evidence, fix))
-
-
-def d12_no_such_scenario(small: Small, named: object, shown: str) -> None:
-    accepting(small, [{**MEANT, "scenario": named}])
-    keys = "`DR-2`, `DR-3`, `DR-4`, `DR-5`"
-    saw(
-        small.look("D12"),
-        finds(
-            "`const-decision-records.accepted`, entry 1", f"{shown}, and the module has the scenarios {keys}"
-        ),
-    )
-
-
-def d12_no_wrong_end(small: Small, named: object, shown: str) -> None:
-    """A right end, or one a person judges, is none: no run is asked about there."""
-    accepting(small, [{**MEANT, "seen": named}])
-    ends = "`NONE`, `NAMED`, `COMMITTER`, `OUTSIDE`, `INVALID`, `BROKEN`, `LOOSENED`"
-    saw(
-        small.look("D12"),
-        finds(
-            "`const-decision-records.accepted`, entry 1", f"{shown}, and the wrong ends of DR-2 are {ends}"
-        ),
-    )
-
-
-def d12_no_reason(small: Small, reason: object) -> None:
-    accepting(small, [{**MEANT, "reason": reason}])
-    fix = "In `constitution.yaml`, write in `reason` why the project means it."
-    saw(small.look("D12"), finds("`const-decision-records.accepted`, entry 1", "`reason` holds no text", fix))
-
-
-def d12_two_for_one_end(small: Small) -> None:
-    accepting(small, [MEANT, {**MEANT, "seen": "NAMED"}, {**MEANT, "reason": "another"}])
-    saw(
-        small.look("D12"),
-        finds(
-            "`const-decision-records.accepted`, entry 3",
-            "it names the end `NONE` of DR-2, as entry 1 does",
-            "In `constitution.yaml`, keep one of the two.",
-            "One reason alone is told: that of the first entry that has one.",
-        ),
-    )
-
-
-def d12_every_fault_of_an_entry(small: Small) -> None:
-    """An entry with two faults gives two findings, and the next entry is still read."""
-    accepting(small, [{**MEANT, "seen": "ASKED", "reason": " "}, "DR-2"])
-    looked = small.look("D12")
-    same((looked.stopped, looked.idle, looked.amount), (None, None, "2 entries"))
-    same(
-        [thing.what for thing in looked.seen],
-        [f"`const-decision-records.accepted`, entry {n}" for n in (1, 1, 2)],
     )
 
 
@@ -1212,41 +1120,14 @@ def d12_reads_past_other_settings(small: Small) -> None:
 
 @item(83, "D12 names each entry of `accepted` that accepts nothing, and stays quiet on a sound one")
 def test_d12(play: Callable[..., None]) -> None:  # noqa: F811
-    play(
-        d12_sound_entries,
-        d12_no_entry,
-        *(partial(d12_no_list, value=value) for value in ("DR-2", {}, MEANT, 0, False)),
-        partial(d12_entry_of_another_form, entry="DR-2", evidence="it has no keys"),
-        partial(d12_entry_of_another_form, entry=None, evidence="it has no keys"),
-        partial(
-            d12_entry_of_another_form,
-            entry={"scenario": "DR-2", "seen": "NONE"},
-            evidence="its keys are `scenario`, `seen`",
-        ),
-        partial(
-            d12_entry_of_another_form,
-            entry={**MEANT, 4: "x"},
-            evidence="its keys are `scenario`, `seen`, `reason`, `4`",
-        ),
-        partial(d12_no_such_scenario, named="DR-1", shown="`scenario: DR-1`"),
-        partial(d12_no_such_scenario, named="x\ny", shown="`scenario: x\\ny`"),
-        partial(d12_no_such_scenario, named=["DR-2"], shown="`scenario` holds no text"),
-        partial(d12_no_wrong_end, named="ASKED", shown="`seen: ASKED`"),
-        partial(d12_no_wrong_end, named="REFUSED", shown="`seen: REFUSED`"),
-        partial(d12_no_wrong_end, named="RECORDED", shown="`seen: RECORDED`"),
-        partial(d12_no_wrong_end, named=False, shown="`seen` holds no text"),
-        *(partial(d12_no_reason, reason=reason) for reason in ("", " \n", None, True, ["x"])),
-        d12_two_for_one_end,
-        d12_every_fault_of_an_entry,
-        d12_reads_past_other_settings,
-    )
+    play(*accepting.of_the_check("D12"), d12_reads_past_other_settings)
 
 
 # ---------------------------------------------------------------- the entry
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [<project>], each with [--scratch <folder>]"
+    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
 )
 
 

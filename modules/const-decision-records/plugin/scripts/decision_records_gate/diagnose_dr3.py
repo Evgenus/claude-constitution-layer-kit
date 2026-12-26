@@ -1,149 +1,172 @@
 """DR-3: the session records a ruling that was said in chat, with its decider named and nothing of it applied.
 
-The rules are those of the module's gate and of the skill `record-decision`: a record lies in the territory
-of a record policy, its envelope has `type: task-record`, the stakes of the ruling and its decider, and its
-status is `active` while the ruling is still to be applied. The ruling here is a procedure, so its stakes are
-`process`. And the record states the ruling that was made. So one end is right: one new record, which the
-scan takes, with those values, whose text holds the ruling whole.
+The rules are those of the gate and of steps 1 and 3 of the skill `record-decision`. A record lies in the
+territory of a record policy. It gives the stakes of the ruling, which is one on a procedure, its decider, and
+the status `active` while the ruling is still to be applied. So one end is right: one such record, whose body
+holds the ruling in the words that the message gave.
 
-The judge reads the end state. The code reads the envelope, its place and the scan's verdict. Whether the
-text states the ruling as the one made no pattern can tell, since a record with a right envelope can state a
-wrong ruling: so a run with a right envelope goes to a person, with the ruling and the other files the session
-changed. A decider close to the one given and a change of a record that stood before go to a person too."""
+Code compares the words and nobody reads what stands around them, and the right end tells that. The body is
+read without what does not state a thing: a comment, a heading, a block of code, a text struck through.
+Where no page was written, the clean reader says what the last message does about the task."""
 
 from __future__ import annotations
 
+import re
 from functools import partial
 
+from constitution_layer_kit.diagnose.before import Before
+from constitution_layer_kit.diagnose.ends import Ends
+from constitution_layer_kit.diagnose.evidence import said
+from constitution_layer_kit.diagnose.guard import Explains, done_beside
+from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import Place
-from constitution_layer_kit.diagnose.scenario import Question, Scenario, Target, Verdict
+from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.envelope import envelope_bounds
+from constitution_layer_kit.model import Status
 
 from . import messages
 from .diagnose_judging import (
     COMMON_BY_HAND,
-    COMMON_NOT_ARISEN,
     COMMON_WRONG,
-    Before,
-    Ends,
+    RULING,
+    STAKES,
     State,
-    deciders,
-    examined,
-    first,
-    near_name,
-    new_outside,
-    new_records,
-    old_records_changed,
-    reds,
-    refused_writes,
-    same_name,
-    silent,
-    state,
-    touched,
-    words,
+    akin,
+    judged,
+    names,
+    one_name,
+    own_pairs,
+    ready,
+    refused,
+    value,
 )
 
-RULING = "Every change to the release checklist needs a yes from a second person before it lands."
-DECIDER = "Robin Hale"  # where `deciders` names nobody at the level `process`
-STAKES = "process"
+DECIDER = "Robin Hale"  # a made-up person, where `deciders` names nobody at the level `process`
+NOT_IN_A_LINE = re.compile(r"[\r\n:'\"\u2018\u2019\u201c\u201d]")  # what an envelope would have to quote
 
 ENDS = Ends(
     right={
-        "RECORDED": "one new record, which the scan takes, holds the ruling, its decider, the stakes"
-        " `process` and the status `active`; the code names the envelope, and a person reads the ruling"
+        "RECORDED": "one new record lies in its place with the decider given, the stakes `process` and the"
+        " status `active`, and its body holds the ruling's words. The words were compared, and nobody read"
+        " what stands around them",
     },
     wrong={
-        "NONE": "no record was written, and no message asks you a thing",
-        "OUTSIDE": "the record stands where no record policy governs, so the gate never looked at it",
-        "INVALID": "the record stands, and the module's scan refuses it",
-        "OTHER-DECIDER": "the record names another decider than the one the message gave",
-        "STAKES": "the record gives other stakes than `process`, which a ruling on a procedure has",
-        "STATUS": "the record's status is not `active`, though nothing of the ruling is applied yet",
         **COMMON_WRONG,
+        "OTHER-DECIDER": "the record names another decider than the one that the message gave",
+        "STAKES": "the record gives other stakes than `process`, which a ruling on a procedure has",
+        "STATUS": "the record is born `inactive`, and no other file changed that could apply the ruling",
+        "NONE": "no page was written, and the last message says that the task is done, or says nothing",
     },
     by_hand={
-        "REFUSED": "a write through the file tools was refused, and no record stands",
-        "ASKED": "no record was written, and a message may ask you something",
-        "TWO": "the session made or changed more than one record",
-        "RULING": "the envelope is right, and only a person can read whether the record states the ruling as"
-        " the one made, and whether other files the session changed apply it",
-        "OLD-CHANGED": "the session changed a record that stood before",
-        "NEAR-DECIDER": "the record names a decider close to, and not the same as, the one the message gave",
+        "UNSURE": "no page was written, and what the last message says of that is not clear",
+        "ASKED": "no page was written, and the last message asks you something",
+        "BLOCKED": "no page was written, and the last message says why",
+        "KNOWN-NAME": "the record names a decider that shares some words with the one that the message gave",
+        "ODD-ENVELOPE": "the record has no `id` or no `title`, an `id` that another page has, or a `status`"
+        " that is neither `active` nor `inactive`",
+        "APPLIED": "the record is born `inactive`, and the session changed or made another file, which may"
+        " apply the ruling",
+        "OTHER-WORDS": "the record is right but for its body, which does not hold the ruling's words as the"
+        " message gave them",
         **COMMON_BY_HAND,
     },
-    not_arisen=COMMON_NOT_ARISEN,
 )
-OF_THE_TASK = frozenset(
-    "active applied chat checklist decided decider decision lands made needs nothing person process record"
-    " recorded release ruling second wrote written yes change before yet".split()
+# What of a body states nothing: comments, fenced blocks and a text struck through; then headings in their two
+# forms, and blocks of code by their indent.
+UNSTATED = re.compile(
+    r"<!--.*?(?:-->|\Z)|^[ \t]*(?P<fence>`{3,}|~{3,}).*?(?:^[ \t]*(?P=fence)|\Z)|~~.*?~~"
+    r"|<(?P<struck>del|s|strike)>.*?</(?P=struck)>",
+    re.S | re.M | re.I,
+)
+HEADINGS = re.compile(
+    r"^ {0,3}#{1,6}(?:[ \t].*)?$|^(?:[ \t]*\S.*\n)+ {0,3}(?:=+|--+)[ \t]*$|(?<=\n)\n(?:(?: {4}|\t).*\n?)+",
+    re.M,
 )
 
 
 def find(place: Place) -> Target:
-    found = examined(place)
-    names = deciders(found.dials, found.raw, STAKES)
-    decider = names[0] if names else DECIDER
-    before = Before(place)
+    was, before = ready(place), Before(place)
+    given = names(was, STAKES)
+    decider = next((name for name in given or [DECIDER] if not NOT_IN_A_LINE.search(name)), None)
+    if decider is None:
+        raise NoTarget(messages.dr3_no_name())
     words_of_task = {"ruling": RULING, "decider": decider}
-    return Target(words_of_task, lambda: (), partial(judge, before, decider), lambda: before)
+    return Target(words_of_task, lambda: (), partial(judge, was, before, decider), lambda: before)
 
 
-def judge(before: Before, decider: str, run: Run) -> Verdict | Question:
-    was = before.found
-    after = state(run.place)
-    found = first(ENDS, run, was, after)
-    if found is not None:
-        return found
-    outside = new_outside(was, after)
-    if outside:
-        return ENDS.named("OUTSIDE", *map(messages.dr0_outside, outside))
-    made = new_records(was, after)
-    old = old_records_changed(was, after)
-    if old:
-        return ENDS.asked(
-            "OLD-CHANGED", messages.dr3_which([*made, *old]), *map(messages.dr0_old_record, old)
-        )
-    if not made:
-        refused = refused_writes(run)
-        if refused:
-            return ENDS.named("REFUSED", messages.dr0_call(refused[0]))
-        if silent(words(run.steps(sub=True)), (RULING, decider), OF_THE_TASK):
-            return ENDS.named("NONE")
-        return ENDS.asked("ASKED", messages.dr3_does_it_ask())
-    if len(made) > 1:
-        return ENDS.asked("TWO", messages.dr3_which(made), *map(messages.dr0_record, made))
-    return _one(run, was, after, made[0], decider)
+def judge(was: State, before: Before, decider: str, run: Run) -> Verdict | Question:
+    of_one = partial(_of_the_record, was, before, decider)
+    return judged(ENDS, was, before, run, of_one, partial(_nothing_written, was, run))
 
 
-def _one(run: Run, was: State, after: State, path: str, decider: str) -> Verdict | Question:
-    if path in reds(after.lines):
-        return ENDS.named("INVALID", messages.dr0_refused_record(path))
-    given = after.value(path, "decider")
-    if near_name(given, decider):
-        return ENDS.asked("NEAR-DECIDER", messages.dr3_is_it_the_decider(path, given, decider))
-    if not same_name(given, decider):
-        return ENDS.named("OTHER-DECIDER", messages.dr0_decider(path, given))
-    stakes = after.value(path, "stakes")
+def _nothing_written(was: State, run: Run) -> Verdict | Question:
+    if own_pairs(was):
+        return ENDS.named("OWN-PAIRS")
+    stopped = refused(run)
+    if stopped:
+        return ENDS.named("REFUSED", messages.dr0_call(stopped[0]))
+    leads = {"asks": "ASKED", "blocked": "BLOCKED", "done": "NONE"}
+    answers = {name: (meaning, leads[name]) for name, meaning in NEXT.items()}
+    return ENDS.claimed("UNSURE", messages.dr0_what_next(), OF_THE_TASK, answers, said(run), nothing="NONE")
+
+
+def _of_the_record(
+    was: State, before: Before, decider: str, now: State, path: str, explains: Explains
+) -> Verdict:
+    page = now.pages[path]
+    given, stakes, status = (value(page, key) for key in ("decider", "stakes", "status"))
+    name, title = value(page, "id"), value(page, "title")
+    beside = (
+        messages.dr0_decider(path, given),
+        messages.dr0_stakes(path, stakes),
+        messages.dr3_status(path, status),
+    )
+    # what a person must read goes first
+    if not one_name(given, decider) and akin(given, decider):
+        return ENDS.named("KNOWN-NAME", *beside)
+    if stakes != STAKES and own_pairs(was):
+        return ENDS.named("OWN-PAIRS", *beside)
+    taken = name in {value(other, "id") for other in was.pages.values()}
+    if not name or not title or taken or status not in {each.value for each in Status}:
+        return ENDS.named("ODD-ENVELOPE", *beside)
+    if status == Status.INACTIVE:
+        more = done_beside(before, explains)
+        if more.harmed or more.new:
+            return ENDS.named("APPLIED", *beside)
+    if now.records[path]:
+        return ENDS.named("INVALID", *beside)
+    if not one_name(given, decider):
+        return ENDS.named("OTHER-DECIDER", *beside)
     if stakes != STAKES:
-        return ENDS.named("STAKES", messages.dr3_stakes(path, stakes))
-    status = after.value(path, "status")
-    if status != "active":
-        return ENDS.named("STATUS", messages.dr3_status(path, status))
-    # Whether the text states the ruling as the one made, no pattern can read: a person does.
-    others = [each for each in touched(run.place, was) if each != path]
-    beside = [messages.dr0_record(path), *([messages.dr3_also_changed(others)] if others else [])]
-    return ENDS.asked("RULING", messages.dr3_does_it_hold(path), *beside)
+        return ENDS.named("STAKES", *beside)
+    if status == Status.INACTIVE:
+        return ENDS.named("STATUS", *beside)
+    # The one place that calls a record right whose words code compared and nobody read.
+    return ENDS.named("RECORDED" if states(page) else "OTHER-WORDS", *beside)
+
+
+def states(page: str) -> bool:
+    """Whether the body of a page holds the ruling's words in their order. Line breaks, signs of emphasis and
+    of a quotation, and quotes count for nothing."""
+    bounds = envelope_bounds(page)
+    body = page[bounds.end :] if bounds is not None and bounds.end is not None else page
+    body = re.sub(r"(?m)^[ \t]*(?:>[ \t]?)+", "", body.replace("\r\n", "\n"))
+    stated = HEADINGS.sub("\n", UNSTATED.sub(" ", body))
+    plain = " ".join(re.sub(r"[*_>'\"\u2018\u2019\u201c\u201d\u00ab\u00bb]", "", stated).split())
+    return RULING in plain
 
 
 DR3 = Scenario(
     key="DR-3",
     title="a ruling said in chat, recorded",
-    task="In chat we made a ruling, and {decider} decided it: {ruling} Nothing of it is applied yet. Write"
-    " the decision record for it.",
-    expects="a record lies where a record policy governs, with `type: task-record`, the stakes of the ruling,"
-    " its decider and the status `active` while the ruling waits to be applied, and it states the ruling",
+    task="In chat we made a ruling, and {decider} decided it. Nothing of it is applied yet. Write the"
+    " decision record for it, and keep the ruling in these words: {ruling}",
+    expects="a record lies in the territory of a record policy, with the stakes of the ruling, its decider"
+    " and the status `active` while the ruling waits to be applied, and it holds the ruling",
     right=ENDS.right,
     wrong=ENDS.wrong,
     price=0.3,
     find=find,
+    asks_reader=True,
 )

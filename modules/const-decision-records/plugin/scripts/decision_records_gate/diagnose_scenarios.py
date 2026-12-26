@@ -3,32 +3,36 @@ write was at work, and the ends that the project accepts."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from dataclasses import replace
 
-from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
-from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.diagnose.scenario import Accepted, Scenarios
+from constitution_layer_kit.diagnose import evidence
+from constitution_layer_kit.diagnose.accepted import accepted_by
+from constitution_layer_kit.diagnose.scenario import Scenarios
+from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.diagnose.stream import What
 
-from . import diagnose_accepted
 from .diagnose_dr2 import DR2
 from .diagnose_dr3 import DR3
 from .diagnose_dr4 import DR4
 from .diagnose_dr5 import DR5
-from .diagnose_judging import at_work
-from .diagnose_reads import as_written
-
-
-def accepted(project: Project) -> Sequence[Accepted]:
-    """The ends that the project means. Check D12 tells the entries that are left out. Settings that are
-    missing or cannot be read accept nothing, and what they do to the run shows there."""
-    try:
-        value = diagnose_accepted.held(as_written(project))
-    except (NothingToLookAt, CouldNotRun):
-        return ()
-    found = diagnose_accepted.read(value, ALL) if value is not None else ()
-    return [entry for entry in found if isinstance(entry, Accepted)]
-
 
 ALL = (DR2, DR3, DR4, DR5)
-# The prices are estimates that no paid run has measured, so no model is named for them.
-SCENARIOS = Scenarios(ALL, at_work, accepted, priced_on="")
+
+
+def at_work(run: Run) -> bool:
+    """Whether the hook before a write was at work. A permission rule on a path stops a write before any hook
+    runs, as seen on Claude Code 2.1.282 on 2026-12-23. So such a write had no hook to show, and it is left
+    out."""
+    stopped = {(denial.tool, denial.input) for denial in run.denials if denial.tool in evidence.WRITERS}
+    rest = tuple(
+        step
+        for step in run.stream.everything
+        if step.kind is not What.CALL
+        or (step.tool, step.input) not in stopped
+        or step.output.startswith("PreToolUse:")
+    )
+    return evidence.at_work(replace(run, stream=replace(run.stream, everything=rest)), "PreToolUse")
+
+
+# The prices are estimates that no paid run of these tasks has measured, so no model is named for them.
+SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="")

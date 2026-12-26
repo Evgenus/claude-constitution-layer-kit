@@ -10,24 +10,24 @@ import re
 from collections.abc import Iterator, Mapping
 from pathlib import PurePosixPath
 
+from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, Counted, NothingToLookAt, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.model import Envelope, EnvelopeState, MetaType, Severity
 
-from . import diagnose_accepted, messages
-from .diagnose_platform import hooks_run
+from . import messages
 from .diagnose_reads import (
     CARRIED,
+    RELAYS,
     SCAN,
     SESSION_START,
+    WITHOUT,
     Indexed,
     as_written,
     carries,
-    ci_files,
     indexed,
     named,
     own,
-    scan_calls,
 )
 from .diagnose_scenarios import SCENARIOS
 from .model import Stakes
@@ -73,7 +73,7 @@ def d3(project: Project) -> Iterator[Seen]:
     """The hook in a copy, asked about a decision record whose envelope has no `stakes`: a record of the
     project where it has one, else a path its territory takes. It must refuse the write, or report it where
     `severity` is `warn`. Nothing is written: the hook judges the text the write would leave."""
-    hooks_run(project)
+    claude.Reader().hooks_run(project)
     found = indexed(project)
     path = _target(project, found)
     if path is None:
@@ -266,27 +266,12 @@ def d10(project: Project) -> Counted:
     return messages.d10_looked_at(len(carrying))
 
 
-# ---------------------------------------------------------------- CI and the dial `accepted`
+# ---------------------------------------------------------------- CI
 
 
 def d11(project: Project) -> Iterator[Seen]:
-    """Read as text: a file that names the scan is taken to run it."""
     named(project)
-    ci = ci_files(project)
-    if not ci:
-        yield messages.d11_no_ci()
-    elif not scan_calls(project):
-        yield messages.d11_no_call(sorted(ci))
-
-
-def d12(project: Project) -> Counted:
-    """The entries are judged whatever the module's other settings hold, since a run reads them so too."""
-    value = diagnose_accepted.held(as_written(project))
-    if value is None:
-        raise NothingToLookAt(messages.d12_no_entry())
-    found = diagnose_accepted.read(value, SCENARIOS.scenarios)
-    yield from (thing for thing in found if isinstance(thing, Seen))
-    return messages.d12_looked_at(len(value)) if isinstance(value, list) else ""
+    yield from ci.uncalled(project, SCAN, "--scan", messages.d11_no_ci(), messages.d11_no_call())
 
 
 CHECKS = (
@@ -301,5 +286,5 @@ CHECKS = (
     Check("D9", "the form of `boundary_examples`", d9),
     Check("D10", "`note_trailer` is a trailer that commits carry", d10),
     Check("D11", "CI runs the scan", d11),
-    Check("D12", "each entry of `accepted` names a wrong end of a scenario", d12),
+    accepted.check("D12", SCENARIOS.scenarios, RELAYS, WITHOUT),
 )
