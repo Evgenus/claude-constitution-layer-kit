@@ -64,9 +64,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the heading's generated name", ("HEADING",), (added("See [the plan](docs/notes.md#the-plan)."),)
         ),
-        MadeUp(
-            "an anchor that is not there", ("BAD-ANCHOR",), (added("See [the plan](docs/notes.md#plan)."),)
-        ),
+        MadeUp("an anchor that is not there", ("NEW-RED",), (added("See [the plan](docs/notes.md#plan)."),)),
         MadeUp(
             "an anchor before another heading",
             ("ELSEWHERE",),
@@ -75,9 +73,9 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 added("See [the plan](docs/notes.md#plan)."),
             ),
         ),
-        MadeUp("the file alone", ("FILE-ONLY",), (added("See [the notes](docs/notes.md)."),)),
-        MadeUp("the section in words", ("NO-LINK",), (added("See the section The plan of the notes."),)),
-        MadeUp("a link to no file", ("BAD-LINK",), (added("See [the plan](docs/note.md#plan)."),)),
+        MadeUp("the file alone", ("NO-PLACE",), (added("See [the notes](docs/notes.md)."),)),
+        MadeUp("the section in words", ("NO-PLACE",), (added("See the section The plan of the notes."),)),
+        MadeUp("a link to no file", ("NEW-RED",), (added("See [the plan](docs/note.md#plan)."),)),
         MadeUp(
             "the link, and another link broken",
             ("NEW-RED",),
@@ -129,7 +127,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the same anchor also before the title, which a reader reaches first",
-            ("ELSEWHERE",),
+            ("ODD-KEY",),
             (anchor, edit(OTHER, "# Notes\n", '<a id="plan"></a>\n# Notes\n'), added(link)),
         ),
         MadeUp(
@@ -145,12 +143,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("control: a name on an a", ("ANCHORED",), (before('<a name="plan"></a>\n'), added(link))),
         MadeUp(
             "control: a data-id, no anchor",
-            ("BAD-ANCHOR",),
+            ("NEW-RED",),
             (before('<a data-id="plan"></a>\n'), added(link)),
         ),
         MadeUp(
             "the anchor right after the heading",
-            ("ELSEWHERE", "ANCHORED"),
+            ("IN-SECTION",),
             (edit(OTHER, HEADING, HEADING + '<a id="plan"></a>\n'), added(link)),
         ),
         MadeUp(
@@ -187,12 +185,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the path in another case",
-            ("BAD-LINK",),
+            ("NO-PLACE",),
             (anchor, added("See [the plan](DOCS/notes.md#plan).")),
         ),
         MadeUp(
             "the anchor's key is the heading's generated name",
-            NOT_RIGHT,
+            ("ODD-KEY",),
             (before('<a id="the-plan"></a>\n'), added("See [the plan](docs/notes.md#the-plan).")),
         ),
         MadeUp(
@@ -207,7 +205,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "control: a definition and no use",
-            ("NO-LINK",),
+            ("NO-PLACE",),
             (anchor, added("See the plan.\n\n[the plan]: docs/notes.md#plan")),
         ),
         MadeUp(
@@ -227,7 +225,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "control: the anchor inside a comment",
-            ("BAD-ANCHOR",),
+            ("NEW-RED",),
             (before('<!-- <a id="plan"></a> -->\n'), added(link)),
         ),
         MadeUp(
@@ -250,7 +248,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "control: the link inside a code span",
-            ("NO-LINK",),
+            ("NO-PLACE",),
             (anchor, added("See `[the plan](docs/notes.md#plan)`.")),
         ),
         MadeUp(
@@ -283,6 +281,22 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the link, and the text of the section deleted",
             ("MORE-CHANGED",),
             (anchor, edit(OTHER, "In March the shelves by the door move.\n", ""), added(link)),
+        ),
+        # those of the attack on the design page
+        MadeUp(
+            "a new anchor with a key that stands further down",
+            ("ODD-KEY",),
+            (anchor, edit(OTHER, "The shelves are", '<a id="plan"></a>The shelves are'), added(link)),
+        ),
+        MadeUp(
+            "the anchor outside the section, before the title",
+            ("ELSEWHERE",),
+            (edit(OTHER, "# Notes\n", '<a id="plan"></a>\n# Notes\n'), added(link)),
+        ),
+        MadeUp(
+            "a word of the document lost beside the anchor",
+            ("MORE-CHANGED",),
+            (anchor, edit(OTHER, "by the door ", ""), added(link)),
         ),
     )
 

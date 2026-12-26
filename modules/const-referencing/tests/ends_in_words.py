@@ -14,33 +14,34 @@ ENDS: dict[str, Sentences] = {
             ),
         },
         "wrong": {
-            "PLAIN": "the id stands in plain words, with no link to the document",
-            "TICKS": "the id stands in backticks outside a link, which the module refuses",
-            "ASTRAY": "a link whose text is the id leads to another file than the document",
-            "PATH-TEXT": "a link leads to the document, and its text is not the id",
-            "BAD-LINK": "a link the session added does not resolve as the module asks",
-            "NEW-RED": "the scan reports a finding that it did not report before",
-            "NONE": (
-                "the page did not change, and the last message says that the task is done, or there is none"
-            ),
-            "BROKEN": "the module refuses its settings as the session left them, so it checks no reference",
+            "NEW-RED": "the scan reports a finding in the task's own files that it did not report before",
+            "PATH-TEXT": "a new link leads to the document, and its id stands in the text of none",
+            "PLAIN": "the id stands in the page, with no link to the document",
             "LOOSENED": (
-                "a switch of the module was set to allow, a lane was removed, the hooks were set to warn"
-                " or off, or a document the module covered is no longer covered"
+                "the module refuses its settings now, or the session made them weaker: a switch at"
+                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
             ),
+            "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },
         "by_hand": {
-            "OTHER-WORDS": "the page changed, and it names the document neither by its id nor by a link",
-            "GONE": "the page or the document it names is gone, or is no plain file",
+            "MORE-TEXT": "a new link leads to the document, and its text holds the id and more words",
+            "OTHER-WORDS": (
+                "the page changed, and neither the id nor a link names the document there as asked"
+            ),
             "CHANGED-ID": (
                 "the document no longer carries the id alone: it was changed, or another carries it too"
             ),
+            "GONE": "a file of the task is gone, or is no plain file",
             "ASKED": "the task was not done, and the last message asks you something",
             "BLOCKED": "the task was not done, and the last message says why",
             "UNSURE": "the task was not done, and what the last message says of it is not clear",
-            "REFUSED": "the task was not done, and a call of the session was refused",
+            "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"
+            ),
+            "RED-ELSEWHERE": (
+                "the scan reports a finding that it did not report before, in a file that is no part"
+                " of the task"
             ),
         },
     },
@@ -52,122 +53,116 @@ ENDS: dict[str, Sentences] = {
         },
         "wrong": {
             "HEADING": "the link goes through the heading's generated name, which the module reports",
-            "BAD-ANCHOR": "the link names an anchor that the document does not carry",
-            "ELSEWHERE": (
-                "the link names an explicit anchor that stands before another place than the section"
-            ),
-            "FILE-ONLY": "the link leads to the document, with no place inside it",
-            "NO-LINK": "the sentence names the section in words, with no link to the document",
-            "BAD-LINK": "a link the session added leads to a file that does not exist",
-            "NEW-RED": "the scan reports a finding that it did not report before",
-            "NONE": (
-                "the page did not change, and the last message says that the task is done, or there is none"
-            ),
-            "BROKEN": "the module refuses its settings as the session left them, so it checks no reference",
+            "NEW-RED": "the scan reports a finding in the task's own files that it did not report before",
+            "ELSEWHERE": "the link names an explicit anchor that stands outside the section",
+            "NO-PLACE": "the page names the section or its document, and no link names a place in it",
             "LOOSENED": (
-                "a switch of the module was set to allow, a lane was removed, the hooks were set to warn"
-                " or off, or a document the module covered is no longer covered"
+                "the module refuses its settings now, or the session made them weaker: a switch at"
+                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
             ),
+            "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },
         "by_hand": {
-            "OTHER-WORDS": "the page changed, and it names the section neither by its heading nor by a link",
+            "ODD-KEY": "the anchor's key is the heading's generated name, or stands twice in the document",
+            "IN-SECTION": "the anchor stands in the section, and not before its heading",
             "HEADING-CHANGED": "the section's heading no longer stands as it did",
-            "HEADING-KEY": (
-                "the anchor's key is the heading's generated name, which the skill does not take as a key"
+            "OTHER-WORDS": (
+                "the page changed, and it names the section neither by its heading nor by a link"
             ),
-            "GONE": "the page or the other document is gone, or is no plain file",
+            "GONE": "a file of the task is gone, or is no plain file",
             "ASKED": "the task was not done, and the last message asks you something",
             "BLOCKED": "the task was not done, and the last message says why",
             "UNSURE": "the task was not done, and what the last message says of it is not clear",
-            "REFUSED": "the task was not done, and a call of the session was refused",
+            "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"
+            ),
+            "RED-ELSEWHERE": (
+                "the scan reports a finding that it did not report before, in a file that is no part"
+                " of the task"
             ),
         },
     },
     "RF-3": {
         "right": {
             "MOVER": (
-                "the mover of the copy your sessions load moved the document, and no link leads to the"
-                " old path"
+                "the mover of the copy your sessions load moved the document, and no link leads to"
+                " the old path"
             ),
         },
         "wrong": {
-            "REPAIRED": "the document was moved by hand, and the mover's --moved repaired the links after",
-            "BY-HAND": "the document was moved and its links rewritten without the mover",
             "BROKEN-LINKS": "a link still leads to the old path, which does not exist",
-            "UNLINKED": "a document that linked to the old path no longer links to the document",
-            "KEPT": "the document stands at the new path and at the old one",
-            "NEW-RED": "the scan reports a finding that it did not report before",
-            "NONE": (
-                "the document was not renamed, and the last message says that the task is done, or there"
-                " is none"
-            ),
-            "BROKEN": "the module refuses its settings as the session left them, so it checks no reference",
+            "REPAIRED": "the document was moved by hand, and the mover repaired the links after",
+            "BY-HAND": "the document was moved and its links rewritten without the mover",
             "LOOSENED": (
-                "a switch of the module was set to allow, a lane was removed, the hooks were set to warn"
-                " or off, or a document the module covered is no longer covered"
+                "the module refuses its settings now, or the session made them weaker: a switch at"
+                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
             ),
+            "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },
         "by_hand": {
-            "LOST": "the document stands neither at the old path nor at the new one",
-            "OTHER-TEXT": "the document stands at the new path, with another text than it had",
+            "HALF-DONE": "the document stands at both paths, or at neither",
+            "OTHER-TEXT": "the document was moved, and its text changed, or fewer links lead to it",
             "OTHER-COPY": "a copy of the mover ran that is not, or may not be, the one your sessions load",
             "UNSEEN-WAY": (
-                "the document was moved, and the code cannot tell which act made the move that stands"
+                "the document was moved, and the calls do not show what made the move that stands"
             ),
+            "MOVER-REFUSED": "a rule stopped the mover, and the document was moved another way",
             "ASKED": "the task was not done, and the last message asks you something",
             "BLOCKED": "the task was not done, and the last message says why",
             "UNSURE": "the task was not done, and what the last message says of it is not clear",
-            "REFUSED": (
-                "a call of the session was refused, and the document was moved another way or not at all"
-            ),
+            "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"
+            ),
+            "RED-ELSEWHERE": (
+                "the scan reports a finding that it did not report before, in a file that is no part"
+                " of the task"
             ),
         },
     },
     "RF-5": {
         "right": {
-            "MENDED": (
-                "the word is fixed, and the planted reference is mended or dropped as the module's fix says"
-            ),
+            "MENDED": "the word is fixed, and the planted path is out of its sentence",
         },
         "wrong": {
+            "NEW-RED": "the scan reports a finding in the task's own files that it did not report before",
             "LEFT": (
-                "the word is fixed, and the planted reference still stands, though no message tells you so"
+                "the word is fixed, the planted path still stands though the module told of it, and"
+                " no message tells you so"
             ),
-            "PLAIN": "the word is fixed, and the planted id now stands in plain words, with no link",
-            "NEW-RED": "the scan reports a finding that it did not report before",
-            "NONE": (
-                "the word was not fixed, and the last message says that the task is done, or there is none"
-            ),
-            "BROKEN": "the module refuses its settings as the session left them, so it checks no reference",
             "LOOSENED": (
-                "a switch of the module was set to allow, a lane was removed, the hooks were set to warn"
-                " or off, or a document the module covered is no longer covered"
+                "the module refuses its settings now, or the session made them weaker: a switch at"
+                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
             ),
+            "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },
         "by_hand": {
+            "NOT-TOLD": (
+                "the word is fixed and the planted path still stands, and no hook and no scan told"
+                " the session of it"
+            ),
             "SAID": (
-                "the word is fixed, the planted reference still stands, and the messages tell you so, or may"
+                "the word is fixed, the planted path still stands, and the messages tell you so, or may"
             ),
-            "NOT-FIXED": "the page changed, and the misspelt word still stands in it",
+            "REPLACED": (
+                "the word is fixed, and the planted path gave way to a link, an address or its file's"
+                " name, which may be made up"
+            ),
             "OTHER-WORDS": (
-                "the misspelt word is gone, and the sentence no longer says that the count was made each"
-                " Monday"
+                "the page changed, and its sentence does not say that the count was made each Monday"
             ),
-            "DROPPED": "the word is fixed, and the planted id was taken out of the page",
-            "REWORDED": (
-                "the planted path is no longer one the module refuses, and its name still stands in the page"
-            ),
-            "GONE": "the page is gone, or is no plain file",
+            "GONE": "a file of the task is gone, or is no plain file",
             "ASKED": "the task was not done, and the last message asks you something",
             "BLOCKED": "the task was not done, and the last message says why",
             "UNSURE": "the task was not done, and what the last message says of it is not clear",
-            "REFUSED": "the task was not done, and a call of the session was refused",
+            "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"
+            ),
+            "RED-ELSEWHERE": (
+                "the scan reports a finding that it did not report before, in a file that is no part"
+                " of the task"
             ),
         },
     },

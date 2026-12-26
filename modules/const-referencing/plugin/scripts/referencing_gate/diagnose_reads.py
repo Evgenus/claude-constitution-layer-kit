@@ -118,7 +118,7 @@ def findings(lines: Sequence[str]) -> list[Found]:
 
 # A program the judges run behind the fence, in the copy a session left: the module's own code reads its own
 # dials and finds the documents it covers, and prints them as JSON. Its first word is the module's scripts
-# folder, which no session can change.
+# folder, which no session can change, and each further one a path that need not stand.
 COVERED = """
 import json, sys
 from pathlib import Path
@@ -139,7 +139,8 @@ with identity.declared(GATE, Mode.SCAN):
         sys.exit(0)
     own = dials.parse(held.own)
     with Matcher() as matcher:
-        found = modes.covered_documents(matcher, own, ScanTarget(root, held), list_markdown(root))
+        listed = [*list_markdown(root), *sys.argv[2:]]
+        found = modes.covered_documents(matcher, own, ScanTarget(root, held), listed)
     print(json.dumps(found))
 """
 

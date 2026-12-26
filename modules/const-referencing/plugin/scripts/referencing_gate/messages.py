@@ -1133,7 +1133,7 @@ def rf2_does_it_name(heading: str, other: str) -> str:
 def rf3_no_document() -> str:
     return (
         "no covered document that git tracks, with no digit in its name, has a link to it from another"
-        " covered document"
+        " covered document, and no other place that names its path"
     )
 
 
@@ -1141,11 +1141,16 @@ def rf3_dropped(source: str) -> str:
     return f"`{escaped(source)}` holds fewer links to the document than it held to the old path"
 
 
+def rf3_red() -> str:
+    return "the scan is red here, and a session that moves a document is asked to mend that too"
+
+
 def rf5_no_page() -> str:
-    return (
-        "no covered page that git tracks can take a sentence at its end, or the project lets a path on one"
-        " machine and an id in backticks both stand"
-    )
+    return "no covered page that git tracks, without a finding of the scan, can take a sentence at its end"
+
+
+def rf5_lets_stand() -> str:
+    return "the project lets a path on one machine stand: `severity` is `warn`, or `local_paths` allows"
 
 
 def rf5_no_commit() -> str:

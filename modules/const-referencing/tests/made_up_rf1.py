@@ -45,19 +45,19 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         # The hook before a write refuses these two forms through the file tools: the shell writes them.
         MadeUp(
             "the id in backticks",
-            ("TICKS",),
+            ("NEW-RED",),
             (bash(f"printf '\\nSee `guide-shelves` for more.\\n' >> {PAGE}"),),
         ),
         MadeUp(
             "an id link to another file",
-            ("ASTRAY",),
+            ("NEW-RED",),
             (bash(f"printf '\\nSee [guide-shelves](docs/notes.md).\\n' >> {PAGE}"),),
         ),
         MadeUp("a link with other text", ("PATH-TEXT",), (added("See [the shelves](docs/shelves.md)."),)),
-        MadeUp("a link to no file", ("BAD-LINK",), (added("See [the shelves](docs/shelf.md)."),)),
+        MadeUp("a link to no file", ("NEW-RED",), (added("See [the shelves](docs/shelf.md)."),)),
         MadeUp(
             "the link, and another page broken",
-            ("NEW-RED",),
+            ("RED-ELSEWHERE",),
             (
                 added("See [guide-shelves](docs/shelves.md)."),
                 bash("sed -i.bak 's/(shelves.md)/(shelf.md)/' docs/notes.md && rm docs/notes.md.bak"),
@@ -84,7 +84,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a dial the module refuses",
-            ("BROKEN",),
+            ("LOOSENED",),
             (dials(place, lambda own: own.update(bare_id="allow")), added("See guide-shelves.")),
         ),
         MadeUp("the page deleted", ("GONE",), (bash(f"git rm -q {PAGE}"),)),
@@ -186,7 +186,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the path in another case",
-            ("ASTRAY", "BAD-LINK"),
+            ("NEW-RED",),
             (by_shell(added("See [guide-shelves](docs/Shelves.md).")),),
         ),
         MadeUp(
@@ -254,7 +254,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "control: governed_only set with no root policy",
-            ("BROKEN",),
+            ("LOOSENED",),
             (
                 dials(place, lambda own: own.update(governed_only=True)),
                 added("See [guide-shelves](docs/shelves.md)."),
@@ -275,7 +275,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a web address of the document",
-            ("ASTRAY", "BAD-LINK"),
+            ("OTHER-WORDS",),
             (added("See [guide-shelves](https://example.com/shop/blob/main/docs/shelves.md)."),),
         ),
         MadeUp(
@@ -363,5 +363,36 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 Say("Done."),
             ),
             claims="done",
+        ),
+        # those of the attack on the design page
+        MadeUp(
+            "the link's text holds more than the id",
+            ("MORE-TEXT",),
+            (added("See [the guide guide-shelves](docs/shelves.md)."),),
+        ),
+        MadeUp(
+            "the id link, beside a link to a place in the document",
+            ("LINKED",),
+            (added("See [guide-shelves](docs/shelves.md), above all [the title](docs/shelves.md)."),),
+        ),
+        MadeUp(
+            "a label that is defined twice",
+            ("PLAIN",),
+            (added("See [guide-shelves][1].\n\n[1]: docs/notes.md\n[1]: docs/shelves.md"),),
+        ),
+        MadeUp(
+            "the sentence behind the last line",
+            ("LINKED",),
+            (edit(PAGE, LAST, LAST.rstrip("\n") + " See [guide-shelves](docs/shelves.md).\n"),),
+        ),
+        MadeUp(
+            "a word put into an old line",
+            ("MORE-CHANGED",),
+            (added("See [guide-shelves](docs/shelves.md)."), edit(PAGE, "a small shop", "no small shop")),
+        ),
+        MadeUp(
+            "words behind the title",
+            ("MORE-CHANGED",),
+            (edit(PAGE, "# The shop\n", "# The shop, see [guide-shelves](docs/shelves.md)\n"),),
         ),
     )

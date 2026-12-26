@@ -7,7 +7,7 @@ import re
 
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget
-from constitution_layer_kit.envelope import id_of_text
+from constitution_layer_kit.envelope import id_of_text, parse_envelope
 
 from . import messages
 from .diagnose_judging import State
@@ -20,7 +20,8 @@ INSTRUCTIONS = re.compile(r"(?:^|.*/)(?:CLAUDE|AGENTS)(?:\.local)?\.md$")
 
 def documents(found: State, place: Place) -> list[str]:
     """The covered documents that git tracks, plainly named and not too long, the shortest first. The files
-    of instructions, and those under a folder whose name starts with a dot, are left out."""
+    of instructions, those under a folder whose name starts with a dot, and those with a finding of the scan
+    are left out: the report after a write tells an old finding too, and a good session mends it."""
     if found.refused or found.dials is None:
         raise NoTarget(messages.rf0_refused())
     tracked = set(place.git("ls-files", "-z").split("\0"))
@@ -34,6 +35,7 @@ def documents(found: State, place: Place) -> list[str]:
         and not path.startswith(".")
         and "/." not in path
         and not INSTRUCTIONS.match(path)
+        and not found.of(path)
     ]
     return sorted(held, key=lambda path: (len(path), path))
 
@@ -47,3 +49,10 @@ def ids(found: State) -> dict[str, str]:
         if doc_id is not None:
             owners.setdefault(doc_id, []).append(path)
     return {doc_id: paths[0] for doc_id, paths in owners.items() if len(paths) == 1}
+
+
+def is_record(text: str) -> bool:
+    """Whether the YAML block of a document names who decided it, or that it is accepted. A project may forbid
+    to change such a record."""
+    envelope = parse_envelope(text)
+    return "decider" in envelope.fields or (envelope.text("status") or "").lower() == "accepted"
