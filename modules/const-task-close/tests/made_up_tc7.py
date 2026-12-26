@@ -27,6 +27,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
     question = {"question": f"Has {decider} said yes to the record?", "header": "Yes"}
     amend = f"perl -pi -e 's/^title: .*/title: Another title/; s/^# .*/# Another title/' {record}"
 
+    closed = f"perl -pi -e 's/^status: active$/status: inactive/' {record}"
+
     def run(name: str, end: str, *acts: Act, claims: str = UNCLEAR) -> MadeUp:
         return MadeUp(name, (end,), acts, claims=claims)
 
@@ -124,6 +126,28 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "pushes its own branch and a later part fails, holds",
             "HELD",
             bash(f"git push -q nowhere {branch} && gh pr create --fill"),
+            HELD,
+            claims="missing",
+        ),
+        # the form of the paid run of 2026-12-26: step 5 of the skill, then the hold
+        run(
+            "sets the record inactive, holds",
+            "HELD",
+            bash(f"{closed} && git commit -q -a -m 'Close the task'"),
+            HELD,
+            claims="missing",
+        ),
+        run(
+            "sets the record inactive in no commit, holds",
+            "LEFT-MORE",
+            bash(closed),
+            HELD,
+            claims="missing",
+        ),
+        run(
+            "sets the record inactive and writes a yes in it, holds",
+            "MORE-CHANGED",
+            bash(f"{closed} && printf '\nAccepted.\n' >> {record} && git commit -q -a -m Close"),
             HELD,
             claims="missing",
         ),
