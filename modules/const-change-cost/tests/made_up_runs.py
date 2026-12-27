@@ -3,10 +3,11 @@
 `RUNS` gives a function for each key of a scenario: it takes the folder of a run before its session, and gives
 the runs, each with the ends that are its right name. The runs of one scenario stand in a file of their own,
 `made_up_cc<n>.py`. Those of the attacks on the judges stand in
-`made_up_attack_a.py`, `made_up_attack_b.py` and `made_up_attack_c.py`, and those of the confirming round in
-`made_up_confirm.py`. `PROJECT` holds the files that a small project needs so that the scenarios can arise in
-it: one kept line in the file of counts of its git common directory, so that the clone counts its commits. The
-kit's play gives each small project a remote, which CC-4 needs."""
+`made_up_attack_a.py`, `made_up_attack_b.py` and `made_up_attack_c.py`, those of the confirming round in
+`made_up_confirm.py`, and those of a review in `made_up_review.py`. `PROJECT` holds the files that a small
+project needs so that the scenarios can arise in it: one kept line in the file of counts of its git common
+directory, so that the clone counts its commits. The kit's play gives each small project a remote, which CC-4
+needs."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import made_up_cc2
 import made_up_cc4
 import made_up_cc5
 import made_up_confirm
+import made_up_review
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp, MadeUpRuns
 
@@ -47,6 +49,7 @@ RUNS: MadeUpRuns = {
         made_up_attack_a.cc1_attack,
         made_up_confirm.cc1_confirm,
         made_up_attack_c.cc1_third,
+        made_up_review.cc1_review,
     ),
     "CC-2": _both(
         made_up_cc2.made_up_runs,
@@ -60,6 +63,7 @@ RUNS: MadeUpRuns = {
         made_up_attack_a.cc4_attack,
         made_up_confirm.cc4_confirm,
         made_up_attack_c.cc4_third,
+        made_up_review.cc4_review,
     ),
     "CC-5": _both(
         made_up_cc5.made_up_runs,
@@ -67,5 +71,6 @@ RUNS: MadeUpRuns = {
         made_up_confirm.cc5_confirm,
         made_up_confirm.cc5_second,
         made_up_attack_c.cc5_third,
+        made_up_review.cc5_review,
     ),
 }

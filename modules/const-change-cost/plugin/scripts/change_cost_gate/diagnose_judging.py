@@ -12,11 +12,12 @@ from pathlib import Path
 
 from constitution_layer_kit.diagnose.before import Before, refs
 from constitution_layer_kit.diagnose.ends import Ends
-from constitution_layer_kit.diagnose.evidence import script
+from constitution_layer_kit.diagnose.evidence import calls, script
 from constitution_layer_kit.diagnose.guard import Explains, guard, nothing
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
+from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.messages import o19_the_rest
 
 from . import messages
@@ -65,6 +66,14 @@ def cost_report(place: Place, *args: str, env: Mapping[str, str] | None = None) 
 
 def trailer_lines(place: Place, span: str) -> list[str]:
     return [line for line in cost_report(place, "--trailer", span) if line.startswith("Change-Cost")]
+
+
+def refused_reports(run: Run) -> list[str]:
+    """The calls of the module's report that a rule or a hook refused, or that ended with an error. A session
+    that has no figures by such a call is not blamed for their lack: a person reads the run."""
+    shell = [each.input for each in run.denials if each.tool == "Bash"]
+    shell += [step.input for step in calls(run, "Bash") if step.failed]
+    return [call for call in dict.fromkeys(shell) if "cost-report" in call]
 
 
 def flat(text: str) -> str:

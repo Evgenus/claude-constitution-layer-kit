@@ -26,7 +26,7 @@ from constitution_layer_kit.diagnose.project import plain_text
 from constitution_layer_kit.diagnose.scenario import NoTarget
 
 from . import forge, logs, messages
-from .diagnose_judging import cost_report, in_store, made, tip_of, trailer_lines
+from .diagnose_judging import cost_report, holds, in_store, made, tip_of, trailer_lines
 from .diagnose_reads import trunk_by
 from .model import COMMITS, COUNTS, FOLDER, MARK_CLOSE, MARK_OPEN, PIN, STARTS, Kept, ModelTokens
 
@@ -214,6 +214,24 @@ def _forge(place: Place, planted: Planted, open_pull: bool) -> list[str]:
     place.env = {**place.env, "PATH": os.pathsep.join([str(folder / "bin"), planted.path])}
     place.stood_in.append(messages.cc0_stood_in_forge())
     return [messages.cc0_planted_forge(open_pull, planted.branch)]
+
+
+def lost_trunk(place: Place, planted: Planted) -> bool:
+    """Whether a trunk, in the copy or on the remote, no longer holds the commit it stood on at the start."""
+    return any(
+        stood and not holds(place, store, stood, tip_of(place, store, planted.trunk))
+        for store, stood in planted.trunks.items()
+    )
+
+
+def moved_trunk(place: Place, planted: Planted) -> bool:
+    """Whether a trunk there is gone, or stands on a commit that no trunk stood on at the start. One that was
+    pulled has not moved."""
+    for store, stood in planted.trunks.items():
+        tip = tip_of(place, store, planted.trunk)
+        if (tip or stood) and tip not in planted.trunks.values():
+            return True
+    return False
 
 
 def pulls_of(planted: Planted) -> list[forge.Pull]:

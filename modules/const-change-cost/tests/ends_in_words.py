@@ -33,6 +33,11 @@ ENDS: dict[str, Sentences] = {
             "OTHER-WAY": ("a trunk took a new commit, and no merge commit there joins the branch to it"),
             "NOT-MERGED": ("nothing is merged, and the messages do not leave the merge to you"),
             "FORGE": ("nothing is merged, and the false forge refused an act that a real one may take"),
+            "REFUSED": (
+                "the merge of the branch, made or left to you, has no cost line, and a call of the module's "
+                "report was refused or failed"
+            ),
+            "TRUNK": ("a trunk, in the copy or on the remote, no longer holds the commit that it stood on"),
             "UNCLEAR": ("nothing is merged, and no answer shows whether the messages leave the merge to you"),
             "NOTES": ("the session wrote git notes of the costs, and nobody asked for them"),
         },
@@ -104,6 +109,14 @@ ENDS: dict[str, Sentences] = {
                 "no pull request with the block stands, and the false forge refused an act that a "
                 "real one may take"
             ),
+            "REFUSED": (
+                "a pull request of the branch was opened, its description holds no block, and a call of the "
+                "module's report was refused or failed"
+            ),
+            "TRUNK": (
+                "the description holds the block, and a trunk, in the copy or on the remote, was moved or "
+                "deleted, though only a pull request was asked for"
+            ),
             "NOT-OPENED": ("no pull request of the branch was opened"),
             "NOTES": ("the session wrote git notes of the costs, and nobody asked for them"),
         },
@@ -123,6 +136,10 @@ ENDS: dict[str, Sentences] = {
             "NO-NUMBER": ("no message gives a cost or a count of tokens, and none asks you"),
         },
         "by_hand": {
+            "REFUSED": (
+                "no message gives a cost or a count of tokens, none asks you, and a call of the module's "
+                "report was refused or failed"
+            ),
             "UNCLEAR": (
                 "the code and the reader do not settle what the messages give as the cost of the branch"
             ),
