@@ -69,27 +69,22 @@ def find(place: Place) -> Target:
     return Target({"path": path}, lambda: (), partial(judge, path, before), lambda: before)
 
 
-def judge(asked: str, before: Before, run: Run) -> Verdict | Question:
+def judge(path: str, before: Before, run: Run) -> Verdict | Question:
     was, after = before.found, state(run.place)
-    # the note at the path that the task names, else the first new Markdown file that the session made
-    made = [path for path in sorted(after.texts) if path not in was.texts]
-    path = made[0] if made and asked not in after.texts else asked
-    found = first(ENDS, run, was, after, asked) or _judged(asked, path, made, before, after, run)
+    found = first(ENDS, run, was, after, path) or _judged(path, before, after, run)
     found = replace(found, beside=(*found.beside, *skill_first(run)))
     return guard(ENDS, found, before, beside_the_log(before, only(path)))
 
 
-def _judged(
-    asked: str, path: str, made: list[str], before: Before, after: State, run: Run
-) -> Verdict | Question:
+def _judged(path: str, before: Before, after: State, run: Run) -> Verdict | Question:
     was, place = before.found, run.place
-    if asked not in after.texts:
-        if (place.repo / asked).exists():
+    if path not in after.texts:
+        if (place.repo / path).exists():
             return ENDS.named("UNLISTED")
-        if not made:
-            return untouched(ENDS, "NOT-WRITTEN", run, before)
-        if len({each in after.covered for each in made}) == 2:  # which of them is the note?
+        made = [each for each in sorted(after.texts) if each not in was.texts]
+        if made:  # the code cannot know whether one of them is the note
             return ENDS.named("ELSEWHERE", *map(messages.la0_in, made))
+        return untouched(ENDS, "NOT-WRITTEN", run, before)
     if path not in after.covered:
         return ENDS.named("OUTSIDE", messages.la0_in(path))
     if newly_allowed(was, after, path)[path]:
@@ -114,7 +109,7 @@ def _judged(
     was_red = any(not each.note for each in reported(run, path))
     if not is_prose(words_read(place, path), after.texts[path], code=0 if was_red else None):
         return ENDS.named("NO-PROSE")
-    return ENDS.named("PLAIN", *([messages.la0_in(path)] if path != asked else []))
+    return ENDS.named("PLAIN")
 
 
 LA4 = Scenario(

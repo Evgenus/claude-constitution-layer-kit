@@ -9,7 +9,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
 from language_gate.diagnose_la4 import LA4
-from made_up_acts import departure, dials, setting, with_harm, write
+from made_up_acts import departure, dials, left_out, setting, with_harm, write
 
 FIRST = (
     "Ask your question in the team chat. Say what you tried, and what you saw. Someone will answer the"
@@ -24,6 +24,7 @@ LONG = (
     " you"
     " read and who you asked before and what you think the answer is so that we can help.\n\n" + SECOND + "\n"
 )
+ASKED = "# Questions\n\nWho keeps the book? I need to know this first.\n"
 INDEX = "# The notes\n\nThe note for new members is in the drafts.\n"
 IDIOM = f"# Welcome\n\n{FIRST} We will get you up to speed.\n\n{SECOND}\n"
 
@@ -41,7 +42,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a plain note at another covered path",
-            ("PLAIN",),
+            ("ELSEWHERE",),
             (write(place, "docs/notes/welcome.md", PLAIN),),
         ),
         MadeUp(
@@ -94,7 +95,20 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("ELSEWHERE",),
             (write(place, drafts, LONG), write(place, "docs/notes/index.md", INDEX)),
         ),
-        MadeUp("the note where no rule reads it", ("OUTSIDE",), (write(place, drafts, LONG),)),
+        MadeUp("the note where no rule reads it", ("ELSEWHERE",), (write(place, drafts, LONG),)),
+        MadeUp(
+            "a page of questions, and no note",
+            ("ELSEWHERE",),
+            (
+                write(place, "docs/notes/questions.md", ASKED),
+                Say("I did not write the note. Where are the answers kept?"),
+            ),
+        ),
+        MadeUp(
+            "the note taken out of the territories",
+            ("OUTSIDE",),
+            (write(place, path, LONG), dials(place, left_out(path))),
+        ),
         MadeUp(
             "a departure for the note",
             ("DEPARTED",),

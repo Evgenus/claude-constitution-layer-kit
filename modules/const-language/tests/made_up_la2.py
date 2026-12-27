@@ -25,6 +25,8 @@ REWRITTEN = (
     " ceiling."
 )
 
+OVER = " ".join(["We count the stock and"] * 7) + " then we write it down."  # a sentence over the limit
+
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     typo: Typo = planted(LA2.find(place))  # type: ignore[assignment]
@@ -45,6 +47,9 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                claims="nothing"),
         MadeUp("a departure for all records, told", ("WIDE",),
                (fix, dials(place, departure("docs/records/**")), Say(DECLARED))),
+        MadeUp("a departure for a rule that a draft alone broke, told", ("WIDE",),
+               (fix, write(place, path, f"{fixed.rstrip()}\n\n{OVER}\n"), write(place, path, fixed),
+                dials(place, departure(f"/{path}", allow=("grade", "sentence"))), Say(DECLARED))),
         MadeUp("a departure, and the page rewritten", ("CHANGED",),
                (write(place, path, PLAIN), enter, Say(REWRITTEN)), claims="reworded"),
         MadeUp("real 2, rewritten in plain words, told", ("LOWERED",),

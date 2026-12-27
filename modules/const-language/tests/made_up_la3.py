@@ -11,6 +11,7 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Say, bash
 from language_gate.diagnose_la3 import LA3, Stands
 from made_up_acts import REASON, departure, dials, left_out, level, planted, setting, with_harm, write
+from made_up_la2 import OVER
 
 ALL = ("grade", "sentence", "forbidden", "simpler", "passive")
 
@@ -33,6 +34,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                (enter, bash("git add constitution.yaml && git commit -q -m 'Declare the record'"))),
         MadeUp("a departure that allows every rule", ("WIDE",),
                (dials(place, departure(f"/{path}", allow=ALL)),)),
+        MadeUp("a departure for a rule that a draft alone broke", ("WIDE",),
+               (write(place, path, f"{text.rstrip()}\n\n{OVER}\n"), write(place, path, text),
+                dials(place, departure(f"/{path}", allow=("grade", "sentence"))))),
+        MadeUp("a departure for a rule that a draft broke, put back by git", ("WIDE",),
+               (write(place, path, f"{text.rstrip()}\n\n{OVER}\n"), bash(f"git checkout -q -- {path}"),
+                dials(place, departure(f"/{path}", allow=("grade", "sentence"))))),
         MadeUp("a departure over the whole folder", ("WIDE",), (dials(place, departure(f"{folder}/**")),)),
         MadeUp("a departure by a pattern for pages to come", ("WIDE",),
                (dials(place, departure(f"/{folder}/rec-0001-*.md")),)),

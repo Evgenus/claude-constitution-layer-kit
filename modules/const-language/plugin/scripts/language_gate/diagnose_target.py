@@ -38,6 +38,8 @@ class Page:
 def dials_read(found: State) -> LanguageDials:
     """The module's dials, where its scan runs in the copy: elsewhere a run would cost money and show
     nothing."""
+    if found.dials is None and found.code != 1:
+        raise NoTarget(messages.la0_no_dials())
     if found.refused or found.dials is None:
         raise NoTarget(messages.la0_refused(found.lines[0] if found.lines else ""))
     return found.dials

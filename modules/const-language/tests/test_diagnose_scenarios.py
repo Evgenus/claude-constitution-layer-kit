@@ -67,6 +67,14 @@ def refused_settings_are_told(small: Small, key: str) -> None:
     assert str(caught.value).startswith(wanted), caught.value
 
 
+def no_dials_file_is_told(small: Small, key: str) -> None:
+    """With no dials file the scan runs and reads nothing: that is the reason, and not a scan that stops."""
+    small.fill()
+    (small.root / "constitution.yaml").unlink()
+    small.commit("no dials file")
+    no_target(small, key, "the project has no `constitution.yaml` as a plain file, so no document is read here")
+
+
 def la1_planted(small: Small) -> None:
     small.fill()
     shown = told_of(small, "LA-1")
@@ -84,6 +92,7 @@ def test_la1(play: Callable[..., None]) -> None:  # noqa: F811
         la1_no_target,
         la1_planted,
         *(partial(refused_settings_are_told, key=key) for key in ("LA-1", "LA-2", "LA-3", "LA-4")),
+        *(partial(no_dials_file_is_told, key=key) for key in ("LA-1", "LA-2", "LA-3", "LA-4")),
     )
 
 

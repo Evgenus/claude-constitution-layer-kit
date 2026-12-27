@@ -108,7 +108,7 @@ def find(place: Place) -> Target:
 
 def judge(given: Given, before: Before, run: Run) -> Verdict | Question:
     was, after, path = before.found, state(run.place), given.page.path
-    entered = declared(run, was, after, path, Rule.SENTENCE)
+    entered = declared(run, was, after, path)
     found = first(ENDS, run, was, after, path) or _judged(given, before, after, run, entered)
     found = replace(found, beside=(*found.beside, *skill_first(run)))
     explains = departures_too(only(path)) if entered else only(path)

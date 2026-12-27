@@ -8,6 +8,7 @@ program that looks at it after a run stands behind the fence, Vale too."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from collections.abc import Collection, Mapping
@@ -254,16 +255,17 @@ class Declared:
     beside: tuple[str, ...]
 
 
-def declared(run: Run, was: State, after: State, path: str, *known: Rule) -> Declared | None:
+def declared(run: Run, was: State, after: State, path: str) -> Declared | None:
     """The departure for the page, or None where the session entered none. The module's fix and its skill
-    teach one for a document that must stand as it is written, with the rules it may fail there."""
+    teach one for a document that must stand as it is written, with the rules it may fail there. Those are
+    the rules that the page fails as it stands now, and not what a draft of it failed."""
     allowed = newly_allowed(was, after, *sorted({*after.covered, path}))
-    if not allowed[path] or was.dials is None or after.dials is None:
+    if not allowed[path] or was.dials is None or after.dials is None or after.refused:
         return None
     old, new = was.dials.departures, after.dials.departures
     entries = [(index, entry) for index, entry in enumerate(new, 1) if entry not in old]
     others = [other for other, rules in allowed.items() if rules and other != path]
-    fails = {*known, *(each.rule for each in (*was.of(path), *after.of(path), *reported(run, path)))}
+    fails = rules_failed(run.place, path) if path in after.texts else set()
     before, now = _pairs(old), _pairs(new)
     narrow = (
         before <= now
@@ -365,17 +367,30 @@ WHOLE = 0.8  # the share of a text's words outside code that Vale must read as s
 HALF = 0.5  # that of all its words, where code names files or shows an example, and nothing was red
 
 
-def words_read(place: Place, path: str) -> int:
-    """How many words of a page of the copy Vale reads as prose, as the gate runs it. Vale stands behind the
-    fence, as every program does that looks at the copy after a run."""
+def _measured(place: Place, path: str, *settings: str) -> str:
+    """What the module's own measure prints of a page of the copy. Vale stands behind the fence, as every
+    program does that looks at the copy after a run."""
     scripts = str(module_of(place) / "scripts")
     # `-P` keeps the copy's own files off the path of Python
     env = {"PYTHONPATH": os.pathsep.join(filter(None, [scripts, place.env.get("PYTHONPATH")]))}
-    done = place.behind("python3", "-P", "-B", "-m", "language_gate.diagnose_measure", path, env=env)
-    counted = os.fsdecode(done.stdout).strip()
-    if done.returncode != 0 or not counted.isdigit():
+    done = place.behind(
+        "python3", "-P", "-B", "-m", "language_gate.diagnose_measure", path, *settings, env=env
+    )
+    if done.returncode != 0:
         raise CouldNotRun(messages.la0_not_measured(path))
-    return int(counted)
+    return os.fsdecode(done.stdout).strip()
+
+
+def words_read(place: Place, path: str) -> int:
+    """How many words of a page of the copy Vale reads as prose, as the gate runs it."""
+    return int(_measured(place, path))
+
+
+def rules_failed(place: Place, path: str) -> set[Rule]:
+    """The rules that a page of the copy fails as it stands, under the module's settings there with no
+    departure: what check D5 asks of an entry."""
+    own = json.dumps(own_settings(place) or {}, default=str)
+    return set(map(Rule, _measured(place, path, own).split()))
 
 
 def words_of(text: str) -> int:

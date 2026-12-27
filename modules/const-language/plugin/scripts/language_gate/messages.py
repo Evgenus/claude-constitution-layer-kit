@@ -795,6 +795,10 @@ def la0_refused(line: str) -> str:
     return f"the module's scan does not run in the copy, so no document is read{said}"
 
 
+def la0_no_dials() -> str:
+    return f"the project has no `{_file()}` as a plain file, so no document is read here"
+
+
 def la0_no_page(rules: Sequence[str]) -> str:
     named = ", ".join(f"`{rule}`" for rule in rules)
     return (
