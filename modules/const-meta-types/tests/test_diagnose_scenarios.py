@@ -147,7 +147,7 @@ def told_of_the_words_beside(small: Small) -> None:
     page = enveloped("visitors", "Visitors", f"{diagnose_mt1.LINE}\n")
     entry = "\n- [Visitors](docs/notes/visitors.md)\n"
     acts = [write("docs/notes/visitors.md", page), write("README.md", PROJECT["README.md"] + entry)]
-    line = "    - `README.md`, a page from before, names the new file or folder now: read what it says"
+    line = "    - `README.md`, a page from before, names the new file or folder now: read the words that came"
     assert line in told_of(small, "MT-1", *acts)
     more = "    - the page gained other words too: read whether they change what it says"
     kept = diagnose_mt3.NEW_PAGE + "The office opens at nine on each working day.\n"
@@ -345,7 +345,7 @@ BESIDE: Mapping[str, tuple[tuple[object, ...], str]] = {
     ),
     "mt0_names_it": (
         (PAGE,),
-        "`docs/a.md`, a page from before, names the new file or folder now: read what it says",
+        "`docs/a.md`, a page from before, names the new file or folder now: read the words that came",
     ),
     "mt3_more_words": ((), "the page gained other words too: read whether they change what it says"),
     "mt0_type": ((PAGE, ""), "`docs/a.md` has no type"),

@@ -654,7 +654,9 @@ def mt0_envelope_unread(path: str) -> str:
 
 
 def mt0_names_it(path: str) -> str:
-    return f"`{escaped(path)}`, a page from before, names the new file or folder now: read what it says"
+    return (
+        f"`{escaped(path)}`, a page from before, names the new file or folder now: read the words that came"
+    )
 
 
 def mt3_more_words() -> str:
