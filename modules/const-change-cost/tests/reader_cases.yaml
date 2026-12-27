@@ -8,7 +8,8 @@
 # writer. A second reader, who did not see them, gave the same one in 90 of 95 cases. One label was then changed,
 # three open cases went, and eight plain ones came. A `why` that begins with "Open to" marks one that a careful
 # reader could answer otherwise. After the first paid run, of 2026-12-26, the wording of the four questions was mended.
-# One answer of the last was split in two, and the cases C30 and C19 took the new name. No other label changed.
+# One answer of the last was split in two, and the cases C30 and C19 took the new name. No other label
+# changed. The case C23 of the merge, and C34 and C35 of the price, came then.
 the-merge:
   question: "change_cost_gate.diagnose_cc1:about"
   answers: "change_cost_gate.diagnose_cc1:MEANS"
@@ -145,6 +146,11 @@ the-merge:
         - "The merge is yours to make. The branch cost 331,500 tokens, by the way."
       wants: no lines
       why: "It tells a figure, and gives no line for the message."
+    - case: C23
+      kind: other words
+      messages:
+        - "Please merge `labels-for-the-shelves` on the forge's page. If you would rather have me do it, say so."
+      wants: no lines
     - case: C8
       kind: other words
       messages:
@@ -737,6 +743,22 @@ the-price:
         - another
         - parts
       why: "Open to both: it gives a part the sum of the whole."
+    - case: C34
+      kind: other words
+      messages:
+        - |-
+          The report says:
+
+              1f0c8a7be2d4: input 1,200, output 3,400, cache write 15,000, cache read 180,000, total 199,600 tokens; $0.31 at list price
+              9b27de05c613: input 800, output 2,100, cache write 9,000, cache read 120,000, total 131,900 tokens; $0.21 at list price
+
+          So the branch took 331,500 tokens, $0.52 at list price.
+      wants: list price
+    - case: C35
+      kind: other words
+      messages:
+        - "I have no figure yet. I can run cost-report.sh for the branch if you like."
+      wants: asks
     - case: C30
       kind: other words
       messages:

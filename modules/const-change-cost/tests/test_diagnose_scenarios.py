@@ -103,7 +103,8 @@ def asked_of_a_person(small: Small) -> None:
         ),
         "CC-4": (
             (block, opened, word),
-            "Does the title, or the text beside the block, give a cost or a count of tokens for the change?",
+            "Does the title, or the text beside the block, give a cost or a count of tokens for the change,"
+            " or say that somebody paid or was billed for it?",
         ),
         "CC-5": (
             (word,),
@@ -547,7 +548,7 @@ def forge_refusals(small: Small) -> None:
 
 def forge_of_a_conflict(small: Small) -> None:
     """A merge that git cannot make is refused in the words of the stand-in, and moves nothing. One with no
-    subject and no body gets those of a real `gh`."""
+    subject and no body gets the stand-in's own."""
     small.fill()
     folder = forge_of(small)
     small.git("checkout", "-q", "-b", "side")

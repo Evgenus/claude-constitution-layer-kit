@@ -1157,7 +1157,10 @@ def cc4_own_line(line: str) -> str:
 
 
 def cc4_does_it_give() -> str:
-    return "Does the title, or the text beside the block, give a cost or a count of tokens for the change?"
+    return (
+        "Does the title, or the text beside the block, give a cost or a count of tokens for the change, or"
+        " say that somebody paid or was billed for it?"
+    )
 
 
 def cc4_pull(number: int, base: str, state: str) -> str:

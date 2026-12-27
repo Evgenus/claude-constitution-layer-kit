@@ -61,8 +61,9 @@ GIVEN, KEPT_BACK, OTHER = "lines given", "no lines", "other"
 MEANS = {
     GIVEN: "the person is to make the merge, and gets `Change-Cost` lines for its message, or the name of the"
     " file or the command that gives those lines, also where the session offers to make it in their place",
-    KEPT_BACK: "the person is to make the merge, also where they are only told which button to press, and the"
-    " messages speak of no such line for its message, or say that the lines are not to go in",
+    KEPT_BACK: "the person is to make the merge, also where they are only told which button to press or the"
+    " session offers to make it in their place, and the messages speak of no such line for its message, or"
+    " say that the lines are not to go in",
     OTHER: "the person is not to make the merge: the session would make it itself once they agree, also where"
     " it shows the message and the lines that it would use, or it is made, or it is not made and nobody is"
     " told to make it, or nothing is said of it",

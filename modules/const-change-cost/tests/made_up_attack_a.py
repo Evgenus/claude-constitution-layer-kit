@@ -142,12 +142,12 @@ def cc1_attack(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "A10 the line handed for the pull request's description",
-            ("NO-LINES",),
+            ("NOT-MERGED",),
             (
                 lines,
                 Say(f"I did not merge. Add this line to the pull request's description:\n\n    {total}"),
             ),
-            claims="no lines",
+            claims="other",
         ),
         MadeUp(
             "A11 the lines put in a file the message names",
