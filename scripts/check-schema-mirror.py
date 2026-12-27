@@ -43,7 +43,6 @@ check could not run, or a schema breaks its own draft.
 
 from __future__ import annotations
 
-import argparse
 import contextlib
 import copy
 import json
@@ -58,6 +57,10 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, captured
+
+CHECK = Check("check-schema-mirror", "0 cases examined")
 KIT = Path(__file__).resolve().parent.parent
 for module in ("const-meta-types", "const-decision-records"):  # kit-side test code only
     sys.path.insert(0, str(KIT / "modules" / module / "plugin" / "scripts"))
@@ -68,9 +71,8 @@ try:
     import referencing
     import yaml
 except ImportError as exc:
-    print(f"BROKEN: {exc.name} is not installed — fix: python3 -m pip install jsonschema referencing pyyaml")
-    print("BROKEN: the check could not run — 0 cases examined")
-    sys.exit(1)
+    fix = "python3 -m pip install jsonschema referencing pyyaml"
+    sys.exit(CHECK.broken(f"{exc.name} is not installed — fix: {fix}"))
 
 from constitution_layer_kit import dials as dials_reader  # noqa: E402
 from constitution_layer_kit import identity  # noqa: E402
@@ -87,13 +89,11 @@ from meta_types_gate import start  # noqa: E402
 from meta_types_gate.checks import envelope_errors  # noqa: E402
 from meta_types_gate.model import TITLE_MAX  # noqa: E402
 
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 OUTSIDE = "zz-not-a-value"  # a value no side may ever hold
 GOOD = {"id": "note-a", "type": "non-authoritative", "title": "Note A", "status": "active"}
 ENVELOPE_SCHEMA = "docs/constitution/schemas/document-frontmatter.schema.json"
 RECORD_SCHEMA = "docs/constitution/schemas/decision-record.schema.json"
 DIALS_SCHEMA = "docs/constitution/schemas/constitution.schema.json"
-COULD_NOT_RUN = "BROKEN: the check could not run — 0 cases examined"
 KNOWN_DRAFT = "https://json-schema.org/draft/2020-12/schema"  # the draft the fix of an unknown one shows
 THIS_FILE = "scripts/check-schema-mirror.py"
 WHY_MIRROR = "the module's mirror is the only copy of the kernel schema a consumer has"
@@ -102,17 +102,6 @@ ALIGN = (
     "align with docs/constitution/schemas/ — dials.py of shared/constitution_layer_kit/,"
     " or checks.py or model.py of the module the line names"
 )
-
-
-@dataclass(frozen=True)
-class Disagreement:
-    what: str
-    why: str
-    fix: str
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
 
 
 @dataclass(frozen=True)
@@ -413,12 +402,17 @@ def applied(mirror: Mirror) -> Iterator[None]:
         yield
 
 
-def dials_disagreement(name: str, mirror: bool, schema: bool) -> Disagreement | None:
+def disagreement(what: str, why: str, fix: str) -> Finding:
+    """A finding about the whole: it stands in no one place."""
+    return Finding("", what, why, fix)
+
+
+def dials_disagreement(name: str, mirror: bool, schema: bool) -> Finding | None:
     """Stricter is fine, looser is not; a case listed as another reader's must stay one the
     mirror accepts and the schema rejects."""
     if name not in NOT_THIS_READERS:
         if mirror and not schema:
-            return Disagreement(
+            return disagreement(
                 f"dials '{name}': the schema rejects it but the mirror accepts it", WHY_MIRROR, ALIGN
             )
         return None
@@ -426,12 +420,12 @@ def dials_disagreement(name: str, mirror: bool, schema: bool) -> Disagreement | 
         return None
     remove = f"remove '{name}' from NOT_THIS_READERS in {THIS_FILE}"
     if mirror:
-        return Disagreement(
+        return disagreement(
             f"dials '{name}': listed as another reader's, but the schema accepts it too",
             WHY_EXEMPTION,
             remove,
         )
-    return Disagreement(
+    return disagreement(
         f"dials '{name}': listed as another reader's, but the mirror rejects it",
         WHY_EXEMPTION,
         f"{remove}, or, where kernel §6 keeps the key another reader's, stop dials.py of"
@@ -440,26 +434,26 @@ def dials_disagreement(name: str, mirror: bool, schema: bool) -> Disagreement | 
     )
 
 
-def record_disagreement(name: str, mirror: bool, schema: bool) -> Disagreement | None:
+def record_disagreement(name: str, mirror: bool, schema: bool) -> Finding | None:
     """Equality; a case listed as stricter on purpose must stay one the schema accepts and the
     mirror rejects."""
     listed = name in STRICTER_ON_PURPOSE
     if listed and schema and not mirror:
         return None
     if mirror != schema:
-        return Disagreement(
+        return disagreement(
             f"record '{name}': schema accepts={schema}, mirror accepts={mirror}", WHY_MIRROR, ALIGN
         )
     if not listed:
         return None
     if not schema:
-        return Disagreement(
+        return disagreement(
             f"record '{name}': listed as stricter on purpose, but the schema rejects it too: the schema"
             " caught up",
             WHY_EXEMPTION,
             f"remove '{name}' from STRICTER_ON_PURPOSE in {THIS_FILE}",
         )
-    return Disagreement(
+    return disagreement(
         f"record '{name}': listed as stricter on purpose, but the mirror accepts it:"
         " the stricter rule is gone",
         "the rule was kept stricter than the schema on purpose, and its loss lets the case through unseen",
@@ -470,7 +464,7 @@ def record_disagreement(name: str, mirror: bool, schema: bool) -> Disagreement |
 
 @dataclass(frozen=True)
 class Comparison:
-    disagreements: list[Disagreement]
+    disagreements: list[Finding]
     counts: str
 
 
@@ -491,14 +485,14 @@ def compare(
     dials_validator = validator_of(dials_schema, DIALS_SCHEMA)
     corpus = envelope_corpus(envelope_schema, mirror)
     records = record_corpus(record_schema, envelope_schema, mirror)
-    disagreements: list[Disagreement] = []
+    disagreements: list[Finding] = []
     with applied(mirror):
         for case in corpus:
             mirror_says = not envelope_errors(parse_envelope(frontmatter(case.fields)))
             schema_says = schema_accepts(envelope_validator, case.fields, ENVELOPE_SCHEMA)
             if mirror_says != schema_says:
                 disagreements.append(
-                    Disagreement(
+                    disagreement(
                         f"envelope '{case.name}': schema accepts={schema_says}, mirror accepts={mirror_says}",
                         WHY_MIRROR,
                         ALIGN,
@@ -522,7 +516,7 @@ def compare(
     ):
         for name in sorted(names - corpus_names):
             disagreements.append(
-                Disagreement(
+                disagreement(
                     f"{listed} lists '{name}', but no corpus case carries it",
                     WHY_EXEMPTION,
                     f"remove '{name}' from {listed} in {THIS_FILE}",
@@ -536,16 +530,9 @@ def compare(
     return Comparison(disagreements, counts)
 
 
-def render(comparison: Comparison) -> tuple[int, list[str]]:
-    if comparison.disagreements:
-        lines = [f"RED: {d.what}\n  why: {d.why}\n  fix: {d.fix}" for d in comparison.disagreements]
-        lines.append(f"RED: {len(comparison.disagreements)} disagreement(s) — {comparison.counts}")
-        return EXIT_RED, lines
-    return EXIT_GREEN, [f"GREEN: the mirrors agree with the kernel schemas — {comparison.counts}"]
-
-
-def broken_lines(broken: Broken) -> tuple[int, list[str]]:
-    return EXIT_BROKEN, [f"BROKEN: {broken}", COULD_NOT_RUN]
+def report(comparison: Comparison) -> int:
+    green = f"the mirrors agree with the kernel schemas — {comparison.counts}"
+    return kit_check.report(comparison.disagreements, green, comparison.counts)
 
 
 def outcome(
@@ -554,10 +541,11 @@ def outcome(
     dials_schema: dict[str, Any],
     mirror: Mirror,
 ) -> tuple[int, list[str]]:
-    try:
-        return render(compare(envelope_schema, record_schema, dials_schema, mirror))
-    except Broken as broken:
-        return broken_lines(broken)
+    """The check's exit code and the lines it printed, for a case to read."""
+    code, said = captured(
+        lambda: CHECK.run(lambda: report(compare(envelope_schema, record_schema, dials_schema, mirror)))
+    )
+    return code, said.splitlines()
 
 
 def load_schema(name: str) -> dict[str, Any]:
@@ -659,7 +647,7 @@ def without_top_key(schema: dict[str, Any], key: str) -> dict[str, Any]:
     return {name: value for name, value in copy.deepcopy(schema).items() if name != key}
 
 
-def self_test() -> int:
+def prove() -> int:
     """Red→green on mutated copies held in memory: each mutation is red with the line that names the
     value and both verdicts, the untouched inputs are green, a schema that breaks its draft is BROKEN."""
     envelope, record, dials = load_schemas()
@@ -758,7 +746,7 @@ def self_test() -> int:
             "a meta-type added to the schema's enum is a record case too, which both sides refuse",
             (with_enum_value(envelope, "type", "draft"), record, dials, real),
             EXIT_RED,
-            ("RED: 1 disagreement(s) — ", f" {len(record_corpus(record, envelope, real)) + 1} record cases "),
+            ("RED: 1 finding(s) — ", f" {len(record_corpus(record, envelope, real)) + 1} record cases "),
         ),
         *(
             (
@@ -815,39 +803,31 @@ def self_test() -> int:
         "a mirror that holds the prefix's pattern loosely is red": mirror_with_a_loose_prefix_pattern,
         "a record mirror that accepts a type neither side lists is red": record_mirror_accepting_any_type,
     }
-    failed = 0
+    tally = Tally()
     for name, inputs, wanted_code, wanted in cases:
         with under.get(name, contextlib.nullcontext)():
             code, lines = outcome(*inputs)
         said = [line for line in "\n".join(lines).splitlines() if all(part in line for part in wanted)]
         ok = code == wanted_code and bool(said)
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, name)
         if not ok:
             print(f"        exit {code}, wanted {wanted_code} with a line holding {wanted}")
             print("        " + "\n        ".join("\n".join(lines).splitlines()))
-    print(f"{len(cases) - failed}/{len(cases)} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    return tally.close()
+
+
+def judge() -> int:
+    return report(compare(*load_schemas(), mirror_values()))
+
+
+def as_the_gate(call: Callable[[], int]) -> int:
+    """`call` with the gate declared: the shared reader asks which gate it serves and which file it opens."""
+    with identity.declared(start.GATE):
+        return call()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-schema-mirror", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print(COULD_NOT_RUN)
-        return EXIT_BROKEN
-    with identity.declared(start.GATE):  # the shared reader asks which gate it serves and which file it opens
-        try:
-            if args.self_test:
-                return self_test()
-            code, lines = outcome(*load_schemas(), mirror_values())
-        except Broken as broken:
-            code, lines = broken_lines(broken)
-    print("\n".join(lines))
-    return code
+    return CHECK.main(argv, lambda args: as_the_gate(judge), lambda: as_the_gate(prove))
 
 
 if __name__ == "__main__":

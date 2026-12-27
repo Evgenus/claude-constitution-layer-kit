@@ -22,17 +22,16 @@ Exit:   0 green; 2 a finding; 1 the check could not run."""
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import sys
 import tempfile
 from collections.abc import Callable
 from contextlib import ExitStack
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
+import kit_check
+from kit_check import EXIT_RED, Check, Finding, Tally, captured
 from kit_module_doc import DocumentError, module_folders, pinned_claude
 from kit_reader_cases import (
     OUTCOMES,
@@ -56,21 +55,15 @@ sys.path.insert(0, str(KIT / "shared"))  # kit-side tooling only
 
 from constitution_layer_kit.diagnose import reader  # noqa: E402
 
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-reader-receipts", "nothing was examined", errors=(CasesError, DocumentError))
 WHY = (
     "how well a model reads a question is seen only by asking it messages whose answer is known, and a wrong"
     " answer gives a false verdict"
 )
 
 
-@dataclass(frozen=True)
-class Finding:
-    owner: str
-    what: str
-    fix: str
-
-    def render(self) -> str:
-        return f"RED: {self.owner}: {self.what}\n  why: {WHY}\n  fix: {self.fix}"
+def finding(owner: str, what: str, fix: str) -> Finding:
+    return Finding(owner, what, WHY, fix)
 
 
 def run_fix(owner: str) -> str:
@@ -87,11 +80,11 @@ def of_the_questions(root: Path, owner: str, covered: set[str]) -> list[Finding]
         if not asked.name:
             what = f"{asked.at} hands the reader a question that this check cannot follow to a name"
             fix = "write its text as a constant or a function at the top of a file, and hand on that"
-            found[asked.at] = Finding(owner, what, f"{fix} (scripts/kit_reader_cases.py)")
+            found[asked.at] = finding(owner, what, f"{fix} (scripts/kit_reader_cases.py)")
         elif asked.name not in covered:
             what = f"no case asks {asked.name}, which {asked.at} hands to the reader"
             fix = f"write cases for it in {file}, in the form that scripts/kit_reader_cases.py describes"
-            found.setdefault(asked.name, Finding(owner, what, fix))
+            found.setdefault(asked.name, finding(owner, what, fix))
     return [*found.values()]
 
 
@@ -99,26 +92,26 @@ def of_the_receipt(owner: str, cases: list[Case], receipt: Receipt | None, pin: 
     fix = run_fix(owner)
     if receipt is None:
         return (
-            [Finding(owner, f"its {len(cases)} case(s) have no receipt in {RECEIPTS}", fix)] if cases else []
+            [finding(owner, f"its {len(cases)} case(s) have no receipt in {RECEIPTS}", fix)] if cases else []
         )
     if not cases:
-        return [Finding(owner, f"has a receipt in {RECEIPTS} and no cases", f"remove it from {RECEIPTS}")]
+        return [finding(owner, f"has a receipt in {RECEIPTS} and no cases", f"remove it from {RECEIPTS}")]
     now = case_hash(cases, pin)
     if receipt.hash != now:
         what = f"the receipt names {receipt.hash}, but the questions and the cases hash to {now}"
         if receipt.claude != pin:
             what = f"the receipt was made on Claude Code {receipt.claude}, not the pinned {pin}"
-        return [Finding(owner, what, fix)]
+        return [finding(owner, what, fix)]
     found = []
     if receipt.rounds < ROUNDS:
-        found.append(Finding(owner, f"the receipt is of {receipt.rounds} round(s), not of {ROUNDS}", fix))
+        found.append(finding(owner, f"the receipt is of {receipt.rounds} round(s), not of {ROUNDS}", fix))
     if receipt.model != reader.MODEL:
         what = f"the receipt says that {receipt.model or 'no model'} answered, not {reader.MODEL}"
-        found.append(Finding(owner, what, fix))
+        found.append(finding(owner, what, fix))
     for name in not_passed(receipt, cases):
         what = f"the case {name} missed in the run of {receipt.at}: {', '.join(receipt.missed[name])}"
         mend = "mend the question, or the label where it is wrong"
-        found.append(Finding(owner, what, f"{mend}, then {fix}"))
+        found.append(finding(owner, what, f"{mend}, then {fix}"))
     return found
 
 
@@ -140,13 +133,8 @@ def check(root: Path) -> tuple[list[Finding], int, int]:
 def report(root: Path) -> int:
     findings, owners, cases = check(root)
     counts = f"{owners} owner(s) and {cases} case(s) examined against {RECEIPTS}"
-    for finding in findings:
-        print(finding.render())
-    if findings:
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(f"GREEN: each question to the clean reader has cases, and a passing run of them — {counts}")
-    return EXIT_GREEN
+    green = f"each question to the clean reader has cases, and a passing run of them — {counts}"
+    return kit_check.report(findings, green, counts)
 
 
 # ---------------------------------------------------------------- the self-test
@@ -381,7 +369,7 @@ def self_test() -> int:
         return got
 
     def lines(root: Path) -> list[str]:
-        return [f"{each.owner}: {each.what}" for each in check(root)[0]]
+        return [f"{each.place}: {each.what}" for each in check(root)[0]]
 
     def with_the_shared_cases(act: Act) -> Act:
         def both(root: Path) -> None:
@@ -413,9 +401,8 @@ def self_test() -> int:
         tried.append((f"{name}: the check cannot run, and says the fix", held, got))
 
     def printed(root: Path) -> object:
-        with contextlib.redirect_stdout(io.StringIO()) as said:
-            code = report(root)
-        return code, said.getvalue().splitlines()
+        code, said = captured(lambda: report(root))
+        return code, said.splitlines()
 
     literal = [  # typed by hand: a message function cannot check itself
         "RED: const-x: the receipt is of 1 round(s), not of 3",
@@ -431,28 +418,14 @@ def self_test() -> int:
     names = {asked.name for asked in asked_by(KIT, SHARED)}
     both = names == {f"{own}:OF_THE_RESULT", f"{own}:OF_THE_TASK"}
     tried.append(("the two questions of the kit's own shared code are found", both, names))
+    tally = Tally()
     for text, held, seen in tried:
-        print(f"[{'ok' if held else 'FAIL'}] {text}")
-        if not held:
-            print(f"        got {seen}")
-    print(f"{sum(held for _, held, _ in tried)}/{len(tried)} cases green")
-    return EXIT_GREEN if all(held for _, held, _ in tried) else EXIT_RED
+        tally.judge(held, text, seen)
+    return tally.close()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-reader-receipts", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        given = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        return EXIT_BROKEN
-    try:
-        return self_test() if given.self_test else report(KIT)
-    except (CasesError, DocumentError) as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — nothing was examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: report(KIT), self_test)
 
 
 if __name__ == "__main__":

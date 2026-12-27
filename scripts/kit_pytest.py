@@ -9,7 +9,8 @@ command a person repeats the run with.
 To `Suite.verdict`, an exit that pytest gives for neither a pass nor a failed test, a summary that is not
 read, and an exit against its own summary are `Broken`. It carries pytest's output, which a check prints or
 leaves out. A check that takes another exit for a verdict, as `check-shared-tests.py` does where no test is
-collected, reads it first. Each check says itself what it needs before the run and prints its own verdict.
+collected, reads it first. `report` prints the verdict of both, in the words that each gives it. Each check
+says itself what it needs before the run.
 Its `--self-test` holds the pass, the failed test and tests that pytest cannot collect. No case holds a run
 that does not end, a summary that is not read or an exit against its summary, and there is no runner here.
 """
@@ -24,20 +25,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+from kit_check import EXIT_GREEN, EXIT_RED, Broken, Finding
+
 PYTEST_RED = 1  # pytest's exit when a test failed; 0 is green
 TIMEOUT = 540.0  # seconds one pytest run may take: under the ten minutes a foreground command gets
 SUMMARY = re.compile(r"(\d+) (passed|failed|skipped|errors?)")
 
 Have = Callable[[str], bool]  # whether a package is installed for this interpreter
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it, `output` what pytest printed."""
-
-    def __init__(self, message: str, output: str = "") -> None:
-        super().__init__(message)
-        self.output = output
 
 
 @dataclass(frozen=True)
@@ -124,3 +118,14 @@ class Suite:
                 output,
             )
         return Verdict(EXIT_GREEN if done.returncode == EXIT_GREEN else EXIT_RED, counts, output)
+
+
+def report(verdict: Verdict, green: str, red: Finding) -> int:
+    """The verdict printed. It is not the `report` of `kit_check.py`: pytest's own output stands before the
+    RED, and the one finding is the verdict on the whole run, so no line counts findings."""
+    if verdict.code == EXIT_GREEN:
+        print(f"GREEN: {green}")
+        return EXIT_GREEN
+    print(verdict.output.rstrip())
+    print(red.render())
+    return EXIT_RED

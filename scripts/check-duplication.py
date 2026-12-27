@@ -57,7 +57,8 @@ from typing import Any
 from unittest import mock
 
 import kit_code_health as health
-from kit_code_health import EXIT_GREEN, EXIT_RED, Broken, Finding, Verdict
+from kit_check import EXIT_GREEN, EXIT_RED, Broken, Finding, tell
+from kit_code_health import Verdict
 
 NEW_LINES = 10  # the fewest added lines of one side that make a copy new
 MIN_TOKENS, MIN_LINES = 25, 5  # the smallest copy jscpd tells of; ten lines of code mostly hold more
@@ -184,7 +185,8 @@ def fix(clone: Clone) -> str:
 def markers(root: Path, files: Sequence[str]) -> list[Finding]:
     return [
         Finding(
-            f"{path}: the text `{MARKER}` hides code of this file from the check",
+            path,
+            f"the text `{MARKER}` hides code of this file from the check",
             "an exception hidden in the code is seen by no one, and it holds for every later copy",
             f"take it out, and declare the copy by the trailer {TRAILER}",
         )
@@ -210,7 +212,7 @@ def examine(root: Path) -> Verdict:
             used.add(clone.files)
             continue
         what = f"{clone.one} and {clone.two} hold the same code, {count} line(s) of it added by this change"
-        findings.append(Finding(what, WHY, fix(clone)))
+        findings.append(Finding("", what, WHY, fix(clone)))
     for pair in sorted(sorted(pair) for pair in kept - used):
         notes.append(f"the trailer {TRAILER} for {' and '.join(pair)} matches no new copy")
     examined = f"{len(files)} Python file(s) examined for copies, {change.label}: {len(change.added)} changed"
@@ -264,7 +266,7 @@ def self_test() -> int:
         cases += trailer_cases(scratch)
         cases.append(report_case(scratch))
         cases += broken_cases(scratch)
-    return health.tell(cases)
+    return tell(cases)
 
 
 def branch(
