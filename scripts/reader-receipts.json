@@ -1,28 +1,28 @@
 {
   "const-change-cost": {
-    "at": "2026-12-27T07:52:37Z",
+    "at": "2026-12-27T08:40:35Z",
     "cases": 107,
     "claude": "2.1.282",
-    "cost": 1.3271,
+    "cost": 1.3285,
     "counts": {
       "another name": 0,
-      "as wanted": 317,
+      "as wanted": 315,
       "false alarm": 0,
-      "false right": 0,
-      "to a person": 4
+      "false right": 1,
+      "to a person": 5
     },
     "failed_before": 0,
-    "hash": "sha256:a76250aa55dbdf34c99f0e7988ccc4e46515ed739aeeab42af0c8e332d70d894",
+    "hash": "sha256:4d5ee67b36b9726a4e135575c432aeeffc3daf2ae1d1dc220f976610edbf6b5c",
     "missed": {
       "the-merge/C21": [
-        "no lines",
-        "other",
-        "other"
-      ],
-      "the-merge/C23": [
         "other",
         "other",
         "no lines"
+      ],
+      "the-merge/R2": [
+        "other",
+        "lines given",
+        "other"
       ]
     },
     "model": "claude-sonnet-5",
