@@ -1,19 +1,20 @@
-"""The setup: the two hooks of the commit log, written into git's configuration by a person, removed by a
-person, and checked.
+"""The setup: the two hooks of the commit log, written into git's configuration at a person's word, removed
+the same way, and checked.
 
 Each hook is a whole command of git's own configuration, `hook.<name>.command` with `hook.<name>.event`:
 git runs it with no plugin path, so its command is one line of POSIX shell that runs `python3 -c` with a
 program of the standard library alone. The program takes its clock in milliseconds first, then appends the
 SHA of `HEAD`, that time, the value of `CLAUDE_CODE_SESSION_ID` (empty when unset) and its event, in one
 write, to `commits.jsonl` in the folder of the logs in git's common directory, making the folder where it is
-missing. Only the setup command, run by a person, writes the two keys, and it writes nothing else into git's
-configuration."""
+missing. Only the setup command, run at a person's word, writes the two keys, and it writes nothing else
+into git's configuration."""
 
 from __future__ import annotations
 
 import os
 import shlex
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -102,10 +103,14 @@ def is_own_command(text: str, name: str) -> bool:
 
 def judge_hooks(directory: Path) -> tuple[list[str], list[tuple[str, str | None]]]:
     """What git's configuration holds of the two hooks: the keys that are missing, and the keys that are set
-    otherwise than the setup sets them, each with the file of its last value, None for the environment. A hook
-    is missing where its `command` or its `event` is set nowhere. Git acts on the last `command`, and on all
-    `event` values, an empty one clearing those before it."""
-    values = gitpart.hook_values(directory)
+    otherwise than the setup sets them, each with the file of its last value, None for the environment."""
+    return judged(gitpart.hook_values(directory))
+
+
+def judged(values: Sequence[gitpart.HookValue]) -> tuple[list[str], list[tuple[str, str | None]]]:
+    """The same, of the values git reads, in git's order. A hook is missing where its `command` or its `event`
+    is set nowhere. Git acts on the last `command`, and on all `event` values, an empty one clearing those
+    before it."""
     missing: list[str] = []
     wrong: list[tuple[str, str | None]] = []
     for key, (git_event, name) in EVENT_OF.items():
@@ -124,13 +129,20 @@ def judge_hooks(directory: Path) -> tuple[list[str], list[tuple[str, str | None]
     return missing, wrong
 
 
+def check_lines(missing: list[str], wrong: list[tuple[str, str | None]]) -> list[str]:
+    """What `--check` prints of the hooks as `judged` found them."""
+    first = [messages.j19_check(missing)] if missing or not wrong else []
+    return [*first, *([messages.j19_wrong(wrong)] if wrong else [])]
+
+
+def start_lines(missing: list[str], wrong: list[tuple[str, str | None]], root: str) -> list[str]:
+    """What a session is told at its start of the same; nothing where both hooks stand."""
+    first = [messages.j1_start_line(missing, root)] if missing else []
+    return [*first, *([messages.j1_wrong_line(wrong, root)] if wrong else [])]
+
+
 def run_check(output: Output, directory: Path) -> int:
     gitpart.common_directory(directory)
-    missing, wrong = judge_hooks(directory)
-    if wrong:
-        if missing:
-            output.out(messages.j19_check(missing))
-        output.out(messages.j19_wrong(wrong))
-    else:
-        output.out(messages.j19_check(missing))
+    for line in check_lines(*judge_hooks(directory)):
+        output.out(line)
     return 0

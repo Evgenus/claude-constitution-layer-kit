@@ -63,24 +63,28 @@ def common_directory(directory: Path) -> Path:
     return found
 
 
-def version_of(directory: Path) -> tuple[int, int] | None:
-    """git's major and minor, None where its answer is not of the form `git version 2.56.0`."""
-    done = git(["--version"], directory)
-    found = _VERSION.match(done.stdout.decode("utf-8", "replace"))
-    return (int(found[1]), int(found[2])) if found else None
+def parsed_version(said: str) -> tuple[str, tuple[int, int] | None]:
+    """What git's own `--version` says: how it names its version, such as 2.53.1, or its whole answer where
+    that has another form; and its major and minor, None there."""
+    shown, found = re.match(r"git version (\S+)", said), _VERSION.match(said)
+    return shown[1] if shown else said or "no answer", (int(found[1]), int(found[2])) if found else None
+
+
+def is_older(found: tuple[int, int] | None) -> bool:
+    """Whether a git of this version runs no hook that is set in its configuration."""
+    return found is None or found < GIT_MINIMUM
+
+
+def _version(directory: Path) -> tuple[str, tuple[int, int] | None]:
+    return parsed_version(git(["--version"], directory).stdout.decode("utf-8", "replace").strip())
 
 
 def version_text(directory: Path) -> str:
-    """git's version as it names itself, such as 2.53.1; its whole answer where that has no such form."""
-    done = git(["--version"], directory)
-    text = done.stdout.decode("utf-8", "replace").strip()
-    found = re.match(r"git version (\S+)", text)
-    return found[1] if found else text or "no answer"
+    return _version(directory)[0]
 
 
 def is_old(directory: Path) -> bool:
-    found = version_of(directory)
-    return found is None or found < GIT_MINIMUM
+    return is_older(_version(directory)[1])
 
 
 @dataclass(frozen=True)
