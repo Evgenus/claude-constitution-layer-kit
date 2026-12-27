@@ -64,10 +64,11 @@ import re
 import shutil
 import sys
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, module_folders, own_packages
 
 KIT = Path(__file__).resolve().parent.parent
@@ -299,23 +300,6 @@ def run(kit: Path) -> int:
         print("BROKEN: the check could not run — 0 links examined")
         return EXIT_BROKEN
     return report(*result)
-
-
-@contextlib.contextmanager
-def listed_in_reverse() -> Iterator[None]:
-    """For the cases inside, `Path.iterdir` yields its entries sorted by name and reversed, whatever the
-    filesystem lists: a case that holds an order is then red on every filesystem for a check that does not
-    sort, never by the chance of a listing that happens to be unsorted. Restored on leaving."""
-    real = Path.iterdir
-
-    def reversed_iterdir(self: Path) -> Iterator[Path]:
-        return iter(sorted(real(self), key=lambda path: path.name, reverse=True))
-
-    Path.iterdir = reversed_iterdir  # type: ignore[method-assign,assignment]
-    try:
-        yield
-    finally:
-        Path.iterdir = real  # type: ignore[method-assign]
 
 
 OWED = 1  # the links a module owes on a fresh tree: the runner's gate package
