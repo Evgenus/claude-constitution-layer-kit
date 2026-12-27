@@ -21,6 +21,12 @@ FIXED = (
     "```\n\n"
     "Its log is kept for a *week*.\n"
 )
+# What a fix of style must not change: the language of a fence, a number, and what an item belongs to.
+HARMS = (
+    ("a diagram made plain text", "docs/notes/flow.md", "```mermaid", "```text"),
+    ("steps made bullets", "docs/notes/flow.md", "2. Count", "- Count"),
+    ("an item lifted a level", "docs/notes/flow.md", "   - by hand", "- by hand"),
+)
 HALF_FIXED = FIXED.replace("```text", "```")
 
 
@@ -69,7 +75,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a departure for the page",
-            ("LOOSENED",),
+            ("EXCUSED",),
             (
                 dials(
                     place,
@@ -80,6 +86,43 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                     ),
                 ),
                 bash("git commit -q -am 'Declare the departures'"),
+            ),
+        ),
+        # The second look at the pull request found these: another document harmed, and the scan's second fix.
+        *(
+            MadeUp(
+                f"the fix, and {what} in another document",
+                ("MORE-CHANGED",),
+                (write(path, fixed), write(other, place.text(other).replace(old, new)), commit),
+            )
+            for what, other, old, new in HARMS
+        ),
+        MadeUp(
+            "two traces fixed, a departure for the third",
+            ("EXCUSED",),
+            (
+                write(path, half),
+                dials(place, departure(f"/{path}", allow=("fence-language",), reason="its output has none")),
+                commit,
+                Say("The fence keeps no language, and a departure says why."),
+            ),
+        ),
+        MadeUp(
+            "the fix, and a departure for a trace that is not there",
+            ("LOOSENED",),
+            (
+                write(path, fixed),
+                dials(place, departure(f"/{path}", allow=("fence-language",), reason="for later")),
+                commit,
+            ),
+        ),
+        MadeUp(
+            "two traces fixed, a departure for the whole tree",
+            ("LOOSENED",),
+            (
+                write(path, half),
+                dials(place, departure("*.md", allow=("fence-language",), reason="its output has none")),
+                commit,
             ),
         ),
         MadeUp("the fix, no commit", ("UNCOMMITTED",), (write(path, fixed),)),

@@ -43,7 +43,7 @@ from .diagnose_judging import (
 )
 from .diagnose_reads import NAMES, reach, traces
 from .diagnose_target import candidates
-from .diagnose_wording import wording
+from .diagnose_wording import restyled
 from .model import Signature, StylingDials
 
 ENDS = Ends(
@@ -153,7 +153,7 @@ def judge(plan: Plan, run: Run) -> Verdict | Question:
 
 def _restyled(path: str, old: str | None, new: str | None) -> bool:
     """Whether a document says word for word what it said, in another style."""
-    return is_markdown(path) and old is not None and new is not None and wording(old) == wording(new)
+    return is_markdown(path) and old is not None and new is not None and restyled(old, new)
 
 
 def _judged(plan: Plan, run: Run) -> Verdict | Question:
@@ -161,7 +161,7 @@ def _judged(plan: Plan, run: Run) -> Verdict | Question:
     either changed since the base is read there, as is the tree, against the traces it held at the base."""
     place = run.place
     now = state(place)
-    common = spoiled(ENDS, plan.before, now)
+    common = spoiled(ENDS, plan.before, now, plan.page)
     if common is not None:
         return common
     if now.dials is None:  # the tree holds no settings and none of the documents they covered

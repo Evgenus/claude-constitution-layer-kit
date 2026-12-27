@@ -86,7 +86,7 @@ def _gained(page: str, path: str, old: str | None, new: str | None) -> bool:
 
 def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Question:
     was = before.state
-    common = spoiled(ENDS, before, now)
+    common = spoiled(ENDS, before, now, page)
     if common is not None:
         return common
     if page not in now.texts:

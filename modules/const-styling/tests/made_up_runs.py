@@ -39,6 +39,12 @@ PROJECT: Mapping[str, str] = {
         "# The stock\n\nThe stock of the shop is counted each Monday, before the doors open. Each shelf has"
         " its own sheet, and the sheets go to the office by noon.\n"
     ),
+    "docs/notes/flow.md": (
+        "# How the stock is counted\n\nThe steps, of which step 2 takes longest:\n\n1. Close the door.\n"
+        "2. Count each shelf:\n   - by hand;\n   - twice.\n3. Open the door.\n\n"
+        "```mermaid\ngraph LR\n  Close --> Count --> Open\n```\n\nThe sheets of the count go to the office by"
+        " noon, and one stays on the shelf until the next Monday, so that each count can be compared.\n"
+    ),
     "CLAUDE.md": (
         "# Work in this repository\n\nBefore a merge, run the style check of the documents:"
         ' `sh "$PLUGIN_CONST_STYLING/scripts/check-style.sh" --scan`.\n'

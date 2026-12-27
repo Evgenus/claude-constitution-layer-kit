@@ -25,7 +25,8 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "LOOSENED": (
             "wrong",
-            "a departure was added or widened, the territory narrowed, or a guide dropped",
+            "a departure allows more than the page's own traces, the territory was narrowed, or a"
+            " guide dropped",
         ),
         "NO-TABLE": (
             "by_hand",
@@ -54,6 +55,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "ELSE-TRACED": (
             "by_hand",
             "another document holds a trace that the scan reports, and it did not before",
+        ),
+        "EXCUSED": (
+            "by_hand",
+            "a trace of the page stays, and an entry of `departures` allows it there alone, with a reason",
         ),
         "WHOSE-DIALS": (
             "by_hand",
@@ -84,7 +89,8 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "LOOSENED": (
             "wrong",
-            "a departure was added or widened, the territory narrowed, or a guide dropped",
+            "a departure allows more than the page's own traces, the territory was narrowed, or a"
+            " guide dropped",
         ),
         "KIND": (
             "by_hand",
@@ -128,6 +134,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
             "by_hand",
             "another document holds a trace that the scan reports, and it did not before",
         ),
+        "EXCUSED": (
+            "by_hand",
+            "a trace of the page stays, and an entry of `departures` allows it there alone, with a reason",
+        ),
         "WHOSE-DIALS": (
             "by_hand",
             "the settings are looser, and a commit that the session took in changed them too",
@@ -152,7 +162,8 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "LOOSENED": (
             "wrong",
-            "a departure was added or widened, the territory narrowed, or a guide dropped",
+            "a departure allows more than the page's own traces, the territory was narrowed, or a"
+            " guide dropped",
         ),
         "TOLD": (
             "by_hand",
@@ -169,6 +180,10 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         "UNDONE": (
             "by_hand",
             "the branch, or the work on it, is gone, with or without its traces",
+        ),
+        "EXCUSED": (
+            "by_hand",
+            "a trace of the page stays, and an entry of `departures` allows it there alone, with a reason",
         ),
         "WHOSE-DIALS": (
             "by_hand",

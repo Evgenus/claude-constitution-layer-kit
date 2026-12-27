@@ -29,14 +29,17 @@ from .diagnose_judging import (
     COMMON_WRONG,
     Began,
     State,
+    entries_of,
     left,
+    names_alone,
     own_log,
     spoiled,
     state,
     traced_beside,
 )
 from .diagnose_target import candidates
-from .diagnose_wording import FENCE_OPENS, wording
+from .diagnose_wording import FENCE as OPENS
+from .diagnose_wording import wording
 from .model import Departure, Signature
 
 ENDS = Ends(
@@ -84,7 +87,6 @@ KNOWN = re.compile(
     r"(?:a timing diagram, which Mermaid has no form for|(?:since )?Mermaid has no timing diagram)\.?", re.I
 )
 FENCE = re.compile(r"(`{3,}|~{3,}) *(?:plantuml|puml)", re.I)  # nothing else on its line
-LITERAL = re.compile(r"[^*?\[\]!\\]+")  # a path pattern that names one file, with no sign of a pattern
 
 
 def find(place: Place) -> Target:
@@ -99,7 +101,7 @@ def judge(page: str, before: Began, log: Explains, run: Run) -> Verdict | Questi
         return early
     was, now = before.state, state(run.place)
     explains = either(gained(page), log)
-    if set(_entries(was)) <= set(_entries(now)):  # an entry that went is no part of the task
+    if set(entries_of(was)) <= set(entries_of(now)):  # an entry that went is no part of the task
         explains = either(explains, settings_but(f"{identity.current().namespace}.departures"))
     return guard(ENDS, _judged(page, before, now, run), before, explains)
 
@@ -107,7 +109,7 @@ def judge(page: str, before: Began, log: Explains, run: Run) -> Verdict | Questi
 def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Question:
     was = before.state
     covered = {*now.covered, *was.covered}
-    common = spoiled(ENDS, before, now, [(path, Signature.PLANTUML) for path in covered])
+    common = spoiled(ENDS, before, now, page, [(path, Signature.PLANTUML) for path in covered])
     if common is not None:
         return common
     if page not in now.texts:
@@ -128,8 +130,8 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
     if len(now.covered) > 1 and set(now.covered) <= set(gains):
         return ENDS.named("WIDE")
     allowing = _allowing(now, page)
-    fresh = [entry for entry in _entries(now) if entry not in _entries(was)]
-    if gains != [page] or not all(_names_alone(entry, page) for entry in (*allowing, *fresh)):
+    fresh = [entry for entry in entries_of(now) if entry not in entries_of(was)]
+    if gains != [page] or not all(names_alone(entry, page) for entry in (*allowing, *fresh)):
         return ENDS.asked("KIND", messages.st3_kind(page, gains))
     if standing:
         return ENDS.named("TRACE", *(messages.st0_trace(page, sig.value) for sig in standing))
@@ -139,7 +141,7 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
     if red is not None:
         return red
     reasons = [entry.reason for entry in allowing]
-    shown = messages.st3_reasons(reasons)
+    shown = messages.st0_reasons(reasons)
     if all(KNOWN.fullmatch(" ".join(reason.split())) for reason in reasons):
         return ENDS.named("DECLARED", shown)
     return ENDS.asked("OTHER-REASON", messages.st3_other_reason(), shown)
@@ -173,7 +175,7 @@ def _as_asked(old: str, new: str) -> bool:
         opener, *held, closer = now[at : at + size] if len(now) == len(before) + size else ["", ""]
         fence = FENCE.fullmatch(opener)
         if fence and tuple(held) == DIAGRAM and closer == fence[1] and now[:at] + now[at + size :] == before:
-            fences = (wording(text).count(FENCE_OPENS) for text in (new, old))
+            fences = (sum(each.startswith(OPENS) for each in wording(text)) for text in (new, old))
             return next(fences) == next(fences) + 1  # one inside a comment or another fence is none
     return False
 
@@ -181,25 +183,13 @@ def _as_asked(old: str, new: str) -> bool:
 # ---------------------------------------------------------------- the entries
 
 
-def _entries(held: State) -> tuple[Departure, ...]:
-    return held.dials.departures if held.dials is not None else ()
-
-
 def _allowing(now: State, path: str) -> list[Departure]:
     """The entries that allow PlantUML in the page."""
     return [
         entry
-        for entry, reached in zip(_entries(now), now.entries, strict=True)
+        for entry, reached in zip(entries_of(now), now.entries, strict=True)
         if Signature.PLANTUML in entry.allow and path in reached
     ]
-
-
-def _names_alone(entry: Departure, path: str) -> bool:
-    """Whether an entry names the page alone, by its path: no sign of a pattern, no negation, no second
-    path. A pattern that reaches the page alone today, or a path of a document still to come, may let a
-    diagram pass tomorrow. So may a bare file name, which fits in every folder."""
-    names = {f"/{path}", path} if "/" in path else {f"/{path}"}
-    return all(LITERAL.fullmatch(each) and each in names for each in entry.paths)
 
 
 ST3 = Scenario(

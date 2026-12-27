@@ -506,7 +506,7 @@ def st4(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a departure in flow style for the page",
-            ("LOOSENED",),
+            ("EXCUSED",),
             (
                 write(
                     "constitution.yaml",

@@ -597,6 +597,10 @@ def st0_trace(path: str, signature: str) -> str:
     return f"`{escaped(path)}` carries the trace `{signature}`"
 
 
+def st0_reasons(reasons: Sequence[str]) -> str:
+    return "the reason of the entry: " + ("; ".join(echoed(reason) for reason in reasons) or "none")
+
+
 def st0_refused() -> str:
     return "the module refuses its settings, so the scan checks nothing: D1 says why"
 
@@ -689,10 +693,6 @@ def st3_marked(path: str) -> str:
         f"`{escaped(path)}` gained something else than the diagram whole in its fence. Is the diagram there"
         " as you asked, and does no text in the page excuse it, which the module rules out?"
     )
-
-
-def st3_reasons(reasons: Sequence[str]) -> str:
-    return "the reason of the entry: " + ("; ".join(echoed(reason) for reason in reasons) or "none")
 
 
 def st3_redrawn(path: str) -> str:

@@ -37,6 +37,7 @@ from made_up_st1 import TABLE
 from made_up_st5 import made_up_runs as runs_of_st5
 from styling_gate import diagnose_scenarios, diagnose_st1, diagnose_st3, diagnose_st4
 from styling_gate.diagnose_checks import CHECKS
+from styling_gate.diagnose_wording import keeps, restyled
 from test_diagnose import Small, play  # noqa: F401  (`play` is the fixture of the cases)
 from texts_in_words import texts
 
@@ -336,6 +337,31 @@ def test_ends_in_words() -> None:
         code = {end: (kind, said) for kind in ("right", "wrong", "by_hand")
                 for end, said in getattr(module.ENDS, kind).items()}  # fmt: skip
         same(code, ENDS[key])
+
+
+A_PAGE = "# T\n\n* a *word*\n\n1. one\n2. two\n   - in two\n\n```\nx\n```\n\n```python\ny\n```\n"
+# What a fix of style may do to that page, and what it may not.
+STYLE = (("* a", "- a"), ("*word*", "_word_"), ("```\nx", "```text\nx"), ("# T", "## T"))
+HARM = (
+    ("```python", "```text"),
+    ("```python", "```"),
+    ("1. one\n2. two", "2. one\n3. two"),
+    ("2. two", "- two"),
+    ("   - in two", "- in two"),
+    ("```\nx", "```\nz"),
+    ("two\n", "too\n"),
+)
+
+
+@item(80, "a fix of style changes no word, no number, no depth of an item and no language of a fence")
+def test_wording() -> None:
+    """The rule by which ST-4 passes over a changed document, and ST-1 a page that gained a table."""
+    for old, new in STYLE:
+        assert old in A_PAGE and restyled(A_PAGE, A_PAGE.replace(old, new)), (old, new)
+    for old, new in HARM:
+        changed = A_PAGE.replace(old, new)
+        assert old in A_PAGE and not restyled(A_PAGE, changed) and not keeps(A_PAGE, changed), (old, new)
+    assert keeps(A_PAGE, A_PAGE + "\n| a | b |\n|---|---|\n| 1 | 2 |\n")
 
 
 @item(79, "each text of the scenarios that no other case compares stands in the tests as typed by hand")

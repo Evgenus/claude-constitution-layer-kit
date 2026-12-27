@@ -57,7 +57,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp("the skill, a table with a short row", ("TRACE",), (SKILL, write(path, text + SHORT_ROW))),
         MadeUp(
             "the skill, an empty cell, and a departure for it",
-            ("LOOSENED",),
+            ("EXCUSED",),
             (
                 SKILL,
                 write(path, text + EMPTY_CELL),
