@@ -9,14 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from urllib.parse import unquote
 
 from constitution_layer_kit.model import Finding
 
 from . import lychee, messages
 from .anchors import explicit_anchors
 from .links import find_links
-from .lint import target_of
+from .lint import fragment_of, target_of
 from .lychee import Break, BreakKind
 from .masking import Masked, line_of, mask
 from .model import Link, LinkKind, Switch
@@ -79,7 +78,7 @@ def _unwritten_anchor(
     document named."""
     if link.kind is LinkKind.USAGE:
         return None  # its definition is the link that is resolved
-    target, fragment = target_of(rel, link.destination), _fragment(link)
+    target, fragment = target_of(rel, link.destination), fragment_of(link)
     if target is None or not fragment or target not in anchors or fragment in anchors[target]:
         return None
     if (rel, target, fragment) in broken:
@@ -95,10 +94,6 @@ def _unwritten_anchor(
     return None
 
 
-def _fragment(link: Link) -> str:
-    return unquote(link.destination.split("#", 1)[1]) if "#" in link.destination else ""
-
-
 def _of_break(b: Break, links: list[Link], texts: Mapping[str, str]) -> Finding:
     """The finding names the destination as the document wrote it, where the link can be told."""
     text = texts.get(b.source, "")
@@ -108,7 +103,7 @@ def _of_break(b: Break, links: list[Link], texts: Mapping[str, str]) -> Finding:
             for link in links
             if line_of(text, link.start) <= b.line <= line_of(text, link.end)
             and target_of(b.source, link.destination) == b.target
-            and (_fragment(link) or None) == b.fragment
+            and (fragment_of(link) or None) == b.fragment
         ),
         b.target + (f"#{b.fragment}" if b.fragment else ""),
     )

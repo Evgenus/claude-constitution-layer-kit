@@ -59,6 +59,13 @@ def _unfenced(text: str) -> str:
     return text
 
 
+def without_code(text: str) -> str:
+    """A text with each fenced block and code span blanked, its line ends kept."""
+    for start, end in _code_ranges(text):
+        text = text[:start] + re.sub(r"[^\n]", " ", text[start:end]) + text[end:]
+    return text
+
+
 def _code_ranges(text: str) -> list[tuple[int, int]]:
     """The character ranges of fenced blocks and, outside them, of code spans."""
     fences, spans = _code_parts(text)

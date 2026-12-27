@@ -753,7 +753,7 @@ def test_t10() -> None:
     pairs: list[tuple[dict[str, object], str]] = [
         (
             own(tone="plain"),
-            "BROKEN: constitution.yaml: const-language.tone is no dial of this module — fix: a misspelt dial would be ignored in silence, so none is: write one of severity, log_dir, territories, grade_ceiling, sentence_words, levels, forbidden, simpler, exceptions, departures",  # noqa: E501 — a golden line is typed whole
+            "BROKEN: constitution.yaml: const-language.tone is no dial of this module — fix: a misspelt dial would be ignored in silence, so none is: write one of severity, log_dir, territories, grade_ceiling, sentence_words, levels, forbidden, simpler, exceptions, departures, accepted",  # noqa: E501 — a golden line is typed whole
         ),
         (
             own(territories=[]),
@@ -882,7 +882,7 @@ def test_t10() -> None:
         ),
         (
             {NAMESPACE: {"x" * 70 + "\n" + "y" * 20: 1}},
-            "BROKEN: constitution.yaml: const-language.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\nyyyyyyyyy… [91 characters] is no dial of this module — fix: a misspelt dial would be ignored in silence, so none is: write one of severity, log_dir, territories, grade_ceiling, sentence_words, levels, forbidden, simpler, exceptions, departures",  # noqa: E501 — a golden line is typed whole
+            "BROKEN: constitution.yaml: const-language.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\nyyyyyyyyy… [91 characters] is no dial of this module — fix: a misspelt dial would be ignored in silence, so none is: write one of severity, log_dir, territories, grade_ceiling, sentence_words, levels, forbidden, simpler, exceptions, departures, accepted",  # noqa: E501 — a golden line is typed whole
         ),
         (
             own(levels={"x" * 70 + "\n" + "y" * 20: "error"}),
@@ -2674,7 +2674,10 @@ def test_t36() -> None:
 
 # The module's other entry files, beside the harness's, each with its clause and closing line typed by hand:
 # the shared items about the interpreter's floor and the shared package run each.
-ENTRY_FILES = (EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),)
+ENTRY_FILES = (
+    EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
+)
 
 SUBJECT = Subject(
     harness=H,
