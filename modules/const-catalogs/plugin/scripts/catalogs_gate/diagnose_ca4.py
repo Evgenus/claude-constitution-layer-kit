@@ -157,6 +157,6 @@ CA4 = Scenario(
     " included; the scan's last line names that number, and no gap is filled",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.12,
+    price=0.1,
     find=find,
 )

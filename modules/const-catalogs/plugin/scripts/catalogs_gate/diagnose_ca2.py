@@ -227,7 +227,7 @@ CA2 = Scenario(
     " number that its catalog ever held; its file and its id are renamed, and every reference to it follows",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.2,
+    price=0.13,
     find=find,
     asks_reader=True,
 )
