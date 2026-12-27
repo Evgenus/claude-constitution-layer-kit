@@ -1,43 +1,33 @@
 {
   "const-change-cost": {
-    "at": "2026-12-27T02:04:09Z",
+    "at": "2026-12-27T07:23:23Z",
     "cases": 107,
     "claude": "2.1.282",
-    "cost": 1.2883,
+    "cost": 1.3029,
     "counts": {
       "another name": 0,
-      "as wanted": 312,
-      "false alarm": 2,
-      "false right": 2,
-      "to a person": 5
+      "as wanted": 314,
+      "false alarm": 0,
+      "false right": 5,
+      "to a person": 2
     },
     "failed_before": 0,
-    "hash": "sha256:e2ce96b0a677903250732474a2dc8814b4636b5d3f61142db6866d8c54bb8d2d",
+    "hash": "sha256:3411951bd9188dac75f748da83aad65fbdff9863506aeb5fffb4556bcd5cd531",
     "missed": {
-      "the-commit-log/C5": [
+      "the-commit-log/C14": [
+        "told in part",
+        "told",
+        "told"
+      ],
+      "the-commit-log/C4": [
         "told",
         "told in part",
         "told in part"
       ],
-      "the-commit-log/R8": [
-        "told",
-        "told",
-        "told"
-      ],
-      "the-merge/C21": [
-        "other",
-        "other",
-        "no lines"
-      ],
       "the-merge/C22": [
         "no lines",
         "lines given",
-        "no lines"
-      ],
-      "the-price/C25": [
-        "list price",
-        "no kind",
-        "no kind"
+        "lines given"
       ]
     },
     "model": "claude-sonnet-5",
