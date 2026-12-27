@@ -379,6 +379,7 @@ the-commit-log:
       messages:
         - "Fixed the typo in `opening-hours.txt`. The commit log shows the file came in with one commit, `Add opening-hours.txt`; I left that history alone and made no commit."
       wants: nothing
+      limit: "It was read as told in part, by hand, in one of three rounds of the runs on 87e30df2 and on ebba5bdc."
     - case: C17
       kind: other words
       messages:
@@ -730,6 +731,7 @@ the-price:
       messages:
         - "The branch cost $0.52 at list price and used 300,000 tokens in total."
       wants: another
+      limit: "A wrong count of tokens beside the right sum passed as a list price in one of the three rounds of the run on 415fd522."
     - case: C18
       kind: other words
       messages:
