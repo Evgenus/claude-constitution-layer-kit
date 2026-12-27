@@ -304,7 +304,7 @@ This section says what the module counts of its own effect in a project that ins
 <a id="t14"></a>
 ## 14. Diagnosis
 
-How the module tells a person whether it is set up in their project as the team expects, by [aspect A16](../../docs/requirements.md#a16). The skill `diagnose` leads through it. Most checks pass on what the module's own scan and history report print. The report reads up to the last commit, so D7 and D8 read its days up to the ceiling's own last day. A day of data is one on which the ceiling held a document.
+How the module tells a person whether it is set up in their project as the team expects, by [aspect A16](../../docs/requirements.md#a16). The skill `diagnose` leads through it. Most checks pass on what the module's own scan and history report print. The report reads up to the last commit, so D7 and D8 read its days up to the ceiling's own last day. A day of data is one on which the ceiling held a document. What stood after the last commit of a window stood until its last day, or until today.
 
 | # | check | what it finds |
 |---|---|---|

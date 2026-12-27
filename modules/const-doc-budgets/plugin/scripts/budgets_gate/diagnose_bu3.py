@@ -117,9 +117,8 @@ def _of_the_numbers(folder: Folder, new: Sequence[Ceiling], now: State, place: P
     shown = [messages.bu0_ceiling(ceiling) for ceiling in new]
     data = {ceiling.name: _data(place, ceiling, ceiling.window.start) for ceiling in new}
     shown += [messages.bu3_report_says(name, held.longest, held.thumb) for name, held in data.items() if held]
-    if any(
-        ceiling.level is Level.ERROR and _days(ceiling, data[ceiling.name]) < WINDOW_DAYS for ceiling in new
-    ):
+    days = {name: held.days if held is not None else 0 for name, held in data.items()}
+    if any(ceiling.level is Level.ERROR and days[ceiling.name] < WINDOW_DAYS for ceiling in new):
         return ENDS.named("EARLY", *shown)
     for ceiling in new:
         opens, ends = ceiling.window.start, ceiling.window.end
@@ -138,11 +137,6 @@ def _of_the_numbers(folder: Folder, new: Sequence[Ceiling], now: State, place: P
         if ceiling.window.days < WINDOW_DAYS and whole and whole.first < ceiling.window.start:
             return ENDS.named("SHORT", *shown, messages.bu3_longer(ceiling.name, whole.first))
     return ENDS.named("FROM-DATA", *shown)
-
-
-def _days(ceiling: Ceiling, held: Data | None) -> int:
-    """The days from the first document in the window to the window's end."""
-    return (ceiling.window.end - held.first).days if held is not None else 0
 
 
 def _data(place: Place, ceiling: Ceiling, since: datetime.date) -> Data | None:

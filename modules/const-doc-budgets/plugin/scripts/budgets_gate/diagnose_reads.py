@@ -98,13 +98,18 @@ class Data:
 def report_data(lines: Sequence[str], ends: Mapping[str, datetime.date | None]) -> dict[str, Data]:
     """For each ceiling of `ends`, its data from the report's day lines up to its last day, or to the last
     commit where that is None. The report has no end of its own: it reads up to the last commit, so a window
-    that ends before is read from its days alone. A day on which the ceiling held no document is no day of
-    data, so a ceiling with no such day is left out."""
+    that ends before is read from its days alone. A day of data is one on which the ceiling held a document.
+    What stood after the last commit of a window stood until its last day, or until today. A ceiling with no
+    day of data is left out."""
     days: dict[str, list[tuple[datetime.date, str, int]]] = {}
+    empty: dict[str, set[datetime.date]] = {}  # the commit days on which a ceiling held no document
     for line in lines:
-        if (held := DAY.fullmatch(line)) and held["longest"]:
+        if held := DAY.fullmatch(line):
             day = datetime.date.fromisoformat(held["day"])
-            days.setdefault(held["name"], []).append((day, held["path"], number(held["longest"])))
+            if held["longest"]:
+                days.setdefault(held["name"], []).append((day, held["path"], number(held["longest"])))
+            else:
+                empty.setdefault(held["name"], set()).add(day)
     found: dict[str, Data] = {}
     for name, end in ends.items():
         within = [each for each in days.get(name, []) if end is None or each[0] <= end]
@@ -112,7 +117,10 @@ def report_data(lines: Sequence[str], ends: Mapping[str, datetime.date | None]) 
             continue
         top = longest([(path, length) for _, path, length in within])
         assert top is not None  # there is a day with a document
-        found[name] = Data(within[0][0], within[-1][0], top[1], top[0], rule_of_thumb(top[1]))
+        last = within[-1][0]
+        gone = any(last < day and (end is None or day <= end) for day in empty.get(name, ()))
+        until = last if end is None or gone else max(last, min(end, datetime.date.today()))
+        found[name] = Data(within[0][0], until, top[1], top[0], rule_of_thumb(top[1]))
     return found
 
 

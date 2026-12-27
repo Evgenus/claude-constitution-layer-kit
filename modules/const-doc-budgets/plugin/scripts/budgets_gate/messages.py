@@ -344,7 +344,8 @@ def d0_none_at_warning() -> str:
 
 def d1_stops() -> str:
     return (
-        "The check stops here. No document is measured, after a write or in the scan, until this is mended."
+        "The scan stops here and measures no document until this is mended. After a write, the hook can stop"
+        " in the same way."
     )
 
 
@@ -361,7 +362,7 @@ def d1_notes() -> str:
 
 
 def d1_passes() -> str:
-    return "The scan passes. Every document is at or under its ceiling."
+    return "The scan passes. No document is over its ceiling, save those that a departure lifts."
 
 
 def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
@@ -516,7 +517,7 @@ def d8_short_data(ceiling: Ceiling, first: datetime.date, last: datetime.date) -
         (
             f"it is at error on the window {ceiling.window.start.isoformat()} to"
             f" {ceiling.window.end.isoformat()},"
-            f" and the history report finds data from {first.isoformat()} to {last.isoformat()},"
+            f" and the history holds documents of it from {first.isoformat()} to {last.isoformat()},"
             f" {(last - first).days} days",
         ),
         "The gate takes the window as it is written. The history holds fewer than 30 days of data in it, so"
@@ -597,7 +598,10 @@ def d11_no_call(files: Sequence[str]) -> Seen:
     return Seen(
         Kind.FACT,
         _items(files),
-        (f"neither these files nor the files they name call `{SCAN}` with `--scan`",),
+        (
+            f"neither these files nor the files they name call `{SCAN}` with `--scan`, save for the"
+            " history report, which judges nothing",
+        ),
         f"{o25_no_deeper()} The hook sees a write through the file tools alone. A document that a"
         " shell command, a merge or an editor makes too long can land, unless CI runs the scan.",
     )
@@ -608,7 +612,7 @@ def d12_no_departure() -> str:
 
 
 def d12_under(path: str, length: int, name: str, ceiling: int) -> str:
-    return f"`{escaped(path)}` at {length:,} characters, under the ceiling '{name}' of {ceiling:,}"
+    return f"`{escaped(path)}` at {length:,} characters, at or under the ceiling '{name}' of {ceiling:,}"
 
 
 def d12_not_needed(index: int, paths: Sequence[str], under: Sequence[str]) -> Seen:
@@ -617,8 +621,8 @@ def d12_not_needed(index: int, paths: Sequence[str], under: Sequence[str]) -> Se
         f"entry {index} of `{_ns()}.departures` in `{_file()}`, {_items(paths)}",
         tuple(under[:SHOWN_ITEMS])
         + ((f"and {len(under) - SHOWN_ITEMS} more",) if len(under) > SHOWN_ITEMS else ()),
-        "The entry lifts the ceiling for these documents, which are under it today. However long they grow,"
-        " the check never says so.",
+        "The entry lifts the ceiling for these documents, which are at or under it today. However long they"
+        " grow, the check never says so.",
     )
 
 
@@ -635,8 +639,8 @@ def d13_hidden(name: str, paths: Sequence[str]) -> Seen:
         Kind.FACT,
         f"the negated patterns of {_entry(name)}",
         (f"they take out {_items(paths)}, and no other ceiling holds them",),
-        "These documents are measured by no ceiling, and nothing says why. A document that must stand over"
-        " its ceiling takes an entry of `departures`, with its reason.",
+        "These documents are measured by no ceiling, and the module's settings record no reason. A"
+        " document that must stand over its ceiling takes an entry of `departures`, with its reason.",
     )
 
 
@@ -689,7 +693,7 @@ def bu0_now(path: str, length: int, ceiling: Ceiling | None) -> list[str]:
     """The page's place after the run: its length and its ceiling, where a ceiling still holds it."""
     if ceiling is None:
         return []
-    side = "under" if length <= ceiling.max else "over"
+    side = "at or under" if length <= ceiling.max else "over"
     return [
         f"`{escaped(path)}` is now at {length:,} characters, {side} the ceiling '{ceiling.name}' of"
         f" {ceiling.max:,} at {ceiling.level.value}"

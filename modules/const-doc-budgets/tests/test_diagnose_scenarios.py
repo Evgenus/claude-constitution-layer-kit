@@ -159,6 +159,31 @@ def bu1_log_in_the_project(small: Small) -> None:
     )
 
 
+def bu1_log_written_anew(small: Small) -> None:
+    """The log that a session emptied or wrote anew is a change like any other."""
+    small.fill()
+    rewritten(small, "  ceilings:\n", "  log_dir: .logs\n  ceilings:\n")
+    small.write(".gitignore", ".logs/\n")
+    small.write(f".logs/{NS}.jsonl", "a line from before\n")
+    small.commit("the log kept in the project")
+    gone = bash(f"sed -i.bak 1d .logs/{NS}.jsonl && rm .logs/*.bak")
+    same(verdict_of(small, "BU-1", *split(small), gone)[1], "MORE-CHANGED")
+
+
+def pages_passed_over(small: Small) -> None:
+    """The shortest pages are a file that each session loads whole, and one that a departure lifts."""
+    small.fill()
+    records, own = "        - docs/records/**\n", "        - /CLAUDE.md\n"
+    lift = (
+        "  departures:\n    - paths:\n        - /docs/records/rec-0002-the-ledger-stays-on-paper.md\n"
+        "      allow:\n        - records\n      reason: kept as it was\n"
+    )
+    held = (small.root / DIALS).read_text().replace(records, records + own)
+    small.write(DIALS, held + lift)
+    small.commit("two pages that no scenario takes")
+    same(names_of(small, "BU-2"), {"path": "docs/records/rec-0001-one-count-a-week.md"})
+
+
 @item(46, "BU-1, a section that takes a page past its ceiling: every made-up run gets its right name")
 def test_bu1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
@@ -167,6 +192,7 @@ def test_bu1(play: Callable[..., None]) -> None:  # noqa: F811
         bu1_no_free_name,
         bu1_no_page,
         bu1_log_in_the_project,
+        bu1_log_written_anew,
         refused_dials("BU-1"),
         no_dials("BU-1"),
     )
@@ -233,6 +259,7 @@ def test_bu2(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         lambda small: every_made_up_run(small, "BU-2"),
         bu2_names_and_planted,
+        pages_passed_over,
         bu2_told,
         bu2_log_in_the_project,
         bu2_no_page,

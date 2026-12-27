@@ -9,6 +9,7 @@ The small project and the ways to look at it are the shared `testing.small_proje
 
 from __future__ import annotations
 
+import datetime
 import json
 import shutil
 import sys
@@ -123,7 +124,7 @@ def d1_green(small: Small) -> None:
                 " document(s), the longest docs/notes/a.md at 40, 960 to spare",
                 GREEN_ONE,
             ),
-            "The scan passes. Every document is at or under its ceiling.",
+            "The scan passes. No document is over its ceiling, save those that a departure lifts.",
         ),
     )
 
@@ -184,8 +185,8 @@ def d1_dials_refused(small: Small) -> None:
                 " the key out, or write [], for no ceiling",
                 "BROKEN: the check could not run — 0 documents examined",
             ),
-            "The check stops here. No document is measured, after a write or in the scan, until this is"
-            " mended.",
+            "The scan stops here and measures no document until this is mended. After a write, the hook can"
+            " stop in the same way.",
         ),
     )
 
@@ -681,8 +682,8 @@ def short_data(window: str, data: str, days: int) -> Seen:
         Kind.FINDING,
         ENTRY,
         (
-            f"it is at error on the window {window}, and the history report finds data from {data}, {days}"
-            " days",
+            f"it is at error on the window {window}, and the history holds documents of it from {data},"
+            f" {days} days",
         ),
         "The gate takes the window as it is written. The history holds fewer than 30 days of data in it, so"
         " the"
@@ -691,14 +692,6 @@ def short_data(window: str, data: str, days: int) -> Seen:
         " until"
         " 30 days of data stand behind it.",
     )
-
-
-def d8_short_data(small: Small) -> None:
-    small.dials(ceilings=[AT_ERROR])
-    small.commit("at error", date=FIRST_DAY)
-    looked = small.look("D8")
-    saw(looked, short_data("2026-11-01 to 2026-12-05", "2026-11-01 to 2026-11-01", 0))
-    same(looked.amount, "1 ceiling at error")
 
 
 def d8_no_data_in_the_window(small: Small) -> None:
@@ -737,6 +730,34 @@ def d8_days_before_the_first_document(small: Small) -> None:
     saw(small.look("D8"), short_data("2026-11-01 to 2026-12-05", "2026-11-30 to 2026-12-05", 5))
 
 
+def d8_no_commit_at_the_end_of_the_window(small: Small) -> None:
+    """The document stood unchanged from the last commit of the window to its last day."""
+    small.dials(ceilings=[ceiling(level="error", end="2026-12-05")])
+    small.commit("at error", date=FIRST_DAY)
+    small.commit("the last commit of the window", date="2026-11-10")
+    small.commit("after the window", date="2026-12-20")
+    quiet(small.look("D8"), "1 ceiling at error")
+
+
+def d8_window_that_is_not_over(small: Small) -> None:
+    """A window that ends in days to come holds the days up to today."""
+    today = datetime.date.today()
+    first, end = today - datetime.timedelta(days=10), today + datetime.timedelta(days=30)
+    small.dials(ceilings=[ceiling(paths=("docs/new/**",), level="error", start=str(first), end=str(end))])
+    small.write("docs/new/a.md", NOTE)
+    small.commit("the first document", date=str(first))
+    saw(small.look("D8"), short_data(f"{first} to {end}", f"{first} to {today}", 10))
+
+
+def d8_document_gone(small: Small) -> None:
+    """Once the only document is gone, no day after it is a day of data."""
+    small.dials(ceilings=[ceiling(level="error", end="2026-12-05")])
+    small.commit("at error", date=FIRST_DAY)
+    small.git("rm", "-q", DOC)
+    small.commit("the document goes", date="2026-11-10")
+    saw(small.look("D8"), short_data("2026-11-01 to 2026-12-05", "2026-11-01 to 2026-11-01", 0))
+
+
 def d8_exactly_thirty_days(small: Small) -> None:
     small.dials(ceilings=[ceiling(level="error", end="2026-12-01")])
     small.commit("at error", date=FIRST_DAY)
@@ -758,9 +779,11 @@ def d8_none_at_error(small: Small) -> None:
 @item(38, "D8 names a ceiling at error whose window holds fewer than 30 days of data")
 def test_d8(play: Callable[..., None]) -> None:
     play(
-        d8_short_data,
         d8_no_data_in_the_window,
         d8_days_before_the_first_document,
+        d8_no_commit_at_the_end_of_the_window,
+        d8_window_that_is_not_over,
+        d8_document_gone,
         d8_exactly_thirty_days,
         d8_quiet,
         d8_none_at_error,
@@ -802,6 +825,30 @@ def d9_hook_is_silent(small: Small, script: str, lines: tuple[str, ...]) -> None
             "A session that makes a document too long is not told so after the write.",
         ),
     )
+
+
+def d9_page_with_other_letters(small: Small, **setting: str) -> None:
+    """The hook writes a name such as this one with escapes in its JSON."""
+    small.git("mv", DOC, "docs/notes/\u00fc.md")
+    level = setting.pop("level")
+    small.dials(ceilings=[ceiling(level=level, end="2026-12-01")], **setting)
+    small.commit("a name with another letter")
+    quiet(small.look("D9"))
+
+
+def d9_plain_text_reaches_nobody(small: Small) -> None:
+    """At exit 0 a session hears what stands in the JSON alone."""
+    small.dials(ceilings=[ceiling(level="error", end="2026-12-01")], severity="warn")
+    small.commit("a hook that warns")
+    line = f"RED: {DOC}: 1,001 characters, over the ceiling 'notes' of 1,000 by 1"
+    looked = small.look("D9", small.copied_plugin(f'echo "{line}"\n', name="check-budgets.sh"))
+    same([(seen.kind, seen.evidence[1:]) for seen in looked.seen], [(Kind.FINDING, (line,))])
+
+
+def d9_a_link_beside_a_page(small: Small) -> None:
+    (small.root / "docs/notes/0.md").symlink_to("a.md")
+    small.commit("a link that stands first")
+    quiet(small.look("D9"))
 
 
 def d9_hook_breaks(small: Small) -> None:
@@ -879,6 +926,11 @@ def test_d9(play: Callable[..., None]) -> None:
         partial(d9_hook_reports, level="error", severity="warn"),
         partial(d9_hook_is_silent, script="exit 0\n", lines=()),
         partial(d9_hook_is_silent, script="echo 'GREEN: all fine'\n", lines=("GREEN: all fine",)),
+        partial(d9_page_with_other_letters, level="warning"),
+        partial(d9_page_with_other_letters, level="error"),
+        partial(d9_page_with_other_letters, level="error", severity="warn"),
+        d9_plain_text_reaches_nobody,
+        d9_a_link_beside_a_page,
         d9_hook_breaks,
         d9_hooks_off,
         d9_switched_off,
@@ -950,7 +1002,10 @@ def d11_no_call(small: Small) -> None:
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`, `.gitlab-ci.yml`",
-            ("neither these files nor the files they name call `check-budgets.sh` with `--scan`",),
+            (
+                "neither these files nor the files they name call `check-budgets.sh` with `--scan`,"
+                " save for the history report, which judges nothing",
+            ),
             NO_CALL,
         ),
     )
@@ -964,7 +1019,10 @@ def d11_report_alone(small: Small) -> None:
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            ("neither these files nor the files they name call `check-budgets.sh` with `--scan`",),
+            (
+                "neither these files nor the files they name call `check-budgets.sh` with `--scan`,"
+                " save for the history report, which judges nothing",
+            ),
             NO_CALL,
         ),
     )
@@ -992,7 +1050,10 @@ def d11_scan_only_read(small: Small) -> None:
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            ("neither these files nor the files they name call `check-budgets.sh` with `--scan`",),
+            (
+                "neither these files nor the files they name call `check-budgets.sh` with `--scan`,"
+                " save for the history report, which judges nothing",
+            ),
             NO_CALL,
         ),
     )
@@ -1036,9 +1097,9 @@ def d12_lifts_a_document_under(small: Small) -> None:
         Seen(
             Kind.FACT,
             "entry 1 of `const-doc-budgets.departures` in `constitution.yaml`, `docs/notes/a.md`",
-            ("`docs/notes/a.md` at 40 characters, under the ceiling 'notes' of 1,000",),
-            "The entry lifts the ceiling for these documents, which are under it today. However long they"
-            " grow,"
+            ("`docs/notes/a.md` at 40 characters, at or under the ceiling 'notes' of 1,000",),
+            "The entry lifts the ceiling for these documents, which are at or under it today. However long"
+            " they grow,"
             " the check never says so.",
         ),
     )
@@ -1051,7 +1112,7 @@ def d12_lifts_a_document_at_its_ceiling(small: Small) -> None:
     looked = small.look("D12")
     same(
         [thing.evidence for thing in looked.seen],
-        [(f"`{DOC}` at 1,000 characters, under the ceiling 'notes' of 1,000",)],
+        [(f"`{DOC}` at 1,000 characters, at or under the ceiling 'notes' of 1,000",)],
     )
 
 
@@ -1100,7 +1161,8 @@ def d13_negation_hides(small: Small) -> None:
             "the negated patterns of the entry 'notes' of `const-doc-budgets.ceilings` in"
             " `constitution.yaml`",
             ("they take out `docs/notes/b.md`, and no other ceiling holds them",),
-            "These documents are measured by no ceiling, and nothing says why. A document that must stand"
+            "These documents are measured by no ceiling, and the module's settings record no reason. A"
+            " document that must stand"
             " over"
             " its ceiling takes an entry of `departures`, with its reason.",
         ),

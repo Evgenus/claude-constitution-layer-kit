@@ -9,11 +9,13 @@ import json
 import os
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.diagnose.stream import mapping
+from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.model import Severity
 
 from . import messages
@@ -199,11 +201,12 @@ def d9(project: Project) -> Iterator[Seen]:
     ]
     if not tracked:
         raise NothingToLookAt(messages.d9_no_document())
-    path = min(tracked, key=lambda each: (len(each), each))
+    plain = [path for path in tracked if not (whole := project.copy / path).is_symlink() and whole.is_file()]
+    if not plain:
+        raise CouldNotRun(messages.d9_no_plain_file(min(tracked)))
+    path = min(plain, key=lambda each: (len(each), each))
     ceiling = held[path]
     file = project.copy / path
-    if file.is_symlink() or not file.is_file():
-        raise CouldNotRun(messages.d9_no_plain_file(path))
     before = file.read_bytes()
     text = before.decode("utf-8", "replace")
     longer = text + "x" * (ceiling.max - characters(text) + 1)
@@ -220,18 +223,30 @@ def d9(project: Project) -> Iterator[Seen]:
         ran = project.script(SCAN, stdin=json.dumps(event))
     finally:
         file.write_bytes(before)
-    said = "\n".join(ran.lines)
+    said, context = "\n".join(ran.lines), _context(ran.lines)
     warns = project.dials is not None and project.dials.severity is Severity.WARN
     if ceiling.level is Level.WARNING:
-        told = ran.code == 0 and f"note: {path}: " in said
+        told = ran.code == 0 and f"note: {escaped(path)}: " in context
     elif warns:
-        told = ran.code == 0 and f"RED: {path}: " in said and "additionalContext" in said
+        told = ran.code == 0 and f"RED: {escaped(path)}: " in context
     else:
-        told = ran.code == 2 and f"RED: {path}: " in said
+        told = ran.code == 2 and f"RED: {escaped(path)}: " in said
     if ran.code == 1:
         yield messages.d9_hook_breaks(ran.lines[0] if ran.lines else "")
     elif not told:
         yield messages.d9_hook_is_silent(path, ceiling.name, ceiling.level.value, ran.code, ran.lines[:1])
+
+
+def _context(lines: Sequence[str]) -> str:
+    """What the hook hands to the model by its JSON. Plain text at exit 0 never reaches a session."""
+    found = []
+    for line in lines:
+        try:
+            held = mapping(mapping(json.loads(line)).get("hookSpecificOutput")).get("additionalContext")
+        except (ValueError, RecursionError):
+            continue
+        found.append(held if isinstance(held, str) else "")
+    return "\n".join(found)
 
 
 def d10(project: Project) -> Iterator[Seen]:
