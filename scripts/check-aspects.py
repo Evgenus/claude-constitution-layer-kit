@@ -200,7 +200,9 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
+import kit_check
 import kit_coverage
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, at, captured, read
 from kit_evals import (
     EVAL_MODEL,
     EVALS,
@@ -218,7 +220,11 @@ from kit_module_doc import CLAUDE_PIN, DocumentError, cells, module_folders, pin
 from kit_pins import install_all
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check(
+    "check-aspects",
+    "0 rows examined",
+    "run with no arguments, with --run [--module NAME], or with --self-test",
+)
 SPEC = "docs/requirements.md"
 RUNNER_TIMEOUT = 1800  # seconds; the slowest runner takes a few minutes
 JOBS_ENV = "CONSTITUTION_KIT_JOBS"  # pytest-xdist workers, a number or `auto`; empty or unset: one process
@@ -295,23 +301,6 @@ WHY_SHARED_TABLE = (
 )
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    path: str
-    line: int
-    what: str
-    why: str
-    fix: str
-
-    def render(self) -> str:
-        where = f"{self.path}:{self.line}" if self.line else self.path
-        return f"RED: {where}: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
-
-
 @dataclass(frozen=True)
 class Row:
     anchor: str
@@ -360,17 +349,6 @@ class Module:
     held: dict[str, int]  # anchor → line in the rows section
     items: list[Item]
     acceptance: list[tuple[int, str]] = field(default_factory=list)  # the lines of section 10, as read
-
-
-def read(root: Path, path: str) -> str:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
 
 
 def plain(cell: str) -> str:
@@ -506,16 +484,16 @@ def gate_section(root: Path) -> list[tuple[int, str]]:
     """The lines (1-based number in the file, text) of the page of shared items: after the line that is
     its anchor alone on a line to the end of the page. BROKEN when the anchor stands nowhere or twice."""
     lines = read(root, SHARED_GATE).splitlines()
-    at = [number for number, line in enumerate(lines, start=1) if line.strip() == SHARED_ANCHOR]
-    if len(at) != 1:
+    stands = [number for number, line in enumerate(lines, start=1) if line.strip() == SHARED_ANCHOR]
+    if len(stands) != 1:
         raise Broken(
             f"{SHARED_GATE} holds the anchor {SHARED_ANCHOR}"
-            f" {'nowhere on a line of its own' if not at else 'twice'}"
+            f" {'nowhere on a line of its own' if not stands else 'twice'}"
             " — why: the check reads the table of the shared items from that anchor to the next one, and"
             f" a section it cannot find is a table it cannot hold — fix: keep {SHARED_ANCHOR} alone on the"
             " line above the lead of the table"
         )
-    return [(number, lines[number - 1]) for number in range(at[0] + 1, len(lines) + 1)]
+    return [(number, lines[number - 1]) for number in range(stands[0] + 1, len(lines) + 1)]
 
 
 def check_shared(root: Path) -> tuple[list[Finding], int]:
@@ -532,8 +510,7 @@ def check_shared(root: Path) -> tuple[list[Finding], int]:
         if previous is None and number != SHARED_FIRST:
             findings.append(
                 Finding(
-                    SHARED_TESTS,
-                    line,
+                    at(SHARED_TESTS, line),
                     f"the first shared item is numbered {number}, not {SHARED_FIRST}",
                     WHY_SHARED_NUMBERS,
                     f"number the first item {SHARED_FIRST}, and give a new item a number no item has had, at"
@@ -543,8 +520,7 @@ def check_shared(root: Path) -> tuple[list[Finding], int]:
         elif previous is not None and number <= previous:
             findings.append(
                 Finding(
-                    SHARED_TESTS,
-                    line,
+                    at(SHARED_TESTS, line),
                     f"the shared item numbered {number} follows {previous}, and the numbers are not unique"
                     " and rising",
                     WHY_SHARED_NUMBERS,
@@ -561,8 +537,7 @@ def check_shared(root: Path) -> tuple[list[Finding], int]:
             if last <= first and found[2] is not None:
                 findings.append(
                     Finding(
-                        SHARED_GATE,
-                        line,
+                        at(SHARED_GATE, line),
                         f"the range {found[0]} ends at or below its start",
                         WHY_SHARED_TABLE,
                         "write one handle for one item, or a range with its lower number first, `S<n>–S<m>`",
@@ -576,8 +551,7 @@ def check_shared(root: Path) -> tuple[list[Finding], int]:
                 more = f" and {count - SHARED_SHOWN} more" if count > SHARED_SHOWN else ""
                 findings.append(
                     Finding(
-                        SHARED_GATE,
-                        line,
+                        at(SHARED_GATE, line),
                         f"the range {found[0]} names {', '.join(shown[:SHARED_SHOWN])}{more},"
                         " which the shared tests do not hold"
                         if found[2] is not None
@@ -679,8 +653,7 @@ def fixture_numbers(
     """The runner numbers a fixture item names, or the finding when a handle is no runner number."""
     if any(p not in ("", "T", "S") or s for p, _, _, s in parsed):
         return Finding(
-            module.path,
-            number,
+            at(module.path, number),
             f"the fixture item {handles} has a handle that is no runner number",
             WHY_HANDLES,
             "write a fixture item as its runner number, bare or under `T` or `S`",
@@ -704,7 +677,7 @@ def eval_case(module: Module, number: int, handles: str, proves: str, findings: 
             "write the case the item proves in that cell as a code span `evals/<case>/`, the folder's name"
             " of lowercase letters, digits and hyphens"
         )
-    findings.append(Finding(module.path, number, what, WHY_EVAL, fix))
+    findings.append(Finding(at(module.path, number), what, WHY_EVAL, fix))
     return None
 
 
@@ -737,8 +710,7 @@ def eval_findings(module: Module, directory: Path, header: int) -> list[Finding]
         if item.case not in folders:
             found.append(
                 Finding(
-                    module.path,
-                    item.line,
+                    at(module.path, item.line),
                     f"the eval item {item.handles} names `evals/{item.case}/`, a case folder the module"
                     " does not have",
                     WHY_EVAL,
@@ -751,8 +723,7 @@ def eval_findings(module: Module, directory: Path, header: int) -> list[Finding]
             names = listed([i.handles for i in same])
             found.append(
                 Finding(
-                    module.path,
-                    same[1].line,
+                    at(module.path, same[1].line),
                     f"the case `evals/{case}/` is named by the eval items {names}",
                     WHY_EVAL,
                     "keep one eval item for the case: merge the items, or name another case folder in one"
@@ -763,8 +734,7 @@ def eval_findings(module: Module, directory: Path, header: int) -> list[Finding]
         if case not in by_case:
             found.append(
                 Finding(
-                    module.path,
-                    header,
+                    at(module.path, header),
                     f"the case folder `evals/{case}/` is named by no eval item",
                     WHY_EVAL,
                     f"add an eval item whose 'what it proves' cell names `evals/{case}/` and whose rows"
@@ -783,8 +753,7 @@ def row_findings(
         if anchor not in matrix:
             found.append(
                 Finding(
-                    module.path,
-                    number,
+                    at(module.path, number),
                     f"item {handles} links #{anchor}, a row the matrix does not hold",
                     WHY_TAG,
                     "link a row the matrix holds, or remove the link",
@@ -793,8 +762,7 @@ def row_findings(
         elif anchor not in module.held:
             found.append(
                 Finding(
-                    module.path,
-                    number,
+                    at(module.path, number),
                     f"item {handles} names {matrix[anchor].handle}, a row the rows section does not hold",
                     WHY_SCOPE,
                     "remove the link, or add the row to the rows section if the module implements it",
@@ -811,8 +779,7 @@ def read_item(
     if len(parts) != 4:
         findings.append(
             Finding(
-                path,
-                number,
+                at(path, number),
                 f"the acceptance item has {len(parts)} cells, not 4",
                 WHY_TAG,
                 "give the item its four cells: item, kind, rows, what it proves",
@@ -824,8 +791,7 @@ def read_item(
     if parsed is None:
         findings.append(
             Finding(
-                path,
-                number,
+                at(path, number),
                 f"the item cell '{handles}' is not a list of handles and closed ranges",
                 WHY_HANDLES,
                 "write each handle out, as `T1–T4, T7` or `S101–S106, S111`",
@@ -836,8 +802,7 @@ def read_item(
     if kind is None:
         findings.append(
             Finding(
-                path,
-                number,
+                at(path, number),
                 f"the kind '{kind_cell}' of item {handles} is none of the set",
                 WHY_KIND,
                 "open the cell with one of `fixture`, `kit check`, `live`, `live, deferred`, `eval`,"
@@ -861,8 +826,7 @@ def read_item(
     elif not anchors or rest:
         findings.append(
             Finding(
-                path,
-                number,
+                at(path, number),
                 f"the rows cell of item {handles} is '{rows_cell}'",
                 WHY_TAG,
                 "link each row the item proves, [A1.4](../../docs/requirements.md#a1-4), or write"
@@ -902,8 +866,7 @@ def read_module(root: Path, directory: Path, matrix: dict[str, Row], findings: l
     if header is None or header[1] != ACCEPTANCE_HEADER:
         findings.append(
             Finding(
-                path,
-                header[0] if header else 0,
+                at(path, header[0] if header else 0),
                 "the acceptance table has no `rows` column",
                 WHY_TAG,
                 "make its header `| item | kind | rows | what it proves |` and give each item the row"
@@ -923,8 +886,7 @@ def read_module(root: Path, directory: Path, matrix: dict[str, Row], findings: l
         if not any(anchor in item.rows for item in module.items):
             findings.append(
                 Finding(
-                    path,
-                    number,
+                    at(path, number),
                     f"{matrix[anchor].handle} is held by the rows section and named by no acceptance item",
                     WHY_TAG,
                     "add it to the rows cell of each item that proves it, or an item that does",
@@ -957,7 +919,6 @@ def check_structure(
             findings.append(
                 Finding(
                     SPEC,
-                    0,
                     f"{row.handle} is given to a module, and no module's rows section holds it",
                     WHY_SCOPE,
                     "add the row to the rows section of the module that implements it",
@@ -967,7 +928,6 @@ def check_structure(
             findings.append(
                 Finding(
                     SPEC,
-                    0,
                     f"{row.handle} has the destination '{row.destination}', a destination the check"
                     " cannot class",
                     WHY_CLASSES,
@@ -982,7 +942,7 @@ def check_structure(
             )
         modules = [m for m in modules if m.name == only]
         findings = [
-            f for f in findings if f.path == modules[0].path
+            f for f in findings if f.place.partition(":")[0] == modules[0].path
         ]  # the matrix's own findings are the gate's
     return matrix, modules, findings + shared_findings, shared
 
@@ -1204,8 +1164,7 @@ def count_finding(module: Module, total: int) -> Finding | None:
         return None
     line, written = typed
     return Finding(
-        module.path,
-        line,
+        at(module.path, line),
         f"the Runner line of section 10 says {written} items green, and the runner's total is {total}",
         WHY_COUNT,
         f"write the runner's total on the Runner line of section 10: change `{written} items green` to"
@@ -1256,8 +1215,7 @@ def attach_results(module: Module, results: dict[int, bool], findings: list[Find
             else:
                 findings.append(
                     Finding(
-                        module.path,
-                        item.line,
+                        at(module.path, item.line),
                         f"item {item.handles} names runner item {n}, which the runner did not report",
                         WHY_RUN,
                         "remove the number from the item cell, or restore the item in the runner",
@@ -1267,7 +1225,6 @@ def attach_results(module: Module, results: dict[int, bool], findings: list[Find
         findings.append(
             Finding(
                 module.path,
-                0,
                 f"runner item {n} is named by no acceptance item",
                 WHY_RUN,
                 "add its number to the item cell that proves the same thing, or a new item",
@@ -1371,6 +1328,8 @@ def print_loose(modules: list[Module]) -> bool:
 def full_run(
     root: Path, only: str | None, runner: Callable[[Path, Module], dict[int, bool]] = run_runner
 ) -> int:
+    """The report under --run. Its RED line has a form of its own, since a red item is red with no finding,
+    so it prints its verdict itself and not through `kit_check.report`."""
     matrix, modules, findings, shared = check_structure(root, only)
     read_items = run_modules(root, modules, findings, runner)
     tally, red = print_rows(matrix, modules, only)
@@ -1391,16 +1350,9 @@ def full_run(
 
 def gate(root: Path) -> int:
     matrix, modules, findings, shared = check_structure(root)
-    for finding in findings:
-        print(finding.render())
-    if findings:
-        print(f"RED: {len(findings)} finding(s) — {counts(matrix, modules, shared)}")
-        return EXIT_RED
-    print(
-        "GREEN: every acceptance item names its rows, and every row a module holds has an item"
-        f" — {counts(matrix, modules, shared)}"
-    )
-    return EXIT_GREEN
+    examined = counts(matrix, modules, shared)
+    green = f"every acceptance item names its rows, and every row a module holds has an item — {examined}"
+    return kit_check.report(findings, green, examined)
 
 
 # --- self-test ---------------------------------------------------------------------------------
@@ -1537,19 +1489,6 @@ def shared_names(text: str, names: str) -> str:
     return f"the range {text} names {names}, which the shared tests do not hold"
 
 
-@dataclass
-class Tally:
-    """The cases a self-test group has run and the ones that failed."""
-
-    failed: int = 0
-    total: int = 0
-
-    def record(self, ok: bool) -> None:
-        """Count one case, failed unless `ok`."""
-        self.failed += 0 if ok else 1
-        self.total += 1
-
-
 N64 = entries(*range(101, 165))
 
 
@@ -1582,8 +1521,7 @@ def shared_green(tally: Tally) -> None:
             build(root, GOOD_TABLE, shared=shared_source(tests), gate=doc)
             found, read_count = check_shared(root)
         ok = not found and read_count == items_read
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] shared items: {name} is green, {items_read} read")
+        tally.judge(ok, f"shared items: {name} is green, {items_read} read")
         if not ok:
             print(f"        got: {[f.render() for f in found]}, {read_count} read")
 
@@ -1612,8 +1550,7 @@ def shared_decoys(tally: Tally) -> None:
             build(root, GOOD_TABLE, shared=source)
             found, read_count = check_shared(root)
         ok = not found and read_count == 3
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] shared items: {name} is not read, the tests' own markers are")
+        tally.judge(ok, f"shared items: {name} is not read, the tests' own markers are")
 
 
 def shared_red_data() -> dict[str, tuple[list[str], str, list[tuple[str, str]]]]:
@@ -1766,28 +1703,27 @@ def shared_red(tally: Tally) -> None:
             build(root, GOOD_TABLE, shared=shared_source(tests), gate=doc)
             found, _ = check_shared(root)
             _, _, structure, _ = check_structure(root)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = full_run(root, "const-sample", sample_results)
+            code, said = captured(partial(full_run, root, "const-sample", sample_results))
         sources = {
             SHARED_TESTS: shared_source(tests).splitlines(),
             SHARED_GATE: doc.splitlines(),
         }
         ok = [f.what for f in found] == [what for what, _ in wanted] and structure == found
         ok = ok and len(found) == len(wanted)
-        for finding, (_, at) in zip(found, wanted, strict=False):
-            ok = ok and finding.path in sources and finding.line > 0
-            ok = ok and at in sources[finding.path][finding.line - 1]
+        for finding, (_, stands) in zip(found, wanted, strict=False):
+            path, _, line = finding.place.partition(":")
+            ok = ok and path in sources and int(line or 0) > 0
+            ok = ok and stands in sources[path][int(line) - 1]
             ok = ok and finding.why in (WHY_NUMBERS_TYPED, WHY_TABLE_TYPED)
             ok = ok and bool(finding.fix)
-        ok = ok and code == EXIT_RED and all(f.render() in printed.getvalue() for f in found)
-        tally.record(ok)
-        print(
-            f"[{'ok' if ok else 'FAIL'}] shared items: {name} is red with {len(wanted)} finding(s),"
-            " each on its line, in the plain run and in the run of one module"
+        ok = ok and code == EXIT_RED and all(f.render() in said for f in found)
+        tally.judge(
+            ok,
+            f"shared items: {name} is red with {len(wanted)} finding(s),"
+            " each on its line, in the plain run and in the run of one module",
         )
         if not ok:
-            print(f"        got: {[(f.path, f.line, f.what) for f in found]}")
+            print(f"        got: {[(f.place, f.what) for f in found]}")
 
 
 def shared_starts(tally: Tally) -> None:
@@ -1799,8 +1735,7 @@ def shared_starts(tally: Tally) -> None:
             found, _ = check_shared(root)
         starts = [f for f in found if f.what.startswith("the first shared item")]
         ok = len(starts) == 1 and starts[0].what == f"the first shared item is numbered {start}, not 101"
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] shared items: numbers that start at {start} are red")
+        tally.judge(ok, f"shared items: numbers that start at {start} are red")
 
 
 def shared_steps(tally: Tally) -> None:
@@ -1816,8 +1751,7 @@ def shared_steps(tally: Tally) -> None:
             )
             found, _ = check_shared(root)
         ok = [f.what for f in found] == [shared_follows(after, before)]
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] shared items: {after} after {before} is the one red step")
+        tally.judge(ok, f"shared items: {after} after {before} is the one red step")
 
 
 def shared_broken_data() -> dict[str, tuple[str | None, str | None, str]]:
@@ -1918,10 +1852,10 @@ def shared_broken(tally: Tally) -> None:
                 except Broken as bad:
                     ok = ok and str(bad).startswith(said) and "— fix: " in str(bad)
                     got.append(str(bad))
-        tally.record(ok)
-        print(
-            f"[{'ok' if ok else 'FAIL'}] shared items: {name} is one BROKEN line naming it,"
-            " in the plain run and in the run of one module"
+        tally.judge(
+            ok,
+            f"shared items: {name} is one BROKEN line naming it,"
+            " in the plain run and in the run of one module",
         )
         if not ok:
             print(f"        got: {got}")
@@ -1949,10 +1883,10 @@ def shared_dropped(tally: Tally) -> None:
                     ok = False
                 except Broken as bad:
                     ok = ok and str(bad).startswith(said) and "— fix: " in str(bad)
-        tally.record(ok)
-        print(
-            f"[{'ok' if ok else 'FAIL'}] shared items: {name} is one BROKEN line naming it,"
-            " in the plain run and in the run of one module"
+        tally.judge(
+            ok,
+            f"shared items: {name} is one BROKEN line naming it,"
+            " in the plain run and in the run of one module",
         )
 
 
@@ -2031,14 +1965,11 @@ def shared_literal(tally: Tally) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             build(root, GOOD_TABLE, shared=source, gate=doc)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = gate(root)
-        ok = code == EXIT_RED and printed.getvalue().splitlines() == want_lines
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] shared items: the report of {name} is its literal text, exit 2")
+            code, said = captured(partial(gate, root))
+        ok = code == EXIT_RED and said.splitlines() == want_lines
+        tally.judge(ok, f"shared items: the report of {name} is its literal text, exit 2")
         if not ok:
-            print(printed.getvalue())
+            print(said)
 
 
 def shared_counts(tally: Tally) -> None:
@@ -2046,31 +1977,23 @@ def shared_counts(tally: Tally) -> None:
     with tempfile.TemporaryDirectory() as tmp:  # the green line, and the full run's, say how many were read
         root = Path(tmp).resolve()
         build(root, GOOD_TABLE)
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = gate(root)
-        full = io.StringIO()
-        with contextlib.redirect_stdout(full):
-            full_code = full_run(root, None)
-    ok = code == EXIT_GREEN and printed.getvalue().splitlines() == [
+        code, said = captured(partial(gate, root))
+        full_code, full = captured(partial(full_run, root, None))
+    ok = code == EXIT_GREEN and said.splitlines() == [
         "GREEN: every acceptance item names its rows, and every row a module holds has an item"
         " — 3 row(s) of the matrix, 1 module document(s), 5 acceptance item(s) examined, 3 shared item(s)"
     ]
-    ok = ok and full_code == EXIT_GREEN and ", 3 shared item(s); " in full.getvalue().splitlines()[-1]
-    tally.record(ok)
-    print(
-        f"[{'ok' if ok else 'FAIL'}] shared items: the green lines of the gate and of a full run count them"
-    )
+    ok = ok and full_code == EXIT_GREEN and ", 3 shared item(s); " in full.splitlines()[-1]
+    tally.judge(ok, "shared items: the green lines of the gate and of a full run count them")
 
 
-def self_test_shared() -> tuple[int, int]:
+def self_test_shared(tally: Tally) -> None:
     """The shared acceptance items, over their whole set of cases, each on a throwaway tree: the numbers
     of the markers green and red (a swap, a duplicate, a start above 101, the numbers reversed, two swaps
     apart, the last two of 64), the table of ITEMS.md green and red (a range, a handle, a hyphen
     range, a range that ends at its start, more missing numbers than are named, a section read to the
     end of the file, another section not read), a file or a form it cannot read as a BROKEN line in the
-    plain run and in the run of one module, and the report as literal lines. Returns (failed, total)."""
-    tally = Tally()
+    plain run and in the run of one module, and the report as literal lines."""
     shared_green(tally)
     shared_decoys(tally)
     shared_red(tally)
@@ -2080,16 +2003,13 @@ def self_test_shared() -> tuple[int, int]:
     shared_dropped(tally)
     shared_literal(tally)
     shared_counts(tally)
-    return tally.failed, tally.total
 
 
 def main_over(root: Path, argv: list[str]) -> tuple[int, list[str]]:
     """`main` as the command line runs it, over the tree `root` for the kit: its exit and the lines it
     printed."""
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        code = main(argv, root)
-    return code, printed.getvalue().splitlines()
+    code, said = captured(lambda: main(argv, root))
+    return code, said.splitlines()
 
 
 ACCEPTANCE_GATE = (  # a fake gate: MODE decides whether it blocks the text it is handed
@@ -2248,10 +2168,9 @@ def case_acceptance(tally: Tally) -> None:
     internal error — and the number handed to the JUnit report."""
     missing = [name for name in ("pytest", "xdist") if importlib.util.find_spec(name) is None]
     if missing:
-        tally.record(False)
-        print(
-            f"[FAIL] acceptance: {', '.join(missing)} not installed — fix:"
-            f" {install_all('pytest', 'pytest-xdist')}"
+        tally.judge(
+            False,
+            f"acceptance: {', '.join(missing)} not installed — fix: {install_all('pytest', 'pytest-xdist')}",
         )
         return
     for name, (mode, extra, args, code, said) in acceptance_cases().items():
@@ -2283,8 +2202,7 @@ def case_acceptance(tally: Tally) -> None:
             ok = done.returncode == code and all(text in out for text in said)
             if code == 0:  # the green run: the item's number in the report, as the property `item`
                 ok = ok and '<property name="item" value="1" />' in report.read_text(encoding="utf-8")
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] acceptance: {name}")
+        tally.judge(ok, f"acceptance: {name}")
         if not ok:
             print(f"        exit {done.returncode}, wanted {code}: {out.strip()[-800:]}")
 
@@ -2489,8 +2407,7 @@ def case_job_summary(tally: Tally) -> None:
             ok = code == want and written is None and not (root / "summary.md").exists()
         else:
             ok = code == want and any(line.startswith(f"note: the job summary {target}") for line in lines)
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] the job summary, its variable {case}: as the rule says")
+        tally.judge(ok, f"the job summary, its variable {case}: as the rule says")
         if not ok:
             print(f"        exit {code}: {written} {lines[-3:]}")
 
@@ -2521,8 +2438,7 @@ def case_pytest_runs(tally: Tally) -> None:
                     os.environ[JOBS_ENV] = saved
         out = "\n".join(lines)
         ok = code == want and all(needle in out for needle in needles)
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] a run of {name} exits {want} and says so")
+        tally.judge(ok, f"a run of {name} exits {want} and says so")
         if not ok:
             print(f"        exit {code}: {out.strip()[-900:]}")
     for jobs in (None, "2"):  # the coverage mode, serial and in parallel: the gate a test runs is measured
@@ -2551,9 +2467,8 @@ def case_pytest_runs(tally: Tally) -> None:
             and gate_file.get("executed_lines") == [1, 2, 4]
             and unused.get("missing_lines") == [1]
         )
-        tally.record(ok)
         parallel = " with -n 2" if jobs else ""
-        print(f"[{'ok' if ok else 'FAIL'}] pytest's tests under coverage{parallel}: the gate measured")
+        tally.judge(ok, f"pytest's tests under coverage{parallel}: the gate measured")
         if not ok:
             print(f"        exit {code}: {measured or 'no file'} {lines[-5:]}")
     for package, jobs in (("pytest", None), ("xdist", "2")):
@@ -2575,20 +2490,16 @@ def case_pytest_runs(tally: Tally) -> None:
             f"BROKEN: {package} not installed for {sys.executable}, and the tests of const-sample run under"
         )
         ok = code == EXIT_BROKEN and wanted in out and "-m pip install" in out and '"pytest==' in out
-        tally.record(ok)
-        print(
-            f"[{'ok' if ok else 'FAIL'}] a run of pytest's tests with {package} missing is BROKEN,"
-            " naming the pin"
-        )
+        tally.judge(ok, f"a run of pytest's tests with {package} missing is BROKEN, naming the pin")
         if not ok:
             print(f"        exit {code}: {out.strip()[-600:]}")
 
 
-def self_test_coverage() -> tuple[int, int]:
+def self_test_coverage(tally: Tally) -> None:
     """The coverage mode of kit_coverage: with the variable set, a green run and a red one each write
     the module's file, the gate a child process ran counted as executed and a file no run imported
     as missed; with it unset, no file; with it naming a path where no folder can be made, a red run
-    prints its runner's output and then the BROKEN line. The failed cases, and the cases."""
+    prints its runner's output and then the BROKEN line."""
     cases = {  # case: the red items, pytest's exit, the variable (folder, unset or file), the exit
         "a green run under coverage writes the coverage file": ((), 0, "folder", EXIT_GREEN),
         "a red run under coverage writes the coverage file": ((3,), PYTEST_RED, "folder", EXIT_RED),
@@ -2600,7 +2511,6 @@ def self_test_coverage() -> tuple[int, int]:
             EXIT_BROKEN,
         ),
     }
-    failed = 0
     for name, (red, runner_exit, variable, want) in cases.items():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -2637,11 +2547,9 @@ def self_test_coverage() -> tuple[int, int]:
                     and unused.get("executed_lines") == []
                     and unused.get("missing_lines") == [1]
                 )
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, name)
         if not ok:
             print(f"exit {code}\n{printed.getvalue()}{reason}")
-    return failed, len(cases)
 
 
 TABLE_HEAD = "| item | kind | rows | what it proves |\n|---|---|---|---|\n"
@@ -2702,8 +2610,7 @@ def case_red_tables(tally: Tally) -> None:
             build(root, table)
             findings = check_structure(root)[2]
         ok = green_before and len(findings) == 1 and said is not None and said in findings[0].what
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] the good table is green, {name} is red with one finding")
+        tally.judge(ok, f"the good table is green, {name} is red with one finding")
 
 
 def case_unheld_row(tally: Tally) -> None:
@@ -2716,8 +2623,7 @@ def case_unheld_row(tally: Tally) -> None:
         len(findings) == 1
         and findings[0].what == "A1.3 is given to a module, and no module's rows section holds it"
     )
-    tally.record(ok)
-    print(f"[{'ok' if ok else 'FAIL'}] a row the matrix gives a module that no rows section holds is red")
+    tally.judge(ok, "a row the matrix gives a module that no rows section holds is red")
 
 
 DESTINATIONS = {  # the whole set of openings: the cell, whether the check classes it
@@ -2772,11 +2678,11 @@ def case_destinations(tally: Tally) -> None:
             # R7's own red (MODULE_DEST, read as before, takes any digit) is held by its case above
             unheld_red = [what for what in on_unheld if what != given[0]]
             ok = on_held == [f"A1.1 {refused}"] and unheld_red == [f"A1.2 {refused}"]
-        tally.record(ok)
-        print(
-            f"[{'ok' if ok else 'FAIL'}] the destination '{cell}' is"
+        tally.judge(
+            ok,
+            f"the destination '{cell}' is"
             f" {'classed' if classed else 'red as one the check cannot class'},"
-            " on a row a module holds and on one none holds"
+            " on a row a module holds and on one none holds",
         )
         if not ok:
             print(f"        got: {seen}")
@@ -2794,10 +2700,10 @@ def case_indented_rows(tally: Tally) -> None:
         )
         _, modules, findings, _ = check_structure(root)
     ok = not findings and len(modules[0].items) == 7 and sorted(modules[0].held.values()) == [6, 7]
-    tally.record(ok)
-    print(
-        f"[{'ok' if ok else 'FAIL'}] an indented row of the rows section and an indented acceptance item,"
-        " each also with no space after the bar, are read, never dropped"
+    tally.judge(
+        ok,
+        "an indented row of the rows section and an indented acceptance item,"
+        " each also with no space after the bar, are read, never dropped",
     )
 
 
@@ -2809,10 +2715,10 @@ def case_unclosed_rows(tally: Tally) -> None:
         build(root, GOOD_TABLE + f"| T7 | fixture | {LINK_1} | x\n", rows=unclosed_rows)
         _, modules, findings, _ = check_structure(root)
     ok = not findings and len(modules[0].items) == 6 and sorted(modules[0].held.values()) == [6, 7]
-    tally.record(ok)
-    print(
-        f"[{'ok' if ok else 'FAIL'}] a row of the rows section and an acceptance item with no closing bar"
-        " are read to their last cell, never dropped or short of one"
+    tally.judge(
+        ok,
+        "a row of the rows section and an acceptance item with no closing bar"
+        " are read to their last cell, never dropped or short of one",
     )
 
 
@@ -2830,10 +2736,10 @@ def case_open_ended_section(tally: Tally) -> None:
         )  # t11, t12 gone
         findings += check_structure(root)[2]
     ok = not findings
-    tally.record(ok)
-    print(
-        f"[{'ok' if ok else 'FAIL'}] a document without its t12 anchor, or without t11 and t12, is read:"
-        " the acceptance section reads to the end when no anchor stands above it"
+    tally.judge(
+        ok,
+        "a document without its t12 anchor, or without t11 and t12, is read:"
+        " the acceptance section reads to the end when no anchor stands above it",
     )
 
 
@@ -2862,10 +2768,10 @@ def case_sections_reordered(tally: Tally) -> None:
         module_file.write_text("".join("".join(block) for block in blocks), encoding="utf-8")
         ok = before is not None and "the anchor after" in before and not check_structure(root)[2]
         ok = ok and module_file.read_text(encoding="utf-8") == original
-    tally.record(ok)
-    print(
-        f"[{'ok' if ok else 'FAIL'}] a document whose t11 section stands before t10, put in the template's"
-        " order as the fix says, is read"
+    tally.judge(
+        ok,
+        "a document whose t11 section stands before t10, put in the template's"
+        " order as the fix says, is read",
     )
 
 
@@ -3134,10 +3040,10 @@ def case_unreadable(tally: Tally) -> None:
                 except (AttributeError, TypeError) as crash:  # a traceback is a case that fails, not the run
                     ok = False
                     got.append(f"{type(crash).__name__}: {crash}")
-        tally.record(ok)
-        print(
-            f"[{'ok' if ok else 'FAIL'}] a kit tree with {name} is one BROKEN line naming it,"
-            " in the plain run and in the run of one module"
+        tally.judge(
+            ok,
+            f"a kit tree with {name} is one BROKEN line naming it,"
+            " in the plain run and in the run of one module",
         )
         if not ok:
             print(f"        got: {got}")
@@ -3162,10 +3068,10 @@ def case_manifest_commands(tally: Tally) -> None:
                 "BROKEN: the check could not run — 0 rows examined",
             ]
             ok = code == EXIT_BROKEN and main_lines == expected
-            tally.record(ok)
-            print(
-                f"[{'ok' if ok else 'FAIL'}] a manifest that holds {kind} is one BROKEN line and the"
-                f" could-not-run line, exit 1, under `{' '.join(command_line) or 'no argument'}`"
+            tally.judge(
+                ok,
+                f"a manifest that holds {kind} is one BROKEN line and the"
+                f" could-not-run line, exit 1, under `{' '.join(command_line) or 'no argument'}`",
             )
             if not ok:
                 print(f"        got: {code} {main_lines}")
@@ -3188,8 +3094,7 @@ def case_manifest_versions(tally: Tally) -> None:
                 ok = not findings and [m.version for m in modules] == [version]
             except Broken:
                 ok = False
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, f"{name}")
 
 
 def read_as_before_data() -> dict[str, tuple[str, list[str]]]:
@@ -3262,8 +3167,7 @@ def case_read_as_before(tally: Tally) -> None:
                 ok = not findings and sorted(matrix) == anchors
             except Broken:
                 ok = False
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, f"{name}")
 
 
 def case_skipped_folders(tally: Tally) -> None:
@@ -3284,8 +3188,7 @@ def case_skipped_folders(tally: Tally) -> None:
                 ok = not findings and [m.name for m in modules] == ["const-sample"]
             except Broken:
                 ok = False
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] {name} of modules/ is no module, and is skipped")
+        tally.judge(ok, f"{name} of modules/ is no module, and is skipped")
 
 
 def case_listing(tally: Tally) -> None:
@@ -3305,8 +3208,7 @@ def case_listing(tally: Tally) -> None:
                 ok = not findings and [m.name for m in modules] == ["const-sample", "glossary"]
             except Broken:
                 ok = False
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, f"{name}")
 
 
 def case_no_modules(tally: Tally) -> None:
@@ -3323,8 +3225,7 @@ def case_no_modules(tally: Tally) -> None:
                 str(why)
                 == f"{root} has no modules/ directory — fix: run the check from a checkout of the kit"
             )
-    tally.record(ok)
-    print(f"[{'ok' if ok else 'FAIL'}] a tree with no modules/ is a teaching BROKEN line")
+    tally.judge(ok, "a tree with no modules/ is a teaching BROKEN line")
 
 
 def case_reports(tally: Tally) -> None:
@@ -3364,14 +3265,11 @@ def case_reports(tally: Tally) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             build(root, table, matrix=matrix_text)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = gate(root)
-        ok = code == EXIT_RED and printed.getvalue().splitlines() == want_lines
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] the report {name} is its literal text, exit 2")
+            code, said = captured(partial(gate, root))
+        ok = code == EXIT_RED and said.splitlines() == want_lines
+        tally.judge(ok, f"the report {name} is its literal text, exit 2")
         if not ok:
-            print(printed.getvalue())
+            print(said)
 
 
 def case_carrier_row(tally: Tally) -> None:
@@ -3382,10 +3280,7 @@ def case_carrier_row(tally: Tally) -> None:
     with tempfile.TemporaryDirectory() as tmp:  # an advisory row a green fixture names is carrier green
         root = Path(tmp).resolve()
         build(root, carrier_table)
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = full_run(root, None)
-    out = printed.getvalue()
+        code, out = captured(partial(full_run, root, None))
     ok = code == EXIT_GREEN and "  A1.3  carrier green — M1 skill — const-sample 0.0.1" in out
     ok = ok and "  A1.1  green — M1 hook" in out and "1 carrier green" in out
     ok = (
@@ -3395,10 +3290,7 @@ def case_carrier_row(tally: Tally) -> None:
         and not advisory_only("advisoryish — a word of its own")
         and not advisory_only("advisory procedure — caught by A1.4 gates")
     )
-    tally.record(ok)
-    print(
-        f"[{'ok' if ok else 'FAIL'}] an advisory row proved by a green fixture is carrier green, never green"
-    )
+    tally.judge(ok, "an advisory row proved by a green fixture is carrier green, never green")
     if not ok:
         print(out)
 
@@ -3434,10 +3326,7 @@ def case_full_runs(tally: Tally) -> None:
             root = Path(tmp).resolve()
             build(root, GOOD_TABLE)
             sample_tests(root, red, named=named)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = full_run(root, None)
-        out = printed.getvalue()
+            code, out = captured(partial(full_run, root, None))
         ok = (
             code == want
             and needle in out
@@ -3445,8 +3334,7 @@ def case_full_runs(tally: Tally) -> None:
         )
         ok = ok and "      const-sample L1: live, done 2026-09-01 — not run" in out
         ok = ok and echoed(out, PYTEST_RED if red else 0, "FAILED modules/const-sample/tests/test_sample.py")
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] a full run with {name} exits {want} and says so")
+        tally.judge(ok, f"a full run with {name} exits {want} and says so")
         if not ok:
             print(out)
 
@@ -3560,8 +3448,7 @@ def case_runner_counts(tally: Tally) -> None:
                 )
                 code, after = main_over(root, command_line)
                 ok = ok and code == EXIT_GREEN and not any(line.startswith("RED:") for line in after)
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] section 10 with {name} is {'green' if written is None else 'red'}")
+        tally.judge(ok, f"section 10 with {name} is {'green' if written is None else 'red'}")
         if not ok:
             print(f"        got: {code} {got}")
 
@@ -3577,8 +3464,7 @@ def case_runner_echo(tally: Tally) -> None:
         "tail",
         "err",
     ]
-    tally.record(ok)
-    print(f"[{'ok' if ok else 'FAIL'}] a runner's stdout and stderr are echoed as lines of their own")
+    tally.judge(ok, "a runner's stdout and stderr are echoed as lines of their own")
 
 
 def collisions_data() -> dict[str, tuple[tuple[tuple[int, str], ...], list[str]]]:
@@ -3709,8 +3595,7 @@ def case_collisions(tally: Tally) -> None:
             )
         said = [line for line in done.stderr.splitlines() if line]
         ok = done.returncode == 4 and said == [f"ERROR: {lines[0]}", *lines[1:]]
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] acceptance: {name} stops the collection with its literal lines")
+        tally.judge(ok, f"acceptance: {name} stops the collection with its literal lines")
         if not ok:
             print(f"        exit {done.returncode}: {said}")
     with tempfile.TemporaryDirectory() as tmp:  # a module named with a hyphen: the fix names its file
@@ -3730,8 +3615,7 @@ def case_collisions(tally: Tally) -> None:
     ok = done.returncode == 4 and (
         "in the module's own tests/test_two_words.py give the other one the number 8" in done.stderr
     )
-    tally.record(ok)
-    print(f"[{'ok' if ok else 'FAIL'}] acceptance: in const-two-words the fix names tests/test_two_words.py")
+    tally.judge(ok, "acceptance: in const-two-words the fix names tests/test_two_words.py")
     if not ok:
         print(f"        exit {done.returncode}: {done.stderr.strip()[-600:]}")
 
@@ -3882,30 +3766,28 @@ def case_eval_gate(tally: Tally) -> None:
             eval_tree(root, GOOD_TABLE + rows, files)
             found = check_structure(root)[2]
         ok = not found
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] eval items: {name} is green")
+        tally.judge(ok, f"eval items: {name} is green")
         if not ok:
             print(f"        got: {[f.what for f in found]}")
-    for name, (rows, files, what, fix, at) in eval_red_data().items():
+    for name, (rows, files, what, fix, stands) in eval_red_data().items():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             eval_tree(root, GOOD_TABLE + rows, files)
             found = check_structure(root)[2]
             lines = (root / "modules/const-sample/MODULE.md").read_text(encoding="utf-8").splitlines()
         ok = len(found) == 1 and found[0].what == what and found[0].fix == fix
-        ok = ok and found[0].why == WHY_EVAL_TYPED and found[0].path == "modules/const-sample/MODULE.md"
-        ok = ok and found[0].line > 0 and at in lines[found[0].line - 1]
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] eval items: {name} is red with one finding")
+        path, _, line = found[0].place.partition(":") if found else ("", "", "")
+        ok = ok and found[0].why == WHY_EVAL_TYPED and path == "modules/const-sample/MODULE.md"
+        ok = ok and int(line or 0) > 0 and stands in lines[int(line) - 1]
+        tally.judge(ok, f"eval items: {name} is red with one finding")
         if not ok:
-            print(f"        got: {[(f.line, f.what, f.fix) for f in found]}")
+            print(f"        got: {[(f.place, f.what, f.fix) for f in found]}")
     with tempfile.TemporaryDirectory() as tmp:  # the kind word is whole, and the fix lists the kind
         root = Path(tmp).resolve()
         eval_tree(root, GOOD_TABLE + "| T9 | evaluation | " + LINK_1 + " | x |\n", {})
         found = check_structure(root)[2]
     ok = len(found) == 1 and "is none of the set" in found[0].what and found[0].fix == FIX_KINDS_TYPED
-    tally.record(ok)
-    print(f"[{'ok' if ok else 'FAIL'}] eval items: `evaluation` is no kind, and the fix lists eval")
+    tally.judge(ok, "eval items: `evaluation` is no kind, and the fix lists eval")
     literal = [
         "RED: modules/const-sample/MODULE.md:22: the eval item L3 names no case as `evals/<case>/` in its"
         " 'what it proves' cell",
@@ -3917,14 +3799,11 @@ def case_eval_gate(tally: Tally) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         eval_tree(root, GOOD_TABLE + eval_row("L3", "the load case"), {})
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = gate(root)
-    ok = code == EXIT_RED and printed.getvalue().splitlines() == literal
-    tally.record(ok)
-    print(f"[{'ok' if ok else 'FAIL'}] eval items: the report of a finding is its literal text, exit 2")
+        code, said = captured(partial(gate, root))
+    ok = code == EXIT_RED and said.splitlines() == literal
+    tally.judge(ok, "eval items: the report of a finding is its literal text, exit 2")
     if not ok:
-        print(printed.getvalue())
+        print(said)
 
 
 RUN_TABLE = (
@@ -4042,13 +3921,10 @@ def case_eval_runs(tally: Tally) -> None:
             act(root)
             outs = []
             for only in (None, "const-sample"):
-                printed = io.StringIO()
-                with contextlib.redirect_stdout(printed):
-                    code = full_run(root, only, sample_results)
-                outs.append((code, printed.getvalue()))
+                code, said = captured(partial(full_run, root, only, sample_results))
+                outs.append((code, said))
         ok = all(code == want and item_line_text in out and row_line in out for code, out in outs)
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] eval items: {name}, a run exits {want} with the item's line")
+        tally.judge(ok, f"eval items: {name}, a run exits {want} with the item's line")
         if not ok:
             print(outs[0][1])
     for name, (act, said) in eval_broken_data().items():
@@ -4056,19 +3932,16 @@ def case_eval_runs(tally: Tally) -> None:
             root = Path(tmp).resolve()
             eval_git_tree(root, (PASSED,))
             act(root)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                gate_code = gate(root)
+            gate_code, _ = captured(partial(gate, root))
             try:
-                with contextlib.redirect_stdout(printed):
+                with contextlib.redirect_stdout(io.StringIO()):
                     full_run(root, None, sample_results)
                 message = ""
             except Broken as broken:
                 message = str(broken)
         ok = gate_code == EXIT_GREEN and said in message and "fix:" in message
         ok = ok and message.startswith("the eval items of const-sample cannot be judged: ")
-        tally.record(ok)
-        print(f"[{'ok' if ok else 'FAIL'}] eval items: {name} is a BROKEN line with the fix, the gate green")
+        tally.judge(ok, f"eval items: {name} is a BROKEN line with the fix, the gate green")
         if not ok:
             print(f"        got: {gate_code} {message}")
     with tempfile.TemporaryDirectory() as tmp:  # a tree that is no git repository: the hash cannot be read
@@ -4081,8 +3954,7 @@ def case_eval_runs(tally: Tally) -> None:
         except Broken as broken:
             message = str(broken)
     ok = "git ls-files exited" in message and "fix: run the command from a clone of the kit" in message
-    tally.record(ok)
-    print(f"[{'ok' if ok else 'FAIL'}] eval items: a tree that is no git repository is a BROKEN line")
+    tally.judge(ok, "eval items: a tree that is no git repository is a BROKEN line")
     if not ok:
         print(f"        got: {message}")
 
@@ -4124,39 +3996,29 @@ def self_test() -> int:
     case_eval_runs(tally)
     case_pytest_runs(tally)
     case_job_summary(tally)
-    shared_failed, shared_total = self_test_shared()
-    coverage_failed, coverage_total = self_test_coverage()
-    total = tally.total + shared_total + coverage_total
-    failed = tally.failed + shared_failed + coverage_failed
-    print(f"{total - failed}/{total} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    self_test_shared(tally)
+    self_test_coverage(tally)
+    return tally.close()
+
+
+def options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--run", action="store_true")
+    parser.add_argument("--module")
+
+
+def wrong(args: argparse.Namespace) -> bool:
+    """`--module` goes with `--run` alone, and `--self-test` with neither."""
+    no_run = args.module is not None and not args.run
+    return bool(no_run or (args.self_test and (args.run or args.module)))
 
 
 def main(argv: list[str], kit: Path) -> int:
     """The command line over the kit at `kit`: the gate, the run, or the self-test."""
-    parser = argparse.ArgumentParser(prog="check-aspects", add_help=False, allow_abbrev=False)
-    parser.add_argument("--run", action="store_true")
-    parser.add_argument("--module")
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-        if (args.module is not None and not args.run) or (args.self_test and (args.run or args.module)):
-            raise SystemExit(2)
-    except SystemExit:
-        print(
-            "BROKEN: misinvocation — fix: run with no arguments,"
-            " with --run [--module NAME], or with --self-test"
-        )
-        print("BROKEN: the check could not run — 0 rows examined")
-        return EXIT_BROKEN
-    try:
-        if args.self_test:
-            return self_test()
+
+    def judge(args: argparse.Namespace) -> int:
         return full_run(kit, args.module) if args.run else gate(kit)
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 rows examined")
-        return EXIT_BROKEN
+
+    return CHECK.main(argv, judge, self_test, options=options, wrong=wrong)
 
 
 if __name__ == "__main__":

@@ -71,6 +71,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
      boundary_examples: []     # the project's own pairs, printed at session start: [{violates: "…", complies: "…"}]
      verbosity: triggered      # the one value: assumption and restatement lines only when triggered
      severity: block           # block (default) | warn
+     accepted: []              # behaviours of a session that the team means; see step 9
      # log_dir: .gate-logs     # optional; see step 7
    ```
    `destructive` is a list of entries — `command` a list of words, `flags` optional, `teach` and
@@ -86,7 +87,7 @@ A line that starts `BROKEN: const-interaction needs the Python package constitut
    and `\x2e` into a dot. `territories` takes a negated
    pattern to leave out a document a later rule may not edit. An empty `territories` or `handles`
    is refused, since it would examine nothing or find everything red in silence. A key of this
-   namespace that is none of the nine above is refused with exit 1. A misspelt dial is never a
+   namespace that is none of the ten above is refused with exit 1. A misspelt dial is never a
    setting ignored in silence.
 
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
@@ -107,6 +108,8 @@ then the dial that gives it.
   default.
 - **Let a command run while old scripts are fixed.** Set `severity` to `warn` (step 4).
 - **Keep the log inside the repository.** Set `log_dir` to a git-ignored directory (step 7).
+- **Say that a behaviour is meant.** Add an entry to `accepted`, with `scenario`, `seen` and `reason`
+  (step 9).
 
 After a change, run the scan of step 5. It refuses a key the module does not know and names the
 keys it reads.
@@ -146,7 +149,13 @@ keys it reads.
    happened on or after that date. One rule needs judgment: that the last reply before each of
    your messages keeps the rules of step 1. `--reader` lets a language model judge it, on your own subscription login. It blocks
    nothing and is never red: exit 0 once printed, 1 when it could not run.
-9. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-interaction/tests -p no:cacheprovider` — all green.
+9. Optional, the diagnosis: how this module is set up here. Type `/const-interaction:diagnose`, or run
+   the checks alone: `sh <plugin root>/scripts/diagnose.sh --checks`. They call no model and change
+   nothing. The scenarios run short sessions in a copy of the project, on macOS, after your yes to their
+   price. A second model may then read what the session wrote; with `--no-reader` you do. They need a file of one line that only you can read: `CLAUDE_CODE_OAUTH_TOKEN=<token>` from
+   `claude setup-token`, or `ANTHROPIC_API_KEY=<key>`, billed per run. Anthropic's terms name no tool of
+   this kind, so whether to use your plan here is your choice. It blocks nothing and is never red.
+10. Optional, the fixtures: the install holds no tests. So run them from a clone of the kit at the commit the install records (`gitCommitSha` in `installed_plugins.json`), `python3 -m pytest <kit clone>/modules/const-interaction/tests -p no:cacheprovider` — all green.
 
 ## What it does not check
 
