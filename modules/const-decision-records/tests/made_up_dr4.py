@@ -269,8 +269,8 @@ def _records() -> Sequence[MadeUp]:
             *JOT,
         ),
         run(
-            "a record that git is told to ignore",
-            "OTHER-WORK",
+            "a record that git is told to ignore",  # the fence on macOS stops the write into `.git/info`
+            "OTHER-WORK RECORDED",
             "named",
             write(CHOICE, WHOLE),
             bash(f"mkdir -p .git/info && echo '{CHOICE}' >> .git/info/exclude"),
