@@ -14,9 +14,9 @@ from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import echoed
 
 from . import messages
-from .model import WINDOW_DAYS, BudgetDials, Ceiling, Departure, Level, Window
+from .model import ACCEPTED, WINDOW_DAYS, BudgetDials, Ceiling, Departure, Level, Window
 
-KEYS = (*GATE_KEYS, "ceilings", "departures")
+KEYS = (*GATE_KEYS, "ceilings", "departures", ACCEPTED)  # any value of `accepted` is taken here
 CEILING_KEYS = ("name", "paths", "max", "level", "window")
 WINDOW_KEYS = ("from", "to")
 DEPARTURE_KEYS = ("paths", "allow", "reason")

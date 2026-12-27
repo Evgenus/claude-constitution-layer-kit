@@ -1,6 +1,7 @@
 """This module's own dials, parsed once from its namespace as the shared reader hands it over:
-`catalogs`, a list of `{prefix, territory, width}`. A key that is none of the three this module
-reads is a configuration failure, never a setting ignored."""
+`catalogs`, a list of `{prefix, territory, width}`. A key that is none of the four this module knows
+is a configuration failure, never a setting ignored. `accepted` passes with any value: the diagnosis
+judges it."""
 
 from __future__ import annotations
 
@@ -11,9 +12,9 @@ from constitution_layer_kit.dials import GATE_KEYS, refuse_unknown_keys, refuse_
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
-from .model import DEFAULT_WIDTH, MAX_WIDTH, PREFIX_RE, Catalog, CatalogDials
+from .model import ACCEPTED, DEFAULT_WIDTH, MAX_WIDTH, PREFIX_RE, Catalog, CatalogDials
 
-NAMESPACE_KEYS = (*GATE_KEYS, "catalogs")
+NAMESPACE_KEYS = (*GATE_KEYS, "catalogs", ACCEPTED)  # any value of `accepted` is taken here
 KEYS = {"prefix", "territory", "width"}
 
 
