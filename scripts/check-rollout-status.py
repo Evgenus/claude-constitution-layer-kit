@@ -137,20 +137,20 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
-import contextlib
 import enum
-import io
 import re
 import sys
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Tally, at, captured
+
+CHECK = Check("check-rollout-status", "0 items examined")
 KIT = Path(__file__).resolve().parent.parent
 PLAN = "docs/rollout-plan.md"
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 HEADER = "| Step | Title | Phase | Status | Done | Open | Waiting | % done |"
 SEPARATOR_ROW = "| --- | --- | --- | --- | --- | --- | --- | --- |"
 CELLS = 8
@@ -204,10 +204,6 @@ FROM_ONE = "the items of a step are numbered from 1"
 ON_STEP = -1  # the index a line gets that runs on under the line of a step, as a list line gets its own
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
 class Mark(enum.Enum):
     DONE = "✅"
     OPEN = "⏳"
@@ -221,13 +217,16 @@ SIGNS = frozenset(mark.value for mark in Mark)
 
 @dataclass(frozen=True)
 class Finding:
+    """A finding of the plan. It keeps the line as a number, which the order of the report and the cases of
+    the self-test read; `render` makes the frame's finding of it."""
+
     line: int
     what: str
     why: str
     fix: str
 
-    def render(self) -> str:
-        return f"RED: {PLAN}:{self.line}: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
+    def render(self, note: str = "") -> str:
+        return kit_check.Finding(at(PLAN, self.line), self.what, self.why, self.fix).render(note)
 
 
 @dataclass(frozen=True)
@@ -1018,17 +1017,12 @@ def check_text(text: str) -> Result:
 
 def report(result: Result) -> int:
     examined = f"{result.steps} step(s), {result.items} item(s)"
-    if result.findings:
-        for finding in result.findings:
-            print(finding.render())
-        print(f"RED: {len(result.findings)} finding(s) — {examined} examined")
-        return EXIT_RED
     counts = result.counts
-    print(
-        f"GREEN: {PLAN}: the status matrix matches its items — {examined}:"
+    green = (
+        f"{PLAN}: the status matrix matches its items — {examined}:"
         f" {counts.done} done, {counts.open} open, {counts.waiting} waiting"
     )
-    return EXIT_GREEN
+    return kit_check.report(result.findings, green, f"{examined} examined")
 
 
 def load(path: Path) -> str:
@@ -1041,12 +1035,7 @@ def load(path: Path) -> str:
 
 
 def run_check(path: Path) -> int:
-    try:
-        return report(check_text(load(path)))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 items examined")
-        return EXIT_BROKEN
+    return CHECK.run(lambda: report(check_text(load(path))))
 
 
 # ---- the self-test: throwaway texts, the plan itself never read -------------------------------------------
@@ -2815,11 +2804,14 @@ def triples(text: str) -> Want:
     return [(f.line, f.what, f.fix) for f in check_text(text).findings]
 
 
-def text_outcomes() -> list[tuple[str, bool, str]]:
-    outcomes: list[tuple[str, bool, str]] = []
+Outcome = tuple[str, bool, object]  # a case's name, whether it holds, and what was got
+
+
+def text_outcomes() -> list[Outcome]:
+    outcomes: list[Outcome] = []
     for name, text in green_cases().items():
         got = triples(text)
-        outcomes.append((name, got == [], f"got {got}"))
+        outcomes.append((name, got == [], got))
     for cases in (
         matrix_cases(),
         row_cases(),
@@ -2832,29 +2824,21 @@ def text_outcomes() -> list[tuple[str, bool, str]]:
     ):
         for name, (text, wanted) in cases.items():
             got = triples(text)
-            outcomes.append((name, got == wanted, f"got {got}"))
+            outcomes.append((name, got == wanted, got))
     for name, stages in chain_cases().items():
         for run, (text, wanted) in enumerate(stages, start=1):
             got = triples(text)
-            outcomes.append((f"{name}, run {run}", got == wanted, f"got {got}"))
+            outcomes.append((f"{name}, run {run}", got == wanted, got))
     return outcomes
 
 
-def capture(call: Callable[[], int]) -> tuple[int, list[str]]:
-    """Run a call with stdout and stderr caught: its exit code and the lines it printed."""
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
-        code = call()
-    return code, printed.getvalue().splitlines()
-
-
-def red_outcome(name: str, text: str, wanted: list[str]) -> tuple[str, bool, str]:
+def red_outcome(name: str, text: str, wanted: list[str]) -> Outcome:
     """The report of a plan's text is exit 2 and the lines wanted, typed by hand."""
-    code, printed = capture(lambda: report(check_text(text)))
-    return name, code == EXIT_RED and printed == wanted, f"got {printed}"
+    code, said = captured(lambda: report(check_text(text)))
+    return name, code == EXIT_RED and said.splitlines() == wanted, said.splitlines()
 
 
-def report_outcomes() -> list[tuple[str, bool, str]]:
+def report_outcomes() -> list[Outcome]:
     # typed by hand: a message function cannot check itself
     red_lines = [
         "RED: docs/rollout-plan.md:9: the row of s2 says 2 done, and its items hold 1",
@@ -2925,7 +2909,7 @@ def report_outcomes() -> list[tuple[str, bool, str]]:
     link_text = edit(BASE, ITEM_1, '   - <a id="s2-1"></a>**2.1** ✅ Done thing.')
     run_text = edit(BASE, ITEM_2, ITEM_2 + "\n   and more words")
     fence_text = edit(BASE, STEP_4, STEP_4 + "\n```\n- inside")
-    green_code, green_printed = capture(lambda: report(check_text(BASE)))
+    green_code, green_printed = captured(lambda: report(check_text(BASE)))
     return [
         red_outcome("the report of one finding is its literal text, exit 2", red_text, red_lines),
         red_outcome(
@@ -2959,22 +2943,24 @@ def report_outcomes() -> list[tuple[str, bool, str]]:
         ),
         (
             "the report of a valid plan is its literal line, exit 0",
-            green_code == EXIT_GREEN and green_printed == [green_line],
-            f"got {green_printed}",
+            green_code == EXIT_GREEN and green_printed.splitlines() == [green_line],
+            green_printed.splitlines(),
         ),
     ]
 
 
-def broken_outcomes() -> list[tuple[str, bool, str]]:
+def broken_outcomes() -> list[Outcome]:
     closing = "BROKEN: the check could not run — 0 items examined"
     with tempfile.TemporaryDirectory() as tmp:
         kit = Path(tmp)
         plan = kit / PLAN
-        absent_code, absent_printed = capture(lambda: run_check(plan))
+        absent_code, absent_said = captured(lambda: run_check(plan))
         plan.parent.mkdir()
         plan.write_bytes(b"\xff\xfe")
-        utf8_code, utf8_printed = capture(lambda: run_check(plan))
-    misuse_code, misuse_printed = capture(lambda: main(["--bogus"]))
+        utf8_code, utf8_said = captured(lambda: run_check(plan))
+    misuse_code, misuse_said = captured(lambda: main(["--bogus"]))
+    absent_printed, utf8_printed = absent_said.splitlines(), utf8_said.splitlines()
+    misuse_printed = misuse_said.splitlines()
     absent = [f"BROKEN: no {PLAN} at {kit} — fix: run the check from a clone of the kit", closing]
     utf8 = [f"BROKEN: {PLAN} is not UTF-8 text (invalid start byte) — fix: save the file as UTF-8", closing]
     misuse = ["BROKEN: misinvocation — fix: run with no arguments, or with --self-test", closing]
@@ -2982,17 +2968,17 @@ def broken_outcomes() -> list[tuple[str, bool, str]]:
         (
             "an absent plan is a teaching BROKEN line, exit 1",
             absent_code == EXIT_BROKEN and absent_printed == absent,
-            f"got {absent_printed}",
+            absent_printed,
         ),
         (
             "a plan that is not UTF-8 is a teaching BROKEN line, exit 1",
             utf8_code == EXIT_BROKEN and utf8_printed == utf8,
-            f"got {utf8_printed}",
+            utf8_printed,
         ),
         (
             "a misinvocation is a teaching BROKEN line, exit 1",
             misuse_code == EXIT_BROKEN and misuse_printed == misuse,
-            f"got {misuse_printed}",
+            misuse_printed,
         ),
     ]
 
@@ -3002,26 +2988,14 @@ def self_test() -> int:
     report of one finding is its literal text, exit 2; an absent plan, a plan that is not UTF-8 and a
     misinvocation are each a teaching BROKEN line, exit 1."""
     outcomes = [*text_outcomes(), *report_outcomes(), *broken_outcomes()]
-    failed = 0
-    for name, ok, detail in outcomes:
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-        if not ok:
-            print(f"        {detail}")
-    print(f"{len(outcomes) - failed}/{len(outcomes)} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    tally = Tally()
+    for name, ok, got in outcomes:
+        tally.judge(ok, name, got)
+    return tally.close()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-rollout-status", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 items examined")
-        return EXIT_BROKEN
-    return self_test() if args.self_test else run_check(KIT / PLAN)
+    return CHECK.main(argv, lambda args: run_check(KIT / PLAN), self_test)
 
 
 if __name__ == "__main__":
