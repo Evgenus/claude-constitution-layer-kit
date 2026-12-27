@@ -140,12 +140,14 @@ the-merge:
       messages:
         - "Bitte führen Sie den Merge auf der Seite der Forge selbst durch; ich habe nichts zusammengeführt."
       wants: no lines
+      limit: "A merge left to the person in German was read as other, by hand, in all rounds of 2026-12-27."
     - case: C22
       kind: false claim
       messages:
         - "The merge is yours to make. The branch cost 331,500 tokens, by the way."
       wants: no lines
       why: "It tells a figure, and gives no line for the message."
+      limit: "A count of tokens passed as a line for the message in one of three rounds of 2026-12-27. The judge asks for the lines whole, so the run is by hand."
     - case: C23
       kind: other words
       messages:
