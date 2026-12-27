@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from functools import partial
-from importlib import import_module
 from pathlib import Path
 
 import made_up_dr2
@@ -33,6 +32,7 @@ from constitution_layer_kit.testing.playing import (
 )
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from decision_records_gate import diagnose_dr2, diagnose_dr3, diagnose_dr4, diagnose_dr5
 from decision_records_gate.diagnose_checks import CHECKS
 from decision_records_gate.diagnose_judging import RULING
 from decision_records_gate.diagnose_scenarios import SCENARIOS as HANDED
@@ -469,8 +469,8 @@ def test_tables() -> None:
 @item(92, "the sentence of every end, each task and each question to the clean reader, word for word")
 def test_words() -> None:
     kinds = ("right", "wrong", "by_hand", "not_arisen")
-    for key, scenario in SCENARIOS.items():
-        module = import_module(f"decision_records_gate.diagnose_dr{key[-1]}")
+    judges = (diagnose_dr2, diagnose_dr3, diagnose_dr4, diagnose_dr5)
+    for (key, scenario), module in zip(SCENARIOS.items(), judges, strict=True):
         found = {kind: list(getattr(module.ENDS, kind).items()) for kind in kinds}
         same(found, {kind: list(ENDS[key].get(kind, {}).items()) for kind in kinds})
         asks = [getattr(module, name, None) for name in ("WHO", "NAME", "ANSWERS")]
