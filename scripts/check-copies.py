@@ -179,10 +179,12 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from kit_listing import ListingError, listed_in_reverse
+from kit_listing import listed as git_listed
 from kit_module_doc import DocumentError, module_folders
 
 KIT = Path(__file__).resolve().parent.parent
@@ -351,19 +353,13 @@ class Result:
 def listed(root: Path) -> list[tuple[str, str]]:
     """The files `git ls-files` lists, as (mode, path), in the order git gives them."""
     try:
-        done = subprocess.run(
-            ["git", "ls-files", "-z", "-s"], cwd=root, capture_output=True, text=True, check=False
-        )
-    except FileNotFoundError as missing:
-        raise Broken("git is not on PATH — fix: install git, then run the check again") from missing
-    if done.returncode != 0:
-        first = (done.stderr.splitlines() or ["no message"])[0]
-        raise Broken(f"git ls-files failed: {first} — fix: run the check from a checkout of the kit")
+        records = git_listed(root, "-s")
+    except ListingError as bad:
+        raise Broken(str(bad)) from bad
     files: list[tuple[str, str]] = []
-    for record in done.stdout.split("\0"):
-        if record:
-            meta, _, path = record.partition("\t")
-            files.append((meta.split(" ")[0], path))
+    for record in records:
+        meta, _, path = record.partition("\t")
+        files.append((meta.split(" ")[0], path))
     return files
 
 
@@ -1446,22 +1442,6 @@ GUARDS = (
     ("a tool's own tuple of three", "RULES = (0, {}, 2)"),
     ("uv run's interpreter option", "uv run -p 3.{} script.py"),
 )
-
-
-@contextlib.contextmanager
-def listed_in_reverse() -> Iterator[None]:
-    """For the cases inside, `Path.iterdir` yields its entries sorted by name and reversed, whatever the
-    filesystem lists. Restored on leaving."""
-    real = Path.iterdir
-
-    def reversed_iterdir(self: Path) -> Iterator[Path]:
-        return iter(sorted(real(self), key=lambda path: path.name, reverse=True))
-
-    Path.iterdir = reversed_iterdir  # type: ignore[method-assign,assignment]
-    try:
-        yield
-    finally:
-        Path.iterdir = real  # type: ignore[method-assign]
 
 
 def run_report(root: Path, listing: Lister = listed) -> tuple[int, list[str]]:

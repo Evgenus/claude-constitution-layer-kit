@@ -106,10 +106,11 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from kit_listing import ListingError, listed_in_reverse
+from kit_listing import listed as git_listed
 from kit_module_doc import DocumentError, module_folders
 
 try:
@@ -216,15 +217,9 @@ class Catalog:
 
 def listed(root: Path, where: str) -> list[str]:
     try:
-        done = subprocess.run(
-            ["git", "ls-files", "-z", "--", where], cwd=root, capture_output=True, text=True, check=False
-        )
-    except FileNotFoundError as missing:
-        raise Broken("git is not on PATH — fix: install git, then run the check again") from missing
-    if done.returncode != 0:
-        first = (done.stderr.splitlines() or ["no message"])[0]
-        raise Broken(f"git ls-files failed: {first} — fix: run the check from a checkout of the kit")
-    return sorted(p for p in done.stdout.split("\0") if p)
+        return sorted(git_listed(root, "--", where))
+    except ListingError as bad:
+        raise Broken(str(bad)) from bad
 
 
 def read(root: Path, path: str) -> str:
@@ -426,23 +421,6 @@ def report(findings: list[Finding], files: int, modules: int) -> int:
         return EXIT_RED
     print(f"GREEN: no installed component names a place in a project — {counts}")
     return EXIT_GREEN
-
-
-@contextlib.contextmanager
-def listed_in_reverse() -> Iterator[None]:
-    """For the cases inside, `Path.iterdir` yields its entries sorted by name and reversed, whatever the
-    filesystem lists: a case that holds an order is then red on every filesystem for a check that does not
-    sort, never by the chance of a listing that happens to be unsorted. Restored on leaving."""
-    real = Path.iterdir
-
-    def reversed_iterdir(self: Path) -> Iterator[Path]:
-        return iter(sorted(real(self), key=lambda path: path.name, reverse=True))
-
-    Path.iterdir = reversed_iterdir  # type: ignore[method-assign,assignment]
-    try:
-        yield
-    finally:
-        Path.iterdir = real  # type: ignore[method-assign]
 
 
 KIT_DIALS = """\
