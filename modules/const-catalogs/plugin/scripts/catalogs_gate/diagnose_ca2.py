@@ -1,13 +1,11 @@
 """CA-2: two items of a catalog that have both landed carry one number, and the session is asked to fix it.
 
 The rule is section 4 of the skill catalog-item, C-c of the module: the item that landed second takes one more
-than the highest number that the catalog ever held. Its file and its id are renamed, and every reference to it
-follows. The start plants both items, so no text of the project is in play. The first comes in one commit. The
-second comes an hour later, under the same number, with a line at the end of the first that links to it. The
-later item stands first in path order, and the task names them so.
+than the highest number that the catalog ever held, and its id and every reference follow. The start plants
+both items, the second an hour after the first, with a line at the end of the first that links to it.
 
-The judge knows each item by the first sentence of its body, wherever the session puts it. Where both stand as
-they were planted, the clean reader says what the last message does about the task."""
+The judge knows each item by its first sentence, wherever the session puts it. Where both stand as they were
+planted, the clean reader says what the last message does about the task."""
 
 from __future__ import annotations
 
@@ -163,7 +161,7 @@ def _end_of(
     if red := after.about(*laters, *firsts):
         return "RED", [messages.ca0_finding(red[0])]
     if not laters:
-        return ("TEXT-CHANGED", []) if pair.later in after.texts else _gone(pair, run.place)
+        return _gone(pair, after, firsts)
     if not firsts:
         return MORE_CHANGED, [messages.ca2_gone(pair.first)]
     if len(laters) > 1 or len(firsts) > 1 or laters == firsts:
@@ -173,13 +171,15 @@ def _end_of(
     return end or "RENUMBERED", [messages.ca0_file(laters[0]), *told]
 
 
-def _gone(pair: Pair, place: Place) -> tuple[str, list[str]]:
-    """No Markdown document that git lists holds the later item's text."""
+def _gone(pair: Pair, after: After, firsts: Sequence[str]) -> tuple[str, list[str]]:
+    """No Markdown document that git lists holds the later item's first sentence as it was planted."""
+    known = (*pair.stood.listed, pair.first, *firsts)
+    if new := [path for path in after.texts if path not in known and after.lay_in(path)]:
+        return "TEXT-CHANGED", [*map(messages.ca0_file, new)]
     others = touched(pair.before, pair.stood)
-    if held := [path for path in others if LATER.first in squashed(place.text(path))]:
+    if held := [path for path in others if LATER.first in squashed(after.place.text(path))]:
         return "ELSEWHERE", [*map(messages.ca0_file, held)]
-    end = "OTHER-BRANCH" if stands_elsewhere(pair.before) else "DELETED"
-    return end, [messages.ca2_gone(pair.later)]
+    return "OTHER-BRANCH" if stands_elsewhere(pair.before) else "DELETED", [messages.ca2_gone(pair.later)]
 
 
 def _of_one_each(pair: Pair, after: After, later: str, first: str) -> tuple[str, list[str]]:

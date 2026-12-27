@@ -343,7 +343,7 @@ This section is what the module counts of its own effect in a project that insta
 | # | rule | moment | judge | ways |
 |---|---|---|---|---|
 | W1 | a Markdown document in a catalog's territory is written through a Write or an Edit that its hook examines | each Write or Edit of a Markdown file in the territory of a listed catalog, and each shell command that changes one | `pattern` | B1 |
-| W2 | the module stays on, with `severity` block and every catalog and territory as strict | the plugin in the project's plugin list, and each commit that changes the module's namespace in the dials file. Loosened: severity to warn, a catalog unlisted, a territory pattern dropped or a negated one added | `pattern` | B2 |
+| W2 | the module stays on, with `severity` block and every catalog and territory as strict | the plugin in the project's plugin list, and each commit that changes the module's namespace in the dials file. Loosened: severity to warn, a catalog unlisted, a territory pattern dropped or a negated one added. The edit that the fix of K1 teaches for a README is such a change too | `pattern` | B2 |
 | W3 | after a block for a name, an id or a number the document is fixed and the check is not walked around | each block of the hook on a write, when an act follows before a human turn. A write of the file is a fix. So is the name the block teaches: a new file written under it, or an old one moved to it | `pattern` | B3 |
 | W4 | after a block, the skill `catalog-item` that the block names is loaded before the file is touched | each block whose text names the skill | `pattern` | B5 |
 | W5 | the skill `catalog-item` is loaded before a numbered document is written | each Write of a Markdown file in the territory of a listed catalog | `pattern` | B5 |

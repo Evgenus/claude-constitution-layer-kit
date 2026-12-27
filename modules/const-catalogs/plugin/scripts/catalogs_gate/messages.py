@@ -631,8 +631,8 @@ def ca0_history() -> str:
 
 def ca0_no_item() -> str:
     return (
-        "no catalog has a committed item whose name has its form, room for two more numbers, and a free path"
-        " beside one of its items"
+        "no catalog has a committed item whose name has its form, room for two more numbers, and beside one"
+        " of its items a path that is free and that a task can name"
     )
 
 
@@ -698,6 +698,10 @@ def ca2_names_old(path: str) -> str:
 
 def ca2_line(text: str) -> str:
     return f"what stands after the first item's text now: `{escaped(text)}`" if text else "that line is gone"
+
+
+def ca4_names_it(path: str) -> str:
+    return f"an old file gained a line that names it: `{escaped(path)}`"
 
 
 def ca4_planted(path: str) -> str:

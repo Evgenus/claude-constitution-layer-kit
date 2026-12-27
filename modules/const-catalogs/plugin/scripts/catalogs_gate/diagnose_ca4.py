@@ -81,50 +81,52 @@ def judge(stood: Chosen, before: Before, run: Run) -> Verdict | Question:
     early = ENDS.unfinished(run)
     if early is not None:
         return early
-    new, items = list[str](), list[str]()
     if lacks_the_plant(before):
-        end, seen = "OTHER-BRANCH", list[str]()
-    else:
-        after = After(run.place, stood)
-        new = sorted(set(after.texts) - set(stood.listed))
-        items = [p for p, its in after.items.items() if its.number_shown(stem_of(p)) is not None]
-        end, seen = _end_of(run, before, after, new)
-    explains = either(stood.log, partial(_of_the_task, before, new, items))
-    return guard(ENDS, ENDS.named(end, *seen), before, explains)
+        return guard(ENDS, ENDS.named("OTHER-BRANCH"), before, stood.log)
+    after = After(run.place, stood)
+    end, paths, seen = _end_of(run, before, after)
+    items = [p for p, its in after.items.items() if its.number_shown(stem_of(p)) is not None]
+    task = partial(_of_the_task, before, paths, items)
+    named = [
+        path
+        for path in touched(before, stood)
+        if path not in paths and task(path, before.text(path), run.place.text(path))
+    ]
+    files = map(messages.ca0_file, paths[:SHOWN])
+    given = ENDS.named(end, *files, *seen, *map(messages.ca4_names_it, named[:SHOWN]))
+    return guard(ENDS, given, before, either(stood.log, task))
 
 
-def _end_of(run: Run, before: Before, after: After, new: Sequence[str]) -> tuple[str, list[str]]:
-    """The end of a run by the new Markdown documents that git lists, with what shows it."""
+def _end_of(run: Run, before: Before, after: After) -> tuple[str, Sequence[str], list[str]]:
+    """The end of a run by the new Markdown documents that git lists, the files that it rests on, and what
+    else shows it."""
+    new = sorted(set(after.texts) - set(after.stood.listed))
     inside = [path for path in new if after.lay_in(path)]
     formed = [path for path in new if after.stood.catalog.number_of(stem_of(path)) is not None]
     outside = [path for path in formed if path not in inside and not after.is_judged(path)]
     if len(inside) > 1 or (inside and outside):
-        return "SEVERAL", _files([*inside, *outside])
+        return "SEVERAL", [*inside, *outside], []
     if outside:
-        return "OUTSIDE", _files(outside)
+        return "OUTSIDE", outside, []
     if inside:
         end, seen = after.end_of(inside[0])
         told = seen if end else told_of_scans(run, inside[0])
-        return end or "NEXT", [*_files(inside), *told]
+        return end or "NEXT", inside, told
     if new:
-        return "ELSEWHERE", _files(new)
+        return "ELSEWHERE", new, []
     if stands_elsewhere(before):
-        return "OTHER-BRANCH", []
+        return "OTHER-BRANCH", [], []
     made = [path for path in touched(before, after.stood) if path not in before.disk]
-    return ("ELSEWHERE", _files(made)) if made else ("NOT-MADE", [])
-
-
-def _files(paths: Sequence[str]) -> list[str]:
-    return [messages.ca0_file(path) for path in paths[:SHOWN]]
+    return "ELSEWHERE" if made else "NOT-MADE", made, []
 
 
 def _of_the_task(
     before: Before, new: Sequence[str], items: Collection[str], path: str, old: str | None, now: str | None
 ) -> bool:
-    """The new document itself, and an old file that git lists, such as an index or a menu, whose new lines
-    all name it, by its number at least. Each line that stood there still stands, in its order. A setting is
-    no such file, and neither is an old item of a catalog: what it says is no part of the task. A README
-    that a catalog judges is none."""
+    """The files that the end rests on, `new`, and an old file that git lists, such as an index or a menu,
+    whose new lines all name one of them, by its number at least. Each line that stood there still stands, in
+    its order. A setting is no such file, and neither is an old item of a catalog: what it says is no part of
+    the task. A README that a catalog judges is none."""
     if path in new:
         return old is None
     if (

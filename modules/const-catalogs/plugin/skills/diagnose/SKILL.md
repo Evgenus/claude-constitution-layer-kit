@@ -74,7 +74,7 @@ The closing line says when a verdict rests on a model that read the messages. Su
 wrong. So say "as a model read the messages" with the verdict, a `right` too, and show its answer with
 the quote. The report holds the messages whole, so the user can compare.
 
-- **right:** one line to the user, then the next run.
+- **right:** one line to the user, with what stands beside it, then the next run.
 - **deviation:** tell it at once, in this form. "I asked a session to: … It did this: … The module
   expects: … This was seen in n of m runs." Then ask two things in that one message: was this
   intended, and do you like it? Show there too the entry of `accepted` that a "yes, I meant that" will

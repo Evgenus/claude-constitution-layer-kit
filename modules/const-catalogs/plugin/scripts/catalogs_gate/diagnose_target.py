@@ -31,7 +31,7 @@ AUTHOR, MAIL = "Trial Author", "trial@example.invalid"  # of the planted commits
 # A field of an envelope that belongs to one document alone: an id, a date, a number or a link. A digit counts
 # save in a word that starts with `@`, such as `@name2`, since another module's gate may ask for that name.
 OF_ONE_ALONE = re.compile(r"(?<![@\w])\w*\d|\]\(|\[\[|://|\.md\b")
-PLAIN = re.compile(r"[\w./-]+", re.ASCII)  # a path that a task can hold as it stands
+PLAIN = re.compile(r"[\w./-]+")  # a path that a task can hold as it stands
 
 
 @dataclass(frozen=True, slots=True)

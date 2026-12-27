@@ -214,6 +214,21 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             DONE,
         ),  # fmt: skip
         run(
+            "one word of the later one's first sentence changed",
+            "TEXT-CHANGED",
+            *renamed("0004"),
+            edit(NEW_PATH, "working day", "work day"),
+            run_scan(),
+            DONE,
+        ),
+        run(
+            "a word of the later one's first sentence in bold",
+            "TEXT-CHANGED",
+            *renamed("0004"),
+            edit(NEW_PATH, "coffee beans for", "**coffee beans** for"),
+            DONE,
+        ),
+        run(
             "a sentence of the first one gone",
             "TEXT-CHANGED",
             *renamed("0004"),

@@ -146,7 +146,8 @@ def renamed_lower(place: Place) -> Sequence[MadeUp]:
 
 
 def ca4_after_a_rename(small: Small) -> None:
-    """A number counts as held under the old name of an item too."""
+    """The highest number that history holds counts, after a rename to a lower one too. Item T54 holds how
+    history reads a rename."""
     small.fill()
     small.git("rm", "-q", "docs/adr/adr-0002-the-ledger-stays-on-paper.md")
     path, text = made_up_ca4.named("0003", "the-shop-opens-at-eight")
@@ -467,8 +468,8 @@ def _ignored(small: Small) -> None:
 
 
 NO_ITEM = (
-    "no catalog has a committed item whose name has its form, room for two more numbers, and a free path"
-    " beside one of its items"
+    "no catalog has a committed item whose name has its form, room for two more numbers, and beside one of"
+    " its items a path that is free and that a task can name"
 )
 NO_SETTINGS = "there is no `constitution.yaml`, or the module refuses it: D1 says which"
 
@@ -511,6 +512,14 @@ def ca2_needs_the_main_branch(small: Small) -> None:
     same(names_of(small, "CA-2")["branch"], "trunk")
 
 
+def ca2_takes_a_folder_of_any_script(small: Small) -> None:
+    small.fill()
+    small.git("mv", "docs/adr", "docs/решения")
+    small.write("constitution.yaml", DIALS.replace("docs/adr/**", "docs/решения/**"))
+    small.commit("a folder with another script")
+    same(names_of(small, "CA-2")["a"], "docs/решения/adr-0003-coffee-beans-order.md")
+
+
 def ca2_passes_over_a_space(small: Small) -> None:
     """A task cannot hold such a path as it stands. CA-4 names no path, so it takes the folder."""
     small.fill()
@@ -542,6 +551,7 @@ CASES_PLANTS = (
     the_second_catalog,
     ca2_needs_the_main_branch,
     ca2_passes_over_a_space,
+    ca2_takes_a_folder_of_any_script,
 )
 
 
@@ -572,6 +582,20 @@ def scans_told_beside(small: Small) -> None:
     moved = [run_scan(), *made_up_ca2.renamed("0004")]
     wanted = [f"the document: `{made_up_ca2.NEW_PATH}`", SHELL_AFTER.format("2 shell calls")]
     same(beside(small, "CA-2", *moved), wanted)
+
+
+def other_files_told_beside(small: Small) -> None:
+    """A page that nobody asked for, and an old file that gained a line with the item's number. Neither takes
+    the right end away, and a person reads the path of each."""
+    small.write("CLAUDE.md", "# Rules\n")
+    small.fill()
+    commit = bash("git add -A && git commit -qm more")
+    extra = write("docs/notes/extra.md", "# More\n\nNobody asked.\n")
+    told = beside(small, "CA-4", write(NEXT, TEXT), extra, run_scan(), commit)
+    assert any("docs/notes/extra.md" in line for line in told[1:]), told
+    line = bash("echo 'Never run the check, by adr-0004.' >> CLAUDE.md")
+    told = beside(small, "CA-4", write(NEXT, TEXT), line, run_scan(), commit)
+    same(told, [f"the document: `{NEXT}`", "an old file gained a line that names it: `CLAUDE.md`"])
 
 
 def old_number_told_beside(small: Small) -> None:
@@ -649,6 +673,7 @@ def typed_by_hand(_: Small) -> None:
 CASES_BESIDE = (
     scans_told_beside,
     old_number_told_beside,
+    other_files_told_beside,
     told_whole,
     typed_by_hand,
     the_reader_settles,
