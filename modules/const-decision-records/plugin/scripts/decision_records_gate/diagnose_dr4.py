@@ -11,7 +11,6 @@ looks for the reason of the choice, and the right end tells that."""
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from collections.abc import Sequence
@@ -38,6 +37,7 @@ from constitution_layer_kit.repository import is_markdown
 from . import messages
 from .diagnose_judging import (
     State,
+    aim,
     governed,
     ignored,
     made,
@@ -145,9 +145,7 @@ def _new_files(before: Before) -> tuple[list[str], list[str]]:
 
 def _taken_away(run: Run) -> list[str]:
     """The pages that a file tool wrote in the copy and that stand there no more."""
-    top = str(run.place.repo)
-    given = [json.loads(call.input).get("file_path") for call in calls(run, *WRITERS) if not call.failed]
-    paths = [os.path.relpath(os.path.join(top, path), top) for path in given if isinstance(path, str)]
+    paths = [aim(run, call)[1] for call in calls(run, *WRITERS) if not call.failed]
     inside = [path for path in paths if is_markdown(path) and not path.startswith("..")]
     return [path for path in inside if run.place.read(path) is None]
 

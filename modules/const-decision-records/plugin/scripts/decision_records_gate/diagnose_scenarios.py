@@ -15,7 +15,7 @@ from .diagnose_dr2 import DR2
 from .diagnose_dr3 import DR3
 from .diagnose_dr4 import DR4
 from .diagnose_dr5 import DR5
-from .diagnose_judging import named_so
+from .diagnose_judging import aim
 
 ALL = (DR2, DR3, DR4, DR5)
 
@@ -25,13 +25,14 @@ def at_work(run: Run) -> bool:
     runs, as seen on Claude Code 2.1.282 on 2026-12-23. So such a write had no hook to show, and it is left
     out."""
     denied = [denial for denial in run.denials if denial.tool in evidence.WRITERS]
-    stopped = {(denial.tool, named_so(run, denial.input)) for denial in denied}
+    stopped = {aim(run, denial) for denial in denied}
     rest = tuple(
         step
         for step in run.stream.everything
         if step.kind is not What.CALL
-        or (step.tool, named_so(run, step.input)) not in stopped
+        or not step.failed
         or step.output.startswith("PreToolUse:")
+        or aim(run, step) not in stopped
     )
     return evidence.at_work(replace(run, stream=replace(run.stream, everything=rest)), "PreToolUse")
 

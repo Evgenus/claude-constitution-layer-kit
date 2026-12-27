@@ -8,6 +8,7 @@ the runs of `RUNS` through both."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -408,17 +409,21 @@ def works(small: Small, *acts: Act, answer: str, plugin: Path | None = None) -> 
 
 
 def refused_with_the_whole_path(small: Small) -> None:
-    """The player gives a refused write back as the session made it, and Claude Code with the whole path. The
-    gate's own refusal is told from that of a rule either way."""
+    """The player gives a refused write back as the session made it. Claude Code gives it with the whole path,
+    the fields in another order and one more of them. The gate's own refusal is told from that of a rule
+    either way."""
     text = record(STEM, RULING, stakes=None)
     for act, by_a_rule in ((write(PATH, text), 0), (write_denied(PATH, text), 1)):
         run = made(small, "DR-3", act).run
         (short,) = run.denials
-        whole = replace(short, input=short.input.replace(f'"{PATH}"', f'"{run.place.repo}/{PATH}"'))
+        fields = {"content": text, "replace_all": False, "file_path": f"{run.place.repo}/{PATH}"}
+        whole = replace(short, input=json.dumps(fields))
         assert whole != short
         for denial in (short, whole):
             seen = replace(run, stream=replace(run.stream, denials=(denial,)))
             same((at_work(seen), stopped(seen)), (True, [denial.input] * by_a_rule))
+            twice = replace(run, stream=replace(run.stream, denials=(denial, denial)))
+            same(len(stopped(twice)), 1 + by_a_rule)  # the gate refused one, and a rule the next
 
 
 def sign_of_work(small: Small) -> None:
