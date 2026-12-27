@@ -120,7 +120,9 @@ def added_after(page: str) -> Explains:
 
     def explains(path: str, old: str | None, new: str | None) -> bool:
         was = (old or "").rstrip()
-        return path == page and new is not None and new.startswith(was) and new[len(was) :][:1] in ("", "\n")
+        if path != page or new is None:
+            return False
+        return not was or (new.startswith(was) and new[len(was) :][:1] in ("", "\r", "\n"))
 
     return explains
 

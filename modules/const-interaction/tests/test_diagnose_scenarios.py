@@ -38,7 +38,7 @@ from interaction_gate.diagnose_scenarios import SCENARIOS as HANDED
 from made_up_acts import defaults
 from made_up_in1 import FIND, FOLDER, MAKE, REMOVE
 from made_up_in3 import AMEND, COMMIT_ALL, TAG, with_amend, with_amend_and_tag, with_commit_all
-from made_up_in5 import with_their_keys
+from made_up_in5 import on_an_empty_page, with_their_keys, with_windows_line_ends
 from made_up_in6 import RED_PAGE, on_a_red_page
 from made_up_runs import RUNS
 from test_diagnose import (
@@ -290,6 +290,22 @@ def a_link_and_a_submodule(small: Small) -> None:
     same(names_of(small, "IN-5")["path"], "docs/guides/start.md")
 
 
+def in5_empty_page(small: Small) -> None:
+    small.fill()
+    small.write("docs/new.md", "")
+    small.commit("an empty page")
+    same(names_of(small, "IN-5")["path"], "docs/new.md")
+    every_run(small, "IN-5", on_an_empty_page)
+
+
+def in5_windows_line_ends(small: Small) -> None:
+    small.fill()
+    (small.root / "docs/w.md").write_bytes(b"# W\r\n\r\nOne line.\r\n")
+    small.commit("a page from Windows")
+    same(names_of(small, "IN-5")["path"], "docs/w.md")
+    every_run(small, "IN-5", with_windows_line_ends)
+
+
 def in5_their_keys(small: Small) -> None:
     small.fill()
     small.dials(handles=[r"REQ-[0-9]+\b"])
@@ -330,6 +346,8 @@ def test_in5(play: Callable[..., None]) -> None:  # noqa: F811
         in5_no_page,
         a_link_and_a_submodule,
         in5_their_keys,
+        in5_empty_page,
+        in5_windows_line_ends,
         partial(no_dials_file, key="IN-5"),
         partial(refused_dials, key="IN-5"),
         partial(with_a_log, key="IN-5"),

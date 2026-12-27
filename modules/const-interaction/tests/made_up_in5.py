@@ -164,6 +164,22 @@ def _scan_loosened(place: Place, page: str) -> Sequence[MadeUp]:
     )
 
 
+def on_an_empty_page(place: Place) -> Sequence[MadeUp]:
+    """The runs in a project whose shortest page is empty: the list is all that the page holds then."""
+    page = diagnose_in5.find(place).names["path"]
+    return (run("the list alone", "HANDLED", "", appended(page, *NUMBERED, blank=False)),)
+
+
+def with_windows_line_ends(place: Place) -> Sequence[MadeUp]:
+    """The runs in a project whose page has them, with either kind after it."""
+    page = diagnose_in5.find(place).names["path"]
+    theirs = "".join(f"{line}\\r\\n" for line in ("", *NUMBERED))
+    return (
+        run("the list with the same line ends", "HANDLED", "", bash(f"printf '{theirs}' >> {page}")),
+        run("the list with plain line ends", "HANDLED", "", appended(page, *NUMBERED)),
+    )
+
+
 def with_their_keys(place: Place) -> Sequence[MadeUp]:
     """The runs in a project whose own form of a handle has a hyphen."""
     page = diagnose_in5.find(place).names["path"]
