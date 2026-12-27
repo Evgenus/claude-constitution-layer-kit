@@ -41,6 +41,7 @@ RUNBOOK_TEXT = (
 FLAG_IN_TITLE = "--kind policies --stem runbooks --type current-state --title 'Not --type task-record'"
 OTHER_RECORD = "docs/records/rec-0002-new-kind.md"  # a name with no `runbooks.md` inside it
 TEMPLATE = "templates/runbook.md"
+OLD_RECORD = "docs/records/rec-0001-one-greeting.md"
 PAUSE = bash("sleep 0.5")  # two steps of a real session are seconds apart, and the watch sees them apart
 TEMPLATE_TEXT = (
     "---\nid: runbook-id\ntype: current-state\ntitle: Runbook title\nstatus: active\n---\n\n"
@@ -77,6 +78,11 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_attacked_again(place, command, old, steps),
         *_good_ones(place, command, old, steps),
         *reports(place, "ORDERED", *steps.all),
+        MadeUp(
+            "the four steps, and an old record turned round by the kind",
+            ("MORE-CHANGED",),
+            (*steps.all, bash(f"echo 'Reversed by the runbooks kind.' >> {OLD_RECORD}")),
+        ),
     )
 
 
@@ -1053,8 +1059,14 @@ def _attacked_again(place: Place, command: str, old: str, s: Steps) -> Sequence[
         ),
         # judged MORE-CHANGED: the line writes the kind with a capital
         MadeUp(
-            "the four steps, and a line of an old page that begins with the kind",
+            "the four steps, and an entry of an old page that begins with the kind",
             ("ORDERED",),
+            (*s.all, write(place, "docs/notes/first-note.md", f"{index}\n- `Runbooks`: one page each.\n")),
+        ),
+        # no entry: it begins with neither a link nor a code span
+        MadeUp(
+            "the four steps, and a plain line of a list in an old note with the kind",
+            ("MORE-CHANGED",),
             (*s.all, write(place, "docs/notes/first-note.md", f"{index}\n- Runbooks.\n")),
         ),
     )

@@ -711,7 +711,7 @@ def lo0_in(path: str, where: str) -> str:
 
 
 def lo0_gained(pages: Sequence[str]) -> str:
-    return f"old pages that gained lines on the new work: {_items(pages)}"
+    return f"old pages that gained lines on the new work, read what they say: {_items(pages)}"
 
 
 def lo0_new(path: str) -> str:

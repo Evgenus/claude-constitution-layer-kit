@@ -250,7 +250,7 @@ TOLD: Sequence[tuple[str, str, Sequence[str]]] = (
     (
         "the four steps, and a heading with the folder in the README",
         RIGHT,
-        [*NEW, UNSEEN, "old pages that gained lines on the new work: `README.md`"],
+        [*NEW, UNSEEN, "old pages that gained lines on the new work, read what they say: `README.md`"],
     ),
 )  # fmt: skip
 

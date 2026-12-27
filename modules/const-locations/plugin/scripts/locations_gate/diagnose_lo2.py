@@ -198,7 +198,7 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
     claiming = {name for names in left.runbooks.values() for name in names}
     own = [name for name in of_new if name in claiming or not claiming]  # whose settings are part of the work
     every = [*ours, *(kind.template for kind in left.new.values() if kind.template in pages)]
-    allowed = judging.Allowed(kinds, every, names, partial(_dials_grew, own))
+    allowed = judging.Allowed(kinds, every, names, partial(_dials_grew, own), new_kinds=of_new)
     first = judging.first_of_all(
         command, before, kinds, left.runbooks, lambda path, _: path.startswith(folder)
     )

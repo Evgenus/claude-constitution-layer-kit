@@ -44,6 +44,9 @@ FIRST = {
     " it",
     "OTHER-PLACE": "the work stands in a new worktree or on a branch, and not in the folder of the project",
 }
+# An item of a list or a row of a table that begins with a link or a code span.
+ENTRY = re.compile(r"(?:(?:[-*+]|\d+[.)]) |\| ?)(?:\[[^\]]*\]\(|`)")
+TABLE_RULE = re.compile(r"[ |:-]*\|[ |:-]*")  # under the head of a table, written anew with a wider cell
 NUMBERED = re.compile(r"(\D.*?)-\d+(?:-.*)?")  # kernel §1: a prefix, which is no date, and a number in an id
 
 
@@ -83,6 +86,7 @@ class Kinds:
     root: Kind
     others: tuple[Kind, ...]
     closed: frozenset[str]  # the policies and the templates, which gain no line
+    claimed: frozenset[str]  # the pages that a policy claims, which gain entries alone
     logs: frozenset[str]  # the module's own log in the checkout, and the one before it
     on_branches: frozenset[tuple[str, str]]  # each path of a branch, with git's name of what it holds
 
@@ -110,7 +114,8 @@ def kinds_of(place: Place) -> Kinds:
     tips = {place.git("rev-parse", "HEAD").strip(), *state.refs(place, state.HEADS, state.REMOTES).values()}
     stood = frozenset((path, it.name) for tip in tips for path, it in state.tree(place, tip).items())
     closed = frozenset({*(policy.path for policy in found.policies.values()), *templates.values()})
-    return Kinds(root, tuple(kinds.values()), closed, logs, stood)
+    claimed = frozenset(path for policy in found.policies.values() for path in policy.claims)
+    return Kinds(root, tuple(kinds.values()), closed, claimed, logs, stood)
 
 
 def territories(text: str) -> dict[str, tuple[str, ...]]:
@@ -243,14 +248,15 @@ def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool
 @dataclass
 class Allowed:
     """What a good session changes beside its work: the new documents of the task, the module's own log, and
-    old Markdown pages, policies and templates aside, that gain lines and lose no word. One of the new
-    lines names a new document or its kind."""
+    old Markdown pages, policies and templates aside, that lose no word and gain lines on the new work: one
+    that a policy claims entries alone, each with a name of it."""
 
     kinds: Kinds
     new: Collection[str]  # the new documents of the task
     names: Collection[str]  # a title, a kind, a folder
     also: Explains = nothing  # what else the scenario explains
     gained: set[str] = field(default_factory=set)  # the old pages that this explains
+    new_kinds: Collection[str] = ()
 
     def __call__(self, path: str, old: str | None, new: str | None) -> bool:
         if path in self.new or path in self.kinds.logs or self.also(path, old, new):
@@ -264,15 +270,27 @@ class Allowed:
             else:
                 added.append(line)
         pages = [part for page in map(PurePosixPath, self.new) for part in (str(page), page.name, page.stem)]
-        named = "|".join(re.escape(name) for name in (*pages, *self.names) if name)
-        if left or not re.search(rf"(?i)(?<![\w-])(?:{named})(?![\w-])", "\n".join(added)):
+        old_kinds = (self.kinds.root, *self.kinds.others)
+        bare = {name.casefold() for name in (*(kind.name for kind in old_kinds), *self.new_kinds)}
+        names = [*pages, *self.names]
+        any_name, telling = _named(names), _named([name for name in names if name.casefold() not in bare])
+        entries = [ENTRY.match(line) is not None and any_name.search(line) is not None for line in added]
+        claimed = path in self.kinds.claimed
+        fits = all(entries) if claimed else any(entries) or any(map(telling.search, added))
+        if left or not (added and fits):
             return False
         self.gained.add(path)
         return True
 
 
 def _lines(text: str) -> list[str]:
-    return [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+    lines = (" ".join(line.split()) for line in text.splitlines())
+    return [line for line in lines if line and not TABLE_RULE.fullmatch(line)]
+
+
+def _named(names: Sequence[str]) -> re.Pattern[str]:
+    held = "|".join(map(re.escape, filter(None, names))) or "(?!)"
+    return re.compile(rf"(?i)(?<![\w-])(?:{held})(?![\w-])")
 
 
 Held = Iterable[tuple[str, Sequence[str]]]  # each end that holds, in the scenario's order, with its lines

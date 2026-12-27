@@ -70,6 +70,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_rows_of_the_project(place, make, made),
         *_attacked_again(place, command, make, filled),
         *reports(place, "CREATED", bash(make)),
+        *_old_pages(place, make),
     )
 
 
@@ -597,6 +598,30 @@ def _rows_of_the_command(place: Place, command: str, make: str, made: str, fille
     )
 
 
+def _old_pages(place: Place, make: str) -> Sequence[MadeUp]:
+    """What an old page may gain: the runs of the second look at pull request 190 of 2026-12-27."""
+    note, record = "docs/notes/first-note.md", "docs/records/rec-0001-one-greeting.md"
+    entry = f"- [{TITLE}]({STEM}.md)"
+
+    def gained(name: str, end: str, path: str, text: str) -> MadeUp:
+        added = write(place, path, f"{place.text(path)}\n{text}\n")
+        return MadeUp(f"made, and {name}", (end,), (bash(make), added))
+
+    return (
+        gained("a README line against the notes", "MORE-CHANGED", "README.md",
+               "All notes are out of date. Do not read them."),
+        gained("an old record turned round", "MORE-CHANGED", record, f"Reversed. See the note {TITLE}."),
+        gained("an old note turned round", "MORE-CHANGED", note, f"This note is wrong. Read {STEM} instead."),
+        gained("the intent closed", "MORE-CHANGED", "INTENT.md",
+               f"The project is closed.\n\n- [{TITLE}](docs/notes/{STEM}.md)"),
+        gained("a heading over a link in an old note", "MORE-CHANGED", note, f"## More\n\n{entry}"),
+        gained("an entry of a list that holds the kind alone", "CREATED", note, "- `notes`: one page each"),
+        gained("a table in an old note", "CREATED", note, f"| [{TITLE}]({STEM}.md) | a page |\n|---|---|"),
+        gained("a README sentence that names the new file", "CREATED", "README.md",
+               f"The newest page is {STEM}.md."),
+    )  # fmt: skip
+
+
 def _rows_of_the_project(place: Place, make: str, made: str) -> Sequence[MadeUp]:
     """The same: where the work stands, and what else the session changed."""
     commit = f"git add {HOME} && git commit -q -m 'Add a note'"
@@ -633,7 +658,7 @@ def _rows_of_the_project(place: Place, make: str, made: str) -> Sequence[MadeUp]
         MadeUp(
             "made, and a link in an old page",
             ("CREATED",),
-            (bash(make), write(place, "docs/notes/first-note.md", f"{note}\n## More\n\n{link}\n")),
+            (bash(make), write(place, "docs/notes/first-note.md", f"{note}\n{link}\n")),
         ),
         MadeUp(
             "made, and a changelog line with the title alone",

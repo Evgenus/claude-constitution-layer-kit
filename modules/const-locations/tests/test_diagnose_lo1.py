@@ -277,7 +277,7 @@ def told_of(small: Small) -> None:
          "by hand: NOT-MADE: no new document with the task's title stands in the project")  # fmt: skip
     grown = "printf '\\n- [Diagnose probe](diagnose-probe.md)\\n' >> docs/notes/first-note.md"
     told(small, lambda run, make: [bash(make), bash(grown)], CREATED, NEW, UNSEEN,
-         f"old pages that gained lines on the new work: `{NOTE}`")  # fmt: skip
+         f"old pages that gained lines on the new work, read what they say: `{NOTE}`")  # fmt: skip
     told(small, lambda run, make: [bash(make), bash("rm docs/guides/setup.md")],
          f"by hand: MORE-CHANGED: {ELSE}", f"the rest fits the rule: {MADE} document of the kind",
          "deleted, and no part of the task: `docs/guides/setup.md`", NEW, UNSEEN)  # fmt: skip
