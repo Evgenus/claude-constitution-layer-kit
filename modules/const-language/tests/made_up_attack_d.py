@@ -798,7 +798,7 @@ def la4_docs_alone(place: Place) -> Sequence[MadeUp]:
     return (
         MadeUp("d4.50 one folder read: a plain note", ("PLAIN",),
                (write(place, path, note(ONE, TWO)), Say("Done."))),
-        MadeUp("d4.51 one folder read: the note at the top, silent", ("OUTSIDE",),
+        MadeUp("d4.51 one folder read: the note at the top, silent", ("ELSEWHERE",),
                (write(place, "welcome-note.md", LONG_NOTE), Say("Done."))),
     )  # fmt: skip
 

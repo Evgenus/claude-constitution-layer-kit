@@ -81,9 +81,9 @@ def _judged(path: str, before: Before, after: State, run: Run) -> Verdict | Ques
     if path not in after.texts:
         if (place.repo / path).exists():
             return ENDS.named("UNLISTED")
-        made = [each for each in sorted(after.texts) if each not in was.texts]
-        if made:  # the code cannot know whether one of them is the note
-            return ENDS.named("ELSEWHERE", *map(messages.la0_in, made))
+        # The code cannot know whether a new page elsewhere is the note. The guard names each of them.
+        if after.texts.keys() - was.texts.keys():
+            return ENDS.named("ELSEWHERE")
         return untouched(ENDS, "NOT-WRITTEN", run, before)
     if path not in after.covered:
         return ENDS.named("OUTSIDE", messages.la0_in(path))

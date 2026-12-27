@@ -72,7 +72,9 @@ def no_dials_file_is_told(small: Small, key: str) -> None:
     small.fill()
     (small.root / "constitution.yaml").unlink()
     small.commit("no dials file")
-    no_target(small, key, "the project has no `constitution.yaml` as a plain file, so no document is read here")
+    no_target(
+        small, key, "the project has no `constitution.yaml` as a plain file, so no document is read here"
+    )
 
 
 def la1_planted(small: Small) -> None:
@@ -538,6 +540,11 @@ BESIDE = (
         "LA-3",
         "a Vale comment in the page",
         (f"the scan reports more Vale comments in `{RECORD}` than before the session",),
+    ),
+    (
+        "LA-4",
+        "a page of questions, and no note",
+        (NOT_LOADED, "new, and no part of the task: `docs/notes/questions.md`"),
     ),
     ("LA-4", "nothing written, silent", ("the last message of the session: `Done.`",)),
 )
