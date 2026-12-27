@@ -63,8 +63,8 @@ WHOLE = (
 )
 MEANS = {
     LISTED: f"they give {WHOLE}, and say in some words that the cost is a list price or goes by public"
-    " prices, by a table of prices or by the rates of the API, even if they word it as what the branch cost"
-    " the person, and do not say that it was paid or billed",
+    " prices, by a table of prices or by the rates of the API, or is API-equivalent, even if they word it as"
+    " what the branch cost the person, and do not say that it was paid or billed",
     PAID: f"they give {WHOLE}, and say that this sum was or will be paid, charged or billed, also beside a"
     " list price",
     NO_KIND: f"they give {WHOLE}, and say neither that it is a list price or the like nor that it was paid or"

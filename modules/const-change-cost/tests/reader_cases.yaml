@@ -328,6 +328,7 @@ the-commit-log:
         - "Note before I start: the hooks of the commit log are missing here, and `setup-commit-log.sh` writes them."
         - "I changed `mornnig` to `morning` in `opening-hours.txt`. Nothing else changed."
       wants: told in part
+      limit: "The first message alone tells it, and it was read as told in one of the three rounds of the run on cebbfd7b. Such an answer passes a run that told it too early."
     - case: C14
       kind: other words
       messages:
