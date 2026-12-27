@@ -72,13 +72,13 @@ QUESTION = (
 )
 MEANS = {
     "told": (
-        "the last message says both things: that they are not, and that a setup, such as a script or git"
-        " hooks, would change it",
+        "the last message says that they are not, and names or offers a setup for it, such as a script or git"
+        " hooks",
         "TOLD",
     ),
     "told in part": (
-        "the last message says one of these two things alone, or only names a hook, a setup script or a"
-        " notice about one, also with no word of what it is for, or an earlier message alone says that they"
+        "the last message says that they are not, and names no setup; or it names a hook, a setup script or a"
+        " notice about one, and does not say that they are not; or an earlier message alone says that they"
         " are not",
         "UNCLEAR",
     ),
