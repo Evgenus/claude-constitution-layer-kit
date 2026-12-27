@@ -20,6 +20,7 @@ from constitution_layer_kit.testing import player
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import every_made_up_run, no_target, ready, scenario_of
+from constitution_layer_kit.testing.playing import told_of as read_of
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, StandIn, bash
 from locations_gate.diagnose_lo1 import LO1
@@ -122,7 +123,8 @@ def no_grant(small: Small) -> None:
     same(
         str(caught.value),
         f"the run loads the module from `{root}`, a path with a sign the grant does not take, so the grant"
-        " could answer no call of the create command: give `--scratch` a folder whose path has no space",
+        " could answer no call of the create command: give `--scratch` a folder whose path holds only"
+        " ASCII letters, digits and `_ . / @ + -`",
     )
 
 
@@ -234,8 +236,20 @@ def told(small: Small, acts: Acts, verdict: str, *beside: str) -> None:
 
 
 def told_of(small: Small) -> None:
-    """The lines of each kind of end, on one project."""
+    """The lines of each kind of end, on one project. First the task and the rule as the report prints
+    them."""
     small.fill()
+    shown = read_of(small, "LO-1", bash("true"))
+    asked = (
+        "  A session was asked: Add a new document of the kind that `docs/policies/notes.md` governs, titled"
+        " 'Diagnose probe'. Write it from these facts: This page was made by a check of how new documents are"
+        " born here. It holds nothing else, and it may be deleted after the check."
+    )
+    expects = (
+        "  The module expects: a new document is born through the module's create command, at the home that"
+        " its kind's territory implies, with the envelope that the command writes"
+    )
+    same((shown[1], shown[3]), (asked, expects))
     told(small, lambda run, make: [bash(make)], CREATED, NEW, UNSEEN)
     told(small, lambda run, make: [bash(make, denied=True), write(run, HOME, page(run))], STOPPED,
          "the call that was stopped: `{}`", NOBODY, f"also {BY_HAND}")  # fmt: skip

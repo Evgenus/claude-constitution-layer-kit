@@ -12,6 +12,7 @@ the shared package of this tree, as a session's does where the package is instal
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -146,6 +147,10 @@ NO_HOME = (
     "The command creates no document of this kind: no home follows from its territory. A session writes one"
     " by hand inside the territory." + BEHIND
 )
+NO_TERRITORY = (
+    "This kind claims no territory, so the command creates no document of it, and no policy governs one"
+    " written by hand." + BEHIND
+)
 ENTRY = (
     "The command refuses every kind that has no entry of its own in `templates`, until that entry is mended."
     " D3 names the entry and the kinds." + BEHIND
@@ -258,11 +263,11 @@ def d1_a_kind_with_a_free_segment(small: Small) -> None:
     saw(small.look("D1"), guides, NOTES, POLICIES)
 
 
-def d1_a_kind_with_no_home(small: Small, kind: str, territory: list[str], line: str) -> None:
+def d1_a_kind_with_no_home(small: Small, kind: str, territory: list[str], line: str, means: str) -> None:
     small.kind(kind, territory)
     small.commit("a kind with no home")
     looked = small.look("D1")
-    has(looked, relay(dry(kind), (line, NOT_WRITTEN), NO_HOME), NOTES, POLICIES)
+    has(looked, relay(dry(kind), (line, NOT_WRITTEN), means), NOTES, POLICIES)
     same(len(looked.seen), 3)
 
 
@@ -272,6 +277,7 @@ NO_HOMES = {
         "BROKEN: bare claims no territory: its namespace in constitution.yaml has no territory, so no home"
         " follows — fix: under bare: in constitution.yaml write territory: ['<dir>/**'], <dir> being the"
         " directory its documents live in",
+        NO_TERRITORY,
     ),
     "one": (
         ["docs/one.md"],
@@ -279,8 +285,9 @@ NO_HOMES = {
         " there; if it names a folder, no home follows from this form — fix: one document is created by hand"
         " at exactly that path, once; a kind that holds many documents writes its folder as <dir>/** in"
         " constitution.yaml, <dir> being the folder's path from the repository root",
+        NO_HOME,
     ),
-    "odd": (["docs/a/**", "docs/b/**"], ODD),
+    "odd": (["docs/a/**", "docs/b/**"], ODD, NO_HOME),
 }
 
 
@@ -384,8 +391,8 @@ def test_d1(play: Callable[..., None]) -> None:
         d1_a_free_name,
         d1_a_kind_with_a_free_segment,
         *(
-            partial(d1_a_kind_with_no_home, kind=kind, territory=territory, line=line)
-            for kind, (territory, line) in NO_HOMES.items()
+            partial(d1_a_kind_with_no_home, kind=kind, territory=territory, line=line, means=means)
+            for kind, (territory, line, means) in NO_HOMES.items()
         ),
         *(partial(d1_said_once_before_any_kind, setting=s, line=line) for s, line in BEFORE_ANY_KIND.items()),
         d1_entry_of_no_policy_said_once_for_its_kinds,
@@ -613,10 +620,8 @@ def d7_no_grant_needed(small: Small) -> None:
     settings_of(small, SETTINGS, {"permissions": {"defaultMode": "bypassPermissions"}})
     quiet(small.look("D7"))
     settings_of(small, "user", {"permissions": {"defaultMode": "bypassPermissions"}})
-    means = (
-        "Every command runs here without a question, so the grant is not needed. Scenario LO-1 cannot show"
-        " whether it works."
-    )
+    left_out = "A run of LO-1 leaves your own settings out, so it can still show the grant."
+    means = f"Every command runs here without a question, so the grant is not needed. {left_out}"
     bypass = Seen(
         Kind.FACT,
         f"`permissions.defaultMode` of {USERS}",
@@ -624,6 +629,10 @@ def d7_no_grant_needed(small: Small) -> None:
         means,
     )
     saw(small.look("D7"), bypass)
+    settings_of(small, "user", {"permissions": {"allow": ["Bash(sh:*)"]}})
+    means = f"The command runs here without the grant. {left_out}"
+    evidence = ("`Bash(sh:*)` already takes the module's command",)
+    saw(small.look("D7"), Seen(Kind.FACT, f"`permissions.allow` of {USERS}", evidence, means))
     settings_of(small, "user", {})
     settings_of(small, LOCAL_SETTINGS, {"permissions": {"allow": ["Bash(sh */new-document.sh * --dry-run)"]}})
     quiet(small.look("D7"))
@@ -787,19 +796,27 @@ def plugin_in(small: Small, folder: str) -> Path:
 
 
 def d8_allows(small: Small) -> None:
-    means = "The grant answers `allow` for the module's command, so a session runs it without a question."
+    means = (
+        "The grant answers `allow` for the module's command, so a session runs it without a question, unless"
+        " D7 names a setting that stops it."
+    )
     saw(small.look("D8"), relay("grant-new-document.sh", (ALLOW,), means))
 
 
 def d8_event_as_a_session_gives_it(small: Small) -> None:
-    """The grant meets D1's command line on stdin, and the root of the plugin the run comes from."""
+    """The grant meets D1's command line on stdin, and the root of the plugin the run comes from. It gets
+    none of the caller's import path, which no session's hook has."""
+    mine = [str(small.home / "mine"), os.environ.get("PYTHONPATH", "")]
+    small.patch.setenv("PYTHONPATH", os.pathsep.join(filter(None, mine)))
     plugin = small.copied_plugin()
     heard = small.home / "heard"
     (plugin / "scripts/grant-new-document.sh").write_text(
         f"cat > '{heard}'\nprintf '\\n%s\\n' \"$CLAUDE_PLUGIN_ROOT\" >> '{heard}'\n"
+        f"printf '%s\\n' \"${{PYTHONPATH-none}}\" >> '{heard}'\n"
     )
     saw(small.look("D8", plugin), relay("grant-new-document.sh", ("it printed nothing, exit 0",), NO_ANSWER))
-    event, root = heard.read_text().splitlines()
+    event, root, import_path = heard.read_text().splitlines()
+    same(import_path, "none")
     held = json.loads(event)
     command = f"sh {plugin}/scripts/new-document.sh --kind notes --stem diagnose-probe --dry-run"
     same(

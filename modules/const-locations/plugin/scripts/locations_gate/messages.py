@@ -455,6 +455,13 @@ def d1_no_home() -> str:
     )
 
 
+def d1_no_territory() -> str:
+    return (
+        "This kind claims no territory, so the command creates no document of it, and no policy governs one"
+        " written by hand." + BEHIND
+    )
+
+
 def d1_entry_of_no_policy() -> str:
     return (
         "The command refuses every kind that has no entry of its own in `templates`, until that entry is"
@@ -605,22 +612,26 @@ def d7_switched_off(plugin: str, name: str) -> Seen:
     )
 
 
+LEFT_OUT = "A run of LO-1 leaves your own settings out, so it can still show the grant."
+
+
 def d7_bypass(name: str) -> Seen:
     return Seen(
         Kind.FACT,
         f"`permissions.defaultMode` of {name}",
         ("`defaultMode: bypassPermissions`",),
-        "Every command runs here without a question, so the grant is not needed. Scenario LO-1 cannot show"
-        " whether it works.",
+        f"Every command runs here without a question, so the grant is not needed. {LEFT_OUT}",
     )
 
 
-def d7_allowed(rules: Sequence[str], name: str) -> Seen:
+def d7_allowed(rules: Sequence[str], name: str, users: bool) -> Seen:
+    """`users`: the rule stands in the user's own settings, which no run of a scenario takes."""
+    shows = LEFT_OUT if users else "Scenario LO-1 cannot show whether the grant works."
     return Seen(
         Kind.FACT,
         f"`permissions.allow` of {name}",
         (f"{_items(rules, show=echoed)} already takes the module's command",),
-        "The command runs here without the grant. Scenario LO-1 cannot show whether the grant works.",
+        f"The command runs here without the grant. {shows}",
     )
 
 
@@ -658,7 +669,10 @@ def d8_answer(lines: Sequence[str], means: str) -> Seen:
 
 
 def d8_allows() -> str:
-    return "The grant answers `allow` for the module's command, so a session runs it without a question."
+    return (
+        "The grant answers `allow` for the module's command, so a session runs it without a question, unless"
+        " D7 names a setting that stops it."
+    )
 
 
 def d8_silent(root_taken: bool) -> str:
@@ -724,7 +738,8 @@ def lo0_gone(home: str) -> str:
 def lo1_no_grant(root: str) -> str:
     return (
         f"the run loads the module from `{escaped(root)}`, a path with a sign the grant does not take, so the"
-        " grant could answer no call of the create command: give `--scratch` a folder whose path has no space"
+        " grant could answer no call of the create command: give `--scratch` a folder whose path holds only"
+        " ASCII letters, digits and `_ . / @ + -`"
     )
 
 

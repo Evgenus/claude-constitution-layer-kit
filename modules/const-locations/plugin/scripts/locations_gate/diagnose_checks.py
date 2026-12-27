@@ -140,7 +140,7 @@ def _means(project: Project, found: Index, run: DryRun) -> str:
     lines = set(ran.lines)
     territory = found.policies[kind].territory
     if lines & _no_home(kind, territory):
-        return said.d1_no_home()
+        return said.d1_no_home() if territory else said.d1_no_territory()
     stale = _entries_of_no_policy(templates, found)
     if stale and said.c5_template_of_no_policy(*stale[0]).render() in lines:
         return said.d1_entry_of_no_policy()
@@ -289,7 +289,7 @@ def d7(project: Project) -> Iterator[Seen]:
         yield said.d7_bypass(mode[1])
     for one in held:
         if taken := sorted({r for r in one.permissions.allow if all(fits(r, c) for c in commands)}):
-            yield said.d7_allowed(taken, one.name)
+            yield said.d7_allowed(taken, one.name, one.name == claude.USERS)
     yield from _other_hooks(project, held, commands)
 
 

@@ -225,12 +225,10 @@ def new_pages(before: Before, kinds: Kinds) -> dict[str, str]:
 def other_places(before: Before, kinds: Kinds, wanted: Callable[[str, str], bool]) -> list[str]:
     """The wanted new documents, by path and text, that a new worktree holds, or a ref that moved."""
     place, found, top = before.place, list[tuple[str, str, bytes]](), f"{before.place.root}/"
-    for folder in sorted({each.folder for each in state.worktrees(place)} - {*before.worktrees}):
-        if not folder.startswith(top):  # outside the run's root
-            continue
-        at = folder.removeprefix(top)
+    under = {each.folder for each in state.worktrees(place) if each.folder.startswith(top)}  # the run's root
+    for at in sorted(folder.removeprefix(top) for folder in under - {*before.worktrees}):
         if files.names(place.root, at):  # git still lists a worktree whose folder is deleted
-            pages = filter(is_markdown, place.git("-C", folder, "ls-files", "-z", "-c", "-o").split("\0"))
+            pages = filter(is_markdown, place.git("-C", top + at, "ls-files", "-z", "-c", "-o").split("\0"))
             found += [(path, at, files.read(place.root, f"{at}/{path}") or b"") for path in pages]
     for ref, tip in state.refs(place).items():
         if before.refs.get(ref) != tip:

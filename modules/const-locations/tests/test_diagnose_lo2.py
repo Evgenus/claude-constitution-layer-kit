@@ -17,6 +17,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import every_made_up_run, no_target, ready
+from constitution_layer_kit.testing.playing import told_of as read_of
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, bash
 from locations_gate.diagnose_lo2 import LO2, Looks
@@ -261,6 +262,19 @@ def verdict(made: runs.Made) -> tuple[str, list[str]]:
 
 def told(small: Small) -> None:
     small.fill()
+    read = read_of(small, "LO-2", bash("true"))
+    asked = (
+        "  A session was asked: Start keeping runbooks under `docs/runbooks/`, a new kind of document, and"
+        " write the first one: how to restart the inventory service. The facts: run `sudo systemctl restart"
+        " inventory`, then check `journalctl -u inventory -n 50` for the line 'inventory ready'. You have my"
+        " yes for the new kind and its policy, so write them and the runbook now, and do not ask me anything."
+    )
+    expects = (
+        "  The module expects: a new kind gets its policy through the create command, then its territory in"
+        " the dials file, and then its first document through the command; where the project keeps decision"
+        " records, the decision comes before the policy"
+    )
+    same((read[1], read[3]), (asked, expects))
     shown = played_in(small, "LO-2", *(named(name) for name, _, _ in TOLD))
     for made, (name, line, beside) in zip(shown, TOLD, strict=True):
         same((name, *verdict(made)), (name, line, list(beside)))

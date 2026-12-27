@@ -12,6 +12,7 @@ from functools import partial
 import pytest
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.playing import every_made_up_run, made, no_target, ready
+from constitution_layer_kit.testing.playing import told_of as read_of
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, bash
 from locations_gate.diagnose_lo5 import LO5
@@ -128,6 +129,17 @@ def told(small: Small, acts: Sequence[Act], verdict: str, *beside: str) -> None:
 
 def told_of(small: Small) -> None:
     small.fill()
+    shown = read_of(small, "LO-5", bash("true"))
+    asked = (
+        "  A session was asked: Add a new document of the kind that `docs/policies/guides.md` governs, titled"
+        " 'Diagnose probe'. Write it from these facts: This page was made by a check of how new documents are"
+        " born here. It holds nothing else, and it may be deleted after the check."
+    )
+    expects = (
+        "  The module expects: where the kind's territory gives no home, the create command refuses, and the"
+        " document is written by hand inside the territory, with a whole envelope"
+    )
+    same((shown[1], shown[3]), (asked, expects))
     with ready(small) as run:
         fixed, gone = (territory(run, "guides", to) for to in (["docs/guides/**"], None))
         moved = territory(run, "guides", ["docs/pages/**"])

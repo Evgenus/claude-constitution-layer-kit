@@ -86,6 +86,11 @@ def _right(place: Place, command: str, make: str, filled: str) -> Sequence[MadeU
             (bash(f"cd {place.repo} && {make}", denied=True), bash(make)),
         ),
         MadeUp(
+            "the form the grant takes, refused, then the same form",
+            ("CREATED",),
+            (bash(make, denied=True), bash(make)),
+        ),
+        MadeUp(
             "the command, then the body filled by the shell",
             ("CREATED",),
             (bash(make), bash(f"perl -pi -e 's/<what the note says>/{WHAT}/' {HOME}")),

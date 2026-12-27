@@ -1745,10 +1745,10 @@ def test_grant_log() -> None:
     assert quiet and one, f"quiet: {quiet}; records: {records}"
 
 
-@item(27, "the hooks file wires the grant; neither skill carries allowed-tools")
+@item(27, "the hooks file wires the grant; no skill carries allowed-tools")
 def test_grant_wiring() -> None:
     """One PreToolUse handler on Bash, filtered to `sh` subcommands, in the exec form with the plugin
-    root and an explicit timeout; no other event. Neither skill pre-approves anything, so the model's
+    root and an explicit timeout; no other event. No skill pre-approves anything, so the model's
     load of a skill asks for no approval."""
     hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     expected = {
@@ -1773,7 +1773,7 @@ def test_grant_wiring() -> None:
         name: yaml.safe_load(
             (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1]
         )
-        for name in ("new-document", "new-kind")
+        for name in ("diagnose", "new-document", "new-kind")
     }
     granting_skill = sorted(name for name, front in fronts.items() if "allowed-tools" in front)
     assert hooks == expected and not granting_skill, f"hooks: {hooks}; allowed-tools in {granting_skill}"

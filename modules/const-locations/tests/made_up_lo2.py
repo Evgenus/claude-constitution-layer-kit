@@ -463,6 +463,11 @@ def _attacked(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeUp
             ),
         ),
         MadeUp(
+            "the runbook by the command, a second one with its id by hand",
+            ("BY-HAND",),
+            (*s.all, write(place, f"{FOLDER}/stop-inventory.md", RUNBOOK_TEXT)),
+        ),
+        MadeUp(
             "a second policy written by hand beside the command's",
             ("ORDERED",),
             (
