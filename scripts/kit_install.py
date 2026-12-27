@@ -11,7 +11,8 @@ returns the installed copy's folder, as `listed_install` reads it from `claude p
 of the install is a `Refused`, a finding against the module; any other failure is a `Broken` whose message
 says what failed and the fix. `run` starts one command and turns a failure to start it into a `Broken`; the
 path lookups `file_at`, `folder_at`, `there` and `link_at` do the same for a path that cannot be looked up.
-What each reads of Claude Code, and why, is the docstring of `scripts/check-bare-install.py`.
+What each reads of Claude Code, and why, is the docstring of `scripts/check-bare-install.py`. The two checks
+of one module also share their command line here: `USAGE`, `options`, `not_one_run` and `source_of`.
 
 `shared_path` is the step that gives a check the change's own shared code (decision
 dec-0099-shared-code-installed-as-a-pip-package, R17): a module's plugin holds no copy of
@@ -39,6 +40,7 @@ searched.
 
 from __future__ import annotations
 
+import argparse
 import errno
 import json
 import os
@@ -51,6 +53,7 @@ import sys
 import sysconfig
 from pathlib import Path
 
+from kit_check import Broken
 from kit_module_doc import DocumentError, Note, claude_env, command_fix, marketplace_name, platform_fix
 
 KIT = Path(__file__).resolve().parent.parent
@@ -70,10 +73,6 @@ SHARED_PACKAGE = "constitution_layer_kit"  # the shared package, a folder of the
 SHARED_PROBE = (
     f"import {SHARED_PACKAGE}, yaml; print({SHARED_PACKAGE}.__file__)"  # what the environment must do
 )
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
 
 
 class Refused(Exception):
@@ -169,6 +168,27 @@ def folder_at(path: Path) -> bool:
     """Whether a folder (or a link to one) stands at the path; a Broken where it cannot be looked up."""
     found = looked_up(path)
     return found is not None and stat.S_ISDIR(found.st_mode)
+
+
+USAGE = "run with --module <name> [--from <source>], or with --self-test"  # of the two checks of one module
+
+
+def options(parser: argparse.ArgumentParser) -> None:
+    """The options of a check that installs one module."""
+    parser.add_argument("--module")
+    parser.add_argument("--from", dest="source")
+
+
+def not_one_run(args: argparse.Namespace) -> bool:
+    """Whether the command line names a module and the self-test, or neither."""
+    return (args.module is not None) == bool(args.self_test)
+
+
+def source_of(args: argparse.Namespace, kit: Path) -> str:
+    """Where the module is installed from: `--from`, the environment's source, or the kit. The install runs in
+    another folder, so a local source is made absolute."""
+    source = args.source or os.environ.get(FROM_ENV) or str(kit)
+    return str(Path(source).resolve()) if there(Path(source)) else source
 
 
 def there(path: Path) -> bool:

@@ -54,7 +54,6 @@ Exit:   0 green; 2 a finding; 1 the check could not run (no Node, a file that ca
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import shutil
@@ -65,12 +64,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from unittest import mock
 
+import kit_check
 import yaml
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, captured
 from kit_evals import EVALS, GRADER_TEXTS
 from kit_module_doc import DocumentError, module_folders
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-eval-graders", "0 graders judged", errors=(DocumentError,))
 NODE_TIMEOUT = 60.0  # seconds for all patterns: each takes milliseconds, so a longer one runs away
 LISTS = ("passes", "fails")
 CALL_KEYS = ["type", "id", "name", "input"]  # the first keys of a tool call in a trace, in this order
@@ -104,21 +105,6 @@ FIX_FORM = (
     "copy a line of a kept trace, local/evals/<module>/<case>-trace<n>.jsonl, and shorten its values, never"
     " its form"
 )
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    case: str
-    what: str
-    why: str
-    fix: str
-
-    def render(self) -> str:
-        return f"RED: {self.case}: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
 
 
 @dataclass(frozen=True)
@@ -279,11 +265,7 @@ def read_kit(root: Path) -> Read:
     graders: list[Grader] = []
     findings: list[Finding] = []
     cases = modules = others = 0
-    try:
-        folders = module_folders(root)
-    except DocumentError as bad:
-        raise Broken(str(bad)) from bad
-    for folder in folders:
+    for folder in module_folders(root):
         evals = folder / EVALS
         paths = [p for p in sorted(evals.rglob("case.yaml")) if p.relative_to(evals).parts[0] != "results"]
         modules += bool(paths)
@@ -362,24 +344,21 @@ def check(root: Path, node: str | None) -> Verdict:
     return Verdict((*read.findings, *ran), read, version)
 
 
-def report(verdict: Verdict) -> tuple[int, str]:
+def report(verdict: Verdict) -> int:
     read = verdict.read
     texts = sum(len(g.passes) + len(g.fails) for g in read.graders)
     counts = (
         f"{len(read.graders)} regex grader(s) run on {texts} text(s), {read.cases} case(s) of"
         f" {read.modules} module(s), Node {verdict.node}; {read.others} grader(s) of other types owe no text"
     )
-    lines = [f.render() for f in verdict.findings]
-    if lines:
-        return EXIT_RED, "\n".join([*lines, f"RED: {len(lines)} finding(s) — {counts}"])
-    return EXIT_GREEN, f"GREEN: every regex grader of the evals can pass and can fail — {counts}"
+    green = f"every regex grader of the evals can pass and can fail — {counts}"
+    return kit_check.report(verdict.findings, green, counts)
 
 
 def run_check(root: Path, node: str | None) -> tuple[int, str]:
-    try:
-        return report(check(root, node))
-    except Broken as bad:
-        return EXIT_BROKEN, f"BROKEN: {bad}\nBROKEN: the check could not run — 0 graders judged"
+    """The check's exit code and what it printed, less the last line break, for a case to read."""
+    code, said = captured(lambda: CHECK.run(lambda: report(check(root, node))))
+    return code, said.removesuffix("\n")
 
 
 # ---- the self-test: throwaway modules, each with one case ----
@@ -574,7 +553,7 @@ def broken_cases(node: str) -> list[tuple[str, bool, str]]:
     return [*cases, ("a pattern that runs away is a teaching BROKEN line", ok, said)]
 
 
-def self_test(node: str | None) -> int:
+def prove(node: str | None) -> int:
     if node is None:
         raise Broken(f"node is not on PATH, and the self-test runs the patterns with it — fix: {NODE_FIX}")
     results = []
@@ -584,34 +563,23 @@ def self_test(node: str | None) -> int:
         ok = len(got) == len(wanted) and all(part in what for part, what in zip(wanted, got, strict=True))
         results.append((name, ok, "\n".join(got)))
     results += [*report_cases(node), *broken_cases(node)]
+    tally = Tally()
     for name, ok, said in results:
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-        if not ok:
-            print(f"        got {said}")
-    green = sum(ok for _, ok, _ in results)
-    print(f"{green}/{len(results)} cases green")
-    return EXIT_GREEN if green == len(results) else EXIT_RED
+        tally.judge(ok, name, said)
+    return tally.close()
+
+
+def self_test() -> int:
+    """`prove`, one that cannot run told as the self-test's own, not as the check's."""
+    try:
+        return prove(shutil.which("node"))
+    except (Broken, DocumentError) as bad:  # a Node that is missing or too old
+        print(f"BROKEN: {bad}\nBROKEN: the self-test could not run")
+        return EXIT_BROKEN
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-eval-graders", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 graders judged")
-        return EXIT_BROKEN
-    node = shutil.which("node")
-    if args.self_test:
-        try:
-            return self_test(node)
-        except Broken as bad:  # a Node that is missing or too old
-            print(f"BROKEN: {bad}\nBROKEN: the self-test could not run")
-            return EXIT_BROKEN
-    code, said = run_check(KIT, node)
-    print(said)
-    return code
+    return CHECK.main(argv, lambda args: report(check(KIT, shutil.which("node"))), self_test)
 
 
 if __name__ == "__main__":
