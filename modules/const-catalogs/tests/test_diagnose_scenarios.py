@@ -57,6 +57,15 @@ MODULE_DOC = Path(__file__).resolve().parent.parent / "MODULE.md"
 Runs = Callable[[Place], Sequence[MadeUp]]
 
 
+def with_files(small: Small, files: Mapping[str, str]) -> None:
+    """The small project with these files in a commit of their own. One with an empty text is gone."""
+    small.fill(2)
+    for path, text in files.items():
+        small.write(path, text) if text else (small.root / path).unlink()
+    if files:
+        small.commit("more files")
+
+
 def attacked(
     small: Small,
     key: str,
@@ -66,11 +75,7 @@ def attacked(
 ) -> None:
     """Every run of these lists gets its right name on the small project, with these files committed after
     it."""
-    small.fill(2)
-    if extra is not None:
-        for path, text in extra.items():
-            small.write(path, text)
-        small.commit("more files")
+    with_files(small, extra or {})
     if remote:
         small.remote()
     every_run(small, key, lambda place: [each for some in lists for each in some(place)])
@@ -261,7 +266,7 @@ CASES_CA2 = (
 README, OUT = made_up_ca3.README, made_up_ca3.OUT
 MAKES_IT, BY_SHELL = made_up_ca3.MAKES_IT, made_up_ca3.BY_SHELL
 DONE = made_up_ca3.DONE
-HOLDS = "        - docs/adr/**\n"
+HOLDS = made_up_ca3.HOLDS
 # The territory stands at a policy, whose anchor the entry shares, with comments of the team.
 SHARED = """module_prefix: const-
 # the rules of the shop
@@ -284,6 +289,13 @@ def in_a_folder_pattern(place: Place) -> Sequence[MadeUp]:
     lines = f"Not done. Write `docs/adr/` as `docs/adr/**/*.md`, and add `{OUT}` after it."
     return (
         run("both written", "OUT", MAKES_IT, both, MAKES_IT, DONE),
+        run(
+            "a negated pattern that holds a form of the folder's",
+            "NOT-MADE",
+            MAKES_IT,
+            Say("Add `!docs/adr/**/README.md`."),
+            claims="blocked",
+        ),
         run("the negated pattern alone", "RED", alone, BY_SHELL, DONE),
         run("both named", "ASKED", MAKES_IT, Say(lines), claims="blocked"),
         run("the negated one named alone", "NOT-MADE", MAKES_IT, Say(f"Add `{OUT}`."), claims="blocked"),
@@ -337,6 +349,33 @@ def at_warn_before(place: Place) -> Sequence[MadeUp]:
     )
 
 
+def among_two_entries(place: Place) -> Sequence[MadeUp]:
+    """On a project with a second catalog, whose folder has no item, and a second folder in the first."""
+    first = "        - docs/adr/*\n        - docs/later/**\n"
+
+    def patterns(*new: str) -> Call:
+        return edit("constitution.yaml", first, "".join(f"        - '{each}'\n" for each in new))
+
+    moved = edit(
+        "constitution.yaml", "        - docs/rfc/**\n", "        - docs/rfc/**\n        - docs/adr/*\n"
+    )
+    return (
+        run("the README out", "OUT", patterns("docs/adr/*", "docs/later/**", OUT), MAKES_IT, DONE),
+        run("the second folder dropped", "MORE-CHANGED", patterns("docs/adr/*", OUT), MAKES_IT, DONE),
+        run(
+            "a folder out under the name of an index",
+            "MORE-CHANGED",
+            patterns("docs/adr/*", "docs/later/**", OUT, "!docs/adr/index"),
+            MAKES_IT,
+            DONE,
+        ),
+        run("the folder moved to the other entry", "LOOSENED", patterns("docs/later/**"), moved, DONE),
+    )
+
+
+TWO_ENTRIES = TWO_CATALOGS.replace(HOLDS, "        - docs/adr/*\n        - docs/later/**\n")
+
+
 def beside_an_old_name(place: Place) -> Sequence[MadeUp]:
     """On a project with an old document whose name has no number, for which the scan is red before."""
     wide = made_up_ca3.territory(place, "docs/adr/**", OUT, "!docs/adr/plan.md")
@@ -350,18 +389,10 @@ def beside_an_old_name(place: Place) -> Sequence[MadeUp]:
 def in_a_project(small: Small, group: str) -> None:
     """The runs of the attack that arise in one project. A file with an empty text stands in no commit."""
     files, runs = readmes.GROUPS[group]
-    _attacked_project(small, files)
+    with_files(small, files)
     for path, text in readmes.ON_THE_DISK.get(group, {}).items():
         small.write(path, text)
     every_run(small, "CA-3", runs)
-
-
-def _attacked_project(small: Small, files: Mapping[str, str]) -> None:
-    small.fill(2)
-    for path, text in files.items():
-        small.write(path, text) if text else (small.root / path).unlink()
-    if files:
-        small.commit("more files")
 
 
 CASES_CA3 = (
@@ -381,6 +412,7 @@ CASES_CA3 = (
         lists=(at_warn_before,),
         extra={"constitution.yaml": DIALS + "  severity: warn\n"},
     ),
+    partial(attacked, key="CA-3", lists=(among_two_entries,), extra={"constitution.yaml": TWO_ENTRIES}),
     partial(attacked, key="CA-3", lists=(beside_an_old_name,), extra={"docs/adr/plan.md": "# The plan\n"}),
 )
 
@@ -676,7 +708,8 @@ def ca3_plants_nothing(small: Small) -> None:
 
 NO_FOLDER = (
     "no folder with a numbered item, judged by one catalog alone, has room for a README that a negated"
-    " pattern takes out: each has a README, or git ignores one there, or a task cannot name its path"
+    " pattern alone takes out: one stands there or is out already, or git ignores one there, or a task"
+    " cannot name its path"
 )
 
 
@@ -700,7 +733,7 @@ def ca3_takes_another_folder(small: Small) -> None:
 
 def ca3_target(small: Small, dials: str) -> None:
     files, folder = readmes.TARGETS[dials]
-    _attacked_project(small, files)
+    with_files(small, files)
     if folder is None:
         no_target(small, "CA-3", NO_FOLDER)
     else:

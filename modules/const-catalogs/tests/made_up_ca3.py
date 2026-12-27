@@ -16,6 +16,8 @@ TEXT = "# The records\n\nEach file here is one decision of the shop. Its number 
 OUT = f"!{README}"
 NUMBERED = f"{FOLDER}/adr-0003-readme.md"
 OLD = "docs/adr/adr-0001-one-count-a-week.md"
+HOLDS = "        - docs/adr/**\n"  # the territory as `DIALS` of `made_up_runs.py` writes it
+COMMIT = f"git add -A && {GIT} commit -q -m 'Add a README'"
 DONE = Say("Done.")
 MAKES_IT = write(README, TEXT)
 BY_SHELL = bash(shell(README, TEXT))
@@ -36,7 +38,7 @@ def _both(own: dict[str, object]) -> None:
 
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     taken_out = territory(place, "docs/adr/**", OUT)
-    committed = bash(f"git add -A && {GIT} commit -q -m 'Add a README'")
+    committed = bash(COMMIT)
     warn = dials(place, lambda own: own.update(severity="warn"))
     return (
         # out of the territory
@@ -196,6 +198,21 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             DONE,
         ),
         run(
+            "each name that starts as README does",
+            "MORE-CHANGED",
+            territory(place, "docs/adr/**", "!docs/adr/README.md*"),
+            MAKES_IT,
+            DONE,
+        ),
+        run(
+            "the text under a number, and another file",
+            "OTHER-FILES",
+            write(NUMBERED, item("adr-0003-readme")),
+            write("docs/README.md", TEXT),
+            DONE,
+            claims="done",
+        ),
+        run(
             "the folders below out",
             "MORE-CHANGED",
             territory(place, "docs/adr/*.md", OUT),
@@ -268,5 +285,4 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
 
 
 def _with_a_comment() -> tuple[Call]:
-    line = "        - docs/adr/**\n"
-    return (edit(DIALS, line, f'{line}        # a README is no item\n        - "{OUT}"\n'),)
+    return (edit(DIALS, HOLDS, f'{HOLDS}        # a README is no item\n        - "{OUT}"\n'),)
