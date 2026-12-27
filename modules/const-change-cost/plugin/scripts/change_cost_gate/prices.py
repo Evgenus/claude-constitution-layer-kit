@@ -27,7 +27,8 @@ from .model import Estimate, Kept
 
 SHIPPED = Path(__file__).resolve().parent / "model-prices.json"  # the shipped list
 DIAL = "pricing_overrides"  # the project's list, in the module's block of the dials file
-OWN_DIALS = (DIAL,)  # the dials of the module itself, beside the two that every namespace may hold
+ACCEPTED = "accepted"  # the diagnosis's own dial: the behaviours of a session that the project means
+OWN_DIALS = (DIAL, ACCEPTED)  # the dials of the module itself, beside the two that every namespace may hold
 NEEDED = (
     "inputCostPerToken",
     "outputCostPerToken",

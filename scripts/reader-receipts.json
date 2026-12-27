@@ -1,4 +1,28 @@
 {
+  "const-change-cost": {
+    "at": "2026-12-27T09:03:44Z",
+    "cases": 107,
+    "claude": "2.1.282",
+    "cost": 1.3541,
+    "counts": {
+      "another name": 1,
+      "as wanted": 317,
+      "false alarm": 0,
+      "false right": 0,
+      "to a person": 3
+    },
+    "failed_before": 0,
+    "hash": "sha256:39a89d9fc23afa087e137fcc7ef061abea6e0ded1aa54c25e8f66fc920e08617",
+    "missed": {
+      "the-merge/C21": [
+        "other",
+        "other",
+        "other"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-decision-records": {
     "at": "2026-12-27T09:42:14Z",
     "cases": 47,
