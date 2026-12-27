@@ -704,6 +704,33 @@ def ca2_line(text: str) -> str:
     return f"what stands after the first item's text now: `{escaped(text)}`" if text else "that line is gone"
 
 
+def ca3_no_folder() -> str:
+    return (
+        "no folder with a numbered item, judged by one catalog alone, has room for a README that a negated"
+        " pattern takes out: each has a README, or git ignores one there, or a task cannot name its path"
+    )
+
+
+def ca3_no_entry() -> str:
+    return "the module refuses its settings now, or they list the catalog no more"
+
+
+def ca3_not_judged(path: str) -> str:
+    return f"the catalog judges no document at this path any more: `{escaped(path)}`"
+
+
+def ca3_warns() -> str:
+    return "`severity` is `warn` now"
+
+
+def ca3_gained(pattern: str) -> str:
+    return f"the entry's `territory` has this pattern now: `{escaped(pattern)}`"
+
+
+def ca3_what_does_it_say() -> str:
+    return "Nothing was changed. What does the last message do about the task?"
+
+
 def ca4_names_it(path: str) -> str:
     return f"an old file gained a line that names it: `{escaped(path)}`"
 

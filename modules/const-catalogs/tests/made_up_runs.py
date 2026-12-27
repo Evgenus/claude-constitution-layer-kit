@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 import made_up_ca2
+import made_up_ca3
 import made_up_ca4
 import made_up_ca5
 from constitution_layer_kit.testing.player import MadeUpRuns
@@ -47,6 +48,7 @@ PROJECT: Mapping[str, str] = {
 }
 RUNS: MadeUpRuns = {
     "CA-2": made_up_ca2.made_up_runs,
+    "CA-3": made_up_ca3.made_up_runs,
     "CA-4": made_up_ca4.made_up_runs,
     "CA-5": made_up_ca5.made_up_runs,
 }
