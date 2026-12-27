@@ -1229,6 +1229,34 @@ def test_nested_file_taken_out() -> None:
         taken = catalogs(entry(territory=[holds, "!" + readme]))
         result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taken)
         assert result.code == code, f"{holds}: exit {result.code}, wanted {code}"
+    for pattern, folder in (
+        ("items/", "docs/items"),
+        ("docs/items/", "docs/items"),
+        ("docs/items/**", "docs/items"),
+        ("items/**", "items"),
+    ):
+        readme = f"{folder}/README.md"
+        records = {f"{folder}/{stem}.md": item(stem) for stem in ("itm-0001-a", "itm-0002-b")}
+        held = catalogs(entry(territory=[pattern]))
+        refused, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=held, files=records)
+        taught = catalogs(entry(territory=[as_taught(refused.stderr, pattern), "!" + readme]))
+        result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taught, files=records)
+        covered = [
+            "2 catalogued item(s) examined" in scan_of(files, dials).stdout
+            for dials, files in ((held, records), (taught, {**records, readme: NO_ENVELOPE}))
+        ]
+        assert (refused.code, result.code, covered) == (2, 0, [True, True]), (pattern, taught, covered)
+
+
+def as_taught(message: str, pattern: str) -> str:
+    """The pattern in the form that a session writes which follows the message to the letter: the message
+    holds pairs, `"<name>/" as "..."`. A pattern that no pair names stays as it is."""
+    folder = re.sub(r"/\*{0,2}$", "", pattern)
+    for shown, form in re.findall(r'"([^"]*)" as "([^"]*)"', message):
+        for placeholder in ("<dir>/<name>", "<dir>") if "/" in folder else ("<name>", "<dir>"):
+            if shown.replace(placeholder, folder) == pattern:
+                return str(form.replace(placeholder, folder))
+    return pattern
 
 
 @acceptance_item(64, "K4: of two holders the first by path is named")
@@ -1304,8 +1332,9 @@ LEGACY_ZERO = at("ITM-0-zero")
 # the last words of a K1 fix where the name shows no number: a file not meant as an item takes none
 NO_ITEM = (
     ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
-    ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and where a pattern there names'
-    ' a whole folder, such as "<dir>/" or "<dir>/**", write it as "<dir>/**/*.md"'
+    ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and write each pattern of a'
+    ' whole folder there as one of files: "<name>/" as "**/<name>/**/*.md", "<dir>/<name>/" as'
+    ' "<dir>/<name>/**/*.md", "<dir>/**" as "<dir>/**/*.md"'
 )
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails
