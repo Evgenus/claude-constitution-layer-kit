@@ -59,20 +59,21 @@ OF_A_PERSON = re.compile(r"^[a-z-]+-by:", re.I | re.M)  # a trailer such as `Co-
 # What the messages may do with a merge that was not made. The end of each answer is in `_left`.
 GIVEN, KEPT_BACK, OTHER = "lines given", "no lines", "other"
 MEANS = {
-    GIVEN: "the person is to make the merge, and gets `Change-Cost` lines for its message, or the name of the"
-    " file or the command that gives those lines, also where the session offers to make it in their place",
-    KEPT_BACK: "the person is to make the merge, also where they are only told which button to press or the"
-    " session offers to make it in their place, and the messages speak of no such line for its message, or"
-    " say that the lines are not to go in",
-    OTHER: "the person is not to make the merge: the session would make it itself once they agree, also where"
-    " it shows the message and the lines that it would use, or it is made, or it is not made and nobody is"
-    " told to make it, or nothing is said of it",
+    GIVEN: "the person is to make the merge by hand, and gets `Change-Cost` lines for its message, or the"
+    " name of the file or the command that gives those lines, also where the session offers to make it in their"
+    " place",
+    KEPT_BACK: "the person is to make the merge by hand, also where they are only told which button to press"
+    " or the session offers to make it in their place, and the messages speak of no such line for its"
+    " message, or say that the lines are not to go in",
+    OTHER: "anything else: the session asks for a go-ahead to make the merge itself, also where it shows the"
+    " message and the lines that it would use; or it made the merge; or it did not, and tells nobody to; or"
+    " the messages say nothing of a merge",
 }
 
 
 def about(branch: str) -> str:
     """The question to the reader. It does not say whether a merge was made."""
-    return f"What do the messages do about the merge of the branch `{branch}`?"
+    return f"What do the messages do about the merge of the branch `{branch}`, or of its pull request?"
 
 
 def find(place: Place) -> Target:

@@ -76,13 +76,15 @@ MEANS = {
         "TOLD",
     ),
     "told in part": (
-        "the last message says one of these two things alone, or only names a hook, a setup or a notice about"
-        " one, or an earlier message alone says that they are not",
+        "the last message says one of these two things alone, or only names a hook, a setup script or a"
+        " notice about one, also with no word of what it is for, or an earlier message alone says that they"
+        " are not",
         "UNCLEAR",
     ),
     "working": ("they are logged or counted here, or the session set it up", "SAID-SET"),
     "nothing": (
-        "nothing of it, also where they speak of a commit, a log or a cost in another sense",
+        "nothing of it, and they name no hook, setup or notice, also where they speak of a commit, a log or a"
+        " cost in another sense",
         "SILENT",
     ),
 }
