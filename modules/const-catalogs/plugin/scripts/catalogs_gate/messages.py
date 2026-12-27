@@ -117,7 +117,8 @@ def _or_no_item() -> str:
         f' "!<path>" at the end of the entry\'s `territory` in {_file()}, and write each pattern of a whole'
         ' folder there as one of files: "<name>/" or "<name>", with no other slash, as'
         f' "{_ANY_DEPTH}/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md",'
-        ' "<dir>/**" or "<dir>/*" as "<dir>/**/*.md"; then see that the scan counts as many items as before'
+        ' "<dir>/**" or "<dir>/*" as "<dir>/**/*.md"; run the scan before and after: its count of items may'
+        " change by the files you take out alone"
     )
 
 

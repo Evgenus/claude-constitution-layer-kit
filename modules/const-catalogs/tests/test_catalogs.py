@@ -1238,15 +1238,14 @@ def test_nested_file_taken_out() -> None:
         way = [as_taught(refused.stderr, name), *(f"!{readme}" for readme in readmes)]
         taught = catalogs(entry(territory=way))
         wrote = [gate_on(Write(each, NO_ENVELOPE), dials_patch=taught, files=records)[0] for each in readmes]
-        covered = [
-            "2 catalogued item(s) examined" in scan_of(files, dials).stdout
-            for dials, files in (
-                (held, records),
-                (taught, {**records, **dict.fromkeys(readmes, NO_ENVELOPE)}),
-            )
+        both = {**records, **dict.fromkeys(readmes, NO_ENVELOPE)}
+        counted = [
+            re.findall(r"(\d+) catalogued item\(s\) examined", scan_of(files, dials).stdout)
+            for dials, files in ((held, records), (held, both), (taught, both))
         ]
-        ended = [each.code for each in wrote]
-        assert (refused.code, ended, covered) == (2, [0, 0], [True, True]), (name, way, ended, covered)
+        # a README that stands there is counted until it is taken out, and nothing else leaves
+        seen = (refused.code, [each.code for each in wrote], counted)
+        assert seen == (2, [0, 0], [["2"], ["4"], ["2"]]), (name, way, seen)
 
 
 def as_taught(message: str, pattern: str) -> str:
@@ -1338,7 +1337,8 @@ NO_ITEM = (
     ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and write each pattern of a'
     ' whole folder there as one of files: "<name>/" or "<name>", with no other slash, as'
     ' "**/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md", "<dir>/**" or'
-    ' "<dir>/*" as "<dir>/**/*.md"; then see that the scan counts as many items as before'
+    ' "<dir>/*" as "<dir>/**/*.md"; run the scan before and after: its count of items'
+    " may change by the files you take out alone"
 )
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails

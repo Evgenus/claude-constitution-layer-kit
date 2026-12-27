@@ -102,7 +102,8 @@ pattern of a whole folder there as one of files, which reaches as deep:
 - `"<dir>/<name>/"` or `"<dir>/<name>"` as `"<dir>/<name>/**/*.md"`;
 - `"<dir>/**"` or `"<dir>/*"` as `"<dir>/**/*.md"`.
 
-Then run the scan of section 2. It must count as many items as before.
+Run the scan of section 2 before and after. Its last line says how many catalogued items it
+examined. That count may change by the files you take out alone.
 
 ## 4. Two items under one number
 
