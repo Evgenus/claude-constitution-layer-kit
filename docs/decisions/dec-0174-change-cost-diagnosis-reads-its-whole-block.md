@@ -1,5 +1,5 @@
 ---
-id: dec-0173-change-cost-diagnosis-reads-its-whole-block
+id: dec-0174-change-cost-diagnosis-reads-its-whole-block
 type: task-record
 title: The diagnosis of const-change-cost reads its whole block, and a stand-in departs from six script rules
 status: inactive
