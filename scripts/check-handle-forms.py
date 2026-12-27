@@ -710,6 +710,11 @@ def write_file(root: Path, path: str, text: str) -> None:
     (root / path).write_text(text, encoding="utf-8")
 
 
+def reported(root: Path) -> tuple[int, str]:
+    """The exit and the printed lines of the report on the repository at root."""
+    return captured(lambda: report(*check_kit(root)))
+
+
 def cases_forms(tally: Tally) -> None:
     """A ruling citation is red where the check reads, and green where the place is not read."""
     red: dict[str, tuple[str, str, str, tuple[int, ...]]] = {  # case: path, green, red, lines by hand
@@ -1035,7 +1040,7 @@ def cases_reports(tally: Tally) -> None:
             root = Path(tmp).resolve()
             fresh_repo(root)
             write_file(root, path, text)
-            code, said = captured(lambda root=root: report(*check_kit(root)))
+            code, said = reported(root)
         tally.judge(
             code == EXIT_RED and said.splitlines() == expected,
             f"the report of one finding, {name}, is its literal text, exit 2",
@@ -1385,7 +1390,7 @@ def cases_prefixes(tally: Tally) -> None:
             fresh_repo(root)
             write_file(root, GATE_PATH, SHARED_LINES)
             write_file(root, MODULE_PATH, miniature_doc(**args))
-            code, said = captured(lambda root=root: report(*check_kit(root)))
+            code, said = reported(root)
         got = said.splitlines()
         tally.judge(
             code == EXIT_RED
@@ -1584,7 +1589,7 @@ def cases_literal_reports(tally: Tally) -> None:
         write_file(
             root, MODULE_PATH, miniature_doc("| L1 | a |\n", items=BARE_ITEM + "| L1 | live | none | a |\n")
         )
-        code, said = captured(lambda: report(*check_kit(root)))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
         and said.splitlines()
@@ -1605,7 +1610,7 @@ def cases_literal_reports(tally: Tally) -> None:
         root = Path(tmp).resolve()
         fresh_repo(root)
         write_file(root, record_at(39), RULINGS + "| R1 | a |\n")
-        code, said = captured(lambda: report(*check_kit(root)))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
         and said.splitlines()
@@ -1627,7 +1632,7 @@ def cases_literal_reports(tally: Tally) -> None:
         root = Path(tmp).resolve()
         fresh_repo(root)
         write_file(root, record_at(39), RULINGS + "| **`R2–R3`** | a |\n")
-        code, said = captured(lambda: report(*check_kit(root)))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
         and said.splitlines()
@@ -1650,7 +1655,7 @@ def cases_literal_reports(tally: Tally) -> None:
         fresh_repo(root)
         write_file(root, GATE_PATH, SHARED_LINES)
         write_file(root, MODULE_PATH, miniature_doc("| N1 | a |\n"))
-        code, said = captured(lambda: report(*check_kit(root)))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
         and said.splitlines()
@@ -1674,7 +1679,7 @@ def cases_edges(tally: Tally) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh_repo(root)
-        code, said = captured(lambda: report(*check_kit(root)))
+        code, said = reported(root)
         tally.judge(
             code == EXIT_GREEN
             and said.splitlines() == ["GREEN: every handle is written in its form — 2 document(s) examined"],

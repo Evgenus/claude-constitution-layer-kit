@@ -62,6 +62,7 @@ import shutil
 import sys
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import kit_check
@@ -911,9 +912,9 @@ def judge_reads(tally: Tally) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             link = fresh_kit(root)
-            green_before = captured(lambda root=root: run(root))[0] == EXIT_GREEN
+            green_before = captured(partial(run, root))[0] == EXIT_GREEN
             damage(link)
-            code_after, said = captured(lambda root=root: run(root))
+            code_after, said = captured(partial(run, root))
         ok = green_before and code_after == code and all(word in said for word in words)
         tally.judge(ok, f"the right link is green, {name} reads exit {code}")
 
