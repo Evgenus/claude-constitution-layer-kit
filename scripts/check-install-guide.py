@@ -147,9 +147,9 @@ the same on every Python (`looked`, `walked`): the claims ask neither `Path.is_f
 which answer False for such a path from release 3.14 of the language on, nor `Path.rglob`, which then lists
 such a folder as an empty one. Its fix names no `chmod`, since the run has removed the folder: "find what
 left a folder there without the owner's read and search permission, the shell's `umask` or a command of the
-guide's blocks". Every BROKEN report ends with one line from one source (`stop_line`), "the check could
-not run — <n> block(s) run", n the blocks that ran before the failure and 0 where none did. A source the
-check cannot point at the
+guide's blocks". Every BROKEN report ends with one line of one form, "the check could not run — <n>
+block(s) run", n the blocks that ran before the failure and 0 where none did.
+A source the check cannot point at the
 change: no origin on GitHub, "add one"; a detached HEAD, "check out a branch"; a branch whose origin copy
 is not at HEAD, "push the branch (git push)"; each ends with "or set CONSTITUTION_KIT_INSTALL_FROM=
 <owner>/<repo>#<branch>". A clone whose marketplace.json gives no name, each fault with the fix
@@ -358,11 +358,9 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
 import contextlib
 import dataclasses
 import errno
-import io
 import itertools
 import json
 import os
@@ -377,8 +375,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from unittest import mock
 
+import kit_check
 import yaml
-from kit_install import Broken as InstallBroken
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Check, Finding, Tally, at, captured
+from kit_check import Broken as FrameBroken
 from kit_install import looked_up, shared_path
 from kit_listing import listed_in_reverse
 from kit_module_doc import (
@@ -396,9 +396,9 @@ from kit_module_doc import (
     put_first,
 )
 
+CHECK = Check("check-install-guide", "0 block(s) run")
 KIT = Path(__file__).resolve().parent.parent
 GUIDE = "INSTALL.md"
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 CLONE = (
     Path("dev") / "claude-constitution-layer-kit"
 )  # the guide's placeholder for the kit's clone, rule 4 of plc-0011
@@ -478,25 +478,21 @@ PROBE_MOVED = (  # the fix of a change the update did not take as the guide says
 IN_USE = ".in_use"  # the empty folder the platform keeps in a cached copy, no file of the module
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it. `note` is the note of a run on
-    another Claude Code than the pin, set once the version is known, which ends each BROKEN line. `ran` is
-    the number of blocks that ran before the failure, set once by `run_blocks` where its loop re-raises;
-    a failure before any block leaves it 0."""
+class Broken(FrameBroken):
+    """The frame's `Broken` with what the BROKEN lines need and the frame's does not hold. `note` is the note
+    of a run on another Claude Code than the pin, set once the version is known, which ends each BROKEN line.
+    `ran` is the number of blocks that ran before the failure, set once by `run_blocks` where its loop
+    re-raises; a failure before any block leaves it 0."""
 
     note = ""
     ran = 0
 
-    def stop(self) -> str:
-        """The could-not-run line of a BROKEN report, by `stop_line`, with this failure's count and note."""
-        return stop_line(self.ran, self.note)
 
-
-def stop_line(ran: int, note: str = "") -> str:
-    """The could-not-run line that ends every BROKEN report, its one source: the number of blocks that ran
-    before the failure, 0 where none did, in the words of the RED and GREEN lines, then the note of a run
-    on another Claude Code than the pin."""
-    return f"BROKEN: the check could not run — {ran} block(s) run{note}"
+def stopped(ran: int) -> Check:
+    """The check as it stands after `ran` blocks, for the could-not-run line that ends every BROKEN report:
+    the number of blocks that ran before the failure, 0 where none did, in the words of the RED and GREEN
+    lines."""
+    return dataclasses.replace(CHECK, nothing=f"{ran} block(s) run")
 
 
 class Misfit(Exception):
@@ -507,17 +503,9 @@ class Misfit(Exception):
         self.what, self.fix = what, fix
 
 
-@dataclass(frozen=True)
-class Finding:
-    line: int
-    what: str
-    fix: str
-    why: str = WHY  # the update probe's findings give PROBE_WHY
-
-    def render(self, note: str = "") -> str:
-        """The finding as lines, the note of a run off the pin at the end of its headline."""
-        where = f"{GUIDE}:{self.line}" if self.line else GUIDE
-        return f"RED: {where}: {self.what}{note}\n  why: {self.why}\n  fix: {self.fix}"
+def finding(line: int, what: str, fix: str, why: str = WHY) -> Finding:
+    """A finding at a line of the guide, at the guide as a whole for line 0; the probe's give PROBE_WHY."""
+    return Finding(at(GUIDE, line), what, why, fix)
 
 
 @dataclass(frozen=True)
@@ -565,14 +553,14 @@ def mark_finding(block: Block, seen: dict[str, int]) -> Finding | None:
     """The finding the mark of one block gives, None for a right mark; a first named block is entered in
     `seen` with its line."""
     if block.language.startswith("check="):
-        return Finding(
+        return finding(
             block.line,
             f"the fence opens with {block.language} where its language should stand",
             f"write the language first, then the mark: "
             f"```{'yaml' if block.language == 'check=dials' else 'bash'} {block.language}",
         )
     if block.language == "bash" and not block.name:
-        return Finding(
+        return finding(
             block.line,
             "a `bash` block names no check",
             f"write `check=<name>` after `bash` in its fence — one of {', '.join(NAMES)} — "
@@ -581,20 +569,20 @@ def mark_finding(block: Block, seen: dict[str, int]) -> Finding | None:
     if not block.name or block.name == "none":
         return None
     if block.name not in NAMES:
-        return Finding(
+        return finding(
             block.line,
             f"check={block.name} is no name the check knows",
             f"use one of {', '.join(NAMES)}, or `none`",
         )
     wanted = "yaml" if block.name == "dials" else "bash"
     if block.language != wanted:
-        return Finding(
+        return finding(
             block.line,
             f"check={block.name} stands on a `{block.language}` fence",
             f"name a `{wanted}` fence check={block.name}",
         )
     if block.name in seen:
-        return Finding(
+        return finding(
             block.line,
             f"check={block.name} stands a second time, first at line {seen[block.name]}",
             "give each named block a name of its own: join the two blocks, or name one `none`",
@@ -610,7 +598,7 @@ def missing_findings(seen: dict[str, int], findings: list[Finding]) -> list[Find
         said = (f"check={name} ", f"the fence opens with check={name} ")
         if name not in seen and not any(f.what.startswith(said) for f in findings):
             missing.append(
-                Finding(
+                finding(
                     0, f"no block is named check={name}", f"name the block that {DOES[name]} check={name}"
                 )
             )
@@ -623,9 +611,9 @@ def blocks_of(guide: str) -> tuple[list[Block], list[Finding]]:
     findings: list[Finding] = []
     seen: dict[str, int] = {}
     for block in found:
-        finding = mark_finding(block, seen)
-        if finding:
-            findings.append(finding)
+        marked = mark_finding(block, seen)
+        if marked:
+            findings.append(marked)
     findings += missing_findings(seen, findings)
     return [b for b in found if b.name in NAMES and seen.get(b.name) == b.line], findings
 
@@ -1065,7 +1053,7 @@ def looked(path: Path) -> os.stat_result | None:
     error that earlier releases raise, and a path the check cannot look at would read as a missing one."""
     try:
         return looked_up(path)
-    except InstallBroken as bad:
+    except FrameBroken as bad:
         cause = bad.__cause__
         why = cause.strerror if isinstance(cause, OSError) and cause.strerror else str(bad)
         raise unseen(path, "looked up", why) from bad
@@ -1424,7 +1412,7 @@ def run_guide(guide: str, kit: Path, base_env: dict[str, str]) -> tuple[list[Fin
         if block.name == "marketplace" and not ADD.search(block.text):
             return (
                 [
-                    Finding(
+                    finding(
                         block.line,
                         "the block named check=marketplace runs no `claude plugin marketplace add <source>` "
                         "the check can point at the change",
@@ -1507,7 +1495,7 @@ def prepared_run(scratch: Path, kit: Path, base_env: dict[str, str], source: str
     clone = cloned_kit(kit, home, env)
     try:
         env["PATH"] = shared_path(scratch, clone / "shared", env.get("PATH", ""))
-    except InstallBroken as bad:
+    except FrameBroken as bad:
         raise Broken(str(bad)) from bad
     try:
         marketplace = marketplace_name(clone)
@@ -1520,12 +1508,12 @@ def dials_refusal(block: Block, state: Run, ran: int) -> tuple[list[Finding], st
     """The dials example written into the project; None, or the finding and the count when no project exists
     yet."""
     if state.project is None:
-        finding = Finding(
+        refused = finding(
             block.line,
             "the dials example comes before the project exists",
             fix_for("dials", state.marketplace),
         )
-        return [finding], f"{ran} block(s) run"
+        return [refused], f"{ran} block(s) run"
     fixture(state.project, block.text)
     return None
 
@@ -1549,12 +1537,12 @@ def after_block(block: Block, state: Run, code: int, said: str) -> Finding | Non
     """The finding a block that ran gives: its exit, else what its claim finds."""
     if code != 0:
         what = f"the block named check={block.name} exited {code} — {last_line(said)}"
-        return Finding(block.line, what, fix_for(block.name, state.marketplace))
+        return finding(block.line, what, fix_for(block.name, state.marketplace))
     try:
         failed, fix = claim(state, block.name), fix_for(block.name, state.marketplace)
     except Misfit as misfit:
         failed, fix = misfit.what, misfit.fix
-    return Finding(block.line, f"after check={block.name}: {failed}", fix) if failed else None
+    return finding(block.line, f"after check={block.name}: {failed}", fix) if failed else None
 
 
 def probe_ran(probe: Run, argv: list[str]) -> str:
@@ -1634,7 +1622,7 @@ def probe_same(probe: Run, repo: str, line: int) -> Finding | None:
     probe_ran(probe, [*add, f"{repo}#{PROBE.after}", "--scope", "project"])
     updated = probe_update(probe, same)
     if updated.outcome != "up_to_date":
-        return Finding(
+        return finding(
             line,
             f"the update probe: an update of {same}, whose files changed from {PROBE.before} to {PROBE.after}"
             f" at one manifest version, says {updated.outcome}, not up_to_date",
@@ -1643,7 +1631,7 @@ def probe_same(probe: Run, repo: str, line: int) -> Finding | None:
             PROBE_WHY,
         )
     if cached_files(held) != before:
-        return Finding(
+        return finding(
             line,
             f"the update probe: an update says {same} is up to date but changed its copy under {held}",
             "the platform now changes a copy it calls current: find what it wrote there, then correct the"
@@ -1652,7 +1640,7 @@ def probe_same(probe: Run, repo: str, line: int) -> Finding | None:
         )
     clone = platform_clone(probe)
     if not differing(held / updated.old, clone / "modules" / same / "plugin"):
-        return Finding(
+        return finding(
             line,
             f"the update probe: {same}'s copy from {PROBE.before} is alike in the marketplace at"
             f" {PROBE.after}, so the update had no change to leave untaken",
@@ -1684,9 +1672,9 @@ def update_probe(state: Run, scratch: Path, line: int) -> Finding | None:
         probe_ran(probe, ["plugin", "marketplace", "add", state.source, "--scope", "project"])
         updated = probe_update(probe, risen)
     except Misfit as misfit:
-        return Finding(line, f"the update probe: {misfit.what}", misfit.fix, PROBE_WHY)
+        return finding(line, f"the update probe: {misfit.what}", misfit.fix, PROBE_WHY)
     if updated.outcome != "updated":
-        return Finding(
+        return finding(
             line,
             f"the update probe: an update of {risen}, whose manifest version is {wanted} in the change, says"
             f" {updated.outcome}, not updated",
@@ -1694,7 +1682,7 @@ def update_probe(state: Run, scratch: Path, line: int) -> Finding | None:
             PROBE_WHY,
         )
     if updated.new != wanted or updated.old == wanted:
-        return Finding(
+        return finding(
             line,
             f"the update probe: an update took {risen} from {updated.old} to {updated.new}, not from a lower"
             f" version to {wanted}, its manifest version in the change",
@@ -1704,7 +1692,7 @@ def update_probe(state: Run, scratch: Path, line: int) -> Finding | None:
     copy = probe.cached(risen)
     odd = differing(copy, state.kit / "modules" / risen / "plugin")
     if odd:
-        return Finding(
+        return finding(
             line,
             f"the update probe: an update says {risen} is updated to {wanted}, but its copy at {copy} does"
             f" not hold the change's {odd}",
@@ -1765,13 +1753,8 @@ def committed_guide(kit: Path, env: dict[str, str]) -> str:
 
 
 def report(findings: list[Finding], examined: str, note: str = "") -> int:
-    if findings:
-        for finding in findings:
-            print(finding.render(note))
-        print(f"RED: {len(findings)} finding(s) — {examined}{note}")
-        return EXIT_RED
-    print(f"GREEN: the install guide runs and does what it says — {examined}{note}")
-    return EXIT_GREEN
+    green = f"the install guide runs and does what it says — {examined}"
+    return kit_check.report(findings, green, examined, note)
 
 
 FAKE = '''#!/usr/bin/env python3
@@ -2698,13 +2681,9 @@ class Versions:
     def whole_run(self, env: dict[str, str], where: Path | None = None) -> tuple[int, list[str]]:
         """The exit and the lines `main` prints over the toy kit, whose guide is committed."""
         self.log.unlink(missing_ok=True)
-        printed_lines = io.StringIO()
-        with (
-            mock.patch.dict(os.environ, env, clear=True),
-            contextlib.redirect_stdout(printed_lines),
-        ):
-            status = main([], self.toy.kit if where is None else where)
-        return status, printed_lines.getvalue().splitlines()
+        with mock.patch.dict(os.environ, env, clear=True):
+            status, printed = captured(lambda: main([], self.toy.kit if where is None else where))
+        return status, printed.splitlines()
 
 
 def outcome_kind(said_outcome: str) -> str:
@@ -2718,16 +2697,11 @@ class SelfTestRun:
     """The self-test's cases, run in groups in order; each group is given the state it works on."""
 
     def __init__(self) -> None:
-        self.failed = 0
-        self.total = 0
+        self.tally = Tally()
 
     def case(self, name: str, ok: bool, got: str) -> None:
         """Print one case's line, and count it; a case that fails prints what it got."""
-        self.total += 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-        if not ok:
-            self.failed += 1
-            print(f"        got: {got}")
+        self.tally.judge(ok, name, got)
 
     def listing_cases(self, texts: Texts) -> None:
         """The cases that read trees made in a temporary folder."""
@@ -3803,7 +3777,7 @@ class SelfTestRun:
             try:
                 raise PermissionError(13, "Permission denied", str(path))
             except PermissionError as bad:
-                raise InstallBroken(f"{path} cannot be searched (Permission denied) — fix: another") from bad
+                raise FrameBroken(f"{path} cannot be searched (Permission denied) — fix: another") from bad
 
         tree = unit.folder / "unseen"
         (tree / "shut").mkdir(parents=True)
@@ -5335,10 +5309,8 @@ class SelfTestRun:
             ],
             f"{ended} {lines}",
         )
-        printed_lines = io.StringIO()
-        with contextlib.redirect_stdout(printed_lines), contextlib.redirect_stderr(io.StringIO()):
-            ended = main(["--no-such-option"], KIT)
-        lines = printed_lines.getvalue().splitlines()
+        ended, printed = captured(lambda: main(["--no-such-option"], KIT))
+        lines = printed.splitlines()
         self.case(
             "an option the check does not know: the misinvocation line and the same stop line, exit 1",
             ended == EXIT_BROKEN
@@ -5466,12 +5438,8 @@ class SelfTestRun:
 
     def report_cases(self) -> None:
         """The report: its literal text for one finding, for a run off the pin and for a green run."""
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(
-                [Finding(12, "a `bash` block names no check", "write `check=<name>`")],
-                "3 named block(s), not run",
-            )
+        found = [finding(12, "a `bash` block names no check", "write `check=<name>`")]
+        code, printed = captured(lambda: report(found, "3 named block(s), not run"))
         literal = (
             "RED: INSTALL.md:12: a `bash` block names no check\n"
             f"  why: {WHY}\n"
@@ -5480,17 +5448,11 @@ class SelfTestRun:
         )
         self.case(
             "the report of one finding is its literal text, exit 2",
-            code == EXIT_RED and printed.getvalue() == literal,
-            printed.getvalue(),
+            code == EXIT_RED and printed == literal,
+            printed,
         )
         off_pin = " [claude 2.1.286, not the pinned 2.1.282: CONSTITUTION_KIT_ANY_CLAUDE=1]"  # typed by hand
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(
-                [Finding(12, "a `bash` block names no check", "write `check=<name>`")],
-                "3 named block(s), not run",
-                off_pin,
-            )
+        code, printed = captured(lambda: report(found, "3 named block(s), not run", off_pin))
         literal = (  # the note ends the headline lines, not the why: and fix: lines
             f"RED: INSTALL.md:12: a `bash` block names no check{off_pin}\n"
             f"  why: {WHY}\n"
@@ -5499,13 +5461,13 @@ class SelfTestRun:
         )
         self.case(
             "the report of a run off the pin ends each headline line with the note",
-            code == EXIT_RED and printed.getvalue() == literal,
-            printed.getvalue(),
+            code == EXIT_RED and printed == literal,
+            printed,
         )
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report([], "9 block(s) run, 2 module(s), from toy/kit#main", off_pin)
-            plain_code = report([], "9 block(s) run, 2 module(s), from toy/kit#main")
+        examined = "9 block(s) run, 2 module(s), from toy/kit#main"
+        code, printed = captured(lambda: report([], examined, off_pin))
+        plain_code, printed_plain = captured(lambda: report([], examined))
+        printed += printed_plain
         literal = (  # typed by hand
             "GREEN: the install guide runs and does what it says — 9 block(s) run, 2 module(s),"
             " from toy/kit#main"
@@ -5515,8 +5477,8 @@ class SelfTestRun:
         )
         self.case(
             "the green report ends with the note off the pin, and with none on it",
-            code == plain_code == EXIT_GREEN and printed.getvalue() == literal,
-            printed.getvalue(),
+            code == plain_code == EXIT_GREEN and printed == literal,
+            printed,
         )
 
     def fixture_cases(self) -> None:
@@ -5561,37 +5523,33 @@ class SelfTestRun:
         self.guide_run_cases(texts)
         self.report_cases()
         self.fixture_cases()
-        print(f"{self.total - self.failed}/{self.total} cases green")
-        return EXIT_GREEN if self.failed == 0 else EXIT_RED
+        return self.tally.close()
 
 
 def self_test() -> int:
     return SelfTestRun().run()
 
 
+def told(call: Callable[[], int]) -> int:
+    """The exit of `call`, one that cannot run told by the two BROKEN lines, the second counting the blocks
+    that ran and ending, as the first, with the note of a run off the pin."""
+    try:
+        return call()
+    except Broken as broken:
+        return stopped(broken.ran).broken(str(broken), broken.note)
+    except OSError as bad:
+        return CHECK.broken(unreadable_said(bad))
+
+
+def guide_run(kit: Path) -> int:
+    """The run of the guide as committed in the kit at `kit`, and its report."""
+    findings, examined, note = run_guide(committed_guide(kit, dict(os.environ)), kit, dict(os.environ))
+    return report(findings, examined, note)
+
+
 def main(argv: list[str], kit: Path) -> int:
     """The command line over the kit at `kit`: the guide's run, or the self-test."""
-    parser = argparse.ArgumentParser(prog="check-install-guide", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print(stop_line(0))
-        return EXIT_BROKEN
-    try:
-        if args.self_test:
-            return self_test()
-        findings, examined, note = run_guide(committed_guide(kit, dict(os.environ)), kit, dict(os.environ))
-        return report(findings, examined, note)
-    except Broken as broken:
-        print(f"BROKEN: {broken}{broken.note}")
-        print(broken.stop())
-        return EXIT_BROKEN
-    except OSError as bad:
-        print(f"BROKEN: {unreadable_said(bad)}")
-        print(stop_line(0))
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: told(lambda: guide_run(kit)), lambda: told(self_test))
 
 
 if __name__ == "__main__":
