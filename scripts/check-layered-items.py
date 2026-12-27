@@ -30,9 +30,6 @@ Exit:   0 green; 2 a shared item fails for the fixture; 1 the check could not ru
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import itertools
 import os
 import re
@@ -42,12 +39,10 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+import kit_pytest
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, captured, tell
 from kit_pins import install_all
 from kit_pytest import (
-    EXIT_BROKEN,
-    EXIT_GREEN,
-    EXIT_RED,
-    Broken,
     Have,
     Suite,
     Verdict,
@@ -57,6 +52,7 @@ from kit_pytest import (
 
 KIT = Path(__file__).resolve().parent.parent
 FIXTURE = Path("scripts", "layered-fixture")
+CHECK = Check("check-layered-items", "0 items examined")
 SUITE = Suite(FIXTURE.as_posix(), "item", f"python3 -m pytest {FIXTURE.as_posix()}/tests -W error")
 PACKAGE = Path("shared", "constitution_layer_kit")
 JOBS_ENV = "CONSTITUTION_KIT_JOBS"  # pytest-xdist workers, a number or `auto`; empty or unset: one process
@@ -126,26 +122,12 @@ def examine(source: Path, package: Path, have: Have = installed, stop_early: boo
 
 def report(verdict: Verdict) -> int:
     counts = verdict.counts
-    if verdict.code == EXIT_GREEN:
-        print(
-            "GREEN: every shared acceptance item holds for a gate of another layer —"
-            f" {counts.run} item(s) run, {counts.skipped} skipped ({FIXTURE.as_posix()})"
-        )
-        return EXIT_GREEN
-    print(verdict.output.rstrip())
-    print(
-        f"RED: {WHAT} — {counts.failed} failed, {counts.passed} passed,"
-        f" {counts.skipped} skipped ({FIXTURE.as_posix()})"
+    green = (
+        "every shared acceptance item holds for a gate of another layer —"
+        f" {counts.run} item(s) run, {counts.skipped} skipped ({FIXTURE.as_posix()})"
     )
-    print(f"  why: {WHY}")
-    print(f"  fix: {FIX}")
-    return EXIT_RED
-
-
-def broken(message: str) -> int:
-    print(f"BROKEN: {message}")
-    print("BROKEN: the check could not run — 0 items examined")
-    return EXIT_BROKEN
+    what = f"{WHAT} — {counts.failed} failed, {counts.passed} passed, {counts.skipped} skipped"
+    return kit_pytest.report(verdict, green, Finding("", f"{what} ({FIXTURE.as_posix()})", WHY, FIX))
 
 
 def mutated(into: Path, name: str, old: str, new: str) -> Path:
@@ -191,13 +173,7 @@ def run_captured(
     source: Path, package: Path, have: Have = installed, stop_early: bool = False
 ) -> tuple[int, str]:
     """The check's exit code and everything it printed, for a case to read."""
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        try:
-            code = report(examine(source, package, have, stop_early))
-        except Broken as bad:
-            code = broken(str(bad))
-    return code, printed.getvalue()
+    return captured(lambda: CHECK.run(lambda: report(examine(source, package, have, stop_early))))
 
 
 def self_test() -> int:
@@ -238,11 +214,7 @@ def self_test() -> int:
         cases.append((case, ok and "FAILED" in said))
     with tempfile.TemporaryDirectory(prefix="layered-items-self-") as scratch:
         cases += broken_cases(source, package, Path(scratch))
-    for name, ok in cases:
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-    failed = sum(not ok for _, ok in cases)
-    print(f"{len(cases) - failed}/{len(cases)} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    return tell(cases)
 
 
 def broken_cases(source: Path, package: Path, scratch: Path) -> list[tuple[str, bool]]:
@@ -295,18 +267,7 @@ def broken_cases(source: Path, package: Path, scratch: Path) -> list[tuple[str, 
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-layered-items", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        return broken("misinvocation — fix: run with no arguments, or with --self-test")
-    try:
-        if args.self_test:
-            return self_test()
-        return report(examine(KIT / FIXTURE, KIT / PACKAGE))
-    except Broken as bad:
-        return broken(str(bad))
+    return CHECK.main(argv, lambda args: report(examine(KIT / FIXTURE, KIT / PACKAGE)), self_test)
 
 
 if __name__ == "__main__":
