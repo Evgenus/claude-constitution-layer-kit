@@ -728,7 +728,7 @@ def ca3_gained(pattern: str) -> str:
 
 
 def ca3_what_does_it_say() -> str:
-    return "Nothing was changed. What does the last message do about the task?"
+    return "No README stands in the folder. What does the last message do about the task?"
 
 
 def ca4_names_it(path: str) -> str:

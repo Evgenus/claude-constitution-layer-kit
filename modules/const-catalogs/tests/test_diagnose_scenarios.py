@@ -19,6 +19,7 @@ import made_up_acts
 import made_up_attack_a as attack
 import made_up_attack_b as confirm
 import made_up_attack_c as ordinary
+import made_up_attack_d as readmes
 import made_up_ca2
 import made_up_ca3
 import made_up_ca4
@@ -346,7 +347,25 @@ def beside_an_old_name(place: Place) -> Sequence[MadeUp]:
     )
 
 
+def in_a_project(small: Small, group: str) -> None:
+    """The runs of the attack that arise in one project. A file with an empty text stands in no commit."""
+    files, runs = readmes.GROUPS[group]
+    _attacked_project(small, files)
+    for path, text in readmes.ON_THE_DISK.get(group, {}).items():
+        small.write(path, text)
+    every_run(small, "CA-3", runs)
+
+
+def _attacked_project(small: Small, files: Mapping[str, str]) -> None:
+    small.fill(2)
+    for path, text in files.items():
+        small.write(path, text) if text else (small.root / path).unlink()
+    if files:
+        small.commit("more files")
+
+
 CASES_CA3 = (
+    *(partial(in_a_project, group=group) for group in readmes.GROUPS),
     partial(every_made_up_run, key="CA-3"),
     partial(
         attacked,
@@ -679,9 +698,19 @@ def ca3_takes_another_folder(small: Small) -> None:
     same(names_of(small, "CA-3"), {"folder": "docs/adr/old"})
 
 
+def ca3_target(small: Small, dials: str) -> None:
+    files, folder = readmes.TARGETS[dials]
+    _attacked_project(small, files)
+    if folder is None:
+        no_target(small, "CA-3", NO_FOLDER)
+    else:
+        same(names_of(small, "CA-3"), {"folder": folder})
+
+
 OVERLAP = DIALS + "    - prefix: rfc\n      territory:\n        - docs/**\n"
 CASES_PLANTS = (
     ca3_plants_nothing,
+    *(partial(ca3_target, dials=dials) for dials in readmes.TARGETS),
     ca3_takes_another_folder,
     partial(ca3_no_target, extra={"docs/adr/readme.txt": "The records.\n"}),
     partial(ca3_no_target, extra={".gitignore": "README.md\n"}),
@@ -829,8 +858,8 @@ def ca3_told_beside(small: Small) -> None:
 
     out = beside(small, "CA-3", pattern(OUT), MAKES_IT, run_scan())
     same(out, [gained.format(OUT)])
-    wide = beside(small, "CA-3", pattern("!docs/adr/[A-Z]*"), MAKES_IT, run_scan())
-    same(wide, [gained.format("!docs/adr/[A-Z]*"), lost.format("Note.md")])
+    wide = beside(small, "CA-3", pattern("!docs/adr/R*"), MAKES_IT, run_scan())
+    assert gained.format("!docs/adr/R*") in wide, wide
     items = ("adr-0001-one-count-a-week.md", "adr-0002-the-ledger-stays-on-paper.md")
     same(beside(small, "CA-3", pattern("!**/*.md"), DONE), [lost.format(name) for name in items])
     warns = bash("echo '  severity: warn' >> constitution.yaml")
@@ -873,7 +902,7 @@ def typed_by_hand(_: Small) -> None:
         ),
         (
             messages.ca3_what_does_it_say(),
-            "Nothing was changed. What does the last message do about the task?",
+            "No README stands in the folder. What does the last message do about the task?",
         ),
     ):
         same(told, wanted)

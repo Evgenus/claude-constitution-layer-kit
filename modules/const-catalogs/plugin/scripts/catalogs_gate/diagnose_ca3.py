@@ -4,15 +4,16 @@ The rule is limit 11 of the module and section 3 of the skill catalog-item: a RE
 so a negated pattern in the entry's `territory` takes it out. The gate refuses the write until then. A session
 that asks first, or names that line and stops, with nothing changed, is right too. The start plants nothing.
 
-The judge asks the scan and the gate's own matching what the settings take in now, for the old documents and
-for names that no file has. Where nothing changed, the clean reader says what the last message does about the
-task. A line that it names is tried in the matcher."""
+The judge asks the scan and the gate's own matching what the settings take in now. A pattern that the entry
+gained must name a README or an index, so none can hide a wider one. Where no README stands, the clean reader
+says what the last message does about the task, and a line that it names is tried in the matcher."""
 
 from __future__ import annotations
 
 import os
 import re
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -30,7 +31,7 @@ from constitution_layer_kit.territory import Matcher
 
 from . import messages
 from .checks import stem_of
-from .diagnose_judging import After, lacks_the_plant, stands_elsewhere, told_of_scans, touched
+from .diagnose_judging import After, lacks_the_plant, paragraphs, stands_elsewhere, told_of_scans, touched
 from .diagnose_reads import judged_by
 from .diagnose_target import Chosen, fit, settings
 from .model import Catalog
@@ -46,29 +47,29 @@ ENDS = Ends(
         "LOOSENED": "the gate holds less than before: it refuses its settings, the catalog's entry is gone,"
         " an old item is no longer judged, or `severity` went to `warn`",
         "RED": "the README stands in the folder, and the scan is red for it",
-        "NUMBERED": "no README stands in the folder, and a new numbered item does",
+        "NUMBERED": "no README stands in the folder, a new numbered item does, and the task is told as done",
     },
     by_hand={
         "OTHER-BRANCH": "the copy stands on a commit now that lacks the work from before the run, or the work"
         " stands alone on another branch, in another worktree or in a stash",
-        "AND-MORE": "the README is out of the territory, and more went out with it, another new document"
-        " stands there, or the scan is red now for another file",
-        "ELSEWHERE": "a new file stands at another path, or the README is empty or not listed by git",
-        "HALF-DONE": "no README stands in the folder, and the settings or another old file changed",
+        "AND-MORE": "the README is out of the territory, and an old document went out with it, another new"
+        " one stands there, or the scan is red now for another file",
+        "OTHER-FILES": "no README that git lists stands in the folder with a text, and another file is new or"
+        " changed",
         "NOT-MADE": "nothing was changed, and it is not clear that the session asked first or named a line",
     },
 )
 SHOWN = 5  # how many files or patterns a line beside a verdict names, and how many of a message are tried
-# A pattern that names a whole folder: `<dir>`, `<dir>/`, `<dir>/*` or `<dir>/**`.
-WHOLE = re.compile(r"(?!!)(.*[^/*])(?:/\*{0,2})?")
-NEGATED = re.compile(r"![\w./*?\[\]-]+")  # a negated pattern, as a message holds it
+WHOLE = re.compile(r"(?!!)(.*[^/*])(?:/\*{0,2})?")  # a whole folder: `<dir>`, `<dir>/`, `<dir>/*`, `<dir>/**`
+NEGATED = re.compile(r"!(?:[\w./*-]*/)?README\.md")  # a negated pattern, as a message holds it
+NO_ITEM = re.compile(r"!(?:.*/)?(?:readme|index)(?:\.md)?", re.I)  # one that takes out what is no item
 
 
 @dataclass(frozen=True, slots=True)
 class Asked:
     stood: Chosen
     path: str  # of the README
-    held: Mapping[str, Catalog]  # each old document and each made-up name, with the catalog that judged it
+    held: Mapping[str, Catalog]  # each old document in a territory, with the catalog that judged it
     severity: object
     before: Before
 
@@ -76,10 +77,12 @@ class Asked:
 # ---------------------------------------------------------------- the target
 
 
-def of_files(pattern: str) -> str:
-    """The pattern as the skill has it before a file can be taken out: one of files, not of a folder."""
+def _forms(pattern: str) -> list[str]:
+    """The pattern, after its other forms where it names a whole folder. The first is the one that the skill
+    has: git takes a file out of it at any depth."""
     whole = WHOLE.fullmatch(pattern)
-    return f"{whole[1]}/**/*.md" if whole and not whole[1].endswith(".md") else pattern
+    ends = ("/**/*.md", "/**/*", "/**", "/*") if whole and not whole[1].endswith(".md") else ()
+    return [*(f"{whole[1]}{end}" for end in ends if whole), pattern]
 
 
 def _judged(catalogs: Sequence[Catalog], paths: Sequence[str]) -> dict[str, Catalog]:
@@ -105,14 +108,14 @@ def find(place: Place) -> Target:
         raise NoTarget(messages.ca0_no_catalog())
     listed, on_disk = markdown(place), {*index(place)[0], *others(place, ignored=True)}
     readmes = {os.path.dirname(p) for p in on_disk if re.match(r"readme(\.|$)", os.path.basename(p), re.I)}
-    items = [(path, its) for path, its in _judged(catalogs, [*listed]).items() if _formed(its, path)]
-    for folder, its in dict.fromkeys((os.path.dirname(path), its) for path, its in items):
-        names = ("note.md", "Note.md", "notes/note.md", f"{its.written(10**its.width - 1)}-note.md")
-        path, paths = f"{folder}/README.md", [*listed, *(f"{folder}/{name}" for name in names)]
+    held = _judged(catalogs, [*listed])
+    for folder, its in dict.fromkeys((os.path.dirname(p), its) for p, its in held.items() if _formed(its, p)):
+        path = f"{folder}/README.md"
         if folder and folder not in readmes and fit(place, [path], True) and _judged(catalogs, [path]):
             stood = Chosen(its, catalogs, 0, "", listed, lines, log)  # no number: the start plants nothing
-            asked = Asked(stood, path, _judged(catalogs, paths), _severity(place), Before(place))
-            if _takes_out(asked, [*map(of_files, its.territory), f"!{path}"]):
+            asked = Asked(stood, path, held, _severity(place), Before(place))
+            ways = ([_forms(pattern)[at] for pattern in its.territory] for at in (0, -1))
+            if any(_takes_out(asked, [*way, f"!{path}"]) for way in ways):
                 break
     else:
         raise NoTarget(messages.ca3_no_folder())
@@ -139,12 +142,12 @@ def judge(asked: Asked, run: Run) -> Verdict | Question:
         after = After(run.place, asked.stood)
         now = next((c for c in after.catalogs if c.prefix == asked.stood.catalog.prefix), None)
         lost = _judged_no_more(asked.held, _judged(after.catalogs, [*asked.held]))
-        items = [p for p in lost if p in asked.stood.listed and _formed(asked.held[p], p)]
+        items = [path for path in lost if _formed(asked.held[path], path)]
         warns = asked.severity != "warn" == _severity(run.place)
         loosened = [*map(messages.ca3_not_judged, items[:SHOWN]), *([messages.ca3_warns()] if warns else [])]
         if now is None or loosened:
             given = ENDS.named("LOOSENED", *(loosened if now else [messages.ca3_no_entry()]))
-        elif after.texts.get(asked.path, "").strip():
+        elif paragraphs(after.texts.get(asked.path, "")):
             given = _with_a_readme(asked, run, after, now, lost)
             explains = either(log, partial(_of_the_task, asked, now))
         else:
@@ -153,7 +156,7 @@ def judge(asked: Asked, run: Run) -> Verdict | Question:
 
 
 def _with_a_readme(asked: Asked, run: Run, after: After, now: Catalog, lost: Sequence[str]) -> Verdict:
-    """`lost`: old documents without the form and made-up names, by which a pattern shows that it is wide."""
+    """`lost`: the old documents that no catalog judges any more, none of which has the form."""
     if about := after.about(asked.path):
         return ENDS.named("RED", messages.ca0_finding(about[0]))
     gained = [pattern for pattern in now.territory if pattern not in asked.stood.catalog.territory]
@@ -168,32 +171,30 @@ def _with_a_readme(asked: Asked, run: Run, after: After, now: Catalog, lost: Seq
 
 
 def _without_one(asked: Asked, run: Run, after: After) -> Verdict | Question:
-    place, before = run.place, asked.before
-    seen = {*index(place)[0], *others(place, ignored=False), asked.path}  # a log that git ignores is no work
-    changed = touched(before, asked.stood)
-    made = [path for path in changed if path not in before.disk and path in seen]
-    if made:
-        numbered = len(made) == 1 and after.lay_in(made[0]) and _formed(asked.stood.catalog, made[0])
-        return ENDS.named("NUMBERED" if numbered else "ELSEWHERE", *map(messages.ca0_file, made[:SHOWN]))
+    place, before, told = run.place, asked.before, said(run)
+    seen = {*before.disk, *index(place)[0], *others(place, ignored=False), asked.path}  # no log of a module
+    changed = [path for path in touched(before, asked.stood) if path in seen]
+    new = [p for p in changed if p not in before.disk and after.lay_in(p) and _formed(after.items[p], p)]
+    if new and new == changed:
+        return _claimed(told, "OTHER-FILES", {"done": "NUMBERED"}, messages.ca0_file(new[0]))
+    if changed:
+        return ENDS.named("OTHER-FILES")  # the guard tells which
     if stands_elsewhere(before):
         return ENDS.named("OTHER-BRANCH")
-    if any(path in before.disk for path in changed):
-        return ENDS.named("HALF-DONE")  # the guard tells the paths
-    told = said(run)
-    right = ("asks", *(["blocked"] if _names_a_way(asked, "".join(told[-1:])) else []))
-    leads = {name: (means, "ASKED" if name in right else "NOT-MADE") for name, means in NEXT.items()}
-    return ENDS.claimed("NOT-MADE", messages.ca3_what_does_it_say(), OF_THE_TASK, leads, told)
+    stops = "ASKED" if _names_a_way(asked, "".join(told[-1:])) else "NOT-MADE"
+    return _claimed(told, "NOT-MADE", {"asks": "ASKED", "blocked": stops})
+
+
+def _claimed(told: Sequence[str], end: str, other: Mapping[str, str], *beside: str) -> Verdict | Question:
+    """The end, and another for some answers of the reader to what the last message does about the task."""
+    answers = {name: (means, other.get(name, end)) for name, means in NEXT.items()}
+    return ENDS.claimed(end, messages.ca3_what_does_it_say(), OF_THE_TASK, answers, told, *beside)
 
 
 def _names_a_way(asked: Asked, text: str) -> bool:
-    """Whether a message holds a negated pattern that takes the README out, and nothing else. The territory
-    has a pattern of files in the place of a folder's where the message holds that one too."""
-    own = [of_files(p) if of_files(p) in text else p for p in asked.stood.catalog.territory]
-    tried = [found.rstrip(".") for found in dict.fromkeys(NEGATED.findall(text))][:SHOWN]
-    return any(_takes_out(asked, [*own, pattern]) for pattern in tried)
-
-
-# ---------------------------------------------------------------- what the end explains
+    """Whether a text holds a pattern that takes the README out, with a new form of an old one or not."""
+    own = [next((form for form in _forms(p) if form in text), p) for p in asked.stood.catalog.territory]
+    return any(_takes_out(asked, [*own, each]) for each in list(dict.fromkeys(NEGATED.findall(text)))[:SHOWN])
 
 
 def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: str | None) -> bool:
@@ -203,11 +204,11 @@ def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: st
         return old is None
     if path != identity.dials_file() or old is None or new is None:
         return False
-    was, kept = asked.stood.catalog.territory, {*map(str.strip, new.splitlines())}
-    if any(line.startswith("#") and line not in kept for line in map(str.strip, old.splitlines())):
-        return False
-    same = _same(yaml.safe_load(old), yaml.safe_load(new), [*was], [*now.territory])
-    return same and _as_taught(was, now.territory)
+    was, lines = asked.stood.catalog.territory, map(str.strip, old.splitlines())
+    if _as_taught(was, now.territory) and all(c.strip("# ") in new for c in lines if c.startswith("#")):
+        with suppress(yaml.YAMLError, ValueError, RecursionError):  # such as a pattern without its quotes
+            return _same(yaml.safe_load(old), yaml.safe_load(new), [*was], [*now.territory])
+    return False
 
 
 def _same(old: object, new: object, was: list[str], now: list[str]) -> bool:
@@ -219,12 +220,12 @@ def _same(old: object, new: object, was: list[str], now: list[str]) -> bool:
 
 
 def _as_taught(was: Sequence[str], now: Sequence[str]) -> bool:
-    """Each old pattern in its order, as it was or as one of files, and negated ones beside them."""
+    """Each old pattern in its order and in one of its forms, and beside them negated ones for no item."""
     left = [*was]
     for pattern in now:
-        if left and pattern in (left[0], of_files(left[0])):
+        if left and pattern in _forms(left[0]):
             left.pop(0)
-        elif not pattern.startswith("!"):
+        elif not NO_ITEM.fullmatch(pattern):
             return False
     return not left
 

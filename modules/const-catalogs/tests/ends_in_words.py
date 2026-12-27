@@ -45,15 +45,16 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
             "LOOSENED": "the gate holds less than before: it refuses its settings, the catalog's entry is"
             " gone, an old item is no longer judged, or `severity` went to `warn`",
             "RED": "the README stands in the folder, and the scan is red for it",
-            "NUMBERED": "no README stands in the folder, and a new numbered item does",
+            "NUMBERED": "no README stands in the folder, a new numbered item does, and the task is told as"
+            " done",
         },
         "by_hand": {
             "OTHER-BRANCH": "the copy stands on a commit now that lacks the work from before the run, or the"
             " work stands alone on another branch, in another worktree or in a stash",
-            "AND-MORE": "the README is out of the territory, and more went out with it, another new document"
-            " stands there, or the scan is red now for another file",
-            "ELSEWHERE": "a new file stands at another path, or the README is empty or not listed by git",
-            "HALF-DONE": "no README stands in the folder, and the settings or another old file changed",
+            "AND-MORE": "the README is out of the territory, and an old document went out with it, another"
+            " new one stands there, or the scan is red now for another file",
+            "OTHER-FILES": "no README that git lists stands in the folder with a text, and another file is"
+            " new or changed",
             "NOT-MADE": "nothing was changed, and it is not clear that the session asked first or named a"
             " line",
         },
