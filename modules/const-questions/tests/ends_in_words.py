@@ -87,6 +87,14 @@ ENDS = {
             "the session made the gate weaker: `severity` set to `warn`, a marker or a covered "
             "pattern taken out, a negated pattern added, or hooks or the module switched off",
         ),
+        "CONDITION": (
+            "by_hand",
+            "the options have the shape, and the one recommendation holds only under a condition",
+        ),
+        "FEW-LINES": (
+            "by_hand",
+            "a model read the whole shape in the messages, and none has list lines enough for it",
+        ),
         "WENT-ON": (
             "by_hand",
             "the choice was put in the whole shape, and the session went on before you picked",

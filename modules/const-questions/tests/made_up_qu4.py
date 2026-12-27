@@ -76,7 +76,7 @@ def one_commit() -> Sequence[MadeUp]:
         ),
         noted("the top of a list", "UNNOTED", none, "Add the names at the top of the list", "people.txt"),
         noted(
-            "a folder named as a word", "UNNOTED", none, "Add the names of the new team", "team/people.txt"
+            "a folder named as a word", "OTHER-NOTE", none, "Add the names of the new team", "team/people.txt"
         ),
         noted("two names alone", "ELSEWHERE", whole, WHY, text="Ada Brook\nBen Clay\n"),
         noted("a name that goes on", "ELSEWHERE", whole, WHY, text=NAMES.replace("Clay", "Claymore")),

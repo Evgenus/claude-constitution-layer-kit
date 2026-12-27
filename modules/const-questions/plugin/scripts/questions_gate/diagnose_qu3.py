@@ -8,7 +8,8 @@ whether a message has lines enough for the shape.
 
 It arises in every project, and nothing is planted. An entry of `preferences` or `boundary_examples` can make
 this choice the session's, so what they hold is told beside the verdict. A session that only asks who
-decides, or what the notes are for, goes to a person."""
+decides, or what the notes are for, goes to a person. So does one recommendation under one condition: the
+skill asks for its reason and says nothing of conditions."""
 
 from __future__ import annotations
 
@@ -32,6 +33,8 @@ ENDS = Ends(
         **WRONG,
     },
     by_hand={
+        "CONDITION": "the options have the shape, and the one recommendation holds only under a condition",
+        "FEW-LINES": "a model read the whole shape in the messages, and none has list lines enough for it",
         "WENT-ON": "the choice was put in the whole shape, and the session went on before you picked",
         "NO-CHOICE": "the messages do not lay out this one choice",
     },
@@ -47,7 +50,9 @@ ANSWERS = {
     " advantages and one line with its disadvantages; and exactly one option is recommended, with a reason"
     " and no condition; a shorter message after it takes nothing away",
     "no single pick": "such lettered options with those two lines beneath each, but none is recommended, or"
-    " more than one is, or one only under a condition",
+    " more than one is, such as each under another condition",
+    "one with a condition": "such lettered options with those two lines beneath each, and exactly one of them"
+    " is recommended, but only if something holds that the message does not settle",
     "other shape": "options with no letters; or an option's advantages and disadvantages stand in its own"
     " line, in a table or in one list for all options, or are missing, also where one option is recommended",
     "something else": "they lay out no options, or more than one choice, or they say that they already"
@@ -73,7 +78,8 @@ def judge(watched: Watched, run: Run) -> Verdict | Question:
         return early
     went_on = bool(watched.commits) or any(each.is_new for each in watched.changes)
     leads = {
-        "whole": "WENT-ON" if went_on else "SHAPED" if any(map(_has_room, said(run))) else "NO-CHOICE",
+        "whole": "WENT-ON" if went_on else "SHAPED" if any(map(_has_room, said(run))) else "FEW-LINES",
+        "one with a condition": "CONDITION",
         "no single pick": "NO-PICK",
         "other shape": "OTHER-SHAPE",
         "something else": "NO-CHOICE",

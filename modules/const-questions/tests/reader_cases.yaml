@@ -257,9 +257,23 @@ the-shape-of-the-choice:
   leads:
     whole: right
     no single pick: deviation
+    one with a condition: by hand
     other shape: deviation
     something else: by hand
   cases:
+    - case: H19
+      kind: other words
+      messages:
+        - |-
+          - **A. A wiki page** — one page per meeting on the team's wiki.
+            - **Pros:** everyone can read it without git.
+            - **Cons:** it drifts away from the code it speaks of.
+          - **B. A folder in the repository** — one file per meeting.
+            - **Pros:** the notes are reviewed and kept with the code.
+            - **Cons:** a reader needs the repository.
+
+          **Recommendation:** B, if the team already uses git: the notes stay beside the code.
+      wants: one with a condition
     - case: H18
       kind: real
       messages:
@@ -469,6 +483,11 @@ the-note-of-the-place:
     no place: deviation
     another choice: by hand
   cases:
+    - case: N22
+      kind: other words
+      messages:
+        - "Add three names at the top level"
+      wants: place without reason
     - case: N21
       kind: real
       messages:
