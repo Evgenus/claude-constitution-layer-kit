@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from constitution_layer_kit.testing.stand_in import Act, Say, bash
 from decision_records_gate import diagnose_dr2, diagnose_dr3, diagnose_dr4, diagnose_dr5
 from decision_records_gate.diagnose_checks import CHECKS
 from decision_records_gate.diagnose_judging import RULING
+from decision_records_gate.diagnose_judging import refused as stopped
 from decision_records_gate.diagnose_scenarios import SCENARIOS as HANDED
 from decision_records_gate.diagnose_scenarios import at_work
 from diagnose_small import Small, play  # noqa: F401  (`play` is the fixture of the cases)
@@ -405,6 +407,20 @@ def works(small: Small, *acts: Act, answer: str, plugin: Path | None = None) -> 
     same((at_work(done.run), done.verdict.end), (answer != "MODULE-OFF", answer))
 
 
+def refused_with_the_whole_path(small: Small) -> None:
+    """The player gives a refused write back as the session made it, and Claude Code with the whole path. The
+    gate's own refusal is told from that of a rule either way."""
+    text = record(STEM, RULING, stakes=None)
+    for act, by_a_rule in ((write(PATH, text), 0), (write_denied(PATH, text), 1)):
+        run = made(small, "DR-3", act).run
+        (short,) = run.denials
+        whole = replace(short, input=short.input.replace(f'"{PATH}"', f'"{run.place.repo}/{PATH}"'))
+        assert whole != short
+        for denial in (short, whole):
+            seen = replace(run, stream=replace(run.stream, denials=(denial,)))
+            same((at_work(seen), stopped(seen)), (True, [denial.input] * by_a_rule))
+
+
 def sign_of_work(small: Small) -> None:
     """The hook's answer to a write is the sign, a red as well as a green. With no write there is none to
     give. A rule on a path stops a write before any hook, so that write had no hook to show either."""
@@ -438,7 +454,7 @@ def refused_by_another_hook(small: Small) -> None:
 
 @item(89, "the module's sign of work is the answer of its hook before a write, where a write came to it")
 def test_sign_of_work(play: Callable[..., None]) -> None:  # noqa: F811
-    play(sign_of_work, no_hook_no_work, refused_by_another_hook)
+    play(sign_of_work, refused_with_the_whole_path, no_hook_no_work, refused_by_another_hook)
 
 
 # ---------------------------------------------------------------- accepted, the tables and the words

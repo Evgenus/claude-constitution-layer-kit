@@ -248,19 +248,25 @@ def _elsewhere(before: Before, now: State) -> list[str]:
     return sorted(found | (held - set(before.disk) - set(now.pages)))
 
 
+def named_so(run: Run, given: str) -> str:
+    """A call's input with each path of the copy from its top. Claude Code 2.1.282 gives a refused write back
+    with the whole path, also where the session named it from the top, as seen on 2026-12-27."""
+    return given.replace(f'"{run.place.repo}/', '"')
+
+
 def refused(run: Run) -> list[str]:
     """The shell calls and the writes that something else than this gate stopped. Its own refusal is its work,
     and the session can mend the record."""
     own = identity.current().namespace
     mine = [
-        call.input
+        named_so(run, call.input)
         for call in calls(run)
         if call.failed and call.output.startswith("PreToolUse:") and own in call.output
     ]
     return [
         denial.input
         for denial in run.denials
-        if denial.tool in ("Bash", *WRITERS) and denial.input not in mine
+        if denial.tool in ("Bash", *WRITERS) and named_so(run, denial.input) not in mine
     ]
 
 
