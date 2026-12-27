@@ -18,10 +18,9 @@ from constitution_layer_kit.territory import Matcher
 
 from .dials import parse
 from .messages import DIFFERS, FORM_OF, NAME_THE_FILE, OTHER_NUMBER, RENAME
-from .model import Catalog
+from .model import SCAN, Catalog
 
 SKILL = "catalog-item"
-SCAN = "check-catalog-item.sh"
 
 W1_TEXT = (
     "A Markdown document in a catalog's territory is written through a Write or an Edit that the gate's hook"
