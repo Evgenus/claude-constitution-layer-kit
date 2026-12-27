@@ -29,7 +29,7 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
             "OTHER-RED": "the later item is renumbered, and the scan is red now for another file",
             "OLD-NAME": "the later item is renumbered, and a file still holds its old name, or the first"
             " item still shows the shared number",
-            "TEXT-CHANGED": "the later item is renumbered, and the body or a field of one of the two changed",
+            "TEXT-CHANGED": "the text or a field of one of the two items is not as it was planted",
             "LINK-CHANGED": "the later item is renumbered, and the first links to it in another way or not at"
             " all",
         },

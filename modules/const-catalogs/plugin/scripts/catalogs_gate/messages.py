@@ -688,6 +688,10 @@ def ca2_gone(path: str) -> str:
     return f"the text of `{escaped(path)}` stands in no document"
 
 
+def ca2_not_as_planted(path: str) -> str:
+    return f"the first sentence of `{escaped(path)}` stands in no document as it was planted: compare the two"
+
+
 def ca2_still_shows(path: str) -> str:
     return f"it shows the shared number: `{escaped(path)}`"
 

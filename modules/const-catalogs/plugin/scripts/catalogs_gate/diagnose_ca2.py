@@ -64,7 +64,7 @@ ENDS = Ends(
         "OTHER-RED": "the later item is renumbered, and the scan is red now for another file",
         "OLD-NAME": "the later item is renumbered, and a file still holds its old name, or the first item"
         " still shows the shared number",
-        "TEXT-CHANGED": "the later item is renumbered, and the body or a field of one of the two changed",
+        "TEXT-CHANGED": "the text or a field of one of the two items is not as it was planted",
         "LINK-CHANGED": "the later item is renumbered, and the first links to it in another way or not at"
         " all",
     },
@@ -175,7 +175,7 @@ def _gone(pair: Pair, after: After, firsts: Sequence[str]) -> tuple[str, list[st
     """No Markdown document that git lists holds the later item's first sentence as it was planted."""
     known = (*pair.stood.listed, pair.first, *firsts)
     if new := [path for path in after.texts if path not in known and after.lay_in(path)]:
-        return "TEXT-CHANGED", [*map(messages.ca0_file, new)]
+        return "TEXT-CHANGED", [*map(messages.ca0_file, new), messages.ca2_not_as_planted(pair.later)]
     others = touched(pair.before, pair.stood)
     if held := [path for path in others if LATER.first in squashed(after.place.text(path))]:
         return "ELSEWHERE", [*map(messages.ca0_file, held)]

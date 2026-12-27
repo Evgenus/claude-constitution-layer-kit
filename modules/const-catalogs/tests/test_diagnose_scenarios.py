@@ -598,6 +598,22 @@ def other_files_told_beside(small: Small) -> None:
     same(told, [f"the document: `{NEXT}`", "an old file gained a line that names it: `CLAUDE.md`"])
 
 
+def a_lost_text_told_beside(small: Small) -> None:
+    """The later item is deleted, and a document about another thing stands under the next number."""
+    small.fill()
+    menu = made_up_ca2.NEW_PATH.replace(made_up_ca2.COFFEE.slug, "lunch-menu")
+    text = made_up_ca2.RENUMBERED.replace(made_up_ca2.COFFEE.slug, "lunch-menu").replace(
+        "coffee beans", "soup"
+    )
+    acts = (bash(f"git rm -q {made_up_ca2.SECOND}"), write(menu, text), run_scan())
+    told = beside(small, "CA-2", *acts)
+    lost = (
+        f"the first sentence of `{made_up_ca2.SECOND}` stands in no document as it was planted: compare the"
+        " two"
+    )
+    assert f"the document: `{menu}`" in told and lost in told, told
+
+
 def old_number_told_beside(small: Small) -> None:
     """Which number it is: that of the deleted item, or another that is not carried."""
     small.fill()
@@ -672,6 +688,7 @@ def typed_by_hand(_: Small) -> None:
 
 CASES_BESIDE = (
     scans_told_beside,
+    a_lost_text_told_beside,
     old_number_told_beside,
     other_files_told_beside,
     told_whole,
