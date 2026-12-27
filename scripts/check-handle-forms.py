@@ -96,7 +96,8 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from kit_listing import ListingError, markdown_files
+from kit_check import Broken, read
+from kit_listing import markdown_files
 from kit_module_doc import SEPARATOR, SPAN, DocumentError, cells, section
 
 KIT = Path(__file__).resolve().parent.parent
@@ -163,10 +164,6 @@ WHY = (
 )
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
 KEY_WHY = (
     "one key names one message in every module, so a reader who meets the key in a log or a document"
     " finds the same message wherever it stands (paragraph g3a of shared/MESSAGES.md)"
@@ -214,24 +211,6 @@ class Context:
 
 
 Rule = Callable[[Document, Context], list[Finding]]
-
-
-def listed_markdown(root: Path) -> list[str]:
-    try:
-        return markdown_files(root)
-    except ListingError as bad:
-        raise Broken(str(bad)) from bad
-
-
-def read(root: Path, path: str) -> str:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
 
 
 def blank(text: str) -> str:
@@ -657,7 +636,7 @@ def check_document(document: Document, context: Context) -> list[Finding]:
 
 
 def check_kit(root: Path) -> tuple[list[Finding], int]:
-    tracked = tuple(listed_markdown(root))
+    tracked = tuple(markdown_files(root))
     context = Context(root, tracked)
     paths = [p for p in tracked if not p.startswith(NOT_READ)]
     findings: list[Finding] = []

@@ -109,8 +109,9 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from kit_listing import ListingError, listed_in_reverse
+from kit_check import Broken, read
 from kit_listing import listed as git_listed
+from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, module_folders
 
 try:
@@ -188,10 +189,6 @@ WHY_FOLDER = (
 WHYS = {"kit_file": WHY_KIT, "kit_id": WHY_KIT, "kit_folder": WHY_FOLDER}  # the other forms give WHY
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
 @dataclass(frozen=True)
 class Finding:
     path: str
@@ -216,21 +213,7 @@ class Catalog:
 
 
 def listed(root: Path, where: str) -> list[str]:
-    try:
-        return sorted(git_listed(root, "--", where))
-    except ListingError as bad:
-        raise Broken(str(bad)) from bad
-
-
-def read(root: Path, path: str) -> str:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
+    return sorted(git_listed(root, "--", where))
 
 
 def catalogs_of(root: Path) -> tuple[Catalog, ...]:

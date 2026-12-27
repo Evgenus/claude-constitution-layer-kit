@@ -183,8 +183,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from kit_listing import ListingError, listed_in_reverse
+from kit_check import Broken
 from kit_listing import listed as git_listed
+from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, module_folders
 
 KIT = Path(__file__).resolve().parent.parent
@@ -312,10 +313,6 @@ FORMS = (
 )
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
 @dataclass(frozen=True)
 class Mention:
     form: str
@@ -352,12 +349,8 @@ class Result:
 
 def listed(root: Path) -> list[tuple[str, str]]:
     """The files `git ls-files` lists, as (mode, path), in the order git gives them."""
-    try:
-        records = git_listed(root, "-s")
-    except ListingError as bad:
-        raise Broken(str(bad)) from bad
     files: list[tuple[str, str]] = []
-    for record in records:
+    for record in git_listed(root, "-s"):
         meta, _, path = record.partition("\t")
         files.append((meta.split(" ")[0], path))
     return files

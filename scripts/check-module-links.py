@@ -48,7 +48,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from kit_listing import ListingError, markdown_files
+from kit_check import Broken, read
+from kit_listing import markdown_files
 from kit_module_doc import DocumentError, module_folders
 
 KIT = Path(__file__).resolve().parent.parent
@@ -69,10 +70,6 @@ WHY = (
 )
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
 @dataclass(frozen=True)
 class Finding:
     path: str
@@ -88,13 +85,6 @@ class Finding:
             f"  why: {WHY}\n"
             f"  fix: write {self.word} [`{self.name}`]({spec}#{self.name})"
         )
-
-
-def listed_markdown(root: Path) -> list[str]:
-    try:
-        return markdown_files(root)
-    except ListingError as bad:
-        raise Broken(str(bad)) from bad
 
 
 def module_names(root: Path) -> frozenset[str]:
@@ -152,20 +142,9 @@ def check_document(path: str, text: str, names: frozenset[str]) -> list[Finding]
 
 def check_kit(root: Path) -> tuple[list[Finding], int, int]:
     names = module_names(root)
-    documents = [p for p in listed_markdown(root) if not p.startswith(NOT_READ)]
+    documents = [p for p in markdown_files(root) if not p.startswith(NOT_READ)]
     findings = [finding for path in documents for finding in check_document(path, read(root, path), names)]
     return findings, len(documents), len(names)
-
-
-def read(root: Path, path: str) -> str:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
 
 
 def report(findings: list[Finding], documents: int, names: int) -> int:

@@ -1,0 +1,177 @@
+"""Kit tooling, never shipped in a module: the one frame of the kit's checks, `scripts/check-*.py`.
+
+Every check prints and exits alike. Exit 0 is green, 2 a finding, 1 a check that could not run. This file
+holds what they share, and a check holds what it alone knows: how it judges, and its words.
+
+  `Finding`    one RED: where it stands, what failed, why the rule exists, the exact fix. A check whose
+               findings need other facts gives a class of its own, with the same `render`.
+  `Broken`     the check cannot run. Its message ends with the fix.
+  `Check`      a check's name, the words of its last BROKEN line and its usage. `report` prints the
+               findings and the verdict, `broken` the two BROKEN lines. `run` turns a `Broken` into them.
+               `main` is the command line: no arguments judge the kit, `--self-test` proves the check, and
+               a check adds the options of its own.
+  `read`       a text file of the kit, `Broken` where it cannot be read.
+  `Tally`      the cases of a self-test: a line for each, then how many are green. `tell` takes a list.
+  `captured`   the exit and the printed lines of a run, for a case to read.
+
+A check whose output is of another form says so in its own file. The self-tests of the checks prove these
+parts; there is no runner here.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+KIT = Path(__file__).resolve().parent.parent
+EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+
+
+class Broken(Exception):
+    """The check could not run; the message says why and how to fix it, `output` what a tool it ran printed,
+    for a check that shows it."""
+
+    def __init__(self, message: str, output: str = "") -> None:
+        super().__init__(message)
+        self.output = output
+
+
+class Renders(Protocol):
+    def render(self, note: str = "") -> str: ...
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One RED: where it stands, or "" for a finding about the whole, what failed, why the rule exists, and
+    the exact fix."""
+
+    place: str
+    what: str
+    why: str
+    fix: str
+
+    def render(self, note: str = "") -> str:
+        """The finding as lines, a note on the whole run at the end of its headline."""
+        where = f"{self.place}: " if self.place else ""
+        return f"RED: {where}{self.what}{note}\n  why: {self.why}\n  fix: {self.fix}"
+
+
+def at(path: str, line: int) -> str:
+    """The place of a finding in a file: with its line, or the file alone for line 0."""
+    return f"{path}:{line}" if line else path
+
+
+def read(root: Path, path: str) -> str:
+    try:
+        return (root / path).read_text(encoding="utf-8")
+    except UnicodeDecodeError as bad:
+        raise Broken(
+            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
+        ) from bad
+    except OSError as bad:
+        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
+
+
+def report(
+    findings: Sequence[Renders], green: str, red: str, note: str = "", notes: Sequence[str] = ()
+) -> int:
+    """The findings and the notes, then the verdict: `green` is the whole claim with its counts, `red` what
+    was examined. `note` is about the whole run and stands at the end of each headline."""
+    for finding in findings:
+        print(finding.render(note))
+    for line in notes:
+        print(f"note: {line}")
+    if findings:
+        print(f"RED: {len(findings)} finding(s) — {red}{note}")
+        return EXIT_RED
+    print(f"GREEN: {green}{note}")
+    return EXIT_GREEN
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str  # the script's name, with no suffix
+    nothing: str  # what the last BROKEN line says was examined, as `0 files examined`
+    usage: str = "run with no arguments, or with --self-test"
+    errors: tuple[type[Exception], ...] = ()  # those of the kit_*.py files it calls that mean Broken
+    shows_output: bool = False  # whether the output a `Broken` carries is printed before its lines
+
+    def broken(self, message: str, note: str = "") -> int:
+        print(f"BROKEN: {message}{note}")
+        print(f"BROKEN: the check could not run — {self.nothing}{note}")
+        return EXIT_BROKEN
+
+    def run(self, call: Callable[[], int]) -> int:
+        """The exit of `call`, one that cannot run told by the two BROKEN lines."""
+        stops: tuple[type[Exception], ...] = (Broken, *self.errors)
+        try:
+            return call()
+        except stops as bad:
+            output = bad.output.rstrip() if isinstance(bad, Broken) and self.shows_output else ""
+            if output:
+                print(output)
+            return self.broken(str(bad))
+
+    def main(
+        self,
+        argv: list[str],
+        judge: Callable[[argparse.Namespace], int],
+        self_test: Callable[[], int],
+        options: Callable[[argparse.ArgumentParser], None] = lambda parser: None,
+        wrong: Callable[[argparse.Namespace], bool] = lambda args: False,
+    ) -> int:
+        """The command line. `options` adds a check's own, and `wrong` names the ones that do not go
+        together. argparse's own words are left out, since the BROKEN line gives the usage."""
+        parser = argparse.ArgumentParser(prog=self.name, add_help=False, allow_abbrev=False)
+        parser.add_argument("--self-test", action="store_true")
+        options(parser)
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                args = parser.parse_args(argv)
+        except SystemExit:
+            return self.broken(f"misinvocation — fix: {self.usage}")
+        if wrong(args):
+            return self.broken(f"misinvocation — fix: {self.usage}")
+        return self.run(self_test if args.self_test else lambda: judge(args))
+
+
+def captured(call: Callable[[], int]) -> tuple[int, str]:
+    """The exit of a run and what it printed on standard output."""
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        code = call()
+    return code, printed.getvalue()
+
+
+@dataclass
+class Tally:
+    """The cases a self-test has judged, and those that failed."""
+
+    judged: int = 0
+    failed: int = 0
+
+    def judge(self, ok: bool, text: str, got: object = None) -> None:
+        """Count one case and print its line, and under a failed one what was got, where that is given."""
+        self.judged += 1
+        self.failed += 0 if ok else 1
+        print(f"[{'ok' if ok else 'FAIL'}] {text}")
+        if not ok and got is not None:
+            print(f"        got {got}")
+
+    def close(self) -> int:
+        """The verdict of the self-test: how many cases are green, and its exit."""
+        print(f"{self.judged - self.failed}/{self.judged} cases green")
+        return EXIT_RED if self.failed else EXIT_GREEN
+
+
+def tell(cases: Sequence[tuple[str, bool]]) -> int:
+    """The verdict of a self-test that has its cases in a list."""
+    tally = Tally()
+    for name, ok in cases:
+        tally.judge(ok, name)
+    return tally.close()

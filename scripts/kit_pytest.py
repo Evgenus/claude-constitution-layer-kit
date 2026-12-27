@@ -24,20 +24,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+from kit_check import EXIT_GREEN, EXIT_RED, Broken
+
 PYTEST_RED = 1  # pytest's exit when a test failed; 0 is green
 TIMEOUT = 540.0  # seconds one pytest run may take: under the ten minutes a foreground command gets
 SUMMARY = re.compile(r"(\d+) (passed|failed|skipped|errors?)")
 
 Have = Callable[[str], bool]  # whether a package is installed for this interpreter
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it, `output` what pytest printed."""
-
-    def __init__(self, message: str, output: str = "") -> None:
-        super().__init__(message)
-        self.output = output
 
 
 @dataclass(frozen=True)

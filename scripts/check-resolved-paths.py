@@ -32,41 +32,22 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
 import ast
-import contextlib
-import io
 import sys
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
+import kit_check
+from kit_check import EXIT_RED, Broken, Check, Finding, Tally, at, captured
 from kit_module_doc import DocumentError, module_folders, own_packages
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-resolved-paths", "0 files examined")
 WHY = (
     "the fixture runner imports this package through a link in tests/, where `__file__` is the link's "
     "path and not the file's own"
 )
 FIX = "write Path(__file__).resolve() and derive every path from it"
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    path: str
-    line: int
-
-    def render(self) -> str:
-        return (
-            f"RED: {self.path}:{self.line}: `__file__` read without Path(__file__).resolve()\n"
-            f"  why: {WHY}\n"
-            f"  fix: {FIX}"
-        )
 
 
 def files_of(kit: Path) -> tuple[list[Path], int]:
@@ -124,27 +105,25 @@ def findings_in(path: Path, shown: str) -> list[Finding]:
         raise Broken(f"{shown} cannot be read or parsed ({bad}) — fix: make it valid UTF-8 Python") from None
     parents = {id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
     return [
-        Finding(shown, node.lineno)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Name) and node.id == "__file__" and not resolved(node, parents)
+        Finding(at(shown, line), "`__file__` read without Path(__file__).resolve()", WHY, FIX)
+        for line in sorted(
+            node.lineno
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Name) and node.id == "__file__" and not resolved(node, parents)
+        )
     ]
 
 
 def check(kit: Path) -> tuple[list[Finding], int, int]:
     files, packages = files_of(kit)
-    findings = [f for path in files for f in findings_in(path, path.relative_to(kit).as_posix())]
-    return sorted(findings, key=lambda f: (f.path, f.line)), len(files), packages
+    shown = sorted((path.relative_to(kit).as_posix(), path) for path in files)
+    return [f for name, path in shown for f in findings_in(path, name)], len(files), packages
 
 
 def report(findings: list[Finding], files: int, packages: int) -> int:
     counts = f"{files} file(s) in {packages} folder(s) examined"
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(f"GREEN: every package a runner imports through a link reads __file__ resolved — {counts}")
-    return EXIT_GREEN
+    green = f"every package a runner imports through a link reads __file__ resolved — {counts}"
+    return kit_check.report(findings, green, counts)
 
 
 def toy_kit(root: Path, start: str, shared: str = "", testing: str = "") -> None:
@@ -251,16 +230,13 @@ def self_test() -> int:
             ["shared/constitution_layer_kit/testing/harness.py:2"],
         ),
     ]
-    failed = 0
+    tally = Tally()
     for name, start, shared, testing, wanted in cases:
         with tempfile.TemporaryDirectory() as tmp:
             toy_kit(Path(tmp), start, shared, testing)
-            got = [f"{f.path}:{f.line}" for f in check(Path(tmp))[0]]
+            got = [f.place for f in check(Path(tmp))[0]]
         ok = got == wanted
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-        if not ok:
-            print(f"        got {got}")
+        tally.judge(ok, name, got)
     report_lines = [  # typed by hand: a message function cannot check itself
         "RED: modules/const-a/plugin/scripts/a_gate/start.py:2: `__file__` read without"
         " Path(__file__).resolve()",
@@ -271,14 +247,9 @@ def self_test() -> int:
     ]
     with tempfile.TemporaryDirectory() as tmp:
         toy_kit(Path(tmp), "from pathlib import Path\nROOT = Path(__file__).parent\n")
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check(Path(tmp)))
-    ok = code == EXIT_RED and printed.getvalue().splitlines() == report_lines
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the report of one finding is its literal text, exit 2")
-    if not ok:
-        print(printed.getvalue())
+        code, said = captured(lambda: report(*check(Path(tmp))))
+    ok = code == EXIT_RED and said.splitlines() == report_lines
+    tally.judge(ok, "the report of one finding is its literal text, exit 2", said)
     broken_cases = [
         (
             "a file that does not parse",
@@ -296,28 +267,12 @@ def self_test() -> int:
                 ok = False
             except Broken as broken:
                 ok = str(broken).startswith(said) and "fix:" in str(broken)
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name} is a teaching BROKEN line")
-    total = len(cases) + 1 + len(broken_cases)
-    print(f"{total - failed}/{total} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+        tally.judge(ok, f"{name} is a teaching BROKEN line")
+    return tally.close()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-resolved-paths", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 files examined")
-        return EXIT_BROKEN
-    try:
-        return self_test() if args.self_test else report(*check(KIT))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 files examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: report(*check(KIT)), self_test)
 
 
 if __name__ == "__main__":
