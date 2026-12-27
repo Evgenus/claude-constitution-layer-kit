@@ -54,7 +54,8 @@ from pathlib import Path
 from unittest import mock
 
 import kit_code_health as health
-from kit_code_health import EXIT_GREEN, EXIT_RED, Broken, Finding, Verdict
+from kit_check import EXIT_GREEN, EXIT_RED, Broken, Finding, tell
+from kit_code_health import Verdict
 
 ALLOWED = Path("scripts/dead-code-allowed.toml")
 IGNORED = "pytest_*,do_*,gate_declared,log_message,handle_error,daemon_threads"
@@ -196,7 +197,8 @@ def hiding(copy: Path, files: Sequence[str]) -> list[Finding]:
             if any(code == "" or code.upper().startswith("V") or code == "F841" for code in codes):
                 found.append(
                     Finding(
-                        f"{path}:{number}: a `noqa` comment hides this line from the check",
+                        f"{path}:{number}",
+                        "a `noqa` comment hides this line from the check",
                         "an exception hidden in the code is seen by no one who reads the list of them",
                         "take it out, or name the one Ruff rule it is for, F841 excepted; a name that must"
                         f" stay takes an entry in {ALLOWED}",
@@ -233,13 +235,14 @@ def examine(root: Path) -> Verdict:
     with health.copied(root, files) as copy:
         findings = hiding(copy, files)
         dead = sorted(hit for hit in all_hits(copy, files) if judged(copy, hit))
-    findings += [Finding(hit.said(), WHY, FIX) for hit in dead if (hit.file, hit.name) not in entries]
+    findings += [Finding("", hit.said(), WHY, FIX) for hit in dead if (hit.file, hit.name) not in entries]
     names = {(hit.file, hit.name) for hit in dead}
     for file, name in entries:
         if (file, name) not in names:
             findings.append(
                 Finding(
-                    f"{ALLOWED}: the entry for `{name}` of {file} matches nothing",
+                    str(ALLOWED),
+                    f"the entry for `{name}` of {file} matches nothing",
                     "a list with dead entries hides which exceptions are live",
                     "take the entry out: the name is used, or it is gone",
                 )
@@ -399,7 +402,7 @@ def self_test() -> int:
         cases += list_cases(run)
         cases.append(report_case(scratch))
         cases += broken_cases(run, scratch)
-    return health.tell(cases)
+    return tell(cases)
 
 
 def list_cases(run: Run) -> list[tuple[str, bool]]:

@@ -25,24 +25,24 @@ the same line moves to the end of that line's first part.
 from __future__ import annotations
 
 import argparse
-import contextlib
-import io
 import re
 import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import kit_check
+from kit_check import Broken, Check, Finding, Tally, at, captured
+
+USAGE = "run with no arguments, with --fix, with --self-test, or with a file's path"
+CHECK = Check("check-yaml-style", "0 collections examined", USAGE)
 try:
     import yaml
 except ImportError:
-    print("BROKEN: PyYAML is not installed — fix: python3 -m pip install pyyaml", file=sys.stderr)
-    print("BROKEN: the check could not run — 0 collections examined", file=sys.stderr)
-    sys.exit(1)
+    sys.exit(CHECK.broken("PyYAML is not installed — fix: python3 -m pip install pyyaml"))
 
 KIT = Path(__file__).resolve().parent.parent
 DEFAULT = KIT / "constitution.yaml"
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 STEP = 2  # the indent of a block collection under its key or its dash
 
 
@@ -252,27 +252,23 @@ def item_block(node: Node, before: str, after: str) -> str:
 # ---------------------------------------------------------------- the check
 
 
-def finding(path: Path, span: Span, text: str) -> str:
+def finding(path: Path, span: Span, text: str) -> Finding:
     shown = text[span.start : span.end]
     shown = shown if len(shown) <= 60 else shown[:60] + "…"
-    return (
-        f"RED: {path.name}:{span.line}: a {span.kind} written in flow style: {shown}\n"
-        "  why: the dials file is read line by line and reviewed by diff, and a collection on one line"
-        " hides its items where a diff cannot name the one that changed\n"
-        '  fix: write it in block style — one "- " item or one key per line; only an empty list or'
-        f" mapping stays [] or {{}}; python3 scripts/check-yaml-style.py --fix {path} rewrites the file"
+    return Finding(
+        at(path.name, span.line),
+        f"a {span.kind} written in flow style: {shown}",
+        "the dials file is read line by line and reviewed by diff, and a collection on one line"
+        " hides its items where a diff cannot name the one that changed",
+        'write it in block style — one "- " item or one key per line; only an empty list or'
+        f" mapping stays [] or {{}}; python3 scripts/check-yaml-style.py --fix {path} rewrites the file",
     )
-
-
-class Broken(Exception):
-    """The check could not run: one self-sufficient line."""
 
 
 def load(path: Path) -> tuple[str, list[yaml.Event]]:
     if not path.is_file():
         raise Broken(
-            f"BROKEN: {path} does not exist — fix: run the check on the kit's constitution.yaml, or name"
-            " a file"
+            f"{path} does not exist — fix: run the check on the kit's constitution.yaml, or name a file"
         )
     with path.open(encoding="utf-8", newline="") as handle:  # line endings kept as they are
         text = handle.read()
@@ -280,7 +276,7 @@ def load(path: Path) -> tuple[str, list[yaml.Event]]:
         return text, parse_events(text)
     except yaml.YAMLError as exc:
         detail = " ".join(str(exc).split())
-        raise Broken(f"BROKEN: {path} is not valid YAML ({detail}) — fix: repair the YAML first") from exc
+        raise Broken(f"{path} is not valid YAML ({detail}) — fix: repair the YAML first") from exc
 
 
 def count(events: list[yaml.Event]) -> int:
@@ -291,13 +287,9 @@ def check(path: Path) -> int:
     text, events = load(path)
     spans = flow_spans(text, events)
     examined = count(events)
-    for span in spans:
-        print(finding(path, span, text))
-    if spans:
-        print(f"RED: {len(spans)} finding(s) — {examined} collection(s) examined")
-        return EXIT_RED
-    print(f"GREEN: {path.name} is in block style — {examined} collection(s) examined")
-    return EXIT_GREEN
+    counts = f"{examined} collection(s) examined"
+    findings = [finding(path, span, text) for span in spans]
+    return kit_check.report(findings, f"{path.name} is in block style — {counts}", counts)
 
 
 def fix(path: Path) -> int:
@@ -309,25 +301,21 @@ def fix(path: Path) -> int:
     try:
         rewritten = rewrite(text, spans)
     except ValueError as exc:
-        print(
-            f"BROKEN: {path.name}:{exc.args[0]}: this collection cannot be rewritten by the script — a flow"
+        raise Broken(
+            f"{path.name}:{exc.args[0]}: this collection cannot be rewritten by the script — a flow"
             " collection spanning several lines, a complex key, or one standing where neither a key nor"
-            " a dash precedes it — fix: write it in block style by hand, then run the check",
-            file=sys.stderr,
-        )
-        return EXIT_BROKEN
+            " a dash precedes it — fix: write it in block style by hand, then run the check"
+        ) from None
     try:
         same = yaml.safe_load(rewritten) == yaml.safe_load(text)
     except yaml.YAMLError:
         same = False
     if not same:
-        print(
-            f"BROKEN: the rewrite of {path.name} would change what the file says, or would not parse;"
+        raise Broken(
+            f"the rewrite of {path.name} would change what the file says, or would not parse;"
             " nothing was written — fix: the file holds something the rewrite cannot carry, such as a"
-            " tag, or this is a defect of the script; rewrite by hand, and report the second",
-            file=sys.stderr,
+            " tag, or this is a defect of the script; rewrite by hand, and report the second"
         )
-        return EXIT_BROKEN
     with path.open("w", encoding="utf-8", newline="") as handle:
         handle.write(rewritten)
     print(f"REWROTE: {path.name}: {len(spans)} collection(s) to block style")
@@ -357,14 +345,10 @@ empty: {}
 
 
 def self_test() -> int:
-    ok = 0
-    total = 0
+    tally = Tally()
 
     def case(title: str, passed: bool, evidence: str) -> None:
-        nonlocal ok, total
-        total += 1
-        ok += 1 if passed else 0
-        print(f"[{'ok' if passed else 'FAIL'}] {title}\n        {evidence}")
+        tally.judge(passed, f"{title}\n        {evidence}")  # the evidence stands under a green case too
 
     with tempfile.TemporaryDirectory(prefix="yaml-style-") as scratch:
         directory = Path(scratch)
@@ -433,8 +417,7 @@ def self_test() -> int:
         crlf = directory / "crlf.yaml"
         with crlf.open("w", encoding="utf-8", newline="") as handle:
             handle.write("a: [1]\r\nb: 2\r\n")
-        with contextlib.redirect_stdout(io.StringIO()):  # the rewrite's own lines are not the self-test's
-            fix(crlf)
+        captured(lambda: fix(crlf))  # the rewrite's own lines are not the self-test's
         with crlf.open(encoding="utf-8", newline="") as handle:
             ending = handle.read()
         case(
@@ -463,37 +446,21 @@ def self_test() -> int:
         except Broken:
             refused = True
         case("a file that is not YAML is a configuration failure", refused, "Broken raised")
-    print(f"{ok}/{total} self-test cases green")
-    return EXIT_GREEN if ok == total else EXIT_RED
+    return tally.close("self-test cases green")
 
 
 # ---------------------------------------------------------------- entry
 
 
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-yaml-style", add_help=False, allow_abbrev=False)
+def options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--fix", action="store_true")
-    parser.add_argument("--self-test", action="store_true")
     parser.add_argument("path", nargs="?", default=str(DEFAULT))
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print(
-            "BROKEN: misinvocation — fix: run with no arguments, with --fix, with --self-test, or with a"
-            " file's path",
-            file=sys.stderr,
-        )
-        return EXIT_BROKEN
-    try:
-        if args.self_test:
-            return self_test()
-        if args.fix:
-            return fix(Path(args.path))
-        return check(Path(args.path))
-    except Broken as failure:
-        print(str(failure), file=sys.stderr)
-        print("BROKEN: the check could not run — 0 collections examined", file=sys.stderr)
-        return EXIT_BROKEN
+
+
+def main(argv: list[str]) -> int:
+    return CHECK.main(
+        argv, lambda args: (fix if args.fix else check)(Path(args.path)), self_test, options=options
+    )
 
 
 if __name__ == "__main__":

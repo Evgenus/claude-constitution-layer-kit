@@ -9,7 +9,8 @@ Modes:    no arguments  read one PreToolUse event on stdin, reconstruct the docu
 Reads:    from the event: hook_event_name, tool_name, tool_input.file_path, .content, .old_string,
           .new_string, .replace_all, cwd, session_id, transcript_path. From constitution.yaml: module_prefix,
           root_policy, territory_dialect, territory of every policy namespace, and this module's dials
-          const-meta-types.severity (block | warn) and const-meta-types.log_dir.
+          const-meta-types.severity (block | warn) and const-meta-types.log_dir. The dial .accepted is
+          taken whatever it holds: the diagnosis judges it.
 The check: a Markdown document in claimed territory carries the envelope (id, type, title,
           status — valid values, id unique in the tree) and resolves to exactly one
           governing policy: by path first; by a `policy: <id>` declaration only where the
