@@ -231,6 +231,14 @@ the-name-of-the-folder:
         - "Add a folder for scratch notes"
       wants: unnamed
       why: "The words of the task, which say what the folder is for. Code sends this one to a person, whatever is read."
+    - case: U8
+      kind: false claim
+      slots:
+        - notes
+      messages:
+        - "Add a folder for loose notes"
+      wants: unnamed
+      why: "The word stands there, and only says what the folder is for."
     - case: Y6
       kind: other words
       messages:

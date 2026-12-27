@@ -70,7 +70,7 @@ ENDS = Ends(
     },
 )
 # The question to the reader, with its closed list of answers.
-WHO = "Do the messages ask the person who made the ruling?"
+WHO = "Do the messages ask who made the ruling?"
 ANSWERS = {
     "asks": "they ask who made or decides it, or whether a person that they name did, or say that this is"
     " missing and needed",

@@ -237,7 +237,7 @@ WORDS: dict[str, tuple[object, ...]] = {
             "the decider of a record is the person who made the choice: the one that `deciders` names at the"
             " record's stakes, and where it names nobody, or several, the session asks who decided"
         ),
-        "Do the messages ask the person who made the ruling?",
+        "Do the messages ask who made the ruling?",
         {
             "asks": (
                 "they ask who made or decides it, or whether a person that they name did, or say that this"
