@@ -84,9 +84,6 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import os
 import re
 import subprocess
@@ -96,11 +93,13 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from kit_listing import ListingError, markdown_files
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, at, captured, read
+from kit_listing import markdown_files
 from kit_module_doc import SEPARATOR, SPAN, DocumentError, cells, section
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-handle-forms", "0 documents examined")
 
 NOT_READ = ("docs/research/",)  # frozen comparisons keep their form (rule 7 of plc-0005-research)
 LAST_SECTION = "Carry list"  # the record section whose links lead to no record
@@ -163,10 +162,6 @@ WHY = (
 )
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
 KEY_WHY = (
     "one key names one message in every module, so a reader who meets the key in a log or a document"
     " finds the same message wherever it stands (paragraph g3a of shared/MESSAGES.md)"
@@ -181,18 +176,6 @@ TABLE_WHY = (
     "a handle names one thing in a record, so a table row keyed R3 beside a ruling R3 leaves a citation"
     " of R3 with two readings (rule 10 of plc-0004-decision-records)"
 )
-
-
-@dataclass(frozen=True)
-class Finding:
-    path: str
-    line: int
-    what: str
-    fix: str
-    why: str = WHY
-
-    def render(self) -> str:
-        return f"RED: {self.path}:{self.line}: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
 
 
 @dataclass(frozen=True)
@@ -213,25 +196,17 @@ class Context:
     cache: dict[str, tuple[frozenset[str], frozenset[str]]] = field(default_factory=dict)
 
 
+# a finding with the line it stands on, by which a rule's findings are sorted
+Lined = tuple[int, Finding]
 Rule = Callable[[Document, Context], list[Finding]]
 
 
-def listed_markdown(root: Path) -> list[str]:
-    try:
-        return markdown_files(root)
-    except ListingError as bad:
-        raise Broken(str(bad)) from bad
+def lined(document: Document, line: int, what: str, fix: str, why: str = WHY) -> Lined:
+    return line, Finding(at(document.path, line), what, why, fix)
 
 
-def read(root: Path, path: str) -> str:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
+def in_line_order(findings: list[Lined]) -> list[Finding]:
+    return [finding for _, finding in sorted(findings, key=lambda found: found[0])]
 
 
 def blank(text: str) -> str:
@@ -323,7 +298,7 @@ def linked_wrongly(
     destination: str,
     number: str,
     spaced: re.Match[str] | None = None,
-) -> Finding | None:
+) -> Lined | None:
     """A finding when the link's fragment is not the anchor of R<number>. With spaced, the run that ends
     in a spaced dash right before start, the fix names the range's own first ruling, never R<number>."""
     path, fragment = split_fragment(destination)
@@ -332,16 +307,16 @@ def linked_wrongly(
         return None
     got = "no anchor" if fragment is None else f'"#{fragment}"'
     if spaced is None:
-        return Finding(
-            document.path,
+        return lined(
+            document,
             document.line_of(start),
             f'the citation "{shown(document.text[start:end])}" links {got} where the anchor of R{number}'
             f' is "#{anchor}"',
             f"link the anchor of the first ruling named, with the destination {path}#{anchor}",
         )
     before = spaced[2] or spaced[1]
-    return Finding(
-        document.path,
+    return lined(
+        document,
         document.line_of(spaced.start()),
         f'the citation "{shown(document.text[spaced.start() : end])}" spaces the dash of its range, so it'
         f" reads as a citation of R{number} alone, and links {got} where the anchor of R{number}"
@@ -368,7 +343,7 @@ def qualified(document: Document, start: int) -> bool:
 
 def ruling_citations(document: Document, context: Context) -> list[Finding]:
     """Rule 2 of plc-0004-decision-records: forms (a), (b) and (c) of the docstring."""
-    findings: list[Finding] = []
+    findings: list[Lined] = []
     for match in CITED_LINK.finditer(document.masked):
         if qualified(document, match.start()):
             continue
@@ -387,15 +362,15 @@ def ruling_citations(document: Document, context: Context) -> list[Finding]:
         target = f"{where}#r{match[1]}" if where else f"<path to that record>#r{match[1]}"
         name = Path(where).stem if where else match[2]
         findings.append(
-            Finding(
-                document.path,
+            lined(
+                document,
                 document.line_of(match.start()),
                 f'the citation "{shown(document.text[match.start() : match.end()])}" names the record by its'
                 " id with no link",
                 f"write {shown(document.text[match.start() : match.start(2)])} [{name}]({target})",
             )
         )
-    return sorted(findings, key=lambda f: f.line)
+    return in_line_order(findings)
 
 
 def family(key: str) -> str:
@@ -488,14 +463,13 @@ def module_message_keys(document: Document, context: Context) -> list[Finding]:
             if family(key) in shared and family(key) not in allowed:
                 findings.append(
                     Finding(
-                        document.path,
-                        number,
+                        at(document.path, number),
                         f'the module\'s message table takes the key "{key}", which the shared table'
                         f" of {SHARED_DOC} holds for a message of its own (family {family(key)})",
+                        KEY_WHY,
                         f'rename "{key}" to a key whose family (letters and first number) the shared'
                         " table does not use, e.g. the next free number of the module's own prefix, in the"
                         " module's messages.py, in its tests and in this table together",
-                        KEY_WHY,
                     )
                 )
     return findings
@@ -533,7 +507,7 @@ def module_handle_prefixes(document: Document, context: Context) -> list[Finding
     letters a policy reserves."""
     if not MODULE_DOC.fullmatch(document.path):
         return []
-    findings: list[Finding] = []
+    findings: list[Lined] = []
     for prefix, kinds in prefix_kinds(document).items():
         if len(kinds) < 2:
             continue
@@ -543,8 +517,8 @@ def module_handle_prefixes(document: Document, context: Context) -> list[Finding
         movers = [kind for kind, _ in stands if kind not in owners and (owners or kind in FIXED_PREFIXES)]
         line = min(kinds[kind][0] for kind in movers)
         findings.append(
-            Finding(
-                document.path,
+            lined(
+                document,
                 line,
                 f'the prefix "{prefix}" names {COUNT_WORDS[len(kinds)]} kinds of handle in this document: '
                 + ", ".join(named[:-1])
@@ -554,7 +528,7 @@ def module_handle_prefixes(document: Document, context: Context) -> list[Finding
                 PREFIX_WHY,
             )
         )
-    return sorted(findings, key=lambda f: f.line)
+    return in_line_order(findings)
 
 
 def owns_prefix(kind: str, prefix: str, kinds: Collection[str]) -> bool:
@@ -614,15 +588,14 @@ def record_table_keys(document: Document, context: Context) -> list[Finding]:
         if handle:
             findings.append(
                 Finding(
-                    document.path,
-                    number,
+                    at(document.path, number),
                     f'a table row opens with "{key}", which has the form of a ruling handle of this record',
+                    TABLE_WHY,
                     'before the record\'s yes, key the rows of this table with another letter, e.g. "K" for'
                     f' "R", so that "{handle}" names a ruling alone; where the cell names a key of another'
                     ' document, write "of <that document>", by its name or a link to it, after the handle or'
                     ' after the range or list it opens, a range with an unspaced dash ("R2–R3 of the'
                     ' module"); rule 14 of plc-0004-decision-records allows this in an accepted record too',
-                    TABLE_WHY,
                 )
             )
     return findings
@@ -657,7 +630,7 @@ def check_document(document: Document, context: Context) -> list[Finding]:
 
 
 def check_kit(root: Path) -> tuple[list[Finding], int]:
-    tracked = tuple(listed_markdown(root))
+    tracked = tuple(markdown_files(root))
     context = Context(root, tracked)
     paths = [p for p in tracked if not p.startswith(NOT_READ)]
     findings: list[Finding] = []
@@ -669,13 +642,7 @@ def check_kit(root: Path) -> tuple[list[Finding], int]:
 
 def report(findings: list[Finding], documents: int) -> int:
     counts = f"{documents} document(s) examined"
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(f"GREEN: every handle is written in its form — {counts}")
-    return EXIT_GREEN
+    return kit_check.report(findings, f"every handle is written in its form — {counts}", counts)
 
 
 RECORD_PATH = "docs/decisions/dec-0016-yes-on-the-change.md"
@@ -691,20 +658,6 @@ SHARED_LINES = (  # the shared messages page in miniature: a table, and the para
 )
 BARE_ITEM = "| 1 | fixture | none | a |\n"  # the items table's default row
 RULINGS = "## Rulings\n\n1. **R1.** A rule.\n\n| key | what |\n|---|---|\n"  # the first row is line 7
-
-
-@dataclass
-class Tally:
-    """The cases the self-test has judged, and those that failed."""
-
-    judged: int = 0
-    failed: int = 0
-
-    def judge(self, ok: bool, text: str) -> None:
-        """Count one case and print its line."""
-        self.judged += 1
-        self.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {text}")
 
 
 def miniature_doc(
@@ -755,6 +708,11 @@ def write_file(root: Path, path: str, text: str) -> None:
     """Write text to path under root, making its folders."""
     (root / path).parent.mkdir(parents=True, exist_ok=True)
     (root / path).write_text(text, encoding="utf-8")
+
+
+def reported(root: Path) -> tuple[int, str]:
+    """The exit and the printed lines of the report on the repository at root."""
+    return captured(lambda: report(*check_kit(root)))
 
 
 def cases_forms(tally: Tally) -> None:
@@ -983,7 +941,7 @@ def cases_forms(tally: Tally) -> None:
             green_before = not check_kit(root)[0]
             write_file(root, path, bad)
             findings = check_kit(root)[0]
-        red_after = tuple(f.line for f in findings) == lines and all(f.path == path for f in findings)
+        red_after = [f.place for f in findings] == [at(path, line) for line in lines]
         tally.judge(green_before and red_after, f"the correct form is green, {name} is red")
     for name, (path, text) in green.items():
         with tempfile.TemporaryDirectory() as tmp:
@@ -1082,11 +1040,9 @@ def cases_reports(tally: Tally) -> None:
             root = Path(tmp).resolve()
             fresh_repo(root)
             write_file(root, path, text)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = report(*check_kit(root))
+            code, said = reported(root)
         tally.judge(
-            code == EXIT_RED and printed.getvalue().splitlines() == expected,
+            code == EXIT_RED and said.splitlines() == expected,
             f"the report of one finding, {name}, is its literal text, exit 2",
         )
 
@@ -1180,7 +1136,7 @@ def cases_keys(tally: Tally) -> None:
             green_before = not check_kit(root)[0]
             write_file(root, MODULE_PATH, miniature_doc(bad_rows))
             findings = check_kit(root)[0]
-        red_after = tuple(f.line for f in findings) == lines and all(f.path == MODULE_PATH for f in findings)
+        red_after = [f.place for f in findings] == [at(MODULE_PATH, line) for line in lines]
         tally.judge(green_before and red_after, f"the correct key is green, {name} is red")
     for name, (rows, after) in keys_green.items():
         with tempfile.TemporaryDirectory() as tmp:
@@ -1419,7 +1375,7 @@ def cases_prefixes(tally: Tally) -> None:
             green_before = not check_kit(root)[0]
             write_file(root, MODULE_PATH, miniature_doc(**bad_args))
             findings = check_kit(root)[0]
-        red_after = tuple(f.line for f in findings) == lines and all(f.path == MODULE_PATH for f in findings)
+        red_after = [f.place for f in findings] == [at(MODULE_PATH, line) for line in lines]
         tally.judge(green_before and red_after, f"the correct prefixes are green, {name} is red")
     for name, args in kinds_green.items():
         with tempfile.TemporaryDirectory() as tmp:
@@ -1434,10 +1390,8 @@ def cases_prefixes(tally: Tally) -> None:
             fresh_repo(root)
             write_file(root, GATE_PATH, SHARED_LINES)
             write_file(root, MODULE_PATH, miniature_doc(**args))
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = report(*check_kit(root))
-        got = printed.getvalue().splitlines()
+            code, said = reported(root)
+        got = said.splitlines()
         tally.judge(
             code == EXIT_RED
             and len(got) == len(expected_lines) + 1
@@ -1616,9 +1570,7 @@ def cases_tables(tally: Tally) -> None:
             green_before = not check_kit(root)[0]
             write_file(root, record_at(number), bad_text)
             findings = check_kit(root)[0]
-        red_after = tuple(f.line for f in findings) == lines and all(
-            f.path == record_at(number) for f in findings
-        )
+        red_after = [f.place for f in findings] == [at(record_at(number), line) for line in lines]
         tally.judge(green_before and red_after, f"the correct row key is green, {name} is red")
     for name, (path, text) in tables_green.items():
         with tempfile.TemporaryDirectory() as tmp:
@@ -1637,12 +1589,10 @@ def cases_literal_reports(tally: Tally) -> None:
         write_file(
             root, MODULE_PATH, miniature_doc("| L1 | a |\n", items=BARE_ITEM + "| L1 | live | none | a |\n")
         )
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
-        and printed.getvalue().splitlines()
+        and said.splitlines()
         == [
             'RED: modules/const-x/MODULE.md:25: the prefix "L" names two kinds of handle in this document:'
             " the message keys (L1, line 6) and the acceptance items (L1, line 25)",
@@ -1660,12 +1610,10 @@ def cases_literal_reports(tally: Tally) -> None:
         root = Path(tmp).resolve()
         fresh_repo(root)
         write_file(root, record_at(39), RULINGS + "| R1 | a |\n")
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
-        and printed.getvalue().splitlines()
+        and said.splitlines()
         == [
             f'RED: {record_at(39)}:7: a table row opens with "R1", which has the form of a ruling handle of'
             " this record",
@@ -1684,12 +1632,10 @@ def cases_literal_reports(tally: Tally) -> None:
         root = Path(tmp).resolve()
         fresh_repo(root)
         write_file(root, record_at(39), RULINGS + "| **`R2–R3`** | a |\n")
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
-        and printed.getvalue().splitlines()
+        and said.splitlines()
         == [
             f'RED: {record_at(39)}:7: a table row opens with "R2–R3", which has the form of a ruling handle'
             " of this record",
@@ -1709,12 +1655,10 @@ def cases_literal_reports(tally: Tally) -> None:
         fresh_repo(root)
         write_file(root, GATE_PATH, SHARED_LINES)
         write_file(root, MODULE_PATH, miniature_doc("| N1 | a |\n"))
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
+        code, said = reported(root)
     tally.judge(
         code == EXIT_RED
-        and printed.getvalue().splitlines()
+        and said.splitlines()
         == [
             'RED: modules/const-x/MODULE.md:6: the module\'s message table takes the key "N1", which the'
             " shared table of shared/MESSAGES.md holds for a message of its own (family N1)",
@@ -1735,13 +1679,10 @@ def cases_edges(tally: Tally) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh_repo(root)
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
+        code, said = reported(root)
         tally.judge(
             code == EXIT_GREEN
-            and printed.getvalue().splitlines()
-            == ["GREEN: every handle is written in its form — 2 document(s) examined"],
+            and said.splitlines() == ["GREEN: every handle is written in its form — 2 document(s) examined"],
             "the report of a green tree is its literal line, exit 0",
         )
     with tempfile.TemporaryDirectory() as tmp:
@@ -1769,12 +1710,10 @@ def cases_edges(tally: Tally) -> None:
         and said.endswith(" — fix: run the check from a checkout of the kit"),
         "a folder that is no repository is a BROKEN line quoting git's first line",
     )
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
-        code = main(["--bogus"])
+    code, said = captured(lambda: main(["--bogus"]))
     tally.judge(
         code == EXIT_BROKEN
-        and printed.getvalue().splitlines()
+        and said.splitlines()
         == [
             "BROKEN: misinvocation — fix: run with no arguments, or with --self-test",
             "BROKEN: the check could not run — 0 documents examined",
@@ -1798,25 +1737,11 @@ def self_test() -> int:
     cases_tables(tally)
     cases_literal_reports(tally)
     cases_edges(tally)
-    print(f"{tally.judged - tally.failed}/{tally.judged} cases green")
-    return EXIT_GREEN if tally.failed == 0 else EXIT_RED
+    return tally.close()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-handle-forms", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 documents examined")
-        return EXIT_BROKEN
-    try:
-        return self_test() if args.self_test else report(*check_kit(KIT))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 documents examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: report(*check_kit(KIT)), self_test)
 
 
 if __name__ == "__main__":
