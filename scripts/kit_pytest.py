@@ -9,7 +9,8 @@ command a person repeats the run with.
 To `Suite.verdict`, an exit that pytest gives for neither a pass nor a failed test, a summary that is not
 read, and an exit against its own summary are `Broken`. It carries pytest's output, which a check prints or
 leaves out. A check that takes another exit for a verdict, as `check-shared-tests.py` does where no test is
-collected, reads it first. Each check says itself what it needs before the run and prints its own verdict.
+collected, reads it first. `report` prints the verdict of both, in the words that each gives it. Each check
+says itself what it needs before the run.
 Its `--self-test` holds the pass, the failed test and tests that pytest cannot collect. No case holds a run
 that does not end, a summary that is not read or an exit against its summary, and there is no runner here.
 """

@@ -11,7 +11,8 @@ returns the installed copy's folder, as `listed_install` reads it from `claude p
 of the install is a `Refused`, a finding against the module; any other failure is a `Broken` whose message
 says what failed and the fix. `run` starts one command and turns a failure to start it into a `Broken`; the
 path lookups `file_at`, `folder_at`, `there` and `link_at` do the same for a path that cannot be looked up.
-What each reads of Claude Code, and why, is the docstring of `scripts/check-bare-install.py`.
+What each reads of Claude Code, and why, is the docstring of `scripts/check-bare-install.py`. The two checks
+of one module also share their command line here: `USAGE`, `options`, `not_one_run` and `source_of`.
 
 `shared_path` is the step that gives a check the change's own shared code (decision
 dec-0099-shared-code-installed-as-a-pip-package, R17): a module's plugin holds no copy of

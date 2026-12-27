@@ -89,7 +89,7 @@ def self_test() -> int:
     root_policy, a module_prefix that is absent or ends in no '-', a territory that is not a list and a
     namespace that is not a mapping are one finding each; the report of one finding is its literal text,
     exit 2; a file that is not YAML, an absent file and a schema that breaks its draft are each a teaching
-    BROKEN line."""
+    BROKEN line. One case more is of the frame, for every check: a self-test with a failed case is red."""
     schema = KIT / SCHEMA
     valid = (
         "root_policy: docs/policies/root.md\nmodule_prefix: const-\nroot:\n  territory:\n"

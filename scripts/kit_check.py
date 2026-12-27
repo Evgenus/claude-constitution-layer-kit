@@ -1,8 +1,8 @@
 """Kit tooling, never shipped in a module: the one frame of the kit's checks, `scripts/check-*.py`.
 
 Every check prints and exits alike. Exit 0 is green, 2 a finding, 1 a check that could not run. This file
-holds what they share, and a check takes these parts from it and writes none of them itself. A check holds
-what it alone knows: how it judges, and its words.
+holds what they share, and a check takes it from here and writes none of it itself, save as the paragraph
+after the list says. A check holds what it alone knows: how it judges, and its words.
 
   `Finding`    one RED: where it stands, what failed, why the rule exists, the exact fix. `at` gives a place
                its line.
@@ -11,9 +11,10 @@ what it alone knows: how it judges, and its words.
   `Check`      a check's name, the words of its last BROKEN line and its usage. Its `broken` prints the two
                BROKEN lines, and its `run` turns a `Broken` into them. Its `main` is the command line: no
                arguments judge the kit, `--self-test` proves the check, and a check adds its own options.
-  `read`       a text file of the kit, `Broken` where it cannot be read.
   `Tally`      the cases of a self-test: a line for each, then how many are green. `tell` takes a list.
-  `captured`   the exit and the printed lines of a run, for a case to read.
+
+Two helpers stand beside them, for the check they suit: `read`, a text file of the kit, `Broken` where it
+cannot be read, and `captured`, the exit and the printed lines of a run, for a case to read.
 
 A check may write code of its own for a part where it needs another form, or facts that a `Finding` does not
 hold. The docstring of that code, or a comment at it, says what it needs. A class of its own for a finding
