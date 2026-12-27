@@ -98,9 +98,6 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import os
 import re
 import subprocess
@@ -109,20 +106,19 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from kit_check import Broken, read
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_RED, Broken, Check, Finding, Tally, at, captured, read
 from kit_listing import listed as git_listed
 from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, module_folders
 
+CHECK = Check("check-portability", "0 files examined")
 try:
     import yaml
 except ImportError:
-    print("BROKEN: PyYAML is not installed — fix: python3 -m pip install pyyaml")
-    print("BROKEN: the check could not run — 0 files examined")
-    sys.exit(1)
+    sys.exit(CHECK.broken("PyYAML is not installed — fix: python3 -m pip install pyyaml"))
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 PLUGIN = "plugin"  # the module's folder that installs; MODULE.md, README.md, tests/, evals/ stand beside it
 INSTALLED = ("skills/", "hooks/", "scripts/", "commands/", "agents/", "INSTALL.md", ".claude-plugin/")
 SHARED = "shared/constitution_layer_kit"
@@ -190,17 +186,19 @@ WHYS = {"kit_file": WHY_KIT, "kit_id": WHY_KIT, "kit_folder": WHY_FOLDER}  # the
 
 
 @dataclass(frozen=True)
-class Finding:
+class Hit:
+    """One finding. It stands beside the frame's `Finding` because the self-tests compare its kind and the
+    text it matched, which a `Finding` does not hold apart."""
+
     path: str
     line: int
     kind: str
     text: str
 
-    def render(self) -> str:
-        return (
-            f"RED: {self.path}:{self.line}: {WHAT[self.kind]}, '{self.text}'\n"
-            f"  why: {WHYS.get(self.kind, WHY)}\n"
-            f"  fix: {FIXES[self.kind]}"
+    def render(self, note: str = "") -> str:
+        what = f"{WHAT[self.kind]}, '{self.text}'"
+        return Finding(at(self.path, self.line), what, WHYS.get(self.kind, WHY), FIXES[self.kind]).render(
+            note
         )
 
 
@@ -292,21 +290,21 @@ def id_pattern(catalogs: tuple[Catalog, ...]) -> re.Pattern[str] | None:
     return re.compile(rf"(?<!\w)(?:{ids})(?!\w)")
 
 
-def kit_names(path: str, text: str, ids: re.Pattern[str] | None) -> list[Finding]:
+def kit_names(path: str, text: str, ids: re.Pattern[str] | None) -> list[Hit]:
     """The kit documents a file names, in every line, a fenced block and a code span too: by line, and
     within a line by column, whichever form it is."""
-    findings: list[Finding] = []
+    findings: list[Hit] = []
     for number, line in enumerate(text.splitlines(), start=1):
         hits = [
             (m.start(), "kit_file", m[0]) for name in FIXED_NAMES for m in re.finditer(re.escape(name), line)
         ]
         if ids:
             hits.extend((m.start(), "kit_id", m[0]) for m in ids.finditer(line))
-        findings.extend(Finding(path, number, kind, named) for _, kind, named in sorted(hits))
+        findings.extend(Hit(path, number, kind, named) for _, kind, named in sorted(hits))
     return findings
 
 
-def examine(path: str, text: str, plugins: list[Path], ids: re.Pattern[str] | None) -> list[Finding]:
+def examine(path: str, text: str, plugins: list[Path], ids: re.Pattern[str] | None) -> list[Hit]:
     """The findings of one file; `plugins` are the roots against which a relative path is looked up, `ids`
     the pattern of the kit's catalog ids. Each line's places first, then its kit documents. A file under
     `TESTING` is read without the relative-path and kit-folder forms."""
@@ -315,12 +313,12 @@ def examine(path: str, text: str, plugins: list[Path], ids: re.Pattern[str] | No
     return sorted(findings, key=lambda found: found.line)  # stable: the order within a line stays
 
 
-def places(path: str, text: str, plugins: list[Path], paths: bool = True) -> list[Finding]:
+def places(path: str, text: str, plugins: list[Path], paths: bool = True) -> list[Hit]:
     """The findings of the forms that name a place in a project. In a line, by kind: a home path, a `~/`,
     a `file:/` link, then the relative paths in the order they stand, then the kit's folders in the
     order they stand; the kit documents' names come after, in `examine`. With `paths` false, the
     relative paths and the kit's folders are not read."""
-    findings: list[Finding] = []
+    findings: list[Hit] = []
     markdown = path.endswith(".md")
     fence: str | None = None
     for number, line in enumerate(text.splitlines(), start=1):
@@ -338,7 +336,7 @@ def places(path: str, text: str, plugins: list[Path], paths: bool = True) -> lis
         taken: list[tuple[int, int]] = []  # where this line has a finding already: no second one there
         for kind, pattern in (("home", HOME), ("tilde", TILDE), ("file", FILE_LINK)):
             for m in pattern.finditer(line):
-                findings.append(Finding(path, number, kind, m[0][:60]))
+                findings.append(Hit(path, number, kind, m[0][:60]))
                 taken.append((m.start(), token_end(line, m.start())))
         for m in RELATIVE.finditer(line) if paths else ():
             candidate = m[1].rstrip(".")
@@ -352,10 +350,10 @@ def places(path: str, text: str, plugins: list[Path], paths: bool = True) -> lis
             plain = candidate.split("*")[0].rstrip("/")
             if plain and any((plugin / plain).exists() for plugin in plugins):
                 continue
-            findings.append(Finding(path, number, "relative", candidate[:60]))
+            findings.append(Hit(path, number, "relative", candidate[:60]))
             taken.append((m.start(1), m.end(1)))
         findings.extend(
-            Finding(path, number, "kit_folder", m[0])
+            Hit(path, number, "kit_folder", m[0])
             for m in KIT_FOLDER.finditer(line)
             if paths and not any(start <= m.start() < end for start, end in taken)
         )
@@ -371,13 +369,13 @@ def token_end(line: str, start: int) -> int:
     return end
 
 
-def check_kit(root: Path) -> tuple[list[Finding], int, int]:
+def check_kit(root: Path) -> tuple[list[Hit], int, int]:
     try:
         modules = module_folders(root)
     except DocumentError as bad:
         raise Broken(str(bad)) from bad
     ids = id_pattern(catalogs_of(root))
-    findings: list[Finding] = []
+    findings: list[Hit] = []
     files = 0
     plugins = [module / PLUGIN for module in modules]
     for module, plugin in zip(modules, plugins, strict=True):
@@ -395,15 +393,9 @@ def check_kit(root: Path) -> tuple[list[Finding], int, int]:
     return findings, files, len(modules)
 
 
-def report(findings: list[Finding], files: int, modules: int) -> int:
+def report(findings: list[Hit], files: int, modules: int) -> int:
     counts = f"{files} installed file(s) of {modules} module(s) and the shared code examined"
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(f"GREEN: no installed component names a place in a project — {counts}")
-    return EXIT_GREEN
+    return kit_check.report(findings, f"no installed component names a place in a project — {counts}", counts)
 
 
 KIT_DIALS = """\
@@ -449,7 +441,7 @@ def fresh(root: Path, dials: str | bytes | None = KIT_DIALS) -> None:
 BESIDE_PLUGIN = ("MODULE.md", "README.md", "tests/")  # the toy module's files that stand beside `plugin/`
 
 
-def at(path: str) -> str:
+def toy(path: str) -> str:
     """Where the toy kit keeps `path`: a part of the plugin under `plugin/`, a file beside it at the
     module's top, the shared code at its own place."""
     if path == "SHARED":
@@ -607,35 +599,32 @@ def self_test() -> int:
         "RED: 1 finding(s) — 3 installed file(s) of 1 module(s) and the shared code examined",
     ]
 
-    failed = 0
+    tally = Tally()
     for name, (path, good, bad, count) in red.items():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             fresh(root)
-            write(root, at(path), good)
+            write(root, toy(path), good)
             green_before = not check_kit(root)[0]
-            write(root, at(path), bad)
+            write(root, toy(path), bad)
             findings = check_kit(root)[0]
-            red_after = len(findings) == count and all(f.path == at(path) for f in findings)
+            red_after = len(findings) == count and all(f.path == toy(path) for f in findings)
         ok = green_before and red_after
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] the fixed text is green, {name} is red")
+        tally.judge(ok, f"the fixed text is green, {name} is red")
     for name, (path, text) in green.items():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             fresh(root)
-            write(root, at(path), text)
+            write(root, toy(path), text)
             ok = not check_kit(root)[0]
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name} is not a finding")
+        tally.judge(ok, f"{name} is not a finding")
     with tempfile.TemporaryDirectory() as tmp:  # a module folder of another name is read too
         root = Path(tmp).resolve()
         fresh(root)
         write(root, "modules/other/MODULE.md", "A module.\n")
         write(root, "modules/other/plugin/INSTALL.md", "Clone into ~/kit.\n")
         ok = [f.path for f in check_kit(root)[0]] == ["modules/other/plugin/INSTALL.md"]
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a module folder not named const- is read as a module")
+    tally.judge(ok, "a module folder not named const- is read as a module")
     # the module folders, as the kit's one listing gives them: each class of what stands under modules/
     for name, extra in (
         ("a folder `.x` and a folder `_x` of modules/ are skipped silently", ("modules/.x", "modules/_x")),
@@ -651,8 +640,7 @@ def self_test() -> int:
                     write(root, f"{path}/{PLUGIN}/INSTALL.md", "Clone into ~/kit.\n")
             result = check_kit(root)
         ok = result[0] == [] and result[2] == 1
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, name)
     with tempfile.TemporaryDirectory() as tmp:  # no MODULE.md: BROKEN, where the folder was read before
         root = Path(tmp).resolve()
         fresh(root)
@@ -662,8 +650,7 @@ def self_test() -> int:
             ok = False
         except Broken as broken:
             ok = str(broken) == "modules/other has no MODULE.md — fix: restore the module document"
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a module folder without its MODULE.md is a teaching BROKEN line")
+    tally.judge(ok, "a module folder without its MODULE.md is a teaching BROKEN line")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         try:
@@ -674,8 +661,7 @@ def self_test() -> int:
                 str(broken)
                 == f"{root} has no modules/ directory — fix: run the check from a checkout of the kit"
             )
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a tree with no modules/ is a teaching BROKEN line")
+    tally.judge(ok, "a tree with no modules/ is a teaching BROKEN line")
     with tempfile.TemporaryDirectory() as tmp:  # the findings follow the folders sorted by name
         root = Path(tmp).resolve()
         fresh(root)
@@ -685,20 +671,14 @@ def self_test() -> int:
         with listed_in_reverse():  # modules/ is listed reversed, whatever the filesystem lists
             found = [f.path for f in check_kit(root)[0]]
     ok = found == ["modules/const-a/plugin/INSTALL.md", "modules/const-b/plugin/INSTALL.md"]
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the modules are read sorted by name, whatever order the folder lists")
+    tally.judge(ok, "the modules are read sorted by name, whatever order the folder lists")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh(root)
-        write(root, at("INSTALL.md"), red["a tilde path in an install note"][2])
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
-    ok = code == EXIT_RED and printed.getvalue().splitlines() == report_lines
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the report of one finding is its literal text, exit 2")
-    if not ok:
-        print(printed.getvalue())
+        write(root, toy("INSTALL.md"), red["a tilde path in an install note"][2])
+        code, said = captured(lambda: report(*check_kit(root)))
+    ok = code == EXIT_RED and said.splitlines() == report_lines
+    tally.judge(ok, "the report of one finding is its literal text, exit 2", said)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh(root)
@@ -710,30 +690,12 @@ def self_test() -> int:
             ok = str(broken).startswith("modules/const-x/plugin/INSTALL.md is not UTF-8") and "fix:" in str(
                 broken
             )
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a file that is not UTF-8 is a teaching BROKEN line, never a traceback")
-    named, named_failed = self_test_names()
-    total = len(red) + len(green) + 8 + named
-    failed += named_failed
-    print(f"{total - failed}/{total} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    tally.judge(ok, "a file that is not UTF-8 is a teaching BROKEN line, never a traceback")
+    self_test_names(tally)
+    return tally.close()
 
 
-@dataclass
-class Cases:
-    """The cases of the names self-test judged so far, and how many of them failed."""
-
-    cases: int = 0
-    failed: int = 0
-
-    def case(self, ok: bool, text: str) -> None:
-        """Count one case and print its line."""
-        self.cases += 1
-        self.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {text}")
-
-
-NOTE, SKILL = at("INSTALL.md"), at("skills/s/SKILL.md")
+NOTE, SKILL = toy("INSTALL.md"), toy("skills/s/SKILL.md")
 TYPED_FIXED_NAMES = (
     "MODULE.md",
     "requirements.md",
@@ -762,17 +724,17 @@ def broken_line(root: Path) -> str | None:
     return None
 
 
-def run_fixed_names(c: Cases, root: Path) -> None:
+def run_fixed_names(c: Tally, root: Path) -> None:
     """Each fixed name is red in an install note and in a skill, once."""
     for name in TYPED_FIXED_NAMES:
         ok = all(
             seen(root, path, f"See {name} for more.\n") == [(path, 1, "kit_file", name)]
             for path in (NOTE, SKILL)
         )
-        c.case(ok, f"{name} is red in an install note and in a skill, once")
+        c.judge(ok, f"{name} is red in an install note and in a skill, once")
 
 
-def run_id_forms(c: Cases, root: Path) -> None:
+def run_id_forms(c: Tally, root: Path) -> None:
     """Each id form typed by hand is red in an install note and in a skill, as the id it matched."""
     for written, matched in (
         ("dec-0049", "dec-0049"),
@@ -789,10 +751,10 @@ def run_id_forms(c: Cases, root: Path) -> None:
             seen(root, path, f"See {written} here.\n") == [(path, 1, "kit_id", matched)]
             for path in (NOTE, SKILL)
         )
-        c.case(ok, f"{written} is red in an install note and in a skill, as '{matched}'")
+        c.judge(ok, f"{written} is red in an install note and in a skill, as '{matched}'")
 
 
-def run_no_names(c: Cases, root: Path) -> None:
+def run_no_names(c: Tally, root: Path) -> None:
     """What is no name of the kit is green in an install note and in a skill."""
     for written in (
         "dec-49",
@@ -819,13 +781,13 @@ def run_no_names(c: Cases, root: Path) -> None:
         "GATExmd",
     ):
         ok = all(seen(root, path, f"See {written} here.\n") == [] for path in (NOTE, SKILL))
-        c.case(ok, f"{written} is no name of the kit, green in an install note and in a skill")
+        c.judge(ok, f"{written} is no name of the kit, green in an install note and in a skill")
 
 
-def run_text_read(c: Cases, root: Path) -> None:
+def run_text_read(c: Tally, root: Path) -> None:
     """Fenced code, a code span and a URL are read like any other text."""
     found = seen(root, NOTE, "```\nsee dec-0049\n```\nand `GATE.md` and `docs/constitution/`.\n")
-    c.case(
+    c.judge(
         found
         == [
             (NOTE, 2, "kit_id", "dec-0049"),
@@ -835,38 +797,38 @@ def run_text_read(c: Cases, root: Path) -> None:
         "a fenced block and a code span are read like any other text",
     )
     found = seen(root, NOTE, "https://example.org/dec-0049/MODULE.md\n")
-    c.case(
+    c.judge(
         found == [(NOTE, 1, "kit_id", "dec-0049"), (NOTE, 1, "kit_file", "MODULE.md")],
         "a public URL is no exception",
     )
 
 
-def run_unread(c: Cases, root: Path) -> None:
+def run_unread(c: Tally, root: Path) -> None:
     """A module's own documents and tests, and the shared files outside the code, are not read."""
     for path in ("MODULE.md", "README.md", "tests/run.py"):
-        c.case(
-            seen(root, at(path), "MODULE.md dec-0049 GATE.md docs/decisions\n") == [],
+        c.judge(
+            seen(root, toy(path), "MODULE.md dec-0049 GATE.md docs/decisions\n") == [],
             f"{path} of a module is not read",
         )
-    c.case(
+    c.judge(
         seen(root, "modules/const-x/scripts/gate.py", "MODULE.md dec-0049 /home/ann/x GATE.md\n") == [],
         "a scripts/ folder beside plugin/ is not read: only plugin/ installs",
     )
     for path in ("shared/GATE.md", "shared/pyproject.toml"):
-        c.case(
+        c.judge(
             seen(root, path, "MODULE.md dec-0049 GATE.md docs/decisions\n") == [],
             f"{path} is not read: only {SHARED}/ is",
         )
 
 
-def run_line_order(c: Cases, root: Path) -> None:
+def run_line_order(c: Tally, root: Path) -> None:
     """The findings go by line, a place before the names of its line, then by column."""
     found = seen(
         root,
         NOTE,
         "MODULE.md\n~/x\n~/a dec-0049 GATE.md MODULE.md\nplc-0001 rollout-plan\nMODULE.md GATE.md res-0012\n",
     )
-    c.case(
+    c.judge(
         found
         == [
             (NOTE, 1, "kit_file", "MODULE.md"),
@@ -885,9 +847,9 @@ def run_line_order(c: Cases, root: Path) -> None:
     )
 
 
-def run_folder_forms(c: Cases, root: Path) -> None:
+def run_folder_forms(c: Tally, root: Path) -> None:
     """Each kit folder, as written, with a slash or with a path below it, is red once."""
-    c.case(
+    c.judge(
         set(TYPED_FOLDERS) == set(KIT_FOLDERS) and len(KIT_FOLDERS) == len(TYPED_FOLDERS),
         "the self-test types the four folders of the check, no more and no fewer",
     )
@@ -897,10 +859,10 @@ def run_folder_forms(c: Cases, root: Path) -> None:
                 seen(root, path, f"See {written} for more.\n") == [(path, 1, "kit_folder", matched)]
                 for path in (NOTE, SKILL)
             )
-            c.case(ok, f"{written} is red in an install note and in a skill, once, as '{matched}'")
+            c.judge(ok, f"{written} is red in an install note and in a skill, once, as '{matched}'")
 
 
-def run_folder_places(c: Cases, root: Path) -> None:
+def run_folder_places(c: Tally, root: Path) -> None:
     """A kit folder inside a place gives the one finding of the place, never a second for the folder."""
     for written, wanted in (
         ("edit docs/decisions/index.md now", [(NOTE, 1, "relative", "docs/decisions/index.md")]),
@@ -915,13 +877,13 @@ def run_folder_places(c: Cases, root: Path) -> None:
             [(NOTE, 1, "relative", "docs/decisions/x.md"), (NOTE, 1, "kit_folder", "docs/research")],
         ),
     ):
-        c.case(
+        c.judge(
             seen(root, NOTE, f"{written}\n") == wanted,
             f"'{written}' gives the one finding of its place, never a second for the kit folder in it",
         )
 
 
-def run_long_places(c: Cases, root: Path) -> None:
+def run_long_places(c: Tally, root: Path) -> None:
     """A place longer than 60 characters is quoted in its finding by its first 60."""
     for written, wanted in (
         (
@@ -937,15 +899,15 @@ def run_long_places(c: Cases, root: Path) -> None:
             ],  # by hand
         ),
     ):
-        c.case(
+        c.judge(
             seen(root, NOTE, f"{written}\n") == wanted, f"a long place is cut to 60 characters: '{written}'"
         )
 
 
-def run_folder_order(c: Cases, root: Path) -> None:
+def run_folder_order(c: Tally, root: Path) -> None:
     """A kit folder sorts after the places of its line and before the documents; fenced text is not read."""
     found = seen(root, NOTE, "docs/decisions\n~/a docs/research x/y.md dec-0049 docs/policies\n")
-    c.case(
+    c.judge(
         found
         == [
             (NOTE, 1, "kit_folder", "docs/decisions"),
@@ -958,7 +920,7 @@ def run_folder_order(c: Cases, root: Path) -> None:
         "a kit folder sorts after the places of its line, in the order they stand, before the documents",
     )
     found = seen(root, NOTE, "see docs/decisions/dec-0049 and MODULE.md\n")
-    c.case(
+    c.judge(
         found
         == [
             (NOTE, 1, "kit_folder", "docs/decisions"),
@@ -972,15 +934,15 @@ def run_folder_order(c: Cases, root: Path) -> None:
         NOTE,
         "```\ndocs/decisions\n```\n`docs/research` and docs/policies. https://a.b/docs/requirements\n",
     )
-    c.case(
+    c.judge(
         found == [(NOTE, 4, "kit_folder", "docs/policies")],
         "a fenced block, a code span and a URL are not read, the rest of the line is",
     )
 
 
-def run_names_in_one_tree(c: Cases) -> None:
+def run_names_in_one_tree(c: Tally) -> None:
     """The cases that read one tree of a module with the kit's own dials, one after the other."""
-    c.case(
+    c.judge(
         set(TYPED_FIXED_NAMES) == set(FIXED_NAMES) and len(FIXED_NAMES) == len(TYPED_FIXED_NAMES),
         "the self-test types the six fixed names of the check, no more and no fewer",
     )
@@ -1007,24 +969,24 @@ def alone(root: Path, path: str, text: str) -> list[tuple[str, int, str, str]]:
     return found
 
 
-def run_fixture_data(c: Cases, root: Path) -> None:
+def run_fixture_data(c: Tally, root: Path) -> None:
     """Under the shared test files' folder, a relative path and a kit document folder are green; every other
     form stays red there, and the two stay red anywhere else in the shared code."""
     two = "P = 'drafts/a.md'\nQ = 'docs/policies'\n"
     red_two = [("{}", 1, "relative", "drafts/a.md"), ("{}", 2, "kit_folder", "docs/policies")]
     inside = f"{TESTING}/items.py"
-    c.case(alone(root, inside, two) == [], "a relative path and a kit folder under testing/ are green")
+    c.judge(alone(root, inside, two) == [], "a relative path and a kit folder under testing/ are green")
     for path, where in (
         (f"{SHARED}/state.py", "at the top of the shared code"),
         (f"{SHARED}/testing_x/a.py", "in a folder named testing_x"),
         (f"{SHARED}/other/testing/a.py", "in a folder named testing below another"),
     ):
-        c.case(
+        c.judge(
             alone(root, path, two) == [(path, n, kind, text) for _, n, kind, text in red_two],
             f"a relative path and a kit folder {where} stay red",
         )
     others = "A = 1\nB = 'MODULE.md'\nC = 'dec-0049'\nD = '/home/ann/x'\nE = 'file:///srv/x'\nF = '~/x'\n"
-    c.case(
+    c.judge(
         alone(root, inside, others)
         == [
             (inside, 2, "kit_file", "MODULE.md"),
@@ -1035,13 +997,13 @@ def run_fixture_data(c: Cases, root: Path) -> None:
         ],
         "a kit file name, a catalog id, a home path, a file link and a tilde path under testing/ stay red",
     )
-    c.case(
+    c.judge(
         alone(root, inside, "P = 'docs/requirements.md'\n") == [(inside, 1, "kit_file", "requirements.md")],
         "a kit document's name inside a relative path under testing/ is still red",
     )
 
 
-def run_names_by_module(c: Cases) -> None:
+def run_names_by_module(c: Tally) -> None:
     """The modules in reverse: the findings still go by name."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
@@ -1051,13 +1013,13 @@ def run_names_by_module(c: Cases) -> None:
             write(root, f"modules/{module}/plugin/INSTALL.md", "See dec-0049.\n")
         with listed_in_reverse():
             paths = [f.path for f in check_kit(root)[0]]
-    c.case(
+    c.judge(
         paths == ["modules/const-a/plugin/INSTALL.md", "modules/const-b/plugin/INSTALL.md"],
         "a name in two modules is reported by module name, whatever order the folder lists",
     )
 
 
-def run_widths(c: Cases) -> None:
+def run_widths(c: Tally) -> None:
     """The width and the prefix of an entry of the dials file decide which ids are red."""
     width_five = (
         'const-catalogs:\n  catalogs:\n    - prefix: dec\n      width: 5\n      territory: ["d/**"]\n'
@@ -1100,11 +1062,11 @@ def run_widths(c: Cases) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             fresh(root, dials)
-            c.case(seen(root, NOTE, f"See {text}.\n") == expect, name)
+            c.judge(seen(root, NOTE, f"See {text}.\n") == expect, name)
     with tempfile.TemporaryDirectory() as tmp:  # width 9, the upper bound the catalog module accepts
         root = Path(tmp).resolve()
         fresh(root, width_five.replace("width: 5", "width: 9"))
-        c.case(
+        c.judge(
             broken_line(root) is None  # `and` stops here on a BROKEN: one FAIL line, no abort
             and seen(root, NOTE, "See dec-000000049 and dec-00000049 and dec-0000000049.\n")
             == [(NOTE, 1, "kit_id", "dec-000000049")],
@@ -1116,21 +1078,19 @@ def run_widths(c: Cases) -> None:
         before = seen(root, NOTE, "See rfc-0001.\n")
         write(root, DIALS, KIT_DIALS + '    - prefix: rfc\n      territory: ["docs/rfc/**"]\n')
         after = seen(root, NOTE, "See rfc-0001.\n")
-    c.case(
+    c.judge(
         before == [] and after == [(NOTE, 1, "kit_id", "rfc-0001")],
         "rfc-0001 is green until the dials declare rfc, then red",
     )
 
 
-def run_name_reports(c: Cases) -> None:
+def run_name_reports(c: Tally) -> None:
     """The report of a file name with an id, and of a kit folder, as literal lines."""
     with tempfile.TemporaryDirectory() as tmp:  # the report of two findings, typed by hand
         root = Path(tmp).resolve()
         fresh(root)
         write(root, NOTE, "See MODULE.md and dec-0049-module-links-held-by-a-kit-check.\n")
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
+        code, said = captured(lambda: report(*check_kit(root)))
     why = (
         "  why: a module installs into any project and takes every place there from the dials file at run"
         " time, so it names none of the kit's documents (law 2 of CLAUDE.md)"
@@ -1145,19 +1105,16 @@ def run_name_reports(c: Cases) -> None:
         " a prefix that const-catalogs.catalogs in the kit's constitution.yaml does not declare",
         "RED: 2 finding(s) — 3 installed file(s) of 1 module(s) and the shared code examined",
     ]
-    c.case(
-        code == EXIT_RED and printed.getvalue().splitlines() == literal,
+    c.judge(
+        code == EXIT_RED and said.splitlines() == literal,
         "the report of a file name and an id is its literal text, exit 2",
+        said,
     )
-    if printed.getvalue().splitlines() != literal:
-        print(printed.getvalue())
     with tempfile.TemporaryDirectory() as tmp:  # the report of a kit folder, typed by hand
         root = Path(tmp).resolve()
         fresh(root)
         write(root, NOTE, "See docs/decisions for more.\n")
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
+        code, said = captured(lambda: report(*check_kit(root)))
     folder_report = [
         "RED: modules/const-x/plugin/INSTALL.md:1: a document folder of the kit, 'docs/decisions'",
         "  why: a module installs into any project and takes every place there from the dials file at run"
@@ -1166,12 +1123,11 @@ def run_name_reports(c: Cases) -> None:
         " fenced block or a code span",
         "RED: 1 finding(s) — 3 installed file(s) of 1 module(s) and the shared code examined",
     ]
-    c.case(
-        code == EXIT_RED and printed.getvalue().splitlines() == folder_report,
+    c.judge(
+        code == EXIT_RED and said.splitlines() == folder_report,
         "the report of a kit folder is its literal text, exit 2",
+        said,
     )
-    if printed.getvalue().splitlines() != folder_report:
-        print(printed.getvalue())
 
 
 def broken_dials_cases() -> list[tuple[str, str | bytes | None, str | tuple[str, str]]]:
@@ -1255,7 +1211,7 @@ def broken_dials_cases() -> list[tuple[str, str | bytes | None, str | tuple[str,
     ]
 
 
-def run_broken_dials(c: Cases) -> None:
+def run_broken_dials(c: Tally) -> None:
     """A dials file that cannot be read is a teaching BROKEN line, with its literal text."""
     for name, content, expect in broken_dials_cases():
         with tempfile.TemporaryDirectory() as tmp:
@@ -1268,18 +1224,18 @@ def run_broken_dials(c: Cases) -> None:
                 holds = text.startswith(start) and text.endswith(end) and len(text) > len(start) + len(end)
             else:
                 holds = line == expect
-            c.case(holds, f"{name} is a teaching BROKEN line")
+            c.judge(holds, f"{name} is a teaching BROKEN line")
     with tempfile.TemporaryDirectory() as tmp:  # the dials file is read after the module folders
         root = Path(tmp).resolve()
         fresh(root, None)
         write(root, "modules/other/plugin/INSTALL.md", "Install.\n")
-        c.case(
+        c.judge(
             broken_line(root) == "modules/other has no MODULE.md — fix: restore the module document",
             "a missing dials file and a module without MODULE.md: the module is reported",
         )
 
 
-def run_yaml_missing(c: Cases) -> None:
+def run_yaml_missing(c: Tally) -> None:
     """PyYAML missing: a `yaml` that raises ImportError comes first."""
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "yaml.py").write_text("raise ImportError('PyYAML is hidden')\n", encoding="utf-8")
@@ -1290,7 +1246,7 @@ def run_yaml_missing(c: Cases) -> None:
             text=True,
             check=False,
         )
-    c.case(
+    c.judge(
         done.returncode == EXIT_BROKEN
         and done.stdout.splitlines()
         == [
@@ -1302,37 +1258,22 @@ def run_yaml_missing(c: Cases) -> None:
     )
 
 
-def self_test_names() -> tuple[int, int]:
+def self_test_names(c: Tally) -> None:
     """The kit documents' names, case by case: every fixed name and every id form typed by hand, each in an
     install note and in a skill; what is no name; the width, the default and a prefix added to the dials
     read from the dials file; fenced code, a code span and a URL read; what is not read; the order of
     the findings; the report as literal lines; each dials file that cannot be read, with its literal line;
-    PyYAML missing. Returns the number of cases and of those that failed."""
-    c = Cases()
+    PyYAML missing."""
     run_names_in_one_tree(c)
     run_names_by_module(c)
     run_widths(c)
     run_name_reports(c)
     run_broken_dials(c)
     run_yaml_missing(c)
-    return c.cases, c.failed
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-portability", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 files examined")
-        return EXIT_BROKEN
-    try:
-        return self_test() if args.self_test else report(*check_kit(KIT))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 files examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: report(*check_kit(KIT)), self_test)
 
 
 if __name__ == "__main__":
