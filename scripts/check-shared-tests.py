@@ -30,6 +30,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+import kit_pytest
 from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, captured, tell
 from kit_pins import install_all
 from kit_pytest import (
@@ -89,18 +90,14 @@ def examine(root: Path, have: Have = installed) -> Verdict:
 
 def report(verdict: Verdict) -> int:
     counts = verdict.counts
-    if verdict.code == EXIT_GREEN:
-        print(
-            "GREEN: the tests of the shared package's own folder pass —"
-            f" {counts.passed} passed, {counts.skipped} skipped ({TESTS.as_posix()})"
-        )
-        return EXIT_GREEN
-    print(verdict.output.rstrip())
+    green = (
+        "the tests of the shared package's own folder pass —"
+        f" {counts.passed} passed, {counts.skipped} skipped ({TESTS.as_posix()})"
+    )
     said = f"{counts.failed} failed, {counts.passed} passed, {counts.skipped} skipped"
     if counts.run + counts.skipped == 0:
         said = NONE_COLLECTED
-    print(Finding("", f"{WHAT} — {said} ({TESTS.as_posix()})", WHY, FIX).render())
-    return EXIT_RED
+    return kit_pytest.report(verdict, green, Finding("", f"{WHAT} — {said} ({TESTS.as_posix()})", WHY, FIX))
 
 
 def run_captured(root: Path, have: Have = installed) -> tuple[int, str]:

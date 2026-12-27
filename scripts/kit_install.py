@@ -39,6 +39,7 @@ searched.
 
 from __future__ import annotations
 
+import argparse
 import errno
 import json
 import os
@@ -166,6 +167,27 @@ def folder_at(path: Path) -> bool:
     """Whether a folder (or a link to one) stands at the path; a Broken where it cannot be looked up."""
     found = looked_up(path)
     return found is not None and stat.S_ISDIR(found.st_mode)
+
+
+USAGE = "run with --module <name> [--from <source>], or with --self-test"  # of the two checks of one module
+
+
+def options(parser: argparse.ArgumentParser) -> None:
+    """The options of a check that installs one module."""
+    parser.add_argument("--module")
+    parser.add_argument("--from", dest="source")
+
+
+def not_one_run(args: argparse.Namespace) -> bool:
+    """Whether the command line names a module and the self-test, or neither."""
+    return (args.module is not None) == bool(args.self_test)
+
+
+def source_of(args: argparse.Namespace, kit: Path) -> str:
+    """Where the module is installed from: `--from`, the environment's source, or the kit. The install runs in
+    another folder, so a local source is made absolute."""
+    source = args.source or os.environ.get(FROM_ENV) or str(kit)
+    return str(Path(source).resolve()) if there(Path(source)) else source
 
 
 def there(path: Path) -> bool:

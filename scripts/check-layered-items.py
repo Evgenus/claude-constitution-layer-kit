@@ -39,6 +39,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+import kit_pytest
 from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, captured, tell
 from kit_pins import install_all
 from kit_pytest import (
@@ -121,16 +122,12 @@ def examine(source: Path, package: Path, have: Have = installed, stop_early: boo
 
 def report(verdict: Verdict) -> int:
     counts = verdict.counts
-    if verdict.code == EXIT_GREEN:
-        print(
-            "GREEN: every shared acceptance item holds for a gate of another layer —"
-            f" {counts.run} item(s) run, {counts.skipped} skipped ({FIXTURE.as_posix()})"
-        )
-        return EXIT_GREEN
-    print(verdict.output.rstrip())
+    green = (
+        "every shared acceptance item holds for a gate of another layer —"
+        f" {counts.run} item(s) run, {counts.skipped} skipped ({FIXTURE.as_posix()})"
+    )
     what = f"{WHAT} — {counts.failed} failed, {counts.passed} passed, {counts.skipped} skipped"
-    print(Finding("", f"{what} ({FIXTURE.as_posix()})", WHY, FIX).render())
-    return EXIT_RED
+    return kit_pytest.report(verdict, green, Finding("", f"{what} ({FIXTURE.as_posix()})", WHY, FIX))
 
 
 def mutated(into: Path, name: str, old: str, new: str) -> Path:

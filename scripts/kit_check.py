@@ -1,21 +1,27 @@
 """Kit tooling, never shipped in a module: the one frame of the kit's checks, `scripts/check-*.py`.
 
 Every check prints and exits alike. Exit 0 is green, 2 a finding, 1 a check that could not run. This file
-holds what they share, and a check holds what it alone knows: how it judges, and its words.
+holds what they share, and a check takes these parts from it and writes none of them itself. A check holds
+what it alone knows: how it judges, and its words.
 
-  `Finding`    one RED: where it stands, what failed, why the rule exists, the exact fix. A check whose
-               findings need other facts gives a class of its own, with the same `render`.
+  `Finding`    one RED: where it stands, what failed, why the rule exists, the exact fix. `at` gives a place
+               its line.
   `Broken`     the check cannot run. Its message ends with the fix.
-  `Check`      a check's name, the words of its last BROKEN line and its usage. `report` prints the
-               findings and the verdict, `broken` the two BROKEN lines. `run` turns a `Broken` into them.
-               `main` is the command line: no arguments judge the kit, `--self-test` proves the check, and
-               a check adds the options of its own.
+  `report`     prints the findings and the verdict, GREEN or RED, and gives the exit.
+  `Check`      a check's name, the words of its last BROKEN line and its usage. Its `broken` prints the two
+               BROKEN lines, and its `run` turns a `Broken` into them. Its `main` is the command line: no
+               arguments judge the kit, `--self-test` proves the check, and a check adds its own options.
   `read`       a text file of the kit, `Broken` where it cannot be read.
   `Tally`      the cases of a self-test: a line for each, then how many are green. `tell` takes a list.
   `captured`   the exit and the printed lines of a run, for a case to read.
 
-A check whose output is of another form says so in its own file. The self-tests of the checks prove these
-parts; there is no runner here.
+A check may write code of its own for a part where it needs another form, or facts that a `Finding` does not
+hold. The docstring of that code, or a comment at it, says what it needs. A class of its own for a finding
+has a `render` like that of `Finding`, so that `report` can print it. What a case of a self-test prints under
+its line when it fails is the check's own.
+
+`check-dials-schema.py` proves in its self-test what every self-test rests on: that a failed case makes the
+exit red. The other parts are proved by the self-tests that use them.
 """
 
 from __future__ import annotations
@@ -28,7 +34,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-KIT = Path(__file__).resolve().parent.parent
 EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 
 

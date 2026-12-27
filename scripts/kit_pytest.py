@@ -24,7 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from kit_check import EXIT_GREEN, EXIT_RED, Broken
+from kit_check import EXIT_GREEN, EXIT_RED, Broken, Finding
 
 PYTEST_RED = 1  # pytest's exit when a test failed; 0 is green
 TIMEOUT = 540.0  # seconds one pytest run may take: under the ten minutes a foreground command gets
@@ -117,3 +117,14 @@ class Suite:
                 output,
             )
         return Verdict(EXIT_GREEN if done.returncode == EXIT_GREEN else EXIT_RED, counts, output)
+
+
+def report(verdict: Verdict, green: str, red: Finding) -> int:
+    """The verdict printed. It is not the `report` of `kit_check.py`: pytest's own output stands before the
+    RED, and the one finding is the verdict on the whole run, so no line counts findings."""
+    if verdict.code == EXIT_GREEN:
+        print(f"GREEN: {green}")
+        return EXIT_GREEN
+    print(verdict.output.rstrip())
+    print(red.render())
+    return EXIT_RED

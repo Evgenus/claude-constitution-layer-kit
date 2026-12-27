@@ -586,7 +586,7 @@ class Finding:
 
     def of_line(self, what: str, why: str, fix: str) -> kit_check.Finding:
         """The finding at a line of the file whose path `module` holds."""
-        return kit_check.Finding(f"{self.module}:{self.line}", what, why, fix)
+        return kit_check.Finding(kit_check.at(self.module, self.line), what, why, fix)
 
     def parts(self) -> tuple[str, str, str]:
         """What, why and fix of every finding that reports under its module's name."""

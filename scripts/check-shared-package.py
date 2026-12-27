@@ -90,7 +90,6 @@ WHY_BUILD = (
     "the file is what pip reads to build the shared code, so a project outside this kit installs the shared"
     " code only from a distribution it describes"
 )
-CLOSING = "BROKEN: the check could not run — no distribution was examined"
 
 EXTRA = "testing"  # the extra of the distribution that the shared test files of `testing` need: pytest
 
@@ -796,7 +795,7 @@ def self_test_broken(cases: Tally) -> None:
         and out.splitlines()
         == [
             "BROKEN: misinvocation — fix: run with no arguments, or with --self-test",
-            CLOSING,
+            "BROKEN: the check could not run — no distribution was examined",
         ],
         "a misinvocation is its literal BROKEN lines, exit 1",
     )

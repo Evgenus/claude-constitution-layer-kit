@@ -37,9 +37,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import kit_check
-from kit_check import EXIT_BROKEN, EXIT_GREEN, KIT, Broken, Check, Finding
+from kit_check import EXIT_BROKEN, EXIT_GREEN, Broken, Check, Finding
 from kit_pins import WORKFLOW, pinned
 
+KIT = Path(__file__).resolve().parent.parent
 ROOTS = ("modules", "scripts", "shared")
 TRUNK, REMOTE = "main", "origin"
 TOOL_SECONDS = 120.0  # one run of a tool; a run over the whole kit takes one or two seconds

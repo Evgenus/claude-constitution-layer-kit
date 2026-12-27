@@ -823,7 +823,7 @@ def report(findings: list[Finding], notes: list[str], records: int, anchored: in
         f"{records} record(s) numbered {THRESHOLD:04d} or above examined, the rulings of {anchored}"
         " for their anchors"
     )
-    for note in notes:
+    for note in notes:  # each is a whole line of its own form, so the frame's report does not print them
         print(note)
     green = (
         "every ruling item names its home and carries its anchor, every acceptance names its audit"

@@ -218,19 +218,12 @@ def catalogs_of(root: Path) -> tuple[Catalog, ...]:
     """The numbered kinds the kit declares in its dials file, each prefix and width as the catalog module
     reads them. Anything the catalog module would refuse in a prefix or a width, and a namespace or a list
     it would read as no catalogs, is BROKEN here, with the fix."""
-    try:
-        text = (root / DIALS).read_text(encoding="utf-8")
-    except FileNotFoundError as missing:
+    if not (root / DIALS).exists():
         raise Broken(
             f"{DIALS} is missing — fix: restore the dials file at the kit root, which declares the"
             f" numbered kinds whose ids no module names"
-        ) from missing
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{DIALS} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{DIALS} cannot be read ({bad.strerror}) — fix: make it readable") from bad
+        )
+    text = read(root, DIALS)
     try:
         dials = yaml.safe_load(text)
     except (yaml.YAMLError, ValueError) as bad:

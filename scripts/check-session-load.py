@@ -68,21 +68,19 @@ import kit_check
 import kit_install
 from kit_check import EXIT_RED, Broken, Check, Finding, Tally, captured
 from kit_install import (
-    FROM_ENV,
     Refused,
     bare_repository,
     install,
     kit_marketplace,
     run,
     shared_path,
-    there,
 )
 from kit_module_doc import DocumentError, Note, claude_env, claude_note
 
 CHECK = Check(
     "check-session-load",
     "0 modules examined",
-    "run with --module <name> [--from <source>], or with --self-test",
+    kit_install.USAGE,
     errors=(DocumentError,),
 )
 KIT = Path(__file__).resolve().parent.parent
@@ -466,19 +464,12 @@ def self_test() -> int:
     return tally.close()
 
 
-def options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--module")
-    parser.add_argument("--from", dest="source")
-
-
 def installed(args: argparse.Namespace) -> int:
     """One module's run. The note of a run off the pin ends the BROKEN lines too, once it is known."""
     note = ""
     try:
         module = str(args.module)
-        source = args.source or os.environ.get(FROM_ENV) or str(KIT)
-        if there(Path(source)):
-            source = str(Path(source).resolve())
+        source = kit_install.source_of(args, KIT)
         note = claude_note(KIT, dict(os.environ))
         findings, examined = check_module(module, source, note)
         return report(module, findings, f"{examined}, from {source}", note)
@@ -487,9 +478,7 @@ def installed(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str]) -> int:
-    return CHECK.main(
-        argv, installed, self_test, options, lambda args: (args.module is not None) == args.self_test
-    )
+    return CHECK.main(argv, installed, self_test, kit_install.options, kit_install.not_one_run)
 
 
 if __name__ == "__main__":

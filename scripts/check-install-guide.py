@@ -2701,9 +2701,7 @@ class SelfTestRun:
 
     def case(self, name: str, ok: bool, got: str) -> None:
         """Print one case's line, and count it; a case that fails prints what it got."""
-        self.tally.judge(ok, name)
-        if not ok:
-            print(f"        got: {got}")
+        self.tally.judge(ok, name, got)
 
     def listing_cases(self, texts: Texts) -> None:
         """The cases that read trees made in a temporary folder."""

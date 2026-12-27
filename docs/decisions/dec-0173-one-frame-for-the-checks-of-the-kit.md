@@ -39,11 +39,11 @@ The decider chose B in chat on 2026-12-27. The first reading of all 23 checks th
 
 ## Ruling
 
-<a id="r1"></a>**R1.** Every check of the kit, `scripts/check-*.py`, stands on one frame, `scripts/kit_check.py`. The frame holds the exits, the error that means a check could not run, and the finding. It also holds the report, the two BROKEN lines, the command line and the count of a self-test's cases. A new check is written on it.
+<a id="r1"></a>**R1.** Every check of the kit, `scripts/check-*.py`, stands on one frame, `scripts/kit_check.py`. The frame holds the exits, the error that means a check could not run, and the finding. It also holds the report, the two BROKEN lines, the command line and the count of a self-test's cases. A check takes these parts from it and writes none of them itself. A new check is written on it.
 
-<a id="r2"></a>**R2.** A check keeps what it alone knows: how it judges, and its words. Where its output needs another form, or its findings need facts the frame's do not hold, it keeps code of its own for that part. A sentence in that file says so.
+<a id="r2"></a>**R2.** A check keeps what it alone knows: how it judges, and its words. It may write code of its own for a part where it needs another form, or facts that the frame's finding does not hold. The docstring of that code, or a comment at it, says what it needs. What a failed case of a self-test prints under its line is the check's own.
 
-<a id="r3"></a>**R3.** Review holds R1 and R2, and no check does. The gate for new copies of code is red for a frame part that is copied into a check in ten lines or more.
+<a id="r3"></a>**R3.** Review holds R1 and R2, and no check does. The gate for new copies of code is red for a part of the frame that a change copies in ten lines or more. It is not red where the change declares the copy.
 
 <a id="r4"></a>**R4.** The move changes no message, save these:
 
@@ -51,14 +51,20 @@ The decider chose B in chat on 2026-12-27. The first reading of all 23 checks th
 - `check-yaml-style` prints its BROKEN lines on standard output, and always both.
 - `check-schema-mirror` counts its reds as findings, no longer as disagreements.
 - The usage text that Python's `argparse` adds on standard error at a wrong command line is left out, in every check.
+- `check-rollout-status` has the frame's words for a plan that is not UTF-8.
+- The self-test of `check-dials-schema` has one case more. It proves that a failed case makes a self-test red, since every self-test now rests on one count.
 - Under a failed case of a self-test, some checks show what they got in another layout.
 
 ## Applied
 
-The commits of the branch `work/one-check-frame` move the checks, and the commit that creates this record states the rulings in the documents below. The output of each self-test was compared with its output before the move, line by line. The record is born `inactive`.
+The commits of the branch `work/one-check-frame` move the checks, and the commit that creates this record states the rulings in the documents below. The output of each self-test was compared with its output before the move, line by line. The one new case and the reworded one are the differences.
+
+A verifier and the agent `code-health-reader` read the branch on 2026-12-27. The verifier made the shared count always green on a copy, and no self-test turned red. The new case of `check-dials-schema` closes that hole. The reader named two more groups of copies, and this change leaves both. One is the throwaway git repository that many self-tests make, each in its own way. The other is the error of `scripts/kit_module_doc.py`, which many checks turn into their own by hand.
+
+The record is born `inactive`.
 
 ## Carry list
 
-1. R1, R3 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g1), the paragraph on the gate list. Also [`scripts/kit_check.py`](../../scripts/kit_check.py), its docstring.
-2. R2 — [`scripts/kit_check.py`](../../scripts/kit_check.py), its docstring.
+1. R1, R3 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g1), the paragraph on the frame. Also [`scripts/kit_check.py`](../../scripts/kit_check.py), its docstring.
+2. R2 — [`scripts/kit_check.py`](../../scripts/kit_check.py), its docstring. Also [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g1), the paragraph on the frame.
 3. R4 — history only: what one change did to the lines that some checks print.

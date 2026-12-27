@@ -335,7 +335,7 @@ from kit_module_doc import (
 CHECK = Check(
     "check-bare-install",
     "0 modules examined",
-    "run with --module <name> [--from <source>], or with --self-test",
+    kit_install.USAGE,
 )
 KIT = Path(__file__).resolve().parent.parent
 WHY = "a module must install and operate on a bare repository with its defaults alone (requirement A12.1)"
@@ -1007,9 +1007,7 @@ def report(module: str, findings: list[Finding], examined: str, note: str = "") 
 # and the fixtures they share, each named for the cases it serves. The groups run in the order they print.
 def version_case(tally: Tally, name: str, ok: bool, got: str) -> None:
     """Print one case as ok or FAIL, what was got beside a FAIL, and count it."""
-    tally.judge(ok, name)
-    if not ok:
-        print(f"        got: {got}")
+    tally.judge(ok, name, got)
 
 
 # The fixtures of the link, hook and scan cases: a throwaway source and the copy an install made of it.
@@ -4759,11 +4757,6 @@ def self_test() -> int:
     return tally.close()
 
 
-def options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--module")
-    parser.add_argument("--from", dest="source")
-
-
 def unread(bad: OSError, note: str = "") -> int:
     """The two BROKEN lines of a file that no step turned into a Broken."""
     return CHECK.broken(f"a file could not be read ({bad}) — fix: make the module's files readable", note)
@@ -4774,9 +4767,7 @@ def installed(args: argparse.Namespace, kit: Path) -> int:
     note = ""  # set once the version is asked, and ends every headline line the run prints after it
     try:
         module = str(args.module)
-        source = args.source or os.environ.get(FROM_ENV) or str(kit)
-        if there(Path(source)):  # the install runs in another folder, so a local source is made absolute
-            source = str(Path(source).resolve())
+        source = kit_install.source_of(args, kit)
         note = claude_noted(kit, dict(os.environ))  # before any other `claude` command, once per run
         findings, examined = check_module(module, source, note, kit)
         return report(module, findings, f"{examined}, from {source}", note)
@@ -4799,8 +4790,8 @@ def main(argv: list[str], kit: Path) -> int:
         argv,
         lambda args: installed(args, kit),
         tested,
-        options,
-        lambda args: (args.module is not None) == args.self_test,
+        kit_install.options,
+        kit_install.not_one_run,
     )
 
 

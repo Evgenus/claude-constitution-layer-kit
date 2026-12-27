@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import kit_check
-from kit_check import EXIT_RED, Broken, Check, Finding, Tally, captured
+from kit_check import EXIT_RED, Broken, Check, Finding, Tally, captured, tell
 
 CHECK = Check("check-dials-schema", "0 keys examined")
 try:
@@ -152,7 +152,11 @@ def self_test() -> int:
             except Broken as broken:
                 ok = said in str(broken) and "fix:" in str(broken)
         tally.judge(ok, f"{name} is a teaching BROKEN line")
-    return tally.close()
+    closed, printed = captured(lambda: tell([("a", True), ("b", False)]))
+    red = closed == EXIT_RED and printed.splitlines() == ["[ok] a", "[FAIL] b", "1/2 cases green"]
+    tally.judge(red, "the frame: a self-test with a failed case is red, its count told", printed)
+    # every self-test's exit rests on that one, this one's too, so it is not left to the tally to say
+    return tally.close() if red else EXIT_RED
 
 
 def main(argv: list[str]) -> int:

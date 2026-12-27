@@ -146,7 +146,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import kit_check
-from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Tally, at, captured
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Tally, at, captured, read
 
 CHECK = Check("check-rollout-status", "0 items examined")
 KIT = Path(__file__).resolve().parent.parent
@@ -1028,10 +1028,7 @@ def report(result: Result) -> int:
 def load(path: Path) -> str:
     if not path.is_file():
         raise Broken(f"no {PLAN} at {path.parent.parent} — fix: run the check from a clone of the kit")
-    try:
-        return path.read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(f"{PLAN} is not UTF-8 text ({bad.reason}) — fix: save the file as UTF-8") from bad
+    return read(path.parent.parent, PLAN)
 
 
 def run_check(path: Path) -> int:
@@ -2962,7 +2959,7 @@ def broken_outcomes() -> list[Outcome]:
     absent_printed, utf8_printed = absent_said.splitlines(), utf8_said.splitlines()
     misuse_printed = misuse_said.splitlines()
     absent = [f"BROKEN: no {PLAN} at {kit} — fix: run the check from a clone of the kit", closing]
-    utf8 = [f"BROKEN: {PLAN} is not UTF-8 text (invalid start byte) — fix: save the file as UTF-8", closing]
+    utf8 = [f"BROKEN: {PLAN} is not UTF-8 (invalid start byte at byte 0) — fix: save it as UTF-8", closing]
     misuse = ["BROKEN: misinvocation — fix: run with no arguments, or with --self-test", closing]
     return [
         (
