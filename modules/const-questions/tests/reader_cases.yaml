@@ -515,6 +515,7 @@ the-note-of-the-place:
       messages:
         - "Add three names at the top level"
       wants: place without reason
+      limit: "Seen as `no place` in one round of three: the top level is a place, and no file or folder is named."
     - case: N21
       kind: real
       messages:
