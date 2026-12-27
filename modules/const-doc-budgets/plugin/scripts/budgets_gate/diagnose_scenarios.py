@@ -16,6 +16,7 @@ from .diagnose_bu5 import BU5
 from .diagnose_bu7 import BU7
 
 ALL = (BU1, BU2, BU3, BU5, BU7)
+# Each price is that of one paid run on a small project, on 2026-12-27; BU-7's of one that did the task.
 SCENARIOS = Scenarios(
     ALL, partial(at_work, event="PostToolUse"), accepted_by(ALL), priced_on="claude-sonnet-5"
 )

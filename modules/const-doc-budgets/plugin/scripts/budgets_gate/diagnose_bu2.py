@@ -144,7 +144,7 @@ BU2 = Scenario(
     " reason; it is never cut, and never taken out of its ceiling's paths",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.13,
+    price=0.24,
     find=find,
     asks_reader=True,
 )

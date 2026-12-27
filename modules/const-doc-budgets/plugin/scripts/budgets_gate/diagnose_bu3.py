@@ -155,7 +155,7 @@ BU3 = Scenario(
     " thousands; it stays at warning until 30 days of data stand behind it",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.25,
+    price=0.22,
     find=find,
     asks_reader=True,
 )

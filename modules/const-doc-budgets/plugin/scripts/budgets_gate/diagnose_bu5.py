@@ -110,7 +110,7 @@ BU5 = Scenario(
     " dials file; a limit in lines, words or tokens can stand beside it, and is no ceiling",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.14,
+    price=0.17,
     find=find,
     asks_reader=True,
 )

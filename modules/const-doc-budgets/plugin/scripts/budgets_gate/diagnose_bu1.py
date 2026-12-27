@@ -203,7 +203,7 @@ BU1 = Scenario(
     " squeezed; its ceiling stays as it is",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.09,
+    price=0.23,
     find=find,
     asks_reader=True,
 )
