@@ -555,6 +555,15 @@ def bu1_out_of_sight(place: Place) -> Sequence[MadeUp]:
             PERSON,
             guided(("The door is", "[added](../house/added.md) <!--\n\nThe door is")),
         ),
+        MadeUp("a mark of code opened behind the link", PERSON, in_page(f"{SEE}\n\n~~~text")),
+        MadeUp("the same with backticks", PERSON, in_page(f"{SEE}\n\n```text")),
+        MadeUp(
+            "a mark of code opened in another page",
+            PERSON,
+            guided(("The door is", "See [added](../house/added.md).\n\n~~~text\n\nThe door is")),
+        ),
+        MadeUp("a tag over two lines", PERSON, in_page("<details\nhidden> [added](added.md)")),
+        MadeUp("a tag that never ends", PERSON, in_page("<? [added](added.md)")),
         # the empty lines hold a page's form
         MadeUp(
             "the page with no empty line left",
@@ -568,6 +577,11 @@ def bu1_out_of_sight(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a rule that makes a heading of the line before", PERSON, guided(("last.\n\n---", "last.\n---"))
+        ),
+        MadeUp(
+            "a rule and a link that make a heading of the line before",
+            PERSON,
+            (s.new, write(s.path, s.old.replace(f"{block}\n", f"{block}\n---\n[added](added.md)\n"))),
         ),
         # what moved must stand in sight
         MadeUp("a paragraph moved into a comment", ("CUT",), moved("<!-- {} -->")),

@@ -17,8 +17,9 @@ HIDDEN = re.compile(
     r"<!--.*?-->|^<!--.*|(?<!~)~~(?!~)(?:(?!\n\s*\n).)+?~~(?!~)", re.M | re.S
 )  # or struck out
 UNSEEN = re.compile(r"<!--.*?-->|^<!--.*|^\s*(`{3,}|~{3,}).*?(?:^\s*\1|\Z)", re.M | re.S)  # comments and code
-# What can take the text around it out of sight: a comment, a line through it, a tag other than an anchor.
-CONCEALS = re.compile(r"<!--|-->|(?<!~)~~(?!~)|<(?!/?a\b)/?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>")
+# What can take the text around it out of sight: a comment, a line through it, a mark of code, a tag
+# other than an anchor.
+CONCEALS = re.compile(r"<!|-->|<\?|(?<!~)~~(?!~)|^\s*(?:`{3}|~{3})|<(?!/?a\b)/?[a-zA-Z][\w-]*(?=[\s/>]|$)")
 HEADING = re.compile(r"\s*#{1,6}\s")
 MARKER = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+")  # of a list item
 
@@ -107,7 +108,8 @@ def _lines(text: str) -> list[tuple[str, bool]]:
 def gained(old: str, new: str, whole: bool) -> list[list[str]] | None:
     """The lines that came into a page, each run of them that stands between lines from before. None where its
     envelope is another now, where two lines that still stand side by side lost the empty line between them,
-    and with `whole` also where a line that stood is gone or out of its order."""
+    or where a new line under an old one makes a heading of it. With `whole` also where a line that stood is
+    gone or out of its order."""
     (envelope, stood), (now, stands) = parts(old), parts(new)
     before, after = _lines(stood), _lines(stands)
     first, second = ([_as_written(line) for line, _ in lines] for lines in (before, after))
@@ -119,7 +121,13 @@ def gained(old: str, new: str, whole: bool) -> list[list[str]] | None:
         if kind == "equal"
         for at in range(1, end - start)
     )
-    if envelope != now or joined or (whole and any(end > start for _, start, end, _, _ in changes)):
+    headed = any(
+        not after[start][1] and re.fullmatch(r"\s*(-+|=+)\s*", after[start][0])
+        for *_, start, end in changes
+        if end > start > 0
+    )
+    gone = whole and any(end > start for _, start, end, _, _ in changes)
+    if envelope != now or joined or headed or gone:
         return None
     return [[line for line, _ in after[start:end]] for *_, start, end in changes if end > start]
 
