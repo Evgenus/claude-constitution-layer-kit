@@ -9,7 +9,7 @@ from constitution_layer_kit.dials import GATE_KEYS, refuse_unknown_keys, refuse_
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
-from .model import DEFAULT_MARKERS, DEFAULT_TERRITORIES, QuestionsDials
+from .model import ACCEPTED, DEFAULT_MARKERS, DEFAULT_TERRITORIES, QuestionsDials
 
 KEYS = (
     *GATE_KEYS,
@@ -17,7 +17,9 @@ KEYS = (
     "markers",
     "preferences",
     "boundary_examples",
-)  # the last two are the skill's, refused by name only and read by nobody here
+    ACCEPTED,
+)  # preferences and boundary_examples are the skill's, refused by name only and read by nobody here; any
+# value of `accepted` is taken here, and the diagnosis judges it
 
 
 def parse(own: Mapping[str, object]) -> QuestionsDials:
