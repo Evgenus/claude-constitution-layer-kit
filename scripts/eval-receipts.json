@@ -41,14 +41,14 @@
   "const-doc-budgets": {
     "attempts": [
       {
-        "at": "2026-12-26T01:05:25Z",
-        "cases": 1,
-        "passed": 1,
+        "at": "2026-12-27T01:05:37Z",
+        "cases": 2,
+        "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:62362ff0da7a2b42af5540d87e6af6f85a3f089eb4e86cad7b1ec93c6c5c658c",
+    "hash": "sha256:fe137084148e38653f8614168395bf6de27e0d9d999019d1f14bb48dc8855a3c",
     "model": "claude-opus-5-5"
   },
   "const-interaction": {
