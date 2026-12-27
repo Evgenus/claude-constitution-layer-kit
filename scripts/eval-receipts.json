@@ -80,14 +80,14 @@
   "const-locations": {
     "attempts": [
       {
-        "at": "2026-12-26T01:09:23Z",
-        "cases": 2,
-        "passed": 2,
+        "at": "2026-12-27T09:57:53Z",
+        "cases": 3,
+        "passed": 3,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:aaa3eb713641834a132469eef90e044ab6a63ce98a081fdbcf8e902a8e5ab21a",
+    "hash": "sha256:cb5966dd2109f1d5fecf741fe2acaf450656f57a2c1a15965ae8005b8f1fcd58",
     "model": "claude-opus-5-5"
   },
   "const-meta-types": {
@@ -119,14 +119,14 @@
   "const-referencing": {
     "attempts": [
       {
-        "at": "2026-12-26T01:12:58Z",
-        "cases": 2,
-        "passed": 2,
+        "at": "2026-12-27T08:43:44Z",
+        "cases": 3,
+        "passed": 3,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:8d7ce4c02b47a4288326fc33c5352bc8c7df33fab91043c4f7880d9fd59c5a30",
+    "hash": "sha256:8c19ef19c326cd7c163c8fa1ff1f7d483f55fca332db62e81626b59793b865fb",
     "model": "claude-opus-5-5"
   },
   "const-styling": {

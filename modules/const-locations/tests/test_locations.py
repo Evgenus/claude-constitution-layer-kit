@@ -337,7 +337,7 @@ GOLDEN: dict[str, str] = {
     " so no home follows — fix: under notes-policy: in constitution.yaml write territory: ['<dir>/**'],"
     " <dir> being the directory its documents live in",
     "C5.a": "BROKEN: constitution.yaml: const-locations.bogus is no dial of this module — fix: a misspelt"
-    " dial would be ignored in silence, so none is: write one of log_dir, templates",
+    " dial would be ignored in silence, so none is: write one of log_dir, templates, accepted",
     "C5.b": "BROKEN: constitution.yaml: const-locations.severity has no meaning: this module blocks"
     " nothing, and a line that sets nothing misleads the next reader — fix: remove the line",
     "C5.c": "BROKEN: constitution.yaml: const-locations.templates must be a list of {policy: <id>, template:"
@@ -1449,6 +1449,7 @@ ENTRY_FILES = (
         "",
         "BROKEN: the command was not granted — the platform asks for it as for any other command",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(
@@ -1744,10 +1745,10 @@ def test_grant_log() -> None:
     assert quiet and one, f"quiet: {quiet}; records: {records}"
 
 
-@item(27, "the hooks file wires the grant; neither skill carries allowed-tools")
+@item(27, "the hooks file wires the grant; no skill carries allowed-tools")
 def test_grant_wiring() -> None:
     """One PreToolUse handler on Bash, filtered to `sh` subcommands, in the exec form with the plugin
-    root and an explicit timeout; no other event. Neither skill pre-approves anything, so the model's
+    root and an explicit timeout; no other event. No skill pre-approves anything, so the model's
     load of a skill asks for no approval."""
     hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     expected = {
@@ -1772,7 +1773,7 @@ def test_grant_wiring() -> None:
         name: yaml.safe_load(
             (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1]
         )
-        for name in ("new-document", "new-kind")
+        for name in ("diagnose", "new-document", "new-kind")
     }
     granting_skill = sorted(name for name, front in fronts.items() if "allowed-tools" in front)
     assert hooks == expected and not granting_skill, f"hooks: {hooks}; allowed-tools in {granting_skill}"
