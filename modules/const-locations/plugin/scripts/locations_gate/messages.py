@@ -612,7 +612,7 @@ def d7_switched_off(plugin: str, name: str) -> Seen:
     )
 
 
-LEFT_OUT = "A run of LO-1 leaves your own settings out, so it can still show the grant."
+LEFT_OUT = "A run of LO-1 leaves your own settings out, so they do not keep it from showing the grant."
 
 
 def d7_bypass(name: str) -> Seen:

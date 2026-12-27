@@ -620,7 +620,7 @@ def d7_no_grant_needed(small: Small) -> None:
     settings_of(small, SETTINGS, {"permissions": {"defaultMode": "bypassPermissions"}})
     quiet(small.look("D7"))
     settings_of(small, "user", {"permissions": {"defaultMode": "bypassPermissions"}})
-    left_out = "A run of LO-1 leaves your own settings out, so it can still show the grant."
+    left_out = "A run of LO-1 leaves your own settings out, so they do not keep it from showing the grant."
     means = f"Every command runs here without a question, so the grant is not needed. {left_out}"
     bypass = Seen(
         Kind.FACT,

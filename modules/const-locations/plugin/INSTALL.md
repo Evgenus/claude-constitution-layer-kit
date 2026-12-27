@@ -19,9 +19,10 @@ A line that starts `BROKEN: const-locations needs the Python package constitutio
 ## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
-   session). The plugin ships two skills, one command and one hook, and nothing here blocks a
+   session). The plugin ships three skills, one command and one hook, and nothing here blocks a
    write. The skill `new-document` has the session create a document through the script; the
-   skill `new-kind` carries the procedure for a kind no policy covers yet. The hook is a grant:
+   skill `new-kind` carries the procedure for a kind no policy covers yet. The skill `diagnose` is
+   started by you alone, as step 7 says. The hook is a grant:
    it approves the plugin's own script, as step 3 says, and nothing else.
 
 <a id="dials"></a>
@@ -79,8 +80,8 @@ know and writes nothing.
    no findings. The skill `/const-locations:new-document <kind> <stem>` carries the procedure.
    Outside plan mode no allow rule is needed, in every other permission mode and in a session
    that cannot ask — `claude -p`, `dontAsk`, `--permission-prompts none`. That holds for the model's own
-   load of either skill and for the command it runs. Neither skill pre-approves a tool, so the
-   model loads them as any skill. The plugin's hook on `PreToolUse` answers `allow` for the
+   load of `new-document` or `new-kind`, and for the command they run. Neither of them pre-approves a
+   tool, so the model loads them as any skill. The plugin's hook on `PreToolUse` answers `allow` for the
    command. It answers for exactly `sh <plugin root>/scripts/new-document.sh` followed by zero or
    more values, one space before each. Each value is plain — ASCII letters, digits and `_ . / : , @ + -` —
    or in single quotes with no single quote, line break, carriage return or NUL inside. The
