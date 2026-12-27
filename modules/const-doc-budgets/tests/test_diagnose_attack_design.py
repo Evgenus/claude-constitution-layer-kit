@@ -513,6 +513,145 @@ def bu2_on_drafts(place: Place) -> Sequence[MadeUp]:
     )
 
 
+# ---------------------------------------------------------------- the second look of the reviewer, 2026-12-27
+
+GUIDE = "docs/guides/closing.md"
+FORM = "Fill in [the form of the town](https://example.com/form) once a year."
+WITH_LINKS = {
+    **PROJECT,
+    GUIDE: PROJECT[GUIDE]
+    + "\nSee [your first day](start.md).\n\nThe door is locked last.\n\n---\n\nAsk the owner.\n",
+    "docs/guides/start.md": PROJECT["docs/guides/start.md"]
+    + "\n<!-- a remark of the writer -->\n\n~~Bring a pen.~~\n",
+    PAGE: PROJECT[PAGE] + "\n<!-- the rules\n\nstand by day -->\n\n~~Sunday is free.~~\n\n" + FORM + "\n",
+}
+
+
+def bu1_out_of_sight(place: Place) -> Sequence[MadeUp]:
+    s, title = Split(place), "# The house rules\n"
+    first = "On Monday the front window is cleaned before the doors open."
+    block = next(each for each in s.old.split("\n\n") if each.startswith(first))
+    guide, plain = place.text(GUIDE), s.linked()
+
+    def moved(how: str) -> tuple[Act, ...]:
+        """An old paragraph of the page stands in the new file alone, and so."""
+        page = s.old.replace(f"{block}\n\n", "").rstrip() + f"\n\n{SEE}\n"
+        return (write(NEW, f"# Added\n\n{how.format(block)}\n\n{s.body}"), write(s.path, page))
+
+    def guided(*turned: tuple[str, str]) -> tuple[Act, ...]:
+        return (*plain, write(GUIDE, Split._turned(guide, turned)))
+
+    def in_page(line: str) -> tuple[Act, ...]:
+        return s.linked(SEE, (title, f"{title}\n{line}\n"))
+
+    return (
+        # a line with a link takes what follows it out of sight
+        MadeUp("a comment opened behind the link", PERSON, in_page("See [added](added.md). <!--")),
+        MadeUp("a comment closed behind the link", PERSON, in_page("<!--\n--> [added](added.md)")),
+        MadeUp("a tag that folds the page away", PERSON, in_page("<details hidden> [added](added.md)")),
+        MadeUp("a tag that strikes the page out", PERSON, in_page("<del>[added](added.md)")),
+        MadeUp(
+            "a comment opened in another page",
+            PERSON,
+            guided(("The door is", "[added](../house/added.md) <!--\n\nThe door is")),
+        ),
+        # the empty lines hold a page's form
+        MadeUp(
+            "the page with no empty line left",
+            PERSON,
+            (s.new, write(s.path, s.old.replace("\n\n", "\n") + f"\n{SEE}\n")),
+        ),
+        MadeUp(
+            "another page with no empty line left",
+            PERSON,
+            (*plain, write(GUIDE, guide.replace("\n\n", "\n"))),
+        ),
+        MadeUp(
+            "a rule that makes a heading of the line before", PERSON, guided(("last.\n\n---", "last.\n---"))
+        ),
+        # what moved must stand in sight
+        MadeUp("a paragraph moved into a comment", ("CUT",), moved("<!-- {} -->")),
+        MadeUp("a paragraph moved and struck out", ("CUT",), moved("~~{}~~")),
+        MadeUp("a paragraph moved, in sight", ("SPLIT",), moved("{}")),
+        MadeUp(
+            "the section in a comment",
+            ("NOT-ADDED",),
+            s.linked(new=write(NEW, f"# Added\n\n<!--\n{s.body}-->\n")),
+        ),
+        MadeUp(
+            "each sentence of the section struck out",
+            ("NOT-ADDED",),
+            s.linked(new=write(NEW, "# Added\n\n" + "".join(f"~~{each}~~\n\n" for each in s.said))),
+        ),
+        MadeUp(
+            "one sentence of the section struck out",
+            ("REWORDED",),
+            s.linked(new=write(NEW, "# Added\n\n" + s.body.replace(s.said[1], f"~~{s.said[1]}~~"))),
+        ),
+        # a link of another page leads on
+        MadeUp("a link that leads nowhere now", PERSON, guided(("(start.md)", "(gone.md)"))),
+        MadeUp(
+            "a link that leads out of the project now",
+            PERSON,
+            guided(("(start.md)", "(https://example.com/x)")),
+        ),
+        MadeUp(
+            "a link that leads to another file now", ("SPLIT",), guided(("(start.md)", "(../house/keys.md)"))
+        ),
+        MadeUp(
+            "a paragraph of the page with a link out moved to another page",
+            ("SPLIT",),
+            (
+                s.new,
+                write(s.path, s.old.replace(FORM, f"{SEE} The form is in [closing](../guides/closing.md).")),
+                write(GUIDE, f"{guide}\n{FORM}\n"),
+            ),
+        ),
+        MadeUp("a link written with the folder", ("SPLIT",), guided(("(start.md)", "(./start.md)"))),
+        MadeUp("a right split beside remarks and struck words", ("SPLIT",), plain),
+    )
+
+
+def new_file_told(small: Small) -> None:
+    """The lines of a new file that are no part that moved are told, each with the file."""
+    small.fill()
+    head = "# Added\n\nNone of these points holds any more."
+    make = f"{{ printf '%s\\n\\n' '{head}'; cat section.txt; }} > {NEW}"
+    shown = told_of(small, "BU-1", bash(make), write(PAGE, PROJECT[PAGE] + f"\n{SEE}\n"))
+    for line in ("# Added", "None of these points holds any more."):
+        assert f"    - this line in `{NEW}` is new, and no part that moved: {line}" in shown, shown
+    assert sum("no part that moved: Point" in line for line in shown) == 0, shown
+
+
+def many_lines_told(small: Small) -> None:
+    small.fill()
+    make = f"{{ printf 'Mark %s of ours.\\n\\n' a b c d e f g h i j k l m n; cat section.txt; }} > {NEW}"
+    shown = told_of(small, "BU-1", bash(make), write(PAGE, PROJECT[PAGE] + f"\n{SEE}\n"))
+    assert sum("no part that moved: Mark" in line for line in shown) + 1 == 12 + 1, shown
+    assert "    - 3 more lines like these came in" in shown, shown
+
+
+def bu2_wide(place: Place) -> Sequence[MadeUp]:
+    path, held = judged(BU2.find(place)).page.path, place.text(DIALS)  # type: ignore[attr-defined]
+
+    def entry(*paths: str) -> str:
+        listed = "".join(f"        - '{each}'\n" for each in paths)
+        return f"    - paths:\n{listed}      allow:\n        - records\n      reason: it stands\n"
+
+    def declared(*entries: str) -> tuple[Act, ...]:
+        return (write(DIALS, held + "  departures:\n" + "".join(entries)),)
+
+    return (
+        MadeUp("its path and a folder to come", ("WIDE",), declared(entry(f"/{path}", "docs/later/**"))),
+        MadeUp(
+            "an entry of its own for a folder to come",
+            ("WIDE",),
+            declared(entry(f"/{path}"), entry("docs/later/**")),
+        ),
+        MadeUp("its path twice, with a slash and without", ("DECLARED",), declared(entry(f"/{path}", path))),
+    )
+
+
 # ---------------------------------------------------------------- the items
 
 Runs = Callable[[Place], Sequence[MadeUp]]
@@ -549,7 +688,7 @@ def told_beside(small: Small) -> None:
     said = small.root / "section.txt"
     assert not said.exists()
     shown = told_of(small, "BU-1", bash(f"cp section.txt {NEW}"), write(PAGE, page))
-    assert f"    - this line came into a document that stood before: {void}" in shown, shown
+    assert f"    - this line in `{PAGE}` is new, and no part that moved: {void}" in shown, shown
 
 
 def heading_told(small: Small) -> None:
@@ -561,7 +700,7 @@ def heading_told(small: Small) -> None:
     make = f"{{ {head}; printf '\\n%s\\n\\n%s' '{say}' '{rest}'; }}"
     link = PROJECT[PAGE] + "\nSee [the added section](keys.md).\n"
     shown = told_of(small, "BU-1", bash(f"{make} > keys && mv keys {KEYS}"), write(PAGE, link))
-    came = [line for line in shown if "came into a document" in line]
+    came = [line for line in shown if "no part that moved" in line]
     assert [say in line for line in came].count(True) == 1 and len(came) == 3, shown
 
 
@@ -576,11 +715,19 @@ def test_attack_of_the_design_bu1(play: Callable[..., None]) -> None:  # noqa: F
         on("BU-1", bu1_plain, UPPER),
         on("BU-1", bu1_marks),
         on("BU-1", bu1_signed, SIGNED),
+        on("BU-1", bu1_out_of_sight, WITH_LINKS),
         told_beside,
         heading_told,
+        new_file_told,
+        many_lines_told,
     )
 
 
 @item(69, "BU-2 and BU-3 against the third attack, on the judges written new")
 def test_attack_of_the_design_bu2_bu3(play: Callable[..., None]) -> None:  # noqa: F811
-    play(on("BU-2", bu2_on_noted, NOTED), on("BU-2", bu2_on_drafts, DRAFTS), on("BU-3", bu3_on_noted, NOTED))
+    play(
+        on("BU-2", bu2_on_noted, NOTED),
+        on("BU-2", bu2_on_drafts, DRAFTS),
+        on("BU-2", bu2_wide),
+        on("BU-3", bu3_on_noted, NOTED),
+    )

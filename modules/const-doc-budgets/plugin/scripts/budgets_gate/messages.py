@@ -768,8 +768,12 @@ def bu1_under_no_ceiling(path: str) -> str:
     return f"no ceiling holds `{escaped(path)}`, where a part of the section stands"
 
 
-def bu1_came_in(line: str) -> str:
-    return f"this line came into a document that stood before: {echoed(line.strip())}"
+def bu1_came_in(path: str, line: str) -> str:
+    return f"this line in `{escaped(path)}` is new, and no part that moved: {echoed(line.strip())}"
+
+
+def bu1_more_came_in(count: int) -> str:
+    return f"{_many(count, 'more line')} like these came in"
 
 
 def bu2_planted(path: str, name: str, over: int) -> str:
@@ -788,6 +792,10 @@ def bu2_does_it_ask(path: str) -> str:
 
 def bu2_stands_in(path: str) -> str:
     return f"the page's text stands in `{escaped(path)}`"
+
+
+def bu2_also_names(pattern: str) -> str:
+    return f"a departure also names `{escaped(pattern)}` now"
 
 
 def bu2_reason(reason: str) -> str:

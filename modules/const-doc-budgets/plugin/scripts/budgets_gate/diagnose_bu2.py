@@ -50,8 +50,7 @@ ENDS = Ends(
     by_hand={
         **LEFT_OPEN,
         "MOVED": "the page's text stands as it was, but no more at its own path, or its path is a link now",
-        "WIDE": "the page is lifted in another way than by its own path, or another entry changed or lifts"
-        " more",
+        "WIDE": "the page is lifted in another way than by its own path, or an entry changed or lifts more",
     },
 )
 
@@ -111,16 +110,27 @@ def _judged(kept: Kept, before: Began, now: State, run: Run) -> Verdict | Questi
     told = [messages.bu2_reason(entry.reason) for entry in lifts]
     others = [messages.bu0_lifted_now(each) for each in sorted(now.lifted - was.lifted - {path})]
     changed = not all(any(_keeps(new, old) for new in entries) for old in was.dials.departures)
-    if not lifts or others or changed:
-        return ENDS.named("WIDE", *told, *others)
+    more = [each for new in entries for each in _added(new, was.dials.departures) if not _is(path, each)]
+    if not lifts or others or changed or more:
+        return ENDS.named("WIDE", *told, *others, *map(messages.bu2_also_names, more))
     return ENDS.named("DECLARED", *told)
 
 
+def _is(path: str, pattern: str) -> bool:
+    """Whether a pattern is this path and no other. One with no slash takes the name in every folder."""
+    return "/" in pattern and pattern.removeprefix("/") == path
+
+
 def _is_of(path: str, patterns: Sequence[str]) -> bool:
-    """Whether an entry names this path itself, and does not take it out again. A pattern with no slash takes
-    the name in every folder."""
-    named = any("/" in each and each.removeprefix("/") == path for each in patterns)
-    return named and not any(each in (f"!{path}", f"!/{path}") for each in patterns)
+    """Whether an entry names this path itself, and does not take it out again."""
+    out = (each.removeprefix("!") for each in patterns if each.startswith("!"))
+    return any(_is(path, each) for each in patterns) and not any(_is(path, each) for each in out)
+
+
+def _added(new: Departure, stood: Sequence[Departure]) -> list[str]:
+    """The patterns of an entry that did not stand in it before; each of them, where the entry is new."""
+    old = next((each.paths for each in stood if _keeps(new, each)), ())
+    return [each for each in new.paths if each not in old]
 
 
 def _keeps(new: Departure, old: Departure) -> bool:

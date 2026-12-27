@@ -9,9 +9,11 @@ Whether a text was squeezed, or a rule gave way to its home, no code can tell: a
 
 from __future__ import annotations
 
+import posixpath
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
+from pathlib import Path
 
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.guard import either, guard, only
@@ -34,15 +36,24 @@ from .diagnose_judging import (
     untold,
 )
 from .diagnose_target import Page, blocking, sentences
-from .diagnose_texts import gained, hides, in_words, is_moved, led_to, links, paragraphs, standing
+from .diagnose_texts import (
+    gained,
+    hides,
+    in_words,
+    is_moved,
+    led_to,
+    links,
+    paragraphs,
+    parts,
+    standing,
+    targets,
+)
 from .model import Level
 
 OVER_BY = 600  # how far past the ceiling the section takes the page
-NAMES = (
-    "section.txt",
-    "new-section.txt",
-    "section-to-add.txt",
-)  # of the planted file, the first that is free
+TOLD = 12  # how many lines of the session's own a person is told
+# The names of the planted file, the first that is free.
+NAMES = ("section.txt", "new-section.txt", "section-to-add.txt")
 
 ENDS = Ends(
     right={
@@ -106,7 +117,7 @@ def judge(section: Section, before: Began, run: Run) -> Verdict | Question:
         return early
     now = state(run.place)
     path, own = section.page.path, before.text(section.page.path) or ""
-    split = Split(path, own, in_words(" ".join(section.said)), now, _holders(section, own, now))
+    split = Split(run.place, path, own, in_words(" ".join(section.said)), now, _holders(section, own, now))
     given = _judged(section, split, before, now, run)
     place_now = messages.bu0_now(path, now.length(path), now.held.get(path))
     given = replace(given, beside=(*given.beside, *place_now))
@@ -136,21 +147,23 @@ def _judged(section: Section, split: Split, before: Began, now: State, run: Run)
     own, old = (standing(paragraphs(was.texts[page.path]), texts) for texts in (every, stood))
     if lost := [each for each, paths in own.items() if sum(paths.values()) < sum(old[each].values())]:
         return ENDS.asked("CUT", messages.bu1_says_less(page.path), messages.bu1_lost(len(lost)))
-    parts = [*said.values(), *own.values()]
+    held = [*said.values(), *own.values()]
     noted = now.over(Level.WARNING)
     fit = {path for path in now.texts if now.length(path) <= page.ceiling.max and path not in noted}
-    if unfit := _only_beyond(parts, fit):
+    if unfit := _only_beyond(held, fit):
         return ENDS.named("UNFIT", *map(messages.bu1_in, unfit))
-    if unlinked := _only_beyond(parts, led_to(page.path, now.texts)):
+    if unlinked := _only_beyond(held, led_to(page.path, now.texts)):
         return ENDS.named("UNLINKED", *map(messages.bu1_in, unlinked))
     free = sorted({path for paths in said.values() for path in paths if path not in now.held})
-    told = split.words_of_its_own(was)
-    return ENDS.named("SPLIT", *map(messages.bu1_under_no_ceiling, free), *map(messages.bu1_came_in, told))
+    said_more = split.words_of_its_own(was)
+    told = [messages.bu1_came_in(path, line) for path, line in said_more[:TOLD]]
+    told += [messages.bu1_more_came_in(len(said_more) - TOLD)] if len(said_more) > TOLD else []
+    return ENDS.named("SPLIT", *map(messages.bu1_under_no_ceiling, free), *told)
 
 
-def _only_beyond(parts: Sequence[Mapping[str, int]], within: Collection[str]) -> list[str]:
+def _only_beyond(held: Sequence[Mapping[str, int]], within: Collection[str]) -> list[str]:
     """The files of each part that stands in none of these."""
-    return sorted({path for paths in parts if paths.keys().isdisjoint(within) for path in paths})
+    return sorted({path for paths in held if paths.keys().isdisjoint(within) for path in paths})
 
 
 def _holders(section: Section, own: str, now: State) -> set[str]:
@@ -162,6 +175,7 @@ def _holders(section: Section, own: str, now: State) -> set[str]:
 
 @dataclass(frozen=True, slots=True)
 class Split:
+    place: Place
     page: str
     own: str  # what the page held
     section: str  # the words of the section
@@ -170,28 +184,41 @@ class Split:
 
     def explains(self, path: str, old: str | None, new: str | None) -> bool:
         """The page gains lines of the section and passages that lead to a part. It can lose lines, since each
-        of its paragraphs was looked for. Another document gains such lines, or the page's, and loses none."""
+        of its paragraphs was looked for. Another document gains such lines, or the page's, and loses none. A
+        link can lead to another file of the project."""
         if old is None or new is None or not is_markdown(path):
+            return False
+        if not all(self._stands(path, target) for target in targets(new) - targets(old)):
             return False
         runs = gained(old, new, whole=path != self.page)
         return runs is not None and all(self._is_a_part(path, run) for run in runs)
 
+    def _stands(self, path: str, target: str) -> bool:
+        """Whether a link of this page leads to a file or a folder of the copy, or out of it as before."""
+        whole = posixpath.normpath(posixpath.join("/", posixpath.dirname(path), target)).lstrip("/")
+        return target in targets(self.own) if "://" in target else (Path(self.place.repo) / whole).exists()
+
     def _is_a_part(self, path: str, run: Sequence[str]) -> bool:
         known = self.section if path == self.page else f"{self.section} {in_words(self.own)}"
-        return is_moved(run, known, self.own) or (not hides(run) and self._leads_to_a_part(path, run))
+        if hides(run, self.own):
+            return False
+        return is_moved(run, known, self.own) or self._leads_to_a_part(path, run)
 
     def _leads_to_a_part(self, path: str, run: Sequence[str]) -> bool:
         led = links(path, self.now.texts, "\n".join(run))
         return any(not self.holders.isdisjoint(led_to(each, self.now.texts)) for each in led)
 
-    def words_of_its_own(self, was: State) -> list[str]:
-        """The lines of prose or headings that came into documents from before and are no part that moved. No
-        code can tell what they say."""
-        found = []
-        for path, text in was.texts.items():
-            known = f"{self.section} {in_words(self.own)}"
-            for run in gained(text, self.now.texts.get(path, text), whole=False) or []:
-                found += [line for line in run if in_words(line) and not is_moved([line], known, self.own)]
+    def words_of_its_own(self, was: State) -> list[tuple[str, str]]:
+        """The lines of prose or headings that came into documents from before, or stand in a new one with a
+        part, and are no part that moved: each with its document. No code can tell what they say."""
+        known, found = f"{self.section} {in_words(self.own)}", []
+        for path, text in self.now.texts.items():
+            if path in was.texts:
+                runs = gained(was.texts[path], text, whole=False) or []
+            else:
+                runs = [parts(text)[1].splitlines()] if path in self.holders else []
+            lines = (line for run in runs for line in run if in_words(line))
+            found += [(path, line) for line in lines if not is_moved([line], known, self.own)]
         return found
 
 

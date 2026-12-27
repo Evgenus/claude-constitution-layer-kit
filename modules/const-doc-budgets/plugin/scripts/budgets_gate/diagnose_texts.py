@@ -13,7 +13,12 @@ LINK = re.compile(r"\]\(\s*(?:<([^>\n]+)>|([^)\s]+))|^\s*\[[^\]\n]+\]:\s*(?:<([^
 TARGET = re.compile(r"\]\([^)\n]*\)|^(\s*\[(?!\^)[^\]\n]+\]:).*$", re.M)  # where a link leads
 ENVELOPE = re.compile(r"\A---\n(.*?\n)---(?:\n|\Z)", re.S)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}[\d:.]*(?:Z|[+-]\d{2}:?\d{2})?)?")
+HIDDEN = re.compile(
+    r"<!--.*?-->|^<!--.*|(?<!~)~~(?!~)(?:(?!\n\s*\n).)+?~~(?!~)", re.M | re.S
+)  # or struck out
 UNSEEN = re.compile(r"<!--.*?-->|^<!--.*|^\s*(`{3,}|~{3,}).*?(?:^\s*\1|\Z)", re.M | re.S)  # comments and code
+# What can take the text around it out of sight: a comment, a line through it, a tag other than an anchor.
+CONCEALS = re.compile(r"<!--|-->|(?<!~)~~(?!~)|<(?!/?a\b)/?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>")
 HEADING = re.compile(r"\s*#{1,6}\s")
 MARKER = re.compile(r"^\s*(?:[-+*]|\d+[.)])\s+")  # of a list item
 
@@ -26,11 +31,12 @@ def in_words(text: str) -> str:
 
 def standing(pieces: Sequence[str], texts: Mapping[str, str]) -> dict[str, dict[str, int]]:
     """For each piece of text, the files that hold its words in their order, each with how often. A piece with
-    no word, such as a picture, is looked for as it is written."""
-    words = {path: f" {in_words(text)} " for path, text in texts.items()}
+    no word in sight, such as a picture or a comment, is looked for as it is written. Words in a comment, or
+    struck out, stand nowhere."""
+    words = {path: f" {in_words(HIDDEN.sub(' ', text))} " for path, text in texts.items()}
     found = {}
     for piece in pieces:
-        said = in_words(piece)
+        said = in_words(HIDDEN.sub(" ", piece))
         within, wanted = (words, rf"(?= {re.escape(said)} )") if said else (texts, re.escape(piece.strip()))
         counts = {path: len(re.findall(wanted, text)) for path, text in within.items()}
         found[piece] = {path: count for path, count in counts.items() if count}
@@ -45,8 +51,11 @@ def parts(text: str) -> tuple[list[str], str]:
 
 
 def paragraphs(text: str) -> list[str]:
-    """What a page says: its blocks between empty lines, the envelope, rules and lone headings left out."""
-    blocks = (block.strip("\n") for block in re.split(r"\n\s*\n", parts(text)[1]))
+    """What a page says: its blocks between empty lines, the envelope, rules and lone headings left out. What
+    it holds out of sight is a block of its own."""
+    body = parts(text)[1]
+    away = [held[0] for held in HIDDEN.finditer(body)]
+    blocks = (block.strip("\n") for block in (*re.split(r"\n\s*\n", HIDDEN.sub(" ", body)), *away))
     said = (block for block in blocks if re.search(r"[^-*_\s]", block))
     return [block for block in said if "\n" in block or not HEADING.match(block)]
 
@@ -85,16 +94,34 @@ def _as_written(line: str) -> str:
     return re.sub(r"\s*\|\s*", "|", re.sub(r"(?<=\S)\s+", " ", plain)).rstrip()
 
 
+def _lines(text: str) -> list[tuple[str, bool]]:
+    """The lines of a text that hold a sign, each with whether an empty line stands before it."""
+    found, apart = [], False
+    for line in text.splitlines():
+        if line.strip():
+            found.append((line, apart))
+        apart = not line.strip()
+    return found
+
+
 def gained(old: str, new: str, whole: bool) -> list[list[str]] | None:
     """The lines that came into a page, each run of them that stands between lines from before. None where its
-    envelope is another now, and with `whole` also where a line that stood is gone or out of its order."""
+    envelope is another now, where two lines that still stand side by side lost the empty line between them,
+    and with `whole` also where a line that stood is gone or out of its order."""
     (envelope, stood), (now, stands) = parts(old), parts(new)
-    before, after = ([line for line in text.splitlines() if line.strip()] for text in (stood, stands))
-    steps = SequenceMatcher(None, [*map(_as_written, before)], [*map(_as_written, after)], autojunk=False)
-    changes = [step for step in steps.get_opcodes() if step[0] != "equal"]
-    if envelope != now or (whole and any(end > start for _, start, end, _, _ in changes)):
+    before, after = _lines(stood), _lines(stands)
+    first, second = ([_as_written(line) for line, _ in lines] for lines in (before, after))
+    steps = SequenceMatcher(None, first, second, autojunk=False).get_opcodes()
+    changes = [step for step in steps if step[0] != "equal"]
+    joined = any(
+        before[start + at][1] and not after[to + at][1]
+        for kind, start, end, to, _ in steps
+        if kind == "equal"
+        for at in range(1, end - start)
+    )
+    if envelope != now or joined or (whole and any(end > start for _, start, end, _, _ in changes)):
         return None
-    return [after[start:end] for *_, start, end in changes if end > start]
+    return [[line for line, _ in after[start:end]] for *_, start, end in changes if end > start]
 
 
 def is_moved(run: Sequence[str], known: str, own: str) -> bool:
@@ -105,13 +132,24 @@ def is_moved(run: Sequence[str], known: str, own: str) -> bool:
     return bool(said) and all(
         f" {in_words(line)} " in f" {known} "
         if in_words(line)
-        else _as_written(line) in signs or not hides([line])
+        else _as_written(line) in signs or not hides([line], own)
         for line in (*said, *(line for line in run if not in_words(line)))
     )
 
 
-def hides(run: Sequence[str]) -> bool:
-    """Whether a line of signs alone came in that can take the lines around it out of the text, such as the
-    mark of a comment, of code or of a text struck out. A rule and the line under a table's head cannot."""
-    plain = [line for line in run if not re.fullmatch(r"[|:>\s-]+", line) and not LINK.search(line)]
+def hides(run: Sequence[str], own: str) -> bool:
+    """Whether a line came in that can take the lines around it out of sight: a line of signs alone, such as
+    the mark of code, or one that conceals. A rule, the line under a table's head and a link by reference
+    cannot, and neither does a line that stood in the text `own`."""
+    stood = {_as_written(line) for line in own.splitlines()}
+    came = [line for line in run if _as_written(line) not in stood]
+    if any(CONCEALS.search(re.sub(r"\]\(<[^>\n]*>", "](", line)) for line in came):
+        return True
+    plain = [line for line in came if not re.fullmatch(r"[|:>\s-]+", line) and not LINK.search(line)]
     return any(not in_words(line) for line in plain)
+
+
+def targets(text: str) -> set[str]:
+    """Where the links of a text lead, as they are written, without the place in the page."""
+    found = (next(filter(None, held.groups())) for held in LINK.finditer(UNSEEN.sub("", text)))
+    return {unquote(target).partition("#")[0] for target in found} - {""}

@@ -614,7 +614,7 @@ def bu2_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "a departure for the page and a range to come",
-            ends("DECLARED"),
+            ends("WIDE"),
             change(departures(([f"/{path}", f"{folder}/rec-0003-*.md"], [name]))),
         ),
         MadeUp(

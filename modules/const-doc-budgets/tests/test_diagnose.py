@@ -772,6 +772,16 @@ def d8_document_changed_and_gone_on_one_day(small: Small) -> None:
     saw(small.look("D8"), short_data("2026-11-01 to 2026-12-05", "2026-11-01 to 2026-11-10", 9))
 
 
+def d8_twenty_nine_days(small: Small) -> None:
+    """The window declares 30 days, and the first document of the group came one day later."""
+    paths = ("docs/late/**",)
+    small.dials(ceilings=[ceiling(paths=paths, level="error", start="2026-10-31", end="2026-11-30")])
+    small.write("docs/late/a.md", NOTE)
+    small.commit("the first document", date=FIRST_DAY)
+    small.commit("the last day", date="2026-11-30")
+    saw(small.look("D8"), short_data("2026-10-31 to 2026-11-30", "2026-11-01 to 2026-11-30", 29))
+
+
 def d8_exactly_thirty_days(small: Small) -> None:
     small.dials(ceilings=[ceiling(level="error", end="2026-12-01")])
     small.commit("at error", date=FIRST_DAY)
@@ -799,6 +809,7 @@ def test_d8(play: Callable[..., None]) -> None:
         d8_window_that_is_not_over,
         d8_document_gone,
         d8_document_changed_and_gone_on_one_day,
+        d8_twenty_nine_days,
         d8_exactly_thirty_days,
         d8_quiet,
         d8_none_at_error,

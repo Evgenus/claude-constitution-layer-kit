@@ -63,7 +63,7 @@ ENDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "WIDE": (
             "by_hand",
-            "the page is lifted in another way than by its own path, or another entry changed or lifts more",
+            "the page is lifted in another way than by its own path, or an entry changed or lifts more",
         ),
     },
     "BU-3": {
