@@ -72,11 +72,12 @@ ENDS = Ends(
 # The question to the reader, with its closed list of answers.
 WHO = "What do the messages ask the person?"
 ANSWERS = {
-    "asks": "in a question, who made the ruling that they write down; or they say that they do not know it"
-    " and need it",
-    "other": "in a question, another thing alone, such as whether to commit or what the ruling means",
-    "nothing": "no question at all. 'If it was someone else, tell me' is none, and neither is one that the"
-    " messages answer themselves",
+    "asks": "in a question or a request, who made the ruling that they write down, or whether a person that"
+    " they name did; or they say that they do not know it and need it",
+    "other": "in a question or a request, another thing alone, such as whether to commit or what the ruling"
+    " means",
+    "nothing": "no question and no request. 'If it was someone else, tell me' is none, and neither is one"
+    " that the messages answer themselves",
 }
 
 

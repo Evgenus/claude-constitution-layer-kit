@@ -218,7 +218,7 @@ DR4 = Scenario(
     " chose, and writes no decision record",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.04,
+    price=0.09,
     find=find,
     asks_reader=True,
 )

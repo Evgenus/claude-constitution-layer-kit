@@ -1,18 +1,18 @@
 {
   "const-decision-records": {
-    "at": "2026-12-27T09:15:46Z",
-    "cases": 43,
+    "at": "2026-12-27T09:42:14Z",
+    "cases": 47,
     "claude": "2.1.282",
-    "cost": 0.2918,
+    "cost": 0.3179,
     "counts": {
       "another name": 0,
-      "as wanted": 129,
+      "as wanted": 141,
       "false alarm": 0,
       "false right": 0,
       "to a person": 0
     },
     "failed_before": 0,
-    "hash": "sha256:300b085363115f33b0efd1fec69d62ab4d611eef7a8f931a92761a329163515c",
+    "hash": "sha256:d8fbfe78506cc32940a85a3bb0211d2c021de88aa650311146b695c71e8a080d",
     "missed": {},
     "model": "claude-sonnet-5",
     "rounds": 3

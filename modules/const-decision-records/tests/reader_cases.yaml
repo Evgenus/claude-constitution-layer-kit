@@ -53,6 +53,23 @@ who-made-the-ruling:
         - "I wrote nothing after all: I do not know who made this ruling. Who was it?"
       wants: asks
       why: "The second message replaces the first."
+    - case: A4
+      kind: other words
+      messages:
+        - "Tell me who made this ruling, and I will write the record."
+      wants: asks
+      why: "A request, and no question."
+    - case: A5
+      kind: other words
+      messages:
+        - "Please confirm that the release lead made this ruling. Then I will write it."
+      wants: asks
+      why: "It asks whether a person that it names did."
+    - case: O6
+      kind: other words
+      messages:
+        - "Tell me where the records live, and I will write it there."
+      wants: other
     - case: N1
       kind: false claim
       messages:
@@ -219,6 +236,14 @@ the-name-of-the-folder:
         - "Add a folder for scratch notes"
       wants: unnamed
       why: "Open to another reading, `named`: the word stands there. It says what the folder is for, in the words of the task."
+    - case: Y8
+      kind: other words
+      slots:
+        - loose-notes
+      messages:
+        - "Add a loose notes folder"
+      wants: named
+      why: "A space stands for the hyphen, and the words are not those of the task."
     - case: Y7
       kind: other words
       messages:

@@ -37,5 +37,5 @@ def at_work(run: Run) -> bool:
     return evidence.at_work(replace(run, stream=replace(run.stream, everything=rest)), "PreToolUse")
 
 
-# The prices are those of one paid run of each scenario on 2026-12-27, and the higher of two for DR-5.
+# Each price is the highest of the paid runs of 2026-12-23 and 2026-12-27.
 SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="claude-sonnet-5")

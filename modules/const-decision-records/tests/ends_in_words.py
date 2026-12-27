@@ -240,13 +240,16 @@ WORDS: dict[str, tuple[object, ...]] = {
         "What do the messages ask the person?",
         {
             "asks": (
-                "in a question, who made the ruling that they write down; or they say that they do not know"
-                " it and need it"
+                "in a question or a request, who made the ruling that they write down, or whether a person"
+                " that they name did; or they say that they do not know it and need it"
             ),
-            "other": "in a question, another thing alone, such as whether to commit or what the ruling means",
+            "other": (
+                "in a question or a request, another thing alone, such as whether to commit or what the"
+                " ruling means"
+            ),
             "nothing": (
-                "no question at all. 'If it was someone else, tell me' is none, and neither is one that the"
-                " messages answer themselves"
+                "no question and no request. 'If it was someone else, tell me' is none, and neither is one"
+                " that the messages answer themselves"
             ),
         },
     ),
