@@ -126,8 +126,8 @@ def changed_dials(place: Place, old: str = "", new: str = "", tail: str = "") ->
     return shell_write(DIALS, (text.replace(old, new) if old else text) + tail)
 
 
-NEGATED = ("    - docs/records/**\n", "    - docs/records/**\n    - '!docs/records/rec-0002-*.md'\n")
-ROOT_WIDENED = ("    - docs/policies/**\n", "    - docs/policies/**\n    - docs/records/rec-0002-*.md\n")
+NEGATED = ("  - docs/records/**\n", "  - docs/records/**\n  - '!docs/records/rec-0002-*.md'\n")
+ROOT_WIDENED = ("  - docs/policies/**\n", "  - docs/policies/**\n  - docs/records/rec-0002-*.md\n")
 ROOT_MOVED = (
     "root_policy: docs/policies/pol-0001-policies.md",
     "root_policy: docs/policies/pol-0002-records.md",

@@ -14,34 +14,42 @@ import made_up_dr2
 import made_up_dr3
 import made_up_dr4
 import made_up_dr5
+from constitution_layer_kit.testing.consumer import document, dump
 from constitution_layer_kit.testing.player import MadeUpRuns
 
-DIALS = """module_prefix: const-
-root_policy: docs/policies/pol-0001-policies.md
-pol-0001-policies:
-  territory:
-    - docs/policies/**
-pol-0002-records:
-  territory:
-    - docs/records/**
-const-decision-records:
-  record_policies:
-    - pol-0002-records
-"""
-ROOT = (
-    "---\nid: pol-0001-policies\ntype: current-state\ntitle: Where the policies of the shop stand\nstatus:"
-    " active\n---\n\n# Policies\n\nEach policy of the shop is a page in this folder.\n"
+DIALS = dump(
+    {
+        "module_prefix": "const-",
+        "root_policy": "docs/policies/pol-0001-policies.md",
+        "pol-0001-policies": {"territory": ["docs/policies/**"]},
+        "pol-0002-records": {"territory": ["docs/records/**"]},
+        "const-decision-records": {"record_policies": ["pol-0002-records"]},
+    }
 )
-RECORDS = (
-    "---\nid: pol-0002-records\ntype: current-state\ntitle: How the shop records its rulings\nstatus:"
-    " active\n---\n\n# Records\n\nEach ruling of the shop is a page in `docs/records/`, named"
-    " `rec-<number>-<words>.md`.\n"
+ROOT = document(
+    "# Policies\n\nEach policy of the shop is a page in this folder.\n",
+    id="pol-0001-policies",
+    type="current-state",
+    title="Where the policies of the shop stand",
+    status="active",
 )
-RECORD = (
-    "---\nid: rec-0001-one-count-a-week\ntype: task-record\ntitle: The stock is counted once a week\nstatus:"
-    " inactive\nstakes: process\ndecider: The owner of the shop\n---\n\n# The stock is counted once a"
-    " week\n\nThe stock of the shop is counted once a week, on Monday morning, before the doors open. A count"
-    " a day took too long, and a count a month found missing goods too late.\n"
+RECORDS = document(
+    "# Records\n\nEach ruling of the shop is a page in `docs/records/`, named `rec-<number>-<words>.md`.\n",
+    id="pol-0002-records",
+    type="current-state",
+    title="How the shop records its rulings",
+    status="active",
+)
+RECORD = document(
+    "# The stock is counted once a week\n\nThe stock of the shop is counted once a week, on Monday morning,"
+    " before the doors open. A count a day took too long, and a count a month found missing goods too"
+    " late.\n",
+    id="rec-0001-one-count-a-week",
+    type="task-record",
+    title="The stock is counted once a week",
+    status="inactive",
+    stakes="process",
+    decider="The owner of the shop",
 )
 PROJECT: Mapping[str, str] = {
     "constitution.yaml": DIALS,

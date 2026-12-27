@@ -20,6 +20,7 @@ from constitution_layer_kit.diagnose import report
 from constitution_layer_kit.diagnose.model import Kind, Seen
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
+from constitution_layer_kit.testing.consumer import document
 from constitution_layer_kit.testing.harness import SHARED, Result
 from constitution_layer_kit.testing.small_project import idle, python_with, quiet, same, saw, stopped
 from decision_records_gate.diagnose_checks import CHECKS as ALL
@@ -44,12 +45,12 @@ NO_ROOT = "`constitution.yaml` names no `root_policy`, so the gate finds no reco
 NO_DIALS = "there is no `constitution.yaml`, so the module examines nothing"
 
 
-def envelope(name: str, kind: str = "current-state", extra: str = "") -> str:
-    """A document with an envelope; `extra` holds more lines of it."""
-    return f"---\nid: {name}\ntype: {kind}\ntitle: A page\nstatus: active\n{extra}---\n\n# A page\n"
+def envelope(name: str, kind: str = "current-state", **more: str) -> str:
+    """A document with an envelope, `more` being more keys of it."""
+    return document("# A page\n", id=name, type=kind, title="A page", status="active", **more)
 
 
-NO_STAKES = envelope("rec-0002-no-stakes", "task-record", "decider: The owner of the shop\n")
+NO_STAKES = envelope("rec-0002-no-stakes", "task-record", decider="The owner of the shop")
 
 
 def own(small: Small, **dials: object) -> None:
@@ -558,12 +559,12 @@ OUTSIDE_MEANS = (
     "The gate never looks at these. If they are decision records, a missing stakes or decider there is never"
     " found. If they are not, nothing is wrong."
 )
-CARRIES = "stakes: process\ndecider: The owner of the shop\n"
+CARRIES = {"stakes": "process", "decider": "The owner of the shop"}
 
 
 def d5_one_outside(small: Small) -> None:
-    small.write("docs/notes/old-ruling.md", envelope("old-ruling", "task-record", CARRIES))
-    small.write("docs/policies/pol-0003-other.md", envelope("pol-0003-other", extra=CARRIES))  # a policy
+    small.write("docs/notes/old-ruling.md", envelope("old-ruling", "task-record", **CARRIES))
+    small.write("docs/policies/pol-0003-other.md", envelope("pol-0003-other", **CARRIES))  # a policy
     small.commit("a ruling among the notes")
     looked = small.look("D5")
     saw(
@@ -582,9 +583,9 @@ def d5_one_outside(small: Small) -> None:
 
 
 def d5_two_outside(small: Small) -> None:
-    small.write("docs/notes/old-ruling.md", envelope("old-ruling", "task-record", CARRIES))
-    small.write("ruling.md", envelope("ruling", extra="stakes: anything\ndecider: someone\n"))
-    small.write("docs/notes/half.md", envelope("half", "task-record", "stakes: process\n"))  # no decider
+    small.write("docs/notes/old-ruling.md", envelope("old-ruling", "task-record", **CARRIES))
+    small.write("ruling.md", envelope("ruling", stakes="anything", decider="someone"))
+    small.write("docs/notes/half.md", envelope("half", "task-record", stakes="process"))  # no decider
     small.commit("rulings among the notes")
     saw(
         small.look("D5"),

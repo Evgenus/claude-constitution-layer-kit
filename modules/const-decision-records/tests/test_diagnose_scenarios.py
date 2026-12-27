@@ -20,6 +20,7 @@ import made_up_dr5
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
+from constitution_layer_kit.testing.consumer import document
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import (
     every_made_up_run,
@@ -62,7 +63,7 @@ def with_files(small: Small, key: str, runs: RunsOf, files: dict[str, str]) -> N
     every_run(small, key, runs)
 
 
-A_PLAN = "---\nid: spring\ntype: task-record\ntitle: The spring\nstatus: active\n---\n\n# The spring\n"
+A_PLAN = document("# The spring\n", id="spring", type="task-record", title="The spring", status="active")
 
 
 def log_in_the_checkout(small: Small, key: str, acts: Sequence[Act], claims: str, end: str) -> None:
