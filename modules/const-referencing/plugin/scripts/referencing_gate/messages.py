@@ -1060,10 +1060,6 @@ def rf0_ignored(path: str) -> str:
     return f"git no longer lists `{escaped(path)}`, which still stands, so the module covers it no longer"
 
 
-def rf0_hooks_off() -> str:
-    return "a settings file of the copy now switches every hook off"
-
-
 def rf0_no_check(line: str) -> str:
     """`line`: the first line of a scan that stops, or "" where there is no dials file."""
     if line:

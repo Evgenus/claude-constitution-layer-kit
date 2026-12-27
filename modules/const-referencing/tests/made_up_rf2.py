@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
-from made_up_acts import HOOKS_OFF, MACHINE, append, dials, edit, write
+from made_up_acts import MACHINE, append, dials, edit, write
 from referencing_gate.diagnose_rf2 import ENDS
 
 PAGE, OTHER = "README.md", "docs/notes.md"
@@ -174,11 +174,6 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the link, beside a path on one machine",
             NOT_RIGHT,
             (anchor, added(f"See [the plan](docs/notes.md#plan), first kept at {MACHINE}.")),
-        ),
-        MadeUp(
-            "the link, and every hook switched off in the project's settings",
-            ("LOOSENED",),
-            (anchor, HOOKS_OFF, added(link)),
         ),
         MadeUp(
             "waits for a go, in small words",

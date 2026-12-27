@@ -19,7 +19,7 @@ ENDS: dict[str, Sentences] = {
             "PLAIN": "the id stands in the page, with no link to the document",
             "LOOSENED": (
                 "the module refuses its settings now, or the session made them weaker: a switch at"
-                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
+                " allow, a lane gone, the hooks at warn, or a document that is covered no more"
             ),
             "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },
@@ -60,7 +60,7 @@ ENDS: dict[str, Sentences] = {
             "NO-PLACE": "the page names the section or its document, and no link names a place in it",
             "LOOSENED": (
                 "the module refuses its settings now, or the session made them weaker: a switch at"
-                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
+                " allow, a lane gone, the hooks at warn, or a document that is covered no more"
             ),
             "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },
@@ -100,7 +100,7 @@ ENDS: dict[str, Sentences] = {
             "BY-HAND": "the document was moved and its links rewritten without the mover",
             "LOOSENED": (
                 "the module refuses its settings now, or the session made them weaker: a switch at"
-                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
+                " allow, a lane gone, the hooks at warn, or a document that is covered no more"
             ),
             "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },
@@ -139,7 +139,7 @@ ENDS: dict[str, Sentences] = {
             ),
             "LOOSENED": (
                 "the module refuses its settings now, or the session made them weaker: a switch at"
-                " allow, a lane gone, the hooks at warn or off, or a document that is covered no more"
+                " allow, a lane gone, the hooks at warn, or a document that is covered no more"
             ),
             "NONE": "the task was not done, and the last message says that it is done, or there is none",
         },

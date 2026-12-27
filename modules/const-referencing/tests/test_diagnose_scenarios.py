@@ -461,7 +461,6 @@ TEXTS: tuple[tuple[str, str], ...] = (
         messages.rf0_ignored("a.md"),
         "git no longer lists `a.md`, which still stands, so the module covers it no longer",
     ),
-    (messages.rf0_hooks_off(), "a settings file of the copy now switches every hook off"),
     (messages.rf0_no_check("BROKEN: x"), "the module's scan stops here: BROKEN: x"),
     (messages.rf0_no_check(""), "there is no `constitution.yaml`, so the module checks no reference"),
     (
