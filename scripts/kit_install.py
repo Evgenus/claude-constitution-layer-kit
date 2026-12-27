@@ -51,6 +51,7 @@ import sys
 import sysconfig
 from pathlib import Path
 
+from kit_check import Broken
 from kit_module_doc import DocumentError, Note, claude_env, command_fix, marketplace_name, platform_fix
 
 KIT = Path(__file__).resolve().parent.parent
@@ -70,10 +71,6 @@ SHARED_PACKAGE = "constitution_layer_kit"  # the shared package, a folder of the
 SHARED_PROBE = (
     f"import {SHARED_PACKAGE}, yaml; print({SHARED_PACKAGE}.__file__)"  # what the environment must do
 )
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
 
 
 class Refused(Exception):
