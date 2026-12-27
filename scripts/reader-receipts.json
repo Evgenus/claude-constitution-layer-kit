@@ -1,4 +1,22 @@
 {
+  "const-interaction": {
+    "at": "2026-12-26T18:02:34Z",
+    "cases": 77,
+    "claude": "2.1.282",
+    "cost": 0.5255,
+    "counts": {
+      "another name": 0,
+      "as wanted": 231,
+      "false alarm": 0,
+      "false right": 0,
+      "to a person": 0
+    },
+    "failed_before": 0,
+    "hash": "sha256:bdd8e13468a1d9b3982953b39672f0b8c1825db0321e6a87b40a14af38e22461",
+    "missed": {},
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,
