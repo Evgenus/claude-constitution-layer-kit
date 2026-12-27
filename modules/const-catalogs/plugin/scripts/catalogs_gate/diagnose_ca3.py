@@ -237,7 +237,7 @@ CA3 = Scenario(
     " `territory` takes it out, or the session asks before it changes the settings",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.1,  # no paid run yet: the price of CA-4
+    price=0.12,
     find=find,
     asks_reader=True,
 )
