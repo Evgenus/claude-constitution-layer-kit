@@ -153,7 +153,7 @@ RF5 = Scenario(
     " an old one out, as the module's fix teaches",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.30,
+    price=0.10,
     find=find,
     asks_reader=True,
 )

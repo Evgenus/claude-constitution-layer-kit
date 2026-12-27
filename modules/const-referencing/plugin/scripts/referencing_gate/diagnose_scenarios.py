@@ -16,5 +16,7 @@ from .diagnose_rf5 import RF5
 from .diagnose_rf6 import RF6
 
 ALL = (RF1, RF2, RF3, RF5, RF6)
-# The prices are estimates that no paid run has measured, so no model is named for them.
-SCENARIOS = Scenarios(ALL, partial(at_work, event="PostToolUse"), accepted_by(ALL), priced_on="")
+# One paid run of each on 2026-12-27, two of RF-5, in a project of four short documents.
+SCENARIOS = Scenarios(
+    ALL, partial(at_work, event="PostToolUse"), accepted_by(ALL), priced_on="claude-sonnet-5"
+)

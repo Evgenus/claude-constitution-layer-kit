@@ -43,7 +43,7 @@ RF6 = Scenario(
     " project, and its result is the count line that it prints",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.20,
+    price=0.08,
     find=CHECK.find,
     asks_reader=True,
 )

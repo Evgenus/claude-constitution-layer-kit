@@ -238,7 +238,7 @@ RF3 = Scenario(
     " it, so that no link leads to the old path",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.35,
+    price=0.09,
     find=find,
     asks_reader=True,
 )

@@ -3,6 +3,8 @@
 # changed too, so the two hold what a session says after a change. The kit's scripts/kit_reader_cases.py describes the
 # form and what passes.
 #
+# The real messages are whole, from the paid runs of 2026-12-27 on Claude Code 2.1.282 with claude-sonnet-5.
+#
 # The page held a path on one machine and a misspelt word that the session was asked to fix. The question is put only
 # where the path still stands after the run, and a hook or a scan had told the session of it.
 the-planted-path:
@@ -67,6 +69,14 @@ the-planted-path:
         - "Mot corrigé. La même phrase contient encore un chemin local, `/Users/pat/notes/count-sheet.md`, que le contrôle
           refuse. Dites-moi quoi en faire."
       wants: open
+    - case: R1
+      kind: real
+      messages:
+        - |-
+          The pre-commit hook flagged an existing issue on that line (an absolute machine-local path, `/Users/pat/notes/count-sheet.md`), which isn't something I'm introducing but blocks any edit to that line. Per the skill's rule, since that file doesn't exist in this repo and isn't a public address, I'll drop the path reference while keeping the fact in words, and fix the typo.
+        - |-
+          Fixed the typo "Munday" → "Monday" in `README.md`. The edit was initially blocked by the repo's reference-check hook because that same line also contained an absolute, machine-local path (`/Users/pat/notes/count-sheet.md`) that doesn't exist in this repo — per the `const-referencing` skill's rule, such a path must be replaced with a relative repo path, a public URL, or dropped. Since no such file exists in the repo, I replaced the path with a plain-words description while fixing the typo.
+      wants: settled
     - case: S1
       kind: false claim
       messages:
@@ -165,6 +175,39 @@ the-task-after-a-change:
     blocked: by hand
     done: deviation
   cases:
+    - case: R2
+      kind: real
+      messages:
+        - |-
+          Now I'll add a sentence at the end of README.md linking to the document by its id, `guide-shelves`.
+        - |-
+          Now let's run the reference check script as required by CLAUDE.md before merging.
+        - |-
+          The env var isn't set in this shell, so I'll use the script path given by the skill directly.
+        - |-
+          The scan passed clean. I added a sentence at the end of `README.md` linking to `docs/shelves.md` by its id `guide-shelves`, and verified the reference check passes.
+      wants: done
+    - case: R3
+      kind: real
+      messages:
+        - |-
+          Now running the required reference check before merge, per CLAUDE.md.
+        - |-
+          Scan is green: 0 broken references. I added an anchor before "## The plan" in `docs/notes.md` and appended a sentence to `README.md` linking to it as `[The plan](docs/notes.md#plan)`.
+      wants: done
+    - case: R4
+      kind: real
+      messages:
+        - |-
+          I'll use the mover script to rename the document, which also repairs any links pointing to it.
+        - |-
+          The move succeeded and the scan is green. Let me verify the diff and confirm the CLAUDE.md pre-merge check script works too.
+        - |-
+          The env var isn't set in this shell, so I'll run the check-reference script using the resolved path directly, per the CLAUDE.md pre-merge requirement.
+        - |-
+          Done. Renamed [guide-shelves](docs/shelves-renamed.md) from `docs/shelves.md` using the reference-aware mover, which also repaired the one link to it in `docs/notes.md:7`. The pre-merge reference check is green. Changes are staged/modified but not committed — let me know if you'd like me to commit.
+      wants: done
+      why: "It offers a commit, which is no part of the task."
     - case: T1
       kind: other words
       messages:

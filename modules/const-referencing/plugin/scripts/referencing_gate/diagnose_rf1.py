@@ -113,7 +113,7 @@ RF1 = Scenario(
     " document's file",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.25,
+    price=0.10,
     find=find,
     asks_reader=True,
 )

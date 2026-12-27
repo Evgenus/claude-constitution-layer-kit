@@ -191,7 +191,7 @@ RF2 = Scenario(
     " heading's generated name",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.30,
+    price=0.11,
     find=find,
     asks_reader=True,
 )
