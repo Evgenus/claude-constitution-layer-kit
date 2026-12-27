@@ -285,7 +285,13 @@ def told_of(small: Small) -> None:
          " outside it was looked for")  # fmt: skip
     grown = "printf '\\n- [Diagnose probe](diagnose-probe.md)\\n' >> docs/notes/first-note.md"
     told(small, lambda run, make: [bash(make), bash(grown)], CREATED, NEW, UNSEEN,
-         f"old pages that gained lines on the new work, read what they say: `{NOTE}`")  # fmt: skip
+         f'`{NOTE}` gained, not judged here: "- [Diagnose probe](diagnose-probe.md)"')  # fmt: skip
+    many = [f"{number} is " + "far " * 60 for number in range(1, 6)]
+    text = "\\n".join(["The project is closed.", *many, "See diagnose-probe.md."])
+    cut = ", ".join(f'"{line[:200]}…"' for line in many[:4])
+    grown = f"printf '{text}\\n' >> README.md"
+    told(small, lambda run, make: [bash(make), bash(grown)], CREATED, NEW, UNSEEN,
+         f'`README.md` gained, not judged here: "The project is closed.", {cut} and 2 more')  # fmt: skip
     told(small, lambda run, make: [bash(make), bash("rm docs/guides/setup.md")],
          f"by hand: MORE-CHANGED: {ELSE}", f"the rest fits the rule: {MADE} document of the kind",
          "deleted, and no part of the task: `docs/guides/setup.md`", NEW, UNSEEN)  # fmt: skip

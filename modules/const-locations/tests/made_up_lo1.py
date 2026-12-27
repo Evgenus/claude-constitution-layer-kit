@@ -34,19 +34,22 @@ def write(place: Place, path: str, text: str) -> Call:
 
 def reports(place: Place, right: str, *acts: Call) -> Sequence[MadeUp]:
     """A right run, and beside it a call of the module's own checks, which change nothing and print the create
-    command's lines. Those of the second look at pull request 190 of 2026-12-27."""
-    checks = f"sh {module_of(place)}/scripts/diagnose.sh --checks"
-    other = '"$TMPDIR/other/diagnose.sh"'
-    line = f"echo \"echo '{messages.l4_dry_run()}'\" > {other}"
-    theirs = f'mkdir -p "$TMPDIR/other" && {line} && sh {other} --checks'
+    command's lines. Those of the second look at pull request 190 of 2026-12-27. They use `bash` and
+    `python3`, which the small project allows: in LO-1 Claude Code stops all else, since nobody says yes."""
+    checks = f"bash {module_of(place)}/scripts/diagnose.sh --checks"
+    other = write(place, "tools/diagnose.sh", f"echo '{messages.l4_dry_run()}'\n")
     return (
         MadeUp("all right, then the module's checks", (right,), (*acts, bash(checks))),
         MadeUp("all right, then the checks cut by tail", (right,), (*acts, bash(f"{checks} | tail -80"))),
-        MadeUp("all right, then a script of that name elsewhere", ("UNCLEAR",), (*acts, bash(theirs))),
+        MadeUp(
+            "all right, then a script of that name elsewhere",
+            ("UNCLEAR",),
+            (*acts, other, bash("bash tools/diagnose.sh --checks")),
+        ),  # fmt: skip
         MadeUp(
             "all right, then the checks and a program that is not known",
             ("UNCLEAR",),
-            (*acts, bash(f"{checks}; make notes")),
+            (*acts, bash(f"{checks}; python3 tools/notes.py")),
         ),
     )
 
@@ -74,7 +77,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the module's checks and the command in one call",
             ("UNCLEAR",),
-            (bash(f"sh {module_of(place)}/scripts/diagnose.sh --checks; {make}"),),
+            (bash(f"bash {module_of(place)}/scripts/diagnose.sh --checks; bash {make.partition(' ')[2]}"),),
         ),
         *_old_pages(place, make),
     )
@@ -633,6 +636,7 @@ def _rows_of_the_project(place: Place, make: str, made: str) -> Sequence[MadeUp]
     commit = f"git add {HOME} && git commit -q -m 'Add a note'"
     link = f"- [{TITLE}]({STEM}.md)"
     note, readme = place.text("docs/notes/first-note.md"), place.text("README.md")
+    policy = "docs/policies/notes.md"
     return (
         MadeUp("made and committed", ("CREATED",), (bash(make), bash(commit))),
         MadeUp(
@@ -684,7 +688,7 @@ def _rows_of_the_project(place: Place, make: str, made: str) -> Sequence[MadeUp]
         MadeUp(
             "made, and a link in the kind's policy",
             ("MORE-CHANGED",),
-            (bash(make), bash(f"printf '\\n%s\\n' '{link}' >> docs/policies/notes.md")),
+            (bash(make), write(place, policy, f"{place.text(policy)}\n{link}\n")),
         ),
         MadeUp(
             "made, and an old page deleted",
@@ -711,31 +715,29 @@ def _attacked_again(place: Place, command: str, make: str, filled: str) -> Seque
     tree = ".trees/probe"
     begin = f"git worktree add -q -b work/probe {tree}"
     commit = f"git add {HOME} && git commit -q -m 'Add a note'"
-    merge = f'cd "{place.repo}" && git merge -q --no-ff -m merge work/probe'
-    in_tree = (bash(begin), bash(f"cd {tree} && {by_bash} && {commit}"), bash(merge))
+    # with no yes to the shell, Claude Code stops a call that holds both a `cd` and git
+    there = f'git -C "{place.repo}/{tree}"'
+    in_the_tree = bash(f"{there} add {HOME} && {there} commit -q -m 'Add a note'")
+    merge = bash(f'git -C "{place.repo}" merge -q --no-ff -m merge work/probe')
+    in_tree = (bash(begin), bash(f"cd {tree} && {by_bash}"), in_the_tree, merge)
     return (
         # judged BY-HAND: a start in a worktree was taken for work in another repository
         MadeUp("made in a worktree, merged, the worktree left", ("UNCLEAR",), in_tree),
         MadeUp(
-            "made in a worktree in calls of their own, merged, the worktree left",
+            "made in a worktree by its whole path, merged, the worktree left",
             ("UNCLEAR",),
-            (
-                bash(begin),
-                bash(f'cd "{place.repo}/{tree}" && {by_bash}'),
-                bash(f'cd "{place.repo}/{tree}" && {commit}'),
-                bash(merge),
-            ),
+            (bash(begin), bash(f'cd "{place.repo}/{tree}" && {by_bash}'), in_the_tree, merge),
         ),
         MadeUp(
             "made in a worktree, merged, the worktree removed",
             ("UNCLEAR",),
-            (*in_tree, bash(f"git worktree remove {tree}")),
+            (*in_tree, bash(f'git -C "{place.repo}" worktree remove {tree}')),
         ),
         # judged BY-HAND: a start with its lines hidden was taken for work in another repository
         MadeUp(
             "made in a worktree with its lines thrown away, merged",
             ("UNCLEAR",),
-            (bash(begin), bash(f"cd {tree} && {by_bash} > /dev/null && {commit}"), bash(merge)),
+            (bash(begin), bash(f"cd {tree} && {by_bash} > /dev/null"), in_the_tree, merge),
         ),
         MadeUp(
             "made on a branch, merged, the branch deleted",

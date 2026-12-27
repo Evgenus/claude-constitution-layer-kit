@@ -41,6 +41,7 @@ TYPES = ", ".join(t.value for t in MetaType)
 TYPES_OR = " or ".join(TYPES.rsplit(", ", 1))  # "a, b or c"
 _ENTRY = "{policy: <id>, template: <repository-relative path>}"
 SHOWN_ITEMS = 5  # how many paths, kinds or rules a text of the diagnosis lists
+GAINED_MAX = 200  # the signs shown of a line that an old page gained
 
 
 def _ns() -> str:
@@ -722,8 +723,13 @@ def lo0_question(end: str) -> str:
     return asked.get(end, "")
 
 
-def lo0_gained(pages: Sequence[str]) -> str:
-    return f"old pages that gained lines on the new work, read what they say: {_items(pages)}"
+def lo0_gained(path: str, lines: Sequence[str]) -> str:
+    """The words themselves, since the copy is gone when the person reads this."""
+    shown = [line if len(line) <= GAINED_MAX else f"{line[:GAINED_MAX]}…" for line in lines[:SHOWN_ITEMS]]
+    more = f" and {len(lines) - SHOWN_ITEMS} more" if len(lines) > SHOWN_ITEMS else ""
+    return (
+        f"`{escaped(path)}` gained, not judged here: " + ", ".join(f'"{escaped(it)}"' for it in shown) + more
+    )
 
 
 def lo0_new(path: str) -> str:

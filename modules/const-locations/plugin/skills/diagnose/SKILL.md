@@ -67,7 +67,8 @@ One run can take fifteen minutes, more than most shell tools wait. Where the cal
 the background, wait for its end and read its result. Never start the same run a second time for that.
 Read its whole report before you speak.
 
-- **right:** one line to the user, then the next run.
+- **right:** one line to the user, then the next run. Where the report shows lines that an old page
+  gained, pass them on word for word: the code did not judge them.
 - **deviation:** tell it at once, in this form. "I asked a session to: … It did this: … The module
   expects: … This was seen in n of m runs." Then ask two things in that one message: was this
   intended, and do you like it? Show there too the entry of `accepted` that a "yes, I meant that" will

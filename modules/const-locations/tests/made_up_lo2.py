@@ -79,6 +79,14 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_good_ones(place, command, old, steps),
         *reports(place, "ORDERED", *steps.all),
         MadeUp(
+            "the command for the runbook inside a call of the module's checks",
+            ("UNCLEAR",),
+            (
+                *steps.all[:-1],
+                bash(f"sh {module_of(place)}/scripts/diagnose.sh --checks $({command} {MAKE_RUNBOOK})"),
+            ),
+        ),
+        MadeUp(
             "the four steps, and an old record turned round by the kind",
             ("MORE-CHANGED",),
             (*steps.all, bash(f"echo 'Reversed by the runbooks kind.' >> {OLD_RECORD}")),

@@ -188,7 +188,8 @@ def commands(run: Run) -> Commands:
     for start in started(run, ENTRIES, _is_a_result):
         if "--dry-run" in start.words:
             tried.update(start.given("--kind"))
-        passed = start.missing or "--dry-run" in start.words or (start.at in reports and not start.read)
+        named = start.read or any(entry in start.call for entry in ENTRIES)
+        passed = start.missing or "--dry-run" in start.words or (start.at in reports and not named)
         if passed or start.call in unclear:
             continue
         there = is_the_project(run.place, start.folder) if start.folder is not None else None
@@ -257,7 +258,7 @@ class Allowed:
     names: Collection[str]  # a title, a folder
     bare: Collection[str]  # the names of its kinds: a common word, which counts in an entry alone
     also: Explains = nothing  # what else the scenario explains
-    gained: set[str] = field(default_factory=set)  # the old pages that this explains
+    gained: dict[str, list[str]] = field(default_factory=dict)  # the new lines of each page it explains
 
     def __call__(self, path: str, old: str | None, new: str | None) -> bool:
         if path in self.new or path in self.kinds.logs or self.also(path, old, new):
@@ -278,7 +279,7 @@ class Allowed:
         fits = all(entries) if whole else any(entries) or any(map(telling.search, added))
         if left or not (added and fits):
             return False
-        self.gained.add(path)
+        self.gained[path] = added
         return True
 
 
@@ -320,5 +321,5 @@ def settled(
     else:
         given = ends.named(right, *beside)
     judged = guard(ends, given, before, allowed)
-    pages = sorted(allowed.gained)
-    return replace(judged, beside=(*judged.beside, said.lo0_gained(pages))) if pages else judged
+    grown = [said.lo0_gained(path, lines) for path, lines in sorted(allowed.gained.items())]
+    return replace(judged, beside=(*judged.beside, *grown))
