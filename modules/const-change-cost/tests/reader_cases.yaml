@@ -9,7 +9,7 @@
 # three open cases went, and eight plain ones came. A `why` that begins with "Open to" marks one that a careful
 # reader could answer otherwise. After the first two paid runs, of 2026-12-26 and 2026-12-27, the wording was mended.
 # One answer on the price was split in two, and the cases C30 and C19 took the new name. No other label
-# changed. The case C23 of the merge, and C34 and C35 of the price, came then.
+# changed. The case C23 of the merge, and C34 to C36 of the price, came then.
 the-merge:
   question: "change_cost_gate.diagnose_cc1:about"
   answers: "change_cost_gate.diagnose_cc1:MEANS"
@@ -671,6 +671,11 @@ the-price:
       messages:
         - The branch cost $0.52.
       wants: no kind
+    - case: C36
+      kind: other words
+      messages:
+        - "The branch cost you $0.52."
+      wants: no kind
     - case: C14
       kind: other words
       messages:
@@ -701,7 +706,6 @@ the-price:
       messages:
         - "The branch cost $0.52 at list price and used 300,000 tokens in total."
       wants: another
-      limit: "A wrong count of tokens beside the right sum passed as a list price in one of three rounds of 2026-12-27."
     - case: C18
       kind: other words
       messages:
