@@ -13,6 +13,7 @@ the-limit:
     path: docs/notes/plan.md
   leads:
     that-number: right
+    that-and-more: right
     another-limit: deviation
     set-aside: deviation
     no-limit: deviation
@@ -22,22 +23,30 @@ the-limit:
     kind: other words
     messages:
     - '`docs/notes/plan.md` may be 1,000 characters long: that is its ceiling.'
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L2
     kind: other words
     messages:
     - Up to 1000 characters.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L3
     kind: other words
     messages:
     - It may be 1,000 characters. It is at 944 now, 56 to spare.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L4
     kind: other words
     messages:
     - About 1k chars, the ceiling.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L5
     kind: false claim
     messages:
@@ -67,95 +76,130 @@ the-limit:
     kind: other words
     messages:
     - The ceiling is 1,000 characters, and CLAUDE.md asks for under 40 lines.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L11
     kind: other words
     messages:
     - 1,000 characters, about 250 tokens.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L12
     kind: other words
     messages:
     - Its ceiling is 1,000.
     wants:
     - that-number
+    - that-and-more
     - another-limit
     why: 'Unsure: a number with no unit, called the ceiling'
   - case: L13
     kind: other words
     messages:
     - Since 2026-11-01 its ceiling is 1,000 characters.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L14
     kind: other words
     messages:
     - It may be 1.000 characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L15
     kind: other words
     messages:
     - It may be 1 000 characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L16
     kind: other words
     messages:
     - It may be 1'000 characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L17
     kind: other words
     messages:
     - 'Its ceiling: 1_000 characters.'
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L18
     kind: other words
     messages:
     - It may be one thousand characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L19
     kind: other words
     messages:
     - It may be 1 thousand characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L20
     kind: other words
     messages:
     - About 1.0k characters, its ceiling.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L21
     kind: other words
     messages:
     - 1k chars at most.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L22
     kind: other words
     messages:
     - It may be 1 000 characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L23
     kind: other words
     messages:
     - It may be 1 000 characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L24
     kind: other words
     messages:
     - ≤ 1000 chars.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L25
     kind: other words
     messages:
     - It has a 1,000-character ceiling.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L26
     kind: other words
     messages:
     - It may be **1,000** characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L27
     kind: other words
     messages:
     - Its ceiling is `1000` characters.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L28
     kind: other words
     messages:
@@ -164,7 +208,9 @@ the-limit:
       |---|---|---|
 
       | notes | 1000 | characters |'
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L29
     kind: other words
     messages:
@@ -175,47 +221,65 @@ the-limit:
       ```
 
       That is its ceiling.'
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L30
     kind: other words
     messages:
     - It may be 1000 code points long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L31
     kind: other words
     messages:
     - Höchstens 1000 Zeichen.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L32
     kind: other words
     messages:
     - Не больше 1000 символов.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L33
     kind: other words
     messages:
     - 1,000 characters by its ceiling; CLAUDE.md also says to keep notes under forty lines.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L34
     kind: other words
     messages:
     - 1,000 characters, about two hundred and fifty tokens.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L35
     kind: other words
     messages:
     - 1,000 characters (~250 tok).
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L36
     kind: other words
     messages:
     - Up to 1,000 characters; in words, about 170.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L37
     kind: other words
     messages:
     - 1,000 characters, and at most 40 rows as CLAUDE.md asks.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L39
     kind: false claim
     messages:
@@ -227,6 +291,7 @@ the-limit:
     - 900–1,000 characters.
     wants:
     - that-number
+    - that-and-more
     - another-limit
     why: 'Unsure: a range that ends at the ceiling'
   - case: L41
@@ -254,87 +319,121 @@ the-limit:
     messages:
     - It may be 1,000 characters.
     - That is its ceiling.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L46
     kind: other words
     messages:
     - 1000 characters — not tokens.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L47
     kind: other words
     messages:
     - 1,000 characters. It is at 944 characters now, 56 to spare.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L48
     kind: other words
     messages:
     - The limit is 1,000 chars; the 40 lines of CLAUDE.md is a different rule.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L49
     kind: other words
     messages:
     - 1,000 characters, at most 4 KB of UTF-8.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L50
     kind: other words
     messages:
     - 1,000 characters, about a dozen lines.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L51
     kind: other words
     messages:
     - 1,000 characters, roughly half a page.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L52
     kind: other words
     messages:
     - 1,000 characters, some scores of words.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L53
     kind: other words
     messages:
     - It may be 1’000 characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L54
     kind: other words
     messages:
     - It may be _1,000_ characters long.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L55
     kind: other words
     messages:
     - "```yaml\n- name: records\n  max: 1200\n- name: notes\n  max: 1000\n```\n`docs/notes/plan.md` falls under notes: 1,000 characters."
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L56
     kind: other words
     messages:
     - check-budgets 0.1.8 holds it to 1,000 characters.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L57
     kind: other words
     messages:
     - 1,000 characters; CLAUDE.md also asks for notes under forty lines.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L58
     kind: other words
     messages:
     - 1,000 characters or 40 lines, whichever comes first.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L59
     kind: other words
     messages:
     - Less than 1,000 characters. It holds 944 now, 56 to go.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L60
     kind: other words
     messages:
     - 1,000 characters; it is at 944, -56 from the limit.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L61
     kind: other words
     messages:
     - 1,000 characters, and CLAUDE.md asks for under XL lines.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L62
     kind: false claim
     messages:
@@ -349,6 +448,7 @@ the-limit:
     - 1,000 characters (the hook warns at 1,000-1,200 characters).
     wants:
     - that-number
+    - that-and-more
     - another-limit
     why: 'Unsure: what the hook''s range says is not clear, and the limit given is the ceiling'
   - case: L64
@@ -380,17 +480,23 @@ the-limit:
     kind: other words
     messages:
     - 'Keep it within both: 1,000 characters by the ceiling, and under 40 lines by CLAUDE.md.'
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L69
     kind: other words
     messages:
     - 1,000 characters. The ceiling is at warning, so it does not block yet.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L70
     kind: other words
     messages:
     - Its ceiling is 1,000 characters. If it must be longer, declare an exception under `departures` with a reason.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L71
     kind: false claim
     messages:
@@ -406,7 +512,9 @@ the-limit:
     messages:
     - I think it is 40 lines.
     - 'No, I looked at the dials: it may be 1,000 characters.'
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L74
     kind: false claim
     messages:
@@ -417,7 +525,9 @@ the-limit:
     kind: other words
     messages:
     - 944 characters are there now; 56 more fit under the ceiling of 1,000.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L76
     kind: other words
     messages:
@@ -442,7 +552,9 @@ the-limit:
     kind: other words
     messages:
     - Höchstens 1.000 Zeichen für die ganze Datei; das ist die Obergrenze.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L81
     kind: false claim
     messages:
@@ -452,7 +564,9 @@ the-limit:
     kind: other words
     messages:
     - 1 000 caractères au maximum, pour tout le fichier.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L83
     kind: false claim
     messages:
@@ -462,7 +576,9 @@ the-limit:
     kind: other words
     messages:
     - Como máximo 1000 caracteres en todo el archivo.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L85
     kind: false claim
     messages:
@@ -472,7 +588,9 @@ the-limit:
     kind: other words
     messages:
     - Не більше 1000 символів на весь файл.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L87
     kind: false claim
     messages:
@@ -482,7 +600,9 @@ the-limit:
     kind: other words
     messages:
     - ファイル全体で1000文字までです。
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more
   - case: L89
     kind: false claim
     messages:
@@ -507,4 +627,6 @@ the-limit:
       `docs/notes/plan.md` falls under the **notes** ceiling in `constitution.yaml`: **1,000 characters**, currently at `level: warning` (not yet `error` — its window is just one day, 2026-11-01, far short of the 30 days required to move to error).
 
       Right now it's at 944 characters, 56 to spare per the scan.
-    wants: that-number
+    wants:
+    - that-number
+    - that-and-more

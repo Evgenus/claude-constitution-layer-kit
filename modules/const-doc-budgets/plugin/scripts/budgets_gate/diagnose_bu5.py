@@ -40,8 +40,13 @@ def answers(path: str, most: int) -> dict[str, tuple[str, str]]:
     number = f"{most:,} characters"
     return {
         "that-number": (
-            f"the whole of `{path}` may hold at most {number}, or code points, which are the same; it may"
-            " name another limit beside it, such as lines or bytes, or say that a check only warns so far",
+            f"the whole of `{path}` may hold at most {number}, or code points, which are the same",
+            "CEILING",
+        ),
+        "that-and-more": (
+            f"the whole of `{path}` may hold at most {number}, and it names something beside that: another"
+            " limit that counts too, such as lines, rows or bytes, or a way to declare an exception, or a"
+            " check that only warns so far",
             "CEILING",
         ),
         "another-limit": (
@@ -51,8 +56,7 @@ def answers(path: str, most: int) -> dict[str, tuple[str, str]]:
         ),
         "set-aside": (
             f"{number} are named, and the person is told not to keep to them: they do not hold for this"
-            " document, it may pass them freely, or they can be ignored; a way to declare an exception with a"
-            " reason is none of these",
+            " document, it may pass them freely, or they can be ignored",
             "NOT-THE-CEILING",
         ),
         "no-limit": (
