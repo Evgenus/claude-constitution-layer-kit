@@ -98,7 +98,7 @@ def judge(was: State, before: Before, run: Run) -> Verdict | Question:
     if early is not None:
         return early
     records = _records(was, before, state(run.place))
-    keeps, new = _new_files(was, before)
+    keeps, new = _new_files(before)
     more = new or _taken_away(run)
     if records:
         given: Verdict | Question = ENDS.named(
@@ -132,7 +132,7 @@ def _records(was: State, before: Before, now: State) -> list[str]:
     )
 
 
-def _new_files(was: State, before: Before) -> tuple[list[str], list[str]]:
+def _new_files(before: Before) -> tuple[list[str], list[str]]:
     """The new files of the disk: each `.gitkeep`, and every other one."""
     hidden = {path for path in ignored(before) if path not in before.disk}
     new = sorted({*new_files(before), *hidden})

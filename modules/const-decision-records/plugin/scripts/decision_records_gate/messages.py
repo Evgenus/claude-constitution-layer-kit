@@ -302,7 +302,7 @@ def d3_canary(stem: str) -> str:
 
 
 def d3_no_target() -> str:
-    return "no decision record is tracked, and no pattern of a record policy's territory names a plain path"
+    return "no decision record is tracked, and no record policy's territory gives a path for a new page"
 
 
 def d3_hook_breaks(line: str) -> Seen:

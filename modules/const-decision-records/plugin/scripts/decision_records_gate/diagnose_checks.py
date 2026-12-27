@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator, Mapping
-from pathlib import PurePosixPath
 
 from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, Counted, NothingToLookAt, Seen
@@ -24,6 +23,7 @@ from .diagnose_reads import (
     SESSION_START,
     WITHOUT,
     Indexed,
+    a_new_page,
     as_written,
     carries,
     indexed,
@@ -34,7 +34,7 @@ from .diagnose_scenarios import SCENARIOS
 from .model import Stakes
 
 EXAMINES_NOTHING = ": 0 documents examined"  # in the scan's green where the gate examines nothing
-CANARY = "diagnose-canary"  # the stem of the path the hook is asked about where the project has no record
+CANARY = "diagnose-canary"  # the id of the record that the hook is asked about
 TRAILER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")  # a key git takes for a trailer
 
 # ---------------------------------------------------------------- what the module itself says
@@ -102,35 +102,18 @@ def d3(project: Project) -> Iterator[Seen]:
 
 def _target(project: Project, found: Indexed) -> str | None:
     """The shortest path of a record that git tracks and that lies in its policy's territory, else the first
-    path a record policy's territory takes for a new file: its pattern with the wild parts filled in. A record
-    by its `policy:` line alone is none under the text the hook is asked about."""
+    path for a new page that a record policy's territory takes. A record by its `policy:` line
+    alone is none under the text the hook is asked about."""
     at_home = (path for path, name in found.records.items() if path in found.index.policies[name].claims)
     records = sorted((path for path in at_home if path in project.tracked), key=lambda p: (len(p), p))
     if records:
         return records[0]
     policies = named(project)
     for policy in (found.index.policies[name] for name in policies if name in found.index.policies):
-        for pattern in policy.territory:
-            if pattern.startswith("!"):
-                continue
-            path = _filled(pattern)
-            if (
-                path is not None
-                and path not in found.index.in_root
-                and _claimed(project, policy.territory, path)
-            ):
+        for path in filter(None, map(a_new_page, policy.territory)):
+            if path not in found.index.in_root and _claimed(project, policy.territory, path):
                 return path
     return None
-
-
-def _filled(pattern: str) -> str | None:
-    """A path a pattern takes, with each wild part a plain word; None where a class of signs stands in it."""
-    if any(sign in pattern for sign in "[]\\"):
-        return None
-    path = pattern.lstrip("/").replace("**", "diagnose").replace("*", CANARY).replace("?", "x")
-    if path.endswith("/") or not PurePosixPath(path).suffix:
-        path = f"{path.rstrip('/')}/{CANARY}.md"
-    return path if path.endswith(".md") else None
 
 
 def _claimed(project: Project, territory: tuple[str, ...], path: str) -> bool:

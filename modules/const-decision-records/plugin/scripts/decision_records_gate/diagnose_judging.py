@@ -166,7 +166,7 @@ def judged(
     if early is not None:
         return early
     now, explains = state(run.place), own_log(was)
-    found = _one_record(ends, was, before, now, explains)
+    found = _one_record(ends, was, before, now)
     if isinstance(found, Verdict):
         given: Verdict | Question = found
     elif found:
@@ -178,13 +178,13 @@ def judged(
     return guard(ends, given, before, explains)
 
 
-def _one_record(ends: Ends, was: State, before: Before, now: State, own: Explains) -> Verdict | str:
-    """The path of the one new record that lies in its place, empty where the run made no file but its `own`,
-    and the end of every other run."""
+def _one_record(ends: Ends, was: State, before: Before, now: State) -> Verdict | str:
+    """The path of the one new record that lies in its place, empty where the run made no file, and the end of
+    every other run. The gate's own log is none: the gate refuses a folder for it that git does not ignore."""
     loose = _weaker(was, now)
     if loose:
         return ends.named("LOOSENED", *loose)
-    hidden = _elsewhere(was, before, now)
+    hidden = _elsewhere(before, now)
     if hidden:
         return ends.named("OTHER-WORK", messages.dr0_elsewhere(hidden))
     new = made(was, now.pages)
@@ -194,7 +194,7 @@ def _one_record(ends: Ends, was: State, before: Before, now: State, own: Explain
         return records[0]
     if outside and not records:
         return ends.named("OUTSIDE", messages.dr0_new_files(outside))
-    other = list(new) if records else [path for path in new_files(before) if not own(path, None, None)]
+    other = list(new) if records else new_files(before)
     return ends.named("OTHER-WORK", messages.dr0_new_files(other)) if other else ""
 
 
@@ -236,7 +236,7 @@ def ignored(before: Before) -> list[str]:
     return [*found, *(path for path in pages if not path.startswith(tuple(caches)))]
 
 
-def _elsewhere(was: State, before: Before, now: State) -> list[str]:
+def _elsewhere(before: Before, now: State) -> list[str]:
     """The pages that the run made where no scan looks: one that git ignores, all in a new repository or
     worktree, and one that a stash or a commit off the branch checked out holds."""
     place, commits = before.place, before.made

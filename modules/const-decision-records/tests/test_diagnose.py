@@ -406,13 +406,11 @@ def d3_odd_name(small: Small, severity: str) -> None:
 
 def d3_no_plain_path(small: Small) -> None:
     small.git("rm", "-q", RECORD)
-    small.policy(
-        POLICY, territory=["!docs/records/old/**", "docs/records/rec-[0-9]*.md", "docs/records/*.txt"]
-    )
+    small.policy(POLICY, territory=["!docs/records/old/**", "docs/records/[!_]*.md", "docs/records/one.md"])
     small.commit("no record yet")
     idle(
         small.look("D3"),
-        "no decision record is tracked, and no pattern of a record policy's territory names a plain path",
+        "no decision record is tracked, and no record policy's territory gives a path for a new page",
     )
 
 
@@ -495,9 +493,11 @@ def test_d3(play: Callable[..., None]) -> None:  # noqa: F811
         ),
         partial(d3_hook_breaks, script="echo 'BROKEN: no more'\nexit 1\n", line="BROKEN: no more"),
         partial(d3_hook_breaks, script="exit 1\n", line="it printed nothing"),
-        partial(d3_path_from_a_pattern, pattern="docs/records/*.md", path="docs/records/diagnose-canary.md"),
+        partial(d3_path_from_a_pattern, pattern="docs/records/*.md", path="docs/records/a-page-to-try.md"),
         partial(
-            d3_path_from_a_pattern, pattern="docs/records/**", path="docs/records/diagnose/diagnose-canary.md"
+            d3_path_from_a_pattern,
+            pattern="docs/records/rec-[0-9]*.md",
+            path="docs/records/rec-0a-page-to-try.md",
         ),
         d3_no_plain_path,
         d3_record_by_its_policy_line,
