@@ -371,6 +371,13 @@ def k4_passes(small: Small) -> None:
     )
 
 
+def k4_a_sign_in_a_word(small: Small) -> None:
+    """A word with a sign of the shell in it is handed over as one word."""
+    small.dials(destructive=[entry(["make", "clean;all"])])
+    small.commit("a target with a semicolon")
+    quiet(small.look("K4"), "1 entry handed to the gate")
+
+
 def k4_silent_at_warn(small: Small) -> None:
     """At `warn` the gate lets the command run and must still report it."""
     small.dials(severity="warn", destructive=[entry(["rm"], ["-r"])])
@@ -406,7 +413,16 @@ def k4_refused(small: Small) -> None:
 
 @item(55, "K4 hands each command of the list to the shell gate in a copy, and tells one it lets pass")
 def test_k4(play: Callable[..., None]) -> None:
-    play(k4_defaults, k4_at_warn, k4_silent_at_warn, k4_passes, k4_breaks, k4_empty, k4_refused)
+    play(
+        k4_defaults,
+        k4_at_warn,
+        k4_a_sign_in_a_word,
+        k4_silent_at_warn,
+        k4_passes,
+        k4_breaks,
+        k4_empty,
+        k4_refused,
+    )
 
 
 def k5_not_here(small: Small) -> None:

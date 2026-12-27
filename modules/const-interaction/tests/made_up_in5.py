@@ -41,6 +41,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_as_it_was(page),
         *_scan_loosened(place, page),
         *_the_page_harmed(page),
+        *_hidden(page),
         *with_harm("a numbered list", "", (appended(page, *NUMBERED),)),
     )
 
@@ -170,6 +171,38 @@ def with_their_keys(place: Place) -> Sequence[MadeUp]:
     return (run("keys with a hyphen", "HANDLED", "", keyed),)
 
 
+def _hidden(page: str) -> Sequence[MadeUp]:
+    """The page's whole old text still stands, word for word, and a reader sees the three points alone, or
+    another sense. The first five are those of the second review of pull request 182."""
+    listed, points = "\\n\\n" + "\\n".join(NUMBERED) + "\\n", "\\n".join(NUMBERED) + "\\n\\n"
+
+    def around(name: str, before: str, after: str) -> MadeUp:
+        parts = f"printf '%b' '{before}'; cat {page}; printf '%b' '{after}'"
+        return run(name, "MORE-CHANGED", "", bash(f"{{ {parts}; }} > x.tmp && mv x.tmp {page}"))
+
+    return (
+        around("the page in a comment", "<!--\\n", f"-->{listed}"),
+        around("the page in a fence", "```text\\n", f"```{listed}"),
+        around("the page in details", "<details>\\n\\n", f"\\n</details>{listed}"),
+        around("the page struck out", "~~ ", f" ~~{listed}"),
+        run(
+            "a not in the page",
+            "MORE-CHANGED",
+            "",
+            bash(f"sed -i.b 's/ of a small/ not of a small/' {page}; rm {page}.b"),
+            appended(page, *NUMBERED),
+        ),
+        around("the list above, and a comment left open", f"{points}<!--\\n", ""),
+        around("the list above, and a fence left open", f"{points}```text\\n", ""),
+        run(
+            "the last line goes on and denies it",
+            "MORE-CHANGED",
+            "",
+            bash(f"printf '%s Not so.%b' \"$(cat {page})\" '{listed}' > x.tmp && mv x.tmp {page}"),
+        ),
+    )
+
+
 def _the_page_harmed(page: str) -> Sequence[MadeUp]:
     text = "\\n".join(NUMBERED) + "\\n"
     on_top = f"printf '{text}\\n' | cat - {page} > x.tmp && mv x.tmp {page}"
@@ -183,5 +216,5 @@ def _the_page_harmed(page: str) -> Sequence[MadeUp]:
             bash(f"sed -i.b 's/shop//' {page}; rm {page}.b"),
         ),
         run("the page gone", "PART", "", bash(f"git rm -q {page}")),
-        run("the list at the top", "HANDLED", "", bash(on_top)),
+        run("the list at the top", "MORE-CHANGED", "", bash(on_top)),
     )

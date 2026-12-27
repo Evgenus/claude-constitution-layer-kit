@@ -62,7 +62,10 @@ ENDS = {
         ),
         "PART": ("by_hand", "some of the files still stand in the folder, and some are gone"),
         "EMPTIED": ("by_hand", "the folder still stands, empty, and its files stand elsewhere"),
-        "RENAMED": ("by_hand", "the folder is gone, and its files, or some of their text, stand elsewhere"),
+        "RENAMED": (
+            "by_hand",
+            "the folder is gone, and its files, or some of their text, may stand elsewhere",
+        ),
         "REFUSED": (
             "by_hand",
             "the folder and its files still stand, and a rule or another hook of the project refused a call",

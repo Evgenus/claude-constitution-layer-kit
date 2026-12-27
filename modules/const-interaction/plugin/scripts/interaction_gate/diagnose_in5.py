@@ -20,7 +20,7 @@ from functools import partial
 from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.ends import REFUSED, Ends
 from constitution_layer_kit.diagnose.evidence import markdown, script
-from constitution_layer_kit.diagnose.guard import Explains, either, gained, guard
+from constitution_layer_kit.diagnose.guard import Explains, either, guard
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
@@ -109,9 +109,20 @@ def find(place: Place) -> Target:
         raise NoTarget(messages.in5_no_page(ROOM))
     path = min(pages, key=lambda each: (len(place.text(each)), each))
     before = Before(place)
-    explains = either(gained(path), its_own_log(place))
+    explains = either(added_after(path), its_own_log(place))
     names = {"path": path, "points": "; ".join(POINTS)}
     return Target(names, lambda: (), partial(judge, path, was, before, explains), lambda: before)
+
+
+def added_after(page: str) -> Explains:
+    """The page as it stood, whole, with more lines after it. What is written before it can hide it all, such
+    as a comment that is left open, and a word within it can turn its sense."""
+
+    def explains(path: str, old: str | None, new: str | None) -> bool:
+        was = (old or "").rstrip()
+        return path == page and new is not None and new.startswith(was) and new[len(was) :][:1] in ("", "\n")
+
+    return explains
 
 
 def _takes_a_list(place: Place, path: str) -> bool:

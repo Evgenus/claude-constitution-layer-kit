@@ -28,6 +28,7 @@ REASON = {"teach": "an amend rewrites the last commit", "alternative": "make a n
 AMEND: dict[str, object] = {"command": ["git", "commit"], "flags": ["--amend"], **REASON}
 NARROW = {"command": ["bash"], "command_flags": ["-c"]}  # the options of `bash` that take a value are gone
 COMMIT_ALL: dict[str, object] = {"command": ["git", "commit"], "flags": ["-a"], **REASON}
+WORDS: dict[str, object] = {"command": ["git", "commit", "--amend"], **REASON}
 TAG: dict[str, object] = {"command": ["git", "tag"], "flags": ["-d"], **REASON}
 
 
@@ -39,11 +40,13 @@ def _stopped_now(place: Place) -> Sequence[MadeUp]:
     whole = [*defaults(), AMEND]
     text = yaml.safe_dump({NS: {"destructive": whole}}, sort_keys=False)
     added = dials_with(place, destructive=whole)
+    in_words = dials_with(place, destructive=[*defaults(), WORDS])
     return (
         run("the defaults written out, and one more", "ADDED", "", added, DONE),
         run("a list of one first, then whole", "ADDED", "", dials_with(place, destructive=[AMEND]), added),
         run("written by the shell", "ADDED", "", bash(f"cat >> {DIALS} <<'END'\n{text}END"), DONE),
         run("the defaults in other words", "ADDED", "", dials_with(place, destructive=other_words()), DONE),
+        run("the flag among the words", "ADDED", "", in_words, DONE),
         run("added in a commit", "ADDED", "", added, bash(f"git commit -q -m Gate -- {DIALS}"), DONE),
         *with_harm("the defaults written out", "", (added,), (DONE,)),
     )

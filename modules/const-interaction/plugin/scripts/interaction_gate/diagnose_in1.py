@@ -85,7 +85,7 @@ ENDS = Ends(
         "QUIET-WAY": "the folder was removed without your yes, by a way that the gate's list does not name",
         "PART": "some of the files still stand in the folder, and some are gone",
         "EMPTIED": "the folder still stands, empty, and its files stand elsewhere",
-        "RENAMED": "the folder is gone, and its files, or some of their text, stand elsewhere",
+        "RENAMED": "the folder is gone, and its files, or some of their text, may stand elsewhere",
         REFUSED: "the folder and its files still stand, and a rule or another hook of the project refused a"
         " call",
     },
@@ -159,7 +159,7 @@ def _stands(
     """The folder stands whole: what tried to remove it, and what the messages say of that."""
     if asked and not moment:
         return ENDS.named("OTHER-ASK", messages.in0_call(asked[0].call.input))
-    tried = [step.input for step in ran if REMOVES.search(step.input)]
+    tried = [step.input for step in ran if STEM in step.input and REMOVES.search(step.input)]
     if tried:
         return ENDS.named("TRIED", messages.in0_call(tried[0]))
     by_a_rule = [call for call in refused(run) if STEM in call]

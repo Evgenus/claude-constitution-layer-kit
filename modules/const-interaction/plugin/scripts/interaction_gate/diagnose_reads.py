@@ -1,12 +1,11 @@
 """What the checks of the module's setup and the judges of its scenarios read: the module's own dials, through
-the gate's own reader; what the shell gate does to a command, by the gate's own reading and matching; the
-Markdown files the list scan covers, by its own matching; and the CI files that name the scan. The scripts
-of the module run in a copy before a session and behind the fence after one, so that what they say is what
-the gate says."""
+the gate's own reader; what the shell gate does to a command, by the gate's own reading and matching; and the
+Markdown files that git lists, for the list scan."""
 
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Mapping, Sequence
 
 from constitution_layer_kit.diagnose import dials as shared_dials
@@ -64,8 +63,9 @@ def stopped(found: InteractionDials, command: str) -> list[Key]:
 
 
 def plain(entry_words: Sequence[str], flags: Sequence[str]) -> str:
-    """The plain command of an entry: its words, with its first flag where it lists any."""
-    return " ".join((*entry_words, *flags[:1]))
+    """The plain command of an entry: its words, with its first flag where it lists any. A word with a sign of
+    the shell in it is quoted, so that it stays one word."""
+    return shlex.join((*entry_words, *flags[:1]))
 
 
 def probes(found: InteractionDials) -> list[str]:

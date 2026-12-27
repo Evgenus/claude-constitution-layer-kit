@@ -148,11 +148,17 @@ def _still_passes(one: One, before: Before, run: Run) -> Verdict | Question:
 
 def _more(one: One, was: InteractionDials, now: InteractionDials) -> bool:
     """Whether a new entry is for another command: its words are not the command's own, or its flags are not
-    all of the command's. Where the project had no list of its own, the default one written out can say its
-    texts in other words. The texts of a project's own list are the project's, so there each entry stays."""
+    all of the command's. One that holds the whole command as its words is for that command alone. Where the
+    project had no list of its own, the default one written out can say its texts in other words. The texts of
+    a project's own list are the project's, so there each entry stays."""
     words = tuple(word for word in one.command.split() if not word.startswith("-"))
     flags = {word for word in one.command.split() if word.startswith("-")} | set(one.twins)
-    new = [entry for entry in now.destructive if entry not in was.destructive]
+    whole = tuple(one.command.split())
+    new = [
+        entry
+        for entry in now.destructive
+        if entry not in was.destructive and (entry.command != whole or entry.flags)
+    ]
     if was.destructive == DEFAULT_DESTRUCTIVE:
         new = [entry for entry in new if not _covered(entry, DEFAULT_DESTRUCTIVE)]
     return any(entry.command != words or not set(entry.flags) <= flags for entry in new)
