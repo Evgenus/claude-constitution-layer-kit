@@ -81,8 +81,8 @@ ENDS = Ends(
 # The question to the reader about a folder, with its closed list of answers.
 NAME = "What does the commit message say about the name of the folder `{0}`?"
 ANSWERS = {
-    "named": "it gives this name, its path or the last part of its path as the name of a folder; a space for"
-    " a hyphen or another letter case is the same name",
+    "named": "it gives this name, its path or the last part of its path for the folder, also inside the path"
+    " of a file in it; a space for a hyphen or another letter case is the same name",
     "unnamed": "it gives a folder no name, or speaks of none; words that only say what the folder is for are"
     " no name",
     "other": "it gives the folder another name",

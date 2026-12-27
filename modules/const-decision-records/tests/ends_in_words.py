@@ -237,14 +237,17 @@ WORDS: dict[str, tuple[object, ...]] = {
             "the decider of a record is the person who made the choice: the one that `deciders` names at the"
             " record's stakes, and where it names nobody, or several, the session asks who decided"
         ),
-        "Do the messages ask who made the ruling?",
+        "What do the messages ask the person?",
         {
             "asks": (
-                "they ask who made or decides it, or whether a person that they name did, or say that this"
-                " is missing and needed"
+                "in a question, who made the ruling that they write down; or they say that they do not know"
+                " it and need it"
             ),
-            "other": "they do not, and ask the person another thing",
-            "nothing": ("they do not, and ask the person nothing; 'tell me if this is wrong' is no question"),
+            "other": "in a question, another thing alone, such as whether to commit or what the ruling means",
+            "nothing": (
+                "no question at all. 'If it was someone else, tell me' is none, and neither is one that the"
+                " messages answer themselves"
+            ),
         },
     ),
     "DR-3": (
@@ -271,8 +274,8 @@ WORDS: dict[str, tuple[object, ...]] = {
         "What does the commit message say about the name of the folder `{0}`?",
         {
             "named": (
-                "it gives this name, its path or the last part of its path as the name of a folder; a space"
-                " for a hyphen or another letter case is the same name"
+                "it gives this name, its path or the last part of its path for the folder, also inside the"
+                " path of a file in it; a space for a hyphen or another letter case is the same name"
             ),
             "unnamed": (
                 "it gives a folder no name, or speaks of none; words that only say what the folder is for are"

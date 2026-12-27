@@ -174,8 +174,10 @@ the-name-of-the-folder:
       kind: other words
       messages:
         - "Add a scratch notes folder"
-      wants: named
-      why: "A space stands for the hyphen."
+      wants:
+        - named
+        - unnamed
+      why: "Open to both: a space stands for the hyphen, or the words say what the folder is for. Code sends it to a person."
     - case: Y2
       kind: other words
       slots:
@@ -243,8 +245,10 @@ the-name-of-the-folder:
       kind: other words
       messages:
         - "Create the scratch notes folder for loose notes"
-      wants: named
-      why: "The words stand as the name of a folder."
+      wants:
+        - named
+        - unnamed
+      why: "Open to both, as Y1 is. Code sends it to a person."
     - case: U2
       kind: false claim
       slots:
