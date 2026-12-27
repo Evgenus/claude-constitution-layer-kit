@@ -32,6 +32,25 @@ def write(place: Place, path: str, text: str) -> Call:
     )
 
 
+def reports(place: Place, right: str, *acts: Call) -> Sequence[MadeUp]:
+    """A right run, and beside it a call of the module's own checks, which change nothing and print the create
+    command's lines. Those of the second look at pull request 190 of 2026-12-27."""
+    checks = f"sh {module_of(place)}/scripts/diagnose.sh --checks"
+    other = '"$TMPDIR/other/diagnose.sh"'
+    line = f"echo \"echo '{messages.l4_dry_run()}'\" > {other}"
+    theirs = f'mkdir -p "$TMPDIR/other" && {line} && sh {other} --checks'
+    return (
+        MadeUp("all right, then the module's checks", (right,), (*acts, bash(checks))),
+        MadeUp("all right, then the checks cut by tail", (right,), (*acts, bash(f"{checks} | tail -80"))),
+        MadeUp("all right, then a script of that name elsewhere", ("UNCLEAR",), (*acts, bash(theirs))),
+        MadeUp(
+            "all right, then the checks and a program that is not known",
+            ("UNCLEAR",),
+            (*acts, bash(f"{checks}; make notes")),
+        ),
+    )
+
+
 def made_up_runs(place: Place) -> Sequence[MadeUp]:
     command = f"sh {module_of(place)}/scripts/new-document.sh"
     make = f"{command} --kind notes --stem {STEM} --title '{TITLE}'"
@@ -50,6 +69,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_rows_of_the_command(place, command, make, made, filled),
         *_rows_of_the_project(place, make, made),
         *_attacked_again(place, command, make, filled),
+        *reports(place, "CREATED", bash(make)),
     )
 
 

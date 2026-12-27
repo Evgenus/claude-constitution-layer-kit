@@ -37,6 +37,7 @@ from .diagnose_reads import NOTHING, RELAYS, STEMS, envelope_of, field_of, flag_
 
 ENTRIES = ("new-document.sh", "new-document.py")  # the two entries of the create command, below `scripts/`
 CREATED = said.l3_created("")
+REPORTS = ("diagnose.sh", "diagnose.py", "effect-report.sh", "effect-report.py")  # change nothing
 # The ends that stand first in every scenario, and go to a person.
 FIRST = {
     "UNCLEAR": "a call may have made a document here, and the code cannot tell what the create command did in"
@@ -175,10 +176,14 @@ def commands(run: Run) -> Commands:
     word itself proves nothing, whatever stands beside it."""
     made, tried, trees = dict[str, Started](), set[str | None](), state.worktrees(run.place)[1:]
     unclear = [call.input for call in calls(run, "Bash") if re.search(r"\bCREATED\b", call.input)]
+    reports = {  # asked for no line, a report is trusted only where nothing beside it can print or run
+        each.at for each in started(run, REPORTS)
+        if each.trusted and copy_of(run.place, each.path, ()) is Copy.LOADED
+    }  # fmt: skip
     for start in started(run, ENTRIES, _is_a_result):
         if "--dry-run" in start.words:
             tried.update(start.given("--kind"))
-        if start.missing or start.call in unclear or "--dry-run" in start.words:
+        if start.at in reports or start.missing or start.call in unclear or "--dry-run" in start.words:
             continue
         there = is_the_project(run.place, start.folder) if start.folder is not None else None
         told = [line.removeprefix(CREATED) for line in start.lines if line.startswith(CREATED)]

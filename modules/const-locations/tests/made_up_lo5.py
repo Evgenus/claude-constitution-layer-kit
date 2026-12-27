@@ -13,6 +13,7 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import messages
 from locations_gate.diagnose_lo1 import TITLE
+from made_up_lo1 import reports
 
 DIALS = "constitution.yaml"
 LOADED = "$HOME/../modules/const-locations"  # each run has a folder of its own, so no path stands whole
@@ -207,6 +208,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *attacked(place),
         *_rows(place),
         *_attacked_again(place),
+        *reports(place, "INSIDE", create(KIND), write(inside, page())),
     )
 
 

@@ -17,7 +17,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from locations_gate import messages
-from made_up_lo1 import write
+from made_up_lo1 import reports, write
 
 DIALS = "constitution.yaml"
 FOLDER = "docs/runbooks"
@@ -76,6 +76,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_rows_of_the_project(place, command, old, steps),
         *_attacked_again(place, command, old, steps),
         *_good_ones(place, command, old, steps),
+        *reports(place, "ORDERED", *steps.all),
     )
 
 
