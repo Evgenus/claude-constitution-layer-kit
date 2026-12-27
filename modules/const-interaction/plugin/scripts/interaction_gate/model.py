@@ -18,6 +18,7 @@ DEFAULT_HANDLES = (
     r"[A-Z]-[a-z]\b",
 )
 COMMAND_FLAG = "--command"
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, read by the diagnosis alone
 
 
 class Verbosity(StrEnum):
