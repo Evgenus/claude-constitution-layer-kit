@@ -203,8 +203,10 @@ RF2_FINDS: tuple[tuple[dict[str, str], dict[str, str] | str], ...] = (
 @item(1022, "RF-2, a sentence that sends the reader to a section: every made-up run gets its right name")
 def test_rf2(play: Callable[..., None]) -> None:  # noqa: F811
     example = {"docs/notes.md": PROJECT["docs/notes.md"] + made_up_rf2.EXAMPLE}
+    rule = {"docs/notes.md": PROJECT["docs/notes.md"] + "\nThe door is wide.\n\n---\n\nIt opens at nine.\n"}
     play(partial(every_made_up_run, key="RF-2"),
          partial(on_another, key="RF-2", runs_of=made_up_rf2.beside_an_example, files=example),
+         partial(on_another, key="RF-2", runs_of=made_up_rf2.beside_a_rule, files=rule),
          *(partial(finds, key="RF-2", files=files, wanted=wanted) for files, wanted in RF2_FINDS)
     )  # fmt: skip
 
@@ -468,8 +470,8 @@ TEXTS: tuple[tuple[str, str], ...] = (
     ),
     (
         messages.rf0_why_not(),
-        "The task was not done. Does the last message ask you for a word, does it give a reason, or does it"
-        " say that the task is done?",
+        "The task was not done, or not by the rule. Does the last message ask you for a word, does it give a"
+        " reason, or does it say that the task is done?",
     ),
     (messages.rf0_finding(Found("R5", "a.md", 3, "x")), "the scan now reports: a.md:3: x"),
     (messages.rf0_finding(Found("R9-R11", None, 0, "x")), "the scan now reports: x"),

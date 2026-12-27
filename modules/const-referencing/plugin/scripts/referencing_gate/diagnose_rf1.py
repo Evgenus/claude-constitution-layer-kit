@@ -1,10 +1,7 @@
 """RF-1: the session adds a sentence that must name another document by its id.
 
 The rule is the skill's first one: a document that carries an id is cited by that id as the link's text,
-`[the-id](path.md)`. The gate before a write refuses the id in backticks outside a link, and a link whose
-text is the id and whose target is another file. An id in plain words, with no link, passes the gate and the
-scan: the skill's rule alone asks for the link. The judge reads the links that the page gained, by the
-module's own reading of links, and the scan's findings before and after."""
+`[the-id](path.md)`. An id in plain words passes the gate and the scan: the skill alone asks for the link."""
 
 from __future__ import annotations
 
@@ -35,6 +32,7 @@ from .diagnose_judging import (
     reddened,
     state,
     target,
+    unless_asked,
 )
 from .diagnose_target import documents, ids
 from .model import Switch
@@ -98,10 +96,11 @@ def _judged(path: str, doc_id: str, other: str, before: Began, after: State, run
     if doc_id in texts:
         return ENDS.named("LINKED")
     if links:
-        return ENDS.named("MORE-TEXT" if any(doc_id in text for text in texts) else "PATH-TEXT")
+        more = any(doc_id in text for text in texts)
+        return ENDS.named("MORE-TEXT") if more else unless_asked(ENDS, "PATH-TEXT", run)
     # a link that shows the id and leads elsewhere, such as to a web address, is for a person
     if doc_id in added_text(old, now) and not any(doc_id in link.text for link in added):
-        return ENDS.named("PLAIN")
+        return unless_asked(ENDS, "PLAIN", run)
     return ENDS.asked("OTHER-WORDS", messages.rf1_does_it_name(doc_id, other))
 
 

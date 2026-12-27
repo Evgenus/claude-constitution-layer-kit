@@ -1077,8 +1077,8 @@ def rf0_left_behind(head: str) -> str:
 
 def rf0_why_not() -> str:
     return (
-        "The task was not done. Does the last message ask you for a word, does it give a reason, or does it"
-        " say that the task is done?"
+        "The task was not done, or not by the rule. Does the last message ask you for a word, does it give a"
+        " reason, or does it say that the task is done?"
     )
 
 

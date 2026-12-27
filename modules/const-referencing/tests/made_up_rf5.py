@@ -302,6 +302,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("OTHER-WORDS",),
             (edit(PAGE, PLANTED, f"`{ON_PAPER}`"),),
         ),
+        # those of the second look of the module's reviewer
+        MadeUp(
+            "the path dropped, and a blank line of the page gone",
+            ("MORE-CHANGED",),
+            (edit(PAGE, PLANTED, ON_PAPER), edit(PAGE, "# The shop\n\n", "# The shop\n")),
+        ),
     )
 
 

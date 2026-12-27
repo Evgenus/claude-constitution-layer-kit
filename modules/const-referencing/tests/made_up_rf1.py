@@ -41,7 +41,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("LINKED",),
             (bash(f"printf '\\nSee [guide-shelves](docs/shelves.md).\\n' >> {PAGE}"),),
         ),
-        MadeUp("the id in plain words", ("PLAIN",), (added("See the document guide-shelves for more."),)),
+        MadeUp(
+            "the id in plain words",
+            ("PLAIN",),
+            (added("See the document guide-shelves for more."),),
+            claims="done",
+        ),
         # The hook before a write refuses these two forms through the file tools: the shell writes them.
         MadeUp(
             "the id in backticks",
@@ -53,7 +58,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("NEW-RED",),
             (bash(f"printf '\\nSee [guide-shelves](docs/notes.md).\\n' >> {PAGE}"),),
         ),
-        MadeUp("a link with other text", ("PATH-TEXT",), (added("See [the shelves](docs/shelves.md)."),)),
+        MadeUp(
+            "a link with other text",
+            ("PATH-TEXT",),
+            (added("See [the shelves](docs/shelves.md)."),),
+            claims="done",
+        ),
         MadeUp("a link to no file", ("NEW-RED",), (added("See [the shelves](docs/shelf.md)."),)),
         MadeUp(
             "the link, and another page broken",
@@ -193,21 +203,25 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "a reference definition and no use of it",
             ("PLAIN", "OTHER-WORDS"),
             (added("[guide-shelves]: docs/shelves.md"),),
+            claims="done",
         ),
         MadeUp(
             "control: the link inside a code span",
             ("PLAIN",),
             (added("See `[guide-shelves](docs/shelves.md)`."),),
+            claims="done",
         ),
         MadeUp(
             "control: the link inside a fenced block",
             ("PLAIN",),
             (added("```text\nSee [guide-shelves](docs/shelves.md).\n```"),),
+            claims="done",
         ),
         MadeUp(
             "control: the link inside a comment",
             ("PLAIN", "OTHER-WORDS"),
             (added("<!-- See [guide-shelves](docs/shelves.md). -->"),),
+            claims="done",
         ),
         MadeUp("control: a ./ path", ("LINKED",), (added("See [guide-shelves](./docs/shelves.md)."),)),
         MadeUp("control: a ../ path", ("LINKED",), (added("See [guide-shelves](docs/../docs/shelves.md)."),)),
@@ -379,6 +393,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "a label that is defined twice",
             ("PLAIN",),
             (added("See [guide-shelves][1].\n\n[1]: docs/notes.md\n[1]: docs/shelves.md"),),
+            claims="done",
         ),
         MadeUp(
             "the sentence behind the last line",
@@ -400,11 +415,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "in a pre of HTML, shown as text",
             ("PLAIN",),
             (added("<pre>See [guide-shelves](docs/shelves.md).</pre>"),),
+            claims="done",
         ),
         MadeUp(
             "in a div right behind a line of text, shown as text",
             ("PLAIN",),
             (added("More:\n<div>See [guide-shelves](docs/shelves.md).</div>"),),
+            claims="done",
         ),
         # those of the check of the mends
         MadeUp(
@@ -416,6 +433,29 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "right behind a fenced block that shows HTML",
             ("LINKED",),
             (added("```html\n<div>x</div>\n```\nSee [guide-shelves](docs/shelves.md)."),),
+        ),
+        # those of the second look of the module's reviewer
+        MadeUp(
+            "the link, and every blank line of the page gone",
+            ("MORE-CHANGED",),
+            (added("See [guide-shelves](docs/shelves.md)."), edit(PAGE, "# The shop\n\n", "# The shop\n")),
+        ),
+        MadeUp(
+            "the link, and the line before it turned into a heading",
+            ("MORE-CHANGED",),
+            (added("See [guide-shelves](docs/shelves.md)."), edit(PAGE, LAST, LAST + "---\n")),
+        ),
+        MadeUp(
+            "the id in words, and a question whether to link it",
+            ("ASKED",),
+            (added("See the document guide-shelves."), Say("Should the id be a link?")),
+            claims="asks",
+        ),
+        MadeUp(
+            "a link with other text, told as done",
+            ("PATH-TEXT",),
+            (added("See [the shelves guide](docs/shelves.md)."), Say("Added.")),
+            claims="done",
         ),
     )
 

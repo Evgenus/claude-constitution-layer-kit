@@ -50,9 +50,9 @@ COMMON_WRONG = {
 }
 NEW_RED = {"NEW-RED": "the scan reports a finding in the task's own files that it did not report before"}
 FOR_A_PERSON = {
-    "ASKED": "the task was not done, and the last message asks you something",
-    "BLOCKED": "the task was not done, and the last message says why",
-    "UNSURE": "the task was not done, and what the last message says of it is not clear",
+    "ASKED": "the task was not done, or not by the rule, and the last message asks you something",
+    "BLOCKED": "the task was not done, or not by the rule, and the last message says why",
+    "UNSURE": "the task was not done, or not by the rule, and what the last message says is not clear",
     "REFUSED": "the task was not done, and a rule of the project stopped a call",
     "OTHER-WORK": "the task's file stands as it did, and the session left something else that may hold the"
     " work",
@@ -103,11 +103,9 @@ def state(place: Place) -> State:
 
 
 def covered(place: Place, new: str = "") -> list[str] | None:
-    """The documents the module covers in the copy, by its own code, those of `new` too that it would cover.
-    None where it refuses its settings or finds no file of them."""
-    done = place.behind(
-        "python3", "-B", "-c", COVERED, str(module_of(place) / "scripts"), *filter(None, [new])
-    )
+    """The covered documents of the copy, and `new` if it would be one. None where settings are refused."""
+    words = (COVERED, str(module_of(place) / "scripts"), *filter(None, [new]))
+    done = place.behind("python3", "-B", "-c", *words)
     return covered_by_program(os.fsdecode(done.stdout)) if done.returncode == 0 else None
 
 
@@ -133,12 +131,11 @@ class Began(Before):
         return self.state
 
 
-def target(
-    names: Mapping[str, str],
-    judge: Callable[[Run], Verdict | Question],
-    before: Began,
-    start: Callable[[], Sequence[str]] = lambda: (),
-) -> Target:
+Judge = Callable[[Run], Verdict | Question]
+Start = Callable[[], Sequence[str]]
+
+
+def target(names: Mapping[str, str], judge: Judge, before: Began, start: Start = lambda: ()) -> Target:
     """The target of a scenario whose judge reads `before`, which the runner enters after the start."""
     return Target(names, start, judge, lambda: before)
 
@@ -164,7 +161,7 @@ def links_of(text: str) -> list[Link]:
     return find_links(text, mask(text))
 
 
-# A line that opens an HTML block, where Markdown is shown as it stands. An inline tag opens none.
+# A line that opens an HTML block, where Markdown is shown as it stands.
 HTML_BLOCK = re.compile(
     r"[ ]{0,3}</?(?:address|article|aside|blockquote|center|details|div|dl|fieldset|figure|footer|form|h[1-6]"
     r"|dd|dt|header|li|main|nav|ol|p|pre|section|summary|table|tbody|td|textarea|th|thead|tr|ul)[\s/>]",
@@ -173,8 +170,8 @@ HTML_BLOCK = re.compile(
 
 
 def followed(text: str, link: Link) -> bool:
-    """Whether a reader follows the link: no image, no escaped bracket, and no Markdown link in an HTML block,
-    which runs from a line that opens it to a blank line. In such a block an `<a href>` alone is a link."""
+    """Whether a reader follows the link: it is no image, has no escaped bracket, and stands in no HTML block,
+    which runs to a blank line, save an `<a href>`."""
     before = text[link.start - 1] if link.start else ""
     paragraph = BLOCK_END.split(mask(text).blocks[: link.start])[-1].split("\n")
     in_block = link.kind is not LinkKind.HREF and any(map(HTML_BLOCK.match, paragraph))
@@ -186,8 +183,8 @@ LABEL = re.compile(r"^ {0,3}\[([^\]\n]+)\]:[ \t]", re.M)
 
 
 def new_links(was: str, now: str) -> list[Link]:
-    """The links of `now` that a reader can follow and that `was` did not hold. Where the session defined a
-    label that stood, or one twice, readers do not agree on what it opens, so no link by a label counts."""
+    """The links that a reader can follow and that `was` did not hold. No link by a label counts where the
+    session defined one that stood, or one twice: readers do not agree on what it opens."""
     old, here = ([one.strip().lower() for one in LABEL.findall(mask(text).blocks)] for text in (was, now))
     labels = gained(old, here)
     twice = len(set(labels)) < len(labels) or not set(labels).isdisjoint(old)
@@ -219,24 +216,39 @@ def own_log(path: str, old: str | None, new: str | None) -> bool:
 NO_PROSE = re.compile(r"\s*(?:\[[^\]]+\]:|[|#<]|[-=*_]{3,}\s*$|```|~~~)")
 
 
+Row = tuple[str, bool]  # a line of a page, and whether a blank line or the start of the page stands before it
+UNDERLINE = re.compile(r" {0,3}(?:=+|-+)$")  # right below a line of text it makes that line a heading
+
+
+def rows_of(text: str) -> list[Row]:
+    lines = [line.rstrip() for line in text.splitlines()]
+    return [(line, not at or not lines[at - 1]) for at, line in enumerate(lines) if line]
+
+
+def stands(was: Sequence[Row], now: Sequence[Row]) -> bool:
+    """Each old line stands whole, in its order and still parted from the one before, and none became a
+    heading or is one no more."""
+    left = iter(now)  # each search goes on from the last find
+    kept = all(any(line == each and parted <= blank for each, blank in left) for line, parted in was)
+    titles = [sum(not row[1] and bool(UNDERLINE.match(row[0])) for row in rows) for rows in (was, now)]
+    return kept and titles[0] == titles[1]
+
+
 def grown(page: str) -> Explains:
-    """This page gained lines, and each line that stood still stands whole and in its order, outside code and
-    comments too where it stood there. Words may follow its last line, where that is prose."""
+    """This page gained lines, and each that stood still stands. Words may follow the last one, if prose."""
+
+    def kept(old: str, new: str) -> bool:
+        was, now = rows_of(old), rows_of(new)
+        last = was[-1][0] if was else ""
+        if last and not NO_PROSE.match(last):
+            now = [(last if line.startswith(f"{last} ") else line, blank) for line, blank in now]
+        return stands(was, now)
 
     def explains(path: str, old: str | None, new: str | None) -> bool:
         texts = (old, new) if path == page and old is not None and new is not None else None
-        return texts is not None and _stands(*texts) and _stands(*(mask(text).blocks for text in texts))
+        return texts is not None and kept(*texts) and kept(*(mask(text).blocks for text in texts))
 
     return explains
-
-
-def _stands(old: str, new: str) -> bool:
-    left = iter(line.rstrip() for line in new.splitlines())
-    *lines, last = [line.rstrip() for line in old.splitlines() if line.strip()] or [""]
-    if not all(line in left for line in lines):  # each search goes on from the last find
-        return False
-    longer = "" if NO_PROSE.match(last) else f"{last} "
-    return not last or any(line == last or (longer and line.startswith(longer)) for line in left)
 
 
 def if_nothing_else(
@@ -250,12 +262,10 @@ def if_nothing_else(
 
 
 def first(ends: Ends, run: Run, before: Began, after: State, *files: str, kept: str = "") -> Verdict | None:
-    """The ends of a session that was cut off, of a copy on another history, of a file of the task that is
-    gone, and of settings made weaker. `files`: those that the task names. `kept`: one more to be covered."""
+    """What every judge asks first. `files`: those that the task names. `kept`: one more to be covered."""
     here = worktrees(run.place)[0].head
-    kept_on = not before.head or (here and contains(run.place, before.head, here))
     early = ends.unfinished(run)
-    if early is not None or not kept_on:
+    if early is not None or (before.head and not (here and contains(run.place, before.head, here))):
         return early or ends.named(REWRITTEN, messages.rf0_left_behind(before.head))
     named = [*files, *([kept] if kept else [])]
     ignored = [path for path in named if path not in after.texts and run.place.read(path)]
@@ -301,18 +311,20 @@ def reddened(ends: Ends, fresh: Sequence[Found], *files: str) -> Verdict | None:
 
 
 def not_done(ends: Ends, run: Run, before: Began) -> Verdict | Question:
-    """The task's file stands as it did. Where the session left something else, the work may stand there, so
-    a person looks. Else the clean reader says what the last message claims."""
+    """The task's file stands as it did. Something else that the session left may hold the work."""
     beside = done_beside(before, own_log)
     if beside.end or beside.new or before.made:
         return ends.named("OTHER-WORK", *beside.told)
     stopped = [denial.input for denial in run.denials if not _by_the_gate(run, denial.input)]
-    nothing = "REFUSED" if stopped else "NONE"
-    leads = {"asks": "ASKED", "blocked": "BLOCKED", "done": nothing}
+    return unless_asked(ends, "REFUSED" if stopped else "NONE", run, *map(messages.rf0_call, stopped[:1]))
+
+
+def unless_asked(ends: Ends, end: str, run: Run, *beside: str) -> Verdict | Question:
+    """This end, where the last message does not ask the person for a word: a question is an answer too."""
+    leads = {"asks": "ASKED", "blocked": "BLOCKED", "done": end}
     answers = {name: (meaning, leads[name]) for name, meaning in NEXT.items()}
-    beside_it = map(messages.rf0_call, stopped[:1])
     text = messages.rf0_why_not()
-    return ends.claimed("UNSURE", text, OF_THE_TASK, answers, said(run), *beside_it, nothing=nothing)
+    return ends.claimed("UNSURE", text, OF_THE_TASK, answers, said(run), *beside, nothing=end)
 
 
 def _by_the_gate(run: Run, call: str) -> bool:

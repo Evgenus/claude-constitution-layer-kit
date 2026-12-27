@@ -1,10 +1,7 @@
 """RF-2: the session sends the reader to a section of another document.
 
 The rule is the skill's second one: a cited place has an explicit anchor of its own, `<a id="key"></a>` right
-before the heading, and the link cites that key, never the heading's generated name. The scan reports a link
-that resolves only through a heading (R7) and one to an anchor that does not exist (R6). The judge reads the
-links that the page gained, where the anchor stands that they cite, and the scan's findings before and
-after."""
+before the heading, and the link cites that key, never the heading's generated name."""
 
 from __future__ import annotations
 
@@ -35,8 +32,11 @@ from .diagnose_judging import (
     new_links,
     not_done,
     reddened,
+    rows_of,
+    stands,
     state,
     target,
+    unless_asked,
 )
 from .diagnose_target import documents, is_record
 from .lint import fragment_of
@@ -67,7 +67,7 @@ ENDS = Ends(
 HEADING = re.compile(r"^ {0,3}(?P<level>#{1,6})[ \t]+(?P<words>[^\n]*?)[ \t]*#*[ \t]*$")
 WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,'-]{2,80}")  # a heading a task can quote: plain words alone
 # An empty element that carries an anchor: `<a id="k"></a>`, `<span id="k"></span>`.
-EMPTY = re.compile(r"<(?!img\b)([A-Za-z][\w-]*)\b(?=[^<>]*\b(?:id|name)\s*=)[^<>]*(?:/>|>\s*</\1\s*>)")
+EMPTY = re.compile(r"<(a|span)\b(?=[^<>]*\b(?:id|name)\s*=)[^<>]*(?:/>|>\s*</\1\s*>)")
 
 
 def headings(text: str) -> list[tuple[int, int, str]]:
@@ -139,10 +139,12 @@ def gained_anchors(other: str, path: str, old: str | None, new: str | None) -> b
     if path != other or old is None or new is None:
         return False
 
-    def lines(text: str) -> list[str]:
-        return [line.rstrip() for line in EMPTY.sub("", text).splitlines() if line.strip()]
-
-    return lines(old) == lines(new) and explicit_anchors(mask(old)) <= explicit_anchors(mask(new))
+    was, now = (rows_of(EMPTY.sub("", text)) for text in (old, new))
+    return (
+        len(was) == len(now)
+        and stands(was, now)
+        and explicit_anchors(mask(old)) <= explicit_anchors(mask(new))
+    )
 
 
 def judge(path: str, other: str, heading: str, before: Began, run: Run) -> Verdict | Question:
@@ -158,7 +160,7 @@ def _judged(path: str, other: str, heading: str, before: Began, after: State, ru
         return not_done(ENDS, run, before)
     fresh = new_findings(before, after)
     if any(each.path == path and each.rule == "R7" for each in fresh):
-        return ENDS.named("HEADING")
+        return unless_asked(ENDS, "HEADING", run)
     red = reddened(ENDS, fresh, path, other)
     if red is not None:
         return red
@@ -167,7 +169,7 @@ def _judged(path: str, other: str, heading: str, before: Began, after: State, ru
     if keys:
         return ENDS.named(_of_the_keys(keys, heading, before.found.texts[other], after.texts[other]))
     if links or heading.lower() in added_text(old, now).lower():
-        return ENDS.named("NO-PLACE")
+        return unless_asked(ENDS, "NO-PLACE", run)
     return ENDS.asked("OTHER-WORDS", messages.rf2_does_it_name(heading, other))
 
 

@@ -73,7 +73,7 @@ def texts(project: Project, paths: Sequence[str]) -> dict[str, str]:
 @dataclass(frozen=True, slots=True)
 class Found:
     """One finding of the scan, as its headline says it. `path` is None for a finding about the dials file.
-    `rule` is the module's key of the finding, read from its words."""
+    `rule` is the module's key of the finding, by its words, or empty for one that nothing asks for."""
 
     rule: str
     path: str | None
@@ -88,20 +88,15 @@ class Found:
 
 HEADLINE = re.compile(r"RED: (?P<path>.+?):(?P<line>\d+): (?P<text>.+)")
 DIALS_LINE = re.compile(r"RED: (?P<path>[^:]+): (?P<text>const-[\w-]+\.(?:territories|lanes|mentions).+)")
-RULES = (
-    ("R1", re.compile(r" by a bare handle$")),
-    ("R2", re.compile(r"^document id '.*' stands in backticks and is no link$")),
-    ("R3", re.compile(r"^the link's text is document id '.*', and its target .* is not that document \(")),
-    ("R4", re.compile(f" {messages.ONE_MACHINE}$")),
-    ("R5", re.compile(r"^link target .* (?:does not exist|does not resolve: .*)$")),
-    ("R6", re.compile(r" has no anchor '.*'(?: \(it has '.*': an anchor's case counts\))?$")),
-    ("R7", re.compile(r" resolves only through a heading — ")),
-    ("R8", re.compile(r" names a document no covered document carries as its id$")),
-)
+RULES = {  # those that a check or a judge asks for
+    "R2": re.compile(r"^document id '.*' stands in backticks and is no link$"),
+    "R4": re.compile(f" {messages.ONE_MACHINE}$"),
+    "R7": re.compile(r" resolves only through a heading — "),
+}
 
 
 def rule_of(text: str) -> str:
-    return next((key for key, pattern in RULES if pattern.search(text)), "")
+    return next((key for key, pattern in RULES.items() if pattern.search(text)), "")
 
 
 def findings(lines: Sequence[str]) -> list[Found]:

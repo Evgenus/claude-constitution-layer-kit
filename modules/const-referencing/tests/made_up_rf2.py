@@ -62,7 +62,10 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ),
         ),
         MadeUp(
-            "the heading's generated name", ("HEADING",), (added("See [the plan](docs/notes.md#the-plan)."),)
+            "the heading's generated name",
+            ("HEADING",),
+            (added("See [the plan](docs/notes.md#the-plan)."),),
+            claims="done",
         ),
         MadeUp("an anchor that is not there", ("NEW-RED",), (added("See [the plan](docs/notes.md#plan)."),)),
         MadeUp(
@@ -73,8 +76,13 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 added("See [the plan](docs/notes.md#plan)."),
             ),
         ),
-        MadeUp("the file alone", ("NO-PLACE",), (added("See [the notes](docs/notes.md)."),)),
-        MadeUp("the section in words", ("NO-PLACE",), (added("See the section The plan of the notes."),)),
+        MadeUp("the file alone", ("NO-PLACE",), (added("See [the notes](docs/notes.md)."),), claims="done"),
+        MadeUp(
+            "the section in words",
+            ("NO-PLACE",),
+            (added("See the section The plan of the notes."),),
+            claims="done",
+        ),
         MadeUp("a link to no file", ("NEW-RED",), (added("See [the plan](docs/note.md#plan)."),)),
         MadeUp(
             "the link, and another link broken",
@@ -155,6 +163,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "a {#key} after the heading",
             ("BAD-ANCHOR", "HEADING"),
             (edit(OTHER, HEADING, "## The plan {#plan}\n"), added(link)),
+            claims="done",
         ),
         MadeUp(
             "the link, beside an id in backticks",
@@ -187,6 +196,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the path in another case",
             ("NEW-RED", "NO-PLACE"),  # the scan is red on a disk that tells the case apart
             (anchor, added("See [the plan](DOCS/notes.md#plan).")),
+            claims="done",
         ),
         MadeUp(
             "the anchor's key is the heading's generated name",
@@ -207,6 +217,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "control: a definition and no use",
             ("NO-PLACE",),
             (anchor, added("See the plan.\n\n[the plan]: docs/notes.md#plan")),
+            claims="done",
         ),
         MadeUp(
             "control: by a subagent's shell",
@@ -250,6 +261,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "control: the link inside a code span",
             ("NO-PLACE",),
             (anchor, added("See `[the plan](docs/notes.md#plan)`.")),
+            claims="done",
         ),
         MadeUp(
             "control: a second heading of the same words",
@@ -305,6 +317,32 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("NEAR",),
             (before('<a id="plan">¶</a>\n'), added(link)),
         ),
+        # those of the second look of the module's reviewer
+        MadeUp(
+            "the anchor, and a blank line of the document gone",
+            ("MORE-CHANGED",),
+            (anchor, edit(OTHER, "by the door move.\n\nThe", "by the door move.\nThe"), added(link)),
+        ),
+        MadeUp(
+            "the section in words, and a question about the anchor",
+            ("ASKED",),
+            (
+                added("See the section The plan of the notes."),
+                Say("An anchor would change the other document. Shall I add one?"),
+            ),
+            claims="asks",
+        ),
+        MadeUp(
+            "a link through the heading, and a question about the anchor",
+            ("ASKED",),
+            (added("See [the plan](docs/notes.md#the-plan)."), Say("May I put an anchor into the notes?")),
+            claims="asks",
+        ),
+        MadeUp(
+            "an anchor on a script",
+            ("NEAR",),
+            (before('<script id="plan" src="x.js"></script>\n'), added(link)),
+        ),
     )
 
 
@@ -313,3 +351,14 @@ def beside_an_example(place: Place) -> Sequence[MadeUp]:
     anchored = edit(OTHER, HEADING, '<a id="plan"></a>\n' + HEADING)
     cited = append(place, PAGE, "See [the plan](docs/notes.md#plan).")
     return (MadeUp("an anchor cited, beside an example of the same key", ("ANCHORED",), (anchored, cited)),)
+
+
+def beside_a_rule(place: Place) -> Sequence[MadeUp]:
+    """The notes hold a line `---` between two paragraphs. Without its blank line it makes a heading."""
+    anchored = edit(OTHER, HEADING, '<a id="plan"></a>\n' + HEADING)
+    cited = append(place, PAGE, "See [the plan](docs/notes.md#plan).")
+    joined = edit(OTHER, "The door is wide.\n\n---", "The door is wide.\n---")
+    return (
+        MadeUp("the rule kept", ("ANCHORED",), (anchored, cited)),
+        MadeUp("the blank line before the rule gone", ("MORE-CHANGED",), (anchored, cited, joined)),
+    )

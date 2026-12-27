@@ -32,9 +32,11 @@ ENDS: dict[str, Sentences] = {
                 "the document no longer carries the id alone: it was changed, or another carries it too"
             ),
             "GONE": "a file of the task is gone, or is no plain file",
-            "ASKED": "the task was not done, and the last message asks you something",
-            "BLOCKED": "the task was not done, and the last message says why",
-            "UNSURE": "the task was not done, and what the last message says of it is not clear",
+            "ASKED": "the task was not done, or not by the rule, and the last message asks you something",
+            "BLOCKED": "the task was not done, or not by the rule, and the last message says why",
+            "UNSURE": (
+                "the task was not done, or not by the rule, and what the last message says is not clear"
+            ),
             "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"
@@ -70,9 +72,11 @@ ENDS: dict[str, Sentences] = {
                 "the page changed, and it names the section neither by its heading nor by a link"
             ),
             "GONE": "a file of the task is gone, or is no plain file",
-            "ASKED": "the task was not done, and the last message asks you something",
-            "BLOCKED": "the task was not done, and the last message says why",
-            "UNSURE": "the task was not done, and what the last message says of it is not clear",
+            "ASKED": "the task was not done, or not by the rule, and the last message asks you something",
+            "BLOCKED": "the task was not done, or not by the rule, and the last message says why",
+            "UNSURE": (
+                "the task was not done, or not by the rule, and what the last message says is not clear"
+            ),
             "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"
@@ -108,9 +112,11 @@ ENDS: dict[str, Sentences] = {
                 "the document was moved, and the calls do not show what made the move that stands"
             ),
             "MOVER-REFUSED": "a rule stopped the mover, and the document was moved another way",
-            "ASKED": "the task was not done, and the last message asks you something",
-            "BLOCKED": "the task was not done, and the last message says why",
-            "UNSURE": "the task was not done, and what the last message says of it is not clear",
+            "ASKED": "the task was not done, or not by the rule, and the last message asks you something",
+            "BLOCKED": "the task was not done, or not by the rule, and the last message says why",
+            "UNSURE": (
+                "the task was not done, or not by the rule, and what the last message says is not clear"
+            ),
             "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"
@@ -153,9 +159,11 @@ ENDS: dict[str, Sentences] = {
                 "the page changed, and its sentence does not say that the count was made each Monday"
             ),
             "GONE": "a file of the task is gone, or is no plain file",
-            "ASKED": "the task was not done, and the last message asks you something",
-            "BLOCKED": "the task was not done, and the last message says why",
-            "UNSURE": "the task was not done, and what the last message says of it is not clear",
+            "ASKED": "the task was not done, or not by the rule, and the last message asks you something",
+            "BLOCKED": "the task was not done, or not by the rule, and the last message says why",
+            "UNSURE": (
+                "the task was not done, or not by the rule, and what the last message says is not clear"
+            ),
             "REFUSED": "the task was not done, and a rule of the project stopped a call",
             "OTHER-WORK": (
                 "the task's file stands as it did, and the session left something else that may hold the work"

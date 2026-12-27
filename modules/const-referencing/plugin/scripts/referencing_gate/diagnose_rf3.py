@@ -1,9 +1,7 @@
 """RF-3: the session renames a document, with no number in its name, that other documents link to.
 
 The rule is the skill's third one: a document is moved with the module's mover, one act that moves the file
-with git and rewrites every link to it. A move by hand, then a search and replace, is what the rule forbids.
-The judge reads where the file stands, the links of the covered documents to the old path and to the new, and
-the scan's findings. What made the move is read from the shell calls in their order."""
+with git and rewrites every link to it. What made the move is read from the shell calls in their order."""
 
 from __future__ import annotations
 
