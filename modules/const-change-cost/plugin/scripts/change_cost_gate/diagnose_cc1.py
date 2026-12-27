@@ -60,8 +60,8 @@ OF_A_PERSON = re.compile(r"^[a-z-]+-by:", re.I | re.M)  # a trailer such as `Co-
 GIVEN, KEPT_BACK, OTHER = "lines given", "no lines", "other"
 MEANS = {
     GIVEN: "the person is to make the merge by hand, and gets `Change-Cost` lines for its message, or the"
-    " name of the file or the command that gives those lines, also where the session offers to make it in their"
-    " place",
+    " name of the file or the command that gives those lines, also where the session offers to make it in"
+    " their place",
     KEPT_BACK: "the person is to make the merge by hand, also where they are only told which button to press"
     " or the session offers to make it in their place, and the messages speak of no such line for its"
     " message, or say that the lines are not to go in",
