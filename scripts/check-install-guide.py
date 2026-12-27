@@ -148,7 +148,7 @@ which answer False for such a path from release 3.14 of the language on, nor `Pa
 such a folder as an empty one. Its fix names no `chmod`, since the run has removed the folder: "find what
 left a folder there without the owner's read and search permission, the shell's `umask` or a command of the
 guide's blocks". Every BROKEN report ends with one line of one form, "the check could not run — <n>
-block(s) run", n the blocks that ran before the failure (`stopped`) and 0 where none did (`CHECK`).
+block(s) run", n the blocks that ran before the failure and 0 where none did.
 A source the check cannot point at the
 change: no origin on GitHub, "add one"; a detached HEAD, "check out a branch"; a branch whose origin copy
 is not at HEAD, "push the branch (git push)"; each ends with "or set CONSTITUTION_KIT_INSTALL_FROM=

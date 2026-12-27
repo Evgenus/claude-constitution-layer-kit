@@ -53,7 +53,7 @@ The decider chose B in chat on 2026-12-27. The first reading of all 23 checks th
 - `argparse` of Python adds its usage text on standard error at a wrong command line. No check lets it through now.
 - `check-rollout-status` has the frame's words for a plan that is not UTF-8. A plan that cannot be opened is BROKEN there, where it ended in a traceback.
 - `check-dials-schema` has one case more in its self-test. It proves that a failed case makes a self-test red, since every self-test now rests on one count.
-- `[FAIL]` lines of a self-test: some checks show what they got under one in another layout.
+- `[FAIL]` is the line of a failed case in a self-test. What some checks print under it has another layout.
 
 ## Applied
 

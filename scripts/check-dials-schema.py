@@ -12,7 +12,8 @@ Modes:  no arguments   check the kit's constitution.yaml;
                        root_policy, a module_prefix that is absent or ends in no '-', a territory that
                        is not a list and a namespace that is not a mapping each a finding; the
                        report of one finding as literal lines with exit 2; a file that is not YAML,
-                       an absent file and a schema that breaks its draft each a BROKEN line.
+                       an absent file and a schema that breaks its draft each a BROKEN line. One case
+                       is of the frame, for every check: a self-test with a failed case is red.
 Exit:   0 green; 2 a finding; 1 the check could not run.
 """
 

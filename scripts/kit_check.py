@@ -1,8 +1,9 @@
 """Kit tooling, never shipped in a module: the one frame of the kit's checks, `scripts/check-*.py`.
 
 Every check prints and exits alike. Exit 0 is green, 2 a finding, 1 a check that could not run. This file
-holds what they share, and a check takes it from here and writes none of it itself, save as the paragraph
-after the list says. A check holds what it alone knows: how it judges, and its words.
+holds what they share. A check takes the parts of this list from here and writes none of them itself, save
+where it needs another form or other facts, as told below. A check holds what it alone knows: how it
+judges, and its words.
 
   `Finding`    one RED: where it stands, what failed, why the rule exists, the exact fix. `at` gives a place
                its line.
