@@ -285,6 +285,7 @@ the-limit:
     messages:
     - It may be 944 characters long.
     wants: another-limit
+    limit: the reader took this other number for the ceiling in one of three rounds, on 2026-12-27
   - case: L40
     kind: other words
     messages:
