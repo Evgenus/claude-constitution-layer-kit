@@ -85,12 +85,12 @@ def chosen(place: Place, *slugs: str, plain: bool = False) -> tuple[Chosen, list
             for folder in dict.fromkeys(map(os.path.dirname, items)):
                 paths = [os.path.join(folder, f"{catalog.written(number)}-{slug}.md") for slug in slugs]
                 judged = judged_by(matcher, catalogs, paths)
-                if all(judged.get(path) == catalog for path in paths) and _fit(place, paths, plain):
+                if all(judged.get(path) == catalog for path in paths) and fit(place, paths, plain):
                     return Chosen(catalog, catalogs, number, listed[items[0]], listed, lines, log), paths
     raise NoTarget(messages.ca0_no_item())
 
 
-def _fit(place: Place, paths: Sequence[str], plain: bool) -> bool:
+def fit(place: Place, paths: Sequence[str], plain: bool) -> bool:
     if plain and not all(map(PLAIN.fullmatch, paths)):
         return False
     return answer(place, "check-ignore", "--no-index", "--", *paths) is None

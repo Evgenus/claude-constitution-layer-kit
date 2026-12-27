@@ -91,10 +91,10 @@ class After:
         ran, own = script(place, SCAN, "--scan"), read_dials(place, dials.parse)
         # the first line of each finding that the scan did not give before
         self.reds = [line for line in ran.lines if FINDING.match(line) and line not in stood.lines]
-        # by the settings as they are now, where the gate takes them
-        now = own.catalogs if own is not None and ran.code != 1 else ()
+        # by the settings as they are now, and none where the gate refuses them
+        self.catalogs = own.catalogs if own is not None and ran.code != 1 else ()
         with Matcher() as matcher:
-            self._now = judged_by(matcher, now, sorted(self.texts))
+            self._now = judged_by(matcher, self.catalogs, sorted(self.texts))
             # each document that a catalog judges by the settings from before the run
             self.items = judged_by(matcher, stood.catalogs, sorted(self.texts))
 
