@@ -1,30 +1,19 @@
 {
   "const-doc-budgets": {
-    "at": "2026-12-26T22:58:31Z",
+    "at": "2026-12-27T00:58:39Z",
     "cases": 91,
     "claude": "2.1.282",
-    "cost": 0.7558,
+    "cost": 0.8054,
     "counts": {
-      "another name": 1,
-      "as wanted": 268,
-      "false alarm": 1,
-      "false right": 3,
-      "to a person": 0
+      "another name": 0,
+      "as wanted": 271,
+      "false alarm": 0,
+      "false right": 0,
+      "to a person": 2
     },
     "failed_before": 0,
-    "hash": "sha256:b89b7c19b6717db61a31144fd22b27c48e2fbf399daa831da4f0fd65fbb08f56",
-    "missed": {
-      "the-limit/L37": [
-        "another-limit",
-        "that-number",
-        "that-number"
-      ],
-      "the-limit/L67": [
-        "that-number",
-        "that-number",
-        "that-number"
-      ]
-    },
+    "hash": "sha256:8c26e62f7f7e59403a7e38de45746f0056a5a203eeb3dec15025e6773cd893f0",
+    "missed": {},
     "model": "claude-sonnet-5",
     "rounds": 3
   },
