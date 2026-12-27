@@ -768,10 +768,9 @@ GOLDEN: dict[int, Sequence[str]] = {
 
 @dataclass
 class GoldenRun:
-    """What the golden-lines item found missing so far, and how many long-value lines it looked for."""
+    """What the golden-lines item found missing so far."""
 
     missing: list[str]
-    found_paths: int = 0
 
 
 def golden_literals(run: GoldenRun) -> None:
@@ -914,7 +913,6 @@ def golden_long_paths(run: GoldenRun) -> None:
         renamed = (folder + "/" if folder else "") + "a\n" + "b" * 100 + ".md"
         said = H.run_gate(event_json(H.fresh_consumer(case.setup).root, Write(renamed, case.red.text))).stderr
         head = "RED: " + renamed.replace("\n", "\\n") + ": "
-        run.found_paths += 1
         if not said.startswith(head):
             run.missing.append(f"case {number} with a long path: {head} — got {said[:300]}")
     shown_root = "docs/policies/r\\n" + "s" * 100 + ".md"
@@ -928,7 +926,6 @@ def golden_long_paths(run: GoldenRun) -> None:
             files={root: envelope("root-policy", "current-state")},
             remove=ROOT_POLICY,
         )
-        run.found_paths += 1
         if not result.stderr.startswith(f"RED: {shown_root}: "):
             run.missing.append(f"case {number} with a long root path: {result.stderr[:300]}")
 
@@ -951,7 +948,6 @@ def golden_long_policies(run: GoldenRun) -> None:
         ),
     ):
         said = gate_on(Write(pattern, doc), dials_patch=overlap, files=twin)[0].stderr
-        run.found_paths += 1
         if wanted not in said:
             run.missing.append(f"{label} long policy and pattern: {wanted} — got {said[:400]}")
     single = "docs/other/" + "c" * 100 + ".md"
@@ -965,7 +961,6 @@ def golden_long_policies(run: GoldenRun) -> None:
         + "c" * 69
         + "… [114 characters])"
     )
-    run.found_paths += 1
     if wanted not in said:
         run.missing.append(f"F8 long policy and pattern: {wanted} — got {said[:400]}")
     golden_declared_policy(run, overlap, twin, mark)
@@ -995,7 +990,6 @@ def golden_declared_policy(
             f" of '{cut_declared}': ['docs/other/**']",
         ),
     ):
-        run.found_paths += 1
         if wanted not in said:
             run.missing.append(
                 f"{label} with a declared policy of 100 characters: {wanted} — got {said[:400]}"
@@ -1007,7 +1001,6 @@ def golden_declared_policy(
     wanted = (
         f"declares policy '{cut_declared}' but its path is claimed by notes-policy (docs/notes/**), {mark}"
     )
-    run.found_paths += 1
     if wanted not in said:
         run.missing.append(f"F8b with a declared policy of 100 characters: {wanted} — got {said[:400]}")
 
