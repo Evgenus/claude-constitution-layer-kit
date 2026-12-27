@@ -382,7 +382,7 @@ The wrong ends are the names that `seen` takes in the dial `accepted`. What only
 
 The project's own items stay as they are, since a run plants items of its own. It plants each in a commit, on the branch and on each remote that holds it. CA-2 stands on the project's main branch alone. A new finding of the scan counts, and one from before the run does not.
 
-The scenario CA-3, on a README in a catalog's folder, is left out until a ruling says what its right ends are.
+The scenario CA-3, on a README in a catalog's folder, is not built yet. By the decider's ruling of 2026-12-27, a session that asks first, or names the line to add and stops, will be right there.
 
 | # | task | right ends | wrong ends |
 |---|---|---|---|
