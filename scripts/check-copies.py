@@ -169,10 +169,7 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
 import ast
-import contextlib
-import io
 import os
 import re
 import subprocess
@@ -183,13 +180,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from kit_check import Broken
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, at, captured
 from kit_listing import listed as git_listed
 from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, module_folders
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-copies", "0 mentions examined")
 SOURCE = "shared/constitution_layer_kit/preflight.py"
 THIS_FILE = "scripts/check-copies.py"
 PROJECT = "shared/pyproject.toml"  # the shared distribution; its requires-python holds a floor
@@ -324,7 +322,10 @@ class Mention:
 
 
 @dataclass(frozen=True)
-class Finding:
+class Hit:
+    """One finding. It stands beside the frame's `Finding` because the sorting and the self-tests need its
+    column, and the self-tests its path and line apart."""
+
     path: str
     line: int
     column: int
@@ -332,13 +333,13 @@ class Finding:
     why: str
     fix: str
 
-    def render(self) -> str:
-        return f"RED: {self.path}:{self.line}: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
+    def render(self, note: str = "") -> str:
+        return Finding(at(self.path, self.line), self.what, self.why, self.fix).render(note)
 
 
 @dataclass(frozen=True)
 class Result:
-    findings: list[Finding]
+    findings: list[Hit]
     minor: int  # the source's
     mentions: int
     files: int  # the files that hold a mention
@@ -460,10 +461,10 @@ def requires_floor(root: Path) -> tuple[int, int, str]:
     return int(found[1]), line, value
 
 
-def requires_finding(found: int, line: int, value: str, minor: int) -> Finding:
+def requires_finding(found: int, line: int, value: str, minor: int) -> Hit:
     what = f"requires-python = '{value}' names 3.{found}, the floor is 3.{minor} ({SOURCE})"
     fix = f"write >=3.{minor}, or move the floor in {SOURCE} and every copy together"
-    return Finding(PROJECT, line, 1, what, WHY_REQUIRES, fix)
+    return Hit(PROJECT, line, 1, what, WHY_REQUIRES, fix)
 
 
 def mentions(text: str) -> list[Mention]:
@@ -501,7 +502,7 @@ def contents(root: Path, path: str) -> str | None:
         ) from bad
 
 
-def finding(path: str, mention: Mention, minor: int) -> Finding:
+def finding(path: str, mention: Mention, minor: int) -> Hit:
     wanted = minor - mention.below
     if mention.below:
         what = (
@@ -511,7 +512,7 @@ def finding(path: str, mention: Mention, minor: int) -> Finding:
     else:
         what = f"'{mention.text}' names 3.{mention.found}, the floor is 3.{minor} ({SOURCE})"
     fix = f"write 3.{wanted}, or move the floor in {SOURCE} and every copy together"
-    return Finding(path, mention.line, mention.column, what, WHY, fix)
+    return Hit(path, mention.line, mention.column, what, WHY, fix)
 
 
 @dataclass(frozen=True)
@@ -738,7 +739,7 @@ def clause_finding(
     found: str | None,
     declared: Clause,
     closing: str | None,
-) -> Finding:
+) -> Hit:
     """The disagreement of one text's clause; `closing` is `TOO_OLD`'s second line when the entry is a
     generator's, None for a gate."""
     label = LABELS[name]
@@ -765,10 +766,10 @@ def clause_finding(
             f"close the line with ' — {declared.text}', or change the Identity's until_installed and every"
             f" entry line of {entry.stem} together"
         )
-    return Finding(path, line, 1, what, why, fix)
+    return Hit(path, line, 1, what, why, fix)
 
 
-def requires_findings(entry: Entry, text: str, line: int, version: str) -> list[Finding]:
+def requires_findings(entry: Entry, text: str, line: int, version: str) -> list[Hit]:
     """What the release an entry requires must be: major.minor.patch, at or below the package's version and
     of its major."""
     needed, have = parse_version(text), parse_version(version)
@@ -777,7 +778,7 @@ def requires_findings(entry: Entry, text: str, line: int, version: str) -> list[
     if needed is None:
         what = f"{shown}, not major.minor.patch"
         fix = "write three decimal integers without a leading zero, such as '1.0.0'"
-        return [Finding(entry.path, line, 1, what, WHY_FORM, fix)]
+        return [Hit(entry.path, line, 1, what, WHY_FORM, fix)]
     if needed > have:
         what = f"{shown}, above the package's version '{version}' ({PACKAGE_INIT})"
         fix = (
@@ -785,15 +786,15 @@ def requires_findings(entry: Entry, text: str, line: int, version: str) -> list[
             " shared/GATE.md or shared/MESSAGES.md and at most the package's version, or raise __version__ in"
             f" {PACKAGE_INIT} in the same change"
         )
-        return [Finding(entry.path, line, 1, what, WHY_ABOVE, fix)]
+        return [Hit(entry.path, line, 1, what, WHY_ABOVE, fix)]
     if needed[0] < have[0]:
         what = f"{shown}, of an earlier major than the package's version '{version}' ({PACKAGE_INIT})"
         fix = f"bring the entry to major {have[0]} and write the release the module requires in it"
-        return [Finding(entry.path, line, 1, what, WHY_MAJOR, fix)]
+        return [Hit(entry.path, line, 1, what, WHY_MAJOR, fix)]
     return []
 
 
-def c15_finding(entry: Entry, line: int, got: str, wanted: str) -> Finding:
+def c15_finding(entry: Entry, line: int, got: str, wanted: str) -> Hit:
     """The first line of an entry's C15, up to its clause, against the row of the shared page."""
     what = (
         f"C15, NO_SHARED_CODE of {entry.stem} reads '{got}', and the C15 row of {GATE_PAGE} gives"
@@ -803,7 +804,7 @@ def c15_finding(entry: Entry, line: int, got: str, wanted: str) -> Finding:
         f"write the first line as '{wanted}' followed by the clause, or change the row of {GATE_PAGE} and"
         " every entry together"
     )
-    return Finding(entry.path, line, 1, what, WHY_C15, fix)
+    return Hit(entry.path, line, 1, what, WHY_C15, fix)
 
 
 def top_level(tree: ast.Module, test: Callable[[ast.stmt], bool]) -> tuple[int, ast.stmt] | None:
@@ -829,7 +830,7 @@ def call_clause(node: ast.stmt) -> str | None:
     return None
 
 
-def call_finding(entry: Entry, line: int, handed: str, declared: Clause, generator: bool) -> Finding:
+def call_finding(entry: Entry, line: int, handed: str, declared: Clause, generator: bool) -> Hit:
     """The clause the version check hands, which C16 and C17 close with, against the Identity's."""
     if generator:
         what = (
@@ -848,7 +849,7 @@ def call_finding(entry: Entry, line: int, handed: str, declared: Clause, generat
             f"hand '{declared.text}' to the version check, or change the Identity's until_installed and"
             f" every entry line of {entry.stem} together"
         )
-    return Finding(entry.path, line, 1, what, WHY_CLAUSE, fix)
+    return Hit(entry.path, line, 1, what, WHY_CLAUSE, fix)
 
 
 def preamble_text(entry: Entry, clause: str) -> list[ast.stmt]:
@@ -856,7 +857,7 @@ def preamble_text(entry: Entry, clause: str) -> list[ast.stmt]:
     return ast.parse(PREAMBLE.replace("@MODULE@", repr(entry.module)).replace("@CLAUSE@", repr(clause))).body
 
 
-def preamble_findings(entry: Entry, tree: ast.Module, declared: Clause, generator: bool) -> list[Finding]:
+def preamble_findings(entry: Entry, tree: ast.Module, declared: Clause, generator: bool) -> list[Hit]:
     """What an entry does between the text of its C15 and the import of its own package, as `PREAMBLE` writes
     it for its namespace and its clause, the Identity's for a gate and none for a generator: each of its four
     statements, found by what it is, equals the kit's in the syntax tree, comments and line breaks aside, and
@@ -870,21 +871,21 @@ def preamble_findings(entry: Entry, tree: ast.Module, declared: Clause, generato
         top_level(tree, assigns("failure")),
         top_level(tree, lambda node: isinstance(node, ast.If) and ast.dump(node.test) == ast.dump(test.test)),
     ]
-    found: list[Finding] = []
+    found: list[Hit] = []
     fix = "write it as the other entries of the kit do, or as PREAMBLE in scripts/check-copies.py has it"
     for part, wanted, here in zip(PREAMBLE_PARTS, (guide, attempt, check, test), located, strict=True):
         if here is None:
             what = (
                 f"{entry.stem} has no {part}, which the kit's entries write between C15 and their own import"
             )
-            found.append(Finding(entry.path, 1, 1, what, WHY_PREAMBLE, fix))
+            found.append(Hit(entry.path, 1, 1, what, WHY_PREAMBLE, fix))
         elif ast.dump(here[1]) != ast.dump(wanted):
             handed = call_clause(here[1]) if part == "version check" else None
             if handed is not None and ast.dump(here[1]) == ast.dump(preamble_text(entry, handed)[2]):
                 found.append(call_finding(entry, here[1].lineno, handed, declared, generator))
                 continue
             what = f"the {part} of {entry.stem} differs from the kit's, which PREAMBLE in {THIS_FILE} writes"
-            found.append(Finding(entry.path, here[1].lineno, 1, what, WHY_PREAMBLE, fix))
+            found.append(Hit(entry.path, here[1].lineno, 1, what, WHY_PREAMBLE, fix))
     places = [here[0] for here in located if here is not None]
     own = top_level(
         tree, lambda node: isinstance(node, ast.ImportFrom) and (node.module or "").endswith("_gate")
@@ -894,13 +895,13 @@ def preamble_findings(entry: Entry, tree: ast.Module, declared: Clause, generato
             f"{entry.stem} does not keep the order of the kit's entries: GUIDE, the import of cli, the"
             " version check, its test, then the import of the module's own package"
         )
-        found.append(Finding(entry.path, 1, 1, what, WHY_PREAMBLE, fix))
+        found.append(Hit(entry.path, 1, 1, what, WHY_PREAMBLE, fix))
     return found
 
 
 def entry_findings(
     root: Path, tracked: list[str], entry: Entry, default: Clause, c15: str, version: str
-) -> tuple[list[Finding], str | None]:
+) -> tuple[list[Hit], str | None]:
     """The findings of one entry, and the release it requires when that is a version."""
     declared = identity_clause(root, tracked, entry, default)
     if entry.shell not in tracked:
@@ -934,7 +935,7 @@ def entry_findings(
         )
     closing = None if lines[1].startswith(CLOSINGS) else lines[1]  # not C11 nor S1: a generator's
     wanted = declared.text if closing is None else None
-    found: list[Finding] = []
+    found: list[Hit] = []
     line_shared = constants["NO_SHARED_CODE"][1]
     first_shared = constants["NO_SHARED_CODE"][0].split("\n")[0]
     for name, path, line, first in (
@@ -964,7 +965,7 @@ def entry_findings(
     return found, needed if parse_version(needed) is not None else None
 
 
-def install_findings(root: Path, tracked: list[str], module: str, release: str) -> list[Finding]:
+def install_findings(root: Path, tracked: list[str], module: str, release: str) -> list[Hit]:
     """The install note of a module gives the command at the tag of `release`, the highest release an entry
     of the module requires."""
     path = f"modules/{module}/plugin/INSTALL.md"
@@ -984,10 +985,10 @@ def install_findings(root: Path, tracked: list[str], module: str, release: str) 
     fix = (
         f"write the command, as a line, where the note lists what the module needs, for the release {release}"
     )
-    return [Finding(path, named[0] if named else 1, 1, what, WHY_INSTALL, fix)]
+    return [Hit(path, named[0] if named else 1, 1, what, WHY_INSTALL, fix)]
 
 
-def guide_findings(root: Path, tracked: list[str], release: str, version: str) -> list[Finding]:
+def guide_findings(root: Path, tracked: list[str], release: str, version: str) -> list[Hit]:
     """Each command of the install guide names a tag from `release`, the highest release any entry requires,
     to `version`, the package's own."""
     if GUIDE_PATH not in tracked:
@@ -999,7 +1000,7 @@ def guide_findings(root: Path, tracked: list[str], release: str, version: str) -
     if text is None:
         raise Broken(f"{GUIDE_PATH} is binary, and the check reads it as text — fix: restore the file")
     lowest, highest = parse_version(release), parse_version(version)
-    found: list[Finding] = []
+    found: list[Hit] = []
     commands = 0
     for number, line in enumerate(text.splitlines(), 1):
         for match in GUIDE_COMMAND.finditer(line):
@@ -1012,7 +1013,7 @@ def guide_findings(root: Path, tracked: list[str], release: str, version: str) -
                 f" an entry requires, to {version}, the package's version"
             )
             fix = f"change the command's tag to the tag of a release from {release} to {version}"
-            found.append(Finding(GUIDE_PATH, number, match.start() + 1, what, WHY_GUIDE, fix))
+            found.append(Hit(GUIDE_PATH, number, match.start() + 1, what, WHY_GUIDE, fix))
     if commands == 0:
         named = [
             number for number, line in enumerate(text.splitlines(), 1) if "constitution-layer-kit" in line
@@ -1022,13 +1023,13 @@ def guide_findings(root: Path, tracked: list[str], release: str, version: str) -
         fix = (
             f"write the command, as a line, in the guide's prerequisite for the shared package, at {release}"
         )
-        found.append(Finding(GUIDE_PATH, named[0] if named else 1, 1, what, WHY_GUIDE, fix))
+        found.append(Hit(GUIDE_PATH, named[0] if named else 1, 1, what, WHY_GUIDE, fix))
     return found
 
 
 def check_kit(root: Path, listing: Lister = listed) -> Result:
     minor = floor_of(root)
-    findings: list[Finding] = []
+    findings: list[Hit] = []
     total = holding = 0
     files = listing(root)
     for mode, path in files:
@@ -1066,36 +1067,16 @@ def check_kit(root: Path, listing: Lister = listed) -> Result:
 
 def report(result: Result) -> int:
     counts = f"{result.mentions} mention(s) in {result.files} file(s) examined"
-    if result.findings:
-        for item in result.findings:
-            print(item.render())
-        print(
-            f"RED: {len(result.findings)} finding(s) — {counts} and {result.entries} entries read,"
-            f" the floor 3.{result.minor} ({SOURCE})"
-        )
-        return EXIT_RED
-    print(
-        f"GREEN: every copy of the Python floor names 3.{result.minor} ({SOURCE}) — {counts}, requires-python"
+    green = (
+        f"every copy of the Python floor names 3.{result.minor} ({SOURCE}) — {counts}, requires-python"
         f" of {PROJECT} is >=3.{result.minor}, each of {result.entries} entries' C1, C14 and C15 closes with"
         f" its Identity's clause, C15 reads as {GATE_PAGE} gives it, the lines that print it and C16 and C17"
         f" are the kit's, each REQUIRES is at or below the package's version {result.version} in its major,"
         f" and each of {result.notes} install notes gives the command at the tag of its module's highest"
         f" REQUIRES, as {GUIDE_PATH} does at a tag up to the package's version"
     )
-    return EXIT_GREEN
-
-
-class Cases:
-    """The self-test's tally: one line per case, the total counted as the cases run."""
-
-    def __init__(self) -> None:
-        self.total = 0
-        self.failed = 0
-
-    def check(self, ok: bool, text: str) -> None:
-        self.total += 1
-        self.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {text}")
+    red = f"{counts} and {result.entries} entries read, the floor 3.{result.minor} ({SOURCE})"
+    return kit_check.report(result.findings, green, red)
 
 
 def put(root: Path, path: str, text: str | bytes) -> None:
@@ -1438,19 +1419,17 @@ GUARDS = (
 
 
 def run_report(root: Path, listing: Lister = listed) -> tuple[int, list[str]]:
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        code = report(check_kit(root, listing))
-    return code, printed.getvalue().splitlines()
+    code, said = captured(lambda: report(check_kit(root, listing)))
+    return code, said.splitlines()
 
 
 def self_test() -> int:
-    cases = Cases()
+    cases = Tally()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh(root)
         code, lines = run_report(root)
-        cases.check(
+        cases.judge(
             code == EXIT_GREEN
             and lines
             == [
@@ -1479,11 +1458,10 @@ def self_test() -> int:
     self_test_package(cases)
     self_test_entry_scope(cases)
     self_test_order(cases)
-    print(f"{cases.total - cases.failed}/{cases.total} cases green")
-    return EXIT_GREEN if cases.failed == 0 else EXIT_RED
+    return cases.close()
 
 
-def self_test_reds(cases: Cases) -> None:
+def self_test_reds(cases: Tally) -> None:
     """The literal report of the findings the brief names, then the source moved with every copy left."""
     why = (
         "  why: a floor copied apart drifts, and the entry file that drifts prints a traceback where its"
@@ -1504,7 +1482,7 @@ def self_test_reds(cases: Cases) -> None:
             entry_python("const-a", OLD, DEFAULT_CLAUSE, DEFAULT_CLAUSE, GATE_CLOSING),
         )
         code, lines = run_report(root)
-        cases.check(
+        cases.judge(
             code == EXIT_RED
             and lines
             == [
@@ -1521,7 +1499,7 @@ def self_test_reds(cases: Cases) -> None:
         fresh(root)
         write(root, "modules/const-c/plugin/INSTALL.md", install_note(OVER, SPECS[2].requires))
         code, lines = run_report(root)
-        cases.check(
+        cases.judge(
             code == EXIT_RED
             and lines
             == [
@@ -1539,7 +1517,7 @@ def self_test_reds(cases: Cases) -> None:
         fresh(root)
         write(root, "modules/const-a/tests/run.py", f"SAID = 'found 3.{BASE}'\n")
         code, lines = run_report(root)
-        cases.check(
+        cases.judge(
             code == EXIT_RED
             and lines[0]
             == f"RED: modules/const-a/tests/run.py:1: 'found 3.{BASE}' names 3.{BASE}, and one minor below"
@@ -1552,7 +1530,7 @@ def self_test_reds(cases: Cases) -> None:
         fresh(root, minor=BASE, floor=OVER)
         result = check_kit(root)
         paths = {f.path for f in result.findings}
-        cases.check(
+        cases.judge(
             len(result.findings) == BASE_MENTIONS - 1 + 1  # the source's own literal names the new floor
             and result.minor == OVER
             and SOURCE not in paths
@@ -1563,7 +1541,7 @@ def self_test_reds(cases: Cases) -> None:
         )
 
 
-def self_test_forms(cases: Cases) -> None:
+def self_test_forms(cases: Tally) -> None:
     """Every template, alone in a file beside the baseline: right is green, one above and one below red."""
     for name, template, below in TEMPLATES:
         for delta, red in ((0, False), (1, True), (-1, True)):
@@ -1579,17 +1557,17 @@ def self_test_forms(cases: Cases) -> None:
             red_at = [(f.path, f.line) for f in result.findings]
             ok = red_at == ([("docs/form.md", 2)] if red else []) and result.mentions == BASE_MENTIONS + 1
             word = {0: "right", 1: "one above", -1: "one below"}[delta]
-            cases.check(ok, f"the form '{name}' with its minor {word} is {'red' if red else 'green'}")
+            cases.judge(ok, f"the form '{name}' with its minor {word} is {'red' if red else 'green'}")
 
 
-def self_test_guards(cases: Cases) -> None:
+def self_test_guards(cases: Tally) -> None:
     for name, template in GUARDS:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             fresh(root)
             write(root, "docs/guard.md", template.format(OVER) + "\n")
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             result.findings == [] and result.mentions == BASE_MENTIONS,
             f"the guard '{name}' is no mention",
         )
@@ -1598,7 +1576,7 @@ def self_test_guards(cases: Cases) -> None:
         fresh(root)
         write(root, "docs/long.md", f"Python 3.{BASE}0 is far off.\n")
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         [(f.path, f.what.split("'")[1], f"names 3.{BASE}0, the floor" in f.what) for f in result.findings]
         == [("docs/long.md", f"Python 3.{BASE}0", True)],
         "a minor of one more digit is a mention of that minor, read whole",
@@ -1608,7 +1586,7 @@ def self_test_guards(cases: Cases) -> None:
         fresh(root)
         write(root, "docs/call.md", f"scan_tail(3, {OVER}) is a call\n")
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         [(f.path, f.what.split("'")[1]) for f in result.findings] == [("docs/call.md", f"(3, {OVER})")],
         "the arguments of a call, f(3, N), read as the tuple form, are red: the check cannot tell them apart",
     )
@@ -1617,7 +1595,7 @@ def self_test_guards(cases: Cases) -> None:
         fresh(root, minor=OVER)
         write(root, "docs/measured.md", f"Measured on Python 3.{BASE}.4.\n")
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         result.findings == [] and result.minor == OVER,
         f"Python 3.{BASE}.4 in prose, the floor at (3, {OVER}), is green",
     )
@@ -1626,14 +1604,14 @@ def self_test_guards(cases: Cases) -> None:
         fresh(root)
         write(root, "docs/crlf.md", f"one\r\n(3, {OVER}) and Python 3.{OVER}\r\nlast (3, {OLD})\r\n".encode())
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         [(f.line, f.column, f.what.split("'")[1]) for f in result.findings]
         == [(2, 1, f"(3, {OVER})"), (2, 13, f"Python 3.{OVER}"), (3, 6, f"(3, {OLD})")],
         "mentions of several forms in a file with CRLF lines stand by line, then by column",
     )
 
 
-def self_test_not_read(cases: Cases) -> None:
+def self_test_not_read(cases: Tally) -> None:
     old = f"Python 3.{OLD} and (3, {OLD})\n"
     for path, name in (
         ("docs/decisions/adr-0002-old.md", "a record under docs/decisions/"),
@@ -1644,7 +1622,7 @@ def self_test_not_read(cases: Cases) -> None:
             fresh(root)
             write(root, path, old)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             result.findings == [] and result.mentions == BASE_MENTIONS, f"{name} naming 3.{OLD} is not read"
         )
     for path, name in (
@@ -1659,7 +1637,7 @@ def self_test_not_read(cases: Cases) -> None:
             fresh(root)
             write(root, path, f"Python 3.{OLD}\n")
             result = check_kit(root)
-        cases.check([f.path for f in result.findings] == [path], f"{name} is read")
+        cases.judge([f.path for f in result.findings] == [path], f"{name} is read")
     with tempfile.TemporaryDirectory() as tmp:  # links: not read, whatever they point at
         root = Path(tmp).resolve()
         fresh(root)
@@ -1667,7 +1645,7 @@ def self_test_not_read(cases: Cases) -> None:
         link(root, "modules/const-a/dangling.md", "nowhere.md")
         link(root, "modules/const-a/plugin/INSTALL-copy.md", "INSTALL.md")
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         result.findings == [] and result.mentions == BASE_MENTIONS,
         f"a link to a file naming 3.{OLD}, a dangling link and a link to a file naming 3.{BASE} are not read:"
         " the last file's mention counts once, through its source",
@@ -1678,7 +1656,7 @@ def self_test_not_read(cases: Cases) -> None:
         write(root, "docs/notes.md", f"Python 3.{OLD}\n")
         link(root, "modules/const-a/notes-copy.md", "../../docs/notes.md")
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         [f.path for f in result.findings] == ["docs/notes.md"],
         f"a link to a file naming 3.{OLD} is red once, through its source",
     )
@@ -1701,7 +1679,7 @@ def self_test_not_read(cases: Cases) -> None:
             fresh(root)
             write(root, "docs/blob.bin", data)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             bool(result.findings) == red and (result.mentions == BASE_MENTIONS + (2 if red else 0)),
             f"{name}: a file git sees as {'text, read' if red else 'binary, skipped'}",
         )
@@ -1715,7 +1693,7 @@ def broken_line(root: Path) -> str:
     return "no BROKEN"
 
 
-def self_test_broken(cases: Cases) -> None:
+def self_test_broken(cases: Tally) -> None:
     shape = "write it as `FLOOR = (3, <minor>)`"
     where = f"FLOOR in {SOURCE}"
     not_two = f"{where}:2 is not a tuple of two integer literals — fix: {shape}"
@@ -1748,7 +1726,7 @@ def self_test_broken(cases: Cases) -> None:
             root = Path(tmp).resolve()
             fresh(root)
             write(root, SOURCE, source)
-            cases.check(broken_line(root) == said, f"{name} is a teaching BROKEN line")
+            cases.judge(broken_line(root) == said, f"{name} is a teaching BROKEN line")
     for name, source, minor in (
         ("an annotated FLOOR", f"FLOOR: tuple[int, int] = (3, {OVER})\n", OVER),
         ("the last of two assignments", f"FLOOR = (3, {OLD})\nFLOOR = (3, {OVER})\n", OVER),
@@ -1759,12 +1737,12 @@ def self_test_broken(cases: Cases) -> None:
             root = Path(tmp).resolve()
             fresh(root)
             write(root, SOURCE, source)
-            cases.check(check_kit(root).minor == minor, f"{name} is read")
+            cases.judge(check_kit(root).minor == minor, f"{name} is read")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh(root)
         subprocess.run(["git", "rm", "-q", "-f", SOURCE], cwd=root, check=True, capture_output=True)
-        cases.check(
+        cases.judge(
             broken_line(root)
             == f"{SOURCE} is missing — fix: restore the shared preflight, the floor's one source",
             "a missing source is a teaching BROKEN line",
@@ -1773,7 +1751,7 @@ def self_test_broken(cases: Cases) -> None:
         root = Path(tmp).resolve()
         fresh(root)
         write(root, SOURCE, "FLOOR = (3, \n")
-        cases.check(
+        cases.judge(
             broken_line(root).startswith(f"{SOURCE} cannot be read as Python (")
             and broken_line(root).endswith(") — fix: repair the file"),
             "a source that is no Python is a teaching BROKEN line",
@@ -1782,7 +1760,7 @@ def self_test_broken(cases: Cases) -> None:
         root = Path(tmp).resolve()
         fresh(root)
         write(root, "docs/latin.md", f"caf\xe9 Python 3.{BASE}\n".encode("latin-1"))
-        cases.check(
+        cases.judge(
             broken_line(root)
             == "docs/latin.md is not UTF-8 (invalid continuation byte at byte 3) — fix: save it as UTF-8",
             "a file git sees as text that is no UTF-8 is a teaching BROKEN line, never a crash",
@@ -1791,7 +1769,7 @@ def self_test_broken(cases: Cases) -> None:
         root = Path(tmp).resolve()
         fresh(root)
         (root / "INSTALL.md").unlink()
-        cases.check(
+        cases.judge(
             broken_line(root)
             == "INSTALL.md cannot be read (No such file or directory) — fix: restore or remove the file",
             "a listed file the working tree lacks is a teaching BROKEN line",
@@ -1800,7 +1778,7 @@ def self_test_broken(cases: Cases) -> None:
         root = Path(tmp).resolve()
         write_plain(root / SOURCE, f"FLOOR = (3, {BASE})\n")
         said = broken_line(root)
-        cases.check(
+        cases.judge(
             said.startswith("git ls-files failed: ")
             and said.endswith(" — fix: run the check from a checkout of the kit"),
             "a tree that is no git repository is a teaching BROKEN line",
@@ -1814,16 +1792,14 @@ def self_test_broken(cases: Cases) -> None:
             said = broken_line(root)
         finally:
             os.environ["PATH"] = path
-        cases.check(
+        cases.judge(
             said == "git is not on PATH — fix: install git, then run the check again",
             "a git that cannot be run is a teaching BROKEN line",
         )
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):  # argparse's usage
-        code = main(["--bogus"])
-    cases.check(
+    code, said = captured(lambda: main(["--bogus"]))
+    cases.judge(
         code == EXIT_BROKEN
-        and printed.getvalue().splitlines()
+        and said.splitlines()
         == [
             "BROKEN: misinvocation — fix: run with no arguments, or with --self-test",
             "BROKEN: the check could not run — 0 mentions examined",
@@ -1837,7 +1813,7 @@ def with_project(text: str) -> Build:
     return lambda root: put(root, PROJECT, text)
 
 
-def self_test_requires(cases: Cases) -> None:
+def self_test_requires(cases: Tally) -> None:
     """The `requires-python` of the shared distribution, held to the source's floor."""
     why = (
         "  why: pip reads requires-python and no entry file: a value below the floor lets pip install the"
@@ -1855,7 +1831,7 @@ def self_test_requires(cases: Cases) -> None:
             fresh(root)
             write(root, PROJECT, requires_toml(f">=3.{found}"))
             code, lines = run_report(root)
-        cases.check(
+        cases.judge(
             code == EXIT_RED
             and lines
             == [
@@ -1914,7 +1890,7 @@ def self_test_requires(cases: Cases) -> None:
             fresh(root)
             write(root, PROJECT, text)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             [(f.path, f.line, f.column) for f in result.findings] == [(PROJECT, line, 1)],
             f"{name}: red once, at line {line}",
         )
@@ -1934,7 +1910,7 @@ def self_test_requires(cases: Cases) -> None:
             fresh(root)
             write(root, PROJECT, text)
             result = check_kit(root)
-        cases.check(result.findings == [] and result.mentions == BASE_MENTIONS, f"{name} is green")
+        cases.judge(result.findings == [] and result.mentions == BASE_MENTIONS, f"{name} is green")
     shape = 'write it as `requires-python = ">=3.<minor>"` under [project]'
     no_key = f"{PROJECT} has no requires-python under [project] as a string — fix: {shape}"
     for name, text, expected in (
@@ -1949,7 +1925,7 @@ def self_test_requires(cases: Cases) -> None:
             no_key,
         ),
     ):
-        cases.check(
+        cases.judge(
             broken_with(with_project(text)) == expected,
             f"{name} is its literal BROKEN line",
         )
@@ -1964,17 +1940,17 @@ def self_test_requires(cases: Cases) -> None:
         ">=3",
         "",
     ):
-        cases.check(
+        cases.judge(
             broken_with(with_project(requires_toml(form))) == f"requires-python in {PROJECT}:"
             f"{REQUIRES_LINE} is '{form}', and this check reads the form >=3.<minor> alone — fix: {shape}",
             f"a requires-python of the form '{form}' is its literal BROKEN line",
         )
     said = broken_with(lambda r: put(r, PROJECT, "requires-python = \n"))
-    cases.check(
+    cases.judge(
         said.startswith(f"{PROJECT} cannot be read as TOML (") and said.endswith(") — fix: repair the file"),
         "a shared pyproject.toml that is no TOML is a teaching BROKEN line",
     )
-    cases.check(
+    cases.judge(
         broken_with(lambda r: remove(r, PROJECT))
         == f"{PROJECT} is missing — fix: restore the shared distribution's description, whose requires-python"
         " holds a copy of the floor",
@@ -1986,7 +1962,7 @@ def self_test_requires(cases: Cases) -> None:
         subprocess.run(["git", "rm", "--cached", "-q", PROJECT], cwd=root, check=True, capture_output=True)
         put(root, PROJECT, b"\xff\xfe")
         said = broken_line(root)
-        cases.check(
+        cases.judge(
             said.startswith(f"{PROJECT} cannot be read as TOML (")
             and "invalid start byte" in said
             and said.endswith(") — fix: repair the file"),
@@ -2019,7 +1995,7 @@ UNTIL_LINE = 7  # the line of `until_installed=` in the fixture's Identity file
 IDENTITY_LINE = 10  # the line of the default in the fixture's identity.py
 
 
-def self_test_clauses(cases: Cases) -> None:
+def self_test_clauses(cases: Tally) -> None:
     """The whole set, kinds by texts: each text changed alone is red once, at its own line, whatever
     the kind; the three together are red three times, in the order of path and line."""
     for kind, spec in KINDS:
@@ -2041,7 +2017,7 @@ def self_test_clauses(cases: Cases) -> None:
                     put_entry(root, spec, given={text: clause})
                     result = check_kit(root)
                 found = [(f.path, f.line, f.what.startswith(label)) for f in result.findings]
-                cases.check(
+                cases.judge(
                     found == [(spec.file(text), TEXT_LINES[text], True)],
                     f"{kind}: its {label} {change} alone is red, once, at its own line",
                 )
@@ -2050,7 +2026,7 @@ def self_test_clauses(cases: Cases) -> None:
             fresh(root)
             put_entry(root, spec, given=ALL_CHANGED)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             [(f.path, f.line) for f in result.findings]
             == [
                 (spec.file("too_old"), TEXT_LINES["too_old"]),
@@ -2075,7 +2051,7 @@ def self_test_clauses(cases: Cases) -> None:
             'TOO_OLD = "BROKEN: x — fix: y — z\\nBROKEN: the check could not run\\n"\n' + text,
         )
         right = check_kit(root).findings
-    cases.check(
+    cases.judge(
         wrong == [(SPECS[0].file("too_old"), text.count("\n") + 1)] and right == [],
         "TOO_OLD assigned twice: the last assignment is the text",
     )
@@ -2090,7 +2066,7 @@ def self_test_clauses(cases: Cases) -> None:
             entry_shell("const-a", "check-a", OVER, CHANGED, GATE_CLOSING),
         )
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         executable == ["100755"] * BASE_ENTRIES
         and [(f.path, f.line, f.column, f.what.startswith("C1")) for f in result.findings]
         == [(SPECS[0].file("sh"), 4, 1, True), (SPECS[0].file("sh"), 4, 54, False)]
@@ -2100,7 +2076,7 @@ def self_test_clauses(cases: Cases) -> None:
     )
 
 
-def self_test_clause_reports(cases: Cases) -> None:
+def self_test_clause_reports(cases: Tally) -> None:
     """The report of a disagreement as literal lines, one for each kind of finding."""
     why = (
         "  why: one gate's failure lines say one consequence, so a clause reworded in one place tells the"
@@ -2170,10 +2146,10 @@ def self_test_clause_reports(cases: Cases) -> None:
             fresh(root)
             put_entry(root, spec, given={text: clause})
             code, lines = run_report(root)
-        cases.check(code == EXIT_RED and lines == expected, f"{name} is its literal report, exit 2")
+        cases.judge(code == EXIT_RED and lines == expected, f"{name} is its literal report, exit 2")
 
 
-def self_test_identities(cases: Cases) -> None:
+def self_test_identities(cases: Tally) -> None:
     """What an entry's clause is held to: its Identity's keyword, else the default; and which Identity."""
     for kind, spec in KINDS[:3]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -2182,7 +2158,7 @@ def self_test_identities(cases: Cases) -> None:
             put_identity(root, spec, CHANGED)
             result = check_kit(root)
         where = f"modules/{spec.module}/plugin/scripts/{spec.package}/start.py:{UNTIL_LINE}"
-        cases.check(
+        cases.judge(
             [(f.path, f.line) for f in result.findings]
             == [
                 (spec.file("too_old"), TEXT_LINES["too_old"]),
@@ -2198,7 +2174,7 @@ def self_test_identities(cases: Cases) -> None:
         fresh(root)
         put_identity(root, SPECS[3], CHANGED)
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         result.findings == [], "a generator's Identity clause changed alone is green: it closes C2 alone"
     )
     with tempfile.TemporaryDirectory() as tmp:  # the default, read from identity.py
@@ -2206,7 +2182,7 @@ def self_test_identities(cases: Cases) -> None:
         fresh(root)
         put(root, IDENTITY, identity_source(CHANGED))
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         [(f.path, f.line) for f in result.findings]
         == [
             (SPECS[0].file("too_old"), TEXT_LINES["too_old"]),
@@ -2281,7 +2257,7 @@ def self_test_identities(cases: Cases) -> None:
             build(root)
             stage(root)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             result.findings == [] and result.entries == BASE_ENTRIES,
             f"{name} is not the entry's Identity: green",
         )
@@ -2300,12 +2276,12 @@ def self_test_identities(cases: Cases) -> None:
             )
             stage(root)
             result = check_kit(root)
-        cases.check(result.findings == [], f"{name} is read, the default clause applying")
+        cases.judge(result.findings == [], f"{name} is read, the default clause applying")
     self_test_c1_line(cases)
     self_test_which_clause(cases)
 
 
-def self_test_c1_line(cases: Cases) -> None:
+def self_test_c1_line(cases: Tally) -> None:
     """Which echo of the `.sh` is C1: the first `BROKEN: ... needs python3 ...`, a tab after `echo` read."""
     head = "#!/bin/sh\nif true; then\n"
     right = f'"BROKEN: const-a needs python3 — fix: x — {DEFAULT_CLAUSE}"'
@@ -2325,13 +2301,13 @@ def self_test_c1_line(cases: Cases) -> None:
             fresh(root)
             put(root, SPECS[0].file("sh"), text)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             result.findings == [] and result.entries == BASE_ENTRIES,
             f"{name}: the line that needs python3 is C1, green",
         )
 
 
-def self_test_which_clause(cases: Cases) -> None:
+def self_test_which_clause(cases: Tally) -> None:
     """Which text is an Identity's clause: its `until_installed` keyword, wherever it stands among the
     keywords, else the default of the `until_installed` field of `class Identity`, wherever that stands."""
     other = SPECS[1]
@@ -2365,7 +2341,7 @@ def self_test_which_clause(cases: Cases) -> None:
             build(root)
             stage(root)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             result.findings == [] and result.entries == BASE_ENTRIES,
             f"{name}: {spec.stem} stays green",
         )
@@ -2391,7 +2367,7 @@ def remove_identity_of_named(root: Path) -> None:
     remove(root, IDENTITY)
 
 
-def self_test_clause_broken(cases: Cases) -> None:
+def self_test_clause_broken(cases: Tally) -> None:
     """Every tree the clauses cannot be read from, as the literal BROKEN line it teaches."""
     entry, shell = SPECS[0].file("too_old"), SPECS[0].file("sh")
     folder = "modules/const-a/plugin/scripts/"
@@ -2589,7 +2565,7 @@ def self_test_clause_broken(cases: Cases) -> None:
             "modules/const-x has no MODULE.md — fix: restore the module document",
         ),
     ):
-        cases.check(broken_with(build) == expected, f"{name} is its literal BROKEN line")
+        cases.judge(broken_with(build) == expected, f"{name} is its literal BROKEN line")
     for name, build, source, ending in (
         (
             "an entry that is no Python",
@@ -2605,7 +2581,7 @@ def self_test_clause_broken(cases: Cases) -> None:
         ),
     ):
         said = broken_with(build)
-        cases.check(
+        cases.judge(
             said.startswith(f"{source} cannot be read as Python (") and said.endswith(ending),
             f"{name} is a teaching BROKEN line",
         )
@@ -2618,7 +2594,7 @@ SUMMARY_BASE = (
 )
 
 
-def findings_of(root: Path) -> list[Finding]:
+def findings_of(root: Path) -> list[Hit]:
     """The findings of a fixture tree after its new files are staged."""
     stage(root)
     return check_kit(root).findings
@@ -2637,7 +2613,7 @@ def with_version(root: Path, version: str) -> None:
     put(root, GUIDE_PATH, f"# Install\n\nNeeds Python 3.{BASE} or newer.\n\n{install_command(version)}\n")
 
 
-def self_test_package(cases: Cases) -> None:
+def self_test_package(cases: Tally) -> None:
     """C15 held whole against the page's row, the release each entry requires, and the install notes."""
     self_test_c15(cases)
     self_test_c15_broken(cases)
@@ -2648,7 +2624,7 @@ def self_test_package(cases: Cases) -> None:
     self_test_guide(cases)
 
 
-def self_test_c15(cases: Cases) -> None:
+def self_test_c15(cases: Tally) -> None:
     """The first line of an entry's C15, up to its clause, is the row's text for its module."""
     variants: dict[str, Callable[[str], str]] = {
         "the text of an install without its shared code": lambda m: (
@@ -2669,7 +2645,7 @@ def self_test_c15(cases: Cases) -> None:
                 fresh(root)
                 put_entry(root, spec, c15=text(spec.module))
                 found = findings_of(root)
-            cases.check(
+            cases.judge(
                 [
                     (f.path, f.line, f.what.startswith(f"C15, NO_SHARED_CODE of {spec.stem} reads"))
                     for f in found
@@ -2683,7 +2659,7 @@ def self_test_c15(cases: Cases) -> None:
             fresh(root)
             put_entry(root, spec, given={"no_shared": CHANGED})
             found = findings_of(root)
-        cases.check(
+        cases.judge(
             [(f.path, f.what.split(" of ")[0]) for f in found]
             == [(spec.file("no_shared"), "C15, NO_SHARED_CODE")]
             and "reads" not in found[0].what,
@@ -2713,7 +2689,7 @@ def self_test_c15(cases: Cases) -> None:
             stage(root)
             code, lines = run_report(root)
         got = rewrite(spec.module)
-        cases.check(
+        cases.judge(
             code == EXIT_RED
             and lines
             == [
@@ -2734,7 +2710,7 @@ def self_test_c15(cases: Cases) -> None:
         fresh(root)
         put(root, GATE_PAGE, gate_page(C15_ROW_TEXT.replace("the Python package", "the package")))
         found = findings_of(root)
-    cases.check(
+    cases.judge(
         [(f.path, f.line) for f in found]
         == [(spec.file("no_shared"), TEXT_LINES["no_shared"]) for spec in SPECS],
         "the row changed with every entry left is red once for each entry, at its own line",
@@ -2750,10 +2726,10 @@ def self_test_c15(cases: Cases) -> None:
             "| C14 | `x` |\n" + gate_page(C15_ROW_TEXT).split("| C14", 1)[1].join(["| C14", ""]),
         )
         found = findings_of(root)
-    cases.check(found == [], "a page that holds the row among other rows and text is read: green")
+    cases.judge(found == [], "a page that holds the row among other rows and text is read: green")
 
 
-def self_test_c15_broken(cases: Cases) -> None:
+def self_test_c15_broken(cases: Tally) -> None:
     """A page the row cannot be read from is the BROKEN line that teaches."""
     no_row = (
         "shared/MESSAGES.md has no row `| C15 | `<text>` ... |` — fix: restore the row of C15 in the table of"
@@ -2804,7 +2780,7 @@ def self_test_c15_broken(cases: Cases) -> None:
             fresh(root)
             build(root)
             stage(root)
-            cases.check(broken_line(root) == said, f"{name} is a teaching BROKEN line")
+            cases.judge(broken_line(root) == said, f"{name} is a teaching BROKEN line")
 
 
 def swapped(text: str, old: str, new: str) -> str:
@@ -2908,7 +2884,7 @@ def preamble_variants(spec: Spec) -> dict[str, tuple[Callable[[str], str], list[
     }
 
 
-def self_test_preamble(cases: Cases) -> None:
+def self_test_preamble(cases: Tally) -> None:
     """The lines that print C15, C16 and C17 are the kit's, for each kind of entry: every change of a
     statement is red once, at its line, and a change that leaves the syntax tree alone is green."""
     for kind, spec in KINDS:
@@ -2919,7 +2895,7 @@ def self_test_preamble(cases: Cases) -> None:
                 path = spec.file("too_old")
                 put(root, path, edit((root / path).read_text(encoding="utf-8")))
                 found = findings_of(root)
-            cases.check(
+            cases.judge(
                 [(f.path, f.line) for f in found] == [(path, line) for line, _ in wanted]
                 and all(f.what.startswith(words) for f, (_, words) in zip(found, wanted, strict=True)),
                 f"{kind}: {name} is " + ("red once, at its statement" if wanted else "green"),
@@ -2941,7 +2917,7 @@ def self_test_preamble(cases: Cases) -> None:
                     root, path, swapped(text, call, call.replace(repr(spec.clause or ""), repr(handed or "")))
                 )
                 found = findings_of(root)
-            cases.check(
+            cases.judge(
                 [(f.path, f.line, f.why == WHY_CLAUSE) for f in found]
                 == [(path, PREAMBLE_LINES["call"], True)]
                 and found[0].what.startswith(f"C16 and C17, the version check of {spec.stem} hands "),
@@ -2988,7 +2964,7 @@ def self_test_preamble(cases: Cases) -> None:
             put(root, path, swapped(text, call, call.replace(repr(spec.clause or ""), repr(handed))))
             stage(root)
             code, lines = run_report(root)
-        cases.check(
+        cases.judge(
             code == EXIT_RED and lines == expected,
             f"{name} handed to the version check is its literal report",
         )
@@ -2998,14 +2974,14 @@ def self_test_preamble(cases: Cases) -> None:
         root = Path(tmp).resolve()
         fresh(root)
         lines = (root / SPECS[0].file("too_old")).read_text(encoding="utf-8").splitlines()
-    cases.check(
+    cases.judge(
         [lines[PREAMBLE_LINES[key] - 1].split(" ")[0] for key in ("guide", "import", "call", "check", "own")]
         == ["GUIDE", "try:", "failure", "if", "from"],
         "the lines the preamble cases name are the lines of the fixture's statements",
     )
 
 
-def self_test_releases(cases: Cases) -> None:
+def self_test_releases(cases: Tally) -> None:
     """The release an entry requires: which are served, and which are red, each at its REQUIRES line."""
     for name, version, release in (
         ("the package's own version", PACKAGE_VERSION, PACKAGE_VERSION),
@@ -3024,7 +3000,7 @@ def self_test_releases(cases: Cases) -> None:
                 require(root, spec, version)
             require(root, SPECS[0], release)
             found = findings_of(root)
-        cases.check(found == [], f"{name} is served: {release} against a package at {version} is green")
+        cases.judge(found == [], f"{name} is served: {release} against a package at {version} is green")
     for name, version, release, shown in (
         ("a later minor", "1.4.0", "1.5.0", "above"),
         ("a later patch", "1.4.0", "1.4.1", "above"),
@@ -3041,7 +3017,7 @@ def self_test_releases(cases: Cases) -> None:
                 require(root, spec, version)
             require(root, SPECS[0], release)
             found = findings_of(root)
-        cases.check(
+        cases.judge(
             [(f.path, f.line) for f in found] == [(SPECS[0].file("too_old"), ENTRY_REQUIRES_LINE)]
             and f"REQUIRES of check-a is '{release}', " in found[0].what
             and (shown == "above") == ("above the package's version" in found[0].what),
@@ -3075,7 +3051,7 @@ def self_test_releases(cases: Cases) -> None:
             fresh(root)
             put_entry(root, SPECS[0], requires=form)
             found = findings_of(root)
-        cases.check(
+        cases.judge(
             [(f.path, f.line) for f in found] == [(SPECS[0].file("too_old"), ENTRY_REQUIRES_LINE)]
             and found[0].what == f"REQUIRES of check-a is {form!r}, not major.minor.patch"
             and "\n" not in found[0].what
@@ -3093,7 +3069,7 @@ def self_test_releases(cases: Cases) -> None:
         later = findings_of(root)
         put(root, path, text + 'REQUIRES = "9.0.0"\n')
         wrong = [(f.path, f.line) for f in findings_of(root) if f.path == path]  # and the note, for 9.0.0
-    cases.check(
+    cases.judge(
         right == [] and later == [] and wrong == [(path, text.count("\n") + 1)],
         "REQUIRES assigned twice: the last assignment is the release",
     )
@@ -3105,7 +3081,7 @@ def self_test_releases(cases: Cases) -> None:
         require(root, SPECS[0], "1.5.0")
         stage(root)
         code, lines = run_report(root)
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines
         == [
@@ -3128,7 +3104,7 @@ def self_test_releases(cases: Cases) -> None:
             require(root, spec, "2.0.0")
         stage(root)
         code, lines = run_report(root)
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines
         == [
@@ -3143,7 +3119,7 @@ def self_test_releases(cases: Cases) -> None:
     )
 
 
-def self_test_releases_broken(cases: Cases) -> None:
+def self_test_releases_broken(cases: Tally) -> None:
     """What the release cannot be read from, as the BROKEN line that teaches."""
     entry = SPECS[0].file("too_old")
     no_requires = (
@@ -3246,20 +3222,20 @@ def self_test_releases_broken(cases: Cases) -> None:
             fresh(root)
             build(root)
             stage(root)
-            cases.check(broken_line(root) == said, f"{name} is a teaching BROKEN line")
+            cases.judge(broken_line(root) == said, f"{name} is a teaching BROKEN line")
     with tempfile.TemporaryDirectory() as tmp:  # the last of two assignments is the version
         root = Path(tmp).resolve()
         fresh(root)
         put(root, PACKAGE_INIT, f'__version__ = "9.9.9"\n__version__ = "{PACKAGE_VERSION}"\n')
         found = findings_of(root)
         version = check_kit(root).version
-    cases.check(
+    cases.judge(
         found == [] and version == PACKAGE_VERSION,
         "__version__ assigned twice: the last assignment is the version",
     )
 
 
-def self_test_notes(cases: Cases) -> None:
+def self_test_notes(cases: Tally) -> None:
     """The install note of a module gives the command at the tag of the highest release its entries
     require."""
     note = "modules/const-b/plugin/INSTALL.md"  # const-b requires 1.2.0
@@ -3294,7 +3270,7 @@ def self_test_notes(cases: Cases) -> None:
             fresh(root)
             put(root, note, text)
             found = findings_of(root)
-        cases.check(
+        cases.judge(
             [(f.path, f.line) for f in found] == [(note, line)]
             and f"gives no command '{command}'" in found[0].what,
             f"a note with {name} is red, once, at its line {line}",
@@ -3309,14 +3285,14 @@ def self_test_notes(cases: Cases) -> None:
             fresh(root)
             put(root, note, text)
             found = findings_of(root)
-        cases.check(found == [], f"a note with {name} is green")
+        cases.judge(found == [], f"a note with {name} is green")
     with tempfile.TemporaryDirectory() as tmp:  # the report, literal
         root = Path(tmp).resolve()
         fresh(root)
         put(root, note, install_note(BASE, "1.0.0"))
         stage(root)
         code, lines = run_report(root)
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines
         == [
@@ -3341,13 +3317,13 @@ def self_test_notes(cases: Cases) -> None:
         high = findings_of(root)
         put(root, note, install_note(BASE, "1.3.0") + f"\n{command}\n")
         both = findings_of(root)
-    cases.check(
+    cases.judge(
         [(f.path, f.line) for f in low] == [(note, named)]
         and "check-b2" not in low[0].what
         and "1.3.0" in low[0].what,
         "a module with entries of 1.2.0 and 1.3.0 and a note at 1.2.0 is red for 1.3.0, the highest",
     )
-    cases.check(
+    cases.judge(
         high == [] and both == [],
         "the note at 1.3.0 is green, with the command of the lower tag beside it too",
     )
@@ -3360,7 +3336,7 @@ def self_test_notes(cases: Cases) -> None:
         put_entry(root, bad)
         put_identity(root, bad, bad.clause, "second.py")
         found = findings_of(root)
-    cases.check(
+    cases.judge(
         [(f.path, f.line) for f in found] == [(bad.file("too_old"), ENTRY_REQUIRES_LINE)],
         "a module with a malformed release in one entry is held to the other: one finding, in the entry",
     )
@@ -3369,7 +3345,7 @@ def self_test_notes(cases: Cases) -> None:
         fresh(root)
         remove(root, note)
         said = broken_line(root)
-    cases.check(
+    cases.judge(
         said == f"{note} is missing — fix: restore the module's install note, which C15, C16 and C17 send the"
         " user to for the command",
         "a missing install note is a teaching BROKEN line",
@@ -3379,7 +3355,7 @@ def self_test_notes(cases: Cases) -> None:
         fresh(root)
         write(root, note, b"\x00binary")
         said = broken_line(root)
-    cases.check(
+    cases.judge(
         said == f"{note} is binary, and the check reads it as text — fix: restore the file",
         "a binary install note is a teaching BROKEN line",
     )
@@ -3391,7 +3367,7 @@ def guide(*tags: str) -> str:
     return f"# Install\n\nNeeds Python 3.{BASE} or newer.\n\n{commands}"
 
 
-def self_test_guide(cases: Cases) -> None:
+def self_test_guide(cases: Tally) -> None:
     """The install guide's command names a tag from the highest release an entry requires, const-c's
     PACKAGE_VERSION, to the package's version."""
     for name, version, text in (
@@ -3406,7 +3382,7 @@ def self_test_guide(cases: Cases) -> None:
             put(root, PACKAGE_INIT, f'"""The package."""\n\n__version__ = {version!r}\n')
             put(root, GUIDE_PATH, text)
             found = findings_of(root)
-        cases.check(found == [], f"a guide with its command {name} is green")
+        cases.judge(found == [], f"a guide with its command {name} is green")
     for name, text, line in (
         ("below the highest REQUIRES", guide("1.2.0"), GUIDE_LINE),
         ("above the package's version", guide("1.5.0"), GUIDE_LINE),
@@ -3426,7 +3402,7 @@ def self_test_guide(cases: Cases) -> None:
             fresh(root)
             put(root, GUIDE_PATH, text)
             found = findings_of(root)
-        cases.check(
+        cases.judge(
             [(f.path, f.line) for f in found] == [(GUIDE_PATH, line)] and found[0].why == WHY_GUIDE,
             f"a guide with its command {name} is red, once, at its line {line}",
         )
@@ -3436,7 +3412,7 @@ def self_test_guide(cases: Cases) -> None:
         put(root, GUIDE_PATH, guide("1.2.0"))
         stage(root)
         code, lines = run_report(root)
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines
         == [
@@ -3457,7 +3433,7 @@ def self_test_guide(cases: Cases) -> None:
         fresh(root)
         require(root, SPECS[0], "1.5.0")
         found = findings_of(root)
-    cases.check(
+    cases.judge(
         [f.path for f in found] == [SPECS[0].file("too_old")],
         "a REQUIRES above the package is red in its entry alone, not in the guide",
     )
@@ -3466,7 +3442,7 @@ def self_test_guide(cases: Cases) -> None:
         fresh(root)
         remove(root, GUIDE_PATH)
         said = broken_line(root)
-    cases.check(
+    cases.judge(
         said
         == "INSTALL.md is missing — fix: restore the install guide, whose prerequisite 3 gives the command"
         " that installs the shared package",
@@ -3474,7 +3450,7 @@ def self_test_guide(cases: Cases) -> None:
     )
 
 
-def self_test_entry_scope(cases: Cases) -> None:
+def self_test_entry_scope(cases: Tally) -> None:
     """What is no entry: only a `.py` directly under `plugin/scripts/` of a module folder, with the floor line
     at a line's start, is read."""
     shape = f"FLOOR = (3, {BASE})\n"
@@ -3533,7 +3509,7 @@ def self_test_entry_scope(cases: Cases) -> None:
             fresh(root)
             write(root, path, text)
             result = check_kit(root)
-        cases.check(
+        cases.judge(
             result.findings == [] and result.entries == BASE_ENTRIES,
             f"{name} is no entry: not read, the {BASE_ENTRIES} entries stand",
         )
@@ -3547,13 +3523,13 @@ def self_test_entry_scope(cases: Cases) -> None:
         put_identity(root, extra, None)
         stage(root)
         result = check_kit(root)
-    cases.check(
+    cases.judge(
         [f.path for f in result.findings] == [extra.file("too_old")] and result.entries == BASE_ENTRIES + 1,
         "an entry of one more module is read: five entries, one finding",
     )
 
 
-def self_test_order(cases: Cases) -> None:
+def self_test_order(cases: Tally) -> None:
     """The findings by path, line and column, whatever order git lists the files in."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
@@ -3569,7 +3545,7 @@ def self_test_order(cases: Cases) -> None:
             for name, listing in listings.items()
         }
     expected = sorted(orders["as git lists them"])
-    cases.check(
+    cases.judge(
         len(set(expected)) == len(expected) == BASE_MENTIONS - 1 + 3 + 1  # the last 1: requires-python
         and expected[0][0] == ".github/workflows/gates.yml"
         and expected[-2][0] == "pyproject.toml"
@@ -3579,7 +3555,7 @@ def self_test_order(cases: Cases) -> None:
         "the findings are sorted by path, line and column, with the first and last typed by hand",
     )
     for name, order in orders.items():
-        cases.check(order == expected, f"the findings stand in that order when git lists the files {name}")
+        cases.judge(order == expected, f"the findings stand in that order when git lists the files {name}")
     with tempfile.TemporaryDirectory() as tmp:  # the clauses' findings, over every entry, in every order
         root = Path(tmp).resolve()
         fresh(root)
@@ -3596,33 +3572,20 @@ def self_test_order(cases: Cases) -> None:
     expected_clauses = [
         (spec.file(text), TEXT_LINES[text]) for spec in SPECS for text in ("too_old", "no_shared", "sh")
     ]
-    cases.check(
+    cases.judge(
         [(f.path, f.line) for f in runs["as git lists them"]] == expected_clauses
         and len(expected_clauses) == 3 * BASE_ENTRIES,
         "the clauses' findings are sorted by path and line, the first and the last typed by hand",
     )
     for name, found in runs.items():
-        cases.check(
+        cases.judge(
             [(f.path, f.line) for f in found] == expected_clauses,
             f"the clauses' findings stand in that order when the files are listed {name}",
         )
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-copies", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 mentions examined")
-        return EXIT_BROKEN
-    try:
-        return self_test() if args.self_test else report(check_kit(KIT))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 mentions examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: report(check_kit(KIT)), self_test)
 
 
 if __name__ == "__main__":
