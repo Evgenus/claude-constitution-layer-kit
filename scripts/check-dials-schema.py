@@ -24,21 +24,20 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import kit_check
+from kit_check import EXIT_RED, Broken, Check, Finding, Tally, captured
+
+CHECK = Check("check-dials-schema", "0 keys examined")
 try:
     import jsonschema
     import yaml
 except ImportError as missing:
-    print(f"BROKEN: {missing.name} is not installed — fix: python3 -m pip install jsonschema pyyaml")
-    print("BROKEN: the check could not run — 0 keys examined")
-    sys.exit(1)
-
-import kit_check
-from kit_check import EXIT_RED, Broken, Check, Finding, Tally, captured
+    fix = "python3 -m pip install jsonschema pyyaml"
+    sys.exit(CHECK.broken(f"{missing.name} is not installed — fix: {fix}"))
 
 KIT = Path(__file__).resolve().parent.parent
 DIALS = "constitution.yaml"
 SCHEMA = "docs/constitution/schemas/constitution.schema.json"
-CHECK = Check("check-dials-schema", "0 keys examined")
 ALIGN = "allows, or change the schema with the kernel text it encodes"
 WHY = "the kit's dials file is the kernel's first consumer, and a key no gate reads is held by nothing else"
 
