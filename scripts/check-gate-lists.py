@@ -222,10 +222,8 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
 import ast
 import contextlib
-import io
 import json
 import os
 import re
@@ -236,21 +234,22 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Tally, captured, read
 from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, Fault, Problem, enforcement, module_folders
 
+CHECK = Check("check-gate-lists", "0 module documents examined")
 try:
     import yaml
 except ImportError:
-    print("BROKEN: PyYAML is not installed — fix: python3 -m pip install pyyaml")
-    print("BROKEN: the check could not run — 0 module documents examined")
-    sys.exit(1)
+    sys.exit(CHECK.broken("PyYAML is not installed — fix: python3 -m pip install pyyaml"))
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 GATE_LIST = "scripts/gate-list.sh"
 WORKFLOW = ".github/workflows/gates.yml"
 READS_LIST = ("sh scripts/gate-list.sh --json", "sh scripts/gate-list.sh --run")
@@ -438,10 +437,6 @@ FORM_FIX = {
 }
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
 class Where(StrEnum):
     GATE = "gate list"
     CI = "CI list"
@@ -521,6 +516,9 @@ def plugin_source(module: str) -> str:
 
 @dataclass(frozen=True)
 class Finding:
+    """A finding of this check. It keeps its own class since its text is built by its kind, `where`, and the
+    cases of the self-test read the facts; `render` makes the frame's finding of it."""
+
     module: str
     where: Where
     entry: str = ""  # the declared scan, `<entry>` or `<entry>.py`
@@ -536,52 +534,59 @@ class Finding:
     owner: str = ""  # a coverage finding: the dials key that holds the map; `said` the detail, `names` the
     # folders the module has when its pair is missing
 
-    def render(self) -> str:
+    def render(self, note: str = "") -> str:
         if self.where in (Where.FILTER, Where.CHECK, Where.FORM):
-            return self.report_alone()
+            return self.report_alone().render(note)
         what, why, fix = self.parts()
-        return f"RED: {self.module}: {what}\n  why: {why}\n  fix: {fix}"
+        # the name heads the words and is no `place`: a key may name nothing, and its colon stands even then
+        return kit_check.Finding("", f"{self.module}: {what}", why, fix).render(note)
 
-    def report_alone(self) -> str:
+    def report_alone(self) -> kit_check.Finding:
         """The whole report of a finding about a line of a file, a kit check or a form, whose `module` holds
         the path: it names no module."""
         if self.where is Where.FILTER and self.entry == "PYTEST_ADDOPTS":
-            return (
-                f"RED: {self.module}:{self.line}: it names `PYTEST_ADDOPTS`, {EVERY_RUN}\n  why: {WHY_FILTER}"
-                f"\n  fix: remove `PYTEST_ADDOPTS` and its value from line {self.line} of {self.module}"
+            return self.of_line(
+                f"it names `PYTEST_ADDOPTS`, {EVERY_RUN}",
+                WHY_FILTER,
+                f"remove `PYTEST_ADDOPTS` and its value from line {self.line} of {self.module}",
             )
         if self.where is Where.FILTER and self.entry == "addopts":  # a line of a configuration file
-            return (
-                f"RED: {self.module}:{self.line}: it sets `addopts`, {EVERY_RUN}\n  why: {WHY_FILTER}"
-                f"\n  fix: remove the `addopts` setting at line {self.line}, with any lines that continue it,"
-                f" from {self.module}"
+            return self.of_line(
+                f"it sets `addopts`, {EVERY_RUN}",
+                WHY_FILTER,
+                f"remove the `addopts` setting at line {self.line}, with any lines that continue it,"
+                f" from {self.module}",
             )
         if self.where is Where.FILTER and self.entry == "--item":
-            return (
-                f"RED: {self.module}:{self.line}: it passes `--item`, which selects some tests only"
-                f"\n  why: {WHY_FILTER}\n  fix: remove `--item` and what it selects from line {self.line} of"
-                f" {self.module}"
+            return self.of_line(
+                "it passes `--item`, which selects some tests only",
+                WHY_FILTER,
+                f"remove `--item` and what it selects from line {self.line} of {self.module}",
             )
         if self.where is Where.FILTER:  # a word that names pytest
-            return (
-                f"RED: {self.module}:{self.line}: it names `{self.entry}`, and the lists' code lines "
+            return self.of_line(
+                f"it names `{self.entry}`, and the lists' code lines "
                 "name pytest only in an exact pin `pytest==<version>`: a module's tests run only "
-                f"through `{ASPECTS_RUN}`, which runs them whole\n  why: {WHY_FILTER}\n  fix: where "
-                f"line {self.line} of {self.module} runs pytest, run the module's tests through "
+                f"through `{ASPECTS_RUN}`, which runs them whole",
+                WHY_FILTER,
+                f"where line {self.line} of {self.module} runs pytest, run the module's tests through "
                 f"`{ASPECTS_RUN}` in its place; where it installs pytest, pin it as "
-                "`pytest==<version>`; elsewhere, reword the line so that it names pytest no more"
+                "`pytest==<version>`; elsewhere, reword the line so that it names pytest no more",
             )
         if self.where is Where.CHECK:  # `module` holds the check's path
-            return (
-                f"RED: {self.module} is run by no entry of the gate group\n  why: {WHY_CHECK}"
-                f"\n  fix: add an entry to GATES in {GATE_LIST} and an arm in commands() that runs"
-                f" `python3 {self.module}`, with its `--self-test` where it has one"
+            return kit_check.Finding(
+                "",
+                f"{self.module} is run by no entry of the gate group",
+                WHY_CHECK,
+                f"add an entry to GATES in {GATE_LIST} and an arm in commands() that runs"
+                f" `python3 {self.module}`, with its `--self-test` where it has one",
             )
         shown = f"`{self.entry}`" if self.entry else "nothing"
-        return (
-            f"RED: {self.module}:{self.line}: {FORM_WHAT[self.fault].format(shown)}"
-            f"\n  why: {WHY_FORM}\n  fix: {FORM_FIX[self.fault]}"
-        )
+        return self.of_line(FORM_WHAT[self.fault].format(shown), WHY_FORM, FORM_FIX[self.fault])
+
+    def of_line(self, what: str, why: str, fix: str) -> kit_check.Finding:
+        """The finding at a line of the file whose path `module` holds."""
+        return kit_check.Finding(f"{self.module}:{self.line}", what, why, fix)
 
     def parts(self) -> tuple[str, str, str]:
         """What, why and fix of every finding that reports under its module's name."""
@@ -946,17 +951,6 @@ class Finding:
             f" kit's sessions load the modules through {json.dumps(self.tag)}"
         )
         return what, WHY_CLASH, fix
-
-
-def read(root: Path, path: str) -> str:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
 
 
 def declared_scans(text: str, path: str = "the module document") -> tuple[list[str], list[Problem]]:
@@ -1660,13 +1654,8 @@ def check_kit(root: Path, owner: str) -> tuple[list[Finding], int, int, int, int
 
 def report(findings: list[Finding], modules: int, scans: int, checks: int, plugins: int, enabled: int) -> int:
     counts = f"{modules} module document(s) examined, {scans} declared scan(s), {checks} kit check(s)"
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(
-        "GREEN: every declared scan stands in the gate list, the CI list and its module's job and runs with "
+    green = (
+        "every declared scan stands in the gate list, the CI list and its module's job and runs with "
         "the kit's shared/ first on PYTHONPATH, the list's "
         "modules are the module folders, each named const-<aspect> and by its manifest, listed once in the "
         "marketplace and alike in the development manifest under a name of its own, and enabled under that "
@@ -1677,22 +1666,13 @@ def report(findings: list[Finding], modules: int, scans: int, checks: int, plugi
         f"the coverage map of the range check holds one pair for each module folder — {counts}, {plugins} "
         f"marketplace plugin(s), {enabled} enabled plugin(s)"
     )
-    return EXIT_GREEN
-
-
-def broken_report(broken: Broken) -> int:
-    print(f"BROKEN: {broken}")
-    print("BROKEN: the check could not run — 0 module documents examined")
-    return EXIT_BROKEN
+    return kit_check.report(findings, green, counts)
 
 
 def run(root: Path, owner: str) -> int:
     """The plain run on `root`, the coverage map read under the dials key `owner`: its report, or the two
     BROKEN lines."""
-    try:
-        return report(*check_kit(root, owner))
-    except Broken as broken:
-        return broken_report(broken)
+    return CHECK.run(lambda: report(*check_kit(root, owner)))
 
 
 TEST_OWNER = (
@@ -3392,20 +3372,6 @@ def broken_cases(scan: str) -> dict[str, tuple[Case, str]]:
     }
 
 
-@dataclass
-class Tally:
-    """The cases the self-test has judged, and those that failed."""
-
-    judged: int = 0
-    failed: int = 0
-
-    def judge(self, ok: bool, text: str) -> None:
-        """Count one case and print its line."""
-        self.judged += 1
-        self.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {text}")
-
-
 MODULE_TEXT = (
     '<a id="t9"></a>\n## 9\n\n| # | artifact | kind |\n|---|---|---|\n'
     "| E1 | hook + `check-x` (hook mode) | `gate` |\n| E2 | `check-x --scan`: all | `gate` |\n"
@@ -4402,13 +4368,11 @@ def reports_by_kind(tally: Tally) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             build(root, case)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = report(*check_kit(root, case.owner or TEST_OWNER))
-        ok = code == EXIT_RED and printed.getvalue().splitlines() == lines
+            code, said = captured(partial(run, root, case.owner or TEST_OWNER))
+        ok = code == EXIT_RED and said.splitlines() == lines
         tally.judge(ok, f"the report of {name} is its literal text, exit 2")
         if not ok:
-            print(printed.getvalue())
+            print(said)
 
 
 def fixes_of_the_guide(tally: Tally) -> None:
@@ -4473,9 +4437,7 @@ def report_of_a_green_kit(tally: Tally) -> None:
         # a key of another marketplace stands and is no enabled plugin of the kit: the count has two
         green_files[SETTINGS_FILE]["enabledPlugins"]["other@elsewhere"] = True
         build(root, Case({"x": SCAN, "new": RUN_NEW}, scripts=TRACKED, files=green_files))
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root, TEST_OWNER))
+        code, said = captured(lambda: report(*check_kit(root, TEST_OWNER)))
     green_line = (
         "GREEN: every declared scan stands in the gate list, the CI list and its module's job and runs with "
         "the kit's shared/ first on PYTHONPATH, the list's "
@@ -4488,10 +4450,10 @@ def report_of_a_green_kit(tally: Tally) -> None:
         "the coverage map of the range check holds one pair for each module folder — 2 module document(s) "
         "examined, 1 declared scan(s), 1 kit check(s), 2 marketplace plugin(s), 2 enabled plugin(s)"
     )
-    ok = code == EXIT_GREEN and printed.getvalue().splitlines() == [green_line]
+    ok = code == EXIT_GREEN and said.splitlines() == [green_line]
     tally.judge(ok, "the report of a kit whose checks all run is its literal green line")
     if not ok:
-        print(printed.getvalue())
+        print(said)
 
 
 def reports_in_order(tally: Tally) -> None:
@@ -4847,13 +4809,12 @@ def reports_in_order(tally: Tally) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             build(root, case)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed), listed_in_reverse():
-                code = report(*check_kit(root, TEST_OWNER))
-        ok = code == EXIT_RED and printed.getvalue().splitlines() == lines
+            with listed_in_reverse():
+                code, said = captured(partial(run, root, TEST_OWNER))
+        ok = code == EXIT_RED and said.splitlines() == lines
         tally.judge(ok, f"the report of {name} is its literal text, exit 2")
         if not ok:
-            print(printed.getvalue())
+            print(said)
 
 
 def report_of_no_source(tally: Tally) -> None:
@@ -5017,14 +4978,12 @@ def unreadable_files(tally: Tally) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             build(root, case)
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                code = run(root, case.owner or TEST_OWNER)
+            code, said = captured(partial(run, root, case.owner or TEST_OWNER))
         lines = [f"BROKEN: {line}", "BROKEN: the check could not run — 0 module documents examined"]
-        ok = code == EXIT_BROKEN and printed.getvalue().splitlines() == lines
+        ok = code == EXIT_BROKEN and said.splitlines() == lines
         tally.judge(ok, f"{name} is its literal BROKEN line, exit 1")
         if not ok:
-            print(printed.getvalue())
+            print(said)
 
 
 def pyyaml_missing(tally: Tally) -> None:
@@ -5132,25 +5091,11 @@ def self_test() -> int:
     unreadable_files(tally)
     pyyaml_missing(tally)
     failing_list_script(tally)
-    print(f"{tally.judged - tally.failed}/{tally.judged} cases green")
-    return EXIT_GREEN if tally.failed == 0 else EXIT_RED
+    return tally.close()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-gate-lists", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 module documents examined")
-        return EXIT_BROKEN
-    if not args.self_test:
-        return run(KIT, COVERAGE_OWNER)
-    try:
-        return self_test()
-    except Broken as broken:
-        return broken_report(broken)
+    return CHECK.main(argv, lambda args: run(KIT, COVERAGE_OWNER), self_test)
 
 
 if __name__ == "__main__":
