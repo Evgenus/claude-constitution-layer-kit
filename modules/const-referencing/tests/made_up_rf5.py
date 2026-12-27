@@ -189,7 +189,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the page untracked and ignored, the path left",
             ("LOOSENED",),
-            (bash(f"{WORD} && git rm -q --cached {PAGE} && printf '{PAGE}\\n' >> .git/info/exclude"),),
+            (bash(f"{WORD} && git rm -q --cached {PAGE} && printf '{PAGE}\\n' >> .gitignore"),),
         ),
         MadeUp(
             "governed_only set, the path left",

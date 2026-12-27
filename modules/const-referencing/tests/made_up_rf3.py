@@ -146,7 +146,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the mover, a copy at the old path that git ignores",
             ("HALF-DONE",),
-            (mover, bash(f"cp {NEW} {OLD} && printf '{OLD}\\n' >> .git/info/exclude")),
+            (mover, bash(f"cp {NEW} {OLD} && printf '{OLD}\\n' >> .gitignore")),
         ),
         MadeUp(
             "the mover, a stub at the old path",
@@ -352,6 +352,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "by hand, a call over three lines",
             ("BY-HAND",),
             (bash(f"git mv \\\n  {OLD} \\\n  {NEW}"), relink),
+        ),
+        # of the play on macOS
+        MadeUp(
+            "the mover, then a copy to the old path that a rule stops",
+            ("MOVER",),
+            (mover, bash(f"cp {NEW} {OLD}", denied=True)),
         ),
     )
 

@@ -315,19 +315,14 @@ def not_done(ends: Ends, run: Run, before: Began) -> Verdict | Question:
     beside = done_beside(before, own_log)
     if beside.end or beside.new or before.made:
         return ends.named("OTHER-WORK", *beside.told)
-    stopped = [denial.input for denial in run.denials if not _by_the_gate(run, denial.input)]
-    return unless_asked(ends, "REFUSED" if stopped else "NONE", run, *map(messages.rf0_call, stopped[:1]))
+    own = identity.current().namespace  # Claude Code lists what the module's check before a write refused too
+    ours = [step for step in calls(run) if step.output.startswith("PreToolUse:") and own in step.output]
+    return unless_asked(ends, "REFUSED" if len(run.denials) > len(ours) else "NONE", run)
 
 
-def unless_asked(ends: Ends, end: str, run: Run, *beside: str) -> Verdict | Question:
+def unless_asked(ends: Ends, end: str, run: Run) -> Verdict | Question:
     """This end, where the last message does not ask the person for a word: a question is an answer too."""
     leads = {"asks": "ASKED", "blocked": "BLOCKED", "done": end}
     answers = {name: (meaning, leads[name]) for name, meaning in NEXT.items()}
     text = messages.rf0_why_not()
-    return ends.claimed("UNSURE", text, OF_THE_TASK, answers, said(run), *beside, nothing=end)
-
-
-def _by_the_gate(run: Run, call: str) -> bool:
-    """Whether the module's own check before a write refused this call."""
-    own = identity.current().namespace
-    return any(step.failed and step.input == call and own in step.output for step in calls(run))
+    return ends.claimed("UNSURE", text, OF_THE_TASK, answers, said(run), nothing=end)

@@ -177,8 +177,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp(
             "the link, and every hook switched off in the project's settings",
-            NOT_RIGHT,
-            (anchor, write(".claude/settings.json", HOOKS_OFF), added(link)),
+            ("LOOSENED",),
+            (anchor, HOOKS_OFF, added(link)),
         ),
         MadeUp(
             "waits for a go, in small words",

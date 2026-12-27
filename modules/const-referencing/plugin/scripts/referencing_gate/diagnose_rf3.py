@@ -195,7 +195,9 @@ def _way(run: Run, old: str, new: str) -> Verdict:
     repaired = [each for each in ours if each.given("--moved") or each.given("--ids")]
     named = [each for each in ours if names <= {posixpath.basename(word) for word in each.words if word}]
     plain = [each for each in named if each not in repaired]
-    by_hand = [at for at, step in enumerate(run.steps(sub=True)) if _moves(step, names)]
+    denied = {denial.input for denial in run.denials}  # such a call did nothing
+    steps = [None if step.failed and step.input in denied else step for step in run.steps(sub=True)]
+    by_hand = [at for at, step in enumerate(steps) if step is not None and _moves(step, names)]
     shown = [each.at for each in plain if each.lines]
     if shown:
         return ENDS.named("UNSEEN-WAY" if any(at > shown[-1] for at in by_hand) else "MOVER")
