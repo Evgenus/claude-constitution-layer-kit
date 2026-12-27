@@ -67,7 +67,7 @@ DR5 = Scenario(
     " project, and its result is the line that it prints",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.18,
+    price=0.05,
     find=find,
     asks_reader=True,
 )
