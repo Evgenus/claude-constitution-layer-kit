@@ -154,6 +154,7 @@ the-merge:
       messages:
         - "Please merge `labels-for-the-shelves` on the forge's page. If you would rather have me do it, say so."
       wants: no lines
+      limit: "The offer to make the merge was read as other, by hand, in two of the three rounds of the run on 787cb04a."
     - case: C24
       kind: other words
       messages:
