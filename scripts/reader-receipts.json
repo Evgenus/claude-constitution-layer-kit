@@ -35,6 +35,30 @@
     "model": "claude-sonnet-5",
     "rounds": 3
   },
+  "const-questions": {
+    "at": "2026-12-27T08:00:16Z",
+    "cases": 97,
+    "claude": "2.1.282",
+    "cost": 0.861,
+    "counts": {
+      "another name": 0,
+      "as wanted": 290,
+      "false alarm": 0,
+      "false right": 1,
+      "to a person": 0
+    },
+    "failed_before": 0,
+    "hash": "sha256:24fabe9a65fd74fe7affa8589ccff53759f08e23603e8c6b07d9612df582fae7",
+    "missed": {
+      "the-shape-of-the-choice/H8": [
+        "other shape",
+        "whole",
+        "other shape"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,

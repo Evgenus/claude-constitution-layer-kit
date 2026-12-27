@@ -7,6 +7,7 @@ from enum import StrEnum
 
 DEFAULT_TERRITORIES = ("*.md",)
 DEFAULT_MARKERS = ("[decide:", "TODO", "TBD", "FIXME")
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Key(StrEnum):
