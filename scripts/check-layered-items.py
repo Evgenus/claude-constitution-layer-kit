@@ -32,28 +32,34 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import importlib.util
 import io
 import itertools
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from unittest import mock
 
+from kit_pins import install_all
+from kit_pytest import (
+    EXIT_BROKEN,
+    EXIT_GREEN,
+    EXIT_RED,
+    Broken,
+    Have,
+    Suite,
+    Verdict,
+    installed,
+    last_words,
+)
+
 KIT = Path(__file__).resolve().parent.parent
 FIXTURE = Path("scripts", "layered-fixture")
+SUITE = Suite(FIXTURE.as_posix(), "item", f"python3 -m pytest {FIXTURE.as_posix()}/tests -W error")
 PACKAGE = Path("shared", "constitution_layer_kit")
-WORKFLOW = KIT / ".github" / "workflows" / "gates.yml"
 JOBS_ENV = "CONSTITUTION_KIT_JOBS"  # pytest-xdist workers, a number or `auto`; empty or unset: one process
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
-PYTEST_RED = 1  # pytest's exit when a test failed; 0 is green, and every other exit could not run
-RUNNER_TIMEOUT = 540.0  # seconds one pytest run may take: under the ten minutes a foreground command gets
 WHAT = "the shared acceptance items do not all hold for a gate of another layer"
 WHY = (
     "an item that reads only this kit's single dials file holds for every module here and fails the first"
@@ -64,59 +70,6 @@ FIX = (
     " them from the identity the session declares, in shared/constitution_layer_kit/testing/items.py, and a"
     " failure of the fixture gate itself is fixed in scripts/layered-fixture/"
 )
-SUMMARY = re.compile(r"(\d+) (passed|failed|skipped|errors?)")
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Counts:
-    run: int
-    failed: int
-    skipped: int
-
-
-@dataclass(frozen=True)
-class Verdict:
-    code: int
-    counts: Counts
-    output: str  # pytest's own output, as it printed it
-
-
-Have = Callable[[str], bool]  # whether a package is installed for this interpreter
-
-
-def installed(package: str) -> bool:
-    return importlib.util.find_spec(package) is not None
-
-
-def pins(*names: str) -> str:
-    """The install command of the named packages at the versions the kit's CI pins, read from the workflow,
-    which alone names them."""
-    try:
-        text = WORKFLOW.read_text(encoding="utf-8")
-    except OSError:
-        text = ""
-    wanted = []
-    for name in names:
-        found = re.search(rf'"{re.escape(name)}==([^"\s]+)"', text)
-        wanted.append(f'"{name}=={found[1]}"' if found else name)
-    return f"{sys.executable} -m pip install {' '.join(wanted)}"
-
-
-def counts_of(text: str) -> Counts:
-    """The numbers of pytest's summary line, the last line of its quiet output."""
-    lines = [line for line in text.splitlines() if line.strip()]
-    found = {kind: int(number) for number, kind in SUMMARY.findall(lines[-1] if lines else "")}
-    if not found:
-        raise Broken(
-            f"pytest's summary line was not read ({lines[-1] if lines else 'no output'!r}) — fix: run"
-            f" python3 -m pytest {FIXTURE.as_posix()}/tests -W error and read its last line"
-        )
-    failed = found.get("failed", 0) + found.get("error", 0) + found.get("errors", 0)
-    return Counts(found.get("passed", 0) + failed, failed, found.get("skipped", 0))
 
 
 def copy_fixture(source: Path, package: Path, into: Path) -> Path:
@@ -136,39 +89,6 @@ def copy_fixture(source: Path, package: Path, into: Path) -> Path:
     return where
 
 
-def run_pytest(where: Path, arguments: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    try:
-        return subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pytest",
-                "tests",
-                "-p",
-                "no:cacheprovider",
-                "-W",
-                "error",
-                "-q",
-                *arguments,
-            ],
-            cwd=where,
-            capture_output=True,
-            text=True,
-            timeout=RUNNER_TIMEOUT,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        raise Broken(
-            f"pytest did not end in {RUNNER_TIMEOUT:g} s — fix: run python3 -m pytest"
-            f" {FIXTURE.as_posix()}/tests -W error and find the item that waits"
-        ) from None
-
-
-def last_words(done: subprocess.CompletedProcess[str]) -> str:
-    lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
-    return lines[-1].strip() if lines else "no output"
-
-
 def examine(source: Path, package: Path, have: Have = installed, stop_early: bool = False) -> Verdict:
     """The fixture's tests against `package`, in a throwaway copy of the fixture. `stop_early` ends the run at
     the first failed item, for a proof that only needs to see one. Such a run takes no workers. With them
@@ -179,7 +99,7 @@ def examine(source: Path, package: Path, have: Have = installed, stop_early: boo
     if missing:
         raise Broken(
             f"{' and '.join(missing)} not installed for {sys.executable}, and the shared items run under"
-            f" pytest against a gate that reads YAML — fix: {pins(*missing)}"
+            f" pytest against a gate that reads YAML — fix: {install_all(*missing)}"
         )
     if not (source / "tests").is_dir() or not (source / "plugin" / "scripts").is_dir():
         raise Broken(
@@ -193,26 +113,15 @@ def examine(source: Path, package: Path, have: Have = installed, stop_early: boo
         )
     with tempfile.TemporaryDirectory(prefix="layered-items-") as scratch:
         where = copy_fixture(source, package, Path(scratch))
-        collected = run_pytest(where, ["--collect-only"])
+        collected = SUITE.run(where, "tests", ["--collect-only"])
         if collected.returncode != 0:
             raise Broken(
                 f"pytest could not collect the tests of {FIXTURE.as_posix()} (exit {collected.returncode}):"
-                f" {last_words(collected)} — fix: run python3 -m pytest {FIXTURE.as_posix()}/tests -W error"
+                f" {last_words(collected)} — fix: run {SUITE.command}"
                 " --collect-only and repair what it names"
             )
-        done = run_pytest(where, [*(["-x"] if stop_early else []), *(["-n", jobs] if jobs else [])])
-    if done.returncode not in (EXIT_GREEN, PYTEST_RED):
-        raise Broken(
-            f"pytest exited {done.returncode} on the tests of {FIXTURE.as_posix()}: {last_words(done)} — fix:"
-            f" run python3 -m pytest {FIXTURE.as_posix()}/tests -W error and repair what it names"
-        )
-    counts = counts_of(done.stdout)
-    if (done.returncode == EXIT_GREEN) != (counts.failed == 0) or counts.run == 0:
-        raise Broken(
-            f"pytest exited {done.returncode} against its own summary ({last_words(done)}) — fix: run"
-            f" python3 -m pytest {FIXTURE.as_posix()}/tests -W error"
-        )
-    return Verdict(done.returncode, counts, done.stdout + done.stderr)
+        done = SUITE.run(where, "tests", [*(["-x"] if stop_early else []), *(["-n", jobs] if jobs else [])])
+    return SUITE.verdict(done)
 
 
 def report(verdict: Verdict) -> int:
@@ -225,7 +134,7 @@ def report(verdict: Verdict) -> int:
         return EXIT_GREEN
     print(verdict.output.rstrip())
     print(
-        f"RED: {WHAT} — {counts.failed} failed, {counts.run - counts.failed} passed,"
+        f"RED: {WHAT} — {counts.failed} failed, {counts.passed} passed,"
         f" {counts.skipped} skipped ({FIXTURE.as_posix()})"
     )
     print(f"  why: {WHY}")
