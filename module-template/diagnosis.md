@@ -7,7 +7,7 @@ status: active
 
 # The diagnosis of a module
 
-The template rules of [section 14](MODULE.md#t14) of the module template. The shared runner, its fence and its limits are on [the runner's page](../shared/DIAGNOSE.md#g6). Like the template, this page stands in no policy's territory, and a module's document does not copy it. A diagnosis has both parts, checks and scenarios. A module that does not ship them yet writes `none` in its section 14.
+The template rules of [section 14](MODULE.md#t14) of the module template. The shared runner, its fence and its limits are on [the runner's page](../shared/DIAGNOSE.md#g6). Like the template, this page stands in no policy's territory, and a module's document does not copy it. Every module ships its whole diagnosis, both parts: checks and scenarios. A new module that does not ship it yet writes `none` in its section 14, with its reason.
 
 <a id="d1"></a>
 ## Checks
