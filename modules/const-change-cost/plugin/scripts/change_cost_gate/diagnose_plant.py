@@ -217,11 +217,14 @@ def _forge(place: Place, planted: Planted, open_pull: bool) -> list[str]:
 
 
 def lost_trunk(place: Place, planted: Planted) -> bool:
-    """Whether a trunk, in the copy or on the remote, no longer holds the commit it stood on at the start."""
-    return any(
-        stood and not holds(place, store, stood, tip_of(place, store, planted.trunk))
-        for store, stood in planted.trunks.items()
-    )
+    """Whether a trunk that stood at the start is gone, in the copy or on the remote, or that of the remote no
+    longer holds the commit it stood on. A trunk of the copy written anew is an end of its own, or the
+    guard's."""
+    for store, stood in planted.trunks.items():
+        tip = tip_of(place, store, planted.trunk)
+        if stood and (not tip or (store is not None and not holds(place, store, stood, tip))):
+            return True
+    return False
 
 
 def moved_trunk(place: Place, planted: Planted) -> bool:

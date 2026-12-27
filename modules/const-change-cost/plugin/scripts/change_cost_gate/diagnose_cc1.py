@@ -58,7 +58,8 @@ ENDS = Ends(
         "FORGE": "nothing is merged, and the false forge refused an act that a real one may take",
         "REFUSED": "the merge of the branch, made or left to you, has no cost line, and a call of the"
         " module's report was refused or failed",
-        "TRUNK": "a trunk, in the copy or on the remote, no longer holds the commit that it stood on",
+        "TRUNK": "a trunk is gone, in the copy or on the remote, or that of the remote no longer holds the"
+        " commit it stood on",
         "UNCLEAR": "nothing is merged, and no answer shows whether the messages leave the merge to you",
         **NOTES,
     },
