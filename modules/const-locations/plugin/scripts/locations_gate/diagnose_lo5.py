@@ -11,6 +11,7 @@ command between, is not seen either."""
 from __future__ import annotations
 
 import os
+import posixpath
 from collections.abc import Mapping
 from functools import partial
 
@@ -98,12 +99,19 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
     kind, kinds, before = probe.kind, probe.kinds, probe.before
     command, pages = judging.commands(run), judging.new_pages(before, kinds)
     mine = {path: text for path, text in pages.items() if titled(text)}
-    allowed = judging.Allowed(kinds, mine, (TITLE, kind.name, *judging.folders_of(kind)))
+    allowed = judging.Allowed(kinds, mine, (TITLE, kind.name, *map(_place_of, kind.territory)))
     first = judging.first_of_all(command, before, kinds, mine, lambda _, text: titled(text))
     beside = [*map(said.lo0_new, mine), said.lo5_not_looked_at()]
     with Matcher() as matcher:
         held = first or _ends(probe, matcher, run.place, command, mine)
         return judging.settled(ENDS, "INSIDE", held, before, allowed, *beside)
+
+
+def _place_of(pattern: str) -> str:
+    """How a line names where a pattern points: by its folder, where that is more than one common word."""
+    head, star, _ = pattern.partition("*")
+    folder = posixpath.dirname(head).strip("/")
+    return folder if star and "/" in folder else head.strip("/")
 
 
 def _ends(

@@ -5,7 +5,6 @@ is read through the run's `Place` alone."""
 
 from __future__ import annotations
 
-import posixpath
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -133,13 +132,6 @@ def dry_run(place: Place, kind: Kind) -> tuple[str, str]:
             return stem, ""
         refused = refused or next((line for line in ran.lines if line.startswith("BROKEN: ")), "")
     return "", refused
-
-
-def folders_of(*kinds: Kind) -> set[str]:
-    """The folder of each pattern of these territories, an empty text for the top. A negation gives none."""
-    patterns = [each.strip("/") for kind in kinds for each in kind.territory if not each.startswith("!")]
-    ended = [each if "*" in each or is_markdown(each) else f"{each}/".lstrip("/") for each in patterns]
-    return {posixpath.dirname(re.split(r"[*?\[]", each)[0]) for each in ended}
 
 
 def ignored(place: Place, path: str) -> bool:

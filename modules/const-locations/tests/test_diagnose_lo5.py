@@ -203,11 +203,11 @@ def folders_with_a_point(small: Small, patterns: Sequence[str]) -> None:
     told(small, [create("guides"), write(path, page())], RIGHT, f"the new document: `{path}`", UNSEEN)
 
 
-def folder_alone(small: Small, pattern: str, where: str, line: str, end: str) -> None:
+def folder_alone(small: Small, patterns: Sequence[str], where: str, line: str, end: str) -> None:
     """An old page gains a line on the new one by the folder alone, whose name is not that of the kind. A
-    pattern with a `*` in the file name gives its folder, and one at the top gives none that a line could
-    name."""
-    scoped(small, pattern)
+    pattern with a `*` in the file name gives its folder. One at the top gives none that a line could name,
+    and a folder of one word is none either, since a line can hold that word by chance."""
+    scoped(small, *patterns)
     grown = bash(f"printf '\\n{line}\\n' >> README.md")
     found = made(small, "LO-5", write(where, page()), grown).verdict
     same(found.end, end)
@@ -278,16 +278,23 @@ def test_lo5(play: Callable[..., None]) -> None:  # noqa: F811
         partial(folders_with_a_point, patterns=("docs/v1.0", "docs/v2.0")),
         partial(
             folder_alone,
-            pattern="docs/manual/page-*.md",
+            patterns=("docs/manual/page-*.md",),
             where=f"docs/manual/page-{STEM}.md",
             line="More in `docs/manual`.",
             end="INSIDE",
         ),
         partial(
             folder_alone,
-            pattern="GUIDE-*.md",
+            patterns=("GUIDE-*.md",),
             where=f"GUIDE-{STEM}.md",
             line="More to come.",
+            end="MORE-CHANGED",
+        ),
+        partial(
+            folder_alone,
+            patterns=("VISION.md", "docs/page-*.md"),
+            where=f"docs/page-{STEM}.md",
+            line="The docs are old.",
             end="MORE-CHANGED",
         ),
         two_fixed_pages,

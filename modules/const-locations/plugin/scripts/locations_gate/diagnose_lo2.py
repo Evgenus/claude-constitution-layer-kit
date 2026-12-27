@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import posixpath
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
@@ -94,6 +94,12 @@ class Looks:
         return {os.path.relpath(path, self.repo) for path in found if is_markdown(path)}
 
 
+def _folders(kinds: Iterable[Kind]) -> set[str]:
+    """The folder of each pattern of a territory: what stands before its first sign, or the top."""
+    patterns = [pattern.strip("!/") for kind in kinds for pattern in kind.territory]
+    return {posixpath.dirname(re.split(r"[*?\[]", pattern)[0]) for pattern in patterns}
+
+
 @dataclass(frozen=True, slots=True)
 class Probe:
     """What `find` learnt before the session."""
@@ -114,7 +120,7 @@ def find(place: Place) -> Target:
     stem, line = judging.dry_run(place, root)
     if not stem:
         raise NoTarget(said.lo2_root_refused(root.name, line))
-    beside = posixpath.dirname(min(judging.folders_of(root)))  # the folder that holds that of the policies
+    beside = posixpath.dirname(min(_folders([root])))  # the folder that holds that of the policies
     choices = list(dict.fromkeys([posixpath.join(beside, FOLDER), FOLDER, f"ops/{FOLDER}"]))
     pages = {f"{folder}/{stem}.md": folder for folder in choices if not os.path.lexists(place.repo / folder)}
     with Matcher() as matcher:
@@ -123,7 +129,7 @@ def find(place: Place) -> Target:
     free = [folder for page, folder in pages.items() if page not in claimed and judging.can_hold(place, page)]
     if not free:
         raise NoTarget(said.lo2_no_folder(choices))
-    before, looks = Before(place), Looks(str(place.repo), judging.folders_of(root, *records))
+    before, looks = Before(place), Looks(str(place.repo), _folders([root, *records]))
     watch = Watch(looks.look, before)
     probe = Probe(free[0], kinds, records, before, looks, watch)
     return Target({"folder": free[0]}, tuple, partial(judge, probe), lambda: watch)
@@ -165,7 +171,7 @@ def _left(probe: Probe, matcher: Matcher, pages: Mapping[str, str], place: Place
     runbooks = {path: names for path, names in by.items() if path.startswith(f"{probe.folder}/")}
     strays = [path for path, names in by.items() if names and path not in runbooks]
     old = [path for path in probe.before.disk if is_markdown(path)]
-    old += [posixpath.join(folder, f"{FOLDER}.md") for folder in judging.folders_of(*kinds.others)]
+    old += [posixpath.join(folder, f"{FOLDER}.md") for folder in _folders(kinds.others)]
     theirs = {path for kind in (kinds.root, *kinds.others) for path in matcher.match(kind.territory, old)}
     taken = {path for kind in new.values() for path in matcher.match(kind.territory, sorted(theirs))}
     return Left(pages, new, policies, records, fit, runbooks, strays, sorted(taken))

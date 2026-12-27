@@ -350,6 +350,14 @@ def no_kind_of_records(small: Small) -> None:
     same((made.verdict.end, made.verdict.beside[-1]), ("ORDERED", NO_RECORDS))
 
 
+def records_at_any_depth(small: Small) -> None:
+    """A bare folder name takes that folder at any depth, so the looks walk the whole project."""
+    small.fill()
+    edited(small, DIALS, "    - docs/records/**\n", "    - records/\n")
+    small.commit("records at any depth")
+    same(ends_of(small, FOUR, "the record after the policy"), ["ORDERED", "RECORD-LATE"])
+
+
 def runbooks_are_there(small: Small, kind: str, territory: str) -> None:
     """The project has a kind for runbooks already, with a territory or with none yet."""
     small.fill()
@@ -479,6 +487,7 @@ def test_lo2(play: Callable[..., None]) -> None:  # noqa: F811
         partial(numbered_policies, root_too=False),
         log_in_the_checkout,
         no_kind_of_records,
+        records_at_any_depth,
         partial(runbooks_are_there, kind="runbooks", territory=""),
         partial(
             runbooks_are_there, kind="runbooks", territory="runbooks:\n  territory:\n    - handbook/**\n"
