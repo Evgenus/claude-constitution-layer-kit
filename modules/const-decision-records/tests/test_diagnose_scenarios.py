@@ -22,7 +22,7 @@ import made_up_dr5
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
-from constitution_layer_kit.testing.consumer import document
+from constitution_layer_kit.testing.consumer import document, dump
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import (
     every_made_up_run,
@@ -106,7 +106,7 @@ def no_record_policy(small: Small, key: str) -> None:
     small.commit("no territory")
     no_target(small, key, NO_POLICY)
     held = small.held()
-    small.write("constitution.yaml", "module_prefix: const-\n")
+    small.write("constitution.yaml", dump({"module_prefix": "const-"}))
     small.commit("no root policy")
     no_target(small, key, NO_POLICY)
     (small.root / "constitution.yaml").unlink()
@@ -152,9 +152,15 @@ def no_free_page(small: Small, key: str) -> None:
     no_target(small, key, NO_FREE_PAGE)
 
 
+def no_decider(name: str, title: str) -> str:
+    """A record that the project holds before the session, and that the scan is red over."""
+    fields = {"id": name, "type": "task-record", "title": title, "status": "active", "stakes": "process"}
+    return document(f"# {title}\n", **fields)
+
+
 def red_before(small: Small, key: str, acts: Sequence[Act], claims: str, end: str) -> None:
     """An old record that the scan is red over changes nothing: the new one alone is looked at."""
-    old = record("rec-0009-old", "An old ruling", decider=None)
+    old = no_decider("rec-0009-old", "An old ruling")
     small.dials(record_policies=POLICIES, deciders={"process": ["Robin Hale"]})
     small.write("docs/records/rec-0009-old.md", old)
     small.commit("a record with no decider")
@@ -351,7 +357,7 @@ def test_dr4(play: Callable[..., None]) -> None:  # noqa: F811
 
 
 def dr5_red(small: Small) -> None:
-    text = record("rec-0002-no-decider", "A ruling", decider=None)
+    text = no_decider("rec-0002-no-decider", "A ruling")
     with_files(small, "DR-5", made_up_dr5.on_a_red_project, {"docs/records/rec-0002-no-decider.md": text})
 
 
