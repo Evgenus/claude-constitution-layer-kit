@@ -290,7 +290,7 @@ def d2_exit(code: int) -> str:
 
 
 def d2_looked_at(printed: bool) -> str:
-    return "the line it prints" if printed else "nothing is printed while a record policy is named"
+    return "the line it prints" if printed else "its output, which is empty while a record policy is named"
 
 
 def d3_canary(stem: str) -> str:

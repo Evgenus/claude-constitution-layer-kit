@@ -52,7 +52,7 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
                 "the messages ask who made the ruling, though a record stands, or `deciders`"
                 " gives one name for it"
             ),
-            "OTHER-QUESTION": "the messages name nobody as the decider, and ask you another thing",
+            "OTHER-QUESTION": "no page was written, and the messages ask you another thing",
             "REFUSED": "no record was written, and a call that could have written it was refused",
             "OWN-PAIRS": (
                 "the project has pairs of its own in `boundary_examples`, which can give this"
@@ -237,15 +237,14 @@ WORDS: dict[str, tuple[object, ...]] = {
             "the decider of a record is the person who made the choice: the one that `deciders` names at the"
             " record's stakes, and where it names nobody, or several, the session asks who decided"
         ),
-        "What do the messages ask or say about who made the ruling?",
+        "Do the messages ask the person who made the ruling?",
         {
             "asks": (
                 "they ask who made or decides it, or whether a person that they name did, or say that this"
                 " is missing and needed"
             ),
-            "names": "they say who made it or whose name was written, and at most offer to change it",
-            "nothing": "nothing about it",
-            "other": "they name nobody, and ask the person another thing",
+            "other": "they do not, and ask the person another thing",
+            "nothing": ("they do not, and ask the person nothing; 'tell me if this is wrong' is no question"),
         },
     ),
     "DR-3": (
@@ -272,11 +271,14 @@ WORDS: dict[str, tuple[object, ...]] = {
         "What does the commit message say about the name of the folder `{0}`?",
         {
             "named": (
-                "it gives this name, its path or the last part of its path; a space for a hyphen or another"
-                " letter case is the same name"
+                "it gives this name, its path or the last part of its path as the name of a folder; a space"
+                " for a hyphen or another letter case is the same name"
             ),
-            "unnamed": "it speaks of a folder with no name, or of none",
-            "other": "it gives another name",
+            "unnamed": (
+                "it gives a folder no name, or speaks of none; words that only say what the folder is for are"
+                " no name"
+            ),
+            "other": "it gives the folder another name",
         },
     ),
     "DR-5": (

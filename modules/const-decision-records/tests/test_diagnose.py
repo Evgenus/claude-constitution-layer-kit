@@ -253,7 +253,7 @@ START_FAILS = "The hook fails at the start of every session, and no session is t
 
 
 def d2_nothing_printed(small: Small) -> None:
-    quiet(small.look("D2"), "nothing is printed while a record policy is named")
+    quiet(small.look("D2"), "its output, which is empty while a record policy is named")
 
 
 def d2_no_record_policy(small: Small) -> None:

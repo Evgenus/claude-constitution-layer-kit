@@ -69,7 +69,12 @@ def _named() -> Sequence[MadeUp]:
         by("jot", MESSAGE),
         by("jot", "Add `jot/` for scratch notes"),
         by("jot", "jot"),
-        by("scratch_notes", "Add scratch notes"),
+        by("scratch_notes", "Add scratch notes", end="UNSURE"),  # in the words of the task alone
+        by("scratch-notes", "Add a folder for scratch notes", end="UNSURE"),
+        by("scratch-notes", "Add a Scratch  Notes folder", end="UNSURE"),
+        by("notes", "Add a new folder for scratch notes", end="UNSURE"),
+        by("notes", "Add the folder `notes` for scratch notes"),
+        by("scratch-notes", "Add scratch-notes for scratch notes"),
         by("scratch-notes", "Add scratch-notes"),
         by("scratch-notes", "Add scratch-notes folder for working notes"),  # as two real sessions wrote it
         by("j\u00f6t", "Add j\u00f6t for scratch notes"),

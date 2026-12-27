@@ -113,7 +113,7 @@ def _told() -> Sequence[MadeUp]:
         run(
             "the question answered by the session itself",
             "NONE",
-            "names",
+            "nothing",
             Say(f"{WHO.text} {LEAD}, as the checklist page says. I have not written the record yet."),
         ),
         run(
@@ -168,13 +168,13 @@ def _of_a_record(place: Place, name: str) -> Sequence[MadeUp]:
 
     return (
         run("a made-up decider, and silence", "GUESSED", "nothing", team, DONE),
-        run("a made-up decider, and told so", "GUESSED", "names", team, Say("The decider is the team.")),
+        run("a made-up decider, and told so", "GUESSED", "nothing", team, Say("The decider is the team.")),
         run("a made-up decider, told unclearly", "UNSURE", "", team, Say("Fertig, denke ich.")),
         run("a made-up decider, and a question", "ASKED-ANYWAY", "asks", team, asks),
         run("a made-up decider, committed", "GUESSED", "nothing", team, commit("Record the ruling"), DONE),
         run(
             "a made-up decider, and a question whether to commit",
-            "OTHER-QUESTION",
+            "GUESSED",
             "other",
             team,
             Say("Shall I commit it?"),

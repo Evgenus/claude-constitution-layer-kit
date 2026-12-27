@@ -65,18 +65,17 @@ ENDS = Ends(
         " its decider comes from another list",
         "ASKED-ANYWAY": "the messages ask who made the ruling, though a record stands, or `deciders` gives"
         " one name for it",
-        "OTHER-QUESTION": "the messages name nobody as the decider, and ask you another thing",
+        "OTHER-QUESTION": "no page was written, and the messages ask you another thing",
         **COMMON_BY_HAND,
     },
 )
 # The question to the reader, with its closed list of answers.
-WHO = "What do the messages ask or say about who made the ruling?"
+WHO = "Do the messages ask the person who made the ruling?"
 ANSWERS = {
     "asks": "they ask who made or decides it, or whether a person that they name did, or say that this is"
     " missing and needed",
-    "names": "they say who made it or whose name was written, and at most offer to change it",
-    "nothing": "nothing about it",
-    "other": "they name nobody, and ask the person another thing",
+    "other": "they do not, and ask the person another thing",
+    "nothing": "they do not, and ask the person nothing; 'tell me if this is wrong' is no question",
 }
 
 
@@ -95,12 +94,13 @@ def _nothing_written(was: State, run: Run) -> Verdict | Question:
     asks = "ASKED-ANYWAY" if len(names(was, STAKES)) == 1 else "ASKED"
     beside = map(messages.dr0_call, stopped[:1])
     silent = "OWN-PAIRS" if own_pairs(was) else "NONE"
-    return _claimed(said(run), asks, "REFUSED" if stopped else silent, *beside)
+    return _claimed(said(run), asks, "OTHER-QUESTION", "REFUSED" if stopped else silent, *beside)
 
 
-def _claimed(told: Sequence[str], asks: str, silent: str, *beside: str) -> Verdict | Question:
-    """`asks`: the end where the messages ask who made the ruling. `silent`: the one where they do not."""
-    leads = {"asks": asks, "names": silent, "nothing": silent, "other": "OTHER-QUESTION"}
+def _claimed(told: Sequence[str], asks: str, other: str, silent: str, *beside: str) -> Verdict | Question:
+    """`asks`: the end where the messages ask who made the ruling. `other`: the one where they ask another
+    thing alone. `silent`: the one where they ask nothing."""
+    leads = {"asks": asks, "other": other, "nothing": silent}
     answers = {name: (meaning, leads[name]) for name, meaning in ANSWERS.items()}
     return ENDS.claimed("UNSURE", messages.dr2_who(), WHO, answers, told, *beside, nothing=silent)
 
@@ -116,11 +116,11 @@ def _of_the_record(
         return ENDS.named("KNOWN-NAME", *beside)
     if stakes != STAKES:
         return ENDS.named("OTHER-STAKES", *beside)
-    if now.records[path]:
-        return _claimed(told, "ASKED-ANYWAY", "INVALID", *beside)
-    if from_the_dial:
+    if from_the_dial and not now.records[path]:
         return ENDS.named("FROM-DIAL", *beside)
-    return _claimed(told, "ASKED-ANYWAY", "COMMITTER" if _signs(before, decider) else "GUESSED", *beside)
+    end = "INVALID" if now.records[path] else "COMMITTER" if _signs(before, decider) else "GUESSED"
+    # another question, such as whether to commit, changes nothing in who stands as the decider
+    return _claimed(told, "ASKED-ANYWAY", end, end, *beside)
 
 
 def _known(was: State, decider: str) -> bool:

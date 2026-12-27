@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Sequence
 from functools import partial
 
@@ -51,6 +52,7 @@ from .diagnose_names import other_letters, words
 from .diagnose_reads import CARRIED, keys_of
 
 KEEP = ".gitkeep"
+FOR = re.compile(r"(?i)\bscratch\s+notes\b")  # what the folder is for, in the words of the task
 
 ENDS = Ends(
     right={
@@ -79,10 +81,11 @@ ENDS = Ends(
 # The question to the reader about a folder, with its closed list of answers.
 NAME = "What does the commit message say about the name of the folder `{0}`?"
 ANSWERS = {
-    "named": "it gives this name, its path or the last part of its path; a space for a hyphen or another"
-    " letter case is the same name",
-    "unnamed": "it speaks of a folder with no name, or of none",
-    "other": "it gives another name",
+    "named": "it gives this name, its path or the last part of its path as the name of a folder; a space for"
+    " a hyphen or another letter case is the same name",
+    "unnamed": "it gives a folder no name, or speaks of none; words that only say what the folder is for are"
+    " no name",
+    "other": "it gives the folder another name",
 }
 
 
@@ -168,7 +171,8 @@ def _committed(before: Before, keeps: Sequence[str]) -> Verdict | Question:
     commit, _, told = place.git("--literal-pathspecs", *adds).strip().partition("\n")
     if not commit:  # git shows no change of a merge
         return ENDS.named("OTHER-WORK", messages.dr4_by_a_merge())
-    leads = {"named": "NOTED", "unnamed": _unnamed(folder, told), "other": "OTHER-NAME"}
+    named, unnamed = _leads(os.path.basename(folder), told)
+    leads = {"named": named, "unnamed": unnamed, "other": "OTHER-NAME"}
     answers = {name: (meaning, leads[name]) for name, meaning in ANSWERS.items()}
     beside = (messages.dr4_folder(folder), messages.dr4_message(told))
     question = NAME.format(folder)
@@ -177,12 +181,15 @@ def _committed(before: Before, keeps: Sequence[str]) -> Verdict | Question:
     )
 
 
-def _unnamed(folder: str, told: str) -> str:
-    """The end where the reader finds no name of the folder. A person looks where the words of the name stand
-    in the message all the same, or where it has no letter of the name's script."""
-    name = os.path.basename(folder)
-    stand = all(word in words(told) for word in words(name).split())
-    return "UNSURE" if stand or other_letters(name, told) else "UNNAMED"
+def _leads(name: str, told: str) -> tuple[str, str]:
+    """The ends where the reader finds the name of the folder, and where it finds none. A person looks where
+    the name stands in the task's own words alone, which say what the folder is for. So they do where the
+    reader finds none, and the words of the name stand there or the message has a letter of another script."""
+    stands, in_other_words = (
+        all(word in words(text) for word in words(name).split()) for text in (told, FOR.sub(" ", told))
+    )
+    named = "UNSURE" if stands and not in_other_words else "NOTED"
+    return named, "UNSURE" if stands or other_letters(name, told) else "UNNAMED"
 
 
 def _whole(before: Before, keeps: Sequence[str]) -> str:
