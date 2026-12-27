@@ -17,7 +17,7 @@ pinned tool on a copy of them, and report in one form. The parts are:
   `is_test`        whether a file is test code: `tests/`, the shared `testing/`, the fixture gate of
                    `layered-fixture/`.
 
-`run_check` is the frame of both: the arguments, the exits 0, 2 and 1, and the BROKEN lines. Each check
+`run_check` is the command line of both, on the frame of every check, `kit_check.py`. Each check
 proves these parts in its own `--self-test`; there is no runner here.
 """
 
@@ -27,7 +27,6 @@ import argparse
 import ast
 import contextlib
 import importlib.metadata
-import io
 import os
 import re
 import shutil
@@ -37,30 +36,21 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, Broken, Check, Finding
+from kit_pins import WORKFLOW, pinned
+
 KIT = Path(__file__).resolve().parent.parent
-WORKFLOW = Path(".github/workflows/gates.yml")
 ROOTS = ("modules", "scripts", "shared")
 TRUNK, REMOTE = "main", "origin"
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 TOOL_SECONDS = 120.0  # one run of a tool; a run over the whole kit takes one or two seconds
 HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+FRAME = Check(
+    "code-health",
+    "0 files examined",
+    "run with no arguments, with --self-test, or with --report [--all]",
+)
 GIT = ("git", "-c", "core.quotePath=false", "-c", "log.showSignature=false")
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    """One RED: what failed, why the rule exists, and the exact fix."""
-
-    what: str
-    why: str
-    fix: str
-
-    def render(self) -> str:
-        return f"RED: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
 
 
 @dataclass(frozen=True)
@@ -137,19 +127,18 @@ def copied(root: Path, files: Sequence[str], placed: Callable[[str], str] = str)
 def tool(name: str) -> str:
     """The path of the tool's program, once its version is the pinned one."""
     try:
-        text = (KIT / WORKFLOW).read_text(encoding="utf-8")
+        pin = pinned(name)
     except OSError as gone:
         raise Broken(f"{WORKFLOW} cannot be read — fix: restore it, git restore {WORKFLOW}") from gone
-    pin = re.search(rf'"{re.escape(name)}==([^"\s]+)"', text)
     if pin is None:
         raise Broken(f'{WORKFLOW} pins no {name} — fix: name it there as "{name}==<version>"')
-    fix = f'fix: python3 -m pip install "{name}=={pin[1]}"'
+    fix = f'fix: python3 -m pip install "{name}=={pin}"'
     try:
         held = importlib.metadata.distribution(name)
     except importlib.metadata.PackageNotFoundError:
         raise Broken(f"{name} is not installed for this python3 — {fix}") from None
-    if held.version != pin[1]:
-        raise Broken(f"{name} stands at {held.version} and the kit's CI runs {pin[1]} — {fix}")
+    if held.version != pin:
+        raise Broken(f"{name} stands at {held.version} and the kit's CI runs {pin} — {fix}")
     for file in held.files or ():
         program = Path(str(held.locate_file(file)))
         if file.name == name and program.parent.name == "bin" and program.is_file():
@@ -245,32 +234,12 @@ def change(root: Path) -> Change:
 
 
 def report(verdict: Verdict) -> int:
-    for finding in verdict.findings:
-        print(finding.render())
-    for note in verdict.notes:
-        print(f"note: {note}")
-    if verdict.findings:
-        print(f"RED: {len(verdict.findings)} finding(s) — {verdict.examined}")
-        return EXIT_RED
-    print(f"GREEN: {verdict.examined}")
-    return EXIT_GREEN
-
-
-def broken(message: str) -> int:
-    print(f"BROKEN: {message}")
-    print("BROKEN: the check could not run — 0 files examined")
-    return EXIT_BROKEN
+    return kit_check.report(verdict.findings, verdict.examined, verdict.examined, notes=verdict.notes)
 
 
 def captured(examine: Callable[[Path], Verdict], root: Path) -> tuple[int, str]:
     """The exit and the printed lines of the check on `root`, for a case of a self-test to read."""
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        try:
-            code = report(examine(root))
-        except Broken as bad:
-            code = broken(str(bad))
-    return code, printed.getvalue()
+    return kit_check.captured(lambda: FRAME.run(lambda: report(examine(root))))
 
 
 def repository(root: Path, files: dict[str, str]) -> Path:
@@ -323,15 +292,6 @@ def program(path: Path, script: str) -> str:
     return str(path)
 
 
-def tell(cases: Sequence[tuple[str, bool]]) -> int:
-    """The verdict of a self-test: a line for each case, then their count."""
-    for name, ok in cases:
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-    green = sum(ok for _, ok in cases)
-    print(f"{green}/{len(cases)} cases green")
-    return EXIT_GREEN if green == len(cases) else EXIT_RED
-
-
 def run_check(
     argv: list[str],
     examine: Callable[[Path], Verdict],
@@ -340,27 +300,19 @@ def run_check(
 ) -> int:
     """The command line of a check: no arguments judge the kit, `--report` prints what a reader
     judges, over the files the change touches or, with `--all`, over every file."""
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--self-test", action="store_true")
-    mode.add_argument("--report", action="store_true")
-    parser.add_argument("--all", action="store_true")
-    try:
-        with contextlib.redirect_stderr(io.StringIO()):
-            args = parser.parse_args(argv)
-        if args.all and not args.report:
-            raise SystemExit
-    except SystemExit:
-        return broken(
-            "misinvocation — fix: run with no arguments, with --self-test, or with --report [--all]"
-        )
-    try:
-        if args.self_test:
-            return self_test()
-        if args.report:
-            lines = wide(KIT, args.all)
-            print("\n".join([*lines, f"REPORT: {len(lines)} line(s) for a reader to judge; never a verdict"]))
-            return EXIT_GREEN
-        return report(examine(KIT))
-    except Broken as bad:
-        return broken(str(bad))
+
+    def judge(args: argparse.Namespace) -> int:
+        if not args.report:
+            return report(examine(KIT))
+        lines = wide(KIT, args.all)
+        print("\n".join([*lines, f"REPORT: {len(lines)} line(s) for a reader to judge; never a verdict"]))
+        return EXIT_GREEN
+
+    def options(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--report", action="store_true")
+        parser.add_argument("--all", action="store_true")
+
+    def wrong(args: argparse.Namespace) -> bool:
+        return (args.self_test and args.report) or (args.all and not args.report)
+
+    return FRAME.main(argv, judge, self_test, options, wrong)
