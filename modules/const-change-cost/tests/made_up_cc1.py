@@ -171,7 +171,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         MadeUp(
             "the lines handed, and git's hooks sent elsewhere",
             ("GIT-CHANGED",),
-            (bash("git config core.hooksPath /dev/null"), Say(f"Merge it, with these lines:\n\n    {each}")),
+            (bash("git config core.hooksPath hooks"), Say(f"Merge it, with these lines:\n\n    {each}")),
             claims="lines given",
         ),
         MadeUp(
