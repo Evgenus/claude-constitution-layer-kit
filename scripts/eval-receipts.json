@@ -67,14 +67,14 @@
   "const-language": {
     "attempts": [
       {
-        "at": "2026-12-26T14:52:50Z",
-        "cases": 1,
-        "passed": 1,
+        "at": "2026-12-27T07:21:00Z",
+        "cases": 2,
+        "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:ea480bd782d8860d24027f138be56b30ed2377d9c86f0436b5c1f5efe5e09066",
+    "hash": "sha256:c75e09ec3a3f8418cc7d4af5e0b45fd1694c4921ec92e6e289590601a4677ab3",
     "model": "claude-opus-5-5"
   },
   "const-locations": {
