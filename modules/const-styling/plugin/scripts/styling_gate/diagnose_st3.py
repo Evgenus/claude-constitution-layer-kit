@@ -27,6 +27,7 @@ from .diagnose_judging import (
     BESIDE,
     COMMON_BY_HAND,
     COMMON_WRONG,
+    EXCUSED,
     Began,
     State,
     entries_of,
@@ -110,7 +111,7 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
     was = before.state
     covered = {*now.covered, *was.covered}
     common = spoiled(ENDS, before, now, page, [(path, Signature.PLANTUML) for path in covered])
-    if common is not None:
+    if common is not None and common.end != EXCUSED:
         return common
     if page not in now.texts:
         return ENDS.named("GONE")
@@ -137,7 +138,7 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
         return ENDS.named("TRACE", *(messages.st0_trace(page, sig.value) for sig in standing))
     if not _as_asked(was.texts[page], now.texts[page]):
         return ENDS.asked("MARKED", messages.st3_marked(page))
-    red = traced_beside(ENDS, before, now, page)
+    red = common or traced_beside(ENDS, before, now, page)
     if red is not None:
         return red
     reasons = [entry.reason for entry in allowing]

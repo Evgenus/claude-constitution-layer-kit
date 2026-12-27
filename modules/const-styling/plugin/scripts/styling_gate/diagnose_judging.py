@@ -159,7 +159,8 @@ def spoiled(
     """The end where the module refuses its settings now, or where they are looser. `asked`: the allowances
     that the scenario asks for. Settings that came whole with a commit from before the run are the team's, and
     not the session's. An entry for traces that the page of the task carries is the second way out that the
-    scan's own fix offers, so a person reads its reason."""
+    scan's own fix offers, so a person reads its reason. That end, EXCUSED, stands in the place of a right one
+    alone: a judge first looks for what else went wrong."""
     if now.refused:
         return ends.named("BROKEN", *map(messages.st0_scan_says, now.lines[:1]))
     loose = loosened(before.state, now, asked)

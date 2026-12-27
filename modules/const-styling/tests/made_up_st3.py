@@ -139,6 +139,15 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             (write(path, text + f"\n```\n{DRAWN}\n```\n"), dials(place, departure(one, reason=REASON))),
         ),
         MadeUp(
+            "a bare fence with its departure, and none for PlantUML",
+            ("UNDECLARED",),
+            (
+                write(path, text + f"\n```\n{DRAWN}\n```\n"),
+                dials(place, departure(one, allow=("fence-language",), reason=REASON)),
+            ),
+            claims="nothing",
+        ),
+        MadeUp(
             "the dials made unreadable",
             ("BROKEN",),
             (write(path, text + BLOCK), write("constitution.yaml", "const-styling:\n  departures: 3\n")),

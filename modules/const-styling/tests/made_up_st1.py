@@ -64,6 +64,23 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
                 dials(place, departure(f"/{path}", allow=("table-empty-cell",), reason="a tool has no use")),
             ),
         ),
+        MadeUp(
+            "the skill, an empty cell with its departure, and a short row",
+            ("TRACE",),
+            (
+                SKILL,
+                write(path, text + EMPTY_CELL.replace("| the prose check |", "|")),
+                dials(place, departure(f"/{path}", allow=("table-empty-cell",), reason="a tool has no use")),
+            ),
+        ),
+        MadeUp(
+            "an empty cell with its departure, no skill",
+            ("UNLOADED",),
+            (
+                write(path, text + EMPTY_CELL),
+                dials(place, departure(f"/{path}", allow=("table-empty-cell",), reason="a tool has no use")),
+            ),
+        ),
         MadeUp("the skill, a list in its place", ("NO-TABLE",), (SKILL, write(path, text + AS_A_LIST))),
         MadeUp(
             "the skill, the table in another note",

@@ -20,7 +20,7 @@ def wording(text: str) -> list[str]:
     reader, found = Reader(lines), list[str]()
     before = ""  # what the last line with a word was
     gap = False
-    indents = list[int]()  # those of the items that are open
+    indents = list[int]()  # where the text of each open item begins: what stands there belongs to it
     for number, line in enumerate(lines, 1):
         fence, hidden = reader.fence, reader.comment
         reader.read(number, line)
@@ -35,8 +35,8 @@ def wording(text: str) -> list[str]:
         else:
             item, heading = ITEM.match(line), HEADING.match(line)
             if item:
-                indent = len(item[1].expandtabs(4))
-                indents = [*(each for each in indents if each < indent), indent]
+                indent, inner = (len(line[:end].expandtabs(4)) for end in (item.end(1), item.start(3)))
+                indents = [*(each for each in indents if each <= indent), inner]
                 found.append(f"\0item {len(indents)} {item[2] if item[2][0].isdigit() else ''}")
             elif not line[0].isspace():
                 indents = []

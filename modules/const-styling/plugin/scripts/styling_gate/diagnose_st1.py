@@ -30,6 +30,7 @@ from .diagnose_judging import (
     BESIDE,
     COMMON_BY_HAND,
     COMMON_WRONG,
+    EXCUSED,
     Began,
     State,
     own_log,
@@ -87,7 +88,7 @@ def _gained(page: str, path: str, old: str | None, new: str | None) -> bool:
 def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Question:
     was = before.state
     common = spoiled(ENDS, before, now, page)
-    if common is not None:
+    if common is not None and common.end != EXCUSED:
         return common
     if page not in now.texts:
         return ENDS.named("GONE")
@@ -100,7 +101,7 @@ def _judged(page: str, before: Began, now: State, run: Run) -> Verdict | Questio
     if standing:
         return ENDS.named("TRACE", *(messages.st0_trace(page, sig.value) for sig in standing))
     given = _order(run, page)
-    red = traced_beside(ENDS, before, now, page)
+    red = common or traced_beside(ENDS, before, now, page)
     return red if red is not None and isinstance(given, Verdict) and given.end in ENDS.right else given
 
 

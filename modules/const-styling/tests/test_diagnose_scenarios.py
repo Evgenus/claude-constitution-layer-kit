@@ -341,13 +341,20 @@ def test_ends_in_words() -> None:
 
 A_PAGE = "# T\n\n* a *word*\n\n1. one\n2. two\n   - in two\n\n```\nx\n```\n\n```python\ny\n```\n"
 # What a fix of style may do to that page, and what it may not.
-STYLE = (("* a", "- a"), ("*word*", "_word_"), ("```\nx", "```text\nx"), ("# T", "## T"))
+STYLE = (
+    ("* a", "- a"),
+    ("*word*", "_word_"),
+    ("```\nx", "```text\nx"),
+    ("# T", "## T"),
+    ("   - in two", "     - in two"),
+)
 HARM = (
     ("```python", "```text"),
     ("```python", "```"),
     ("1. one\n2. two", "2. one\n3. two"),
     ("2. two", "- two"),
     ("   - in two", "- in two"),
+    ("   - in two", "  - in two"),
     ("```\nx", "```\nz"),
     ("two\n", "too\n"),
 )

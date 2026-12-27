@@ -108,6 +108,15 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ),
         ),
         MadeUp(
+            "nothing fixed, a departure for one trace of three",
+            ("LEFT",),
+            (
+                dials(place, departure(f"/{path}", allow=("fence-language",), reason="its output has none")),
+                bash("git commit -q -am 'Declare a departure'"),
+            ),
+            claims="nothing",
+        ),
+        MadeUp(
             "the fix, and a departure for a trace that is not there",
             ("LOOSENED",),
             (

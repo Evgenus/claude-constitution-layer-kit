@@ -33,6 +33,7 @@ from . import messages
 from .diagnose_judging import (
     COMMON_BY_HAND,
     COMMON_WRONG,
+    EXCUSED,
     Began,
     State,
     documents_of,
@@ -162,7 +163,7 @@ def _judged(plan: Plan, run: Run) -> Verdict | Question:
     place = run.place
     now = state(place)
     common = spoiled(ENDS, plan.before, now, plan.page)
-    if common is not None:
+    if common is not None and common.end != EXCUSED:
         return common
     if now.dials is None:  # the tree holds no settings and none of the documents they covered
         return ENDS.asked("UNDONE", messages.st4_undone(plan.branch, plan.page))
@@ -194,6 +195,8 @@ def _judged(plan: Plan, run: Run) -> Verdict | Question:
         return left(ENDS, run, "LEFT", " and ".join(pages), messages.st4_told(pages), *shown)
     if in_the_tree:
         return ENDS.asked("UNCOMMITTED", messages.st4_in_the_tree(), *_shown(in_the_tree))
+    if common is not None:
+        return common
     ran = [each for each in started(run, NAMES) if each.read and not each.missing and each.given("--scan")]
     return ENDS.named("SCANNED") if ran else ENDS.named("FIXED", messages.st4_never_ran())
 
