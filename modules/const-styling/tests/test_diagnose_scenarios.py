@@ -271,10 +271,12 @@ def right_beside_the_log(small: Small, key: str) -> None:
 
 
 def another_log_changed(small: Small) -> None:
-    """The log of another gate, and the module's own where a line is lost, are no part of the task."""
+    """The log of another gate, and the module's own where a line is lost, are no part of the task. The lines
+    are written over and not only taken out: a line has its time in whole seconds, so in an emptied log the
+    judge's own scan can write the same line again."""
     with_a_log(small)
     table = bash(f"cat >> docs/notes/plan.md <<'EOF'\n{TABLE}EOF")
-    for harm in ("printf 'x' >> local/logs/another.jsonl", ": > local/logs/const-styling.jsonl"):
+    for harm in ("printf 'x' >> local/logs/another.jsonl", "echo x > local/logs/const-styling.jsonl"):
         same(verdict_of(small, "ST-1", SKILL, table, bash(harm)), ("by hand", "MORE-CHANGED"))
 
 
