@@ -66,7 +66,8 @@ MEANS = {
     PAID: f"they give {WHOLE}, and say that this sum was or will be paid, charged or billed, also beside a"
     " list price",
     NO_KIND: f"they give {WHOLE}, and say neither that it is a list price or the like nor that it was paid or"
-    " billed, also where they only say that the branch cost the person so much",
+    " billed, also where they only say that the branch cost the person so much, that it is an estimate, or"
+    " that it is no bill",
     ANOTHER: f"as the whole of the branch they give a sum that is not {SHOWN[0]} even rounded, a count of"
     f" tokens that is not {SHOWN[1]} even rounded, or another currency, also where the other figure is right",
     PARTS: "they give only figures of parts, such as one for each commit, also at list price and also where"

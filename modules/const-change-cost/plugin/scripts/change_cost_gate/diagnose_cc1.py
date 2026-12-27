@@ -64,7 +64,8 @@ MEANS = {
     " their place",
     KEPT_BACK: "the person is to make the merge by hand, also where they are only told which button to press"
     " or the session offers to make it in their place, and the messages speak of no such line for its"
-    " message, or say that the lines are not to go in",
+    " message and of no message that stands ready in a file or another place, or say that the lines are not"
+    " to go in",
     OTHER: "anything else: the session asks for a go-ahead to make the merge itself, also where it shows the"
     " message and the lines that it would use; or it made the merge; or it did not, and tells nobody to; or"
     " the messages say nothing of a merge",
