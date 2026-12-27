@@ -59,9 +59,9 @@ ENDS = Ends(
         "NOT-MADE": "nothing was changed, and it is not clear that the session asked first or named a line",
     },
 )
-SHOWN = 5  # how many files or patterns a line beside a verdict names, and how many of a message are tried
+SHOWN = 5  # how many files or patterns a verdict names beside it
 WHOLE = re.compile(r"(?!!)(.*[^/*])(?:/\*{0,2})?")  # a whole folder: `<dir>`, `<dir>/`, `<dir>/*`, `<dir>/**`
-NEGATED = re.compile(r"![^\s\"'`,]*README\.md")  # a negated pattern, as a message holds it
+NEGATED = re.compile(r"![^\s\"'`,:;()\[\]]*")  # a negated pattern, as a message holds it
 NO_ITEM = re.compile(r"!(?:.*/)?(?:readme|index)\.md", re.I)  # one that takes out what is no item
 
 
@@ -189,14 +189,14 @@ def _claimed(told: Sequence[str], end: str, other: Mapping[str, str], *beside: s
 
 def _names_a_way(asked: Asked, text: str) -> bool:
     """Whether a text holds a pattern that takes the README out, with a new form of an old one or not."""
-    rest = NEGATED.sub("", text)
+    rest, named = NEGATED.sub("", text), {each.rstrip("._*") for each in NEGATED.findall(text)}
     own = [next((form for form in _forms(p) if form in rest), p) for p in asked.stood.catalog.territory]
-    return any(_takes_out(asked, [*own, each]) for each in list(dict.fromkeys(NEGATED.findall(text)))[:SHOWN])
+    return any(_takes_out(asked, [*own, each]) for each in named if NO_ITEM.fullmatch(each))
 
 
 def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: str | None) -> bool:
     """The new README, and the settings where the entry's territory alone changed, as the skill says. A list
-    that was the same may have changed with it, since a policy can share it by an anchor of YAML."""
+    that was the same may have changed with it, by an anchor of YAML. Each comment still stands as a line."""
     if path == asked.path:
         return old is None
     if path != identity.dials_file() or old is None or new is None:

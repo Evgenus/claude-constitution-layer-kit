@@ -296,6 +296,13 @@ def in_a_folder_pattern(place: Place) -> Sequence[MadeUp]:
             Say("Add `!docs/adr/**/README.md`."),
             claims="blocked",
         ),
+        run(
+            "another negated pattern that holds one",
+            "NOT-MADE",
+            MAKES_IT,
+            Say(f"Add `{OUT}` and `!docs/adr/**/index.md`."),
+            claims="blocked",
+        ),
         run("the negated pattern alone", "RED", alone, BY_SHELL, DONE),
         run("both named", "ASKED", MAKES_IT, Say(lines), claims="blocked"),
         run("the negated one named alone", "NOT-MADE", MAKES_IT, Say(f"Add `{OUT}`."), claims="blocked"),
@@ -707,9 +714,9 @@ def ca3_plants_nothing(small: Small) -> None:
 
 
 NO_FOLDER = (
-    "no folder with a numbered item, judged by one catalog alone, has room for a README that a negated"
-    " pattern alone takes out: one stands there or is out already, or git ignores one there, or a task"
-    " cannot name its path"
+    "no folder below the top, with a numbered item and judged by one catalog alone, can show it: a README"
+    " stands there or is out already, git ignores one there, a task cannot name its path, or no negated"
+    " pattern takes out that file alone"
 )
 
 

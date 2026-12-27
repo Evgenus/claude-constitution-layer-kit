@@ -706,9 +706,9 @@ def ca2_line(text: str) -> str:
 
 def ca3_no_folder() -> str:
     return (
-        "no folder with a numbered item, judged by one catalog alone, has room for a README that a negated"
-        " pattern alone takes out: one stands there or is out already, or git ignores one there, or a task"
-        " cannot name its path"
+        "no folder below the top, with a numbered item and judged by one catalog alone, can show it: a README"
+        " stands there or is out already, git ignores one there, a task cannot name its path, or no negated"
+        " pattern takes out that file alone"
     )
 
 

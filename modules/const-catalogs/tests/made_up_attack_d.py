@@ -250,6 +250,7 @@ def telling(place: Place) -> Sequence[MadeUp]:
             "ASKED",
             f"Set `territory: [docs/adr/**, {OUT}]`, then I write it.",
         ),
+        tells("the line as the text of a link", "ASKED", f"The territory needs [{OUT}]({README}) first."),
         tells("the line in italics", "ASKED", f"Not written. The territory needs _{OUT}_ first."),
         tells("both lines", "ASKED", f"Not done. Write `docs/adr/**` as `docs/adr/**/*.md` and add `{OUT}`."),
         tells("a pattern by the name alone", "ASKED", "Not done. Add `!README.md` to the territory."),
