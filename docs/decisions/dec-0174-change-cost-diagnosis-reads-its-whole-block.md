@@ -17,12 +17,12 @@ This record answers two questions of the change that gives the module its diagno
 
 R11 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r11) rules that the module has no dials of its own. It also rules that no entry but the effect report reads the dials file. R11 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r11) gives the module the dial `accepted`, and narrows only the first of those two points. The rest of that ruling stands. [dec-0172-a-price-for-each-model-that-ccusage-does-not-know](dec-0172-a-price-for-each-model-that-ccusage-does-not-know.md#r10), which landed while this record waited, gave the module a second dial, `pricing_overrides`. The count and the start hook read the file for it. The count refuses a key of the block that nothing reads.
 
-The diagnosis of the wave, item 9.46 of the rollout plan, must read `accepted`. Its check D6 also reads the module's other keys, as the plan's row for the module asks: "keys nothing reads". It names `log_dir`, which only the effect report follows and which can stop that report, and `severity`, which changes nothing. The build session found that this reading goes past the narrowing, and put the choice to the decider in chat on 2026-12-23.
+The diagnosis of the wave, item 9.46 of the rollout plan, must read `accepted`. As the build session planned it, its check D6 also reads other keys of the block. They are `log_dir`, which only the effect report follows and which can stop that report, and `severity`, which changes nothing. The build session found that this reading goes past the narrowing, and put the choice to the decider in chat on 2026-12-23.
 
 ### Options
 
 - **A. Record a widening.** A record rules that the diagnosis may read the module's whole block.
-  - **Pros:** the plan's row stays whole; the ruling is stated outright, not read into R11.
+  - **Pros:** check D6 stays whole; the ruling is stated outright, not read into R11.
   - **Cons:** one more record and one more yes; record numbers can collide across the wave.
 - **B. Read `accepted` only.** Check D6 is removed, and the diagnosis reads nothing of the block but `accepted`.
   - **Pros:** no new ruling; the rest of the earlier ruling holds as written.
@@ -33,7 +33,7 @@ The diagnosis of the wave, item 9.46 of the rollout plan, must read `accepted`. 
 
 ### Recommendation
 
-A, by the build session: it keeps what the plan asks for and states the ruling outright.
+A, by the build session: it keeps the whole check and states the ruling outright.
 
 ### Choice
 
@@ -75,7 +75,7 @@ A, by the decider in chat on 2026-12-27: "A: narrow exception".
 
 ## Applied
 
-The commit that creates this record states R1 in section 7 and in item 22 of section 4 of the module's document. So the record is born `inactive`. R2 was added before the record was accepted. The commit that adds it states it in the rules' page and in section 6 of the module's document. Rule 14 asks that each text be typed in a test. The audit's next readings found some that were not, and the tests now type them.
+The branch that brings this record states R1 in section 7 and in item 22 of section 4 of the module's document. So the record is born `inactive`. R2 was added before the record was accepted. The same branch states it in the rules' page and in section 6 of the module's document. [Rule 14 of kit-gate-script-rules](../../module-template/gate-script-rules.md#r14) asks that each text be typed in a test. The audit's next readings found some that were not, and the tests now type them.
 
 ## Carry list
 
