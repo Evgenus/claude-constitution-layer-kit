@@ -17,7 +17,7 @@ This record answers two questions of the change that gives the module its diagno
 
 R11 of [dec-0117-change-cost-module-rulings](dec-0117-change-cost-module-rulings.md#r11) rules that the module has no dials of its own. It also rules that no entry but the effect report reads the dials file. R11 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r11) gives the module the dial `accepted`, and narrows only the first of those two points. The rest of that ruling stands. [dec-0172-a-price-for-each-model-that-ccusage-does-not-know](dec-0172-a-price-for-each-model-that-ccusage-does-not-know.md#r10), which landed while this record waited, gave the module a second dial, `pricing_overrides`. The count and the start hook read the file for it. The count refuses a key of the block that nothing reads.
 
-The diagnosis of the wave, item 9.46 of the rollout plan, must read `accepted`. As the build session planned it, its check D6 also reads other keys of the block. They are `log_dir`, which only the effect report follows and which can stop that report, and `severity`, which changes nothing. The build session found that this reading goes past the narrowing, and put the choice to the decider in chat on 2026-12-23.
+The diagnosis of the wave, item 9.46 of the rollout plan, must read `accepted`. As the build session planned it, its check D6 also reads the other keys of the block. It tells `log_dir`, which only the effect report follows and which can stop that report. It also tells `severity`, which changes nothing, and each key that nothing reads. The build session found that this reading goes past the narrowing, and put the choice to the decider in chat on 2026-12-23.
 
 ### Options
 
