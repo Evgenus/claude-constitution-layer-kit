@@ -98,9 +98,11 @@ count. A README or an index, never a document of the kind, is not meant as an
 item. Take it out with `"!<path>"` at the end of the entry's `territory`. Write each
 pattern of a whole folder there as one of files, which reaches as deep:
 
-- `"<name>/"`, one name alone, as `"**/<name>/**/*.md"`;
-- `"<dir>/<name>/"` as `"<dir>/<name>/**/*.md"`;
-- `"<dir>/**"` as `"<dir>/**/*.md"`.
+- `"<name>/"` or `"<name>"`, with no other slash, as `"**/<name>/**/*.md"`;
+- `"<dir>/<name>/"` or `"<dir>/<name>"` as `"<dir>/<name>/**/*.md"`;
+- `"<dir>/**"` or `"<dir>/*"` as `"<dir>/**/*.md"`.
+
+Then run the scan of section 2. It must count as many items as before.
 
 ## 4. Two items under one number
 

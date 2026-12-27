@@ -58,8 +58,9 @@ A line that starts `BROKEN: const-catalogs needs the Python package constitution
    `"<dir>/*"` — not `"<dir>/"`, which names the directory itself. For a file deeper down, the
    territory must match files, not directories — `"<dir>/**/*.md"` rather than `"<dir>/**"`.
    This is because git re-includes nothing under a directory a pattern has excluded.
-   A name alone, such as `"<name>/"`, holds at any depth. Write it as `"**/<name>/**/*.md"`, or the
-   documents of a deeper folder leave the catalog.
+   A name with no other slash, `"<name>/"`, holds at any depth. Write it as `"**/<name>/**/*.md"`, or
+   the documents of a deeper folder leave the catalog. Write `"<dir>/<name>/"` as
+   `"<dir>/<name>/**/*.md"`. Then see that the scan counts as many items as before.
 
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.

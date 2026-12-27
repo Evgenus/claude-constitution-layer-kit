@@ -115,8 +115,9 @@ def _or_no_item() -> str:
     return (
         ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
         f' "!<path>" at the end of the entry\'s `territory` in {_file()}, and write each pattern of a whole'
-        f' folder there as one of files: "<name>/" as "{_ANY_DEPTH}/<name>/**/*.md", "<dir>/<name>/" as'
-        ' "<dir>/<name>/**/*.md", "<dir>/**" as "<dir>/**/*.md"'
+        ' folder there as one of files: "<name>/" or "<name>", with no other slash, as'
+        f' "{_ANY_DEPTH}/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md",'
+        ' "<dir>/**" or "<dir>/*" as "<dir>/**/*.md"; then see that the scan counts as many items as before'
     )
 
 

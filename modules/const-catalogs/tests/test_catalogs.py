@@ -1229,32 +1229,35 @@ def test_nested_file_taken_out() -> None:
         taken = catalogs(entry(territory=[holds, "!" + readme]))
         result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taken)
         assert result.code == code, f"{holds}: exit {result.code}, wanted {code}"
-    for pattern, folder in (
-        ("items/", "docs/items"),
-        ("docs/items/", "docs/items"),
-        ("docs/items/**", "docs/items"),
-        ("items/**", "items"),
-    ):
-        readme = f"{folder}/README.md"
-        records = {f"{folder}/{stem}.md": item(stem) for stem in ("itm-0001-a", "itm-0002-b")}
-        held = catalogs(entry(territory=[pattern]))
-        refused, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=held, files=records)
-        taught = catalogs(entry(territory=[as_taught(refused.stderr, pattern), "!" + readme]))
-        result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taught, files=records)
+    for name in ("items/", "items", "docs/items/", "docs/items", "docs/items/**", "docs/items/*", "items/**"):
+        folder = "items" if name == "items/**" else "docs/items"
+        readmes = [f"{folder}/README.md", f"{folder}/old/README.md"]
+        records = {f"{folder}/{path}.md": item(path[-10:]) for path in ("itm-0001-a", "old/itm-0002-b")}
+        held = catalogs(entry(territory=[name]))
+        refused, _ = gate_on(Write(readmes[0], NO_ENVELOPE), dials_patch=held, files=records)
+        way = [as_taught(refused.stderr, name), *(f"!{readme}" for readme in readmes)]
+        taught = catalogs(entry(territory=way))
+        wrote = [gate_on(Write(each, NO_ENVELOPE), dials_patch=taught, files=records)[0] for each in readmes]
         covered = [
             "2 catalogued item(s) examined" in scan_of(files, dials).stdout
-            for dials, files in ((held, records), (taught, {**records, readme: NO_ENVELOPE}))
+            for dials, files in (
+                (held, records),
+                (taught, {**records, **dict.fromkeys(readmes, NO_ENVELOPE)}),
+            )
         ]
-        assert (refused.code, result.code, covered) == (2, 0, [True, True]), (pattern, taught, covered)
+        ended = [each.code for each in wrote]
+        assert (refused.code, ended, covered) == (2, [0, 0], [True, True]), (name, way, ended, covered)
 
 
 def as_taught(message: str, pattern: str) -> str:
     """The pattern in the form that a session writes which follows the message to the letter: the message
-    holds pairs, `"<name>/" as "..."`. A pattern that no pair names stays as it is."""
+    holds groups, `"<name>/" or "<name>" as "..."`. A pattern that no group names stays as it is."""
     folder = re.sub(r"/\*{0,2}$", "", pattern)
-    for shown, form in re.findall(r'"([^"]*)" as "([^"]*)"', message):
+    for shown, form in re.findall(
+        r'("[^"]*"(?: or "[^"]*")?)(?:, with no other slash,)? as "([^"]*)"', message
+    ):
         for placeholder in ("<dir>/<name>", "<dir>") if "/" in folder else ("<name>", "<dir>"):
-            if shown.replace(placeholder, folder) == pattern:
+            if f'"{pattern}"' in shown.replace(placeholder, folder):
                 return str(form.replace(placeholder, folder))
     return pattern
 
@@ -1333,8 +1336,9 @@ LEGACY_ZERO = at("ITM-0-zero")
 NO_ITEM = (
     ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
     ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and write each pattern of a'
-    ' whole folder there as one of files: "<name>/" as "**/<name>/**/*.md", "<dir>/<name>/" as'
-    ' "<dir>/<name>/**/*.md", "<dir>/**" as "<dir>/**/*.md"'
+    ' whole folder there as one of files: "<name>/" or "<name>", with no other slash, as'
+    ' "**/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md", "<dir>/**" or'
+    ' "<dir>/*" as "<dir>/**/*.md"; then see that the scan counts as many items as before'
 )
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails
