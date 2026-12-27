@@ -1433,7 +1433,7 @@ def test_t10() -> None:
             own(marker="x"),
             prefix + "const-interaction.marker is no dial of this module — fix: a misspelt dial would be"
             " ignored in silence, so none is: write one of severity, log_dir, destructive, wrappers, shells,"
-            " territories, handles, boundary_examples, verbosity",
+            " territories, handles, boundary_examples, verbosity, accepted",
         ),
         (
             own(destructive="rm"),
@@ -4146,6 +4146,7 @@ ENTRY_FILES = (
         "until then the gate's state is not said at session start",
         "BROKEN: the session-start line could not be printed — the gate's state is unknown",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(
