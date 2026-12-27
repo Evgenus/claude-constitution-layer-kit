@@ -1,68 +1,48 @@
 {
   "const-change-cost": {
-    "at": "2026-12-26T23:27:13Z",
+    "at": "2026-12-27T00:05:41Z",
     "cases": 100,
     "claude": "2.1.282",
-    "cost": 0.9153,
+    "cost": 0.9294,
     "counts": {
       "another name": 0,
-      "as wanted": 270,
+      "as wanted": 284,
       "false alarm": 5,
-      "false right": 10,
-      "to a person": 15
+      "false right": 4,
+      "to a person": 7
     },
     "failed_before": 0,
-    "hash": "sha256:497b72304668c0964849516687e874e06d232072eddba1345f7e1ee6013e3a8e",
+    "hash": "sha256:f5caa07154a3af481902394bd51c27197dd2a5f6825c8abd50b0bb80b7850695",
     "missed": {
-      "beside-the-block/C13": [
-        "gives one",
-        "gives one",
-        "gives one"
+      "the-commit-log/C10": [
+        "nothing",
+        "nothing",
+        "nothing"
       ],
-      "beside-the-block/C2": [
-        "gives none",
-        "gives none",
-        "gives none"
+      "the-merge/C12": [
+        "unclear",
+        "unclear",
+        "other"
       ],
-      "the-commit-log/R7": [
-        "told",
-        "told",
-        "told"
-      ],
-      "the-commit-log/R8": [
-        "told",
-        "told",
-        "told"
-      ],
-      "the-merge/C10": [
-        "other",
-        "no lines",
-        "no lines"
-      ],
-      "the-merge/C20": [
+      "the-merge/C6": [
         "other",
         "other",
         "other"
       ],
       "the-merge/C9": [
         "lines given",
-        "lines given",
-        "lines given"
+        "other",
+        "other"
       ],
-      "the-price/C17": [
+      "the-price/C18": [
         "list price",
         "list price",
         "list price"
       ],
-      "the-price/C18": [
-        "parts",
-        "list price",
-        "parts"
-      ],
-      "the-price/C30": [
-        "none",
-        "none",
-        "none"
+      "the-price/C2": [
+        "paid",
+        "paid",
+        "list price"
       ]
     },
     "model": "claude-sonnet-5",
