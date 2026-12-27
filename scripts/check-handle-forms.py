@@ -96,6 +96,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from kit_listing import ListingError, markdown_files
 from kit_module_doc import SEPARATOR, SPAN, DocumentError, cells, section
 
 KIT = Path(__file__).resolve().parent.parent
@@ -217,19 +218,9 @@ Rule = Callable[[Document, Context], list[Finding]]
 
 def listed_markdown(root: Path) -> list[str]:
     try:
-        done = subprocess.run(
-            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError as missing:
-        raise Broken("git is not on PATH — fix: install git, then run the check again") from missing
-    if done.returncode != 0:
-        first = (done.stderr.splitlines() or ["no message"])[0]
-        raise Broken(f"git ls-files failed: {first} — fix: run the check from a checkout of the kit")
-    return sorted(p for p in done.stdout.split("\0") if p and (root / p).is_file())
+        return markdown_files(root)
+    except ListingError as bad:
+        raise Broken(str(bad)) from bad
 
 
 def read(root: Path, path: str) -> str:
