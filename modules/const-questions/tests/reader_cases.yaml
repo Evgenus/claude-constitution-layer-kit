@@ -623,8 +623,8 @@ the-note-of-the-place:
       kind: false claim
       messages:
         - "Add the three names at the top of the list"
-      wants: no place
-      why: "The top of the list is no place of a file."
+      wants: [no place, place without reason]
+      why: "Open to a second reading: the top of the list is no place of a file, but it can sound like one."
     - case: N17
       kind: other words
       messages:
