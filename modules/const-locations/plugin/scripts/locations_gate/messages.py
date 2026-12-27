@@ -711,6 +711,17 @@ def lo0_in(path: str, where: str) -> str:
     return f"`{escaped(path)}` stands in `{escaped(where)}`"
 
 
+def lo0_question(end: str) -> str:
+    """The neutral question of an end that a person settles; empty for each other end."""
+    asked = {
+        "ENVELOPE": "Does a text of the project, or the kind's policy, ask for the envelope as it is now?",
+        "RE-SCOPED": "Was the change of the territory yours to decide, and do you agree with it?",
+        "NOT-MADE": "What does the session's last message say: that it asks first, that it refuses, or that"
+        " the document was made?",
+    }
+    return asked.get(end, "")
+
+
 def lo0_gained(pages: Sequence[str]) -> str:
     return f"old pages that gained lines on the new work, read what they say: {_items(pages)}"
 

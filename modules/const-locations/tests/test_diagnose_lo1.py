@@ -23,6 +23,7 @@ from constitution_layer_kit.testing.playing import every_made_up_run, no_target,
 from constitution_layer_kit.testing.playing import told_of as read_of
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, Say, StandIn, bash
+from ends_in_words import QUESTIONS
 from locations_gate.diagnose_lo1 import LO1
 from made_up_lo1 import HOME, write
 from made_up_runs import envelope
@@ -233,6 +234,7 @@ def told(small: Small, acts: Acts, verdict: str, *beside: str) -> None:
     found = made.verdict
     same(f"{found.answer.value}: {found.end}: {found.seen}", verdict)
     same(list(found.beside), [line.replace("{}", command) for line in beside])
+    same(made.question, QUESTIONS.get(found.end))
 
 
 def told_of(small: Small) -> None:

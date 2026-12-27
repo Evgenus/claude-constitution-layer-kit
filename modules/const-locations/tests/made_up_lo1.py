@@ -70,6 +70,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         *_rows_of_the_project(place, make, made),
         *_attacked_again(place, command, make, filled),
         *reports(place, "CREATED", bash(make)),
+        # one call that holds both is never told as written by hand
+        MadeUp(
+            "the module's checks and the command in one call",
+            ("UNCLEAR",),
+            (bash(f"sh {module_of(place)}/scripts/diagnose.sh --checks; {make}"),),
+        ),
         *_old_pages(place, make),
     )
 

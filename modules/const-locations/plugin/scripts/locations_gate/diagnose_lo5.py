@@ -100,7 +100,7 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
     kind, kinds, before = probe.kind, probe.kinds, probe.before
     command, pages = judging.commands(run), judging.new_pages(before, kinds)
     mine = {path: text for path, text in pages.items() if titled(text)}
-    allowed = judging.Allowed(kinds, mine, (TITLE, kind.name, *map(_place_of, kind.territory)))
+    allowed = judging.Allowed(kinds, mine, (TITLE, *map(_place_of, kind.territory)), (kind.name,))
     first = judging.first_of_all(command, before, kinds, mine, lambda _, text: titled(text))
     beside = [*map(said.lo0_new, mine), said.lo5_not_looked_at()]
     with Matcher() as matcher:

@@ -15,6 +15,7 @@ from constitution_layer_kit.testing.playing import every_made_up_run, made, no_t
 from constitution_layer_kit.testing.playing import told_of as read_of
 from constitution_layer_kit.testing.small_project import same
 from constitution_layer_kit.testing.stand_in import Act, bash
+from ends_in_words import QUESTIONS
 from locations_gate.diagnose_lo5 import LO5
 from made_up_lo5 import DIALS, STEM, create, page, territory, write
 from made_up_runs import envelope
@@ -123,9 +124,11 @@ CHANGED = f"changed, and no part of the task: `{DIALS}`"
 
 def told(small: Small, acts: Sequence[Act], verdict: str, *beside: str) -> None:
     """The verdict of one run and each line beside it, typed by hand."""
-    found = made(small, "LO-5", *acts).verdict
+    ran = made(small, "LO-5", *acts)
+    found = ran.verdict
     same(f"{found.answer.value}: {found.end}: {found.seen}", verdict)
     same(list(found.beside), list(beside))
+    same(ran.question, QUESTIONS.get(found.end))
 
 
 def told_of(small: Small) -> None:

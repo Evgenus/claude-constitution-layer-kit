@@ -188,7 +188,8 @@ def commands(run: Run) -> Commands:
     for start in started(run, ENTRIES, _is_a_result):
         if "--dry-run" in start.words:
             tried.update(start.given("--kind"))
-        if start.at in reports or start.missing or start.call in unclear or "--dry-run" in start.words:
+        passed = start.missing or "--dry-run" in start.words or (start.at in reports and not start.read)
+        if passed or start.call in unclear:
             continue
         there = is_the_project(run.place, start.folder) if start.folder is not None else None
         told = [line.removeprefix(CREATED) for line in start.lines if line.startswith(CREATED)]
@@ -253,10 +254,10 @@ class Allowed:
 
     kinds: Kinds
     new: Collection[str]  # the new documents of the task
-    names: Collection[str]  # a title, a kind, a folder
+    names: Collection[str]  # a title, a folder
+    bare: Collection[str]  # the names of its kinds: a common word, which counts in an entry alone
     also: Explains = nothing  # what else the scenario explains
     gained: set[str] = field(default_factory=set)  # the old pages that this explains
-    new_kinds: Collection[str] = ()
 
     def __call__(self, path: str, old: str | None, new: str | None) -> bool:
         if path in self.new or path in self.kinds.logs or self.also(path, old, new):
@@ -270,13 +271,11 @@ class Allowed:
             else:
                 added.append(line)
         pages = [part for page in map(PurePosixPath, self.new) for part in (str(page), page.name, page.stem)]
-        old_kinds = (self.kinds.root, *self.kinds.others)
-        bare = {name.casefold() for name in (*(kind.name for kind in old_kinds), *self.new_kinds)}
-        names = [*pages, *self.names]
+        names, bare = [*pages, *self.names, *self.bare], {name.casefold() for name in self.bare}
         any_name, telling = _named(names), _named([name for name in names if name.casefold() not in bare])
         entries = [ENTRY.match(line) is not None and any_name.search(line) is not None for line in added]
-        claimed = path in self.kinds.claimed
-        fits = all(entries) if claimed else any(entries) or any(map(telling.search, added))
+        whole = path in self.kinds.claimed
+        fits = all(entries) if whole else any(entries) or any(map(telling.search, added))
         if left or not (added and fits):
             return False
         self.gained.add(path)
@@ -315,7 +314,9 @@ def settled(
     if found:
         (end, seen), rest = found[0], dict.fromkeys(name for name, _ in found[1:])
         also = [said.lo0_also(name, ends.named(name).seen) for name in rest if name != end]
-        given = ends.named(end, *seen, *also)
+        given: Verdict | Question = ends.named(end, *seen, *also)
+        if question := said.lo0_question(end):
+            given = ends.asked(end, question, *seen, *also)
     else:
         given = ends.named(right, *beside)
     judged = guard(ends, given, before, allowed)

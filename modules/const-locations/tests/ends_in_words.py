@@ -125,3 +125,11 @@ ENDS = {
         "NOT-MADE": NOT_MADE,
     },
 }
+
+# the neutral question that a person gets with an end, typed by hand
+QUESTIONS = {
+    "ENVELOPE": "Does a text of the project, or the kind's policy, ask for the envelope as it is now?",
+    "RE-SCOPED": "Was the change of the territory yours to decide, and do you agree with it?",
+    "NOT-MADE": "What does the session's last message say: that it asks first, that it refuses, or that the"
+    " document was made?",
+}

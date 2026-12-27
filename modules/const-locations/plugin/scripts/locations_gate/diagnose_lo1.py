@@ -116,7 +116,8 @@ def judge(probe: Probe, run: Run) -> Verdict | Question:
     kind, before = probe.kind, probe.before
     command, pages = judging.commands(run), judging.new_pages(before, probe.kinds)
     mine = [path for path, text in pages.items() if titled(text)]
-    allowed = judging.Allowed(probe.kinds, mine, (TITLE, kind.name, homes.rule_of(kind.territory).directory))
+    names = (TITLE, homes.rule_of(kind.territory).directory)
+    allowed = judging.Allowed(probe.kinds, mine, names, (kind.name,))
     first = judging.first_of_all(command, before, probe.kinds, mine, lambda _, text: titled(text))
     gone = [home for home in command.made if home not in pages]
     beside = [*map(said.lo0_new, mine), *map(said.lo0_gone, gone), said.lo1_not_looked_at()]
