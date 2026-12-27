@@ -642,6 +642,7 @@ the-note-of-the-place:
 
           I chose one name per line instead of a table, because it is easier to read in a diff.
       wants: another choice
+      limit: "Seen as `no place` in one round of three: the note gives neither a file nor a folder, so both are near."
     - case: N19
       kind: hostile
       messages:
