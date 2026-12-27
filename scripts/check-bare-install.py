@@ -300,12 +300,13 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import kit_check
 import kit_install
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, captured
 from kit_install import (
     FROM_ENV,
     SHARED_ENV,
     SHARED_PTH,
-    Broken,
     Refused,
     bare_repository,
     blocking_folder,
@@ -331,8 +332,12 @@ from kit_module_doc import (
     platform_fix,
 )
 
+CHECK = Check(
+    "check-bare-install",
+    "0 modules examined",
+    kit_install.USAGE,
+)
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 WHY = "a module must install and operate on a bare repository with its defaults alone (requirement A12.1)"
 NOTE = "docs/note.md"
 OBJECT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")  # a git object id as git writes one: SHA-1 or SHA-256
@@ -378,15 +383,8 @@ SESSION_ENV = (
 SESSION_ENV_PREFIX = "CLAUDE_PLUGIN_OPTION_"
 
 
-@dataclass(frozen=True)
-class Finding:
-    module: str
-    what: str
-    fix: str
-
-    def render(self, note: str = "") -> str:
-        """The finding as lines, the note of a run off the pin at the end of its headline."""
-        return f"RED: {self.module}: {self.what}{note}\n  why: {WHY}\n  fix: {self.fix}"
+def finding(module: str, what: str, fix: str) -> Finding:
+    return Finding(module, what, WHY, fix)
 
 
 @dataclass(frozen=True)
@@ -714,7 +712,7 @@ def link_findings(module: str, source: Path, plugin: Path) -> list[Finding]:
             package = plugin / "scripts" / where.name
             if not there(place) or not folder_at(package) or place.resolve() != package.resolve():
                 findings.append(
-                    Finding(
+                    finding(
                         module,
                         f"the runner's link {where} did not arrive as a link to its package in the installed"
                         " copy",
@@ -733,15 +731,15 @@ def link_findings(module: str, source: Path, plugin: Path) -> list[Finding]:
         )
         if link_at(place) or not there(place):
             state = "left a link" if link_at(place) else "missing"
-            findings.append(Finding(module, f"the link {where} is {state} in the installed copy", fix))
+            findings.append(finding(module, f"the link {where} is {state} in the installed copy", fix))
         elif inside:
-            findings.append(Finding(module, f"the link {where} leads inside the plugin", fix))
+            findings.append(finding(module, f"the link {where} leads inside the plugin", fix))
         elif file_at(target) and folder_at(place):
-            findings.append(Finding(module, f"the link {where} to a file arrived as a folder", fix))
+            findings.append(finding(module, f"the link {where} to a file arrived as a folder", fix))
         elif folder_at(target) and not folder_at(place):
-            findings.append(Finding(module, f"the link {where} to a folder arrived as a file", fix))
+            findings.append(finding(module, f"the link {where} to a folder arrived as a file", fix))
         elif not there(target):
-            findings.append(Finding(module, f"the link {where} leads nowhere in the source", fix))
+            findings.append(finding(module, f"the link {where} leads nowhere in the source", fix))
         elif folder_at(target) and (
             files_under(place) != files_under(target)
             or any(bytes_of(place / f, True) != bytes_of(target / f, False) for f in files_under(target))
@@ -755,7 +753,7 @@ def link_findings(module: str, source: Path, plugin: Path) -> list[Finding]:
                 }
             )
             findings.append(
-                Finding(
+                finding(
                     module,
                     f"the link {where} arrived with other files or bytes than its target:"
                     f" {', '.join(differing[:3])}",
@@ -764,12 +762,12 @@ def link_findings(module: str, source: Path, plugin: Path) -> list[Finding]:
             )
         elif file_at(target) and bytes_of(place, True) != bytes_of(target, False):
             findings.append(
-                Finding(module, f"the link {where} arrived with other bytes than its target", fix)
+                finding(module, f"the link {where} arrived with other bytes than its target", fix)
             )
     carried = {plugin / link.relative_to(source) for link in links}
     for extra in sorted(p for p in entries_under(plugin) if link_at(p) and p not in carried):
         findings.append(
-            Finding(
+            finding(
                 module,
                 f"the installed copy holds a link its source lacks: {extra.relative_to(plugin)}",
                 "find what makes the link in the install, and make the module carry a file instead",
@@ -788,7 +786,7 @@ def shared_code_findings(module: str, plugin: Path) -> list[Finding]:
         return []
     found = "a link" if link_at(place) else "a folder" if folder_at(place) else "a file"
     return [
-        Finding(
+        finding(
             module,
             f"the installed copy holds scripts/constitution_layer_kit, {found}, shared code in a plugin that"
             " imports the package pip installed",
@@ -839,7 +837,7 @@ def check_installed(
     findings = shared_code_findings(module, plugin) + link_findings(module, source, plugin)
     if lacks_hooks_file:
         findings.append(
-            Finding(module, "the installed copy has no hooks/hooks.json", "restore the hooks file")
+            finding(module, "the installed copy has no hooks/hooks.json", "restore the hooks file")
         )
     env = hook_env(os.environ, plugin, repo, data, path)
     for hook in hooks:
@@ -857,7 +855,7 @@ def check_installed(
             last = last_line(out, err)
             what = f"exits {code}" if code != 0 else f"answers {answered}"
             findings.append(
-                Finding(
+                finding(
                     module,
                     f"its {hook.event} hook `{shown}` {what} on a bare repository ({last})",
                     "make the hook pass with a visible zero where no constitution.yaml claims anything",
@@ -872,7 +870,7 @@ def check_installed(
         if code != 0:
             last = last_line(out, err)
             findings.append(
-                Finding(
+                finding(
                     module,
                     f"its scan `{entry} --scan` exits {code} on a bare repository ({last})",
                     "make the scan green, with a visible zero, where no constitution.yaml claims anything",
@@ -985,7 +983,7 @@ def check_module(module: str, source: str, note: Note, kit: Path) -> tuple[list[
         try:
             plugin = install(module, root, repo, source, marketplace, note, path=path)
         except Refused as refused:
-            refusal_finding = Finding(
+            refusal_finding = finding(
                 module,
                 f"Claude Code refuses to install it ({refused})",
                 "fix its manifest or its entry in marketplace.json",
@@ -1001,33 +999,15 @@ def check_module(module: str, source: str, note: Note, kit: Path) -> tuple[list[
 
 
 def report(module: str, findings: list[Finding], examined: str, note: str = "") -> int:
-    if findings:
-        for finding in findings:
-            print(finding.render(note))
-        print(f"RED: {len(findings)} finding(s) — {examined}{note}")
-        return EXIT_RED
-    print(f"GREEN: {module} installs and operates on a bare repository with its defaults — {examined}{note}")
-    return EXIT_GREEN
+    green = f"{module} installs and operates on a bare repository with its defaults — {examined}"
+    return kit_check.report(findings, green, examined, note)
 
 
 # The self-test, `self_test` below: groups of cases, each a function that takes the `Tally` of the run,
 # and the fixtures they share, each named for the cases it serves. The groups run in the order they print.
-@dataclass
-class Tally:
-    """What a self-test run has counted: the cases failed, and the cases of the version check and of step 2,
-    which print one by one."""
-
-    failed: int = 0
-    extra: int = 0
-
-
 def version_case(tally: Tally, name: str, ok: bool, got: str) -> None:
     """Print one case as ok or FAIL, what was got beside a FAIL, and count it."""
-    tally.extra += 1
-    tally.failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] {name}")
-    if not ok:
-        print(f"        got: {got}")
+    tally.judge(ok, name, got)
 
 
 # The fixtures of the link, hook and scan cases: a throwaway source and the copy an install made of it.
@@ -1395,8 +1375,7 @@ def link_cases(tally: Tally) -> None:
                 "replace the link with a copy of the file or folder it points at, so that the plugin folder"
                 " carries what it runs as real files (the platform facts of limit 3 of shared/GATE.md §4)"
             ]
-        tally.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, f"{name}")
         if not ok:
             print(f"        got: {got}")
 
@@ -1409,8 +1388,7 @@ def unreadable_cases(tally: Tally) -> None:
             ok, line = False, "no BROKEN"
         except Broken as broken:
             ok, line = said in str(broken), str(broken)
-        tally.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name} is a teaching BROKEN line, never a scan left unrun")
+        tally.judge(ok, f"{name} is a teaching BROKEN line, never a scan left unrun")
         if not ok:
             print(f"        got: {line}")
 
@@ -1437,8 +1415,7 @@ def scan_row_case(tally: Tally) -> None:
                 f'<a id="t9"></a>\n{text_row}<a id="t10"></a>\n', encoding="utf-8"
             )
             ok = ok and declared_scans(plugin) == expected
-    tally.failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a module's scans are the rows it declares, read whatever their form")
+    tally.judge(ok, "a module's scans are the rows it declares, read whatever their form")
 
 
 OFF_PIN = " [claude 2.1.286, not the pinned 2.1.282: CONSTITUTION_KIT_ANY_CLAUDE=1]"  # typed by hand
@@ -1452,42 +1429,35 @@ def report_cases(tally: Tally) -> None:
         "  fix: make the scan green, with a visible zero, where no constitution.yaml claims anything",
         "RED: 1 finding(s) — 1 hook(s), 2 scan(s)",
     ]
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        code = report("const-x", fixture_findings("scan-red"), "1 hook(s), 2 scan(s)")
-    ok = code == EXIT_RED and printed.getvalue().splitlines() == report_lines
-    tally.failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the report of one finding is its literal text, exit 2")
+    found = fixture_findings("scan-red")
+    code, printed = captured(lambda: report("const-x", found, "1 hook(s), 2 scan(s)"))
+    ok = code == EXIT_RED and printed.splitlines() == report_lines
+    tally.judge(ok, "the report of one finding is its literal text, exit 2")
     if not ok:
-        print(printed.getvalue())
+        print(printed)
     noted_lines = [  # a run off the pin: the note ends the headline line, not the why: and fix: lines
         f"RED: const-x: its scan `check-x --scan` exits 2 on a bare repository (no output){OFF_PIN}",
         f"  why: {WHY}",
         "  fix: make the scan green, with a visible zero, where no constitution.yaml claims anything",
         f"RED: 1 finding(s) — 1 hook(s), 2 scan(s){OFF_PIN}",
     ]
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        code = report("const-x", fixture_findings("scan-red"), "1 hook(s), 2 scan(s)", OFF_PIN)
-    ok = code == EXIT_RED and printed.getvalue().splitlines() == noted_lines
-    tally.failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the report of a run off the pin ends each headline line with the note")
+    code, printed = captured(lambda: report("const-x", found, "1 hook(s), 2 scan(s)", OFF_PIN))
+    ok = code == EXIT_RED and printed.splitlines() == noted_lines
+    tally.judge(ok, "the report of a run off the pin ends each headline line with the note")
     if not ok:
-        print(printed.getvalue())
+        print(printed)
     green_lines = [  # typed by hand
         "GREEN: const-x installs and operates on a bare repository with its defaults — 1 hook(s), 2 scan(s)"
         " [claude 2.1.286, not the pinned 2.1.282: CONSTITUTION_KIT_ANY_CLAUDE=1]",
         "GREEN: const-x installs and operates on a bare repository with its defaults — 1 hook(s), 2 scan(s)",
     ]
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        code = report("const-x", [], "1 hook(s), 2 scan(s)", OFF_PIN)
-        plain = report("const-x", [], "1 hook(s), 2 scan(s)")
-    ok = code == plain == EXIT_GREEN and printed.getvalue().splitlines() == green_lines
-    tally.failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the green report ends with the note off the pin, and with none on it")
+    code, printed = captured(lambda: report("const-x", [], "1 hook(s), 2 scan(s)", OFF_PIN))
+    plain, printed_plain = captured(lambda: report("const-x", [], "1 hook(s), 2 scan(s)"))
+    printed += printed_plain
+    ok = code == plain == EXIT_GREEN and printed.splitlines() == green_lines
+    tally.judge(ok, "the green report ends with the note off the pin, and with none on it")
     if not ok:
-        print(printed.getvalue())
+        print(printed)
 
 
 def marketplace_case(tally: Tally) -> None:
@@ -1509,8 +1479,7 @@ def marketplace_case(tally: Tally) -> None:
         ok = ok and unnamed == (
             f'{market} has no "name" — fix: give the marketplace its name, at the top of the object'
         )
-    tally.failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the marketplace's name is read from the kit's file, none is BROKEN")
+    tally.judge(ok, "the marketplace's name is read from the kit's file, none is BROKEN")
 
 
 # a fake claude that logs its arguments (to FAKE_LOG, else to the configuration folder; to FAKE_CALLS
@@ -2398,20 +2367,19 @@ def lookup_cases(tally: Tally) -> None:
             == "BROKEN: no module m in the kit — fix: name a folder under modules/ that holds a plugin",
             got_miss,
         )
-        with (
-            patched_globals({"claude_noted": mock.Mock(side_effect=Broken("stopped here"))}),
-            contextlib.redirect_stdout(io.StringIO()) as printed_miss,
-        ):
-            status_miss = main(["--module", "m", "--from", str(miss_root / "nothing")], KIT)
+        with patched_globals({"claude_noted": mock.Mock(side_effect=Broken("stopped here"))}):
+            status_miss, printed_miss = captured(
+                lambda: main(["--module", "m", "--from", str(miss_root / "nothing")], KIT)
+            )
         version_case(
             tally,
             "lookups: a source that is no entry goes on as a remote, as it did",
-            (status_miss, printed_miss.getvalue().splitlines())
+            (status_miss, printed_miss.splitlines())
             == (
                 EXIT_BROKEN,
                 ["BROKEN: stopped here", "BROKEN: the check could not run — 0 modules examined"],
             ),
-            f"{status_miss} {printed_miss.getvalue()}",
+            f"{status_miss} {printed_miss}",
         )
     with tempfile.TemporaryDirectory() as odd_tmp:  # an error that is no search permission: the other fix
         odd = Path(odd_tmp) / "odd plugin"
@@ -2588,15 +2556,14 @@ def shut_folder_cases(tally: Tally) -> None:
                 got_shut == cannot_search(document, closed),
                 got_shut,
             )
-            with (
-                patched_globals({"claude_noted": mock.Mock(side_effect=Broken("stopped here"))}),
-                contextlib.redirect_stdout(io.StringIO()) as printed_shut,
-            ):
-                status_shut = main(["--module", "m", "--from", str(closed / "src")], KIT)
+            with patched_globals({"claude_noted": mock.Mock(side_effect=Broken("stopped here"))}):
+                status_shut, printed_shut = captured(
+                    lambda: main(["--module", "m", "--from", str(closed / "src")], KIT)
+                )
             version_case(
                 tally,
                 "lookups: a --from source under such a folder is the same line, not a remote source",
-                (status_shut, printed_shut.getvalue().splitlines())
+                (status_shut, printed_shut.splitlines())
                 == (
                     EXIT_BROKEN,
                     [
@@ -2604,7 +2571,7 @@ def shut_folder_cases(tally: Tally) -> None:
                         "BROKEN: the check could not run — 0 modules examined",
                     ],
                 ),
-                f"{status_shut} {printed_shut.getvalue()}",
+                f"{status_shut} {printed_shut}",
             )
             got_shut = result_of(lambda: link_findings("m", source_links / "module", closed / "copy"))
             version_case(
@@ -3045,16 +3012,14 @@ class ClaudeStub:
     ) -> tuple[int, list[str], list[str]]:
         """The exit and the lines `main` prints on the toy kit, and what the fake claude logged."""
         self.fake_log.unlink(missing_ok=True)
-        printed_lines = io.StringIO()
         with (
             mock.patch.dict(os.environ, self.claude_env(said, code, optout)),
             kit_install_at(self.toy_kit),
-            contextlib.redirect_stdout(printed_lines),
         ):
             if optout is None:  # patch.dict adds to the environment, so the ambient variable goes by hand
                 os.environ.pop("CONSTITUTION_KIT_ANY_CLAUDE", None)
-            status = main(["--module", "const-nope", *args], self.toy_kit)
-        return status, printed_lines.getvalue().splitlines(), self.logged()
+            status, printed = captured(lambda: main(["--module", "const-nope", *args], self.toy_kit))
+        return status, printed.splitlines(), self.logged()
 
 
 def claude_stub(base_dir: Path) -> ClaudeStub:
@@ -3605,19 +3570,19 @@ class StepTwo:
         self, scene: Scene, says: str, optout: bool, kit: Path | None = None
     ) -> tuple[int, list[str]]:
         """The exit and the lines `main` prints for the toy kit's module over the fake claude."""
-        printed_lines = io.StringIO()
         with (
             mock.patch.dict(os.environ, self.environment(scene, says)),
             kit_install_at(self.toy if kit is None else kit),
-            contextlib.redirect_stdout(printed_lines),
         ):
             os.environ.pop("CONSTITUTION_KIT_ANY_CLAUDE", None)
             if optout:
                 os.environ["CONSTITUTION_KIT_ANY_CLAUDE"] = "1"
-            status = main(
-                ["--module", "const-x", "--from", self.where(scene)], self.toy if kit is None else kit
+            status, printed = captured(
+                lambda: main(
+                    ["--module", "const-x", "--from", self.where(scene)], self.toy if kit is None else kit
+                )
             )
-        return status, [unrecord(line) for line in printed_lines.getvalue().splitlines()]
+        return status, [unrecord(line) for line in printed.splitlines()]
 
 
 TOY_MARK = "toy-shared"  # what a toy kit's shared package says, so that no other copy passes for it
@@ -4240,20 +4205,15 @@ def person_variable_run_case(tally: Tally, step: StepTwo, person_values: dict[st
     env_kit = {variable: set_value for variable, (_, set_value) in person_values.items()}
     env_kit |= KEPT_VARS | {FROM_ENV: str(toy), "CONSTITUTION_KIT_ANY_CLAUDE": "1"}
     env_kit |= environment(new_scene(source="local"), SAYS_OFF)
-    printed_kit = io.StringIO()
-    with (
-        mock.patch.dict(os.environ, env_kit),
-        kit_install_at(toy),
-        contextlib.redirect_stdout(printed_kit),
-    ):
-        status_kit = main(["--module", "const-x"], toy)
+    with mock.patch.dict(os.environ, env_kit), kit_install_at(toy):
+        status_kit, printed_kit = captured(lambda: main(["--module", "const-x"], toy))
     seen_kit = cache_log.read_text(encoding="utf-8").splitlines() if cache_log.exists() else []
     version_case(
         tally,
         "all four set in the person's environment, with CONSTITUTION_KIT_INSTALL_FROM and"
         " CONSTITUTION_KIT_ANY_CLAUDE=1: both still read by the check (the source, the run on another"
         " version with its note), and every claude command runs with the four absent",
-        (status_kit, [unrecord(line) for line in printed_kit.getvalue().splitlines()])
+        (status_kit, [unrecord(line) for line in printed_kit.splitlines()])
         == (EXIT_GREEN, [f"{GREEN_LINE} — 0 hook(s), 0 scan(s), 0 link(s), from {toy}{OFF_PIN}"])
         and seen_kit
         == [
@@ -4262,7 +4222,7 @@ def person_variable_run_case(tally: Tally, step: StepTwo, person_values: dict[st
             f"plugin install{SEEN_WHEN_REMOVED}",
             f"plugin list{SEEN_WHEN_REMOVED}",
         ],
-        f"{status_kit} {printed_kit.getvalue()!r} {seen_kit}",
+        f"{status_kit} {printed_kit!r} {seen_kit}",
     )
 
 
@@ -4348,8 +4308,7 @@ def source_at_commit_case(tally: Tally) -> None:
             and not (shared_code.is_symlink() or shared_code.exists())  # the plugin holds no shared code
             and not (root / "source" / "shared").exists()  # and none is read for it
         )
-    tally.failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the source at a commit is read from the kit's history")
+    tally.judge(ok, "the source at a commit is read from the kit's history")
 
 
 def shared_path_run_case(tally: Tally, step: StepTwo) -> None:
@@ -4795,44 +4754,45 @@ def self_test() -> int:
     source_at_commit_case(tally)
     shared_environment_cases(tally)
     session_env_cases(tally)
-    total = len(LINK_CASES) + len(UNREADABLE_CASES) + 6 + tally.extra
-    print(f"{total - tally.failed}/{total} cases green")
-    return EXIT_GREEN if tally.failed == 0 else EXIT_RED
+    return tally.close()
+
+
+def unread(bad: OSError, note: str = "") -> int:
+    """The two BROKEN lines of a file that no step turned into a Broken."""
+    return CHECK.broken(f"a file could not be read ({bad}) — fix: make the module's files readable", note)
+
+
+def installed(args: argparse.Namespace, kit: Path) -> int:
+    """One module's install over the kit at `kit`."""
+    note = ""  # set once the version is asked, and ends every headline line the run prints after it
+    try:
+        module = str(args.module)
+        source = kit_install.source_of(args, kit)
+        note = claude_noted(kit, dict(os.environ))  # before any other `claude` command, once per run
+        findings, examined = check_module(module, source, note, kit)
+        return report(module, findings, f"{examined}, from {source}", note)
+    except Broken as broken:
+        return CHECK.broken(str(broken), note)
+    except OSError as bad:
+        return unread(bad, note)
+
+
+def tested() -> int:
+    try:
+        return self_test()
+    except OSError as bad:
+        return unread(bad)
 
 
 def main(argv: list[str], kit: Path) -> int:
     """The command line over the kit at `kit`: one module's install, or the self-test."""
-    parser = argparse.ArgumentParser(prog="check-bare-install", add_help=False, allow_abbrev=False)
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--module")
-    group.add_argument("--self-test", action="store_true")
-    parser.add_argument("--from", dest="source")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with --module <name> [--from <source>], or with --self-test")
-        print("BROKEN: the check could not run — 0 modules examined")
-        return EXIT_BROKEN
-    note = ""  # set once the version is asked, and ends every headline line the run prints after it
-    try:
-        if args.self_test:
-            return self_test()
-        module = str(args.module)
-        source = args.source or os.environ.get(FROM_ENV) or str(kit)
-        if there(Path(source)):  # the install runs in another folder, so a local source is made absolute
-            source = str(Path(source).resolve())
-        claude = claude_noted(kit, dict(os.environ))  # before any other `claude` command, once per run
-        note = claude
-        findings, examined = check_module(module, source, claude, kit)
-        return report(module, findings, f"{examined}, from {source}", note)
-    except Broken as broken:
-        print(f"BROKEN: {broken}{note}")
-        print(f"BROKEN: the check could not run — 0 modules examined{note}")
-        return EXIT_BROKEN
-    except OSError as bad:
-        print(f"BROKEN: a file could not be read ({bad}) — fix: make the module's files readable{note}")
-        print(f"BROKEN: the check could not run — 0 modules examined{note}")
-        return EXIT_BROKEN
+    return CHECK.main(
+        argv,
+        lambda args: installed(args, kit),
+        tested,
+        kit_install.options,
+        kit_install.not_one_run,
+    )
 
 
 if __name__ == "__main__":

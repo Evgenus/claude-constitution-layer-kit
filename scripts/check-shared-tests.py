@@ -24,21 +24,16 @@ Exit:   0 green; 2 a test fails or none is collected; 1 the check could not run 
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import os
 import sys
 import tempfile
 from pathlib import Path
 from unittest import mock
 
+import kit_pytest
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, captured, tell
 from kit_pins import install_all
 from kit_pytest import (
-    EXIT_BROKEN,
-    EXIT_GREEN,
-    EXIT_RED,
-    Broken,
     Counts,
     Have,
     Suite,
@@ -50,6 +45,7 @@ KIT = Path(__file__).resolve().parent.parent
 SHARED = Path("shared")
 TESTS = SHARED / "tests"
 PACKAGE = SHARED / "constitution_layer_kit"
+CHECK = Check("check-shared-tests", "0 tests examined", shows_output=True)
 SUITE = Suite(TESTS.as_posix(), "test", f"PYTHONPATH=shared python3 -m pytest {TESTS.as_posix()} -W error")
 WHAT = "the tests of the shared package's own folder do not pass"
 WHY = (
@@ -94,42 +90,19 @@ def examine(root: Path, have: Have = installed) -> Verdict:
 
 def report(verdict: Verdict) -> int:
     counts = verdict.counts
-    if verdict.code == EXIT_GREEN:
-        print(
-            "GREEN: the tests of the shared package's own folder pass —"
-            f" {counts.passed} passed, {counts.skipped} skipped ({TESTS.as_posix()})"
-        )
-        return EXIT_GREEN
-    print(verdict.output.rstrip())
+    green = (
+        "the tests of the shared package's own folder pass —"
+        f" {counts.passed} passed, {counts.skipped} skipped ({TESTS.as_posix()})"
+    )
+    said = f"{counts.failed} failed, {counts.passed} passed, {counts.skipped} skipped"
     if counts.run + counts.skipped == 0:
-        print(f"RED: {WHAT} — {NONE_COLLECTED} ({TESTS.as_posix()})")
-    else:
-        print(
-            f"RED: {WHAT} — {counts.failed} failed, {counts.passed} passed, {counts.skipped} skipped"
-            f" ({TESTS.as_posix()})"
-        )
-    print(f"  why: {WHY}")
-    print(f"  fix: {FIX}")
-    return EXIT_RED
-
-
-def broken(message: str, output: str = "") -> int:
-    if output.strip():
-        print(output.rstrip())
-    print(f"BROKEN: {message}")
-    print("BROKEN: the check could not run — 0 tests examined")
-    return EXIT_BROKEN
+        said = NONE_COLLECTED
+    return kit_pytest.report(verdict, green, Finding("", f"{WHAT} — {said} ({TESTS.as_posix()})", WHY, FIX))
 
 
 def run_captured(root: Path, have: Have = installed) -> tuple[int, str]:
     """The check's exit code and everything it printed, for a case to read."""
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        try:
-            code = report(examine(root, have))
-        except Broken as bad:
-            code = broken(str(bad), bad.output)
-    return code, printed.getvalue()
+    return captured(lambda: CHECK.run(lambda: report(examine(root, have))))
 
 
 PASSING = (
@@ -175,11 +148,7 @@ def self_test() -> int:
         cases += green_cases(scratch)
         cases += red_cases(scratch)
         cases += broken_cases(scratch)
-    for case, ok in cases:
-        print(f"[{'ok' if ok else 'FAIL'}] {case}")
-    failed = sum(not ok for _, ok in cases)
-    print(f"{len(cases) - failed}/{len(cases)} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    return tell(cases)
 
 
 def green_cases(scratch: Path) -> list[tuple[str, bool]]:
@@ -276,18 +245,7 @@ def broken_cases(scratch: Path) -> list[tuple[str, bool]]:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-shared-tests", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        return broken("misinvocation — fix: run with no arguments, or with --self-test")
-    try:
-        if args.self_test:
-            return self_test()
-        return report(examine(KIT))
-    except Broken as bad:
-        return broken(str(bad), bad.output)
+    return CHECK.main(argv, lambda args: report(examine(KIT)), self_test)
 
 
 if __name__ == "__main__":

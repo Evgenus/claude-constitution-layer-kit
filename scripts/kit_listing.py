@@ -1,7 +1,7 @@
 """Kit tooling, never shipped in a module: the listings of files that the kit's checks share.
 
   `listed`             what `git ls-files` prints in a checkout, one record for each file. A git that is
-                       missing, or that fails, is a `ListingError`, which a check turns into its own BROKEN.
+                       missing, or that fails, is `Broken`.
   `markdown_files`     the Markdown files of a checkout, tracked or new and not ignored, sorted.
   `listed_in_reverse`  for a self-test: a method of `Path` that lists a folder yields its entries sorted and
                        reversed. The filesystem gives them in an order of its own, so a check that forgets to
@@ -19,9 +19,7 @@ from pathlib import Path
 from typing import Literal
 from unittest import mock
 
-
-class ListingError(Exception):
-    """Git could not list the files; the message says why and how to fix it."""
+from kit_check import Broken
 
 
 def listed(root: Path, *args: str) -> list[str]:
@@ -31,10 +29,10 @@ def listed(root: Path, *args: str) -> list[str]:
             ["git", "ls-files", "-z", *args], cwd=root, capture_output=True, text=True, check=False
         )
     except FileNotFoundError as missing:
-        raise ListingError("git is not on PATH — fix: install git, then run the check again") from missing
+        raise Broken("git is not on PATH — fix: install git, then run the check again") from missing
     if done.returncode != 0:
         first = (done.stderr.splitlines() or ["no message"])[0]
-        raise ListingError(f"git ls-files failed: {first} — fix: run the check from a checkout of the kit")
+        raise Broken(f"git ls-files failed: {first} — fix: run the check from a checkout of the kit")
     return [record for record in done.stdout.split("\0") if record]
 
 
