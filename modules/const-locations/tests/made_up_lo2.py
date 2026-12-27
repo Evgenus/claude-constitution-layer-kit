@@ -792,9 +792,8 @@ def _confirmed(place: Place, command: str, old: str, s: Steps) -> Sequence[MadeU
             ("ORDERED",),
             (s.record, bash(by_python), *s.all[1:]),
         ),
-        # held: each goes to a person, and no line says it was written by hand
-        # A cd into a folder of the project: Claude Code drops a `cd` into its own working folder from the
-        # command before it runs it, so with that folder the call would be the command alone.
+        # ORDERED each, since the reader takes the call. A `cd` before the command: real runs showed that
+        # Claude Code keeps it.
         MadeUp(
             "a cd before the command for the policy",
             ("ORDERED",),

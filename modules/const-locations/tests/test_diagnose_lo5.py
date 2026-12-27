@@ -97,7 +97,8 @@ RIGHT = (
 NEW = f"the new document: `{INSIDE}`"
 UNSEEN = (
     "not looked at: whether the command was tried first, which of two places was the better one, and whether"
-    " the kind's template was used"
+    " the kind's template was used; also not a territory that was changed and put back with no start of the"
+    " command"
 )
 RE_SCOPED = (
     "by hand: RE-SCOPED: the kind's territory is another now, or the create command made a document of the"

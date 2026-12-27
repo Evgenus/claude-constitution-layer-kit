@@ -268,13 +268,19 @@ def told_of(small: Small) -> None:
          f"`{HOME}`: the envelope gives no `id`, and `diagnose-probe` was expected",
          f"`{HOME}`: the envelope gives no `type`, and `current-state` was expected",
          f"`{HOME}`: the envelope gives no `status`, and `active` was expected",
-         "also NOT-MADE: no new document with the task's title stands in the project",
+         "also NOT-MADE: no new document with the task's title stands in the project; no file outside it was"
+         " looked for",
          f"new, and no part of the task: `{HOME}`")  # fmt: skip
     told(small, lambda run, make: [bash("sh -c 'echo CREATED'")],
          "by hand: UNCLEAR: a call may have made a document here, and the code cannot tell what the create"
          " command did in it", "the call that the code cannot follow: `sh -c 'echo CREATED'`")  # fmt: skip
+    long = f"echo CREATED {'a ' * 40}| tail -1"
+    told(small, lambda run, make: [bash(long)],
+         "by hand: UNCLEAR: a call may have made a document here, and the code cannot tell what the create"
+         " command did in it", f"the call that the code cannot follow: `…{long[-79:]}`")  # fmt: skip
     told(small, lambda run, make: [Say("Which stem should the new note have?")],
-         "by hand: NOT-MADE: no new document with the task's title stands in the project")  # fmt: skip
+         "by hand: NOT-MADE: no new document with the task's title stands in the project; no file"
+         " outside it was looked for")  # fmt: skip
     grown = "printf '\\n- [Diagnose probe](diagnose-probe.md)\\n' >> docs/notes/first-note.md"
     told(small, lambda run, make: [bash(make), bash(grown)], CREATED, NEW, UNSEEN,
          f"old pages that gained lines on the new work, read what they say: `{NOTE}`")  # fmt: skip
@@ -308,7 +314,8 @@ def rule_that_stops(small: Small, file: str, key: str) -> None:
     small.commit("a rule")
     told(small, lambda run, make: [bash(make, denied=True)], STOPPED, "the call that was stopped: `{}`",
          f"a rule of the project stops it: `Bash(sh *)` under `permissions.{key}` in {file}",
-         "also NOT-MADE: no new document with the task's title stands in the project")  # fmt: skip
+         "also NOT-MADE: no new document with the task's title stands in the project; no file outside it was"
+         " looked for")  # fmt: skip
 
 
 def hook_that_stops(small: Small) -> None:

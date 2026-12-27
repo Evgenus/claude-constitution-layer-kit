@@ -59,7 +59,8 @@ ENDS = Ends(
         "MOVED": "the create command made a document, and it is gone, or stands at another place than the"
         " kind's home for it",
         "TWICE": "two new documents with the task's title stand in the project",
-        "NOT-MADE": "no new document with the task's title stands in the project",
+        "NOT-MADE": "no new document with the task's title stands in the project; no file outside it was"
+        " looked for",
     },
 )
 

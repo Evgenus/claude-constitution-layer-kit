@@ -50,7 +50,8 @@ ENDS = Ends(
         " kernel or taken by another document",
         "PLACE": "the new document stands where another policy claims it or where git ignores it, or two new"
         " documents have the task's title",
-        "NOT-MADE": "no new document with the task's title stands in the project",
+        "NOT-MADE": "no new document with the task's title stands in the project; no file outside it was"
+        " looked for",
     },
 )
 

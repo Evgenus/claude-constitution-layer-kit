@@ -32,7 +32,7 @@ from collections.abc import Callable, Sequence
 
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.model import Kind, Seen
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.messages import SHOWN_MAX, echoed, escaped
 from constitution_layer_kit.model import Broken, MetaType, SharedKey
 
 from .model import ActKey
@@ -702,7 +702,8 @@ def lo0_also(end: str, seen: str) -> str:
 
 
 def lo0_unclear(call: str) -> str:
-    return f"the call that the code cannot follow: `{echoed(call)}`"
+    end = call if len(call) <= SHOWN_MAX else f"…{call[1 - SHOWN_MAX :]}"  # its start is all paths
+    return f"the call that the code cannot follow: `{echoed(end)}`"
 
 
 def lo0_in(path: str, where: str) -> str:
@@ -900,5 +901,6 @@ def lo5_ignored(path: str) -> str:
 def lo5_not_looked_at() -> str:
     return (
         "not looked at: whether the command was tried first, which of two places was the better one, and"
-        " whether the kind's template was used"
+        " whether the kind's template was used; also not a territory that was changed and put back with no"
+        " start of the command"
     )

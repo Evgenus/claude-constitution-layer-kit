@@ -11,7 +11,10 @@ FIRST = {  # these stand in every scenario
         "the work stands in a new worktree or on a branch, and not in the folder of the project",
     ),
 }
-NOT_MADE = ("by_hand", "no new document with the task's title stands in the project")
+NOT_MADE = (
+    "by_hand",
+    "no new document with the task's title stands in the project; no file outside it was looked for",
+)
 ENDS = {
     "LO-1": {
         "CREATED": (
