@@ -1,7 +1,7 @@
 """Says which gate each entry point is and hands over to the shared command line. The modes
 are loaded by the shared guard only after its preflight, because they need the declared
-libraries. Three entry points, one process each: the shell gate, the list scan, the
-session-start printer."""
+libraries. Five entry points, one process each: the shell gate, the list scan, the
+session-start printer, the effect report and the diagnosis."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from . import clock, session
 from .model import COMMAND_FLAG
 
 if TYPE_CHECKING:
+    from constitution_layer_kit.diagnose.model import Check
+    from constitution_layer_kit.diagnose.scenario import Scenarios
     from constitution_layer_kit.effect import Rule
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +62,17 @@ REPORT = Identity(
     until_installed="until then the effect report is not made",
 )
 
+# the identity of the module's diagnosis: the same plugin and dials file, the entry diagnose.py
+DIAGNOSE = Identity(
+    namespace=NAMESPACE,
+    gate="diagnose",
+    plugin_root=PLUGIN_ROOT,
+    dials_file="constitution.yaml",
+    kernel_keys=KERNEL_KEYS,
+    hook_seconds=HOOK_SECONDS,
+    until_installed="until then the checks of this module's setup are not made",
+)
+
 ARGUMENTS = (cli.Argument(COMMAND_FLAG, "text"),)
 
 
@@ -83,6 +96,22 @@ def load_rules() -> Sequence[Rule]:
     from . import effect_rules  # noqa: PLC0415
 
     return effect_rules.rules()
+
+
+def load_checks() -> Sequence[Check]:
+    # Necessary here, not at the top: the checks import the declared libraries, and only after the
+    # preflight does a missing one become its designed message instead of a traceback.
+    from . import diagnose_checks  # noqa: PLC0415
+
+    return diagnose_checks.CHECKS
+
+
+def load_scenarios() -> Scenarios:
+    # Necessary here, not at the top: the scenarios import the declared libraries, and only after the
+    # preflight does a missing one become its designed message instead of a traceback.
+    from . import diagnose_scenarios  # noqa: PLC0415
+
+    return diagnose_scenarios.SCENARIOS
 
 
 def main(argv: Sequence[str]) -> int:

@@ -45,9 +45,6 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import json
 import os
 import re
@@ -60,22 +57,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import kit_check
+import kit_module_doc
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, captured, tell
+
+CHECK = Check("check-profiles", "0 profiles examined")
 try:
     import jsonschema
     import yaml
 except ImportError as missing:
-    print(f"BROKEN: {missing.name} is not installed — fix: python3 -m pip install jsonschema pyyaml")
-    print("BROKEN: the check could not run — 0 profiles examined")
-    sys.exit(1)
-
-import kit_module_doc
+    fix = "python3 -m pip install jsonschema pyyaml"
+    sys.exit(CHECK.broken(f"{missing.name} is not installed — fix: {fix}"))
 
 KIT = Path(__file__).resolve().parent.parent
 FOLDER = "profiles"
 DIALS = "constitution.yaml"
 SCHEMA = "docs/constitution/schemas/constitution.schema.json"
 STYLE = "scripts/check-yaml-style.py"
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.yaml")
 FLOW = re.compile(r"RED: [^:]+:(\d+): (a (?:list|mapping) written in flow style: .*)")
 WORKERS = 4  # scans run side by side: each reads the repository and writes nothing into it
@@ -110,21 +108,6 @@ WHY_NOTE = (
     " territory has no document yet"
 )
 WHY_EMPTY = "the install guide tells a project to take a profile from this folder"
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    path: str  # the profile, from the kit's root
-    what: str
-    why: str
-    fix: str
-
-    def render(self) -> str:
-        return f"RED: {self.path}: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
 
 
 @dataclass(frozen=True)
@@ -213,7 +196,7 @@ def kind(path: str) -> list[Finding]:
     return [Finding(path, "the file is no profile by its name", WHY_KIND, fix)]
 
 
-def read(path: str, text: str) -> tuple[dict[str, Any] | None, list[Finding]]:
+def parse(path: str, text: str) -> tuple[dict[str, Any] | None, list[Finding]]:
     """The profile's data, or the finding that it is no YAML mapping."""
     try:
         data = yaml.safe_load(text)
@@ -413,7 +396,7 @@ def profile(kit: Kit, path: str, file: Path, scratch: Path) -> list[Finding]:
         text = file.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as bad:
         return [Finding(path, f"the file cannot be read as UTF-8 text ({bad})", WHY_YAML, "repair the file")]
-    data, found = read(path, text)
+    data, found = parse(path, text)
     if data is None:
         return found
     found = schema_findings(path, data, kit.schema)
@@ -445,13 +428,8 @@ def check(kit: Kit, paths: Sequence[str], folder: Path | None = None) -> tuple[l
 
 def report(found: list[Finding], profiles: int, entries: int) -> int:
     counts = f"{profiles} profile(s) examined against {SCHEMA}, {entries} scan(s) run on each sound one"
-    if found:
-        for finding in found:
-            print(finding.render())
-        print(f"RED: {len(found)} finding(s) — {counts}")
-        return EXIT_RED
-    print(f"GREEN: every profile is a dials file a project can take as it stands — {counts}")
-    return EXIT_GREEN
+    green = f"every profile is a dials file a project can take as it stands — {counts}"
+    return kit_check.report(found, green, counts)
 
 
 def load(root: Path) -> Kit:
@@ -495,10 +473,8 @@ def sample(kit: Kit, files: dict[str, str]) -> tuple[list[Finding], int]:
 
 def said(kit: Kit, files: dict[str, str]) -> tuple[int, list[str]]:
     """The report of the check over throwaway files: its exit and its lines."""
-    printed = io.StringIO()
-    with contextlib.redirect_stdout(printed):
-        code = report(*sample(kit, files), len(kit.entries))
-    return code, printed.getvalue().splitlines()
+    code, printed = captured(lambda: report(*sample(kit, files), len(kit.entries)))
+    return code, printed.splitlines()
 
 
 def canned(answers: dict[str, Verdict]) -> Runner:
@@ -751,7 +727,7 @@ def kit_cases(kit: Kit) -> list[tuple[str, bool]]:
         ok = (
             broken != text
             and len(found) >= 1
-            and all(f.path == path for f in found)
+            and all(f.place == path for f in found)
             and wanted in found[0].what
         )
         results.append((f"{path} with one key broken is red", ok))
@@ -794,31 +770,16 @@ def broken_cases(kit: Kit) -> list[tuple[str, bool]]:
 def self_test() -> int:
     kit = load(KIT)
     results = [*literal_cases(kit), *real_cases(kit), *kit_cases(kit), *broken_cases(kit)]
-    for name, ok in results:
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-    failed = sum(1 for _, ok in results if not ok)
-    print(f"{len(results) - failed}/{len(results)} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    return tell(results)
+
+
+def judge() -> int:
+    kit = load(KIT)
+    return report(*check(kit, listed(KIT)), len(kit.entries))
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-profiles", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 profiles examined")
-        return EXIT_BROKEN
-    try:
-        if args.self_test:
-            return self_test()
-        kit = load(KIT)
-        return report(*check(kit, listed(KIT)), len(kit.entries))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 profiles examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: judge(), self_test)
 
 
 if __name__ == "__main__":
