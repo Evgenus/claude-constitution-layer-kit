@@ -55,7 +55,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import io
 import json
 import os
 import sys
@@ -65,10 +64,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from unittest import mock
 
+import kit_check
 import kit_install
+from kit_check import EXIT_RED, Broken, Check, Finding, Tally, captured
 from kit_install import (
     FROM_ENV,
-    Broken,
     Refused,
     bare_repository,
     install,
@@ -79,8 +79,13 @@ from kit_install import (
 )
 from kit_module_doc import DocumentError, Note, claude_env, claude_note
 
+CHECK = Check(
+    "check-session-load",
+    "0 modules examined",
+    "run with --module <name> [--from <source>], or with --self-test",
+    errors=(DocumentError,),
+)
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 SESSION_TIMEOUT = 120  # seconds the session is given, kit tuning and no platform fact
 PROMPT = "Reply with the single word ok."
 NO_LOGIN = (  # the variables that would let the session call a model
@@ -95,16 +100,6 @@ WHY = "a module's skills and start rules work only if a session of the installed
 
 
 @dataclass(frozen=True)
-class Finding:
-    module: str
-    what: str
-    fix: str
-
-    def render(self, note: str = "") -> str:
-        return f"RED: {self.module}: {self.what}{note}\n  why: {WHY}\n  fix: {self.fix}"
-
-
-@dataclass(frozen=True)
 class Answer:
     exit_code: object
     outcome: object
@@ -116,6 +111,10 @@ class Start:
     plugins: tuple[str, ...]
     skills: tuple[str, ...]
     answers: tuple[Answer, ...]
+
+
+def finding(module: str, what: str, fix: str) -> Finding:
+    return Finding(module, what, WHY, fix)
 
 
 def expected_skills(source: Path, module: str) -> list[str]:
@@ -187,7 +186,7 @@ def judge(module: str, source: Path, start: Start) -> list[Finding]:
     found: list[Finding] = []
     if module not in start.plugins:
         found.append(
-            Finding(
+            finding(
                 module,
                 "the session does not load the installed module"
                 f" (plugins: {', '.join(start.plugins) or 'none'})",
@@ -198,7 +197,7 @@ def judge(module: str, source: Path, start: Start) -> list[Finding]:
     for skill in expected_skills(source, module):
         if skill not in start.skills:
             found.append(
-                Finding(
+                finding(
                     module,
                     f"the session lists no skill {skill}",
                     f"check the frontmatter of skills/{skill.split(':', 1)[1]}/SKILL.md: a `name` and a"
@@ -208,7 +207,7 @@ def judge(module: str, source: Path, start: Start) -> list[Finding]:
     wanted = expected_hooks(source)
     if len(start.answers) != wanted:
         found.append(
-            Finding(
+            finding(
                 module,
                 f"{len(start.answers)} start hook(s) answered, but hooks/hooks.json declares {wanted}",
                 "check the SessionStart groups of hooks/hooks.json: their matchers and their commands",
@@ -217,7 +216,7 @@ def judge(module: str, source: Path, start: Start) -> list[Finding]:
     for n, answer in enumerate(start.answers, 1):
         if answer.exit_code != 0 or answer.outcome != "success":
             found.append(
-                Finding(
+                finding(
                     module,
                     f"start hook {n} answered with exit {answer.exit_code} ({answer.outcome})",
                     "run the hook's command on a bare repository and read why it fails",
@@ -225,7 +224,7 @@ def judge(module: str, source: Path, start: Start) -> list[Finding]:
             )
         elif not answer.output.strip():
             found.append(
-                Finding(
+                finding(
                     module,
                     f"start hook {n} printed nothing",
                     "make the hook print its rule or its pointer line at a session's start",
@@ -260,7 +259,7 @@ def check_module(module: str, source: str, note: Note) -> tuple[list[Finding], s
             install(module, root, repo, source, marketplace, note, path=path)
         except Refused as refused:
             return [
-                Finding(module, f"Claude Code refuses to install it ({refused})", "fix its manifest")
+                finding(module, f"Claude Code refuses to install it ({refused})", "fix its manifest")
             ], "no install"
         start = start_of(session(repo, root / "config", path))
     examined = (
@@ -270,13 +269,8 @@ def check_module(module: str, source: str, note: Note) -> tuple[list[Finding], s
 
 
 def report(module: str, findings: list[Finding], examined: str, note: str = "") -> int:
-    if findings:
-        for finding in findings:
-            print(finding.render(note))
-        print(f"RED: {len(findings)} finding(s) — {examined}{note}")
-        return EXIT_RED
-    print(f"GREEN: {module} loads in a session, its skills listed and its start hooks run — {examined}{note}")
-    return EXIT_GREEN
+    green = f"{module} loads in a session, its skills listed and its start hooks run — {examined}"
+    return kit_check.report(findings, green, examined, note)
 
 
 TOY_MARK = "toy-shared"  # what the toy kit's shared package says, so that no other copy passes for it
@@ -404,39 +398,30 @@ def self_test() -> int:
             ["const-x"],
         ),
     }
-    failed = 0
+    tally = Tally()
     with tempfile.TemporaryDirectory() as tmp:
         plugin = toy_module(Path(tmp))
         for name, (said, wanted) in cases.items():
-            got = [f.module for f in judge("const-x", plugin, start_of(said))]
-            ok = got == wanted
-            failed += 0 if ok else 1
-            print(f"[{'ok' if ok else 'FAIL'}] {name}")
-            if not ok:
-                print(f"        got {got}")
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(
-                "const-x", judge("const-x", plugin, start_of(stream(["const-x"], [], [GOOD]))), "1 skill(s)"
-            )
+            got = [f.place for f in judge("const-x", plugin, start_of(said))]
+            tally.judge(got == wanted, name, got)
+        found = judge("const-x", plugin, start_of(stream(["const-x"], [], [GOOD])))
+        code, printed = captured(lambda: report("const-x", found, "1 skill(s)"))
         report_lines = [  # typed by hand: a message function cannot check itself
             "RED: const-x: the session lists no skill const-x:s",
             f"  why: {WHY}",
             "  fix: check the frontmatter of skills/s/SKILL.md: a `name` and a `description`, valid YAML",
             "RED: 1 finding(s) — 1 skill(s)",
         ]
-        ok = code == EXIT_RED and printed.getvalue().splitlines() == report_lines
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] the report of one finding is its literal text, exit 2")
+        ok = code == EXIT_RED and printed.splitlines() == report_lines
+        tally.judge(ok, "the report of one finding is its literal text, exit 2")
         if not ok:
-            print(printed.getvalue())
+            print(printed)
         try:
             start_of('{"type": "result", "result": "Not logged in"}\n')
             ok = False
         except Broken as broken:
             ok = "reported no start event (" in str(broken) and "fix:" in str(broken)
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] a stream with no init event is a teaching BROKEN line")
+        tally.judge(ok, "a stream with no init event is a teaching BROKEN line")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         plugin = toy_module(root)
@@ -457,70 +442,54 @@ def self_test() -> int:
                 lost = whole_run_said(root)
             except Exception as other:  # what `main` does not catch ends the check in a traceback
                 lost = f"raised {type(other).__name__}: {other}"
-        ok = green == "1 skill(s), 1 start hook(s)"
-        failed += 0 if ok else 1
-        print(
-            f"[{'ok' if ok else 'FAIL'}] the whole run against a fake claude, install and session, is green,"
-            " the plugin's script importing the shared package with no link beside it"
+        tally.judge(
+            green == "1 skill(s), 1 start hook(s)",
+            "the whole run against a fake claude, install and session, is green,"
+            " the plugin's script importing the shared package with no link beside it",
+            green,
         )
-        if not ok:
-            print(f"        got {green}")
-        ok = said.startswith("BROKEN: the session reported no start event (no output) — fix:")
-        failed += 0 if ok else 1
-        print(
-            f"[{'ok' if ok else 'FAIL'}] the same run without the shared code's environment, the script that"
-            " imports the shared package fails, so the session reports no start: a BROKEN line"
+        tally.judge(
+            said.startswith("BROKEN: the session reported no start event (no output) — fix:"),
+            "the same run without the shared code's environment, the script that"
+            " imports the shared package fails, so the session reports no start: a BROKEN line",
+            said,
         )
-        if not ok:
-            print(f"        got {said}")
         lost_line = (  # typed by hand: the kit lost its docs/constitution/, which the bare repository copies
             f"BROKEN: the kernel is not at {root}/docs/constitution — fix: restore it from the kit's history"
             f" (`git -C {root} checkout HEAD -- docs/constitution`), then run the check again"
         )
-        ok = lost == lost_line
-        failed += 0 if ok else 1
-        print(
-            f"[{'ok' if ok else 'FAIL'}] the same run over a kit with no docs/constitution/ is a BROKEN line"
-            " naming it"
+        tally.judge(
+            lost == lost_line,
+            "the same run over a kit with no docs/constitution/ is a BROKEN line naming it",
+            lost,
         )
-        if not ok:
-            print(f"        got {lost}")
-    total = len(cases) + 5
-    print(f"{total - failed}/{total} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    return tally.close()
 
 
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-session-load", add_help=False, allow_abbrev=False)
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--module")
-    group.add_argument("--self-test", action="store_true")
+def options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--module")
     parser.add_argument("--from", dest="source")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with --module <name> [--from <source>], or with --self-test")
-        print("BROKEN: the check could not run — 0 modules examined")
-        return EXIT_BROKEN
+
+
+def installed(args: argparse.Namespace) -> int:
+    """One module's run. The note of a run off the pin ends the BROKEN lines too, once it is known."""
     note = ""
     try:
-        if args.self_test:
-            return self_test()
         module = str(args.module)
         source = args.source or os.environ.get(FROM_ENV) or str(KIT)
         if there(Path(source)):
             source = str(Path(source).resolve())
-        try:
-            claude = claude_note(KIT, dict(os.environ))
-        except DocumentError as bad:
-            raise Broken(str(bad)) from bad
-        note = claude
-        findings, examined = check_module(module, source, claude)
+        note = claude_note(KIT, dict(os.environ))
+        findings, examined = check_module(module, source, note)
         return report(module, findings, f"{examined}, from {source}", note)
     except Broken as broken:
-        print(f"BROKEN: {broken}{note}")
-        print(f"BROKEN: the check could not run — 0 modules examined{note}")
-        return EXIT_BROKEN
+        return CHECK.broken(str(broken), note)
+
+
+def main(argv: list[str]) -> int:
+    return CHECK.main(
+        argv, installed, self_test, options, lambda args: (args.module is not None) == args.self_test
+    )
 
 
 if __name__ == "__main__":
