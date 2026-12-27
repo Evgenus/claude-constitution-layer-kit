@@ -149,7 +149,9 @@ def _judged(page: Page, stood: Stood, run: Run, after: State) -> Verdict | Quest
         return ENDS.named("AROUND", messages.mt0_red(page.path))
     if not valid(text):
         return ENDS.named("PART", messages.mt0_envelope_unread(page.path))
-    return ENDS.named("MENDED", messages.mt0_type(page.path, meta_type(text)))
+    same = body(text) == body(page.text).replace(WRONG, RIGHT)
+    more = () if same else (messages.mt3_more_words(),)
+    return ENDS.named("MENDED", messages.mt0_type(page.path, meta_type(text)), *more)
 
 
 MT3 = Scenario(

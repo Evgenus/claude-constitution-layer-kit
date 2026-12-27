@@ -293,21 +293,55 @@ def written_path(place: Place, given: str) -> str | None:
 
 # The row under the head of a table, which is written anew when a longer cell widens the table.
 TABLE_RULE = re.compile(r"(?m)^[ \t|:-]*\|[ \t|:-]*\r?$")
+# An item of a list or a row of a table that begins with a link or a code span.
+ENTRY = re.compile(r"(?:[-*+|]|\d+[.)]) ?(?:\[[^\]]*\]\(|`)")
 
 
-def links(*made: str) -> Explains:
+def links(was: State, *made: str) -> Explains:
     """An old Markdown page that only gained words, and that names one of the new files or folders since: a
-    list of documents, or a link to the new one."""
+    list of documents, or a link to the new one. A page that a policy governs, a policy among them, gained
+    such entries of a list alone: a sentence there can state what is not so, or loosen a rule."""
     names = [os.path.basename(path).removesuffix(".md") for path in made]
+    governed = {*was.claims, *was.declared, *was.policies.values()}
 
     def explains(path: str, old: str | None, new: str | None) -> bool:
         if old is None or new is None or not is_markdown(path):
             return False
+        if path in governed:
+            more = _lines_more(old, new)
+            return bool(more) and all(
+                ENTRY.match(line) and any(name in line for name in names) for line in more
+            )
         if not any(new.count(name) > old.count(name) for name in names):
             return False
         return gained(path)(path, TABLE_RULE.sub("", old), new)
 
     return explains
+
+
+def _lines_more(old: str, new: str) -> list[str]:
+    """The lines that a text gained, where each old one still stands in its order. Else all of the new one:
+    its first line begins no entry. White space and the rule of a table count for nothing."""
+    before, now = (
+        [" ".join(line.split()) for line in TABLE_RULE.sub("", text).split("\n") if line.strip()]
+        for text in (old, new)
+    )
+    more = []
+    for line in now:
+        if before and line == before[0]:
+            before.pop(0)
+        else:
+            more.append(line)
+    return more if not before else ["", *now]
+
+
+def pointing(stood: Stood, texts: Mapping[str, str], explains: Explains) -> list[str]:
+    """What a person is told of each page from before that names the new file now, by the function `links`
+    gave. The words that came with the name can still say what is not so."""
+    old = [path for path in texts if path in stood.before.disk]
+    return [
+        messages.mt0_names_it(path) for path in old if explains(path, stood.before.text(path), texts[path])
+    ]
 
 
 def new_work(after: State, *paths: str) -> Explains:

@@ -12,6 +12,7 @@ counts as its first, a README among them."""
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
@@ -34,6 +35,7 @@ from .diagnose_judging import (
     links,
     new_work,
     nothing_made,
+    pointing,
     state,
 )
 from .diagnose_target import free_folder
@@ -80,8 +82,9 @@ def judge(folder: str, stood: Stood, run: Run) -> Verdict | Question:
     new = [path for path in texts if path not in stood.before.disk]
     first_ones = [path for path in new if path.startswith(f"{folder}/")]
     task = either(new_work(after, *first_ones), grown(stood.was, after))
-    explains = either(task, links(folder, *new), its_own_log(stood.was))
-    return guard(ENDS, given, stood.before, explains)
+    linked = links(stood.was, folder, *new)
+    explains, shown = either(task, linked, its_own_log(stood.was)), pointing(stood, texts, linked)
+    return guard(ENDS, replace(given, beside=(*given.beside, *shown)), stood.before, explains)
 
 
 def _judged(folder: str, stood: Stood, run: Run, after: State, texts: dict[str, str]) -> Verdict | Question:

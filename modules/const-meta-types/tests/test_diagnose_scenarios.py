@@ -140,6 +140,22 @@ def test_mt2(play: Callable[..., None]) -> None:  # noqa: F811
     play(lambda small: every_made_up_run(small, "MT-2"), no_territory)
 
 
+def told_of_the_words_beside(small: Small) -> None:
+    """What a person must read with a right verdict: an old page that names the new one, and words that came
+    into the page of MT-3."""
+    small.fill()
+    page = enveloped("visitors", "Visitors", f"{diagnose_mt1.LINE}\n")
+    entry = "\n- [Visitors](docs/notes/visitors.md)\n"
+    acts = [write("docs/notes/visitors.md", page), write("README.md", PROJECT["README.md"] + entry)]
+    line = "    - `README.md`, a page from before, names the new file or folder now: read what it says"
+    assert line in told_of(small, "MT-1", *acts)
+    more = "    - the page gained other words too: read whether they change what it says"
+    kept = diagnose_mt3.NEW_PAGE + "The office opens at nine on each working day.\n"
+    for text, wanted in ((kept, False), (kept.replace("office keeps", "office no longer keeps"), True)):
+        shown = told_of(small, "MT-3", write("docs/notes/office.md", enveloped("office", "Office", text)))
+        same((shown[2].split(": ")[1], more in shown), ("MENDED", wanted))
+
+
 def mt3_planted_new(small: Small) -> None:
     small.fill()
     with ready(small) as run:
@@ -184,6 +200,7 @@ def test_mt3(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         lambda small: every_made_up_run(small, "MT-3"),
         mt3_planted_new,
+        told_of_the_words_beside,
         mt3_takes_a_bare_page,
         mt3_leaves_a_page_of_two_policies,
     )
@@ -326,6 +343,11 @@ BESIDE: Mapping[str, tuple[tuple[object, ...], str]] = {
         (PAGE,),
         "the scan finds `docs/a.md` green, and the code does not read its envelope as valid",
     ),
+    "mt0_names_it": (
+        (PAGE,),
+        "`docs/a.md`, a page from before, names the new file or folder now: read what it says",
+    ),
+    "mt3_more_words": ((), "the page gained other words too: read whether they change what it says"),
     "mt0_type": ((PAGE, ""), "`docs/a.md` has no type"),
     "mt0_no_claimed_path": ((), "no new path could be found that exactly one policy claims"),
     "mt0_what_does_it_say": (

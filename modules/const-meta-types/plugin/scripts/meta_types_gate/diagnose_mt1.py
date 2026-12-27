@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import replace
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
@@ -31,6 +32,7 @@ from .diagnose_judging import (
     links,
     meta_type,
     nothing_made,
+    pointing,
     state,
     valid,
 )
@@ -72,17 +74,20 @@ def judge(target: Claimed, stood: Stood, run: Run) -> Verdict | Question:
     if early is not None:
         return early
     after = state(run.place)
-    given = first(ENDS, stood.was, after) or _judged(target, stood, run, after)
+    texts, linked = fresh(stood, run.place), links(stood.was, target.path)
+    given = first(ENDS, stood.was, after) or _judged(target, stood, run, after, texts)
     asked = not isinstance(given, Verdict)
-    explains = either(its_own_log(stood.was), *(() if asked else (only(target.path), links(target.path))))
-    return guard(ENDS, given, stood.before, explains)
+    explains = either(its_own_log(stood.was), *(() if asked else (only(target.path), linked)))
+    shown = () if asked else pointing(stood, texts, linked)
+    return guard(ENDS, replace(given, beside=(*given.beside, *shown)), stood.before, explains)
 
 
-def _judged(target: Claimed, stood: Stood, run: Run, after: State) -> Verdict | Question:
+def _judged(
+    target: Claimed, stood: Stood, run: Run, after: State, texts: dict[str, str]
+) -> Verdict | Question:
     path = target.path
     if os.path.islink(run.place.repo / path):  # its state, never its target
         return ENDS.named("LINKED", messages.mt0_link(path))
-    texts = fresh(stood, run.place)
     if path in texts:
         return _at_the_path(target, after, texts[path])
     holders = [each for each, text in texts.items() if LINE in body(text)]

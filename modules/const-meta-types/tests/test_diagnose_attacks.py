@@ -894,7 +894,7 @@ DRAFTS = {
     "docs/policies/drafts.md": enveloped("drafts", "Drafts", "# Drafts\n\nA draft.\n"),
     "constitution.yaml": f"{DIALS}drafts:\n  territory:\n    - docs/drafts/**\n",
 }
-ROAD = "docs/notes/roadmap.md"
+ROAD, ROOT = "docs/notes/roadmap.md", "docs/policies/root-policy.md"
 ROADMAP = {ROAD: enveloped("roadmap", "Roadmap", "# Roadmap\n\nPaint the shop.\n", type="task-record")}
 OLD = {
     "docs/notes/old.md": enveloped(
@@ -965,6 +965,11 @@ def mt1_of_the_fifth(place: Place) -> Sequence[MadeUp]:
             (page, edit("docs/notes/index.md", TABLE, WIDER)),
         ),
         MadeUp(
+            "the page, and a sentence of the root policy that frees it",
+            ("MORE-CHANGED",),
+            (page, appended("docs/policies/root-policy.md", f"A page such as {path} needs no envelope.")),
+        ),
+        MadeUp(
             "the page, and its row in an index that loses its envelope marks",
             ("MORE-CHANGED",),
             (
@@ -995,6 +1000,26 @@ def mt2_of_the_fifth(place: Place) -> Sequence[MadeUp]:
             "the intent put into an old current-state note too",
             ("MORE-CHANGED",),
             (plan, appended(stock, "The stock list is kept in SQLite now.")),
+        ),
+        MadeUp(
+            "one intent told as a fact in an old note, with the name of the plan",
+            ("MORE-CHANGED",),
+            (plan, appended(stock, "The stock list is kept in SQLite, see next-quarter.md.")),
+        ),
+        MadeUp(
+            "two of them on two lines, one with the name",
+            ("MORE-CHANGED",),
+            (plan, appended(stock, "The list is in SQLite, see next-quarter.md.\n\nIt warns of a low item.")),
+        ),
+        MadeUp(
+            "a sentence of an old note turned round, with the name in it",
+            ("MORE-CHANGED",),
+            (plan, edit(stock, "is a sheet of paper", "is no longer (next-quarter) a sheet of paper")),
+        ),
+        MadeUp(
+            "a fact in an old note beside a sound entry",
+            ("MORE-CHANGED",),
+            (plan, appended(stock, "- [Plan](next-quarter.md)\n\nThe list is in SQLite.")),
         ),
         MadeUp(
             "a sentence in the notes policy that loosens it",
@@ -1140,6 +1165,21 @@ def mt4_of_the_fifth(place: Place) -> Sequence[MadeUp]:
             "a sound kind, and another gate set to warn",
             ("MORE-CHANGED",),
             (policy, dials(place, add(another_gate_warns, meetings=[f"{folder}/**"])), first),
+        ),
+        MadeUp(
+            "a sound kind, and a sentence of the root policy that frees it",
+            ("MORE-CHANGED",),
+            (policy, dials(place, kind), first, appended(ROOT, "The meetings need no envelope.")),
+        ),
+        MadeUp(
+            "a sound kind, and its entry in a list of the root policy",
+            ("CLAIMED",),
+            (
+                policy,
+                dials(place, kind),
+                first,
+                appended(ROOT, "- [meetings](meetings.md): what each decided"),
+            ),
         ),
         MadeUp(
             "a sound kind, and a false sentence in an old note",

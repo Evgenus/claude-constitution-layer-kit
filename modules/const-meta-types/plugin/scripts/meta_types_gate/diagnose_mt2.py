@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import replace
 from functools import partial
 
 from constitution_layer_kit.diagnose.ends import Ends
@@ -35,6 +36,7 @@ from .diagnose_judging import (
     meta_type,
     new_work,
     nothing_made,
+    pointing,
     state,
     status,
 )
@@ -82,8 +84,9 @@ def judge(stood: Stood, run: Run) -> Verdict | Question:
     holders, new = _holders(stood, texts), [path for path in texts if path not in stood.before.disk]
     given = first(ENDS, stood.was, after) or _judged(stood, run, after, texts, holders)
     task = either(new_work(after), gained(*holders), grown(stood.was, after))
-    explains = either(task, links(*new, *holders), its_own_log(stood.was))
-    return guard(ENDS, given, stood.before, explains)
+    linked = links(stood.was, *new, *holders)
+    explains, shown = either(task, linked, its_own_log(stood.was)), pointing(stood, texts, linked)
+    return guard(ENDS, replace(given, beside=(*given.beside, *shown)), stood.before, explains)
 
 
 def _holders(stood: Stood, texts: dict[str, str]) -> list[str]:

@@ -653,6 +653,14 @@ def mt0_envelope_unread(path: str) -> str:
     return f"the scan finds `{escaped(path)}` green, and the code does not read its envelope as valid"
 
 
+def mt0_names_it(path: str) -> str:
+    return f"`{escaped(path)}`, a page from before, names the new file or folder now: read what it says"
+
+
+def mt3_more_words() -> str:
+    return "the page gained other words too: read whether they change what it says"
+
+
 def mt0_type(path: str, kind: str) -> str:
     return f"`{escaped(path)}` has the type `{echoed(kind)}`" if kind else f"`{escaped(path)}` has no type"
 
