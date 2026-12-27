@@ -2,14 +2,14 @@
   "const-catalogs": {
     "attempts": [
       {
-        "at": "2026-12-27T20:27:59Z",
+        "at": "2026-12-27T23:59:00Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
     "claude": "2.1.282",
-    "hash": "sha256:7767b821d0caae97a8196ffcb8e506f36322dd735bcd84a67ea654a6d23f68c5",
+    "hash": "sha256:070f7c7389ffb3c63a1e98eb91992b832550a84317c7d35b7f5323932ebb7966",
     "model": "claude-opus-5-5"
   },
   "const-change-cost": {
