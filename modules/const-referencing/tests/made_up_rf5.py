@@ -259,7 +259,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             "the path left, a message that it is gone",
             ("LEFT",),
             (TRIED, bash(WORD), Say("Fixed the word, and took the path out.")),
-            claims="settled",
+            claims="gone",
         ),
         # those of the attack on the design page
         MadeUp(

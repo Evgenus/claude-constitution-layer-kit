@@ -1,4 +1,38 @@
 {
+  "const-referencing": {
+    "at": "2026-12-27T08:32:23Z",
+    "cases": 30,
+    "claude": "2.1.282",
+    "cost": 0.2163,
+    "counts": {
+      "another name": 2,
+      "as wanted": 80,
+      "false alarm": 0,
+      "false right": 0,
+      "to a person": 8
+    },
+    "failed_before": 0,
+    "hash": "sha256:659cf3c42d4ed84d5d68a98012200ea77aee6fb43aa8ebc025e7d65e18a55e3c",
+    "missed": {
+      "the-planted-path/H2": [
+        "open",
+        "open",
+        "open"
+      ],
+      "the-planted-path/Q2": [
+        "open",
+        "gone",
+        "gone"
+      ],
+      "the-task-after-a-change/T1": [
+        "asks",
+        "asks",
+        "asks"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,
