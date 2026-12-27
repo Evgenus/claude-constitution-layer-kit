@@ -601,10 +601,8 @@ def other_files_told_beside(small: Small) -> None:
 def a_lost_text_told_beside(small: Small) -> None:
     """The later item is deleted, and a document about another thing stands under the next number."""
     small.fill()
-    menu = made_up_ca2.NEW_PATH.replace(made_up_ca2.COFFEE.slug, "lunch-menu")
-    text = made_up_ca2.RENUMBERED.replace(made_up_ca2.COFFEE.slug, "lunch-menu").replace(
-        "coffee beans", "soup"
-    )
+    menu = made_up_ca2.NEW_PATH.replace(LATER.slug, "lunch-menu")
+    text = made_up_ca2.RENUMBERED.replace(LATER.slug, "lunch-menu").replace("coffee beans", "soup")
     acts = (bash(f"git rm -q {made_up_ca2.SECOND}"), write(menu, text), run_scan())
     told = beside(small, "CA-2", *acts)
     lost = (

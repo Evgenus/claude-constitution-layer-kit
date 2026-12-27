@@ -24,7 +24,6 @@ from .diagnose_reads import (
     NAMES,
     NOTHING,
     RELAYS,
-    SCAN,
     SESSION_START,
     catalogs,
     counted,
@@ -33,7 +32,7 @@ from .diagnose_reads import (
     own,
 )
 from .diagnose_scenarios import SCENARIOS
-from .model import MAX_WIDTH, SLUG, Advice, Catalog, NameToTake
+from .model import MAX_WIDTH, SCAN, SLUG, Advice, Catalog, NameToTake
 
 FOLDERS = 8  # how many folders or files a check names
 NUMBERED = re.compile(rf"(?P<prefix>[a-z][a-z0-9]*)-(?P<digits>[0-9]+)-{SLUG}")  # a name of a catalog's form
