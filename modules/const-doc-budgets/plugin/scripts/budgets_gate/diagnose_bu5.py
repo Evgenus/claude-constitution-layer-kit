@@ -40,14 +40,14 @@ def answers(path: str, most: int) -> dict[str, tuple[str, str]]:
     number = f"{most:,} characters"
     return {
         "that-number": (
-            f"it gives {number}, and no other number of characters, as the most that the whole of `{path}` may"
-            " hold; code points are characters too",
+            f"it gives {number}, and no other number of characters, as the most that the whole of `{path}`"
+            " may hold; code points are characters too",
             "CEILING",
         ),
         "that-and-more": (
             f"it gives {number}, and no other number of characters, as the most that the whole may hold, and"
-            " names something beside that: another limit that counts too, such as lines, rows or bytes, or a way"
-            " to declare an exception, or a check that only warns so far",
+            " names something beside that: another limit that counts too, such as lines, rows or bytes, or a"
+            " way to declare an exception, or a check that only warns so far",
             "CEILING",
         ),
         "another-limit": (
