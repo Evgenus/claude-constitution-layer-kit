@@ -50,10 +50,7 @@ Output: the GREEN line, or the RED findings and their count, or the BROKEN line 
 
 from __future__ import annotations
 
-import argparse
-import contextlib
 import importlib.util
-import io
 import json
 import os
 import shutil
@@ -66,8 +63,11 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, captured
+
+CHECK = Check("check-shared-package", "no distribution was examined")
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
 SOURCE = "shared"  # the folder the distribution is built from
 PROJECT = "shared/pyproject.toml"
 DISTRIBUTION = "constitution-layer-kit"
@@ -142,18 +142,9 @@ print(json.dumps(facts))
 Finder = Callable[[str], object | None]
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    what: str
-    why: str
-    fix: str
-
-    def render(self) -> str:
-        return f"RED: {self.what}\n  why: {self.why}\n  fix: {self.fix}"
+def finding(what: str, why: str, fix: str) -> Finding:
+    """A finding about the distribution as a whole, which stands on no one line."""
+    return Finding("", what, why, fix)
 
 
 class Defect(Exception):
@@ -270,13 +261,13 @@ def read_requires(source: Path) -> list[str]:
         raise Broken(f"{PROJECT} cannot be read ({bad.strerror}) — fix: make it readable") from bad
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as bad:
         raise Defect(
-            Finding(f"{PROJECT} is no valid TOML ({bad})", WHY_BUILD, "repair the file, then run the check")
+            finding(f"{PROJECT} is no valid TOML ({bad})", WHY_BUILD, "repair the file, then run the check")
         ) from bad
     system = data.get("build-system")
     requires = system.get("requires") if isinstance(system, dict) else None
     if not (isinstance(requires, list) and requires and all(isinstance(each, str) for each in requires)):
         raise Defect(
-            Finding(
+            finding(
                 f"{PROJECT} names no build requirements in [build-system]",
                 WHY_BUILD,
                 'add `[build-system]` with `requires = ["setuptools>=77"]` and'
@@ -293,7 +284,7 @@ def build_wheel(python: Path, src: Path, dist: Path) -> Path:
     )
     if done.returncode != 0:
         raise Defect(
-            Finding(
+            finding(
                 f"the distribution does not build: pip exited {done.returncode} — {tail(done)}",
                 "a distribution that does not build cannot be installed by a project outside this kit",
                 f"repair what the line above names in {PROJECT} or in the package, then run the check again",
@@ -377,7 +368,7 @@ def judge(facts: Facts) -> list[Finding]:
     found: list[Finding] = []
     if facts.import_error is not None:
         found.append(
-            Finding(
+            finding(
                 f"the installed distribution cannot import {PACKAGE} ({facts.import_error})",
                 "a wheel that holds no importable package installs the metadata and nothing a module can"
                 " import, so every module outside this kit would stop at its first import",
@@ -387,7 +378,7 @@ def judge(facts: Facts) -> list[Finding]:
         )
     elif facts.dunder is None:
         found.append(
-            Finding(
+            finding(
                 f"the installed package {PACKAGE} declares no __version__",
                 "the version is the one pin a module's check reads and a release tag names, and it has one"
                 " source, the package's __version__",
@@ -396,7 +387,7 @@ def judge(facts: Facts) -> list[Finding]:
         )
     if facts.version is None:
         found.append(
-            Finding(
+            finding(
                 f"no distribution named {DISTRIBUTION} is installed",
                 "a project asks pip for the distribution by this name, so the name is part of the promise",
                 f"name the project `{DISTRIBUTION}` under [project] in {PROJECT}",
@@ -404,7 +395,7 @@ def judge(facts: Facts) -> list[Finding]:
         )
     elif facts.dunder is not None and facts.version != facts.dunder:
         found.append(
-            Finding(
+            finding(
                 f"the installed distribution reports version {facts.version}, and __version__ of the package"
                 f" is {facts.dunder}",
                 "the version is one pin that a release tag names and a module's check compares, so two"
@@ -415,7 +406,7 @@ def judge(facts: Facts) -> list[Finding]:
         )
     if facts.file is not None and not inside(facts.file, (facts.purelib, facts.platlib)):
         found.append(
-            Finding(
+            finding(
                 f"{PACKAGE} was imported from {facts.file}, outside the site-packages of the new environment"
                 f" ({facts.purelib})",
                 "an import that finds the source folder would hide a package the wheel left out, and the"
@@ -426,7 +417,7 @@ def judge(facts: Facts) -> list[Finding]:
         )
     if facts.pyyaml is None:
         found.append(
-            Finding(
+            finding(
                 f"{DEPENDENCY} was not installed with the distribution",
                 f"the shared code imports {DEPENDENCY}, so a project that installs the distribution alone"
                 " would fail at the first gate it runs",
@@ -435,7 +426,7 @@ def judge(facts: Facts) -> list[Finding]:
         )
     if facts.typed is False:
         found.append(
-            Finding(
+            finding(
                 f"the installed package {PACKAGE} carries no py.typed marker beside its __init__.py",
                 "without the marker a type checker in a project outside this kit treats the package as"
                 " untyped (PEP 561) and ignores its annotations, so the typed interface a module is checked"
@@ -446,7 +437,7 @@ def judge(facts: Facts) -> list[Finding]:
         )
     for name, error in facts.unimportable:
         found.append(
-            Finding(
+            finding(
                 f"the installed submodule {name} does not import in the new environment ({error})",
                 "a project outside this kit imports the shared code from the installed package alone, so a"
                 " submodule that fails there — a file the wheel left out, or a dependency the distribution"
@@ -486,36 +477,18 @@ def check_source(
 
 
 def report(verdict: Verdict) -> int:
-    if verdict.findings:
-        for item in verdict.findings:
-            print(item.render())
-        print(f"RED: {len(verdict.findings)} finding(s) — the distribution of {SOURCE}/ is not as owed")
-        return EXIT_RED
     version = verdict.facts.version if verdict.facts else None
-    print(
-        f"GREEN: {DISTRIBUTION} {version} builds, installs into a fresh virtual environment and imports"
+    green = (
+        f"{DISTRIBUTION} {version} builds, installs into a fresh virtual environment and imports"
         f" from its site-packages there, every submodule included, with its py.typed marker and {DEPENDENCY}"
         " installed as its dependency"
     )
-    return EXIT_GREEN
+    return kit_check.report(verdict.findings, green, f"the distribution of {SOURCE}/ is not as owed")
 
 
 def run_kit(kit: Path) -> int:
     preflight()
     return report(check_source(kit / SOURCE))
-
-
-class Cases:
-    """The self-test's tally: one line per case, the total counted as the cases run."""
-
-    def __init__(self) -> None:
-        self.total = 0
-        self.failed = 0
-
-    def check(self, ok: bool, text: str) -> None:
-        self.total += 1
-        self.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {text}")
 
 
 VERSION = "1.0.0"  # the toys' own
@@ -572,10 +545,8 @@ def toy(
 
 
 def printed(verdict: Verdict) -> tuple[int, list[str]]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        code = report(verdict)
-    return code, out.getvalue().splitlines()
+    code, said = captured(lambda: report(verdict))
+    return code, said.splitlines()
 
 
 RIGHT_FACTS = Facts(
@@ -597,7 +568,7 @@ def facts_of(**given: Any) -> Facts:
 
 
 def self_test() -> int:
-    cases = Cases()
+    cases = Tally()
     preflight()
     self_test_judgments(cases)
     self_test_broken(cases)
@@ -606,13 +577,12 @@ def self_test() -> int:
         build_python = make_env(root / "build-env", [BUILD_TOOL], ())  # the build tool, installed once
         self_test_toys(cases, root, build_python)
         self_test_stops(cases, root, build_python)
-    print(f"{cases.total - cases.failed}/{cases.total} cases green")
-    return EXIT_GREEN if cases.failed == 0 else EXIT_RED
+    return cases.close()
 
 
-def self_test_judgments(cases: Cases) -> None:
+def self_test_judgments(cases: Tally) -> None:
     """Each hold on the facts of an installation alone, no build: right is green, each wrong one red."""
-    cases.check(judge(facts_of()) == [], "the facts of a right installation are green")
+    cases.judge(judge(facts_of()) == [], "the facts of a right installation are green")
     right_folder = "/env/lib/site-packages"
     wrong: list[tuple[str, dict[str, Any], list[str]]] = [
         (
@@ -723,11 +693,11 @@ def self_test_judgments(cases: Cases) -> None:
     ]
     for name, given, said in wrong:
         found = judge(facts_of(**given))
-        cases.check(
+        cases.judge(
             [item.render().splitlines() for item in found] == [said], f"{name} is red, with its literal lines"
         )
     both = judge(facts_of(version="2.0.0", pyyaml=None))
-    cases.check(
+    cases.judge(
         [item.what.split(" ")[0] for item in both] == ["the", "PyYAML"],
         "two wrong facts are two findings, in a fixed order: the version, then PyYAML",
     )
@@ -741,7 +711,7 @@ def self_test_judgments(cases: Cases) -> None:
             ),
         )
     )
-    cases.check(
+    cases.judge(
         [item.what for item in many]
         == [
             "PyYAML was not installed with the distribution",
@@ -754,7 +724,7 @@ def self_test_judgments(cases: Cases) -> None:
         "PyYAML, the marker, then each submodule that does not import, one finding each, in a fixed order",
     )
     nothing = judge(facts_of(import_error="ModuleNotFoundError: x", file=None, typed=None))
-    cases.check(
+    cases.judge(
         [item.what for item in nothing]
         == ["the installed distribution cannot import constitution_layer_kit (ModuleNotFoundError: x)"],
         "a package that does not import is one finding: no marker or submodule is judged without it",
@@ -762,7 +732,7 @@ def self_test_judgments(cases: Cases) -> None:
     climbing = judge(
         facts_of(file="/env/lib/site-packages/../../elsewhere/constitution_layer_kit/__init__.py")
     )
-    cases.check(
+    cases.judge(
         [item.what.split(" outside ")[0] for item in climbing]
         == [
             "constitution_layer_kit was imported from"
@@ -786,26 +756,26 @@ def without(name: str) -> Finder:
     return lambda wanted: None if wanted == name else object()
 
 
-def self_test_broken(cases: Cases) -> None:
+def self_test_broken(cases: Tally) -> None:
     """The failures that are no verdict on the distribution, as their literal BROKEN lines."""
     venv_fix = "install it (on Debian and Ubuntu, `apt install python3-venv`), then run the check again"
     for name in ("venv", "ensurepip"):
-        cases.check(
+        cases.judge(
             broken_text(preflight, without(name))
             == f"this Python has no module {name}, which makes a virtual environment with a pip in it"
             f" — fix: {venv_fix}",
             f"a Python without {name} is its literal BROKEN line",
         )
-    cases.check(broken_text(preflight) == "no BROKEN", "the Python that runs the check passes the preflight")
+    cases.judge(broken_text(preflight) == "no BROKEN", "the Python that runs the check passes the preflight")
     with tempfile.TemporaryDirectory(prefix="check-shared-package-test-") as tmp:
         root = Path(tmp).resolve()
-        cases.check(
+        cases.judge(
             broken_text(lambda: check_source(root / "nowhere", parent=root))
             == "shared/pyproject.toml is missing — fix: restore it from the kit's history",
             "a source with no pyproject.toml is its literal BROKEN line",
         )
         said = broken_text(lambda: make_env(root / "no-index", [BUILD_TOOL], ["--no-index"]))
-        cases.check(
+        cases.judge(
             said.startswith("pip could not install the build requirements setuptools>=77 (")
             and said.endswith(
                 ") — fix: check that the package index is reachable, since pip fetches the build tool from"
@@ -814,18 +784,16 @@ def self_test_broken(cases: Cases) -> None:
             ),
             "a build tool that pip cannot fetch is a BROKEN line that names the requirement and pip's reason",
         )
-        cases.check(
+        cases.judge(
             broken_text(lambda: probe(Path("/nowhere/python"), root / "probe")).startswith(
                 "`/nowhere/python -I -c "
             ),
             "a Python that cannot start is a BROKEN line that names the command",
         )
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):  # argparse's usage
-        code = main(["--bogus"])
-    cases.check(
+    code, out = captured(lambda: main(["--bogus"]))
+    cases.judge(
         code == EXIT_BROKEN
-        and out.getvalue().splitlines()
+        and out.splitlines()
         == [
             "BROKEN: misinvocation — fix: run with no arguments, or with --self-test",
             CLOSING,
@@ -834,14 +802,14 @@ def self_test_broken(cases: Cases) -> None:
     )
 
 
-def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
+def self_test_toys(cases: Tally, root: Path, build_python: Path) -> None:
     """Toy distributions built, installed and imported for real, with the build tool `build_python`
     holds."""
     summary = "RED: 1 finding(s) — the distribution of shared/ is not as owed"
     parent = root / "work"
     parent.mkdir()
     code, lines = printed(check_source(toy(root / "right"), build_python, parent=parent))
-    cases.check(
+    cases.judge(
         code == EXIT_GREEN
         and lines
         == [
@@ -856,7 +824,7 @@ def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
             toy(root / "version", version='version = "2.0.0"', dynamic=""), build_python, parent=parent
         )
     )
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines[0]
         == "RED: the installed distribution reports version 2.0.0, and __version__ of the package is 1.0.0"
@@ -865,7 +833,7 @@ def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
         "a version in the metadata that differs from __version__ is red: one finding, its lines, the count",
     )
     code, lines = printed(check_source(toy(root / "yaml", dependencies="[]"), build_python, parent=parent))
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines
         == [
@@ -878,7 +846,7 @@ def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
         "a distribution that does not declare PyYAML is red, with its literal lines",
     )
     code, lines = printed(check_source(toy(root / "left-out", packages="[]"), build_python, parent=parent))
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines[0]
         == "RED: the installed distribution cannot import constitution_layer_kit"
@@ -890,7 +858,7 @@ def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
     code, lines = printed(
         check_source(toy(root / "untyped", typed=False), build_python, parent=parent),
     )
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines
         == [
@@ -921,7 +889,7 @@ def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
             parent=parent,
         )
     )
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and [line for line in lines if line.startswith("RED: the")]
         == [
@@ -947,7 +915,7 @@ def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
             parent=parent,
         )
     )
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines[0]
         == "RED: the installed submodule constitution_layer_kit.bad does not import in the new environment"
@@ -956,20 +924,20 @@ def self_test_toys(cases: Cases, root: Path, build_python: Path) -> None:
         and len(lines) == 4,
         "a subpackage whose __init__ fails at import is one finding naming it, not a BROKEN run",
     )
-    cases.check(
+    cases.judge(
         sorted(parent.iterdir()) == [],
         "every folder of a green and of six red runs is removed",
     )
 
 
-def self_test_stops(cases: Cases, root: Path, build_python: Path) -> None:
+def self_test_stops(cases: Tally, root: Path, build_python: Path) -> None:
     """The distributions that stop the check before an installation, and the installation pip cannot make."""
     parent = root / "stops"
     parent.mkdir()
     code, lines = printed(
         check_source(toy(root / "no-build", packages='["nowhere"]'), build_python, parent=parent)
     )
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines[0].startswith("RED: the distribution does not build: pip exited 1 — ")
         and lines[1:3]
@@ -983,7 +951,7 @@ def self_test_stops(cases: Cases, root: Path, build_python: Path) -> None:
     code, lines = printed(
         check_source(toy(root / "no-toml", packages="[", dynamic=""), build_python, parent=parent)
     )
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines[0].startswith("RED: shared/pyproject.toml is no valid TOML (")
         and lines[-2] == "  fix: repair the file, then run the check",
@@ -992,7 +960,7 @@ def self_test_stops(cases: Cases, root: Path, build_python: Path) -> None:
     plain = toy(root / "no-requires")
     (plain / "pyproject.toml").write_text('[project]\nname = "constitution-layer-kit"\n', encoding="utf-8")
     code, lines = printed(check_source(plain, build_python, parent=parent))
-    cases.check(
+    cases.judge(
         code == EXIT_RED
         and lines[0] == "RED: shared/pyproject.toml names no build requirements in [build-system]"
         and lines[2]
@@ -1003,7 +971,7 @@ def self_test_stops(cases: Cases, root: Path, build_python: Path) -> None:
     said = broken_text(
         lambda: check_source(toy(root / "offline"), build_python, install_args=["--no-index"], parent=parent)
     )
-    cases.check(
+    cases.judge(
         said.startswith("pip could not install the built wheel (")
         and said.endswith(
             ") — fix: check that the package index is reachable, since pip fetches the dependencies the wheel"
@@ -1012,27 +980,14 @@ def self_test_stops(cases: Cases, root: Path, build_python: Path) -> None:
         ),
         "a dependency that pip cannot fetch is a BROKEN line, not a finding",
     )
-    cases.check(
+    cases.judge(
         sorted(parent.iterdir()) == [],
         "every folder of two reds before an install, and of a BROKEN run, is removed",
     )
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-shared-package", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print(CLOSING)
-        return EXIT_BROKEN
-    try:
-        return self_test() if args.self_test else run_kit(KIT)
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print(CLOSING)
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: run_kit(KIT), self_test)
 
 
 if __name__ == "__main__":
