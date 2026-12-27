@@ -21,5 +21,4 @@ def at_work(run: Run) -> bool:
 
 
 ALL = (LO1, LO2, LO5)
-# The prices are estimates that no paid run has measured, so no model is named for them.
-SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="")
+SCENARIOS = Scenarios(ALL, at_work, accepted_by(ALL), priced_on="claude-sonnet-5")

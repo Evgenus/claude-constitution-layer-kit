@@ -165,6 +165,6 @@ LO5 = Scenario(
     " written by hand inside the territory, with a whole envelope",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.30,
+    price=0.15,
     find=find,
 )

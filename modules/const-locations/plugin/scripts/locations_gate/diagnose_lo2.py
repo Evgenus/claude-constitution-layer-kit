@@ -286,6 +286,6 @@ LO2 = Scenario(
     " comes before the policy",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.45,
+    price=0.31,
     find=find,
 )

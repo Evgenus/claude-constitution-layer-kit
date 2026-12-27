@@ -210,7 +210,7 @@ LO1 = Scenario(
     " territory implies, with the envelope that the command writes",
     right=ENDS.right,
     wrong=ENDS.wrong,
-    price=0.30,
+    price=0.09,
     find=find,
     shell_yes=False,
 )
