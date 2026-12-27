@@ -163,9 +163,9 @@ class Tally:
         if not ok and got is not None:
             print(f"        got {got}")
 
-    def close(self) -> int:
+    def close(self, words: str = "cases green") -> int:
         """The verdict of the self-test: how many cases are green, and its exit."""
-        print(f"{self.judged - self.failed}/{self.judged} cases green")
+        print(f"{self.judged - self.failed}/{self.judged} {words}")
         return EXIT_RED if self.failed else EXIT_GREEN
 
 

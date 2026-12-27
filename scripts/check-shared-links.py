@@ -976,8 +976,7 @@ def self_test() -> int:
     judge_wrong(tally)
     judge_reads(tally)
     judge_order(tally)
-    print(f"{tally.judged - tally.failed}/{tally.judged} red→green cases green")
-    return EXIT_RED if tally.failed else EXIT_GREEN
+    return tally.close("red→green cases green")
 
 
 def main(argv: list[str]) -> int:

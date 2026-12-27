@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import kit_check
-from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, at, captured
+from kit_check import Broken, Check, Finding, Tally, at, captured
 
 USAGE = "run with no arguments, with --fix, with --self-test, or with a file's path"
 CHECK = Check("check-yaml-style", "0 collections examined", USAGE)
@@ -301,23 +301,21 @@ def fix(path: Path) -> int:
     try:
         rewritten = rewrite(text, spans)
     except ValueError as exc:
-        print(
-            f"BROKEN: {path.name}:{exc.args[0]}: this collection cannot be rewritten by the script — a flow"
+        raise Broken(
+            f"{path.name}:{exc.args[0]}: this collection cannot be rewritten by the script — a flow"
             " collection spanning several lines, a complex key, or one standing where neither a key nor"
             " a dash precedes it — fix: write it in block style by hand, then run the check"
-        )
-        return EXIT_BROKEN
+        ) from None
     try:
         same = yaml.safe_load(rewritten) == yaml.safe_load(text)
     except yaml.YAMLError:
         same = False
     if not same:
-        print(
-            f"BROKEN: the rewrite of {path.name} would change what the file says, or would not parse;"
+        raise Broken(
+            f"the rewrite of {path.name} would change what the file says, or would not parse;"
             " nothing was written — fix: the file holds something the rewrite cannot carry, such as a"
             " tag, or this is a defect of the script; rewrite by hand, and report the second"
         )
-        return EXIT_BROKEN
     with path.open("w", encoding="utf-8", newline="") as handle:
         handle.write(rewritten)
     print(f"REWROTE: {path.name}: {len(spans)} collection(s) to block style")
@@ -448,8 +446,7 @@ def self_test() -> int:
         except Broken:
             refused = True
         case("a file that is not YAML is a configuration failure", refused, "Broken raised")
-    print(f"{tally.judged - tally.failed}/{tally.judged} self-test cases green")
-    return EXIT_RED if tally.failed else EXIT_GREEN
+    return tally.close("self-test cases green")
 
 
 # ---------------------------------------------------------------- entry

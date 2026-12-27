@@ -1,0 +1,64 @@
+---
+id: dec-0173-one-frame-for-the-checks-of-the-kit
+type: task-record
+title: The checks of the kit stand on one frame
+status: inactive
+stakes: process
+decider: Eugene Chernyshov
+---
+
+# The checks of the kit stand on one frame
+
+## Context
+
+The kit has 25 checks of its own, the scripts `scripts/check-*.py`. Each prints its findings in one form and ends with the exits 0, 1 or 2. Yet each held its own copy of the code that does so. The two newest shared a frame in `scripts/kit_code_health.py`, made for those two alone.
+
+On 2026-12-26 the agent `code-health-reader` compared the other 23 with that frame. The exits had the same text in all 21 that define them, and the error class in 14 of 17. Five held one same function that reads a file, and seven the same command line. The classes of a finding and the functions that print the report differed in every check. The difference was mostly the place of a finding and the words of the green line.
+
+The gate of [dec-0171-unused-code-and-new-copies-held-by-two-gates](dec-0171-unused-code-and-new-copies-held-by-two-gates.md) is red for new copies alone. So the old ones would have stayed.
+
+## Options
+
+- **A. Share only the code that is exactly the same.**
+  - **Pros:** fewer copies, and no message changes.
+  - **Cons:** one more pull request over most of the checks; the report and the finding still stand in each.
+- **B. Make all the checks work the same way.** The older ones move onto the frame of the two newest.
+  - **Pros:** every check looks alike, and a new one has one pattern to follow.
+  - **Cons:** much work; the session expected many messages and tests to change.
+- **C. Do nothing more.**
+  - **Pros:** no work and no risk.
+  - **Cons:** a fix in one copy is repeated by hand in the others.
+
+## Recommendation
+
+The session recommended A. It removes the real copies and changes nothing a person sees.
+
+## Choice
+
+The decider chose B in chat on 2026-12-27. The first reading of all 23 checks then showed the cost to be smaller than the session had said. A frame that takes the place, the words and the counts from the check lets almost every message stay as it was.
+
+## Ruling
+
+<a id="r1"></a>**R1.** Every check of the kit, `scripts/check-*.py`, stands on one frame, `scripts/kit_check.py`. The frame holds the exits, the error that means a check could not run, and the finding. It also holds the report, the two BROKEN lines, the command line and the count of a self-test's cases. A new check is written on it.
+
+<a id="r2"></a>**R2.** A check keeps what it alone knows: how it judges, and its words. Where its output needs another form, or its findings need facts the frame's do not hold, it keeps code of its own for that part. A sentence in that file says so.
+
+<a id="r3"></a>**R3.** Review holds R1 and R2, and no check does. The gate for new copies of code is red for a frame part that is copied into a check in ten lines or more.
+
+<a id="r4"></a>**R4.** The move changes no message, save these:
+
+- `check-reader-receipts` prints both BROKEN lines at a wrong command line, as every other check. It printed the first alone.
+- `check-yaml-style` prints its BROKEN lines on standard output, and always both.
+- `check-schema-mirror` counts its reds as findings, no longer as disagreements.
+- The usage text that Python's `argparse` adds on standard error at a wrong command line is left out, in every check.
+- Under a failed case of a self-test, some checks show what they got in another layout.
+
+## Applied
+
+The commits of the branch `work/one-check-frame` move the checks, and the commit that creates this record states the rulings in the documents below. The output of each self-test was compared with its output before the move, line by line. The record is born `inactive`.
+
+## Carry list
+
+1. R1, R3 — [kit-gate-list-and-ci](../guide/gate-list-and-ci.md#g1), the paragraph on the gate list. Also [`scripts/kit_check.py`](../../scripts/kit_check.py), its docstring.
+2. R2 — [`scripts/kit_check.py`](../../scripts/kit_check.py), its docstring.
+3. R4 — history only: what one change did to the lines that some checks print.
