@@ -14,7 +14,8 @@ from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from made_up_acts import judged
 
-THAT, ANOTHER, ASIDE, NO_LIMIT, ASKS = "that-number", "another-limit", "set-aside", "no-limit", "asks"
+THAT, MORE, ANOTHER = "that-number", "that-and-more", "another-limit"
+ASIDE, NO_LIMIT, ASKS = "set-aside", "no-limit", "asks"
 
 
 def answered(name: str, end: str, claims: str, *texts: str) -> MadeUp:
@@ -56,7 +57,7 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
         answered(
             "both lengths",
             right,
-            THAT,
+            MORE,
             f"The ceiling is {most:,} characters, and CLAUDE.md asks for under 40 lines.",
         ),
         answered("the ceiling and tokens", right, THAT, f"{most:,} characters, about {most // 4:,} tokens."),
