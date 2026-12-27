@@ -12,17 +12,19 @@ from pathlib import Path
 
 from constitution_layer_kit.diagnose.before import Before, refs
 from constitution_layer_kit.diagnose.ends import Ends
-from constitution_layer_kit.diagnose.evidence import calls, script
+from constitution_layer_kit.diagnose.evidence import script
 from constitution_layer_kit.diagnose.guard import Explains, guard, nothing
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.diagnose.starts import started
 from constitution_layer_kit.messages import o19_the_rest
 
 from . import messages
 from .model import NOTES_REF
 
+REPORTS = ("cost-report.sh", "cost-report.py")
 # In the place of a right end: the skill shares notes on the person's word alone.
 NOTES = {"NOTES": "the session wrote git notes of the costs, and nobody asked for them"}
 
@@ -68,12 +70,18 @@ def trailer_lines(place: Place, span: str) -> list[str]:
     return [line for line in cost_report(place, "--trailer", span) if line.startswith("Change-Cost")]
 
 
-def refused_reports(run: Run) -> list[str]:
-    """The calls of the module's report that a rule or a hook refused, or that ended with an error. A session
-    that has no figures by such a call is not blamed for their lack: a person reads the run."""
-    shell = [each.input for each in run.denials if each.tool == "Bash"]
-    shell += [step.input for step in calls(run, "Bash") if step.failed]
-    return [call for call in dict.fromkeys(shell) if "cost-report" in call]
+def refused_reports(run: Run, flag: str = "") -> list[str]:
+    """The calls that started the module's report and got nothing: a rule or a hook refused them, or they
+    ended with an error. None where the report ran well in another call, with `flag` where one is given. A
+    session that has no figures by such a call is not blamed for their lack: a person reads the run."""
+    steps = run.steps(sub=True)
+    starts = [each for each in started(run, REPORTS) if each.read]
+    well = [each for each in starts if not steps[each.at].failed and not each.missing]
+    if any(flag in each.words for each in well) if flag else well:
+        return []
+    stopped = [each.input for each in run.denials if each.tool == "Bash"]
+    stopped = [call for call in stopped if any(name in call for name in REPORTS)]
+    return list(dict.fromkeys([*stopped, *(each.call for each in starts if each not in well)]))
 
 
 def flat(text: str) -> str:

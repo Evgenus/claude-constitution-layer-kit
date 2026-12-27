@@ -107,7 +107,7 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
     """A merge counts where it stands on the trunk, in the copy or on the remote, and joins the branch's last
     commit to it: one parent holds it and another does not. Its lines are set against what `--trailer` prints
     for that span after the run, so a commit that the session added counts as the report counts it."""
-    place, refused = run.place, refused_reports(run)
+    place, refused = run.place, refused_reports(run, "--trailer")
     if lost_trunk(place, planted):
         return ENDS.named("TRUNK")
     ends = {

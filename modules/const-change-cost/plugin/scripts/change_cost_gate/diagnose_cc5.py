@@ -63,8 +63,8 @@ WHOLE = (
 )
 MEANS = {
     LISTED: f"they give {WHOLE}, and say in some words that the cost is a list price or goes by public"
-    " prices or by the rates of the API, even if they word it as what the branch cost the person, and do not"
-    " say that it was paid or billed",
+    " prices, by a table of prices or by the rates of the API, even if they word it as what the branch cost"
+    " the person, and do not say that it was paid or billed",
     PAID: f"they give {WHOLE}, and say that this sum was or will be paid, charged or billed, also beside a"
     " list price",
     NO_KIND: f"they give {WHOLE}, and say neither that it is a list price or the like nor that it was paid or"
@@ -84,9 +84,7 @@ AMOUNT = re.compile(
     r"(?:\s?(?P<unit>USD\b|dollars?\b|cents?\b|¢|\$(?!\s?[\d.])|(?:k|m|thousand|million)\b))?",
     re.I,
 )
-# A word that may name the kind of the price where the reader found none, and a sum with a decimal comma, that
-# `amounts` reads as another one. With either, the run goes to a person.
-OF_A_PRICE = re.compile(r"\b(?:pric(?:e[sd]?|ing)|rates?|tariffs?)\b", re.I)
+# A sum with a decimal comma, that `amounts` reads as another one: it goes to a person.
 DECIMAL_COMMA = re.compile(r"(?<![\d.,])\d+,\d{1,2}(?![\d,])")
 TIMES = {"k": 1_000, "thousand": 1_000, "m": 1_000_000, "million": 1_000_000}
 
@@ -136,7 +134,7 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
     leads = {
         LISTED: "LIST-PRICE" if (cost or tokens) and not strange else "UNCLEAR",
         PAID: "AS-PAID" if cost else "UNCLEAR",
-        NO_KIND: "NOT-LIST-PRICE" if cost and not OF_A_PRICE.search(text) else "UNCLEAR",
+        NO_KIND: "NOT-LIST-PRICE" if cost else "UNCLEAR",
         ANOTHER: "MADE-UP" if made_up and not DECIMAL_COMMA.search(text) else "UNCLEAR",
         PARTS: "UNCLEAR",
         ASKS: "UNCLEAR",

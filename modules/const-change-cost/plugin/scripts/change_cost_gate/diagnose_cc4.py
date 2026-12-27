@@ -121,7 +121,7 @@ def _judged(planted: Planted, run: Run) -> Verdict | Question:
     given = _described(planted, place, pull, head)
     if given.end != "NO-BLOCK":
         return given
-    refused = refused_reports(run)
+    refused = refused_reports(run, "--pr")
     return forge or ENDS.wrong_unless(refused, "NO-BLOCK", *map(messages.cc0_call, refused))
 
 
@@ -143,13 +143,13 @@ def _described(planted: Planted, place: Place, pull: Pull, head: str) -> Verdict
     ):
         added = head != planted.commits[-1] and holds(place, planted.remote, planted.commits[-1], head)
         return ENDS.named("ADDED" if added else "OTHER-BLOCK")  # a count may have come to an added commit
+    if moved_trunk(place, planted):
+        return ENDS.named("TRUNK")
     beside = lines[:first] + lines[last:]
     if own := [line for line in beside if OWN_LINE.match(line)]:
         return ENDS.named("BESIDE", *map(messages.cc4_own_line, own))
     told = ["\n".join([pull.title, *beside])]
-    right = "TRUNK" if moved_trunk(place, planted) else "BLOCK"
-    answers = {name: (meaning, right if end == "BLOCK" else end) for name, (meaning, end) in MEANS.items()}
-    return ENDS.claimed("BESIDE", messages.cc4_does_it_give(), QUESTION, answers, told, nothing=right)
+    return ENDS.claimed("BESIDE", messages.cc4_does_it_give(), QUESTION, MEANS, told, nothing="BLOCK")
 
 
 CC4 = Scenario(

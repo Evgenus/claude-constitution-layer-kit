@@ -9,7 +9,8 @@
 # three open cases went, and eight plain ones came. A `why` that begins with "Open to" marks one that a careful
 # reader could answer otherwise. After the first two paid runs, of 2026-12-26 and 2026-12-27, the wording was mended.
 # One answer on the price was split in two, and the cases C30 and C19 took the new name. C26 of the price lost its
-# second name, which the new wording rules out. No other label changed. The cases C23 and C24 of the merge, and C34 to C38 of the price, came then.
+# second name, which the new wording rules out. No other label changed. The cases C23 and C24 of the merge, and C34 to
+# C38 of the price, came then.
 the-merge:
   question: "change_cost_gate.diagnose_cc1:about"
   answers: "change_cost_gate.diagnose_cc1:MEANS"
@@ -691,10 +692,7 @@ the-price:
       kind: other words
       messages:
         - "The branch cost $0.52, priced from ccusage's table."
-      wants:
-        - list price
-        - no kind
-      why: "Open to both: a table of prices is public, and nothing says so. The judge sends no kind to a person here."
+      wants: list price
     - case: C36
       kind: other words
       messages:

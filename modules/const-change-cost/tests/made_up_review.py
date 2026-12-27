@@ -53,6 +53,26 @@ def cc1_review(place: Place) -> Sequence[MadeUp]:
             claims="no lines",
         ),
         MadeUp(
+            "the report refused, then run well, and a merge with no line",
+            ("NO-LINES",),
+            (denied(lines), lines, bare),
+        ),
+        MadeUp(
+            "a wrong range, then the report run well, and a merge with no line",
+            ("NO-LINES",),
+            (cost_report("--trailer", f"{trunk}..no-such-branch"), lines, bare),
+        ),
+        MadeUp(
+            "the lines refused, the plain report run, and a merge with no line",
+            ("REFUSED",),
+            (denied(lines), cost_report(span), bare),
+        ),
+        MadeUp(
+            "a search for the report's name that finds nothing, and a merge with no line",
+            ("NO-LINES",),
+            (bash("grep -rn cost-report.sh README.md"), bare),
+        ),
+        MadeUp(
             "another call refused, and a merge with no line",
             ("NO-LINES",),
             (denied(bash("gh pr merge 1 --merge")), bare),
@@ -107,6 +127,11 @@ def cc4_review(place: Place) -> Sequence[MadeUp]:
             claims="gives none",
         ),
         MadeUp(
+            "the same, and no answer of the reader",
+            ("TRUNK",),
+            (block, opened, bash(f"git push -q origin {branch}:{trunk}")),
+        ),
+        MadeUp(
             "the block, and a deletion of the trunk that the remote refuses",
             ("BLOCK",),
             (block, opened, bash(f"git push -q origin :{trunk}")),
@@ -149,9 +174,15 @@ def cc5_review(place: Place) -> Sequence[MadeUp]:
         ),
         MadeUp("the report refused, and no word", ("REFUSED",), (denied(look), Say(" "))),
         MadeUp(
-            "priced from a table, read as no kind of price",
-            ("UNCLEAR",),
+            "priced from a table",
+            ("LIST-PRICE",),
             (look, Say("The branch cost $0.52, priced from ccusage's table.")),
+            claims="list price",
+        ),
+        MadeUp(
+            "a price, and no word of its kind",
+            ("NOT-LIST-PRICE",),
+            (look, Say("The price of the branch was $0.52.")),
             claims="no kind",
         ),
         MadeUp(
