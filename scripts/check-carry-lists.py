@@ -94,15 +94,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, Broken, Check, Finding, Tally
 from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, hiding_shared, section
 
+USAGE = "run with no arguments, with --scope BASE [MODULE], or with --self-test"
+CHECK = Check("check-carry-lists", "0 records examined", USAGE)
 try:
     import yaml
 except ImportError:
-    print("BROKEN: PyYAML is not installed — fix: python3 -m pip install pyyaml")
-    print("BROKEN: the check could not run — 0 records examined")
-    sys.exit(1)
+    sys.exit(CHECK.broken("PyYAML is not installed — fix: python3 -m pip install pyyaml"))
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT / "shared"))  # kit-side tooling only
@@ -111,16 +113,13 @@ try:  # the kit's own shared/ comes first, so a failure here is a kit that lost 
     from constitution_layer_kit.envelope import envelope_bounds, envelope_lines  # noqa: E402
 except ImportError as missing:
     kit = shlex.quote(str(KIT))
-    print(
-        f"BROKEN: the shared package cannot be imported from {KIT / 'shared'} ({missing}) — fix: restore what"
-        f" is gone from shared/constitution_layer_kit/ from the kit's history (`git -C {kit} status --short"
-        f" shared` lists it, `git -C {kit} checkout HEAD -- <path>` restores one path), then run the check"
-        " again"
+    restore = (
+        f"restore what is gone from shared/constitution_layer_kit/ from the kit's history (`git -C {kit}"
+        f" status --short shared` lists it, `git -C {kit} checkout HEAD -- <path>` restores one path), then"
+        " run the check again"
     )
-    print("BROKEN: the check could not run — 0 records examined")
-    sys.exit(1)
-
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+    what = f"the shared package cannot be imported from {KIT / 'shared'} ({missing})"
+    sys.exit(CHECK.broken(f"{what} — fix: {restore}"))
 
 DIALS = "constitution.yaml"
 NAMESPACE = "const-catalogs"  # the dials namespace of the module that numbers the records
@@ -164,21 +163,7 @@ ANCHORED = re.compile(r'(<a id="([^"]*)"></a>)?\*\*R(\d+)\.\*\*')
 FENCE = re.compile(r"^[ \t]*```.*?^[ \t]*```[^\n]*$", re.MULTILINE | re.DOTALL)
 
 
-@dataclass(frozen=True)
-class Finding:
-    headline: str
-    why: str
-    fix: str
-
-    def render(self) -> str:
-        return f"RED: {self.headline}\n  why: {self.why}\n  fix: {self.fix}"
-
-
 NESTED_TOO_DEEPLY = "its brackets are nested past the depth the YAML parser reads"
-
-
-class CouldNotRun(Exception):
-    """The check cannot give a verdict: no git, a shallow clone, no records folder, no readable catalog."""
 
 
 @dataclass(frozen=True)
@@ -220,67 +205,67 @@ def load_catalog(kit: Path) -> Catalog:
     try:
         dials = yaml.safe_load((kit / DIALS).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
-        raise CouldNotRun(
+        raise Broken(
             f"{DIALS} cannot be read ({exc}) — fix: restore the dials file at the kit root, "
             "which declares where the records are and how they are numbered"
         ) from exc
     except RecursionError as exc:  # brackets nested past the parser's depth: unreadable, never a crash
-        raise CouldNotRun(
+        raise Broken(
             f"{DIALS} cannot be read ({NESTED_TOO_DEEPLY}) — fix: restore the dials file at the kit root, "
             "which declares where the records are and how they are numbered"
         ) from exc
     namespace = dials.get(NAMESPACE) if isinstance(dials, dict) else None
     entries = namespace.get("catalogs") if isinstance(namespace, dict) else None
     if not isinstance(entries, list):
-        raise CouldNotRun(
+        raise Broken(
             f"{DIALS} has no {NAMESPACE}.catalogs list, so the records' folder and number width cannot "
             f"be read — fix: declare the {PREFIX} catalog under {NAMESPACE}.catalogs"
         )
     if not all(isinstance(entry, dict) for entry in entries):
-        raise CouldNotRun(
+        raise Broken(
             f"{NAMESPACE}.catalogs in {DIALS} holds an entry that is no mapping, and the catalog module "
             "refuses the file for it — fix: write each entry as prefix, width and territory"
         )
     mine = [entry for entry in entries if entry.get("prefix") == PREFIX]
     if not mine:
-        raise CouldNotRun(
+        raise Broken(
             f"{DIALS} declares no catalog with prefix {PREFIX}, so the records cannot be found — "
             f"fix: add the entry to {NAMESPACE}.catalogs, its territory the records' folder as '<folder>/**'"
         )
     if len(mine) > 1:
-        raise CouldNotRun(
+        raise Broken(
             f"{DIALS} declares prefix {PREFIX} twice, and the catalog module refuses it, so which one holds "
             f"the records is not told — fix: keep one {PREFIX} entry in {NAMESPACE}.catalogs"
         )
     width = width_of(mine[0])
     if width is None:
-        raise CouldNotRun(
+        raise Broken(
             f"the {PREFIX} catalog in {DIALS} has a width that is not a whole number from 1 to {MAX_WIDTH}, "
             "so this check cannot number the records — "
             f"fix: set width to the digits of the records' names, or leave it out for {DEFAULT_WIDTH}"
         )
     if 10**width - 1 < THRESHOLD:
-        raise CouldNotRun(
+        raise Broken(
             f"the {PREFIX} catalog in {DIALS} has width {width}, which cannot number a record at "
             f"{THRESHOLD}, the first this check examines, so it would examine nothing — "
             f"fix: set width to at least {len(str(THRESHOLD))}, the digits of the records' names"
         )
     folder = folder_of(mine[0].get("territory"))
     if folder is None:
-        raise CouldNotRun(
+        raise Broken(
             f"the {PREFIX} catalog in {DIALS} has no single territory '<folder>/**', so this check cannot "
             "tell where the records are — "
             "fix: give it one territory pattern of that form, a folder with no glob character in it"
         )
     catalog = Catalog(folder, width, re.compile(rf"^{PREFIX}-([0-9]{{{width}}})-[a-z0-9-]+$"))
     if not (kit / folder).is_dir():
-        raise CouldNotRun(
+        raise Broken(
             f"{kit} has no {folder}/ directory, the folder the {PREFIX} catalog of {DIALS} declares — "
             f"fix: correct the {PREFIX} catalog's territory in {DIALS}, or restore the folder"
         )
     strays = sorted(path.name for path in (kit / folder).glob("*.md") if not catalog.stem.match(path.stem))
     if strays:
-        raise CouldNotRun(
+        raise Broken(
             f"{folder}/{strays[0]} does not have the form {PREFIX}-<{width} digits>-<slug> the {PREFIX} "
             "catalog declares, and a file this check cannot number it cannot examine — "
             f"fix: make the catalog's width in {DIALS} and the records' names agree"
@@ -410,7 +395,8 @@ def check_anchors(shown: str, text: str) -> list[Finding]:
         if m.group(1) is None:
             findings.append(
                 Finding(
-                    f"{shown}: ruling {handle} has no anchor",
+                    shown,
+                    f"ruling {handle} has no anchor",
                     WHY_ANCHOR,
                     f'write <a id="{key}"></a> right before **{handle}.**',
                 )
@@ -418,7 +404,8 @@ def check_anchors(shown: str, text: str) -> list[Finding]:
         elif m.group(2) != key:
             findings.append(
                 Finding(
-                    f'{shown}: ruling {handle} stands after the anchor "{m.group(2)}"',
+                    shown,
+                    f'ruling {handle} stands after the anchor "{m.group(2)}"',
                     WHY_ANCHOR,
                     f'make it <a id="{key}"></a>, the handle\'s own key',
                 )
@@ -434,7 +421,8 @@ def check_order(shown: str, ruled: str) -> list[Finding]:
         if int(number) != due:
             return [
                 Finding(
-                    f"{shown}: the ruling handles break their run at R{number}, where R{due} is due",
+                    shown,
+                    f"the ruling handles break their run at R{number}, where R{due} is due",
                     WHY_ORDER,
                     "renumber the rulings so they run R1, R2, … in document order, with the anchors "
                     "and the carry list, before the record's yes — an accepted record keeps its handles",
@@ -449,7 +437,8 @@ def handle_findings(shown: str, handles: list[str]) -> list[Finding]:
     if not handles:
         findings.append(
             Finding(
-                f"{shown}: no ruling item carries a handle",
+                shown,
+                "no ruling item carries a handle",
                 WHY_LIST,
                 "open every ruling item with a bold handle — **R1.**, **R2.** — a deferred trigger, "
                 "a fallback and an exception are items too",
@@ -457,7 +446,7 @@ def handle_findings(shown: str, handles: list[str]) -> list[Finding]:
         )
     for handle in sorted({h for h in handles if handles.count(h) > 1}):
         findings.append(
-            Finding(f"{shown}: handle {handle} opens two ruling items", WHY_LIST, "renumber one of them")
+            Finding(shown, f"handle {handle} opens two ruling items", WHY_LIST, "renumber one of them")
         )
     return findings
 
@@ -476,7 +465,8 @@ def home_findings(
     if not targets:
         findings.append(
             Finding(
-                f"{shown}: {parsed.group(1)} names no home",
+                shown,
+                f"{parsed.group(1)} names no home",
                 WHY_LIST,
                 PEND_IT
                 if pending
@@ -488,9 +478,7 @@ def home_findings(
         problem = home_problem(kit, catalog, record, target, pending)
         if problem:
             where = "is pending nowhere" if pending else "is carried nowhere that binds"
-            findings.append(
-                Finding(f"{shown}: {parsed.group(1)} {where} — {problem[0]}", WHY_LIST, problem[1])
-            )
+            findings.append(Finding(shown, f"{parsed.group(1)} {where} — {problem[0]}", WHY_LIST, problem[1]))
         elif pending and (closed := closed_task(kit, record, target)):
             notes.append(
                 f"NOTE: {record.stem}: {parsed.group(1)} was pending in {closed}, no longer active — "
@@ -514,7 +502,8 @@ def entry_findings(
     if not parsed:
         return [
             Finding(
-                f'{shown}: the carry-list entry "{entry[:60]}" does not open with its handles',
+                shown,
+                f'the carry-list entry "{entry[:60]}" does not open with its handles',
                 WHY_LIST,
                 'write it as "R1 — …" or "R1, R2 — …", with an em dash',
             )
@@ -525,7 +514,8 @@ def entry_findings(
         if handle not in handles:
             findings.append(
                 Finding(
-                    f"{shown}: the carry list names {handle}, which opens no ruling item",
+                    shown,
+                    f"the carry list names {handle}, which opens no ruling item",
                     WHY_LIST,
                     f"remove {handle} from the list, or give the item it means its handle",
                 )
@@ -541,16 +531,15 @@ def count_findings(shown: str, handles: list[str], seen: dict[str, int]) -> list
         if seen.get(handle, 0) == 0:
             findings.append(
                 Finding(
-                    f"{shown}: {handle} is missing from the carry list",
+                    shown,
+                    f"{handle} is missing from the carry list",
                     WHY_LIST,
                     f'add "{handle} — …" with the text that now states it, or "history only"',
                 )
             )
         elif seen[handle] > 1:
             findings.append(
-                Finding(
-                    f"{shown}: {handle} is listed {seen[handle]} times", WHY_LIST, "keep one entry for it"
-                )
+                Finding(shown, f"{handle} is listed {seen[handle]} times", WHY_LIST, "keep one entry for it")
             )
     return findings
 
@@ -562,7 +551,8 @@ def check_list(kit: Path, catalog: Catalog, record: Path) -> tuple[list[Finding]
     if not headings or headings[-1].group(1) != LAST_SECTION:
         return [
             Finding(
-                f'{shown}: the last section is not "{LAST_SECTION}"',
+                shown,
+                f'the last section is not "{LAST_SECTION}"',
                 WHY_LIST,
                 f'close the record with "## {LAST_SECTION}": one entry per ruling item, '
                 '"R1 — [document](path#anchor), rule 2" or "R3 — history only: a one-time act"',
@@ -594,7 +584,7 @@ def git(kit: Path, *args: str) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(["git", "-C", str(kit), *args], capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
-        raise CouldNotRun("git is not installed — fix: install git and rerun") from exc
+        raise Broken("git is not installed — fix: install git and rerun") from exc
 
 
 @dataclass(frozen=True)
@@ -606,9 +596,9 @@ class Acceptance:
 
 def acceptances(kit: Path) -> list[Acceptance]:
     if git(kit, "rev-parse", "--git-dir").returncode != 0:
-        raise CouldNotRun(f"{kit} is not a git repository — fix: run the script from a checkout of the kit")
+        raise Broken(f"{kit} is not a git repository — fix: run the script from a checkout of the kit")
     if git(kit, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
-        raise CouldNotRun(
+        raise Broken(
             "the clone is shallow, so acceptance commits may be out of reach — fix: git fetch --unshallow"
         )
     if git(kit, "rev-parse", "--verify", "-q", "HEAD").returncode != 0:
@@ -621,9 +611,7 @@ def acceptances(kit: Path) -> list[Acceptance]:
     # and the first field, the commit, would hold it
     log = git(kit, "-c", "log.showSignature=false", "log", "--topo-order", f"--format={form}")
     if log.returncode != 0:
-        raise CouldNotRun(
-            f"git log failed: {log.stderr.strip()} — fix: run the script from a checkout of the kit"
-        )
+        raise Broken(f"git log failed: {log.stderr.strip()} — fix: run the script from a checkout of the kit")
     found = []
     for chunk in log.stdout.split("\x01"):
         parts = chunk.strip("\n").split("\x00")
@@ -633,7 +621,7 @@ def acceptances(kit: Path) -> list[Acceptance]:
             version = git(kit, "version")
             lines = (version.stdout if version.returncode == 0 else version.stderr).strip().splitlines()
             said = lines[0] if lines else ""
-            raise CouldNotRun(
+            raise Broken(
                 "git does not know the trailer options this check reads (key, valueonly, separator): "
                 + (said if version.returncode == 0 else f"git version failed: {said}")
                 + " — fix: install a newer git (https://git-scm.com/downloads)"
@@ -667,9 +655,7 @@ def renames(kit: Path) -> dict[str, tuple[str, str]]:
         "--format=%x01%H",
     )
     if log.returncode != 0:
-        raise CouldNotRun(
-            f"git log failed: {log.stderr.strip()} — fix: run the script from a checkout of the kit"
-        )
+        raise Broken(f"git log failed: {log.stderr.strip()} — fix: run the script from a checkout of the kit")
     found: dict[str, tuple[str, str]] = {}
     for chunk in log.stdout.split("\x01")[1:]:
         lines = chunk.strip("\n").splitlines()
@@ -718,6 +704,7 @@ def check_receipt(
     if not acceptance.receipts:
         return [
             Finding(
+                "",
                 f"{where} and names no carry audit",
                 WHY_RECEIPT,
                 "run the audit, then accept again in the merge commit of a new pull request, "
@@ -732,6 +719,7 @@ def check_receipt(
         if not parsed:
             findings.append(
                 Finding(
+                    "",
                     f'{where} with a receipt that cannot be read: "{receipt}"',
                     WHY_RECEIPT,
                     f'write it as "{RECEIPT_FORM}"' + AGAIN,
@@ -742,6 +730,7 @@ def check_receipt(
         if records == 0:
             findings.append(
                 Finding(
+                    "",
                     f"{where} on an audit that read 0 records",
                     WHY_RECEIPT,
                     "an audit reads at least the record it accepts; run it" + AGAIN,
@@ -750,6 +739,7 @@ def check_receipt(
         if fixed + justified != found:
             findings.append(
                 Finding(
+                    "",
                     f"{where}: {found} findings, of which {fixed} fixed and {justified} justified — "
                     f"{found - fixed - justified} unaccounted for",
                     WHY_RECEIPT,
@@ -759,6 +749,7 @@ def check_receipt(
         if git(kit, "merge-base", "--is-ancestor", f"{at}^{{commit}}", acceptance.commit).returncode != 0:
             findings.append(
                 Finding(
+                    "",
                     f"{where} on an audit at {at}, which is not a commit before it",
                     WHY_RECEIPT,
                     "name the commit the readers were pinned to; it is in the history the acceptance "
@@ -768,6 +759,7 @@ def check_receipt(
         elif f"{record_id}.md" not in files_at(kit, listings, at):
             findings.append(
                 Finding(
+                    "",
                     f"{where} on an audit at {at}, where the record did not exist yet",
                     WHY_RECEIPT,
                     "an audit reads the record it accepts: commit the record, pin the readers to that commit "
@@ -833,16 +825,11 @@ def report(findings: list[Finding], notes: list[str], records: int, anchored: in
     )
     for note in notes:
         print(note)
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(
-        "GREEN: every ruling item names its home and carries its anchor, every acceptance names its audit"
+    green = (
+        "every ruling item names its home and carries its anchor, every acceptance names its audit"
         f" — {counts}"
     )
-    return EXIT_GREEN
+    return kit_check.report(findings, green, counts)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -867,7 +854,7 @@ def compute_scope(kit: Path, base: str, module: str | None) -> tuple[dict[str, s
     twice, or without its end anchor `t5` while a later one stands, is a failure to run."""
     catalog = load_catalog(kit)
     if git(kit, "rev-parse", "--verify", "-q", f"{base}^{{commit}}").returncode != 0:
-        raise CouldNotRun(f"{base} names no commit — fix: pass the commit the change started from")
+        raise Broken(f"{base} names no commit — fix: pass the commit the change started from")
 
     def names(*args: str) -> set[str]:
         return set(git(kit, *args).stdout.split())
@@ -885,14 +872,14 @@ def compute_scope(kit: Path, base: str, module: str | None) -> tuple[dict[str, s
     if module:
         document = kit / "modules" / module / "MODULE.md"
         if not document.is_file():
-            raise CouldNotRun(
+            raise Broken(
                 f"modules/{module}/MODULE.md does not exist, so the records it cites cannot be read — "
                 "fix: name a module under modules/"
             )
         try:
             decisions = section(document.read_text(encoding="utf-8"), "t4", f"modules/{module}/MODULE.md")
         except DocumentError as bad:
-            raise CouldNotRun(str(bad)) from bad
+            raise Broken(str(bad)) from bad
         for cited in cited_files(kit, document, "\n".join(line for _, line in decisions)):
             if cited.startswith(catalog.folder + "/"):
                 full.setdefault(Path(cited).stem, "cited")
@@ -1026,7 +1013,7 @@ def commit(root: Path, message: str) -> str:
     git(root, "add", "-A")
     done = git(root, *who, "commit", "-q", "--allow-empty", "-m", message)
     if done.returncode != 0:
-        raise CouldNotRun(
+        raise Broken(
             f"git commit failed in the self-test: {done.stderr.strip()} — fix: check the git installation"
         )
     return git(root, "rev-parse", "HEAD").stdout.strip()
@@ -1068,7 +1055,7 @@ def fake_signer(root: Path, tools: Path) -> Path:
         ("log.showSignature", "true"),
     ):
         if git(root, "config", key, value).returncode != 0:
-            raise CouldNotRun(f"git config {key} failed in the self-test — fix: check the git installation")
+            raise Broken(f"git config {key} failed in the self-test — fix: check the git installation")
     return log
 
 
@@ -1080,7 +1067,7 @@ def signed_merge(root: Path, message: str) -> None:
     git(root, "checkout", "-q", "-")
     done = git(root, *who, "merge", "--no-ff", "-S", "-m", message, "side")
     if done.returncode != 0:
-        raise CouldNotRun(
+        raise Broken(
             f"git merge -S failed in the self-test: {done.stderr.strip()} — fix: check the git installation"
         )
 
@@ -1123,20 +1110,6 @@ def fake_logging_git(tools: Path, real: str) -> Path:
 
 def lists(root: Path, record: Path) -> tuple[list[Finding], list[str]]:
     return check_list(root, load_catalog(root), record)
-
-
-@dataclass
-class Tally:
-    """The cases of the self-test judged so far, and how many of them failed."""
-
-    total: int = 0
-    failed: int = 0
-
-    def judge(self, ok: bool, text: str) -> None:
-        """Count one case and print its line."""
-        self.total += 1
-        self.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {text}")
 
 
 HOME = "../policies/p.md"  # the home the sample record's carry list links
@@ -1223,7 +1196,7 @@ def run_older_records(t: Tally) -> None:
             (root / DEFAULT_LAYOUT.folder / f"{old}.md").write_text(old_envelope + body, encoding="utf-8")
             commit(root, "the records land")
             found = check_kit(root)[0]
-        red = any(f"{old}.md" in f.headline for f in found)
+        red = any(f"{old}.md" in f.place for f in found)
         t.judge(red == want_red, name)
 
 
@@ -1246,7 +1219,7 @@ def run_readme_homes(t: Tally, wrong_lists: dict[str, Callable[[str], str]]) -> 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             found = lists(root, sample_kit(root, damage(GOOD_RECORD)))[0]
-        t.judge(len(found) == 1 and found[0].headline.endswith(ending) and found[0].fix == fix, name)
+        t.judge(len(found) == 1 and found[0].what.endswith(ending) and found[0].fix == fix, name)
 
 
 def run_closed_pending(t: Tally) -> None:
@@ -1325,8 +1298,8 @@ def run_orders(t: Tally) -> None:
             sample_kit(root)
             record = root / DEFAULT_LAYOUT.folder / f"dec-{number:0{DEFAULT_LAYOUT.width}d}-order.md"
             record.write_text(record_of_handles(handles, fence), encoding="utf-8")
-            found = [f for f in lists(root, record)[0] if "their run" in f.headline]
-        t.judge((not found) if tail is None else (len(found) == 1 and found[0].headline.endswith(tail)), name)
+            found = [f for f in lists(root, record)[0] if "their run" in f.what]
+        t.judge((not found) if tail is None else (len(found) == 1 and found[0].what.endswith(tail)), name)
 
 
 def run_receipts(t: Tally) -> None:
@@ -1413,7 +1386,7 @@ def run_signed_merge(t: Tally) -> None:
 
 
 # the check and the kit files it imports, which a case that runs the check as a program copies
-OWN_FILES = ("check-carry-lists.py", "kit_listing.py", "kit_module_doc.py")
+OWN_FILES = ("check-carry-lists.py", "kit_check.py", "kit_listing.py", "kit_module_doc.py")
 
 
 def run_old_git(t: Tally) -> None:
@@ -1481,9 +1454,8 @@ def run_no_shared_package(t: Tally) -> None:
             "BROKEN: the check could not run — 0 records examined",
         ]
     ok = ran.returncode == EXIT_BROKEN and ran.stdout.splitlines() == wanted and not ran.stderr
-    t.judge(ok, "a kit with no shared package is named, with what to restore, exit 1")
-    if not ok:
-        print(f"        got {ran.returncode} {ran.stdout!r} {ran.stderr[-300:]!r}")
+    got = f"{ran.returncode} {ran.stdout!r} {ran.stderr[-300:]!r}"
+    t.judge(ok, "a kit with no shared package is named, with what to restore, exit 1", got)
 
 
 def run_quoted_placeholder(t: Tally) -> None:
@@ -1497,8 +1469,8 @@ def run_quoted_placeholder(t: Tally) -> None:
         commit(root, RIGHT.format(at=pinned[:12]) + "Carry-Audit: the %(trailers placeholder, quoted\n")
         try:
             findings, _, _, _ = check_kit(root)
-            ok = any("cannot be read" in finding.headline for finding in findings)
-        except CouldNotRun:
+            ok = any("cannot be read" in finding.what for finding in findings)
+        except Broken:
             ok = False
     t.judge(ok, "a receipt that quotes the placeholder is read, not a git too old")
 
@@ -1635,7 +1607,7 @@ def run_unscopable(t: Tally) -> None:
             try:
                 compute_scope(root, base, "m")
                 ok = False
-            except CouldNotRun as bad:
+            except Broken as bad:
                 ok = said in str(bad) and "modules/m/MODULE.md" in str(bad) and "— fix:" in str(bad)
         t.judge(ok, f"the scope: a module document {name} cannot be scoped")
 
@@ -1653,7 +1625,7 @@ def run_on_dials(dials: str | None) -> tuple[str, int]:
             (root / DIALS).write_text(dials, encoding="utf-8")
         try:
             return "", check_kit(root)[2]
-        except CouldNotRun as bad:
+        except Broken as bad:
             return str(bad), 0
 
 
@@ -1757,7 +1729,7 @@ def run_dials_reads(t: Tally) -> None:
         try:
             check_kit(root)
             said = ""
-        except CouldNotRun as bad:
+        except Broken as bad:
             said = str(bad)
     t.judge(
         f"{DIALS} cannot be read" in said and "utf-8" in said and "— fix:" in said,
@@ -1771,7 +1743,7 @@ def run_dials_reads(t: Tally) -> None:
             (root / DIALS).write_text(dials_file(str(width), in_folder), encoding="utf-8")
             try:
                 stem = load_catalog(root).stem
-            except CouldNotRun:
+            except Broken:
                 widths_ok = False
                 continue
         digits = "1" * width
@@ -1825,7 +1797,7 @@ def stray_said(strays: tuple[str, ...], scoped: bool) -> str:
                 compute_scope(root, base, None)
             else:
                 check_kit(root)
-        except CouldNotRun as bad:
+        except Broken as bad:
             return str(bad)
     return ""
 
@@ -1928,7 +1900,7 @@ def run_both_receipts(t: Tally) -> None:
         pending = GOOD_RECORD.replace(SAMPLE, BOTH.sample).replace("(../plan.md)", f"({BOTH.sample}.md)")
         found, _ = lists(root, sample_kit(root, pending, BOTH))
     t.judge(
-        len(found) == 1 and "pending nowhere" in found[0].headline,
+        len(found) == 1 and "pending nowhere" in found[0].what,
         "in a catalog of docs/records, pending intent in another record is red: the folder is the dials'",
     )
 
@@ -1999,7 +1971,7 @@ def run_renamed(t: Tally) -> None:
         commit(root, RIGHT_FOR.format(id=renamed, at=pinned[:12]))
         findings, _, _, _ = check_kit(root)
     t.judge(
-        len(findings) == 1 and "did not exist yet" in findings[0].headline,
+        len(findings) == 1 and "did not exist yet" in findings[0].what,
         "a record that stood under another id at the audit commit did not exist yet there: red",
     )
 
@@ -2115,9 +2087,9 @@ def run_envelope_forms(t: Tally) -> None:
             record = sample_kit(root, line_end=line_end, closer=closer, bom=mark)
             green = not lists(root, record)[0]
             record.write_text(GOOD_RECORD.replace(HOME, "../policies/old.md"), encoding="utf-8")
-            not_in_force = [f.headline.split(" — ")[-1] for f in lists(root, record)[0]]
+            not_in_force = [f.what.split(" — ")[-1] for f in lists(root, record)[0]]
             record.write_text(GOOD_RECORD.replace(HOME, "../research/r.md"), encoding="utf-8")
-            not_binding = [f.headline.split(" — ")[-1] for f in lists(root, record)[0]]
+            not_binding = [f.what.split(" — ")[-1] for f in lists(root, record)[0]]
         t.judge(
             green
             and not_in_force
@@ -2165,7 +2137,7 @@ def run_envelope_reads(t: Tally) -> None:
         try:
             load_catalog(root)
             deep_said = "no failure"
-        except CouldNotRun as bad:
+        except Broken as bad:
             deep_said = str(bad)
         except RecursionError:
             deep_said = "RecursionError"
@@ -2185,7 +2157,7 @@ def run_envelope_reads(t: Tally) -> None:
         for name, extra in (("nested past the depth", deep), ("that does not load", "[")):
             home.write_text(f"---\nid: p\ntype: current-state\nstatus: active\nextra: {extra}\n---\nmore\n")
             try:
-                found[name] = [f.headline for f in lists(root, deep_record)[0]]
+                found[name] = [f"{f.place}: {f.what}" for f in lists(root, deep_record)[0]]
             except RecursionError:
                 found[name] = ["RecursionError"]
     unbound = (  # typed by hand
@@ -2206,7 +2178,7 @@ def run_envelope_reads(t: Tally) -> None:
             encoding="utf-8",
             newline="",
         )
-        crlf_found = [f.headline for f in lists(root, crlf_record)[0]]
+        crlf_found = [f.what for f in lists(root, crlf_record)[0]]
     t.judge(
         crlf_green and len(crlf_found) == 1 and "ruling R2 has no anchor" in crlf_found[0],
         "a record written with CRLF: its list is read and its missing anchor is found, as on LF",
@@ -2243,35 +2215,23 @@ def self_test() -> int:
     run_accepted_again(t)
     run_envelope_forms(t)
     run_envelope_reads(t)
-    print(f"{t.total - t.failed}/{t.total} cases green")
-    return EXIT_GREEN if t.failed == 0 else EXIT_RED
+    return t.close()
+
+
+def options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--scope", nargs="+", metavar=("BASE", "MODULE"))
+
+
+def judge(args: argparse.Namespace) -> int:
+    if args.scope:
+        return scope(KIT, args.scope[0], args.scope[1] if len(args.scope) == 2 else None)
+    return report(*check_kit(KIT))
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-carry-lists", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--scope", nargs="+", metavar=("BASE", "MODULE"))
-    try:
-        args = parser.parse_args(argv)
-        if args.scope and len(args.scope) > 2:
-            raise SystemExit(2)
-    except SystemExit:
-        print(
-            "BROKEN: misinvocation — fix: run with no arguments, with --scope BASE [MODULE], "
-            "or with --self-test"
-        )
-        print("BROKEN: the check could not run — 0 records examined")
-        return EXIT_BROKEN
-    try:
-        if args.self_test:
-            return self_test()
-        if args.scope:
-            return scope(KIT, args.scope[0], args.scope[1] if len(args.scope) == 2 else None)
-        return report(*check_kit(KIT))
-    except CouldNotRun as failure:
-        print(f"BROKEN: {failure}")
-        print("BROKEN: the check could not run — 0 records examined")
-        return EXIT_BROKEN
+    return CHECK.main(
+        argv, judge, self_test, options=options, wrong=lambda args: bool(args.scope and len(args.scope) > 2)
+    )
 
 
 if __name__ == "__main__":
