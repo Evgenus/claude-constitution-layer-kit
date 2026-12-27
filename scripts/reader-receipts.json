@@ -59,6 +59,24 @@
     "model": "claude-sonnet-5",
     "rounds": 3
   },
+  "const-styling": {
+    "at": "2026-12-26T21:32:39Z",
+    "cases": 16,
+    "claude": "2.1.282",
+    "cost": 0.1193,
+    "counts": {
+      "another name": 0,
+      "as wanted": 48,
+      "false alarm": 0,
+      "false right": 0,
+      "to a person": 0
+    },
+    "failed_before": 0,
+    "hash": "sha256:79f55f534a37936e91e3b40691ca78040ab97ea3c70aaed716281f78d1190da6",
+    "missed": {},
+    "model": "claude-sonnet-5",
+    "rounds": 3
+  },
   "const-task-close": {
     "at": "2026-12-25T17:21:17Z",
     "cases": 96,
