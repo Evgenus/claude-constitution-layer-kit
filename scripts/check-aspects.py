@@ -192,7 +192,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 from importlib.machinery import ModuleSpec
@@ -213,7 +213,9 @@ from kit_evals import (
     read_receipts,
     write_receipts,
 )
+from kit_listing import listed_in_reverse
 from kit_module_doc import CLAUDE_PIN, DocumentError, cells, module_folders, pinned_claude, section
+from kit_pins import install_all
 
 KIT = Path(__file__).resolve().parent.parent
 EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
@@ -1033,20 +1035,6 @@ def run_once(
     return done, None
 
 
-def pins(*names: str) -> str:
-    """The install command of the named packages at the versions the kit's CI pins, read from the
-    workflow, which alone names them."""
-    try:
-        text = kit_coverage.WORKFLOW.read_text(encoding="utf-8")
-    except OSError:
-        text = ""
-    wanted = []
-    for name in names:
-        found = re.search(rf'"{re.escape(name)}==([^"\s]+)"', text)
-        wanted.append(f'"{name}=={found[1]}"' if found else name)
-    return f"{sys.executable} -m pip install {' '.join(wanted)}"
-
-
 def echo(module: Module, done: subprocess.CompletedProcess[str]) -> None:
     """A run that exited other than 0, printed whole, stdout then stderr, under one line naming it."""
     print(f"the runner of {module.name} exited {done.returncode}; its output, as it printed it:")
@@ -1147,7 +1135,7 @@ def run_runner(root: Path, module: Module) -> dict[int, bool]:
         named = ["pytest", *(["pytest-xdist"] if jobs else [])]
         raise Broken(
             f"{' and '.join(missing)} not installed for {sys.executable}, and the tests of {module.name}"
-            f" run under pytest{f' with -n {jobs}' if jobs else ''} — fix: {pins(*named)}"
+            f" run under pytest{f' with -n {jobs}' if jobs else ''} — fix: {install_all(*named)}"
         )
     base = [f"modules/{module.name}/tests", "-p", "no:cacheprovider", "-W", "error", "-q"]
     collect = subprocess.run(
@@ -2095,23 +2083,6 @@ def self_test_shared() -> tuple[int, int]:
     return tally.failed, tally.total
 
 
-@contextlib.contextmanager
-def listed_in_reverse() -> Iterator[None]:
-    """For the cases inside, `Path.iterdir` yields its entries sorted by name and reversed, whatever the
-    filesystem lists: a case that holds an order is then red on every filesystem for a check that does not
-    sort, never by the chance of a listing that happens to be unsorted. Restored on leaving."""
-    real = Path.iterdir
-
-    def reversed_iterdir(self: Path) -> Iterator[Path]:
-        return iter(sorted(real(self), key=lambda path: path.name, reverse=True))
-
-    Path.iterdir = reversed_iterdir  # type: ignore[method-assign,assignment]
-    try:
-        yield
-    finally:
-        Path.iterdir = real  # type: ignore[method-assign]
-
-
 def main_over(root: Path, argv: list[str]) -> tuple[int, list[str]]:
     """`main` as the command line runs it, over the tree `root` for the kit: its exit and the lines it
     printed."""
@@ -2279,7 +2250,8 @@ def case_acceptance(tally: Tally) -> None:
     if missing:
         tally.record(False)
         print(
-            f"[FAIL] acceptance: {', '.join(missing)} not installed — fix: {pins('pytest', 'pytest-xdist')}"
+            f"[FAIL] acceptance: {', '.join(missing)} not installed — fix:"
+            f" {install_all('pytest', 'pytest-xdist')}"
         )
         return
     for name, (mode, extra, args, code, said) in acceptance_cases().items():

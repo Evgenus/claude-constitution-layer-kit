@@ -26,26 +26,31 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import importlib.util
 import io
 import os
-import re
-import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from unittest import mock
+
+from kit_pins import install_all
+from kit_pytest import (
+    EXIT_BROKEN,
+    EXIT_GREEN,
+    EXIT_RED,
+    Broken,
+    Counts,
+    Have,
+    Suite,
+    Verdict,
+    installed,
+)
 
 KIT = Path(__file__).resolve().parent.parent
 SHARED = Path("shared")
 TESTS = SHARED / "tests"
 PACKAGE = SHARED / "constitution_layer_kit"
-WORKFLOW = KIT / ".github" / "workflows" / "gates.yml"
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
-PYTEST_RED, PYTEST_NONE = 1, 5  # pytest's exits when a test failed and when none was collected
-RUNNER_TIMEOUT = 540.0  # seconds the pytest run may take: under the ten minutes a foreground command gets
+SUITE = Suite(TESTS.as_posix(), "test", f"PYTHONPATH=shared python3 -m pytest {TESTS.as_posix()} -W error")
 WHAT = "the tests of the shared package's own folder do not pass"
 WHY = (
     "they alone test the feedback tools and the shared parts of the diagnosis by themselves, so a defect"
@@ -53,94 +58,18 @@ WHY = (
 )
 FIX = (
     f"read pytest's output above and repair the code under {PACKAGE.as_posix()} or the test under"
-    f" {TESTS.as_posix()}; rerun with PYTHONPATH=shared python3 -m pytest {TESTS.as_posix()} -W error"
+    f" {TESTS.as_posix()}; rerun with {SUITE.command}"
 )
 NONE_COLLECTED = "no test was collected"
-SUMMARY = re.compile(r"(\d+) (passed|failed|skipped|errors?)")
-COMMAND = f"PYTHONPATH=shared python3 -m pytest {TESTS.as_posix()} -W error"
+PYTEST_NONE = 5  # pytest's exit when no test was collected
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it, `output` what pytest printed."""
-
-    def __init__(self, message: str, output: str = "") -> None:
-        super().__init__(message)
-        self.output = output
-
-
-@dataclass(frozen=True)
-class Counts:
-    passed: int
-    failed: int
-    skipped: int
-
-
-@dataclass(frozen=True)
-class Verdict:
-    code: int
-    counts: Counts
-    output: str  # pytest's own output, as it printed it
-
-
-Have = Callable[[str], bool]  # whether a package is installed for this interpreter
-
-
-def installed(package: str) -> bool:
-    return importlib.util.find_spec(package) is not None
-
-
-def pins(*names: str) -> str:
-    """The install command of the named packages at the versions the kit's CI pins, read from the workflow,
-    which alone names them."""
-    try:
-        text = WORKFLOW.read_text(encoding="utf-8")
-    except OSError:
-        text = ""
-    wanted = []
-    for name in names:
-        found = re.search(rf'"{re.escape(name)}==([^"\s]+)"', text)
-        wanted.append(f'"{name}=={found[1]}"' if found else name)
-    return f"{sys.executable} -m pip install {' '.join(wanted)}"
-
-
-def counts_of(text: str) -> Counts:
-    """The numbers of pytest's summary line, the last line of its quiet output."""
-    lines = [line for line in text.splitlines() if line.strip()]
-    found = {kind: int(number) for number, kind in SUMMARY.findall(lines[-1] if lines else "")}
-    if not found:
-        raise Broken(
-            f"pytest's summary line was not read ({lines[-1] if lines else 'no output'!r}) — fix: run"
-            f" {COMMAND} and read its last line",
-            text,
-        )
-    failed = found.get("failed", 0) + found.get("error", 0) + found.get("errors", 0)
-    return Counts(found.get("passed", 0), failed, found.get("skipped", 0))
-
-
-def last_words(done: subprocess.CompletedProcess[str]) -> str:
-    lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
-    return lines[-1].strip() if lines else "no output"
-
-
-def run_pytest(root: Path) -> subprocess.CompletedProcess[str]:
-    """pytest once on `root`'s shared/tests, from `root`, with `root`'s shared/ first on PYTHONPATH, before
-    whatever the check was started with."""
+def environment(root: Path) -> dict[str, str]:
+    """The check's own environment, with `root`'s shared/ first on PYTHONPATH, before whatever the check was
+    started with."""
     inherited = os.environ.get("PYTHONPATH", "")
     path = os.pathsep.join(part for part in (str((root / SHARED).resolve()), inherited) if part)
-    try:
-        return subprocess.run(
-            [sys.executable, "-m", "pytest", TESTS.as_posix(), "-p", "no:cacheprovider", "-W", "error", "-q"],
-            cwd=root,
-            env={**os.environ, "PYTHONPATH": path},
-            capture_output=True,
-            text=True,
-            timeout=RUNNER_TIMEOUT,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        raise Broken(
-            f"pytest did not end in {RUNNER_TIMEOUT:g} s — fix: run {COMMAND} and find the test that waits"
-        ) from None
+    return {**os.environ, "PYTHONPATH": path}
 
 
 def examine(root: Path, have: Have = installed) -> Verdict:
@@ -148,7 +77,7 @@ def examine(root: Path, have: Have = installed) -> Verdict:
     if not have("pytest"):
         raise Broken(
             f"pytest not installed for {sys.executable}, and the shared package's tests run under it — fix:"
-            f" {pins('pytest')}"
+            f" {install_all('pytest')}"
         )
     if not (root / TESTS).is_dir():
         raise Broken(f"{TESTS.as_posix()} is gone — fix: restore it, git restore {TESTS.as_posix()}")
@@ -157,24 +86,10 @@ def examine(root: Path, have: Have = installed) -> Verdict:
             f"{PACKAGE.as_posix()} is gone: it holds no __init__.py — fix: restore it, git restore"
             f" {PACKAGE.as_posix()}"
         )
-    done = run_pytest(root)
-    output = done.stdout + done.stderr
+    done = SUITE.run(root, TESTS.as_posix(), env=environment(root))
     if done.returncode == PYTEST_NONE:
-        return Verdict(EXIT_RED, Counts(0, 0, 0), output)
-    if done.returncode not in (EXIT_GREEN, PYTEST_RED):
-        raise Broken(
-            f"pytest exited {done.returncode} on the tests of {TESTS.as_posix()}: {last_words(done)} — fix:"
-            f" run {COMMAND} and repair what it names",
-            output,
-        )
-    counts = counts_of(done.stdout)
-    if (done.returncode == EXIT_GREEN) != (counts.failed == 0) or counts.passed + counts.failed == 0:
-        raise Broken(
-            f"pytest exited {done.returncode} against its own summary ({last_words(done)}) — fix: run"
-            f" {COMMAND}",
-            output,
-        )
-    return Verdict(EXIT_GREEN if done.returncode == EXIT_GREEN else EXIT_RED, counts, output)
+        return Verdict(EXIT_RED, Counts(0, 0, 0), done.stdout + done.stderr)
+    return SUITE.verdict(done)
 
 
 def report(verdict: Verdict) -> int:
@@ -186,7 +101,7 @@ def report(verdict: Verdict) -> int:
         )
         return EXIT_GREEN
     print(verdict.output.rstrip())
-    if counts.passed + counts.failed + counts.skipped == 0:
+    if counts.run + counts.skipped == 0:
         print(f"RED: {WHAT} — {NONE_COLLECTED} ({TESTS.as_posix()})")
     else:
         print(
