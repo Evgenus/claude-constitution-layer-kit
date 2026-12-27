@@ -13,6 +13,7 @@ from constitution_layer_kit.messages import echoed
 
 from . import messages, rules
 from .model import (
+    ACCEPTED,
     DEFAULT_GRADE_CEILING,
     DEFAULT_LEVELS,
     DEFAULT_SENTENCE_WORDS,
@@ -33,6 +34,7 @@ KEYS = (
     "simpler",
     "exceptions",
     "departures",
+    ACCEPTED,  # any value of `accepted` is taken here: the checks of the diagnosis judge it
 )
 ENTRY_KEYS = ("paths", "allow", "reason")
 

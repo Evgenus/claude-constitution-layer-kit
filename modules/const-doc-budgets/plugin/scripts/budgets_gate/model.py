@@ -11,6 +11,7 @@ from enum import StrEnum
 WINDOW_DAYS = 30  # a ceiling blocks only on this many days of observed data or more
 MARGIN_PERCENT = 10  # the rule of thumb: the window's longest document plus this many percent ...
 ROUND_TO = 1000  # ... rounded up to a multiple of this
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Level(StrEnum):

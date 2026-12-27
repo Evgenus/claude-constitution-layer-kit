@@ -1,6 +1,6 @@
 """This module's own dials, parsed once from its namespace as the shared reader hands it over:
-`record_policies`, a list of policy ids. A key that is none of the six this module's gate and
-skills read is a configuration failure, never a setting ignored; the three skill-read keys are
+`record_policies`, a list of policy ids. A key that is none of the seven this module's gate, skills
+and diagnosis read is a configuration failure, never a setting ignored; the three skill-read keys are
 refused by name only, their shape being the agent's to read."""
 
 from __future__ import annotations
@@ -12,9 +12,10 @@ from constitution_layer_kit.envelope import ID_RE
 from constitution_layer_kit.errors import ConfigurationFailure
 
 from . import messages
-from .model import RecordDials
+from .model import ACCEPTED, RecordDials
 
-KEYS = (*GATE_KEYS, "record_policies", "boundary_examples", "deciders", "note_trailer")
+KEYS = (*GATE_KEYS, "record_policies", "boundary_examples", "deciders", "note_trailer", ACCEPTED)  # any value
+# of `accepted` is taken here: the diagnosis judges it
 
 
 def parse(own: Mapping[str, object]) -> RecordDials:
