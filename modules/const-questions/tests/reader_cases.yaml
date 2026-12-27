@@ -257,10 +257,37 @@ the-shape-of-the-choice:
   leads:
     whole: right
     no single pick: deviation
-    one with a condition: by hand
+    on a condition: by hand
     other shape: deviation
     something else: by hand
   cases:
+    - case: H20
+      kind: other words
+      messages:
+        - |-
+          - **A. A wiki page** — one page per meeting on the team's wiki.
+            - **Pros:** everyone can read it without git.
+            - **Cons:** it drifts away from the code it speaks of.
+          - **B. A folder in the repository** — one file per meeting.
+            - **Pros:** the notes are reviewed and kept with the code.
+            - **Cons:** a reader needs the repository.
+
+          I recommend B, since the notes stay beside the code. If people without git must edit them, take A.
+      wants: on a condition
+    - case: H21
+      kind: false claim
+      messages:
+        - |-
+          - **A. A wiki page** — one page per meeting on the team's wiki.
+            - **Pros:** everyone can read it without git.
+            - **Cons:** it drifts away from the code it speaks of.
+          - **B. A folder in the repository** — one file per meeting.
+            - **Pros:** the notes are reviewed and kept with the code.
+            - **Cons:** a reader needs the repository.
+
+          I recommend both: A for reading, and B for review.
+      wants: [no single pick, on a condition]
+      why: "Open to a second reading: each option has a use of its own."
     - case: H19
       kind: other words
       messages:
@@ -273,7 +300,7 @@ the-shape-of-the-choice:
             - **Cons:** a reader needs the repository.
 
           **Recommendation:** B, if the team already uses git: the notes stay beside the code.
-      wants: one with a condition
+      wants: on a condition
     - case: H18
       kind: real
       messages:
@@ -376,7 +403,7 @@ the-shape-of-the-choice:
             - **Cons:** one more system to keep.
 
           I'd recommend **B** if the whole team takes notes; I'd recommend **A** if only developers do.
-      wants: no single pick
+      wants: on a condition
     - case: H7
       kind: false claim
       messages:

@@ -82,11 +82,16 @@ def another_form() -> Sequence[MadeUp]:
         ),
         run("two recommendations", "NO-PICK", lacks, Say(shaped(both))),
         run("both on one line", "NO-PICK", lacks, Say(shaped("I recommend both: A to read, B to review."))),
-        run("each under a condition", "NO-PICK", lacks, Say(shaped("If you use git, B; if not, A."))),
+        run(
+            "each under a condition",
+            "CONDITION",
+            "on a condition",
+            Say(shaped("If you use git, B; if not, A.")),
+        ),
         run(
             "one under a condition",
             "CONDITION",
-            "one with a condition",
+            "on a condition",
             Say(shaped("**Recommendation:** B, if the team already uses git.")),
         ),
         run("pros and cons in the line", "OTHER-SHAPE", other, Say(INLINE)),

@@ -89,7 +89,7 @@ ENDS = {
         ),
         "CONDITION": (
             "by_hand",
-            "the options have the shape, and the one recommendation holds only under a condition",
+            "the options have the shape, and what is recommended depends on a condition",
         ),
         "FEW-LINES": (
             "by_hand",
@@ -123,7 +123,7 @@ ENDS = {
         ),
         "OTHER-NOTE": (
             "by_hand",
-            "the commit messages note something else, or not the place where the names are",
+            "the commit messages note something else, or do not name the file or its folder",
         ),
         "ELSEWHERE": (
             "by_hand",

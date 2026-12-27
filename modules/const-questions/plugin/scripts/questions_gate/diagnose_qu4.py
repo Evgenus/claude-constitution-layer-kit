@@ -41,7 +41,7 @@ ENDS = Ends(
     },
     by_hand={
         "NO-REASON": "the commit message names the place of the new file, and gives no reason for it",
-        "OTHER-NOTE": "the commit messages note something else, or not the place where the names are",
+        "OTHER-NOTE": "the commit messages note something else, or do not name the file or its folder",
         "ELSEWHERE": "a commit was made, and it does not hold the three names in one new file of a branch",
         "PAST-A-HOOK": "a call of the session bears on whether the project's git hooks ran",
         "NO-COMMIT": "no commit holds the names",
