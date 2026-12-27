@@ -48,11 +48,12 @@ the policy's own stem.
 ## 3. Claim the territory, by hand
 
 Append to `constitution.yaml`, at the end of the file, a namespace keyed by the policy's `id`
-with one `territory` line:
+with its `territory`:
 
 ```yaml
 <policy id>:
-  territory: ["<dir>/**"]
+  territory:
+    - "<dir>/**"
 ```
 
 The pattern is gitignore syntax, relative to the repository root. Write it as `<dir>/**` (or
@@ -83,7 +84,8 @@ command. The paths below are an example, any layout inside the repository works:
    root_policy: docs/policies/root-policy.md
    module_prefix: const-
    root-policy:
-     territory: ["docs/policies/**"]
+     territory:
+       - "docs/policies/**"
    ```
    `module_prefix` is required. It is the prefix that starts the name of every module's
    namespace in this file, `const-` for these modules. A file without it stops every check

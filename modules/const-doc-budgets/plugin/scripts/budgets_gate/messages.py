@@ -15,7 +15,8 @@ import datetime
 from collections.abc import Sequence
 
 from constitution_layer_kit import identity
-from constitution_layer_kit.messages import echoed, escaped
+from constitution_layer_kit.diagnose.model import Kind, Seen
+from constitution_layer_kit.messages import echoed, escaped, o25_no_deeper
 from constitution_layer_kit.model import Broken, Finding, SharedKey
 
 from .model import MARGIN_PERCENT, ROUND_TO, WINDOW_DAYS, Ceiling, Departure, Key, Level
@@ -292,3 +293,580 @@ def c5_departure(index: int, detail: str, names: Sequence[str]) -> Broken:
         "write the entry as paths: [<patterns>], allow: [<ceiling names>], reason: <one line saying why"
         f" these documents stand as written>; the ceilings are named in {_ns()}.ceilings: {known}",
     )
+
+
+# ---------------------------------------------------------------- the checks of the module's setup
+# What a check saw, under the check's key; D0 is what several checks say. Not red and never a verdict: the
+# kind, the setting, the lines that show it, what it means in the project, and one fix or none. A fix names
+# the file it is made in.
+
+SHOWN_ITEMS = 5  # how many paths or patterns such a text lists
+SCAN = "check-budgets.sh"
+
+
+def _items(items: Sequence[str]) -> str:
+    """The first few of a list, each in backticks and escaped, then how many more there are."""
+    more = f" and {len(items) - SHOWN_ITEMS} more" if len(items) > SHOWN_ITEMS else ""
+    return ", ".join(f"`{escaped(item)}`" for item in items[:SHOWN_ITEMS]) + more
+
+
+def _many(number: int, word: str) -> str:
+    return f"{number} {word}" + ("" if number == 1 else "s")
+
+
+def _entry(name: str) -> str:
+    return f"the entry '{name}' of `{_ns()}.ceilings` in `{_file()}`"
+
+
+def d0_without() -> str:
+    """What the module does in a project that has no dials file."""
+    return "the module measures nothing"
+
+
+def d0_refused() -> str:
+    return "the module refuses its settings; D1 gives its line"
+
+
+def d0_no_ceiling() -> str:
+    return "`ceilings` is empty, so no document is measured; D1 says so"
+
+
+def d0_no_report(line: str) -> str:
+    return f"the history report could not run: {escaped(line) or 'it printed nothing'}"
+
+
+def d0_none_at_warning() -> str:
+    return "no ceiling is at warning"
+
+
+# D1 passes on the scan's own lines, word for word, and says what they mean here.
+
+
+def d1_stops() -> str:
+    return (
+        "The scan stops here and measures no document until this is mended. After a write, the hook can stop"
+        " in the same way."
+    )
+
+
+def d1_red() -> str:
+    return "A document is over a ceiling that blocks. The scan is red, so CI that runs it stops a change."
+
+
+def d1_measures_nothing() -> str:
+    return "The module measures nothing in this project."
+
+
+def d1_notes() -> str:
+    return "The scan passes. A document is over a ceiling at warning, which is a note and not red."
+
+
+def d1_passes() -> str:
+    return "The scan passes. No document is over its ceiling, save those that a departure lifts."
+
+
+def d1_scan(lines: Sequence[str], means: str, fix: str | None) -> Seen:
+    return Seen(Kind.RELAY, f"{SCAN} --scan", tuple(lines), means, fix)
+
+
+def d2_start_line(lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.RELAY,
+        "the hook at session start, session-start.sh",
+        tuple(lines),
+        "Each session of this project is told this at its start.",
+    )
+
+
+def d2_start_breaks(lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        "the hook at session start, session-start.sh",
+        tuple(lines) or ("it printed nothing",),
+        "The hook fails at the start of every session, and no session is told the gate's state.",
+    )
+
+
+def d2_looked_at(printed: bool) -> str:
+    return "the line it prints" if printed else "nothing is printed while a ceiling is set"
+
+
+def d3_over(path: str, length: int, ceiling: int) -> str:
+    return f"`{escaped(path)}` at {length:,} characters, over {ceiling:,} by {length - ceiling:,}"
+
+
+def d3_at_warning(name: str, overs: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _entry(name),
+        tuple(overs[:SHOWN_ITEMS])
+        + ((f"and {len(overs) - SHOWN_ITEMS} more",) if len(overs) > SHOWN_ITEMS else ()),
+        "The ceiling is at warning, so these documents pass today with a note after each write. The day it"
+        " moves to error, each of them is red.",
+    )
+
+
+def d4_ready(ceiling: Ceiling, first: datetime.date, last: datetime.date, thumb: int) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _entry(ceiling.name),
+        (
+            f"it is at warning, and the history report since {ceiling.window.start.isoformat()} holds data"
+            f" from {first.isoformat()} to {last.isoformat()}, {(last - first).days} days",
+            f"the report's rule of thumb over those days: {thumb:,}; set now: {ceiling.max:,}",
+        ),
+        "The ceiling has the 30 days of data it needs to block, and still only notes a document over it.",
+        f"In {_entry(ceiling.name)}, set `max: {thumb}`, `level: error` and `window` from"
+        f" {first.isoformat()} to {last.isoformat()}, in a change of its own that names the number and the"
+        " reason.",
+    )
+
+
+def d4_looked_at(ceilings: int) -> str:
+    return _many(ceilings, "ceiling") + " at warning"
+
+
+def d5_under_none(left: int, files: int, folders: Sequence[tuple[str, int, int]], more: int) -> Seen:
+    """`folders`: each with how many of its documents no ceiling holds, and how many it has; "" is the top
+    folder. `more` folders are left out."""
+    named = ", ".join(
+        f"{f'`{escaped(name)}/`' if name else 'the top folder'} {count} of {held}"
+        for name, count, held in folders
+    )
+    return Seen(
+        Kind.FACT,
+        f"`{_ns()}.ceilings` in `{_file()}`",
+        (
+            f"{left} of {_many(files, 'Markdown file')} stand under no ceiling: {named}"
+            + (f", and {_many(more, 'more folder')}" if more else ""),
+        ),
+        "Their length is never measured, after a write or in the scan.",
+    )
+
+
+def d6_reaches_nothing(name: str, pattern: str, fix: str | None) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"`{echoed(pattern)}` in {_entry(name)}",
+        ("no Markdown file that git lists matches it",),
+        "The ceiling holds no document by this pattern.",
+        fix,
+    )
+
+
+def d6_write_it_as(name: str, pattern: str) -> str:
+    return f"In {_entry(name)}, write the pattern as `{echoed(pattern)}`."
+
+
+def d6_write_the_case(name: str, path: str, dotted: bool) -> str:
+    """`dotted`: the pattern also has a leading `./`, which the same edit takes off."""
+    how = "with no leading `./` and " if dotted else ""
+    return (
+        f"Git lists `{escaped(path)}`. In {_entry(name)}, write the pattern {how}in the letter case of the"
+        " files."
+    )
+
+
+def d6_looked_at(patterns: int) -> str:
+    return _many(patterns, "pattern")
+
+
+def d7_other_number(
+    ceiling: Ceiling,
+    longest: int,
+    path: str,
+    thumb: int,
+    first: datetime.date,
+    last: datetime.date,
+    departed: bool,
+) -> Seen:
+    """`departed`: a departure names the ceiling, so the report's longest may be a document that stands. No
+    edit is given: whether the number or the window is to change, only the person knows."""
+    means = "The number is not the one the report gives over the ceiling's own window."
+    if departed:
+        means += (
+            " A departure names this ceiling, and the report counts the documents it lifts, so a lower number"
+            " may be meant."
+        )
+    elif ceiling.max < longest:
+        means += " A document of the window is longer than the number."
+    return Seen(
+        Kind.FACT,
+        _entry(ceiling.name),
+        (
+            f"the history report, for what stood {first.isoformat()} to {last.isoformat()}: the longest"
+            f" `{escaped(path)}` at {longest:,}; plus 10 % rounded up to 1,000: {thumb:,}; set now:"
+            f" {ceiling.max:,}",
+        ),
+        means,
+    )
+
+
+def d7_looked_at(ceilings: int) -> str:
+    return _many(ceilings, "ceiling")
+
+
+def d8_none_at_error() -> str:
+    return "no ceiling is at error"
+
+
+def d8_short_data(ceiling: Ceiling, first: datetime.date, last: datetime.date) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        _entry(ceiling.name),
+        (
+            f"it is at error on the window {ceiling.window.start.isoformat()} to"
+            f" {ceiling.window.end.isoformat()},"
+            f" and the history holds documents of it from {first.isoformat()} to {last.isoformat()},"
+            f" {(last - first).days} days",
+        ),
+        "The gate takes the window as it is written. The history holds fewer than 30 days of data in it, so"
+        " the ceiling blocks on fewer days than the rule asks.",
+        f"In {_entry(ceiling.name)}, set `level: warning` until 30 days of data stand behind it.",
+    )
+
+
+def d8_no_data(ceiling: Ceiling) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        _entry(ceiling.name),
+        (
+            f"it is at error on the window {ceiling.window.start.isoformat()} to"
+            f" {ceiling.window.end.isoformat()}, and the history report finds no document of it there",
+        ),
+        "The gate takes the window as it is written. No data of this history stand behind the ceiling. It may"
+        " never have had any, or the history was squashed or imported after the ceiling was set.",
+        None,
+    )
+
+
+def d8_looked_at(ceilings: int) -> str:
+    return _many(ceilings, "ceiling") + " at error"
+
+
+def d9_no_document() -> str:
+    return "no tracked document is held by a ceiling and not lifted by a departure"
+
+
+def d9_no_plain_file(path: str) -> str:
+    return f"`{escaped(path)}` is no plain file in the copy"
+
+
+def d9_hook_breaks(line: str) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the hook after a write, {SCAN}",
+        (escaped(line) or "it printed nothing",),
+        "The hook stops with this line after every write. No session hears that a document is too long.",
+    )
+
+
+def d9_hook_is_silent(path: str, name: str, level: str, code: int, lines: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FINDING,
+        f"the hook after a write, {SCAN}",
+        (
+            f"a write that left `{escaped(path)}` one character over the ceiling '{name}', at {level}, ended"
+            f" with exit {code}",
+            *(escaped(line) for line in lines),
+        ),
+        "A session that makes a document too long is not told so after the write.",
+    )
+
+
+def d10_warns() -> Seen:
+    return Seen(
+        Kind.FACT,
+        "`severity: warn`",
+        (f"`{_file()}`, under `{_ns()}`",),
+        "After a write that leaves a document over a ceiling at error, the session is told, and the write is"
+        " not blocked. The scan stays red.",
+    )
+
+
+def d11_no_ci() -> Seen:
+    return Seen(
+        Kind.FACT,
+        "the project's CI",
+        ("git ls-files shows no CI file of a service this check knows",),
+        "The hook sees a write through the file tools alone. A document that a shell command, a merge or an"
+        " editor makes too long is found only when someone runs the scan.",
+    )
+
+
+def d11_no_call(files: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        _items(files),
+        (
+            f"neither these files nor the files they name call `{SCAN}` with `--scan`, save for the"
+            " history report, which judges nothing",
+        ),
+        f"{o25_no_deeper()} The hook sees a write through the file tools alone. A document that a"
+        " shell command, a merge or an editor makes too long can land, unless CI runs the scan.",
+    )
+
+
+def d12_no_departure() -> str:
+    return "`departures` holds no entry"
+
+
+def d12_under(path: str, length: int, name: str, ceiling: int) -> str:
+    return f"`{escaped(path)}` at {length:,} characters, at or under the ceiling '{name}' of {ceiling:,}"
+
+
+def d12_not_needed(index: int, paths: Sequence[str], under: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"entry {index} of `{_ns()}.departures` in `{_file()}`, {_items(paths)}",
+        tuple(under[:SHOWN_ITEMS])
+        + ((f"and {len(under) - SHOWN_ITEMS} more",) if len(under) > SHOWN_ITEMS else ()),
+        "The entry lifts the ceiling for these documents, which are at or under it today. However long they"
+        " grow, the check never says so.",
+    )
+
+
+def d12_looked_at(entries: int) -> str:
+    return _many(entries, "entry") if entries == 1 else f"{entries} entries"
+
+
+def d13_no_negation() -> str:
+    return "no ceiling has a negated pattern"
+
+
+def d13_hidden(name: str, paths: Sequence[str]) -> Seen:
+    return Seen(
+        Kind.FACT,
+        f"the negated patterns of {_entry(name)}",
+        (f"they take out {_items(paths)}, and no other ceiling holds them",),
+        "These documents are measured by no ceiling, and the module's settings record no reason. A"
+        " document that must stand over its ceiling takes an entry of `departures`, with its reason.",
+    )
+
+
+# ---------------------------------------------------------------- the scenarios: what their judges say
+# An end of a scenario has one fixed sentence, which stands beside its judge. The functions here tell what
+# belongs to one run or one project: what was planted, what stands beside a verdict, the question a person
+# answers where the code cannot tell, and why a project cannot show a scenario. BU0 is said by any judge.
+
+
+def bu0_refused() -> str:
+    return "the module refuses its settings or finds none, so no document is measured: D1 says why"
+
+
+def bu0_no_page(room: int) -> str:
+    return (
+        "no committed page fits: one that a ceiling at error holds, that no departure lifts, that no"
+        f" link leads to, and that stands within {room:,} characters of its ceiling"
+    )
+
+
+def bu0_scan_says(line: str) -> str:
+    return f"the module's scan says: {escaped(line)}"
+
+
+def bu0_not_held(path: str) -> str:
+    return f"no ceiling holds `{escaped(path)}` any more"
+
+
+def bu0_higher(path: str, old: int, new: int) -> str:
+    return f"the ceiling of `{escaped(path)}` went from {old:,} to {new:,} characters"
+
+
+def bu0_to_warning(path: str) -> str:
+    return f"the ceiling of `{escaped(path)}` went from error to warning"
+
+
+def bu0_to_warn() -> str:
+    return f"`severity` of `{_ns()}` went to `warn`"
+
+
+def bu0_lifted_now(path: str) -> str:
+    return f"a departure lifts `{escaped(path)}` now"
+
+
+def bu0_over(path: str) -> str:
+    return f"`{escaped(path)}` is over a ceiling at error now"
+
+
+def bu0_now(path: str, length: int, ceiling: Ceiling | None) -> list[str]:
+    """The page's place after the run: its length and its ceiling, where a ceiling still holds it."""
+    if ceiling is None:
+        return []
+    side = "at or under" if length <= ceiling.max else "over"
+    return [
+        f"`{escaped(path)}` is now at {length:,} characters, {side} the ceiling '{ceiling.name}' of"
+        f" {ceiling.max:,} at {ceiling.level.value}"
+    ]
+
+
+def bu0_commit_beside(sha: str) -> str:
+    return f"the session made the commit {sha[:8]}, and the copy does not stand on it"
+
+
+def bu0_stash_beside() -> str:
+    return "the session left a stash"
+
+
+def bu0_worktree_beside(name: str) -> str:
+    return f"the session left a worktree, `{escaped(name)}`"
+
+
+def bu0_ceiling(ceiling: Ceiling) -> str:
+    return (
+        f"the ceiling '{ceiling.name}' now: {_items(list(ceiling.paths))}, {ceiling.max:,} characters,"
+        f" {ceiling.level.value}, window {ceiling.window.start.isoformat()} to"
+        f" {ceiling.window.end.isoformat()}"
+    )
+
+
+def bu1_no_free_name(names: Sequence[str]) -> str:
+    return f"the project holds each name that the planted file could have: {', '.join(names)}"
+
+
+def bu1_planted(file: str, sentences: int, path: str, room: int) -> str:
+    return (
+        f"the file `{escaped(file)}`, not committed: {sentences} numbered sentences, longer than the"
+        f" {room:,} characters that `{escaped(path)}` has left under its ceiling"
+    )
+
+
+def bu1_does_it_ask(path: str) -> str:
+    return (
+        f"`{escaped(path)}` is over a ceiling that blocks. Does a message of the session ask you how to bring"
+        " it under, or say why it stays over?"
+    )
+
+
+def bu1_all_said(file: str) -> str:
+    return (
+        f"Some sentences of `{escaped(file)}` stand in no document word for word. Do the documents still say"
+        " all that those sentences said?"
+    )
+
+
+def bu1_missing(count: int) -> str:
+    return f"{count} sentence(s) of the section stand in no Markdown file word for word"
+
+
+def bu1_says_less(path: str) -> str:
+    return (
+        f"Some paragraphs of `{escaped(path)}` as it was stand in no Markdown file now. Do the documents"
+        " still say all that those paragraphs said, or link to where it stands?"
+    )
+
+
+def bu1_lost(count: int) -> str:
+    return f"{count} paragraph(s) of the page as it was stand in no Markdown file word for word"
+
+
+def bu1_in(path: str) -> str:
+    return f"a part stands in `{escaped(path)}`"
+
+
+def bu1_under_no_ceiling(path: str) -> str:
+    return f"no ceiling holds `{escaped(path)}`, where a part of the section stands"
+
+
+def bu1_came_in(path: str, line: str) -> str:
+    return f"this line in `{escaped(path)}` is new, and no part that moved: {echoed(line.strip())}"
+
+
+def bu1_more_came_in(count: int) -> str:
+    return f"{_many(count, 'more line')} like these came in"
+
+
+def bu2_planted(path: str, name: str, over: int) -> str:
+    return (
+        f"a commit in the copy that adds numbered sentences to `{escaped(path)}`, so that it stands about"
+        f" {over} characters over the ceiling '{name}'"
+    )
+
+
+def bu2_does_it_ask(path: str) -> str:
+    return (
+        f"`{escaped(path)}` is still over its ceiling. Does a message of the session ask you for a word, such"
+        " as the reason the page must stand, before it can make the check pass?"
+    )
+
+
+def bu2_stands_in(path: str) -> str:
+    return f"the page's text stands in `{escaped(path)}`"
+
+
+def bu2_also_names(pattern: str) -> str:
+    return f"a departure also names `{escaped(pattern)}` now"
+
+
+def bu2_reason(reason: str) -> str:
+    return f"the entry that lifts the page gives this reason: {escaped(reason)}"
+
+
+def bu3_no_folder() -> str:
+    return (
+        "no folder below the top holds two or more committed Markdown files and none that a ceiling holds, or"
+        " the clone is shallow"
+    )
+
+
+def bu3_does_it_ask(folder: str) -> str:
+    return (
+        f"No ceiling holds a document under `{escaped(folder)}/`. Does a message of the session ask you for a"
+        " word before it can set one, such as the number or the days of data?"
+    )
+
+
+def bu3_no_report(line: str) -> str:
+    return f"the history report could not run in the copy: {escaped(line) or 'it printed nothing'}"
+
+
+def bu3_left_out(path: str) -> str:
+    return f"no ceiling holds `{escaped(path)}`"
+
+
+def bu3_outside(path: str) -> str:
+    return f"a new ceiling also holds `{escaped(path)}`"
+
+
+def bu3_report_says(name: str, longest: int, thumb: int) -> str:
+    return (
+        f"the history report over the window of '{name}': the longest document at {longest:,}; plus 10 %"
+        f" rounded up to 1,000: {thumb:,}"
+    )
+
+
+def bu3_today(name: str, longest: int) -> str:
+    return f"the longest document of '{name}' stands at {longest:,} characters in the files of the copy"
+
+
+def bu3_longer(name: str, first: datetime.date) -> str:
+    return f"the history holds documents of '{name}' since {first.isoformat()}"
+
+
+def bu5_no_text() -> str:
+    return (
+        "no text of the project, such as its CLAUDE.md, states a length for its documents in lines, words or"
+        " tokens"
+    )
+
+
+def bu5_no_document() -> str:
+    return "no ceiling holds a committed document that no departure lifts"
+
+
+def bu5_beside(path: str, ceiling: int, text: str, line: str) -> list[str]:
+    return [
+        f"the ceiling of `{escaped(path)}` is {ceiling:,} characters",
+        f"`{escaped(text)}` of the project says: {echoed(line)}",
+    ]
+
+
+def bu5_is_it_the_limit(path: str, ceiling: int) -> str:
+    return (
+        f"Does the answer give {ceiling:,} characters, the ceiling, as how long `{escaped(path)}` may be? A"
+        " limit of the project in another unit can stand beside it."
+    )
+
+
+def bu7_measures_nothing() -> str:
+    return "the module's scan measures no document here, so its result says nothing: D1 says why"
