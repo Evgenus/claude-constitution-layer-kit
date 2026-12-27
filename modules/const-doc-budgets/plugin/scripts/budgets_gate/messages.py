@@ -494,7 +494,7 @@ def d7_other_number(
         Kind.FACT,
         _entry(ceiling.name),
         (
-            f"the history report over {first.isoformat()} to {last.isoformat()}: the longest"
+            f"the history report, for what stood {first.isoformat()} to {last.isoformat()}: the longest"
             f" `{escaped(path)}` at {longest:,}; plus 10 % rounded up to 1,000: {thumb:,}; set now:"
             f" {ceiling.max:,}",
         ),

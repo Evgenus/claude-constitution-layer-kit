@@ -271,8 +271,8 @@ def d11(project: Project) -> Iterator[Seen]:
 
 
 def d12(project: Project) -> Counted:
-    """A departure that lifts a document under its ceiling: it lifts the ceiling for the whole document, so a
-    growth of it is never measured. One that lifts nothing at all is N3 of the scan, which D1 passes on."""
+    """A departure that lifts a document at or under its ceiling: it lifts the ceiling for the whole document,
+    so a growth of it is never measured. One that lifts nothing at all is N3 of the scan, which D1 relays."""
     found = own(project)
     if not found.departures:
         raise NothingToLookAt(messages.d12_no_departure())

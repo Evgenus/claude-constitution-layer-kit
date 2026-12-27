@@ -586,7 +586,8 @@ def d7_other_number(small: Small) -> None:
             Kind.FACT,
             ENTRY,
             (
-                "the history report over 2026-11-01 to 2026-11-01: the longest `docs/notes/a.md` at 40; plus"
+                "the history report, for what stood 2026-11-01 to 2026-11-01: the"
+                " longest `docs/notes/a.md` at 40; plus"
                 " 10 % rounded up to 1,000: 1,000; set now: 2,000",
             ),
             OTHER_NUMBER,
@@ -604,7 +605,8 @@ def d7_document_longer_than_the_number(small: Small) -> None:
             Kind.FACT,
             ENTRY,
             (
-                "the history report over 2026-11-01 to 2026-11-01: the longest `docs/notes/a.md` at 1,500;"
+                "the history report, for what stood 2026-11-01 to 2026-11-01: the"
+                " longest `docs/notes/a.md` at 1,500;"
                 " plus 10 % rounded up to 1,000: 2,000; set now: 1,000",
             ),
             OTHER_NUMBER + " A document of the window is longer than the number.",
@@ -630,7 +632,8 @@ def d7_departure_names_the_ceiling(small: Small) -> None:
             Kind.FACT,
             ENTRY,
             (
-                "the history report over 2026-11-01 to 2026-11-01: the longest `docs/notes/a.md` at 1,500;"
+                "the history report, for what stood 2026-11-01 to 2026-11-01: the"
+                " longest `docs/notes/a.md` at 1,500;"
                 " plus 10 % rounded up to 1,000: 2,000; set now: 1,000",
             ),
             OTHER_NUMBER + " A departure names this ceiling, and the report counts the documents it lifts, so"
@@ -758,6 +761,17 @@ def d8_document_gone(small: Small) -> None:
     saw(small.look("D8"), short_data("2026-11-01 to 2026-12-05", "2026-11-01 to 2026-11-01", 0))
 
 
+def d8_document_changed_and_gone_on_one_day(small: Small) -> None:
+    """The day is one of data, by its earlier commit, and nothing stood after it."""
+    small.dials(ceilings=[ceiling(level="error", end="2026-12-05")])
+    small.commit("at error", date=FIRST_DAY)
+    small.write(DOC, NOTE + "More.\n")
+    small.commit("the document grows", date="2026-11-10")
+    small.git("rm", "-q", DOC)
+    small.commit("and goes on the same day", date="2026-11-10")
+    saw(small.look("D8"), short_data("2026-11-01 to 2026-12-05", "2026-11-01 to 2026-11-10", 9))
+
+
 def d8_exactly_thirty_days(small: Small) -> None:
     small.dials(ceilings=[ceiling(level="error", end="2026-12-01")])
     small.commit("at error", date=FIRST_DAY)
@@ -784,6 +798,7 @@ def test_d8(play: Callable[..., None]) -> None:
         d8_no_commit_at_the_end_of_the_window,
         d8_window_that_is_not_over,
         d8_document_gone,
+        d8_document_changed_and_gone_on_one_day,
         d8_exactly_thirty_days,
         d8_quiet,
         d8_none_at_error,
@@ -1138,7 +1153,7 @@ def d12_refused(small: Small) -> None:
     stopped(small.look("D12"), REFUSED)
 
 
-@item(42, "D12 tells a departure that lifts a document under its ceiling")
+@item(42, "D12 tells a departure that lifts a document at or under its ceiling")
 def test_d12(play: Callable[..., None]) -> None:
     play(
         d12_lifts_a_document_under,

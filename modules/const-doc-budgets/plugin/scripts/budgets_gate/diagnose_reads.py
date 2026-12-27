@@ -65,8 +65,8 @@ def lifted(matcher: Matcher, found: Sequence[Departure], paths: Sequence[str]) -
 DATE = r"\d{4}-\d{2}-\d{2}"
 NUMBER = r"\d{1,3}(?:,\d{3})*"
 DAY = re.compile(
-    rf"(?P<day>{DATE}) (?P<name>[a-z0-9-]+): (?:no document|\d+ document\(s\) at the day's last commit,"
-    rf" the longest of the day (?P<path>.+?) at (?P<longest>{NUMBER}))"
+    rf"(?P<day>{DATE}) (?P<name>[a-z0-9-]+): (?:no document|(?P<left>\d+) document\(s\) at the day's last"
+    rf" commit, the longest of the day (?P<path>.+?) at (?P<longest>{NUMBER}))"
 )
 OVER = re.compile(
     rf"(?P<note>note: )?(?P<path>.+?): (?P<length>{NUMBER}) characters,"
@@ -102,13 +102,13 @@ def report_data(lines: Sequence[str], ends: Mapping[str, datetime.date | None]) 
     What stood after the last commit of a window stood until its last day, or until today. A ceiling with no
     day of data is left out."""
     days: dict[str, list[tuple[datetime.date, str, int]]] = {}
-    empty: dict[str, set[datetime.date]] = {}  # the commit days on which a ceiling held no document
+    empty: dict[str, set[datetime.date]] = {}  # the commit days at whose end a ceiling held no document
     for line in lines:
         if held := DAY.fullmatch(line):
             day = datetime.date.fromisoformat(held["day"])
             if held["longest"]:
                 days.setdefault(held["name"], []).append((day, held["path"], number(held["longest"])))
-            else:
+            if not int(held["left"] or 0):
                 empty.setdefault(held["name"], set()).add(day)
     found: dict[str, Data] = {}
     for name, end in ends.items():
@@ -118,7 +118,7 @@ def report_data(lines: Sequence[str], ends: Mapping[str, datetime.date | None]) 
         top = longest([(path, length) for _, path, length in within])
         assert top is not None  # there is a day with a document
         last = within[-1][0]
-        gone = any(last < day and (end is None or day <= end) for day in empty.get(name, ()))
+        gone = any(last <= day and (end is None or day <= end) for day in empty.get(name, ()))
         until = last if end is None or gone else max(last, min(end, datetime.date.today()))
         found[name] = Data(within[0][0], until, top[1], top[0], rule_of_thumb(top[1]))
     return found

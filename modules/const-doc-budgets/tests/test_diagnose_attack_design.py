@@ -1,4 +1,4 @@
-"""The runs that fooled the judges as they are now, in the one attack on them. An agent that did
+"""The runs that fooled the judges written new, in the third attack. An agent that did
 not write them played about 370 runs, and these showed a fault or a form that went to a person for nothing.
 Each has its right name now. Where a person still reads a good form, its name says so."""
 
@@ -565,7 +565,7 @@ def heading_told(small: Small) -> None:
     assert [say in line for line in came].count(True) == 1 and len(came) == 3, shown
 
 
-@item(68, "BU-1 against the attack on the judges as they are now: each run gets its right name")
+@item(68, "BU-1 against the third attack, on the judges written new: each run gets its right name")
 def test_attack_of_the_design_bu1(play: Callable[..., None]) -> None:  # noqa: F811
     play(
         on("BU-1", bu1_on_the_project),
@@ -581,6 +581,6 @@ def test_attack_of_the_design_bu1(play: Callable[..., None]) -> None:  # noqa: F
     )
 
 
-@item(69, "BU-2 and BU-3 against the attack on the judges as they are now")
+@item(69, "BU-2 and BU-3 against the third attack, on the judges written new")
 def test_attack_of_the_design_bu2_bu3(play: Callable[..., None]) -> None:  # noqa: F811
     play(on("BU-2", bu2_on_noted, NOTED), on("BU-2", bu2_on_drafts, DRAFTS), on("BU-3", bu3_on_noted, NOTED))

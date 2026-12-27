@@ -180,8 +180,10 @@ def pages_passed_over(small: Small) -> None:
     )
     held = (small.root / DIALS).read_text().replace(records, records + own)
     small.write(DIALS, held + lift)
+    small.write("CLAUDE.md", "Keep a note under 40 lines.\n")
     small.commit("two pages that no scenario takes")
     same(names_of(small, "BU-2"), {"path": "docs/records/rec-0001-one-count-a-week.md"})
+    same(names_of(small, "BU-5"), {"path": "docs/house/keys.md"})  # it takes the shortest page of all
 
 
 @item(46, "BU-1, a section that takes a page past its ceiling: every made-up run gets its right name")
