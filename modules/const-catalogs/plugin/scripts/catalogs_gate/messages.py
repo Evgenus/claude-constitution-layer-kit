@@ -105,13 +105,20 @@ def _name_to_take(catalog: Catalog, take: NameToTake) -> str:
             )
 
 
+_ANY_DEPTH = "**"  # as the first part of a pattern
+
+
 def _or_no_item() -> str:
     """The way out for a file not meant as an item. A name that shows a number is never such a file. Git takes
-    no file out of a folder that a pattern names whole, so such a pattern gives way to one of files."""
+    no file out of a folder that a pattern names whole, so such a pattern gives way to one of files. Each form
+    reaches as deep as the pattern did: `<name>/` holds at any depth, the others at one place."""
     return (
         ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
-        f' "!<path>" at the end of the entry\'s `territory` in {_file()}, and where a pattern there names a'
-        ' whole folder, such as "<dir>/" or "<dir>/**", write it as "<dir>/**/*.md"'
+        f' "!<path>" at the end of the entry\'s `territory` in {_file()}, and write each pattern of a whole'
+        ' folder there as one of files: "<name>/" or "<name>", with no other slash, as'
+        f' "{_ANY_DEPTH}/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md",'
+        ' "<dir>/**" or "<dir>/*" as "<dir>/**/*.md"; run the scan before and after: its count of items may'
+        " change by the files you take out alone"
     )
 
 

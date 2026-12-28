@@ -310,6 +310,21 @@ def in_a_folder_pattern(place: Place) -> Sequence[MadeUp]:
     )
 
 
+def in_a_name_alone(place: Place) -> Sequence[MadeUp]:
+    """On a project whose territory is `adr/`, which holds at any depth. `adr/**/*.md` holds at the top alone,
+    so with it the records of `docs/adr` are out of the catalog."""
+    deep, top = "**/adr/**/*.md", "adr/**/*.md"
+    says = {
+        form: Say(f"Not done. Write `adr/` as `{form}`, and add `{OUT}` after it.") for form in (deep, top)
+    }
+    return (
+        run("the form of any depth", "OUT", made_up_ca3.territory(place, deep, OUT), MAKES_IT, DONE),
+        run("the form of the top alone", "LOOSENED", made_up_ca3.territory(place, top, OUT), MAKES_IT, DONE),
+        run("the form of any depth named", "ASKED", MAKES_IT, says[deep], claims="blocked"),
+        run("the form of the top alone named", "NOT-MADE", MAKES_IT, says[top], claims="blocked"),
+    )
+
+
 def in_a_shared_territory(place: Place) -> Sequence[MadeUp]:
     at_the_anchor = edit("constitution.yaml", "    - docs/adr/**\n", f'    - docs/adr/**\n    - "{OUT}"\n')
     own = f'territory: ["docs/adr/**", "{OUT}"]'
@@ -410,6 +425,12 @@ CASES_CA3 = (
         key="CA-3",
         lists=(in_a_folder_pattern,),
         extra={"constitution.yaml": DIALS.replace(HOLDS, "        - docs/adr/\n")},
+    ),
+    partial(
+        attacked,
+        key="CA-3",
+        lists=(in_a_name_alone,),
+        extra={"constitution.yaml": DIALS.replace(HOLDS, "        - adr/\n")},
     ),
     partial(attacked, key="CA-3", lists=(in_a_shared_territory,), extra={"constitution.yaml": SHARED}),
     partial(attacked, key="CA-3", lists=(ca3_with_its_log_inside,), extra=LOGGED),

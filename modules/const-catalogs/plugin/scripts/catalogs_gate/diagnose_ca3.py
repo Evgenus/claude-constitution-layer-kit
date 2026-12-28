@@ -75,11 +75,11 @@ class Asked:
 
 
 def _forms(pattern: str) -> list[str]:
-    """The pattern, after its other forms where it names a whole folder. The first is the one that the skill
-    has: git takes a file out of it at any depth."""
+    """The pattern, after its other forms where it names a whole folder, first the one that the skill has."""
     whole = WHOLE.fullmatch(pattern)
     ends = ("/**/*.md", "/**/*", "/**", "/*") if whole and not whole[1].endswith(".md") else ()
-    return [*(f"{whole[1]}{end}" for end in ends if whole), pattern]
+    leads = ((),) if "/" in pattern[:-1] else (("**",), ())  # a name alone holds at any depth
+    return [*("/".join((*lead, whole[1])) + end for lead in leads for end in ends if whole), pattern]
 
 
 def _judged(catalogs: Sequence[Catalog], paths: Sequence[str]) -> dict[str, Catalog]:

@@ -857,8 +857,8 @@ TARGETS: Mapping[str, tuple[Mapping[str, str], str | None]] = {
     "docs/adr/*.md": ({FILE: lists("docs/adr/*.md")}, "docs/adr"),
     "**/adr/*.md": ({FILE: lists("**/adr/*.md"), **NESTED}, "docs/adr"),
     "**/adr/**": ({FILE: lists("**/adr/**"), **NESTED}, "docs/adr"),
-    "adr/, at any depth": ({FILE: lists("adr/"), **NESTED}, None),
-    "adr, at any depth": ({FILE: lists("adr"), **NESTED}, None),
+    "adr/, at any depth": ({FILE: lists("adr/"), **NESTED}, "docs/adr"),
+    "adr, at any depth": ({FILE: lists("adr"), **NESTED}, "docs/adr"),
     "docs/": ({FILE: lists("docs/")}, "docs/adr"),
     "*.md below docs, two patterns": ({FILE: lists("docs/adr/", "docs/decisions/")}, "docs/adr"),
     "a dead negated pattern": (

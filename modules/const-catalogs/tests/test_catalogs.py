@@ -1229,6 +1229,36 @@ def test_nested_file_taken_out() -> None:
         taken = catalogs(entry(territory=[holds, "!" + readme]))
         result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taken)
         assert result.code == code, f"{holds}: exit {result.code}, wanted {code}"
+    for name in ("items/", "items", "docs/items/", "docs/items", "docs/items/**", "docs/items/*", "items/**"):
+        folder = "items" if name == "items/**" else "docs/items"
+        readmes = [f"{folder}/README.md", f"{folder}/old/README.md"]
+        records = {f"{folder}/{path}.md": item(path[-10:]) for path in ("itm-0001-a", "old/itm-0002-b")}
+        held = catalogs(entry(territory=[name]))
+        refused, _ = gate_on(Write(readmes[0], NO_ENVELOPE), dials_patch=held, files=records)
+        way = [as_taught(refused.stderr, name), *(f"!{readme}" for readme in readmes)]
+        taught = catalogs(entry(territory=way))
+        wrote = [gate_on(Write(each, NO_ENVELOPE), dials_patch=taught, files=records)[0] for each in readmes]
+        both = {**records, **dict.fromkeys(readmes, NO_ENVELOPE)}
+        counted = [
+            re.findall(r"(\d+) catalogued item\(s\) examined", scan_of(files, dials).stdout)
+            for dials, files in ((held, records), (held, both), (taught, both))
+        ]
+        # a README that stands there is counted until it is taken out, and nothing else leaves
+        seen = (refused.code, [each.code for each in wrote], counted)
+        assert seen == (2, [0, 0], [["2"], ["4"], ["2"]]), (name, way, seen)
+
+
+def as_taught(message: str, pattern: str) -> str:
+    """The pattern in the form that a session writes which follows the message to the letter: the message
+    holds groups, `"<name>/" or "<name>" as "..."`. A pattern that no group names stays as it is."""
+    folder = re.sub(r"/\*{0,2}$", "", pattern)
+    for shown, form in re.findall(
+        r'("[^"]*"(?: or "[^"]*")?)(?:, with no other slash,)? as "([^"]*)"', message
+    ):
+        for placeholder in ("<dir>/<name>", "<dir>") if "/" in folder else ("<name>", "<dir>"):
+            if f'"{pattern}"' in shown.replace(placeholder, folder):
+                return str(form.replace(placeholder, folder))
+    return pattern
 
 
 @acceptance_item(64, "K4: of two holders the first by path is named")
@@ -1304,8 +1334,11 @@ LEGACY_ZERO = at("ITM-0-zero")
 # the last words of a K1 fix where the name shows no number: a file not meant as an item takes none
 NO_ITEM = (
     ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
-    ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and where a pattern there names'
-    ' a whole folder, such as "<dir>/" or "<dir>/**", write it as "<dir>/**/*.md"'
+    ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and write each pattern of a'
+    ' whole folder there as one of files: "<name>/" or "<name>", with no other slash, as'
+    ' "**/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md", "<dir>/**" or'
+    ' "<dir>/*" as "<dir>/**/*.md"; run the scan before and after: its count of items'
+    " may change by the files you take out alone"
 )
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails
