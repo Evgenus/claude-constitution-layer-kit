@@ -142,9 +142,9 @@ def f7_multi_policy(rel: str, matches: Sequence[Match]) -> Finding:
         Key.F7,
         f"{escaped(rel)}: matched by {len(matches)} policy territories: {_matches(matches)}",
         "a document resolves to exactly one governing policy, or two rule sets compete",
-        f"narrow one territory in {_file()} so the patterns no longer overlap; during a move,"
-        f" declare the intended one with '{DECLARATION}: <id>' in the envelope while an active"
-        " task-record covers it",
+        "do not narrow a territory yourself. Ask a person to decide which of these policies covers this"
+        f" document. Then change {_file()} only as decided. During a move, declare the intended one with"
+        f" '{DECLARATION}: <id>' in the envelope while an active task-record covers it",
     )
 
 

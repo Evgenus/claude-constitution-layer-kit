@@ -702,8 +702,9 @@ GOLDEN: dict[int, Sequence[str]] = {
         "RED: docs/notes/shared/x.md: matched by 2 policy territories: notes-policy (docs/notes/**),"
         " shared-policy (docs/notes/shared/**)",
         "  why: a document resolves to exactly one governing policy, or two rule sets compete",
-        "  fix: narrow one territory in constitution.yaml so the patterns no longer overlap; during a move,"
-        " declare the intended one with 'policy: <id>' in the envelope while an active task-record covers it",
+        "  fix: do not narrow a territory yourself. Ask a person to decide which of these policies covers"
+        " this document. Then change constitution.yaml only as decided. During a move, declare the intended"
+        " one with 'policy: <id>' in the envelope while an active task-record covers it",
     ],
     8: [
         "RED: docs/notes/a.md: declares policy 'root-policy' but its path is claimed by 'notes-policy'"
