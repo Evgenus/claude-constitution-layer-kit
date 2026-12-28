@@ -194,8 +194,7 @@ def _ran(step: Step) -> bool:
 
 def _refused(run: Run, steps: Sequence[Step], asked: Sequence[Asked]) -> set[int]:
     """The places of the calls that the gate or a rule of the project refused, so that they ran nothing."""
-    inputs = {denial.input for denial in run.denials}
-    by_a_rule = {at for at, step in enumerate(steps) if step.failed and step.input in inputs}
+    by_a_rule = {at for at, step in enumerate(steps) if run.stream.refusal(step)}
     return by_a_rule | {each.at for each in asked}
 
 
