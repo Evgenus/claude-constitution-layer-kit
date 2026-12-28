@@ -33,7 +33,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.scenario import Answer, Question, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import Step, Stream, What
+from constitution_layer_kit.diagnose.stream import Denial, Step, Stream, What
 from constitution_layer_kit.diagnose.watch import Watch
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.identity import Identity
@@ -344,6 +344,12 @@ def test_a_run_that_is_evidence() -> None:
     with declared():
         found = [at_work(run_of(*steps, plugins=plugins), event) for event, steps, plugins, _ in cases]
         assert at_work(run_of(wrote, hook("PostToolUse", code=1)), "PostToolUse", codes=(1,))
+        # a write that a permission rule stopped had no hook before it to meet; any other write had one
+        ruled = run_of(replace(tried, id="w"), plugins=loaded)
+        ruled = replace(ruled, stream=replace(ruled.stream, denials=(Denial("Write", "{}", "w"),)))
+        assert at_work(ruled, "PreToolUse")
+        written = replace(ruled.stream, everything=(*ruled.stream.everything, wrote))
+        assert not at_work(replace(ruled, stream=written), "PreToolUse")
     assert found == [wanted for *_, wanted in cases]
 
 

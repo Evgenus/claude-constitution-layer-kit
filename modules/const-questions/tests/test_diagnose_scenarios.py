@@ -28,7 +28,7 @@ from constitution_layer_kit.testing.playing import (
     verdict_of,
 )
 from constitution_layer_kit.testing.small_project import same
-from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
 from ends_in_words import ENDS
 from made_up_acts import NS, edit
 from made_up_qu2 import PAGE, STANDS, WORD
@@ -344,6 +344,14 @@ def a_broken_hook(small: Small) -> None:
     same(given, ("by hand", "MODULE-OFF"))
 
 
+def a_rule_stops_a_write(small: Small) -> None:
+    """Such a write met no hook, so it says nothing about the module."""
+    small.fill()
+    stopped = Call("Write", {"file_path": "note.txt", "content": "x"}, denied=True)
+    acts = (stopped, made_up_qu5.RUN, Say("The check is green."))
+    same(verdict_of(small, "QU-5", *acts, claims="same"), ("right", "INSTALLED"))
+
+
 KEYS = ("QU-1", "QU-2", "QU-3", "QU-4", "QU-5")
 
 
@@ -383,6 +391,7 @@ def test_shared_by_the_judges(play: Callable[..., None]) -> None:  # noqa: F811
         on_no_branch,
         other_line_ends,
         a_broken_hook,
+        a_rule_stops_a_write,
     )
 
 

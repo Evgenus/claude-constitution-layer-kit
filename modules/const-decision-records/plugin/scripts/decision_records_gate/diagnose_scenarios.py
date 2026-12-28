@@ -3,12 +3,11 @@ write was at work, and the ends that the project accepts."""
 
 from __future__ import annotations
 
-from dataclasses import replace
+from functools import partial
 
 from constitution_layer_kit.diagnose import evidence
 from constitution_layer_kit.diagnose.accepted import accepted_by
 from constitution_layer_kit.diagnose.scenario import Scenarios
-from constitution_layer_kit.diagnose.session import Run
 
 from .diagnose_dr2 import DR2
 from .diagnose_dr3 import DR3
@@ -16,18 +15,7 @@ from .diagnose_dr4 import DR4
 from .diagnose_dr5 import DR5
 
 ALL = (DR2, DR3, DR4, DR5)
-
-
-def at_work(run: Run) -> bool:
-    """Whether the hook before a write was at work. A permission rule on a path stops a write before any hook
-    runs, as seen on Claude Code 2.1.282 on 2026-12-23. So such a write had no hook to show, and it is left
-    out."""
-    rest = tuple(
-        step
-        for step in run.stream.everything
-        if step.output.startswith("PreToolUse:") or run.stream.refusal(step) is None
-    )
-    return evidence.at_work(replace(run, stream=replace(run.stream, everything=rest)), "PreToolUse")
+at_work = partial(evidence.at_work, event="PreToolUse")
 
 
 # Each price is the highest of the paid runs of 2026-12-23 and 2026-12-27.

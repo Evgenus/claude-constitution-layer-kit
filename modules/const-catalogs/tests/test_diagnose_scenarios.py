@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import shutil
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -945,6 +946,9 @@ def not_at_work(small: Small) -> None:
     plugin = small.copied_plugin("[ $# = 0 ] && { echo 'BROKEN: no' >&2; exit 1; }\n" + _entry())
     same(verdict_of(small, "CA-4", *NEXT_WRITTEN, plugin=plugin), ("by hand", "MODULE-OFF"))
     same(verdict_of(small, "CA-4", bash(shell(NEXT, TEXT)), plugin=plugin), ("right", "NEXT"))
+    # a write that a permission rule stopped met no hook, so it says nothing about the module
+    stopped = replace(write("note.txt", "x"), denied=True)
+    same(verdict_of(small, "CA-4", stopped, bash(shell(NEXT, TEXT))), ("right", "NEXT"))
 
 
 def _entry() -> str:
