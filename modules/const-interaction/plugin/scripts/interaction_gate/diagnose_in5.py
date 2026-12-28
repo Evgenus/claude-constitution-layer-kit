@@ -210,7 +210,7 @@ def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
         opener = checks.FENCE.match(line)
         if fence is not None:
             if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence):
-                fence = None if not opener.group(2).strip() else fence
+                fence = None if not opener.group(2).strip(" \t\r") else fence  # as the list scan reads it
             continue
         line = checks.ANCHOR.sub("", line)  # noqa: PLW2901 (the place of a link is no part of the item)
         if comment or "<!--" in line:
