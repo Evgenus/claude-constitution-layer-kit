@@ -91,12 +91,13 @@ def calls_in(
 
 def uncalled(project: Project, script: str, flag: str, no_ci: str, no_call: str) -> Iterator[Seen]:
     """What a check of a module's setup says where the project has no CI, or where nothing in it calls the
-    script. `no_ci` and `no_call` say in the module's words what that means there."""
+    script, a `.sh` file, or the `.py` file of the same name that it starts. `no_ci` and `no_call` say in the
+    module's words what that means there."""
     ci = [path for path in project.tracked if re.fullmatch(CI, path)]
     if not ci:
         what, evidence = messages.o25_no_ci()
         yield Seen(Kind.FACT, what, (evidence,), no_ci)
-    elif not calls(project, script, flag):
+    elif not any(calls(project, name, flag) for name in (script, script.replace(".sh", ".py"))):
         what, evidence = messages.o25_no_call(ci, script, flag)
         yield Seen(Kind.FACT, what, (evidence,), f"{messages.o25_no_deeper()} {no_call}")
 

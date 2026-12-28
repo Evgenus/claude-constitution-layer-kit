@@ -615,9 +615,15 @@ def d10_comment_is_no_call(small: Small) -> None:
     same(small.look("D10").seen[0].what, "`.github/workflows/ci.yml`")
 
 
+def d10_calls_the_py_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugin/scripts/check-open-questions.py --scan\n")
+    small.commit("CI")
+    quiet(small.look("D10"))
+
+
 @item(41, "D10 tells whether CI runs the scan")
 def test_d10(play: Callable[..., None]) -> None:
-    play(d10_no_ci, d10_no_call, d10_calls_the_scan, d10_comment_is_no_call)
+    play(d10_no_ci, d10_no_call, d10_calls_the_scan, d10_comment_is_no_call, d10_calls_the_py_file)
 
 
 # ---------------------------------------------------------------- D11 and D12: the dials the skill reads

@@ -194,6 +194,10 @@ def test_in_a_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             " or a script of a script. It can land.",
         )
     ]
+    small.write(".github/workflows/0.yml", workflow("run: python3 check-x.py --scan"))
+    assert seen() == []  # the file that the script starts
+    small.write(".github/workflows/0.yml", workflow("run: sh sub"))
+    assert seen() != []
     small.write(GITHUB, f"# a note\n{workflow(f'run: {CALL}')}")
     small.git("add", GITHUB)
     assert seen() == []

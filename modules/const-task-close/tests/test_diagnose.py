@@ -1374,8 +1374,8 @@ def d14_no_call(small: Small, step: str) -> None:
     )
 
 
-def d14_short_history(small: Small) -> None:
-    small.ci(f"      - uses: actions/checkout@v7\n      - run: {CALL}\n")
+def d14_short_history(small: Small, call: str) -> None:
+    small.ci(f"      - uses: actions/checkout@v7\n      - run: {call}\n")
     saw(
         small.look("D14"),
         Seen(
@@ -1475,7 +1475,8 @@ def test_d14(play: Callable[..., None]) -> None:
         partial(d14_no_call, step="  - run: echo check-task-close.sh --scan"),
         partial(d14_no_call, step="  - run: sh -n check-task-close.sh # --scan"),
         partial(d14_no_call, step="  - run: sh check-task-close.sh < event.json"),
-        d14_short_history,
+        partial(d14_short_history, call=CALL),
+        partial(d14_short_history, call=CALL.replace(".sh", ".py")),
         d14_no_base_in_a_script_ci_names,
         d14_comment_or_page_is_no_call,
         d14_history_of_each_workflow,

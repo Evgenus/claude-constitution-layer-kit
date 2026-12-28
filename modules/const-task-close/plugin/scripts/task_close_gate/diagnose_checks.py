@@ -237,7 +237,9 @@ def _declarations(project: Project) -> Iterator[tuple[str, str, Declaration]]:
 
 
 def _scan_calls(project: Project) -> dict[str, list[str]]:
-    return ci.calls(project, SCAN, "--scan")
+    """By the file that a shell runs first, or by the one that it starts."""
+    first, started = (ci.calls(project, name, "--scan") for name in (SCAN, SCAN.replace(".sh", ".py")))
+    return {path: first.get(path, []) + started.get(path, []) for path in {**first, **started}}
 
 
 def d9(project: Project) -> Counted:

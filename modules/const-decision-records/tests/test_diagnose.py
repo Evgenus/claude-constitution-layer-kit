@@ -1123,6 +1123,10 @@ def test_d11(play: Callable[..., None]) -> None:  # noqa: F811
         ),
         partial(
             d11_calls_the_scan,
+            files={WORKFLOW: "steps:\n  - run: python3 plugin/scripts/check-decision-record.py --scan\n"},
+        ),
+        partial(
+            d11_calls_the_scan,
             files={
                 WORKFLOW: "steps:\n  - run: sh tools/lint.sh\n",
                 "tools/lint.sh": "sh plugin/scripts/check-decision-record.sh \\\n  --scan\n",

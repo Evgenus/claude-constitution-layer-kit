@@ -886,9 +886,22 @@ def d10_calls_it_by_a_script(small: Small) -> None:
     quiet(small.look("D10"))
 
 
+def d10_calls_the_py_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugin/scripts/check-governed-document.py --scan\n")
+    small.commit("CI")
+    quiet(small.look("D10"))
+
+
 @item(74, "D10 tells whether CI runs the scan")
 def test_d10(play: Callable[..., None]) -> None:
-    play(d10_no_ci, d10_no_call, d10_hook_mode_alone, d10_calls_the_scan, d10_calls_it_by_a_script)
+    play(
+        d10_no_ci,
+        d10_no_call,
+        d10_hook_mode_alone,
+        d10_calls_the_scan,
+        d10_calls_it_by_a_script,
+        d10_calls_the_py_file,
+    )
 
 
 def d11_reads_past_other_settings(small: Small) -> None:

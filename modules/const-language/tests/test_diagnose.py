@@ -1073,9 +1073,15 @@ def d13_calls_it_by_a_script(small: Small) -> None:
     quiet(small.look("D13"))
 
 
+def d13_calls_the_py_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugin/scripts/check-language.py --scan\n")
+    small.commit("CI")
+    quiet(small.look("D13"))
+
+
 @item(50, "D13 tells whether CI runs the scan")
 def test_d13(play: Callable[..., None]) -> None:
-    play(d13_no_ci, d13_no_call, d13_calls_the_scan, d13_calls_it_by_a_script)
+    play(d13_no_ci, d13_no_call, d13_calls_the_scan, d13_calls_it_by_a_script, d13_calls_the_py_file)
 
 
 def d14_reads_past_other_settings(small: Small) -> None:

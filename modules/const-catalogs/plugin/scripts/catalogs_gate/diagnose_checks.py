@@ -21,7 +21,6 @@ from constitution_layer_kit.model import Severity
 from . import messages
 from .checks import stem_of
 from .diagnose_reads import (
-    NAMES,
     NOTHING,
     RELAYS,
     SESSION_START,
@@ -316,8 +315,7 @@ def d12(project: Project) -> Iterator[Seen]:
 
 def d13(project: Project) -> Iterator[Seen]:
     """Read as text: a line that starts the scan is taken to run it."""
-    if not any(ci.calls(project, name, "--scan") for name in NAMES):
-        yield from ci.uncalled(project, SCAN, "--scan", messages.d13_no_ci(), messages.d13_no_call())
+    yield from ci.uncalled(project, SCAN, "--scan", messages.d13_no_ci(), messages.d13_no_call())
 
 
 def d14(project: Project) -> Counted:
