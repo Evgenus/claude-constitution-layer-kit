@@ -73,6 +73,13 @@ document is born at its home. If the kind has a template, name it first under
 `const-locations.templates` in `constitution.yaml` — `{policy: <id>, template: <path>}` —
 so the first document is written from it.
 
+## A territory that stands
+
+The create command may refuse a kind for its territory, or because two territories overlap. A
+change of that territory changes which documents the policy covers. Never make it yourself. It
+is a `process` decision, as in step 1. Put it to the person, with the patterns before and after,
+and edit `constitution.yaml` only after their yes.
+
 ## From zero
 
 A repository with no `constitution.yaml` governs nothing, and the command refuses until it

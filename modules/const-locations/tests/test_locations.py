@@ -170,7 +170,8 @@ KEBAB = (
 )
 NO_HOME = (
     " — fix: a home follows from one pattern <dir>/** or <dir>/**/*.md, or from one with a single free"
-    " segment, <dir>/*/NAME.md; write the document by hand inside the territory, or simplify the territory"
+    " segment, <dir>/*/NAME.md; write the document by hand inside the territory; do not edit the territory"
+    " yourself: a simpler one is a person's decision, by the new-kind procedure"
 )
 ENTRY = (
     "; an entry the command cannot read names no template — fix: write the entry as {policy: <id>,"
@@ -210,12 +211,14 @@ GOLDEN: dict[str, str] = {
     " policy first — the new-kind procedure",
     "L5.6": "BROKEN: notes-policy's territory 'docs/one.md' has no wildcard: if it names one document,"
     " nothing new is born there; if it names a folder, no home follows from this form — fix: one document is"
-    " created by hand at exactly that path, once; a kind that holds many documents writes its folder as"
-    " <dir>/** in constitution.yaml, <dir> being the folder's path from the repository root",
+    " created by hand at exactly that path, once; for a folder of many documents, do not edit the territory"
+    " yourself: put <dir>/** in constitution.yaml to a person as a decision, by the new-kind procedure,"
+    " <dir> being the folder's path from the repository root",
     "L5.6 folder": "BROKEN: notes-policy's territory 'docs/notes' has no wildcard: if it names one document,"
     " nothing new is born there; if it names a folder, no home follows from this form — fix: one document is"
-    " created by hand at exactly that path, once; a kind that holds many documents writes its folder as"
-    " <dir>/** in constitution.yaml, <dir> being the folder's path from the repository root",
+    " created by hand at exactly that path, once; for a folder of many documents, do not edit the territory"
+    " yourself: put <dir>/** in constitution.yaml to a person as a decision, by the new-kind procedure,"
+    " <dir> being the folder's path from the repository root",
     "L5.7 two": "BROKEN: no home follows from notes-policy's territory ['docs/notes/**', 'docs/more/**']"
     + NO_HOME,
     "L5.7 negation": "BROKEN: no home follows from notes-policy's territory ['docs/notes/**',"
@@ -248,11 +251,13 @@ GOLDEN: dict[str, str] = {
     "L5.11 long": "BROKEN: docs/notes/" + LONG_STEM + ".md already exists: creating never overwrites, so the"
     " document that is there stays as it is — fix: choose another stem, or edit the document that is there",
     "L5.12 long": "BROKEN: docs/notes/shared/" + LONG_STEM + ".md would also lie in notes-policy's territory"
-    " ('docs/notes/**'): two policies would govern it — fix: territories never overlap; narrow one of them"
-    " in constitution.yaml before creating documents there",
+    " ('docs/notes/**'): two policies would govern it — fix: territories never overlap; do not narrow one"
+    " yourself: put the change in constitution.yaml to a person as a decision, by the new-kind procedure,"
+    " before creating documents there",
     "L5.12": "BROKEN: docs/notes/shared/b.md would also lie in notes-policy's territory ('docs/notes/**'):"
-    " two policies would govern it — fix: territories never overlap; narrow one of them in"
-    " constitution.yaml before creating documents there",
+    " two policies would govern it — fix: territories never overlap; do not narrow one yourself: put the"
+    " change in constitution.yaml to a person as a decision, by the new-kind procedure, before creating"
+    " documents there",
     "L5.13": "BROKEN: notes-policy has no template, and --type was not given: without a template nothing but"
     " the policy's prose says which meta-type the kind is — fix: run it with --type current-state,"
     " task-record or non-authoritative — docs/policies/notes-policy.md says which its kind is",
@@ -331,11 +336,14 @@ GOLDEN: dict[str, str] = {
     " line — fix: run it with --title '<the document's title>'",
     "L5.23": "BROKEN: --title holds a line break, and a title is one line — fix: give the title on one line",
     "L5.24 long": "BROKEN: " + LONG_KIND + " claims no territory: its namespace in constitution.yaml has no"
-    " territory, so no home follows — fix: under " + LONG_KIND + ": in constitution.yaml write territory:"
-    " ['<dir>/**'], <dir> being the directory its documents live in",
+    " territory, so no home follows — fix: do not add one yourself: put territory: ['<dir>/**'] under "
+    + LONG_KIND
+    + " in constitution.yaml to a person as a decision, by the new-kind procedure, <dir> being the"
+    " directory its documents live in",
     "L5.24": "BROKEN: notes-policy claims no territory: its namespace in constitution.yaml has no territory,"
-    " so no home follows — fix: under notes-policy: in constitution.yaml write territory: ['<dir>/**'],"
-    " <dir> being the directory its documents live in",
+    " so no home follows — fix: do not add one yourself: put territory: ['<dir>/**'] under notes-policy in"
+    " constitution.yaml to a person as a decision, by the new-kind procedure, <dir> being the directory its"
+    " documents live in",
     "C5.a": "BROKEN: constitution.yaml: const-locations.bogus is no dial of this module — fix: a misspelt"
     " dial would be ignored in silence, so none is: write one of log_dir, templates, accepted",
     "C5.b": "BROKEN: constitution.yaml: const-locations.severity has no meaning: this module blocks"

@@ -182,12 +182,13 @@ MISSING = (
 ODD = (
     "BROKEN: no home follows from odd's territory ['docs/a/**', 'docs/b/**'] — fix: a home follows from one"
     " pattern <dir>/** or <dir>/**/*.md, or from one with a single free segment, <dir>/*/NAME.md; write the"
-    " document by hand inside the territory, or simplify the territory"
+    " document by hand inside the territory; do not edit the territory yourself: a simpler one is a person's"
+    " decision, by the new-kind procedure"
 )
 OVERLAP = (
     "BROKEN: docs/notes/diagnose-probe.md would also lie in all's territory ('docs/**'): two policies would"
-    " govern it — fix: territories never overlap; narrow one of them in constitution.yaml before creating"
-    " documents there"
+    " govern it — fix: territories never overlap; do not narrow one yourself: put the change in"
+    " constitution.yaml to a person as a decision, by the new-kind procedure, before creating documents there"
 )
 STALE_ENTRY = {"policy": "notess", "template": "docs/t.md"}
 NOTE_TEMPLATE = {"policy": "notes", "template": "docs/t.md"}
@@ -275,16 +276,18 @@ NO_HOMES = {
     "bare": (
         [],
         "BROKEN: bare claims no territory: its namespace in constitution.yaml has no territory, so no home"
-        " follows — fix: under bare: in constitution.yaml write territory: ['<dir>/**'], <dir> being the"
-        " directory its documents live in",
+        " follows — fix: do not add one yourself: put territory: ['<dir>/**'] under bare in constitution.yaml"
+        " to a person as a decision, by the new-kind procedure, <dir> being the directory its documents live"
+        " in",
         NO_TERRITORY,
     ),
     "one": (
         ["docs/one.md"],
         "BROKEN: one's territory 'docs/one.md' has no wildcard: if it names one document, nothing new is born"
         " there; if it names a folder, no home follows from this form — fix: one document is created by hand"
-        " at exactly that path, once; a kind that holds many documents writes its folder as <dir>/** in"
-        " constitution.yaml, <dir> being the folder's path from the repository root",
+        " at exactly that path, once; for a folder of many documents, do not edit the territory yourself:"
+        " put <dir>/** in constitution.yaml to a person as a decision, by the new-kind procedure, <dir> being"
+        " the folder's path from the repository root",
         NO_HOME,
     ),
     "odd": (["docs/a/**", "docs/b/**"], ODD, NO_HOME),

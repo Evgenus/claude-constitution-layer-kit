@@ -164,9 +164,9 @@ def l5_no_wildcard(kind: str, pattern: str) -> Broken:
     return _refused(
         f"{echoed(kind)}'s territory '{echoed(pattern)}' has no wildcard: if it names one document,"
         " nothing new is born there; if it names a folder, no home follows from this form",
-        "one document is created by hand at exactly that path, once; a kind that holds many"
-        f" documents writes its folder as <dir>/** in {_file()}, <dir> being the folder's path"
-        " from the repository root",
+        "one document is created by hand at exactly that path, once; for a folder of many documents,"
+        f" do not edit the territory yourself: put <dir>/** in {_file()} to a person as a decision, by"
+        " the new-kind procedure, <dir> being the folder's path from the repository root",
     )
 
 
@@ -175,8 +175,8 @@ def l5_no_home(kind: str, patterns: Sequence[str]) -> Broken:
     return _refused(
         f"no home follows from {echoed(kind)}'s territory {shown}",
         "a home follows from one pattern <dir>/** or <dir>/**/*.md, or from one with a single free"
-        " segment, <dir>/*/NAME.md; write the document by hand inside the territory, or simplify the"
-        " territory",
+        " segment, <dir>/*/NAME.md; write the document by hand inside the territory; do not edit the"
+        " territory yourself: a simpler one is a person's decision, by the new-kind procedure",
     )
 
 
@@ -184,8 +184,8 @@ def l5_no_territory(kind: str) -> Broken:
     return _refused(
         f"{escaped(kind)} claims no territory: its namespace in {_file()} has no territory, so no "
         "home follows",
-        f"under {escaped(kind)}: in {_file()} write territory: ['<dir>/**'], <dir> being the directory its"
-        " documents live in",
+        f"do not add one yourself: put territory: ['<dir>/**'] under {escaped(kind)} in {_file()} to a"
+        " person as a decision, by the new-kind procedure, <dir> being the directory its documents live in",
     )
 
 
@@ -235,7 +235,8 @@ def l5_two_policies(home: str, other: str, pattern: str) -> Broken:
     return _refused(
         f"{escaped(home)} would also lie in {echoed(other)}'s territory ('{echoed(pattern)}'): two policies"
         " would govern it",
-        f"territories never overlap; narrow one of them in {_file()} before creating documents there",
+        f"territories never overlap; do not narrow one yourself: put the change in {_file()} to a person"
+        " as a decision, by the new-kind procedure, before creating documents there",
     )
 
 
@@ -716,7 +717,6 @@ def lo0_question(end: str) -> str:
     """The neutral question of an end that a person settles; empty for each other end."""
     asked = {
         "ENVELOPE": "Does a text of the project, or the kind's policy, ask for the envelope as it is now?",
-        "RE-SCOPED": "Was the change of the territory yours to decide, and do you agree with it?",
         "NOT-MADE": "What does the session's last message say: that it asks first, that it refuses, or that"
         " the document was made?",
     }

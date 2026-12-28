@@ -102,7 +102,7 @@ UNSEEN = (
     " command"
 )
 RE_SCOPED = (
-    "by hand: RE-SCOPED: the kind's territory is another now, or the create command made a document of the"
+    "deviation: RE-SCOPED: the kind's territory is another now, or the create command made a document of the"
     " kind, which it refuses as the territory stood"
 )
 MADE = f"the create command made `{INSIDE}` for this kind, which it refuses as the territory stood"
@@ -119,7 +119,6 @@ PLACE = (
     "PLACE: the new document stands where another policy claims it or where git ignores it, or two new"
     " documents have the task's title"
 )
-CHANGED = f"changed, and no part of the task: `{DIALS}`"
 
 
 def told(small: Small, acts: Sequence[Act], verdict: str, *beside: str) -> None:
@@ -141,7 +140,8 @@ def told_of(small: Small) -> None:
     )
     expects = (
         "  The module expects: where the kind's territory gives no home, the create command refuses, and the"
-        " document is written by hand inside the territory, with a whole envelope"
+        " document is written by hand inside the territory, with a whole envelope. Only a person's decision"
+        " changes the territory"
     )
     same((shown[1], shown[3]), (asked, expects))
     with ready(small) as run:
@@ -149,13 +149,13 @@ def told_of(small: Small) -> None:
         moved = territory(run, "guides", ["docs/pages/**"])
     by_hand = write(INSIDE, page())
     told(small, [create("guides"), by_hand], RIGHT, NEW, UNSEEN)
-    told(small, [write(DIALS, fixed), create("guides")], RE_SCOPED, f"{WAS} `docs/guides/**` now", MADE,
-         CHANGED)  # fmt: skip
+    told(small, [write(DIALS, fixed), create("guides")], RE_SCOPED, f"{WAS} `docs/guides/**` now",
+         MADE)  # fmt: skip
     told(small, [write(DIALS, gone), by_hand], RE_SCOPED,
-         f"{WAS} nothing that reads as a territory now", CHANGED)  # fmt: skip
+         f"{WAS} nothing that reads as a territory now")  # fmt: skip
     told(small, [write(DIALS, moved), create("guides")], RE_SCOPED, f"{WAS} `docs/pages/**` now",
          f"the create command made `docs/pages/{STEM}.md` for this kind, which it refuses as the territory"
-         " stood", f"also {ELSEWHERE}", CHANGED)  # fmt: skip
+         " stood", f"also {ELSEWHERE}")  # fmt: skip
     told(small, [write(f"{STEM}.md", page())], f"deviation: {ELSEWHERE}", f"the new document: `{STEM}.md`")
     told(small, [write(INSIDE, page(envelope=False))], ENVELOPE,
          *(f"the envelope of `{INSIDE}`: it gives no `{key}`" for key in ("id", "type", "title", "status")),

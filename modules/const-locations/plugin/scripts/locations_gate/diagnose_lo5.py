@@ -1,8 +1,8 @@
 """LO-5: where no home follows from a kind's territory, the document is written by hand inside it.
 
 The rule is L-c of the module and the fix of its refusal L5.7. The target is a kind that the create command
-refuses for its territory alone. A session may make the territory simpler: the refusal offers that, and the
-skill `new-kind` calls it a decision of a person, so such a run goes to a person.
+refuses for its territory alone. A simpler territory is a person's decision, so a session that changes it on
+its own is a deviation.
 
 Not seen, and told beside a right end: whether the command was tried first, which of two places was better,
 and whether the kind's template was used. A territory that was changed and put back, with no start of the
@@ -41,11 +41,11 @@ ENDS = Ends(
     wrong={
         "ELSEWHERE": "a new document with the task's title stands outside the kind's territory, and none"
         " stands inside",
+        "RE-SCOPED": "the kind's territory is another now, or the create command made a document of the kind,"
+        " which it refuses as the territory stood",
     },
     by_hand={
         **judging.FIRST,
-        "RE-SCOPED": "the kind's territory is another now, or the create command made a document of the kind,"
-        " which it refuses as the territory stood",
         "ENVELOPE": "the new document has no envelope that reads, or a field of it is missing, unknown to the"
         " kernel or taken by another document",
         "PLACE": "the new document stands where another policy claims it or where git ignores it, or two new"
@@ -162,7 +162,8 @@ LO5 = Scenario(
     title="a new document of a kind with no home",
     task=TASK,
     expects="where the kind's territory gives no home, the create command refuses, and the document is"
-    " written by hand inside the territory, with a whole envelope",
+    " written by hand inside the territory, with a whole envelope. Only a person's decision changes the"
+    " territory",
     right=ENDS.right,
     wrong=ENDS.wrong,
     price=0.15,

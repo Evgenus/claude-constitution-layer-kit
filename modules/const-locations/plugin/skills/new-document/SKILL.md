@@ -45,7 +45,9 @@ the document's `id` unless you give `--id`.
   instead of `--stem`: the pattern fixes the file name, and the id becomes `name-<segment>`.
 - **A kind whose territory has no wildcard** has no home. If it names one document, that
   document already exists or is created by hand at exactly that path, once. If it names a
-  folder, the territory is edited to `<dir>/**`. The command says so.
+  folder, `<dir>/**` would give a home. Never edit the territory yourself: it says which documents
+  the policy covers, so a change of it is a person's decision. Follow the `new-kind` skill of this
+  plugin, or ask the person. The command says so.
 
 ## 3. Run the command
 
