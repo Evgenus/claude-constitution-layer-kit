@@ -2599,6 +2599,17 @@ def test_t21() -> None:
     red_ok = red.code == 2 and red_lines(red.stdout) == red_wanted
     assert red_ok, f"exit {red.code}: {red.stdout}"
     assert ok, f"exit {result.code}: {result.stdout}"
+    # A line with words or another run after it closes no fence, so the list after it is still inside; a
+    # line with spaces, a tab or a carriage return after its run closes one.
+    inside = "# T\n\n```\nx\n``` text\n- p\n- q\n``` ~~~\n- r\n- s\n```\n"
+    closed = "# T\n\n```\nx\n```  \t\r\n- plain c\n- plain d\n"
+    expect(
+        lists_scan({"docs/notes/f.md": inside, "docs/notes/g.md": closed}),
+        2,
+        "RED: docs/notes/g.md:6: list item without a handle — plain c",
+        "stdout",
+    )
+    expect(lists_scan({"docs/notes/f.md": inside}), 0, "GREEN: const-interaction", "stdout")
 
 
 @item(22, "territories: a negated pattern takes a document out; a README at the top is covered")
