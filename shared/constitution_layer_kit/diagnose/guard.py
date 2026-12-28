@@ -53,6 +53,7 @@ from .before import (
     TAGS,
     Before,
     Held,
+    Tree,
     Worktree,
     answer,
     contains,
@@ -410,7 +411,7 @@ class _Compared:
         before: Before,
         held: Mapping[str, str],
         trees: Sequence[Worktree],
-        in_the_index: Mapping[str, Held],
+        in_the_index: Tree,
     ) -> None:
         self.before, self.refs, self.trees, self.index = before, held, trees, in_the_index
         self.place = before.place

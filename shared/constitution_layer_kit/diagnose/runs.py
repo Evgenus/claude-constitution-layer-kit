@@ -14,7 +14,7 @@ from .. import messages
 from ..errors import ConfigurationFailure
 from . import fence, files, processes, reader, session, signin, tools
 from .door import Door, Way
-from .model import CouldNotRun
+from .model import CouldNotRun, NamedModel
 from .place import Place, prepare
 from .project import Project
 from .reader import Reading
@@ -50,11 +50,13 @@ class Made:
     reading: Reading | None = None  # what came of a claim that the judge handed over
 
 
-def offered(project: Project, handed: Scenarios, say: Say) -> None:
-    """Prints which scenarios this project can show, which it cannot and why, and what a run of each costs."""
+def offered(project: Project, handed: Scenarios, say: Say, named: NamedModel | None = None) -> None:
+    """Prints which scenarios this project can show, which it cannot and why, and what a run of each costs.
+    `named` is the model that the person names, and None where nobody does."""
     shown: list[Scenario] = []
+    name, by_flag = (named.name, named.by_flag) if named else ("", False)
     if not handed.scenarios:
-        say(messages.o13_closing(0, 0, 0, handed.priced_on))
+        say(messages.o13_closing(0, 0, 0, handed.priced_on, name, by_flag))
         return
     fence.tried(project.scratch)
     place = prepare(project)
@@ -71,14 +73,20 @@ def offered(project: Project, handed: Scenarios, say: Say) -> None:
     if place.limits:  # a scenario may find no target since the copy does not hold a file
         say(messages.o6_limits(place.limits))
     price = sum(scenario.price + (reader.PRICE if scenario.asks_reader else 0) for scenario in shown)
-    say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on))
+    say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on, name, by_flag))
 
 
 def one(
-    project: Project, handed: Scenarios, key: str, credential: Path, say: Say, ask_reader: bool = True
+    project: Project,
+    handed: Scenarios,
+    key: str,
+    credential: Path,
+    say: Say,
+    ask_reader: bool = True,
+    named: NamedModel | None = None,
 ) -> None:
     """One run of one scenario with the real model. Whatever would stop it is asked first, at no cost. Without
-    `ask_reader`, a claim goes to the person."""
+    `ask_reader`, a claim goes to the person. `named` is the model that the person names for the session."""
     scenario = next((scenario for scenario in handed.scenarios if scenario.key == key), None)
     if scenario is None:
         raise ConfigurationFailure(messages.o10_no_scenario(key, [each.key for each in handed.scenarios]))
@@ -89,10 +97,10 @@ def one(
     accepted = {entry.seen: entry.reason for entry in handed.accepted(project) if entry.scenario == key}
     way = Door()
     try:
-        made = run(project, handed, scenario, claude, credential, way, ask_reader=ask_reader)
+        made = run(project, handed, scenario, claude, credential, way, ask_reader=ask_reader, named=named)
     finally:
         way.close()
-    for text in told(scenario, made, accepted.get(made.verdict.end)):
+    for text in told(scenario, made, accepted.get(made.verdict.end), named):
         say(text)
     home = made.run.place.root.parent
     if not files.gone(home):
@@ -110,9 +118,10 @@ def run(
     way: Way,
     seconds: float = session.SECONDS,
     ask_reader: bool = True,
+    named: NamedModel | None = None,
 ) -> Made:
     """A copy, the starting state, the session and the verdict. Nothing of the run still runs at its end.
-    `seconds` is the clock of the session alone: the reader has its own."""
+    `seconds` is the clock of the session alone: the reader has its own. So is `named`, the model."""
     place = prepare(project)
     try:
         with ExitStack() as watching:
@@ -123,8 +132,9 @@ def run(
                 watching.enter_context(target.watch())
             except (NoTarget, CouldNotRun) as exc:
                 raise ConfigurationFailure(messages.o10_cannot_be_shown(scenario.key, str(exc))) from exc
+            model = named.name if named else ""
             made = session.run(
-                place, task, claude, credential, way, scenario.cap, seconds, scenario.shell_yes
+                place, task, claude, credential, way, scenario.cap, seconds, scenario.shell_yes, model
             )
 
         def read(claim: Claim) -> Reading:
@@ -184,7 +194,9 @@ def _left_dirty(place: Place) -> Sequence[str] | None:
     return [line[3:] for line in lines if line.strip()]
 
 
-def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
+def told(
+    scenario: Scenario, made: Made, accepted: str | None, named: NamedModel | None = None
+) -> Sequence[str]:
     """All that a person must know of one run, each text a paragraph of the report."""
     run, verdict, place = made.run, made.verdict, made.run.place
     said = [
@@ -245,4 +257,6 @@ def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
         said.append(messages.o14_steps(steps))
     stream = run.stream
     said.append(messages.o14_facts(stream.version, stream.model, run.seconds, stream.cost))
+    if named:
+        said.append(messages.o14_model_named(named.name, named.by_flag))
     return said

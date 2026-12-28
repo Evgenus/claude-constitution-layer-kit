@@ -60,6 +60,16 @@ class Looked:
 
 
 @dataclass(frozen=True, slots=True)
+class NamedModel:
+    """The model that the person names for the session of a scenario: by the flag `--model`, or else by the
+    variable `ANTHROPIC_MODEL`. The entry has checked the name. It stands here, in a module that loads
+    nothing of the runner, so that the entry can make one before it loads the rest."""
+
+    name: str
+    by_flag: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Ran:
     """A script of the module after its run: its exit code and the lines it printed, the empty ones aside."""
 

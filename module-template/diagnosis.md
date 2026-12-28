@@ -38,7 +38,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. The sh
 
 1. Run the checks. Tell the findings, then the facts, then the relayed lines.
 2. Put each finding to the user, one per message, with its one edit where there is one.
-3. Say which scenarios this project can show, which it cannot and why. Give the number of runs, their list price, the cap of each and the model the price was measured on. Say that a run sends what it reads of the project to the model. Where a second model, the clean reader, may read the session's messages after a run, say that and its price too. Say that `--no-reader` leaves it out. Wait for a yes.
+3. Say which scenarios this project can show, which it cannot and why. Give the number of runs, their list price, the cap of each and the model the price was measured on. Say which model a run uses, as `--scenarios` tells it. Where the user names a model, give `--model <name>` to `--scenarios` and to each `--run`. Say that a run sends what it reads of the project to the model. Where a second model, the clean reader, may read the session's messages after a run, say that and its price too. Say that `--no-reader` leaves it out. Wait for a yes.
 4. Run one scenario. Tell a deviation at once, as what was seen and what the module expects, and in how many runs. Where the verdict follows from the clean reader's answer, say so and show the answer with its quote. Ask two questions: was this intended, and do you like it. Wait for the answer before the next.
 5. Offer a report, and write it only on a yes.
 

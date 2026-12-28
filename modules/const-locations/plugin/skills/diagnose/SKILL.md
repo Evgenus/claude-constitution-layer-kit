@@ -47,10 +47,11 @@ the command says so, and the checks stand alone.
 
 Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
 price. Say too what each run is stopped at. The price was measured on the model that the command names.
-A run uses the model that the project's settings name, else the account's default, so it may cost more
-or less. Say that a run spends the user's own Claude plan and sends what it reads of the project to the
-model, as any session does. One run each is a fair start. Make no run without that yes, and no run
-beyond it.
+Say which model a run uses, by the command's closing line. It is the one that the user names, else that of
+the project's settings, else the account's default. So a run may cost more or less. Where the user asks
+for a model, give `--model <name>` to `--scenarios` and to each `--run`. Say that a run spends the
+user's own Claude plan and sends what it reads of the project to the model, as any session does. One
+run each is a fair start. Make no run without that yes, and no run beyond it.
 
 A run needs a file the user makes in a terminal of their own: one line,
 `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, that only they can read
