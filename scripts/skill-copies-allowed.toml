@@ -154,12 +154,6 @@ reason = "its own step 2: what has to be committed or set up in the copy depends
 
 [[allowed]]
 module = "const-locations"
-block = "Then propose a round and wait for a yes."
-digest = "0b6246ff6b33"
-reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
-
-[[allowed]]
-module = "const-locations"
 block = "After a run, a second model may read wha"
 digest = "b232ec481d3a"
 reason = "no scenario of this module asks a reader model"
@@ -181,12 +175,6 @@ module = "const-locations"
 block = "- **right:** one line to the user, then "
 digest = "23fc7ba2bf17"
 reason = "its report can show lines that an old page gained, which the code did not judge"
-
-[[allowed]]
-module = "const-locations"
-block = "Then propose a round and wait for a yes."
-digest = "1149cea50227"
-reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
 
 [[allowed]]
 module = "const-locations"
