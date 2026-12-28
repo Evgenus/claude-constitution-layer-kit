@@ -15,21 +15,27 @@ The fix of the refusal of a territory with no wildcard stands on R8 of [dec-0146
 
 ## Options
 
-- **A. A change of a territory is always a decision.**
-  - **Pros:** one rule for every case. A person sees each change of what a policy covers.
-  - **Cons:** a session stops to ask, also where the fix is plain.
-- **B. A session widens a territory by itself where the fix is plain.**
-  - **Pros:** the document is born at once.
-  - **Cons:** what is plain is a judgment of the session. A wider territory can claim documents that no one meant.
-- **C. A setting lets each project choose.**
-  - **Pros:** a team that trusts its sessions saves the question.
-  - **Cons:** one more setting, its check and its texts. No project has asked for it.
+The session put the question for the refusal L5.7: may a session change a territory by itself?
 
-The recommendation is A. The territory says which rules hold which documents, so a change of it is a change of the rules.
+- **A. Always a decision.** The fix text offers only to write the document by hand, and sends a change of the territory to `new-kind`.
+  - **Pros:** the texts agree. No policy grows without a person's yes.
+  - **Cons:** a small tidy-up needs a record. The module needs a new paid eval.
+- **B. Allowed when the same documents stay covered.** The session may rewrite the pattern if no document enters or leaves the territory.
+  - **Pros:** harmless tidy-ups stay quick.
+  - **Cons:** the session must judge that itself. The rule is harder to check. It needs a new paid eval too.
+- **C. Leave it.** Both texts stay, and LO-5 sends such runs to a person.
+  - **Pros:** no work and no cost.
+  - **Cons:** the two texts still contradict each other.
+
+## Recommendation
+
+A, by the session. To make one pattern out of two usually widens what a policy covers, and the kit already calls that a decision.
 
 ## Choice
 
-The decider chose in chat on 2026-12-27: "A, always a decision".
+A, by the decider in chat on 2026-12-27. Their words: "A, always a decision".
+
+## Ruling
 
 <a id="r1"></a>**R1.** A session never changes by itself which documents a policy covers, its `territory` in the dials file. It puts the change to a person as a decision. This narrows R8 of [dec-0146-hook-commands-judged-and-html-links-read](dec-0146-hook-commands-judged-and-html-links-read.md#r8): the folder is written as `<dir>/**` after that decision. The rest of that ruling stands.
 
@@ -39,7 +45,7 @@ The decider chose in chat on 2026-12-27: "A, always a decision".
 
 ## Applied
 
-The change of this record applies all three.
+The change of this record applies all three. The question named L5.7 alone. Three other fixes told a session to edit a territory too: L5.6, L5.12 and L5.24. The session took the ruling for them as well.
 
 ## Carry list
 
