@@ -202,8 +202,8 @@ def d1_claims_no_file(small: Small) -> None:
             (
                 "note: the territory ['doc/notes/**'] of policy 'notes' matches none of the Markdown files"
                 " scanned, so the policy governs no document by path — right while its kind has no document;"
-                " if its documents lie elsewhere, correct the patterns in constitution.yaml or move the"
-                " documents",
+                " if its documents lie elsewhere, move them, or ask a person to decide on the patterns in"
+                " constitution.yaml",
                 "GREEN: const-meta-types: 2 governed document(s) examined, 3 Markdown file(s) scanned, 2"
                 " policies",
             ),

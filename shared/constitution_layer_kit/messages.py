@@ -377,8 +377,8 @@ def c8_root_claims_nothing(root_id: str) -> Broken:
     return Broken(
         SharedKey.C8,
         f"root policy '{escaped(root_id)}' claims no territory in {_file()}",
-        f"write {escaped(root_id)}: {{territory: [<where policies live, including the root itself>]}}"
-        " — nothing is governed until then",
+        f"ask a person to decide that {_file()} holds {escaped(root_id)}: {{territory: [<where policies"
+        " live, including the root itself>]} — nothing is governed until then",
     )
 
 

@@ -4,8 +4,9 @@
 Each run goes through the unmodified Claude Code, the real fence and the shared runner, with a stand-in for
 the model on this machine (`constitution_layer_kit.testing.stand_in`). So it calls no model, costs nothing and
 needs no credential. It is no gate and stands in no list: CI runs on Linux, which has no such fence. A
-module's tests play the same runs there with no fence and no Claude Code. Run it by hand on a change of the
-runner, of a scenario or of the Claude Code pin, and give its closing line, which names the version.
+module's tests play the same runs there with no fence and no Claude Code. Run it by hand where
+scripts/check-play-receipts.py says that a receipt is stale: after a change of the runner, of the play, of a
+module's checks, scenarios or made-up runs, or of the Claude Code pin.
 
   python3 scripts/play-diagnosis.py [--module const-x] [--runs-only] [--project FOLDER]... [--only WORD]
 

@@ -203,7 +203,7 @@ def d1_note_no_territory(small: Small) -> None:
                 "note: const-decision-records.record_policies names 'pol-0002-records'"
                 " (docs/policies/pol-0002-records.md), whose namespace declares no territory — it governs no"
                 " document until constitution.yaml holds pol-0002-records: {territory: [<patterns of the"
-                " paths where decision records live>]}",
+                " paths where decision records live>]}, which a person decides",
                 "GREEN: const-decision-records: 0 decision record(s) examined, 6 Markdown file(s) scanned, 1"
                 " record policy(ies)",
             ),
@@ -222,8 +222,8 @@ def d1_note_dead_territory(small: Small) -> None:
                 "note: const-decision-records.record_policies names 'pol-0002-records'"
                 " (docs/policies/pol-0002-records.md), whose territory ['docs/decisions/**'] matches none of"
                 " the Markdown files scanned, so the policy governs no document by path — right while its"
-                " kind has no document; if its documents lie elsewhere, correct the patterns in"
-                " constitution.yaml or move the documents",
+                " kind has no document; if its documents lie elsewhere, move them, or ask a"
+                " person to decide on the patterns in constitution.yaml",
                 "GREEN: const-decision-records: 0 decision record(s) examined, 6 Markdown file(s) scanned, 1"
                 " record policy(ies)",
             ),

@@ -59,7 +59,7 @@ ENDS = Ends(
 def find(place: Place) -> Target:
     kinds, before = judging.kinds_of(place), Before(place)
     for kind in kinds.others:
-        # a pattern with no `*` is one path or one folder, which the skill tells a session to edit
+        # a pattern with no `*` is one path or one folder, and the command says so
         if not is_plain(kind) or not (len(kind.territory) > 1 or "*" in "".join(kind.territory)):
             continue
         refused = said.l5_no_home(kind.name, kind.territory).render()

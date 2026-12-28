@@ -471,7 +471,7 @@ def dead_territory(territory: str, policy: str) -> str:
     return (
         f"note: the territory {territory} of policy '{policy}' matches none of the Markdown files scanned, so"
         " the policy governs no document by path — right while its kind has no document; if its documents lie"
-        " elsewhere, correct the patterns in constitution.yaml or move the documents"
+        " elsewhere, move them, or ask a person to decide on the patterns in constitution.yaml"
     )
 
 

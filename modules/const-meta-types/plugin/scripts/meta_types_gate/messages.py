@@ -261,7 +261,8 @@ def n4_note_dead_territory(policy_id: str, territory: Sequence[str]) -> str:
     return (
         f"note: the territory {patterns(territory)} of policy '{echoed(policy_id)}' matches none of the"
         " Markdown files scanned, so the policy governs no document by path — right while its kind has no"
-        f" document; if its documents lie elsewhere, correct the patterns in {_file()} or move the documents"
+        " document; if its documents lie elsewhere, move them, or ask a person to decide on the patterns in"
+        f" {_file()}"
     )
 
 

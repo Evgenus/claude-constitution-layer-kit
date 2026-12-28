@@ -44,10 +44,13 @@ That it comes with release 2.16.0 is the decider's pick of the same day: "A, all
 
 <a id="r1"></a>**R1.** `scripts/claude-code.version` names 2.1.352. This narrows R2 of [dec-0074-install-checks-run-on-the-pinned-claude-code-and-read-its-documented-json](dec-0074-install-checks-run-on-the-pinned-claude-code-and-read-its-documented-json.md#r2). Its words "The version stays 2.1.282" hold no more. The rest of that ruling stands.
 
+<a id="r2"></a>**R2.** A document that dates an observation to an older version keeps that version when the pin moves, since that is what was seen.
+
 ## Applied
 
-The change of this record moves the file. The three mends came just before it. A document that dates an observation to 2.1.282 keeps it, since that is what was seen. So do the made-up versions in the tests of the kit's checks. The receipts are made anew before the merge of the release.
+The change of this record moves the file. The three mends came just before it. The made-up versions in the tests of the kit's checks stay as they are. The receipts are made anew before the merge of the release.
 
 ## Carry list
 
-1. R1 — [the pin](../../scripts/claude-code.version). History only: that it replaces words of dec-0074.
+1. R1 — [the pin](../../scripts/claude-code.version). History only: that it narrows R2 of dec-0074.
+2. R2 — [the gate-list page](../guide/gate-list-and-ci.md#g4).

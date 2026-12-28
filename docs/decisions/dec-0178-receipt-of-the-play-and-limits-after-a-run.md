@@ -51,4 +51,4 @@ The change of this record applies both. The ten receipts of the reader's cases g
 ## Carry list
 
 1. R1 — [the gate-list page](../guide/gate-list-and-ci.md#g1). History only: that it replaces a sentence of R31 of dec-0164.
-2. R2 — [the template's page on scenarios](../../module-template/diagnosis.md#d2); [the gate-list page](../guide/gate-list-and-ci.md#g4). History only: that it narrows R12 of dec-0168.
+2. R2 — [the template's page on scenarios](../../module-template/diagnosis.md#d2); [the gate-list page](../guide/gate-list-and-ci.md#g4); [the form of a case](../../scripts/kit_reader_cases.py). History only: that it narrows R12 of dec-0168.

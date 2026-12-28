@@ -25,7 +25,7 @@ The module's entry `diagnose.sh` is `advisory`. It informs a person, blocks noth
 |---|---|
 | `--checks [<project>]` | runs every check of the module and prints what each saw |
 | `--copy <folder> [<project>]` | makes a copy of the project in that folder, which is new or empty. The copy stays. An edit is tried there, with the other forms run on the copy, before anyone makes it in the project. This form needs no fence |
-| `--scenarios [--model <name>] [<project>]` | says which scenarios this project can show, which it cannot and why, and what one run of each costs. It says which model a run would use, by item 14 of [§8](#g8). Where a scenario may ask the clean reader, it says so and tells the price of that too |
+| `--scenarios [--model <name>] [<project>]` | says which scenarios this project can show, which it cannot and why, and what one run of each costs. It says which model a run would use, or where its name comes from, by item 14 of [§8](#g8). Where a scenario may ask the clean reader, it says so and tells the price of that too |
 | `--run <key> --credential <file> [--model <name>] [--no-reader] [<project>]` | makes one run of one scenario with the real model, and prints the verdict with what the person must be told. With `--model` the session starts on that model. With `--no-reader` no model reads the messages, and the question goes to the person |
 
 `--model <name>` goes with `--run` and with `--scenarios` alone. With `--checks` and with `--copy` it is a misinvocation.
@@ -103,7 +103,7 @@ A session under test may do anything its task leads it to. So what holds it is n
     - **How the name reaches the session.** The runner reads the variable itself. It hands the name to Claude Code as that program's own argument `--model`. The environment of the session gets nothing more of the person's own, and it does not get this variable.
     - **What a name may be.** The entry checks it before anything is copied or paid. It refuses a name that begins with `-`, and one longer than 200 characters. It refuses one that holds a character outside a closed list. The list is a letter of A to Z or a to z, a digit and the signs `.`, `_`, `-`, `:`, `/`, `@`, `[` and `]`. It refuses an empty one that the flag gives. The run then exits 1, and its first line names the source and the fix. The kit keeps no list of models. A name that the platform does not know ends the run as any session that could not start.
     - **The clean reader** keeps the model that the kit fixes, as item 13 of [§7](#g7) says. Neither the flag nor the variable names it.
-    - **What a person is told.** Where the flag or the variable named the model, the result says which of them did. It says there that a session of the project may use another model, and act otherwise. `--scenarios` says which model a run would use. Where nobody named one, it tells of the flag and of the variable.
+    - **What a person is told.** Where the flag or the variable named the model, the result says which of them did. It says there that a session of the project may use another model, and act otherwise. `--scenarios` says which model a run would use, or where its name comes from. Where nobody named one, it tells of the flag and of the variable.
     - **The platform.** Claude Code 2.1.282 took its argument `--model` over the `model` of the project's settings, in the play of 2026-12-28. Backstop: the play asks it again on each pin, and the result of a run names the model that answered.
 
 <a id="g9"></a>

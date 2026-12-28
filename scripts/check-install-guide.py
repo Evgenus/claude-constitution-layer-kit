@@ -130,7 +130,7 @@ line, or whose `updateOutcome`, `oldVersion` or `newVersion` is no string or is 
 whose outcome says nothing of the change, its fix the fetch from GitHub. The probe's limits: it tests the
 platform on two fixed tags and on the change's branch, never the guide's own update block, which it does
 not run; that a marketplace declared at project scope moves to another ref when it is added again was seen
-on the pinned version, 2.1.282, and no documentation says so; it needs the network, as the marketplace block
+on Claude Code 2.1.282, and no documentation says so; it needs the network, as the marketplace block
 does; and it reads the tags from the source's repository, so a pull request from a fork, whose source is
 another repository, runs the probe only where that fork holds both tags: where it lacks one, a command
 of the probe fails and the run ends as a configuration failure. The kit's own runs exercise no fork. What

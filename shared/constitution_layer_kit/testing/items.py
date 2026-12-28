@@ -1587,7 +1587,8 @@ class SharedItems:
             " it, or point root_policy at the policy for policies",
             "C7": f"BROKEN: root policy '{esc}' carries no readable id in its envelope — fix: give it the"
             " envelope (id, type, title, status); its id names its namespace",
-            "C8": f"BROKEN: root policy '{esc}' claims no territory in {self.file} — fix: write {esc}:"
+            "C8": f"BROKEN: root policy '{esc}' claims no territory in {self.file} — fix: ask a person"
+            f" to decide that {self.file} holds {esc}:"
             " {territory: [<where policies live, including the root itself>]} — nothing is governed until"
             " then",
             "C9": f"BROKEN: root policy '{esc}' lies outside its own territory ['"
@@ -4000,8 +4001,9 @@ def test_dials_file_name_is_the_declared_one(subject: Subject) -> None:
         " to a kebab-case word that ends in '-'",
         "C6": "BROKEN: team.yaml names root_policy 'docs/p.md' but no such file exists — fix: create it, or"
         " point root_policy at the policy for policies",
-        "C8": "BROKEN: root policy 'pol' claims no territory in team.yaml — fix: write pol: {territory:"
-        " [<where policies live, including the root itself>]} — nothing is governed until then",
+        "C8": "BROKEN: root policy 'pol' claims no territory in team.yaml — fix: ask a person to decide that"
+        " team.yaml holds pol: {territory: [<where policies live, including the root itself>]} — nothing is"
+        " governed until then",
         "C12.3": "BROKEN: git check-ignore failed: boom — fix: repair what git names in the message, a"
         " territory pattern in team.yaml or git's own setup; the scratch repository lives in the system's"
         " temporary directory",
