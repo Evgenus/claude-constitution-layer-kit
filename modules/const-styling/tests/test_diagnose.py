@@ -508,7 +508,9 @@ def d5_not_named(small: Small) -> None:
             Kind.FACT,
             GUIDES,
             ("it names `docs/style.md`, and these are titled as a style guide too: `docs/old/STYLE.md`",),
-            "The style skill follows the guides the key names. A session that finds the other may follow it.",
+            "The style skill follows the guides the key names. A session that finds another of these may"
+            " follow it. Where it is a template or an example, such as a file a plugin ships, nothing is to"
+            " be done. Where it is a second guide, name it in the key, or change its title.",
         ),
     )
 
