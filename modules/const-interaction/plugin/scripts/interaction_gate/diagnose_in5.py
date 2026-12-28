@@ -207,10 +207,9 @@ def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
     fence: str | None = None
     comment = html = item = False  # `item`: the line before belongs to one
     for line in text.split("\n"):
-        opener = checks.FENCE.match(line)
+        after = checks.fence_after(line, fence)  # as the list scan reads it, the anchors still in the line
         if fence is not None:
-            if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence):
-                fence = None if not opener.group(2).strip(" \t\r") else fence  # as the list scan reads it
+            fence = after
             continue
         line = checks.ANCHOR.sub("", line)  # noqa: PLW2901 (the place of a link is no part of the item)
         if comment or "<!--" in line:
@@ -220,8 +219,8 @@ def handled_items(text: str, handles: tuple[str, ...]) -> list[str]:
         if html or HTML.match(line):
             html, item = bool(line.strip()), False
             continue
-        if opener and (opener.group(1)[0] == "~" or "`" not in opener.group(2)):
-            fence, item = opener.group(1), False
+        if after is not None:
+            fence, item = after, False
             continue
         bullet, numbered = checks.ITEM.match(line), NUMBERED.match(line)
         written = numbered["text"] if numbered else bullet.group(1).strip() if bullet else line

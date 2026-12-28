@@ -130,6 +130,19 @@ def _next_word(words: Sequence[str], start: int, wanted: str) -> int | None:
     return None
 
 
+def fence_after(line: str, fence: str | None) -> str | None:
+    """The run of signs of the fenced block that is open after this line, None where none is. `fence` is the
+    one that was open before it."""
+    opener = FENCE.match(line)
+    if fence is None:
+        opens = opener and (opener.group(1)[0] == "~" or "`" not in opener.group(2))
+        return opener.group(1) if opener and opens else None
+    if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence):
+        # nothing but spaces after a closing run; a carriage return is the end of the line
+        return None if not opener.group(2).strip(" \t\r") else fence
+    return fence
+
+
 def examine_lists(text: str, handles: Sequence[str]) -> list[ListHit]:
     """Every top-level bullet list of two or more items outside a fenced block whose items do
     not all open with a handle: the first such item of each. A blank line or an indented line
@@ -139,15 +152,11 @@ def examine_lists(text: str, handles: Sequence[str]) -> list[ListHit]:
     fence: str | None = None
     items: list[tuple[int, str]] = []
     for number, line in enumerate(text.split("\n"), 1):
-        opener = FENCE.match(line)
-        if fence is not None:
-            if opener and opener.group(1)[0] == fence[0] and len(opener.group(1)) >= len(fence):
-                # nothing but spaces after a closing run; a carriage return is the end of the line
-                fence = None if not opener.group(2).strip(" \t\r") else fence
-            continue
-        if opener and (opener.group(1)[0] == "~" or "`" not in opener.group(2)):
-            _close(items, patterns, hits)
-            fence = opener.group(1)
+        after = fence_after(line, fence)
+        if fence is not None or after is not None:
+            if fence is None:  # a fence that opens ends the list
+                _close(items, patterns, hits)
+            fence = after
             continue
         item = ITEM.match(line)
         if item:
