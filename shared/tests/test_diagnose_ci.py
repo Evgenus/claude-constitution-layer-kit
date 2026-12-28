@@ -23,6 +23,14 @@ def workflow(*steps: str) -> str:
     return "jobs:\n  a:\n    steps:\n" + "".join(f"      - {step}\n" for step in steps)
 
 
+def test_each_name_of_a_script() -> None:
+    """A line that any of the names fits is kept, and a line that two of them fit is kept once."""
+    lines = (f"run: {CALL}", "run: python3 check-x.py --scan", "run: sh check-x.sh --scan check-x.py")
+    files = {GITHUB: workflow(*lines, "run: sh other.sh --scan")}
+    held = ci.calls_in([GITHUB], files.get, (NAME, "check-x.py"), "--scan")
+    assert held == {GITHUB: [line.removeprefix("run: ") for line in lines]}
+
+
 @pytest.mark.parametrize(
     ("path", "text"),
     [

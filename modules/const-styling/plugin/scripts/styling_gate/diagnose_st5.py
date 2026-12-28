@@ -14,22 +14,10 @@ from constitution_layer_kit.diagnose.own_check import OwnCheck
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Scenario, Target
 
-from . import messages
 from .diagnose_judging import own_log
-from .diagnose_reads import NAMES, ci_runs
+from .diagnose_reads import NAMES
 
-
-class StyleCheck(OwnCheck):
-    """The shared check of a project's own, with CI read as ST-4 reads it: a script that CI starts counts."""
-
-    def lines(self, place: Place) -> list[str]:
-        return super().lines(place) + ci_runs(place)
-
-    def no_way(self) -> str:
-        return messages.st5_no_way()
-
-
-CHECK = StyleCheck(
+CHECK = OwnCheck(
     about="the check of style",
     names=NAMES,
     count=re.compile(r"(?:GREEN: const-styling: |RED: \d+ finding\(s\) — )\d+ document\(s\) examined"),

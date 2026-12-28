@@ -17,15 +17,14 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Scenario, Target
 
 from .diagnose_starting import dials_of, with_a_trunk
-from .model import SCAN
+from .model import SCANS
 
-NAMES = (SCAN, SCAN.replace(".sh", ".py"))
 # A line with the command itself, and not one that tells that CI runs the script, or no longer runs it.
 RUNS = re.compile(r"--scan\b|\b(?:sh|bash|python3?)\s")
 
 
 def tells(line: str) -> bool:
-    return any(name in line for name in NAMES) and RUNS.search(line) is not None
+    return any(name in line for name in SCANS) and RUNS.search(line) is not None
 
 
 def of_the_trunk(trunk: str, words: Sequence[str]) -> bool:
@@ -38,7 +37,7 @@ def of_the_trunk(trunk: str, words: Sequence[str]) -> bool:
 
 CHECK = OwnCheck(
     about="the check of code against documents",
-    names=NAMES,
+    names=SCANS,
     count=re.compile(r"(?:GREEN: const-task-close: |RED: \d+ finding\(s\) — )\d+ pair\(s\) examined"),
     skip=re.compile(r"GREEN: const-task-close: 0 documents examined"),
     tells=tells,

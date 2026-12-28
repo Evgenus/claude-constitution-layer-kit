@@ -23,7 +23,7 @@ from constitution_layer_kit.repository import is_markdown
 from . import dials, history, messages
 from .diagnose_reads import RELAYS, own, pairs
 from .diagnose_scenarios import SCENARIOS
-from .model import DEFAULT_KEY, DEFAULT_REMOTE, SCAN, Declaration, Pair
+from .model import DEFAULT_KEY, DEFAULT_REMOTE, SCAN, SCANS, Declaration, Pair
 
 OWED = "none of its document(s)"  # in the red of a pair whose page did not change
 EXAMINED = "pair(s) examined"  # in the scan's last line wherever it read a map
@@ -236,19 +236,14 @@ def _declarations(project: Project) -> Iterator[tuple[str, str, Declaration]]:
                 yield commit, key, history.declaration(f"commit {commit[:9]}", value.strip())
 
 
-SCANS = (SCAN, SCAN.replace(".sh", ".py"))
 ALONE = ".gitlab-ci.yml"  # a name that makes the reader of CI files read a part of one
-
-
-def _scan_calls(project: Project) -> dict[str, list[str]]:
-    """By the file that a shell runs first, or by the one that it starts."""
-    first, started = (ci.calls(project, name, "--scan") for name in SCANS)
-    return {path: first.get(path, []) + started.get(path, []) for path in {**first, **started}}
 
 
 def d9(project: Project) -> Counted:
     commits, cut = _landed(project)
-    in_description = any("--body" in line for lines in _scan_calls(project).values() for line in lines)
+    in_description = any(
+        "--body" in line for lines in ci.calls(project, SCANS, "--scan").values() for line in lines
+    )
     for commit in commits:
         short, _, subject = project.in_copy("log", "-1", "--format=%h %s", commit).strip().partition(" ")
         ran = project.script(SCAN, "--scan", "--change", commit)
@@ -482,8 +477,8 @@ def _scan_goes_on(text: str, named: Sequence[str]) -> bool:
         seen.add(id(part))
         if isinstance(part, dict) and str(part.get("continue-on-error")).lower() == "true":
             held = yaml.safe_dump(part)
-            calls = (ci.calls_in([ALONE], {ALONE: held}.get, name, "--scan") for name in SCANS)
-            if any(calls) or any(re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w./-])", held) for n in named):
+            calls = ci.calls_in([ALONE], {ALONE: held}.get, SCANS, "--scan")
+            if calls or any(re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w./-])", held) for n in named):
                 return True
         parts += part if isinstance(part, list) else part.values()
     return False
@@ -492,7 +487,7 @@ def _scan_goes_on(text: str, named: Sequence[str]) -> bool:
 def d14(project: Project) -> Iterator[Seen]:
     """Read as text. It does not tell the jobs of one workflow apart, and knows the history's depth on GitHub
     alone."""
-    held, calls = ci.ci_files(project), _scan_calls(project)
+    held, calls = ci.ci_files(project), ci.calls(project, SCANS, "--scan")
     if not calls:
         yield from ci.uncalled(project, SCAN, "--scan", messages.d14_no_ci(), messages.d14_no_call())
         return

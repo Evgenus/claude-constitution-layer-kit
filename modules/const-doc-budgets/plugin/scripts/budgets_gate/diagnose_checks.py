@@ -262,9 +262,7 @@ def d10(project: Project) -> Iterator[Seen]:
 def d11(project: Project) -> Iterator[Seen]:
     """Read as text: a line that starts the scan is taken to run it. The history report is no scan, so a line
     with `--since` is none."""
-    held = (
-        line for name in STARTED for lines in ci.calls(project, name, "--scan").values() for line in lines
-    )
+    held = (line for lines in ci.calls(project, STARTED, "--scan").values() for line in lines)
     if any("--since" not in line for line in held):
         return
     files = [path for path in project.tracked if re.fullmatch(ci.CI, path)]

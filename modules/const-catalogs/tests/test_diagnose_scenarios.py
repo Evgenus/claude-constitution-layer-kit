@@ -459,7 +459,8 @@ def ca5_no_text(small: Small, text: str) -> None:
     small.commit("no command")
     reason = (
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
-        " `check-catalog-item.sh`, and no other file is looked at. This scenario"
+        " `check-catalog-item.sh`, and no call of it was"
+        " found in a script that CI starts. This scenario"
         " writes no such command into its copy: it only uses one that the project holds."
         " Nothing is to be done, unless sessions here are to run"
         " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"

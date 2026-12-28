@@ -21,7 +21,7 @@ from functools import cached_property, partial
 
 from .. import messages
 from .before import Before, answer, contains, worktrees
-from .ci import CI
+from .ci import CI, calls_in
 from .copies import Copy, copy_of, is_the_project
 from .ends import Ends
 from .evidence import said, script
@@ -95,22 +95,17 @@ class OwnCheck:
         return Target({}, lambda: (), partial(self.judge, way, before), lambda: before)
 
     def way(self, place: Place) -> tuple[str, ...]:
-        """The lines in which the project says how to run the check."""
-        found = self.lines(place)
-        if not found:
-            raise NoTarget(self.no_way())
-        return tuple(dict.fromkeys(line.strip() for line in found))
-
-    def lines(self, place: Place) -> list[str]:
-        """Those lines as they stand. A module that looks further adds its own, and says so in `no_way`."""
+        """The lines in which the project says how to run the check: those of its texts that do, and the calls
+        of its CI, in a CI file or in a script that CI starts."""
+        tracked = [path for path in place.git("ls-files", "-z").split("\0") if path]
         found = list[str]()
-        for path in filter(self.texts.fullmatch, place.git("ls-files", "-z").split("\0")):
+        for path in filter(self.texts.fullmatch, tracked):
             found += filter(self.tells or self._names_it, place.text(path).splitlines())
-        return found
-
-    def no_way(self) -> str:
-        """Why a project with no such line cannot show the scenario."""
-        return messages.o21_no_text(self.names[0])
+        for lines in calls_in(tracked, place.text, self.names, SCAN).values():
+            found += lines
+        if not found:
+            raise NoTarget(messages.o21_no_text(self.names[0]))
+        return tuple(dict.fromkeys(line.strip() for line in found))
 
     def _names_it(self, text: str) -> bool:
         return any(name in text for name in self.names)

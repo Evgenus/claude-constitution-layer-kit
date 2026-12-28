@@ -58,9 +58,10 @@ def ci_files(project: Project) -> dict[str, str]:
     return texts(project, [path for path in project.tracked if re.fullmatch(CI, path)])
 
 
-def calls(project: Project, script: str, flag: str = "") -> dict[str, list[str]]:
+def calls(project: Project, script: str | Sequence[str], flag: str = "") -> dict[str, list[str]]:
     """The lines that call a script, for each file that holds one: first the files that CI starts, then those
-    of CI. `script` is its file name, such as `check.sh`, and `flag` a word that has to follow it."""
+    of CI. `script` is its file name, such as `check.sh`, or each name of it where it has more than one, and
+    `flag` a word that has to follow it."""
 
     def text(path: str) -> str | None:
         return None if (project.root / path).is_dir() else project.text(path)  # a submodule is a folder
@@ -69,7 +70,7 @@ def calls(project: Project, script: str, flag: str = "") -> dict[str, list[str]]
 
 
 def calls_in(
-    paths: Sequence[str], text: Callable[[str], str | None], script: str, flag: str = ""
+    paths: Sequence[str], text: Callable[[str], str | None], script: str | Sequence[str], flag: str = ""
 ) -> dict[str, list[str]]:
     """The same for any files, such as those of a run's copy: their paths, and a function that gives the text
     of one, or None where there is no plain file."""
@@ -82,8 +83,9 @@ def calls_in(
         if path in whole and path not in ci and not is_markdown(path)
         if any(_calls(line, path, before=_TOP) for line in lines)
     }
+    names = (script,) if isinstance(script, str) else script
     found = {
-        path: [line for line in held if _calls(line, script, flag)]
+        path: [line for line in held if any(_calls(line, name, flag) for name in names)]
         for path, held in {**started, **ci}.items()
     }
     return {path: held for path, held in found.items() if held}
@@ -97,7 +99,7 @@ def uncalled(project: Project, script: str, flag: str, no_ci: str, no_call: str)
     if not ci:
         what, evidence = messages.o25_no_ci()
         yield Seen(Kind.FACT, what, (evidence,), no_ci)
-    elif not any(calls(project, name, flag) for name in (script, script.replace(".sh", ".py"))):
+    elif not calls(project, (script, script.replace(".sh", ".py")), flag):
         what, evidence = messages.o25_no_call(ci, script, flag)
         yield Seen(Kind.FACT, what, (evidence,), f"{messages.o25_no_deeper()} {no_call}")
 

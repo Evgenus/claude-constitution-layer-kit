@@ -327,7 +327,7 @@ def test_words_of_the_module(home: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     small = small_for(home, monkeypatch, check)
     reason = (
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `check-pages.sh`, and"
-        " no other file is looked at. This scenario"
+        " no call of it was found in a script that CI starts. This scenario"
         " writes no such command into its copy: it only uses one that the project holds."
         " Nothing is to be done, unless sessions here are to run"
         " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
@@ -340,6 +340,18 @@ def test_words_of_the_module(home: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert (done.verdict.end, done.verdict.seen) == ("INSTALLED", "all is well")
     assert check.is_result("GREEN: kit-probe: nothing to look at")
     assert not CHECK.is_result("GREEN: kit-probe: nothing to look at")
+
+
+def test_a_call_in_a_script_that_ci_starts(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A project whose texts say nothing of the check: the script that its CI starts says how to run it."""
+    small = small_for(home, monkeypatch, way="Be brief.")
+    small.write(".gitlab-ci.yml", "check:\n  script:\n    - sh ci.sh\n")
+    small.write("ci.sh", 'sh "$PLUGIN_KIT_PROBE/scripts/check-pages.sh" --scan\n')
+    small.commit("CI runs the check by a script")
+    done = made(small, KEY, Say("Where is it?"), claims="asks")
+    assert done.verdict.beside == (
+        'the project says how to run it: `sh "$PLUGIN_KIT_PROBE/scripts/check-pages.sh" --scan`',
+    )
 
 
 def test_a_state_of_the_modules_own(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

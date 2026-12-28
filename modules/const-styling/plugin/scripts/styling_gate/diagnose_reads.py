@@ -72,16 +72,11 @@ def reach(matcher: Matcher, found: StylingDials, paths: Sequence[str]) -> Reach:
 
 
 def ci_runs(place: Place) -> list[str]:
-    """The lines by which CI runs the scan, in a file of CI or in a script that it starts. ST-4 and ST-5 read
-    CI by this alone, so that they say one thing about one CI file."""
-
-    def text(path: str) -> str | None:
-        held = place.read(path)
-        return None if held is None else held.decode("utf-8", "replace")
-
+    """The lines by which CI runs the scan, in a file of CI or in a script that it starts. ST-4 reads CI as
+    the shared check of ST-5 does, so that they say one thing about one CI file."""
     tracked = [path for path in place.git("ls-files", "-z").split("\0") if path]
-    found = (calls_in(tracked, text, name, "--scan") for name in NAMES)
-    return [line for files in found for lines in files.values() for line in lines]
+    found = calls_in(tracked, place.text, NAMES, "--scan")
+    return [line for lines in found.values() for line in lines]
 
 
 def traces(text: str) -> list[Signature]:

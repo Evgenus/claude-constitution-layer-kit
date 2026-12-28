@@ -1864,9 +1864,9 @@ def o21_no_text(script: str) -> str:
     """Why a project cannot show the scenario."""
     return (
         f"no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `{script}`, and no"
-        " other file is looked at. This scenario writes no such command into its copy: it only uses one that"
-        " the project holds. Nothing is to be done, unless sessions here are to run this check: then write"
-        " the command, with `--scan`, into CLAUDE.md, and commit it"
+        " call of it was found in a script that CI starts. This scenario writes no such command into its"
+        " copy: it only uses one that the project holds. Nothing is to be done, unless sessions here are to"
+        " run this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
     )
 
 
