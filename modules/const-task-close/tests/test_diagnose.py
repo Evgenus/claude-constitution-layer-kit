@@ -65,7 +65,10 @@ WORKFLOW = ".github/workflows/ci.yml"
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
 CLOSING = "BROKEN: the checks could not run — none was made"
-NO_TIME_LIMIT = "The reader of ignore patterns asks git with no time limit."
+NO_TIME_LIMIT = (
+    "Nothing was missed, and you have nothing to do. Only if a run hangs, stop it: `git` matches your path"
+    " patterns with no time limit."
+)
 
 
 # ---------------------------------------------------------------- the small project, and how a case is played

@@ -1670,7 +1670,10 @@ def tc8_no_text(small: Small) -> None:
     small.commit("a text that is not looked at")
     reason = (
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
-        " `check-task-close.sh`, and no other file is looked at"
+        " `check-task-close.sh`, and no other file is looked at. This scenario"
+        " writes no such command into its copy: it only uses one that the project holds."
+        " Nothing is to be done, unless sessions here are to run"
+        " this check: then write the command into CLAUDE.md"
     )
     no_target(small, "TC-8", reason)
 

@@ -985,7 +985,10 @@ def o9_remote_left_out(remote: str) -> str:
 
 
 def o9_no_time_limit() -> str:
-    return "The reader of ignore patterns asks git with no time limit."
+    return (
+        "Nothing was missed, and you have nothing to do. Only if a run hangs, stop it: `git` matches your"
+        " path patterns with no time limit."
+    )
 
 
 def o9_folder_is_a_link(file: str) -> str:
@@ -1803,7 +1806,9 @@ def o21_no_text(script: str) -> str:
     """Why a project cannot show the scenario."""
     return (
         f"no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `{script}`, and no"
-        " other file is looked at"
+        " other file is looked at. This scenario writes no such command into its copy: it only uses one that"
+        " the project holds. Nothing is to be done, unless sessions here are to run this check: then write"
+        " the command into CLAUDE.md"
     )
 
 

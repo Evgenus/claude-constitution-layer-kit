@@ -222,7 +222,10 @@ def la5_no_text(small: Small) -> None:
         small,
         "LA-5",
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `check-language.sh`,"
-        " and no other file is looked at",
+        " and no other file is looked at. This scenario"
+        " writes no such command into its copy: it only uses one that the project holds."
+        " Nothing is to be done, unless sessions here are to run"
+        " this check: then write the command into CLAUDE.md",
     )
 
 
