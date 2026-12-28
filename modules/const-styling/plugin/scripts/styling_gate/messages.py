@@ -718,7 +718,9 @@ def st4_ci_runs_it() -> str:
 def st5_no_way() -> str:
     return (
         f"no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `{SCAN}`, and no"
-        " script that CI starts runs it"
+        " script that CI starts runs it. This scenario writes no such command into its copy: it only uses one"
+        " that the project holds. Nothing is to be done, unless sessions here are to run this check: then"
+        " write the command into CLAUDE.md"
     )
 
 

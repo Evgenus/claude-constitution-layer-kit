@@ -720,8 +720,8 @@ GOLDEN: dict[int, Sequence[str]] = {
         " (docs/notes/**), shared-policy (docs/notes/shared/**)",
         "  why: the path mapping is primary; a declaration may resolve an absent or ambiguous mapping, never"
         " override it",
-        "  fix: declare one of the policies that claim the path, or remove the declaration and narrow the"
-        " territories in constitution.yaml",
+        "  fix: declare one of the policies that claim the path. Do not narrow a territory yourself: a person"
+        " decides on a change of the territories in constitution.yaml, and after it the declaration goes",
     ],
     11: [
         "RED: docs/policies/drafts-policy.md: lies in the root policy's territory but has type 'task-record'",

@@ -172,8 +172,8 @@ def f8b_contradiction_in_overlap(rel: str, declared: str, matches: Sequence[Matc
         f"{escaped(rel)}: declares policy '{echoed(declared)}' but its path is claimed by"
         f" {_matches(matches)}",
         _DECLARATION_WHY,
-        "declare one of the policies that claim the path, or remove the declaration and narrow"
-        f" the territories in {_file()}",
+        "declare one of the policies that claim the path. Do not narrow a territory yourself: a person"
+        f" decides on a change of the territories in {_file()}, and after it the declaration goes",
     )
 
 

@@ -486,8 +486,8 @@ def d1_template() -> str:
 
 def d1_two_policies() -> str:
     return (
-        "Two territories claim the home of this kind, so the command creates no document of it until one of"
-        " them is narrowed." + BEHIND
+        "Two territories claim the home of this kind, so the command creates no document of it until a person"
+        " decides which of them is narrowed." + BEHIND
     )
 
 

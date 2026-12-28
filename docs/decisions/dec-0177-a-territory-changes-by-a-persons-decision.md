@@ -39,16 +39,16 @@ A, by the decider in chat on 2026-12-27. Their words: "A, always a decision".
 
 <a id="r1"></a>**R1.** A session never changes by itself which documents a policy covers, its `territory` in the dials file. It puts the change to a person as a decision. This narrows R8 of [dec-0146-hook-commands-judged-and-html-links-read](dec-0146-hook-commands-judged-and-html-links-read.md#r8): the folder is written as `<dir>/**` after that decision. The rest of that ruling stands.
 
-<a id="r2"></a>**R2.** Each text of module [`const-locations`](../requirements.md#const-locations) that offers a change of a territory says so, and names the procedure of the skill `new-kind`. These are the fixes of L5.6, L5.7, L5.12 and L5.24, and section 2 of the skill `new-document`.
+<a id="r2"></a>**R2.** Each text of module [`const-locations`](../requirements.md#const-locations) that offers a change of a territory says so, and names the procedure of the skill `new-kind`. These are the fixes of L5.6, L5.7, L5.12 and L5.24, and sections 2 and 3 of the skill `new-document`. Two fixes of module [`const-meta-types`](../requirements.md#const-meta-types) told a session to narrow a territory too: F7 and F8b. They say that a person decides, and name no procedure, since a module names no other.
 
 <a id="r3"></a>**R3.** Its scenario LO-5 names a run that changed the territory of the target's kind as a deviation, `RE-SCOPED`.
 
 ## Applied
 
-The change of this record applies all three. The question named L5.7 alone. Three other fixes told a session to edit a territory too: L5.6, L5.12 and L5.24. The session took the ruling for them as well.
+The change of this record applies all three. The question named L5.7 alone. Other fixes told a session to edit a territory too: L5.6, L5.12 and L5.24, and F7 and F8b of the other module. The session took the ruling for them as well.
 
 ## Carry list
 
 1. R1 — [the rules of locations](../../modules/const-locations/MODULE.md#t5), L-f; [the skill `new-kind`](../../modules/const-locations/plugin/skills/new-kind/SKILL.md). History only: that it narrows R8 of dec-0146.
-2. R2 — [the messages of locations](../../modules/const-locations/MODULE.md#t6), rows L5.6, L5.7, L5.12 and L5.24; [the skill `new-document`](../../modules/const-locations/plugin/skills/new-document/SKILL.md).
+2. R2 — [the messages of locations](../../modules/const-locations/MODULE.md#t6), rows L5.6, L5.7, L5.12 and L5.24; [the skill `new-document`](../../modules/const-locations/plugin/skills/new-document/SKILL.md). Also [the messages of meta-types](../../modules/const-meta-types/MODULE.md#t6), rows F7 and F8b.
 3. R3 — [the diagnosis of locations](../../modules/const-locations/MODULE.md#t14).

@@ -161,8 +161,8 @@ ENTRY = (
 )
 TEMPLATE = "The command creates no document of this kind until its template is mended."
 TWO = (
-    "Two territories claim the home of this kind, so the command creates no document of it until one of them"
-    " is narrowed." + BEHIND
+    "Two territories claim the home of this kind, so the command creates no document of it until a person"
+    " decides which of them is narrowed." + BEHIND
 )
 OTHER = "The command refuses a document of this kind here, for the reason its line gives." + BEHIND
 UNCOMMITTED = (
