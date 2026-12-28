@@ -1469,6 +1469,8 @@ def test_d14(play: Callable[..., None]) -> None:
     change = f"{CHECKOUT}      - run: sh check-task-close.sh --scan --change $GITHUB_SHA\n"
     folded = f"{CHECKOUT}      - run: >\n          check-task-close.sh --scan\n          --since x\n"
     fetched = f"      - run: git fetch --unshallow\n      - run: {CALL}\n"
+    started = CALL.replace(".sh", ".py")  # the file that a shell runs is there too, with no base
+    by_both = f"{CHECKOUT}      - run: sh check-task-close.sh --scan\n      - run: {started}\n"
     play(
         d14_no_ci,
         partial(d14_no_call, step=f"  # - run: {CALL}"),
@@ -1489,6 +1491,7 @@ def test_d14(play: Callable[..., None]) -> None:
         partial(d14_quiet, path=WORKFLOW, text=change),
         partial(d14_quiet, path=WORKFLOW, text=f"{change}        continue-on-error: false\n"),
         partial(d14_quiet, path=WORKFLOW, text=folded),
+        partial(d14_quiet, path=WORKFLOW, text=by_both),
         partial(d14_quiet, path=WORKFLOW, text=fetched),
         partial(d14_quiet, path=".gitlab-ci.yml", text=f"scan:\n  script:\n    - {CALL}\n"),
     )

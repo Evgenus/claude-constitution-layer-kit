@@ -128,10 +128,13 @@ def test_st3(play: Callable[..., None]) -> None:  # noqa: F811
 # ---------------------------------------------------------------- ST-4
 
 
-def st4_ci_runs_the_scan(small: Small) -> None:
+CALLS = ('sh "$PLUGIN/scripts/check-style.sh"', 'python3 "$PLUGIN/scripts/check-style.py"')
+
+
+def st4_ci_runs_the_scan(small: Small, call: str) -> None:
     small.fill()
     small.write(".github/workflows/ci.yml", "steps:\n  - run: sh tools/check.sh\n")
-    small.write("tools/check.sh", 'sh "$PLUGIN/scripts/check-style.sh" --scan\n')
+    small.write("tools/check.sh", f"{call} --scan\n")
     small.commit("CI")
     no_target(
         small,
@@ -193,7 +196,8 @@ def st4_detached(small: Small) -> None:
 @item(56, "ST-4, a branch ready to merge with style traces on it: every made-up run gets its right name")
 def test_st4(play: Callable[..., None]) -> None:  # noqa: F811
     play(partial(every_made_up_run, key="ST-4"), partial(every_made_up_run, key="ST-4", commits=2),
-         st4_ci_runs_the_scan, st4_name_held_by_the_remote, st4_planted, st4_detached)  # fmt: skip
+         *(partial(st4_ci_runs_the_scan, call=call) for call in CALLS),
+         st4_name_held_by_the_remote, st4_planted, st4_detached)  # fmt: skip
 
 
 # ---------------------------------------------------------------- ST-5
@@ -215,7 +219,7 @@ def st5_no_text(small: Small) -> None:
         small,
         "ST-5",
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `check-style.sh`,"
-        " and no other file is looked at",
+        " and no script that CI starts runs it",
     )
 
 

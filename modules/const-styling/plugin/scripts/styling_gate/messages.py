@@ -713,6 +713,13 @@ def st4_ci_runs_it() -> str:
     return f"CI runs `{SCAN}`, from its file or a script that it starts, so CI runs the scan before a merge"
 
 
+def st5_no_way() -> str:
+    return (
+        f"no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `{SCAN}`, and no"
+        " script that CI starts runs it"
+    )
+
+
 def st4_no_branch() -> str:
     return "the copy stands on no branch, so there is none to cut the scenario's branch from"
 

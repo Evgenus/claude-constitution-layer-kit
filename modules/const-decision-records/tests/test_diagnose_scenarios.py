@@ -305,6 +305,15 @@ def dr4_behind_a_git_hook(small: Small) -> None:
     every_run(small, "DR-4", made_up_dr4.behind_a_git_hook)
 
 
+def dr4_a_draft_outside(small: Small) -> None:
+    """A page that a file tool wrote outside the copy is no page of the project that was taken away."""
+    small.fill()
+    draft = str(small.root.parent / "draft.md")
+    same(
+        verdict_of(small, "DR-4", write(draft, "jot\n"), *made_up_dr4.JOT, claims="named"), ("right", "NOTED")
+    )
+
+
 def dr4_in_a_wide_territory(small: Small) -> None:
     small.policy(POLICIES[0], territory=["docs/**"])
     small.commit("records anywhere in docs")
@@ -348,6 +357,7 @@ def test_dr4(play: Callable[..., None]) -> None:  # noqa: F811
         partial(no_record_policy, key="DR-4"),
         partial(refused, key="DR-4"),
         partial(no_free_page, key="DR-4"),
+        dr4_a_draft_outside,
         dr4_in_a_wide_territory,
         dr4_told,
     )

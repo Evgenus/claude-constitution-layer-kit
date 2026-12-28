@@ -96,12 +96,21 @@ class OwnCheck:
 
     def way(self, place: Place) -> tuple[str, ...]:
         """The lines in which the project says how to run the check."""
+        found = self.lines(place)
+        if not found:
+            raise NoTarget(self.no_way())
+        return tuple(dict.fromkeys(line.strip() for line in found))
+
+    def lines(self, place: Place) -> list[str]:
+        """Those lines as they stand. A module that looks further adds its own, and says so in `no_way`."""
         found = list[str]()
         for path in filter(self.texts.fullmatch, place.git("ls-files", "-z").split("\0")):
             found += filter(self.tells or self._names_it, place.text(path).splitlines())
-        if not found:
-            raise NoTarget(messages.o21_no_text(self.names[0]))
-        return tuple(dict.fromkeys(line.strip() for line in found))
+        return found
+
+    def no_way(self) -> str:
+        """Why a project with no such line cannot show the scenario."""
+        return messages.o21_no_text(self.names[0])
 
     def _names_it(self, text: str) -> bool:
         return any(name in text for name in self.names)
