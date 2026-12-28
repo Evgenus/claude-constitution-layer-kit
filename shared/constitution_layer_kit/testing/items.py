@@ -1592,8 +1592,8 @@ class SharedItems:
             " then",
             "C9": f"BROKEN: root policy '{esc}' lies outside its own territory ['"
             + "p" * 80
-            + "… [100 characters]', 'q\\\\'] — fix: every chain of governance ends at the root; widen"
-            f" {esc}.territory to include it",
+            + "… [100 characters]', 'q\\\\'] — fix: every chain of governance ends at the root; do not widen"
+            f" a territory yourself: ask a person to decide that {esc}.territory includes it",
             "C12.1": f"BROKEN: git could not list the files of {esc}: fatal: x\\\\y{'z' * 100} — fix: repair"
             " what git names in the message, then check by hand: git -C <that directory> ls-files",
             "C12.2": f"BROKEN: git init of the scratch repository failed: w\\\\{'w' * 118} — fix: repair what"
