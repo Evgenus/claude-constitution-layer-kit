@@ -135,8 +135,8 @@ does; and it reads the tags from the source's repository, so a pull request from
 another repository, runs the probe only where that fork holds both tags: where it lacks one, a command
 of the probe fails and the run ends as a configuration failure. The kit's own runs exercise no fork. What
 the probe does with a fetch that failed is exercised by the self-test's stand-in for `claude` alone: the
-platform's own reply to one, `refreshFailed` true beside `up_to_date`, was seen once by hand on the pinned
-version, on 2026-11-16, and no run of the check makes the platform give it.
+platform's own reply to one, `refreshFailed` true beside `up_to_date`, was seen once by hand on Claude
+Code 2.1.282, on 2026-11-16, and no run of the check makes the platform give it.
 A missing `git`, met first when the guide is read, "install it and put it on PATH"; a `git`, `bash` or
 `claude` not on PATH when the run starts, "install it; the check runs the guide's commands with it".
 A guide that cannot be read: a folder that is no clone with a commit, "run the check from a clone of the

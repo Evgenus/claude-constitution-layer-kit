@@ -325,10 +325,12 @@ FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "module-template/diagnosis.md",
             "scripts/check-play-receipts.py",
             "scripts/check-reader-receipts.py",
+            "scripts/check-skill-copies.py",
             "scripts/kit_play_receipts.py",
             "scripts/kit_reader_cases.py",
             "scripts/play-diagnosis.py",
             "scripts/run-reader-cases.py",
+            "scripts/skill-copies-allowed.toml",
         ),
     ),
 )

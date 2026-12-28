@@ -24,7 +24,7 @@ R31 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagn
 
 The session recommended B, since a play costs time on a Mac and no money.
 
-<a id="r1"></a>**R1.** A play that held, made whole and with the pinned Claude Code, writes a receipt that is committed. There is one for the machine part and one for each module that ships a diagnosis. The receipt holds a hash of what was played. A free check is red where a receipt is missing or stale, or where something did not hold in that play. It holds that a play was declared, never that it was made. This replaces the last sentence of R31 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r31). The rest of that ruling stands. The check asks for a play on each change of a hashed file, so on more changes than that ruling names.
+<a id="r1"></a>**R1.** A play that held, made whole and with the pinned Claude Code, writes a receipt that is committed. There is one for the machine part and one for each module that ships a diagnosis. The receipt holds a hash of what was played. A free check is red where a receipt is missing or stale, or where something did not hold in that play. It holds that a play was declared, never that it was made. This replaces the last sentence of R31 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r31). The rest of that ruling stands. The check asks for a play on each change of a hashed file, so on more changes than that ruling names. A change of a scenario that the hash leaves out still owes a play, and review holds that.
 
 ## 2. A known limit written after a run
 
