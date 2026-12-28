@@ -990,12 +990,18 @@ def d7_counted(counted: int | None) -> str:
     return "These are the commits this clone has counted. The figures stay in the clone, never committed."
 
 
+def d7_not_counted(first: str, more: int, reason: str) -> str:
+    named = f"{first} and {more} more commit(s)" if more else first
+    return f"{named}: not counted — {reason}"
+
+
 def d7_branch(lines: Sequence[str], span: str) -> Seen:
     return Seen(
         Kind.RELAY,
         f"cost-report.sh {escaped(span)}",
         tuple(lines),
-        "These commits of the branch the checkout stands on have no count, each with its reason.",
+        "These commits of the branch the checkout stands on have no count. A reason stands once, with the"
+        " first commit it holds for.",
     )
 
 
