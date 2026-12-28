@@ -166,17 +166,21 @@ def d7(project: Project) -> Counted:
 
 
 def d8(project: Project) -> Counted:
-    """A ceiling that blocks on fewer than 30 days of data: the gate takes the window as declared."""
+    """A ceiling that blocks on fewer than 30 days of data: the gate takes the window as declared. Where the
+    history since the window's first day now holds 30 days, a newer window is the fix."""
     blocking = [ceiling for ceiling in ceilings(project) if ceiling.level is Level.ERROR]
     if not blocking:
         raise NothingToLookAt(messages.d8_none_at_error())
     data = by_window(project, blocking)
-    for ceiling in blocking:
-        held = data.get(ceiling.name)
+    short = [each for each in blocking if each.name not in data or data[each.name].days < WINDOW_DAYS]
+    since = by_window(project, short, to_its_end=False)
+    for ceiling in short:
+        held, now = data.get(ceiling.name), since.get(ceiling.name)
+        newer = (now.first, now.last) if now is not None and now.days >= WINDOW_DAYS else None
         if held is None:
-            yield messages.d8_no_data(ceiling)
-        elif held.days < WINDOW_DAYS:
-            yield messages.d8_short_data(ceiling, held.first, held.last)
+            yield messages.d8_no_data(ceiling, newer)
+        else:
+            yield messages.d8_short_data(ceiling, held.first, held.last, newer)
     return messages.d8_looked_at(len(blocking))
 
 

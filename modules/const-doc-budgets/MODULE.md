@@ -315,7 +315,7 @@ How the module tells a person whether it is set up in their project as the team 
 | D5 | `ceilings` | the Markdown files that no ceiling holds, counted by folder |
 | D6 | the `paths` of a ceiling | a pattern that reaches no Markdown file git lists |
 | D7 | the `max` of a ceiling | a number that is not the rule of thumb of the report over its own window |
-| D8 | a ceiling at error | one whose window holds fewer than 30 days of data, though it declares 30, or no document at all |
+| D8 | a ceiling at error | one whose window holds fewer than 30 days of data, though it declares 30, or no document at all. Where the history since the window's first day now holds 30 days, the fix is a newer window. Its text says that history is read by the paths the ceiling names now |
 | D9 | the hook after a write, in a copy | a hook that fails, or that is silent on a document one character over its ceiling |
 | D10 | `severity` | `warn`, under which a finding after a write does not block |
 | D11 | the CI files, read as text | no CI file, or no call of the script with `--scan`, so a write by the shell can land unmeasured |

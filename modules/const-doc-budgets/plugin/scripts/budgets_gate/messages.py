@@ -510,7 +510,27 @@ def d8_none_at_error() -> str:
     return "no ceiling is at error"
 
 
-def d8_short_data(ceiling: Ceiling, first: datetime.date, last: datetime.date) -> Seen:
+_BY_TODAYS_PATHS = (
+    " The history is read by the paths the ceiling names now, so a document that moved there counts from the"
+    " day of its move."
+)
+
+
+def _newer_window(ceiling: Ceiling, newer: tuple[datetime.date, datetime.date]) -> str:
+    first, last = newer
+    return (
+        f"In {_entry(ceiling.name)}, set `window` from {first.isoformat()} to {last.isoformat()} and keep"
+        " `level: error`, in a change of its own that names the reason. The history report since"
+        f" {ceiling.window.start.isoformat()} holds {(last - first).days} days of data there."
+    )
+
+
+def d8_short_data(
+    ceiling: Ceiling,
+    first: datetime.date,
+    last: datetime.date,
+    newer: tuple[datetime.date, datetime.date] | None,
+) -> Seen:
     return Seen(
         Kind.FINDING,
         _entry(ceiling.name),
@@ -521,12 +541,14 @@ def d8_short_data(ceiling: Ceiling, first: datetime.date, last: datetime.date) -
             f" {(last - first).days} days",
         ),
         "The gate takes the window as it is written. The history holds fewer than 30 days of data in it, so"
-        " the ceiling blocks on fewer days than the rule asks.",
-        f"In {_entry(ceiling.name)}, set `level: warning` until 30 days of data stand behind it.",
+        " the ceiling blocks on fewer days than the rule asks." + _BY_TODAYS_PATHS,
+        _newer_window(ceiling, newer)
+        if newer
+        else f"In {_entry(ceiling.name)}, set `level: warning` until 30 days of data stand behind it.",
     )
 
 
-def d8_no_data(ceiling: Ceiling) -> Seen:
+def d8_no_data(ceiling: Ceiling, newer: tuple[datetime.date, datetime.date] | None) -> Seen:
     return Seen(
         Kind.FINDING,
         _entry(ceiling.name),
@@ -535,8 +557,9 @@ def d8_no_data(ceiling: Ceiling) -> Seen:
             f" {ceiling.window.end.isoformat()}, and the history report finds no document of it there",
         ),
         "The gate takes the window as it is written. No data of this history stand behind the ceiling. It may"
-        " never have had any, or the history was squashed or imported after the ceiling was set.",
-        None,
+        " never have had any, or the history was squashed or imported after the ceiling was set."
+        + _BY_TODAYS_PATHS,
+        _newer_window(ceiling, newer) if newer else None,
     )
 
 
