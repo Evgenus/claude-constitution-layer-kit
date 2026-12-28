@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 from constitution_layer_kit.diagnose import entry, fence, processes, reader, runs, signin, tools
+from constitution_layer_kit.diagnose import project as project_module
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.scenario import (
@@ -638,16 +639,37 @@ def test_a_judge_that_makes_a_claim_in_a_wrong_form(small: Small) -> None:
 # ---------------------------------------------------------------- the forms of the entry
 
 
+Started = list[tuple[list[str], dict[str, str]]]  # the command and the environment of each Claude Code
+
+
 def entered(
-    small: Small, capsys: pytest.CaptureFixture[str], *form: str, handed: Scenarios, claims: str = "unclear"
+    small: Small,
+    capsys: pytest.CaptureFixture[str],
+    *form: str,
+    handed: Scenarios,
+    claims: str = "unclear",
+    variable: str | None = None,
+    started: Started | None = None,
 ) -> tuple[int, list[str], str]:
-    """The command line of the entry, with the try of the fence taken as passed."""
+    """The command line of the entry, with the try of the fence taken as passed. The environment of the call
+    holds `ANTHROPIC_MODEL` only as `variable` gives it, whatever the developer's shell holds."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(fence, "tried", lambda _: None)
         patch.setattr(tools, "claude", lambda *_: (PROGRAM, ()))
         patch.chdir(small.root)
+        patch.delenv("ANTHROPIC_MODEL", raising=False)
+        if variable is not None:
+            patch.setenv("ANTHROPIC_MODEL", variable)
         capsys.readouterr()
-        with plain(claims=claims):
+        with plain(claims=claims), pytest.MonkeyPatch.context() as watching:
+            played = fence.start
+
+            def start(command: Sequence[str], profile: str, folder: Path, env: Any, *rest: Any) -> Any:
+                if started is not None and command[0] == str(PROGRAM):
+                    started.append(([*command], dict(env)))
+                return played(command, profile, folder, env, *rest)
+
+            watching.setattr(fence, "start", start)
             code = entry.run(form, small.diagnosed.gate, lambda: [], lambda: handed)
     out, err = capsys.readouterr()
     return code, out.splitlines(), err
@@ -669,7 +691,8 @@ def test_the_price_of_the_reader(small: Small, capsys: pytest.CaptureFixture[str
         "  can be shown here, by the task: Play.",
         "  one run costs about $0.14 at list price, and is stopped at $0.50",
         "2 of 2 scenarios can be shown here. One run of each costs about $0.29 at list price. A run uses the"
-        " model that the project's settings name, else the default of the account it signs in with.",
+        " model that the project's settings name, else the default of the account it signs in with. --model"
+        " <name> names another, and so does the variable ANTHROPIC_MODEL.",
     ], "")  # fmt: skip
 
 
@@ -705,12 +728,192 @@ def test_the_flag_goes_with_a_run(small: Small, capsys: pytest.CaptureFixture[st
     code, told, err = entered(small, capsys, "--scenarios", "--no-reader", handed=Scenarios())
     assert (code, told) == (1, [])
     assert err.startswith("BROKEN: misinvocation: --no-reader goes with --run — fix: --checks [<project>] | ")
-    assert "--run <key> --credential <file> [--no-reader] [<project>], each with" in err
+    assert "--run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with" in err
     code, told, _ = entered(small, capsys, "--help", handed=Scenarios())
     assert (
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself"
         in told
     )
+
+
+# ---------------------------------------------------------------- the model that the person names
+
+BY_FLAG, BY_VARIABLE = "--model", "the variable ANTHROPIC_MODEL"
+USAGE = (
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
+)
+
+
+def credential_of(small: Small) -> str:
+    file = small.home / "credential"
+    file.write_text("CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
+    file.chmod(0o600)
+    return str(file)
+
+
+def models_in(command: Sequence[str]) -> list[str]:
+    return [after for word, after in zip(command, command[1:], strict=False) if word == "--model"]
+
+
+@pytest.mark.parametrize(
+    ("flag", "variable", "name", "shown", "source"),
+    [
+        (("--model", "made-up-x"), None, "made-up-x", "made-up-x", BY_FLAG),
+        ((), "made-up-y", "made-up-y", "made-up-y", BY_VARIABLE),
+        (("--model", "made-up-x"), "made-up-y", "made-up-x", "made-up-x", BY_FLAG),
+        (("--model=made-up-x",), "-not a name", "made-up-x", "made-up-x", BY_FLAG),
+        (("--model", "Az09._-:/@[]"), None, "Az09._-:/@[]", "Az09._-:/@[]", BY_FLAG),
+        ((), "a" * 200, "a" * 200, "a" * 80 + "… [200 characters]", BY_VARIABLE),
+        ((), None, "", "", ""),
+        ((), "", "", "", ""),
+    ],
+    ids=["flag", "variable", "both", "flag-over-a-bad-one", "signs", "longest", "neither", "empty"],
+)
+def test_the_model_of_a_session(
+    small: Small,
+    capsys: pytest.CaptureFixture[str],
+    flag: tuple[str, ...],
+    variable: str | None,
+    name: str,
+    shown: str,
+    source: str,
+) -> None:
+    """The flag, then the variable, then nothing: what the session starts with and what the report says. The
+    variable never enters the session's environment, and the reader keeps the kit's model."""
+    handed = Scenarios((scenario(),), lambda _: True)
+    form = ("--run", "P-1", "--credential", credential_of(small), *flag)
+    started: Started = []
+    code, told, err = entered(
+        small, capsys, *form, handed=handed, claims="red", variable=variable, started=started
+    )
+    assert (code, err) == (0, "")
+    (session,) = [each for each in started if reader.SYSTEM not in each[0]]
+    (asked,) = [each for each in started if reader.SYSTEM in each[0]]
+    assert models_in(session[0]) == ([name] if name else [])
+    assert models_in(asked[0]) == [reader.MODEL]
+    assert "ANTHROPIC_MODEL" not in {**session[1], **asked[1]}
+    line = (
+        f"  The model was named by {source}: `{shown}`. A session of the project uses the model that its"
+        " settings name, else the default of your account, and may act otherwise."
+    )
+    facts = "  Claude Code made up, none, "
+    if name:
+        assert told[-2] == line
+        assert told[-3].startswith(facts)
+    else:
+        assert told[-2].startswith(facts)
+        assert not [each for each in told if "The model was named" in each]
+
+
+NO_NAME, DASH = "it is empty", "it begins with `-`"
+LONG = "it is longer than 200 characters"
+ODD = "it holds a character other than a letter, a digit and `. _ - : / @ [ ]`"
+FIX_FLAG = "name the model as Claude Code takes it: --model <name>"
+FIX_VARIABLE = "set ANTHROPIC_MODEL to the name of a model, or unset it"
+CUT = "a" * 80 + "… [201 characters]"
+
+
+@pytest.mark.parametrize("asks", ["--run", "--scenarios"])
+@pytest.mark.parametrize(
+    ("flag", "variable", "shown", "source", "reason", "fix"),
+    [
+        (("--model=",), None, "", BY_FLAG, NO_NAME, FIX_FLAG),
+        (("--model", ""), "made-up-y", "", BY_FLAG, NO_NAME, FIX_FLAG),
+        (("--model=-x",), None, "-x", BY_FLAG, DASH, FIX_FLAG),
+        (("--model", "a" * 201), None, CUT, BY_FLAG, LONG, FIX_FLAG),
+        (("--model", "a b\n"), None, "a b\\n", BY_FLAG, ODD, FIX_FLAG),
+        ((), "-x", "-x", BY_VARIABLE, DASH, FIX_VARIABLE),
+        ((), "a" * 201, CUT, BY_VARIABLE, LONG, FIX_VARIABLE),
+        ((), "mod\u00e8le", "mod\u00e8le", BY_VARIABLE, ODD, FIX_VARIABLE),
+    ],
+    ids=["empty", "empty-word", "dash", "long", "odd", "variable-dash", "variable-long", "variable-odd"],
+)
+def test_a_name_that_is_none(
+    small: Small,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    asks: str,
+    flag: tuple[str, ...],
+    variable: str | None,
+    shown: str,
+    source: str,
+    reason: str,
+    fix: str,
+) -> None:
+    """Refused before the project is opened, so before any copy, try of the fence or sign-in."""
+    monkeypatch.setattr(project_module, "opened", lambda *_: pytest.fail("the project was opened"))
+    given = ["--run", "P-1", "--credential", str(small.home / "none")] if asks == "--run" else [asks]
+    form = [*given, *flag]
+    started: Started = []
+    handed = Scenarios((scenario(),), lambda _: True)
+    done = entered(small, capsys, *form, handed=handed, variable=variable, started=started)
+    line = (
+        f"BROKEN: {small.diagnosed.gate.namespace}: `{shown}` is no name of a model, as {source} gives it:"
+        f" {reason} — fix: {fix}"
+    )
+    assert done == (1, [], f"{line}\nBROKEN: the run could not be made — no verdict is given\n")
+    assert started == []
+
+
+def test_the_flag_goes_with_a_session(small: Small, capsys: pytest.CaptureFixture[str]) -> None:
+    misused = f"BROKEN: misinvocation: --model goes with --run or --scenarios — fix: {USAGE}\n"
+    done = entered(small, capsys, "--checks", "--model", "made-up-x", handed=Scenarios())
+    assert done == (1, [], f"{misused}BROKEN: the checks could not run — none was made\n")
+    folder = small.home / "copied"
+    done = entered(small, capsys, "--copy", str(folder), "--model", "made-up-x", handed=Scenarios())
+    assert done == (1, [], f"{misused}BROKEN: the run could not be made — no verdict is given\n")
+    assert not folder.exists()
+
+
+def test_the_forms_that_do_not_read_the_variable(small: Small, capsys: pytest.CaptureFixture[str]) -> None:
+    code, told, err = entered(small, capsys, "--checks", handed=Scenarios())
+    assert (code, err) == (0, "")
+    assert entered(small, capsys, "--checks", handed=Scenarios(), variable="-not a name") == (0, told, "")
+    folder = small.home / "copied"
+    code, _, err = entered(small, capsys, "--copy", str(folder), handed=Scenarios(), variable="-not a name")
+    assert (code, err) == (0, "")
+
+
+SHOWN_HERE = "1 of 1 scenarios can be shown here. One run of each costs about $0.15 at list price."
+NONE_HERE = "0 of 0 scenarios can be shown here. One run of each costs about $0.00 at list price."
+NOBODY = (
+    " A run uses the model that the project's settings name, else the default of the account it signs in"
+    " with. --model <name> names another, and so does the variable ANTHROPIC_MODEL."
+)
+
+
+@pytest.mark.parametrize(
+    ("flag", "variable", "said"),
+    [
+        ((), None, NOBODY),
+        ((), "", NOBODY),
+        (
+            ("--model", "made-up-x"),
+            "made-up-y",
+            " A run would use the model `made-up-x`, which --model names, whatever the project's settings"
+            " name.",
+        ),
+        (
+            (),
+            "made-up-y",
+            " A run would use the model `made-up-y`, which the variable ANTHROPIC_MODEL names, whatever the"
+            " project's settings name.",
+        ),
+    ],
+    ids=["nobody", "empty", "flag", "variable"],
+)
+def test_the_model_that_a_run_would_use(
+    small: Small,
+    capsys: pytest.CaptureFixture[str],
+    flag: tuple[str, ...],
+    variable: str | None,
+    said: str,
+) -> None:
+    for handed, head in ((Scenarios((scenario(),), lambda _: True), SHOWN_HERE), (Scenarios(), NONE_HERE)):
+        code, told, err = entered(small, capsys, "--scenarios", *flag, handed=handed, variable=variable)
+        assert (code, told[-1], err) == (0, head + said, "")
 
 
 # ---------------------------------------------------------------- the stand-in

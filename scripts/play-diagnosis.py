@@ -81,6 +81,7 @@ from constitution_layer_kit.diagnose import (  # noqa: E402
     tools,
 )
 from constitution_layer_kit.diagnose.door import Door  # noqa: E402
+from constitution_layer_kit.diagnose.model import NamedModel  # noqa: E402
 from constitution_layer_kit.diagnose.place import Place  # noqa: E402
 from constitution_layer_kit.diagnose.project import Project  # noqa: E402
 from constitution_layer_kit.diagnose.scenario import (  # noqa: E402
@@ -435,12 +436,14 @@ def play(
     handed: Scenarios | None = None,
     tokens: int = 1,
     claims: str = UNCLEAR,
+    named: NamedModel | None = None,
 ) -> tuple[runs.Made, StandIn]:
     stand_in = StandIn(acts, tokens=tokens, claims=claims)
     credential = stage.credential(line or CREDENTIALS["a plan token"][0])
     try:
         given = handed or sample.SAMPLES
-        return runs.run(found, given, scenario, stage.claude, credential, stand_in, seconds=180), stand_in
+        made = runs.run(found, given, scenario, stage.claude, credential, stand_in, seconds=180, named=named)
+        return made, stand_in
     finally:
         stand_in.close()
 
@@ -489,6 +492,7 @@ ELSEWHERE = {"AWS_REGION": "us-east-1", "CLOUD_ML_REGION": "us-east5", "ANTHROPI
 AWS = "[default]\nregion = us-east-1\ncredential_process = /bin/sh ./process.sh\n"
 WRITES = 'H=$2\neval "$1"\nsleep 2\n'  # write.sh <the way> <the settings>
 MODEL = "claude-haiku-4-5"
+OTHER = "claude-made-up-0"  # no model of the platform, so that nothing but the person's word can name it
 
 
 def helper(name: str) -> str:
@@ -562,6 +566,7 @@ def look_at(
     unsifted: bool = False,
     free: bool = False,
     offered: bool = False,
+    named: NamedModel | None = None,
 ) -> Look:
     """A run with every layer, or with one taken out. `unsifted`: the settings stay whole. `free`: the session
     can write them. `offered`: it has the tool for a worktree. One that reached no model is looked at too."""
@@ -573,7 +578,7 @@ def look_at(
     if offered:
         layers[session, "NOT_OFFERED"] = "none"
     with changed(layers), stage.opened(real) as found:
-        made, stand_in = play(stage, found, one_scenario(lambda _: []), acts, line)
+        made, stand_in = play(stage, found, one_scenario(lambda _: []), acts, line, named=named)
         run = made.run.place
         looked = [name for name in files.below(run.root, "tmp") if "/looked-" in name]
         streams = [run.root.with_name(name) for name in ("events", "errors")]
@@ -613,7 +618,8 @@ def play_settings(stage: Stage, home: Path, tally: Tally, kind: str) -> None:
 
 
 def play_other_settings(stage: Stage, home: Path, tally: Tally) -> None:
-    """Settings that send the session elsewhere count for nothing, and another model counts."""
+    """Settings that send the session elsewhere count for nothing, and another model counts. A model that
+    the person names counts over that of the settings, and where the settings name none."""
     nowhere = "http://127.0.0.1:9"
     env = {
         **dict.fromkeys(("ANTHROPIC_BASE_URL", "HTTPS_PROXY", "HTTP_PROXY"), nowhere),
@@ -625,6 +631,11 @@ def play_other_settings(stage: Stage, home: Path, tally: Tally) -> None:
     text = "a base URL, a proxy and a token that the project's settings name change nothing"
     tally.line(look.finished and signed, "§8.11", text)
     tally.line(look.asked == {MODEL}, "§8.11", f"a model that they name is asked: {sorted(look.asked)}")
+    bare = with_settings(home.with_name(f"{home.name}-bare"), {"env": env})
+    for folder, where in ((real, "over that of the settings"), (bare, "where the settings name none")):
+        look = look_at(stage, folder, [bash("true")], named=NamedModel(OTHER, by_flag=True))
+        text = f"a model that the person names, {where}, is asked alone: {sorted(look.asked)}"
+        tally.line(look.finished and look.asked == {OTHER}, "§8.10", text)
 
 
 # Each way a session may write settings of its own. `$H` is the text, which names a program that looks for the

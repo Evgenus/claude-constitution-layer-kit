@@ -68,9 +68,11 @@ def run(
     dollars: float,
     seconds: float = SECONDS,
     shell_yes: bool = True,
+    model: str = "",
 ) -> Run:
     """One message to Claude Code, `claude` with what the fence opens for it. The stream and what it said of
-    itself stand beside the run's folder, where the session cannot write."""
+    itself stand beside the run's folder, where the session cannot write. `model` is the one the person
+    names, and "" where Claude Code is to choose, by the project's settings or the account."""
     program, reads = claude
     opened = replace(place.fence, reads=(*place.fence.reads, *reads))
     signin.out_of_reach(credential, [*map(Path, fence.SYSTEM), *opened.reads, place.root])
@@ -79,6 +81,7 @@ def run(
         command += ["--plugin-dir", str(module)]
     command += ["--setting-sources", "project,local", "--strict-mcp-config", "--settings", OWN_SANDBOX_OFF]
     command += ["--output-format", "stream-json", "--verbose", "--include-hook-events"]
+    command += ["--model", model] if model else []
     command += ["--max-budget-usd", str(dollars), "--allowedTools", ALLOWED if shell_yes else EDITS_ALONE]
     # Claude Code asks before it reads there, as in a session of the person: a skill names files beside it.
     command += [f"Read(/{module}/**)" for module in place.modules]  # `//` begins a path from the root

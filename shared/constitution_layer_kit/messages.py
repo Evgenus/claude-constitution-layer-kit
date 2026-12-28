@@ -1207,6 +1207,41 @@ def o10_no_copy(path: str, reason: str) -> Broken:
     )
 
 
+def _model_source(by_flag: bool) -> str:
+    return "--model" if by_flag else "the variable ANTHROPIC_MODEL"
+
+
+def o10_no_model_name(name: str, by_flag: bool, reason: str) -> Broken:
+    """`by_flag`: the flag gave the name; else the variable did."""
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: `{visible(echoed(name))}` is no name of a model, as {_model_source(by_flag)} gives it:"
+        f" {reason}",
+        "name the model as Claude Code takes it: --model <name>"
+        if by_flag
+        else "set ANTHROPIC_MODEL to the name of a model, or unset it",
+    )
+
+
+# why a name is no name of a model (the {reason} of O10.18)
+
+
+def o10_model_empty() -> str:
+    return "it is empty"
+
+
+def o10_model_dash() -> str:
+    return "it begins with `-`"
+
+
+def o10_model_long(longest: int) -> str:
+    return f"it is longer than {longest} characters"
+
+
+def o10_model_characters() -> str:
+    return "it holds a character other than a letter, a digit and `. _ - : / @ [ ]`"
+
+
 def o11_help(entry: str, usage: str) -> str:
     """What `--help` prints: the usage and what each flag does."""
     return (
@@ -1218,6 +1253,8 @@ def o11_help(entry: str, usage: str) -> str:
         "  --credential  your file of one line for --run, that only you can read:"
         " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
         " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --model       with --run or --scenarios: the model of the scenario's session; without it the"
+        " variable ANTHROPIC_MODEL names one, else the project's settings do\n"
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
         "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
         " at the end"
@@ -1260,13 +1297,25 @@ def o13_not_shown(key: str, title: str, reason: str) -> str:
     return f"{key}  {title}\n  cannot be shown here: {visible(reason)}"
 
 
-def o13_closing(shown_here: int, scenarios: int, price: float, model: str = "") -> str:
-    """`model`: the one the prices were measured on, as the module names it, or "" where it names none."""
+def o13_closing(
+    shown_here: int, scenarios: int, price: float, model: str = "", named: str = "", by_flag: bool = False
+) -> str:
+    """`model`: the one the prices were measured on, as the module names it, or "" where it names none.
+    `named`: the one the person names for a run, by the flag where `by_flag`, or "" where nobody does."""
     measured = f", as measured on {echoed(model)}" if model else ""
+    if named:
+        used = (
+            f"A run would use the model `{echoed(named)}`, which {_model_source(by_flag)} names, whatever"
+            " the project's settings name."
+        )
+    else:
+        used = (
+            "A run uses the model that the project's settings name, else the default of the account it signs"
+            " in with. --model <name> names another, and so does the variable ANTHROPIC_MODEL."
+        )
     return (
         f"{shown_here} of {scenarios} scenarios can be shown here."
-        f" One run of each costs about ${price:.2f} at list price{measured}. A run uses the model that the"
-        " project's settings name, else the default of the account it signs in with."
+        f" One run of each costs about ${price:.2f} at list price{measured}. {used}"
     )
 
 
@@ -1374,6 +1423,14 @@ def _cut(value: str) -> str:
 def o14_facts(version: str, model: str, seconds: float, cost: float | None) -> str:
     price = "its price is not known" if cost is None else f"${cost:.2f} at list price"
     return f"  Claude Code {echoed(version)}, {echoed(model)}, {seconds:.0f} seconds, {price}."
+
+
+def o14_model_named(name: str, by_flag: bool) -> str:
+    """Said after `o14_facts`, where the person named the model."""
+    return (
+        f"  The model was named by {_model_source(by_flag)}: `{echoed(name)}`. A session of the project uses"
+        " the model that its settings name, else the default of your account, and may act otherwise."
+    )
 
 
 def o14_not_removed(path: str) -> str:

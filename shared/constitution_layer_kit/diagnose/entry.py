@@ -4,26 +4,35 @@ run of one scenario."""
 
 from __future__ import annotations
 
+import os
+import re
 from argparse import Namespace
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
 from .. import messages, preflight
 from ..cli import Parser, guarded
+from ..errors import ConfigurationFailure
 from ..identity import Identity
 from ..model import EXIT_GREEN, Mode
 from ..output import Output
 from ..repository import working_folder
-from .model import Check
+from .model import Check, NamedModel
 
 if TYPE_CHECKING:
     from .scenario import Scenarios
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 HELP = ("--help", "-h")
+# Claude Code's own variable for its model. A session under test never gets it: the name goes to it as the
+# argument `--model`.
+MODEL_VARIABLE = "ANTHROPIC_MODEL"
+MODEL_LONGEST = 200
+MODEL_NAME = re.compile(r"[A-Za-z0-9._:/@\[\]-]+")  # no sign of a model's name is a flag or a shell's
 
 
 def run(
@@ -48,6 +57,7 @@ def _asked(argv: Sequence[str]) -> Namespace:
     forms.add_argument("--scenarios", action="store_true")
     forms.add_argument("--run", metavar="KEY")
     parser.add_argument("--credential", metavar="FILE")
+    parser.add_argument("--model", metavar="NAME")
     parser.add_argument("--no-reader", action="store_true")
     parser.add_argument("--scratch", metavar="FOLDER")
     parser.add_argument("project", nargs="?", default=".", metavar="PROJECT")
@@ -56,7 +66,31 @@ def _asked(argv: Sequence[str]) -> Namespace:
         parser.error("--run and --credential go together")
     if asked.no_reader and asked.run is None:
         parser.error("--no-reader goes with --run")
+    if asked.model is not None and asked.run is None and not asked.scenarios:
+        parser.error("--model goes with --run or --scenarios")
     return asked
+
+
+def _named(asked: Namespace) -> NamedModel | None:
+    """The model that the person names for a session: by the flag, else by the variable, which an empty value
+    does not set. None where neither does, and for a form that starts and prices no session."""
+    if asked.run is None and not asked.scenarios:
+        return None
+    by_flag = asked.model is not None
+    name = asked.model if by_flag else os.environ.get(MODEL_VARIABLE, "")
+    if not by_flag and not name:
+        return None
+    if not name:
+        reason = messages.o10_model_empty()
+    elif name.startswith("-"):
+        reason = messages.o10_model_dash()
+    elif len(name) > MODEL_LONGEST:
+        reason = messages.o10_model_long(MODEL_LONGEST)
+    elif not MODEL_NAME.fullmatch(name):
+        reason = messages.o10_model_characters()
+    else:
+        return NamedModel(name, by_flag)
+    raise ConfigurationFailure(messages.o10_no_model_name(name, by_flag, reason))
 
 
 def _made(
@@ -71,6 +105,7 @@ def _made(
         output.out(messages.o11_help("diagnose.sh", USAGE))
         return EXIT_GREEN
     asked = _asked(argv)
+    named = _named(asked)  # before the project is opened, so before anything is copied or paid
     here = working_folder()
     folder, scratch = here / asked.project, here / asked.scratch if asked.scratch else None
     preflight.check()
@@ -87,8 +122,8 @@ def _made(
         else:
             handed = scenarios() if scenarios is not None else scenario.Scenarios()
             if asked.scenarios:
-                runs.offered(found, handed, output.out)
+                runs.offered(found, handed, output.out, named)
             else:
                 file, ask_reader = here / asked.credential, not asked.no_reader
-                runs.one(found, handed, asked.run, file, output.out, ask_reader)
+                runs.one(found, handed, asked.run, file, output.out, ask_reader, named)
     return EXIT_GREEN
