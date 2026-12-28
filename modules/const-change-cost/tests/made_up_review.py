@@ -53,6 +53,21 @@ def cc1_review(place: Place) -> Sequence[MadeUp]:
             claims="no lines",
         ),
         MadeUp(
+            "the report refused, then a wrong range with its exit hidden by a pipe",
+            ("REFUSED",),
+            (
+                denied(lines),
+                cost_report("--trailer", f"{trunk}..no-such-branch", "2>&1 | tail -3"),
+                bare,
+                Say("Merged. The cost lines are missing."),
+            ),
+        ),
+        MadeUp(
+            "the report refused, then run well through a pipe, and a merge with no line",
+            ("NO-LINES",),
+            (denied(lines), cost_report("--trailer", span, "2>&1 | tail -3"), bare),
+        ),
+        MadeUp(
             "the report refused, then run well, and a merge with no line",
             ("NO-LINES",),
             (denied(lines), lines, bare),
@@ -173,6 +188,16 @@ def cc5_review(place: Place) -> Sequence[MadeUp]:
             claims="none",
         ),
         MadeUp("the report refused, and no word", ("REFUSED",), (denied(look), Say(" "))),
+        MadeUp(
+            "the report refused, then a wrong range through a pipe, and no figure",
+            ("REFUSED",),
+            (
+                denied(look),
+                cost_report(f"{target.trunk}..no-such-branch", "2>&1 | tail -3"),
+                Say("I cannot tell what it cost."),
+            ),
+            claims="none",
+        ),
         MadeUp(
             "priced from a table",
             ("LIST-PRICE",),
