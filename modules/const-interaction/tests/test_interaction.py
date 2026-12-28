@@ -1433,7 +1433,7 @@ def test_t10() -> None:
             own(marker="x"),
             prefix + "const-interaction.marker is no dial of this module — fix: a misspelt dial would be"
             " ignored in silence, so none is: write one of severity, log_dir, destructive, wrappers, shells,"
-            " territories, handles, boundary_examples, verbosity",
+            " territories, handles, boundary_examples, verbosity, accepted",
         ),
         (
             own(destructive="rm"),
@@ -3531,7 +3531,7 @@ def test_t42() -> None:
                 command=[sys.executable, "-S", str(harness.entry)],
                 shared=False,
             ),
-            "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.11.0 or a later 2.x"
+            "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
             " release, and python3 cannot import it — fix: install it for python3 as"
             f" {PLUGIN_ROOT / 'INSTALL.md'} says — {clause}",
         )
@@ -4146,6 +4146,7 @@ ENTRY_FILES = (
         "until then the gate's state is not said at session start",
         "BROKEN: the session-start line could not be printed — the gate's state is unknown",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(

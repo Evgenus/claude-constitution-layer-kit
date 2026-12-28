@@ -4,22 +4,26 @@
 Events:   SessionStart, every source — startup, resume, clear, compact, fork (hook mode); no other.
 Modes:    no arguments  read one SessionStart event on stdin, append the session's start to the start log,
           and print the start line while a hook of the commit log is missing from git's configuration, or
-          is set there otherwise than setup-commit-log.sh sets it.
+          is set there otherwise than setup-commit-log.sh sets it, and another line while a model of the
+          kept counts has no official price or, in its place, while the project's prices cannot be read.
 Reads:    from the event: session_id, source, transcript_path and cwd; from git, within 3 s each: the
-          common directory and the two hooks' keys, each value with its file. It reads no dials file: the
-          module has no dials.
+          common directory, the top folder and the two hooks' keys, each value with its file; the file of
+          counts; for the official prices, the dials file and the plugin's own list, model-prices.json.
 Writes:   one line, the session, the time in milliseconds by this script's own clock, the source and the
           transcript's path, to starts.jsonl in the folder const-change-cost/ of the clone's git common
           directory, making the folder where it is missing; and, where CLAUDE_PLUGIN_DATA is set, that
           folder's path to the file plugin-data beside it, for a run by hand. It never writes git's
-          configuration: only setup-commit-log.sh, run by a person, does. Outside a git repository it writes
-          and prints nothing.
+          configuration: only setup-commit-log.sh, run at a person's word, does. Outside a git repository it
+          writes and prints nothing.
 Exit:     0 logged, or nothing to log; 1 a configuration failure — the start could not be logged, said on
           stderr and in the log. Never 2: it has no finding.
-Output:   the start line on stdout, which the platform adds to the model's context, only while a hook of the
-          commit log is missing or set otherwise than the setup sets it; BROKEN lines on stderr. Every print
-          is also appended, as one record naming the session and its transcript, to the output log, under
-          CLAUDE_PLUGIN_DATA, else nowhere. The dials: none.
+Output:   the start line on stdout, which the platform adds to the model's context, only while a hook of
+          the commit log is missing or set otherwise than the setup sets it; the price line, while a
+          counted model has no official price or the project's prices cannot be read; BROKEN lines on
+          stderr. Every print is also appended, as one record naming the session and its transcript, to
+          the output log, under CLAUDE_PLUGIN_DATA, else nowhere. The dials: `pricing_overrides`. One that
+          cannot be read is said here and by the count, and never stops the log. Counts that cannot be
+          read leave the price line out in silence: the start is logged by then.
 
 This file stays parseable by any Python 3 so that an interpreter below the floor gets the
 teaching message rather than a syntax error. It states the release of the Python package
@@ -34,7 +38,7 @@ import os
 import sys
 
 FLOOR = (3, 12)
-REQUIRES = "2.11.0"  # the release of the Python package constitution-layer-kit this file needs
+REQUIRES = "2.15.0"  # the release of the Python package constitution-layer-kit this file needs
 
 # Percent formatting on purpose: this file must parse on any Python 3, and f-strings do not.
 TOO_OLD = (

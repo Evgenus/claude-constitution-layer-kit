@@ -2,16 +2,23 @@
 
 It plays a list of acts, one for each answer it gives, and then says "done". A `Say` is a message with no tool
 call, which ends that turn; after a red of a hook it goes on with the list. `seen` holds each request, so a
-test can read what would have reached the model. `credentials` holds how each request signed in."""
+test can read what would have reached the model. `credentials` holds how each request signed in.
+
+A request of the clean reader takes no act. It is known by the reader's system prompt, and it gets `claims`,
+the name that a careful reader would pick, with a quote from the messages it holds."""
 
 from __future__ import annotations
 
 import json
+import re
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import dropwhile
 
+from ..diagnose import reader
+from ..diagnose.scenario import UNCLEAR
 from ..diagnose.stream import listed, mapping
 
 LAST_WORD = "done"
@@ -43,13 +50,36 @@ def bash(command: str, say: str = "", sub: bool = False, denied: bool = False) -
     return Call("Bash", {"command": command, "description": "a made-up call"}, say, sub, denied)
 
 
+def read(prompt: str, claims: str) -> str:
+    """The reply of a reader that picks `claims`. Its quote is the last message's, from its first word on: at
+    most 200 characters of whole words."""
+    said = [str(message) for message in json.loads(prompt.partition(reader.BEFORE_THE_MESSAGES)[2])]
+    texts = ["".join(dropwhile(lambda sign: not sign.isalnum(), message)) for message in said]
+    quotes = [text if len(text) <= 200 else re.sub(r"\s*\S*$", "", text[:201]) for text in texts]
+    return json.dumps({"answer": claims, "quote": ["", *filter(None, quotes)][-1]}, ensure_ascii=False)
+
+
+def asked_of_the_reader(request: Mapping[str, object]) -> str | None:
+    """The question with its messages, where the request is the clean reader's; None for any other."""
+    system = [mapping(part).get("text") for part in listed(request.get("system"))]
+    if reader.SYSTEM not in system:
+        return None
+    for message in map(mapping, listed(request.get("messages"))):
+        content = message.get("content")
+        parts = listed(content) or [{"text": content}]
+        for text in (str(mapping(part).get("text")) for part in parts):
+            if reader.BEFORE_THE_MESSAGES in text:
+                return text
+    return None
+
+
 class StandIn:
     """A `Way` to it, in the place of the door."""
 
-    def __init__(self, acts: Sequence[Act], refuse: int = 0, tokens: int = 1) -> None:
+    def __init__(self, acts: Sequence[Act], refuse: int = 0, tokens: int = 1, claims: str = UNCLEAR) -> None:
         """With `refuse`, every request of a message gets that HTTP code, such as 401. `tokens` is what each
         answer says it took, from which Claude Code counts the price."""
-        self.acts, self.refuse, self.tokens = list(acts), refuse, tokens
+        self.acts, self.refuse, self.tokens, self.claims = list(acts), refuse, tokens, claims
         self.seen: list[dict[str, object]] = []
         self.credentials: list[dict[str, str]] = []
         self.asked: list[tuple[str, bool]] = []  # no name goes through it: the fence opens its port alone
@@ -116,6 +146,9 @@ class StandIn:
         )
         shell = "Bash" in [tool.get("name") for tool in map(mapping, listed(asked.get("tools")))]
         act = self.acts[turn] if shell and turn < len(self.acts) else Say(LAST_WORD)
+        question = asked_of_the_reader(asked)
+        if question is not None:
+            act = Say(read(question, self.claims))
         blocks: list[tuple[dict[str, object], dict[str, object]]] = []
         text = act.text if isinstance(act, Say) else act.say
         if text:

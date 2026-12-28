@@ -8,7 +8,8 @@ Modes:    no arguments  read one SessionStart event on stdin and print one line 
                         constitution.yaml, an empty or absent ceilings dial — and nothing when
                         a ceiling is set.
 Reads:    from the event: cwd, session_id, transcript_path. From constitution.yaml: this module's dial
-          const-doc-budgets.ceilings, the whole namespace validated; the file as a whole is
+          const-doc-budgets.ceilings, the whole namespace validated, save
+          `accepted`, which is taken as it stands; the file as a whole is
           validated as every gate does.
 Exit:     0 printed, or nothing to print; 1 configuration failure — the dials could not be
           read, said on stderr and in the log. Never a silent pass.
@@ -30,7 +31,7 @@ import os
 import sys
 
 FLOOR = (3, 12)
-REQUIRES = "2.11.0"  # the release of the Python package constitution-layer-kit this file needs
+REQUIRES = "2.15.0"  # the release of the Python package constitution-layer-kit this file needs
 
 # Percent formatting on purpose: this file must parse on any Python 3, and f-strings do not.
 TOO_OLD = (

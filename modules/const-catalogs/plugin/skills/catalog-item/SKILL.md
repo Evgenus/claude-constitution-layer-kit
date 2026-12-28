@@ -94,7 +94,14 @@ item outside your own branch only after it has landed.
   procedure for the kind, start from it and bring this number and this name to it.
 
 If the write is blocked, the message names the number to take. Take it; do not argue with a
-count.
+count. A README or an index is not meant as an item. Take it out with `"!<path>"` at the end of
+the entry's `territory`. Write a whole folder's pattern there as one of files:
+
+- `"<name>/"` or `"<name>"`, with no other slash, as `"**/<name>/**/*.md"`;
+- `"<dir>/<name>/"` or `"<dir>/<name>"` as `"<dir>/<name>/**/*.md"`;
+- `"<dir>/**"` or `"<dir>/*"` as `"<dir>/**/*.md"`.
+
+Scan before and after: the count of items may change by those files alone.
 
 ## 4. Two items under one number
 

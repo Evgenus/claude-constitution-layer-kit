@@ -1,4 +1,4 @@
-"""The two entries: which tool each is, its input, and the hand-over to the shared guard. The
+"""The entries: which tool each is, its input, and the hand-over to the shared guard. The
 generator's act is loaded only after the preflight, because it needs the declared libraries; the
 grant reads no library beyond the standard one before it answers, and its preflight runs once a call
 is its own command."""
@@ -23,6 +23,8 @@ from . import granting, messages
 from .model import Request
 
 if TYPE_CHECKING:
+    from constitution_layer_kit.diagnose.model import Check
+    from constitution_layer_kit.diagnose.scenario import Scenarios
     from constitution_layer_kit.effect import Rule
 
 GENERATOR = Identity(
@@ -45,6 +47,16 @@ GRANT = Identity(
     hook_seconds=HOOK_SECONDS,
     until_installed="until then the command asks for approval as any other command does",
     until_fixed="until it is fixed the command asks for approval as any other command does",
+)
+
+DIAGNOSE = Identity(
+    namespace="const-locations",
+    gate="diagnose",
+    plugin_root=Path(__file__).resolve().parents[2],
+    dials_file="constitution.yaml",
+    kernel_keys=KERNEL_KEYS,
+    hook_seconds=HOOK_SECONDS,
+    until_installed="until then the checks of this module's setup are not made",
 )
 
 EFFECT = Identity(
@@ -102,6 +114,18 @@ def load_rules() -> Sequence[Rule]:
     from . import effect_rules  # noqa: PLC0415
 
     return effect_rules.rules()
+
+
+def load_checks() -> Sequence[Check]:
+    from . import diagnose_checks  # noqa: PLC0415  (as in `load_rules`)
+
+    return diagnose_checks.CHECKS
+
+
+def load_scenarios() -> Scenarios:
+    from . import diagnose_scenarios  # noqa: PLC0415  (as in `load_rules`)
+
+    return diagnose_scenarios.SCENARIOS
 
 
 def main(argv: Sequence[str]) -> int:

@@ -84,14 +84,19 @@ plc-0012-guide-pages:                 # the pages CLAUDE.md links, each read at 
 #                            The --scan mode ignores it and always reports.
 #   log_dir   a repository-relative, git-ignored directory for the output log;
 #             absent: the platform's per-plugin data directory, or nowhere in CI.
+# One dial is every module's that ships a diagnosis (template §14):
+#   accepted  the wrong ends of its scenarios that this project means, {scenario: …, seen: …, reason: …};
+#             empty: no end is accepted. The skill `diagnose` proposes an entry, one yes for each.
 
 const-meta-types:
   severity: block                     # values: block | warn
   log_dir: local/gate-logs            # every gate's output log, one file per module, in a git-ignored directory
+  accepted: []
 
 const-decision-records:
   severity: block                     # values: block | warn
   log_dir: local/gate-logs
+  accepted: []
   record_policies:   # gate: the policies whose territory holds decision records; [] examines nothing
     - plc-0004-decision-records
   boundary_examples: []             # skill: the project's own routine / recorded pairs, {routine: …, recorded: …}; empty: the seed pairs of MODULE.md §8
@@ -104,6 +109,7 @@ const-decision-records:
 const-catalogs:                       # numbered kinds are declared here, independent of policies (requirement A13.7)
   severity: block                     # values: block | warn
   log_dir: local/gate-logs
+  accepted: []
   catalogs:                           # gate, skill: the numbered kinds; [] examines nothing
     - prefix: dec   # id and stem dec-<nnnn>-<slug>; width 1–9, default 4
       width: 4
@@ -118,6 +124,7 @@ const-catalogs:                       # numbered kinds are declared here, indepe
 const-referencing:                    # the kit's own reference forms (requirements A5.5–A5.7); the module knows none of them
   severity: block                     # values: block | warn
   log_dir: local/gate-logs
+  accepted: []
   territories:   # the covered documents among the Markdown files git lists; a negated pattern takes files out
     - "*.md"
   governed_only: false                # values: true | false — true narrows coverage to documents in a policy's territory; needs root_policy
@@ -159,6 +166,7 @@ const-referencing:                    # the kit's own reference forms (requireme
 const-task-close:                     # task close as one act: a change that touches described code updates its documents or declares no impact
   severity: block                     # values: block | warn — the turn-end hook: block asks the model to commit once; the kit's rule is never to end a turn dirty; a file outside the change that the user was asked what to do with waits for the answer
   log_dir: local/gate-logs
+  accepted: []
   trunk: main                         # the branch changes land on: the base of a bare scan on a work/* branch; on main, the last landed change
   trunk_remote: origin                # values: the name of a git remote — the one whose tracking branch of the trunk is read beside the local one, and the trunk when git finds the local one its ancestor or equal to it, or finds none; default origin
   declaration_key: No-Doc-Impact      # the trailer key: "No-Doc-Impact: <pair name> — <reason>" on a commit of the change; the kit's CI gives the scan no pull request description, so the description form is not read here
@@ -301,6 +309,7 @@ const-task-close:                     # task close as one act: a change that tou
 const-questions:                      # ask at recorded stakes or a blocker; no open question inside a deliverable
   severity: block                     # values: block | warn
   log_dir: local/gate-logs
+  accepted: []
   territories:                        # gate: the delivered documents among the Markdown files git lists; a negated pattern takes files out, never a frozen document
     - "*.md"                          # every document, the templates included: they quote the marker syntax only in code (decision dec-0048-frozen-documents-take-wording-edits)
     # a draft module document is taken out here by its own path while it carries [decide: slots, never by a wildcard
@@ -319,6 +328,7 @@ const-questions:                      # ask at recorded stakes or a blocker; no 
 const-interaction:                    # answer shape, assumptions and addressable lists on a session-start carrier; a prompt before a listed destructive command
   severity: block                     # values: block | warn — block: a listed command asks the user at the platform's prompt; warn: reported, the command runs
   log_dir: local/gate-logs
+  accepted: []
   # destructive, wrappers and shells are absent here, so the gate uses the module's defaults; they are
   # written out below, commented, exactly as the code and MODULE.md §7 hold them, as the inventory of
   # what the gate reads. Uncommented, `destructive` as a list replaces the defaults whole, and an empty
@@ -727,6 +737,7 @@ const-interaction:                    # answer shape, assumptions and addressabl
 
 const-styling:                        # one style guide, departures declared here with a reason; a scan-only gate, so no severity (MODULE.md §7)
   log_dir: local/gate-logs
+  accepted: []
   territories:                        # the documents the scan reads among the Markdown files git lists; a negated pattern takes files out, never a frozen document
     - "*.md"                          # every document, the frozen ones included: a trace in an accepted record or a frozen comparison is removed by a wording edit where one removes it, else declared by a departure over its path or a number range that holds it (decisions dec-0045-frozen-documents-stay-in-the-style-scan, dec-0048-frozen-documents-take-wording-edits)
   guides: *style                      # skill: the style guides, the territory of their policy by alias
@@ -740,6 +751,7 @@ const-styling:                        # one style guide, departures declared her
 const-language:                       # the prose of covered documents: a grade ceiling, a sentence limit, the constructions plain language avoids (MODULE.md §7)
   severity: block                     # values: block | warn — block: the findings reach the model as a block after the write; warn: as context
   log_dir: local/gate-logs
+  accepted: []
   territories:                        # the documents the gate reads among the Markdown files git lists; a negated pattern takes files out, never a frozen document
     - "*.md"                          # every document, the frozen ones included: an accepted record or a frozen comparison meets the thresholds by wording edits, and what no wording edit reaches stands under a departure below (plc-0004 rule 14, plc-0005 rule 7; decision dec-0048-frozen-documents-take-wording-edits)
   grade_ceiling: 10                   # the module's default, written out (decision dec-0046-language-module-rulings): the kit came down to it from 13 in one pass on 2026-11-12, not in steps (decision dec-0127-one-pass-to-the-language-defaults)
@@ -909,6 +921,7 @@ const-language:                       # the prose of covered documents: a grade 
 const-doc-budgets:                    # a character ceiling per group of documents, measured after the fact (MODULE.md §7)
   severity: block                     # values: block | warn — block: a finding reaches the model as a block after the write; warn: as context
   log_dir: local/gate-logs
+  accepted: []
   ceilings:                           # the founding entries set 2026-09-29 by the report --scan --since 2026-09-14, a later entry on the day its own comment names, over its own `window`; each by the rule: the window's longest plus 10 %, rounded up to 1,000; at warning until 30 days of data; an entry at error re-set 2026-11-08 by the report --scan --since 2026-10-09, its window those 30 days, save an entry whose own comment names a later re-set; a group moving to error in the change that brings it under its number (rollout plan item 9.9); every Markdown file git lists stands under one ceiling (decision dec-0052-doc-budgets-module-rulings)
     # By decision dec-0128-thirteen-ceilings-follow-the-dials-file, the number, the level and the window of thirteen
     # founding ceilings are those of their entries: comparisons, kernel, intent, requirements, style-guide, readme,
@@ -962,13 +975,19 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 2026-12-20: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
     # modules/const-change-cost/MODULE.md at 105,032 characters, plus 10 %, rounded up to 1,000. This change tells the
     # diagnosis in the document of the pilot, and needs the room.
+    # 2026-12-25: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # modules/const-task-close/MODULE.md at 113,256 characters, plus 10 %, rounded up to 1,000. The changes that tell the
+    # diagnoses of the eleven other modules need the room (item 9.46 of the rollout plan), so the number moves once, here.
+    # 2026-12-26: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # modules/const-change-cost/MODULE.md at 121,020 characters, plus 10 %, rounded up to 1,000. This change adds that
+    # module's diagnosis to the same document, beside the price of new models that landed the same day.
     - name: module-documents
       paths: *module_documents
-      max: 116000
+      max: 134000
       level: error
       window:
-        from: 2026-11-20
-        to: 2026-12-20
+        from: 2026-11-26
+        to: 2026-12-26
     - name: kernel
       paths: *kernel
       max: 16000
@@ -1103,15 +1122,18 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # const-interaction at 12,539 characters, plus 10 %, rounded up to 1,000. The change of
     # decision dec-0147-install-pages-give-dial-guidance-under-headings put every install note under headings and gave each a
     # list of what to set, which took three notes over the 11,000 the ceiling stood at (R6 of that record).
+    # 2026-12-26: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
+    # that of const-task-close at 13,595 characters, plus 10 %, rounded up to 1,000. This change adds the diagnosis to the
+    # note of const-change-cost, which gained its first setting the same day.
     - name: install-notes
       paths:
         - "modules/*/plugin/INSTALL.md"
         - "/scripts/layered-fixture/plugin/INSTALL.md"   # the install note the fixture gate's failure lines name, the same role
-      max: 14000
+      max: 15000
       level: error
       window:
-        from: 2026-11-15
-        to: 2026-12-15
+        from: 2026-11-26
+        to: 2026-12-26
     # module-readmes, first set 2026-10-09 on the pages' second day, at 8,000; 2026-11-08: re-set by the rule at the key
     # `ceilings` from the 30 days of its window, and moved to error.
     # By decision dec-0118-two-ceilings-follow-the-dials-file, the number, the level and the window of this ceiling are
@@ -1183,6 +1205,7 @@ const-doc-budgets:                    # a character ceiling per group of documen
 
 const-locations:                      # creates documents; blocks nothing, so no severity (MODULE.md §7)
   log_dir: local/gate-logs
+  accepted: []
   templates:                          # the kinds that have a template; a kind without one is born with the envelope alone
     - policy: plc-0001-root-policy
       template: templates/policy.md
@@ -1192,3 +1215,9 @@ const-locations:                      # creates documents; blocks nothing, so no
       template: module-template/MODULE.md
     - policy: plc-0004-decision-records
       template: templates/decision-record.md   # the kit's own: the module's template plus what rules 2, 9, 11 and 12 of plc-0004 add
+
+const-change-cost:                    # counts what each commit cost; it has no gate, so no severity (MODULE.md §7)
+  # pricing_overrides is absent here, so no price is set for this project: ccusage's table counts, then the module's
+  # shipped list, then the family's newest model.
+  # log_dir is absent too: with it set, the effect report finds no session through the module's log (MODULE.md §9, limit 22).
+  accepted: []

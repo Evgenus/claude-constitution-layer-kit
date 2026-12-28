@@ -32,6 +32,7 @@ from constitution_layer_kit.testing.consumer import (
 )
 from constitution_layer_kit.testing.harness import Case, Edit, Harness, Result, Write, event_json, red_lines
 from constitution_layer_kit.testing.items import (
+    AS_ROOT,
     NO_ENVELOPE,
     EntryFile,
     Subject,
@@ -305,7 +306,7 @@ def test_a_misspelt_dial() -> None:
     result, _ = gate_on(VALID, dials_patch=own(severty="warn"))
     line = (
         "BROKEN: constitution.yaml: const-meta-types.severty is no dial of this module — fix: a misspelt"
-        " dial would be ignored in silence, so none is: write one of severity, log_dir"
+        " dial would be ignored in silence, so none is: write one of severity, log_dir, accepted"
     )
     broken_first_line(result, line)
     # the scan refuses it too, the same line, then the scan's closing line
@@ -767,10 +768,9 @@ GOLDEN: dict[int, Sequence[str]] = {
 
 @dataclass
 class GoldenRun:
-    """What the golden-lines item found missing so far, and how many long-value lines it looked for."""
+    """What the golden-lines item found missing so far."""
 
     missing: list[str]
-    found_paths: int = 0
 
 
 def golden_literals(run: GoldenRun) -> None:
@@ -913,7 +913,6 @@ def golden_long_paths(run: GoldenRun) -> None:
         renamed = (folder + "/" if folder else "") + "a\n" + "b" * 100 + ".md"
         said = H.run_gate(event_json(H.fresh_consumer(case.setup).root, Write(renamed, case.red.text))).stderr
         head = "RED: " + renamed.replace("\n", "\\n") + ": "
-        run.found_paths += 1
         if not said.startswith(head):
             run.missing.append(f"case {number} with a long path: {head} — got {said[:300]}")
     shown_root = "docs/policies/r\\n" + "s" * 100 + ".md"
@@ -927,7 +926,6 @@ def golden_long_paths(run: GoldenRun) -> None:
             files={root: envelope("root-policy", "current-state")},
             remove=ROOT_POLICY,
         )
-        run.found_paths += 1
         if not result.stderr.startswith(f"RED: {shown_root}: "):
             run.missing.append(f"case {number} with a long root path: {result.stderr[:300]}")
 
@@ -950,7 +948,6 @@ def golden_long_policies(run: GoldenRun) -> None:
         ),
     ):
         said = gate_on(Write(pattern, doc), dials_patch=overlap, files=twin)[0].stderr
-        run.found_paths += 1
         if wanted not in said:
             run.missing.append(f"{label} long policy and pattern: {wanted} — got {said[:400]}")
     single = "docs/other/" + "c" * 100 + ".md"
@@ -964,7 +961,6 @@ def golden_long_policies(run: GoldenRun) -> None:
         + "c" * 69
         + "… [114 characters])"
     )
-    run.found_paths += 1
     if wanted not in said:
         run.missing.append(f"F8 long policy and pattern: {wanted} — got {said[:400]}")
     golden_declared_policy(run, overlap, twin, mark)
@@ -994,7 +990,6 @@ def golden_declared_policy(
             f" of '{cut_declared}': ['docs/other/**']",
         ),
     ):
-        run.found_paths += 1
         if wanted not in said:
             run.missing.append(
                 f"{label} with a declared policy of 100 characters: {wanted} — got {said[:400]}"
@@ -1006,7 +1001,6 @@ def golden_declared_policy(
     wanted = (
         f"declares policy '{cut_declared}' but its path is claimed by notes-policy (docs/notes/**), {mark}"
     )
-    run.found_paths += 1
     if wanted not in said:
         run.missing.append(f"F8b with a declared policy of 100 characters: {wanted} — got {said[:400]}")
 
@@ -1027,9 +1021,7 @@ def test_golden_lines() -> None:
 
 @pytest.mark.skipif(
     os.geteuid() == 0,
-    reason=(
-        "NOT EXERCISED: running as root, where a mode bit does not deny a read — 0 unreadable files examined"
-    ),
+    reason=AS_ROOT,
 )
 @item(
     36,
@@ -1761,7 +1753,10 @@ def test_t64() -> None:
 
 # The module's other entry files, beside the harness's, each with its clause and closing line typed by hand:
 # the shared items about the interpreter's floor and the shared package run each.
-ENTRY_FILES = (EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),)
+ENTRY_FILES = (
+    EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
+)
 
 SUBJECT = Subject(
     harness=H,

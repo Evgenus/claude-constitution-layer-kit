@@ -537,8 +537,7 @@ _SEEN: dict[Place, tuple[str, str]] = {
         " history",
     ),
     Place.TRACKED: (
-        "names a file that git tracks, in this letter case or in another that the repository takes for the"
-        " same",
+        "names a file that git tracks, in this or another letter case or Unicode normal form",
         "a file git tracks is someone's work, and a write over it would be committed with the project's"
         " words",
     ),

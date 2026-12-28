@@ -468,3 +468,79 @@ def test_gates_runs_through_the_entry_as_a_module(tmp_path: Path, monkeypatch: p
     assert done.stdout.splitlines()[1:] == [ALPHA, ZETA, MID, OTHER]
     for marker in MARKERS:
         assert marker not in done.stdout + done.stderr, marker
+
+
+@pytest.mark.parametrize("hooked", [False, True], ids=["plain", "under GIT_DIR"])
+@pytest.mark.parametrize(("stands", "installed"), [("tree", "main"), ("main", "tree")])
+def test_a_plugin_installed_for_another_work_tree_of_the_repository_is_taken(
+    stands: str,
+    installed: str,
+    hooked: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The plugin list ties a project-scope install to the folder it was made in, and a linked work tree of
+    the project is the project. `gates` takes a plugin installed for the main checkout when run in a linked
+    work tree, and one installed for the linked work tree when run in the main checkout. It starts the check
+    in the top folder of the work tree it runs in. A plugin installed for another repository is not taken,
+    and its check is never started, also where GIT_DIR names this repository, as git sets it for a commit
+    hook."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    places = {"main": tmp_path / "project", "other": tmp_path / "other", "tree": tmp_path / "tree"}
+    for name in ("main", "other"):
+        places[name].mkdir()
+        REAL_RUN(["git", "init", "-q", str(places[name])], check=True, env=env)
+    author = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    REAL_RUN(
+        ["git", *author, "commit", "-q", "--allow-empty", "-m", "first"],
+        cwd=places["main"],
+        check=True,
+        env=env,
+    )
+    REAL_RUN(
+        ["git", "worktree", "add", "-q", "-b", "side", str(places["tree"])],
+        cwd=places["main"],
+        check=True,
+        env=env,
+    )
+    log, folder = tmp_path / "checks.log", tmp_path / "plugins"
+    here, elsewhere = folder / "here", folder / "elsewhere"
+    _check(here / "scripts", "check-here.sh", ["GREEN: all clean"], 0, log)
+    _entry(here)
+    _check(elsewhere / "scripts", "check-else.sh", ["RED: ZQ14 another repository"], 2, log)
+    _entry(elsewhere)
+    listed = [
+        {
+            "id": "const-here@m",
+            "enabled": True,
+            "installPath": str(here),
+            "projectPath": str(places[installed]),
+        },
+        {
+            "id": "const-else@m",
+            "enabled": True,
+            "installPath": str(elsewhere),
+            "projectPath": str(places["other"]),
+        },
+    ]
+    body = (
+        f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {shlex.quote(json.dumps(listed))}\n'
+    )
+    monkeypatch.setenv("PATH", fake_claude(tmp_path, body)["PATH"])
+    monkeypatch.chdir(places[stands])
+    if hooked:
+        asked = REAL_RUN(
+            ["git", "rev-parse", "--absolute-git-dir"], capture_output=True, text=True, check=True
+        )
+        monkeypatch.setenv("GIT_DIR", asked.stdout.strip())
+    assert main(["gates"]) == 0
+    printed = capsys.readouterr()
+    assert printed.err == ""
+    assert printed.out.splitlines()[0] == (
+        "GATES: 1 check(s) of 1 plugin(s) taken — enabled for this project, shipping an effect report — of 1"
+        " enabled; each run with --scan, no finding is shown"
+    )
+    started = log.read_text(encoding="utf-8").splitlines()
+    top = str(places[stands].resolve())
+    assert [entry.split("|")[:3] for entry in started] == [["check-here.sh", "--scan", top]]

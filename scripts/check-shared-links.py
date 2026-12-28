@@ -56,22 +56,22 @@ Exit:   0 green; 2 a link is wrong or a plugin holds shared code; 1 the check co
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import os
 import re
 import shutil
 import sys
 import tempfile
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
+import kit_check
+from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, captured
+from kit_listing import listed_in_reverse
 from kit_module_doc import DocumentError, module_folders, own_packages
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-shared-links", "0 links examined", errors=(DocumentError,))
 
 # The links a module owes are never typed: links_of() derives them from the kit's own folders.
 PLUGIN_PATH = "plugin/scripts/constitution_layer_kit"  # where a plugin holds nothing
@@ -101,18 +101,9 @@ STALE_WHY = (
 )
 
 
-class Broken(Exception):
-    """The check cannot run: the shared code it derives its links from is not as the kit keeps it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    headline: str
-    fix: str
-    why: str = WHY
-
-    def render(self) -> str:
-        return f"RED: {self.headline}\n  why: {self.why}\n  fix: {self.fix}"
+def finding(headline: str, fix: str, why: str = WHY) -> Finding:
+    """A finding about no one line: its headline names the path itself."""
+    return Finding("", headline, why, fix)
 
 
 def links_of(kit: Path) -> dict[str, str]:
@@ -179,27 +170,27 @@ def check_link(kit: Path, module: Path, link: str, source: str, why: str = WHY) 
     make = f"from {path.parent.relative_to(kit).as_posix()}/ run: ln -s {wanted} {path.name}"
     if not path.is_symlink():
         if path.is_dir():
-            return Finding(
+            return finding(
                 f"{shown} is a directory of its own, not a link to {source}", f"remove it; {make}", why
             )
         if path.is_file():
-            return Finding(
+            return finding(
                 f"{shown} is a plain file, not a link to {source} (a checkout without symlink support"
                 " leaves one)",
                 f"enable symlinks (git config core.symlinks true), remove the file; {make}",
                 why,
             )
-        return Finding(f"{shown} is missing", make, why)
+        return finding(f"{shown} is missing", make, why)
     if os.path.isabs(os.readlink(path)):
-        return Finding(
+        return finding(
             f"{shown} is an absolute link, which breaks in any other clone", f"remove it; {make}", why
         )
     if not path.exists():
-        return Finding(f"{shown} is a dangling link to {os.readlink(path)}", f"remove it; {make}", why)
+        return finding(f"{shown} is a dangling link to {os.readlink(path)}", f"remove it; {make}", why)
     if path.resolve() != target.resolve():
-        return Finding(f"{shown} leads to {os.readlink(path)}, not to {source}", f"remove it; {make}", why)
+        return finding(f"{shown} leads to {os.readlink(path)}, not to {source}", f"remove it; {make}", why)
     if os.path.normpath(os.readlink(path)) != wanted:
-        return Finding(
+        return finding(
             f"{shown} reaches {source} through {os.readlink(path)}, not straight", f"remove it; {make}", why
         )
     return None
@@ -217,7 +208,7 @@ def check_plugin_path(kit: Path, module: Path) -> Finding | None:
         found = f"a link to {os.readlink(path)}"
     else:
         found = "a directory" if path.is_dir() else "a plain file"
-    return Finding(
+    return finding(
         f"{shown} exists, {found}, in a plugin that holds no shared code",
         f"git rm -r {shown} (rm -r where it is not tracked)",
         PLUGIN_WHY,
@@ -237,7 +228,7 @@ def check_stale(kit: Path, module: Path, owed: set[str]) -> list[Finding]:
             continue
         shown = path.relative_to(kit).as_posix()
         found.append(
-            Finding(
+            finding(
                 f"{shown} is a link into shared/, to {os.readlink(path)}, and no link the module owes",
                 f"git rm {shown} (rm where it is not tracked); the shared test code is imported from"
                 " constitution_layer_kit.testing, reached through tests/constitution_layer_kit",
@@ -249,10 +240,7 @@ def check_stale(kit: Path, module: Path, owed: set[str]) -> list[Finding]:
 
 def check_kit(kit: Path) -> tuple[list[Finding], int, int]:
     links = links_of(kit)
-    try:
-        folders = module_folders(kit)
-    except DocumentError as bad:
-        raise Broken(str(bad)) from bad
+    folders = module_folders(kit)
     modules = [m for m in folders if uses_shared_code(m, links)]
     owed = {
         module: [*((link, source, WHY) for link, source in links.items())]
@@ -264,9 +252,9 @@ def check_kit(kit: Path) -> tuple[list[Finding], int, int]:
         if (stray := check_plugin_path(kit, module)) is not None:
             findings.append(stray)
         findings += [
-            finding
+            wrong
             for link, source, why in owed.get(module, [])
-            if (finding := check_link(kit, module, link, source, why)) is not None
+            if (wrong := check_link(kit, module, link, source, why)) is not None
         ]
         findings += check_stale(kit, module, {Path(link).name for link, _, _ in owed.get(module, [])})
     return findings, len(modules), sum(len(each) for each in owed.values())
@@ -274,65 +262,23 @@ def check_kit(kit: Path) -> tuple[list[Finding], int, int]:
 
 def report(findings: list[Finding], modules: int, links: int) -> int:
     counts = f"{links} link(s) in {modules} module(s) examined"
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(
-        "GREEN: no plugin holds the shared code, and every runner reaches it and the module's own packages"
+    green = (
+        "no plugin holds the shared code, and every runner reaches it and the module's own packages"
         f" through a link to their one source — {counts}"
     )
-    return EXIT_GREEN
+    return kit_check.report(findings, green, counts)
 
 
 def run(kit: Path) -> int:
     """The plain run on a kit: its output and its exit code."""
     if not (kit / "modules").is_dir():
-        print(f"BROKEN: {kit} has no modules/ directory — fix: run the script from a checkout of the kit")
-        print("BROKEN: the check could not run — 0 links examined")
-        return EXIT_BROKEN
-    try:
-        result = check_kit(kit)
-    except Broken as error:
-        print(f"BROKEN: {error}")
-        print("BROKEN: the check could not run — 0 links examined")
-        return EXIT_BROKEN
-    return report(*result)
-
-
-@contextlib.contextmanager
-def listed_in_reverse() -> Iterator[None]:
-    """For the cases inside, `Path.iterdir` yields its entries sorted by name and reversed, whatever the
-    filesystem lists: a case that holds an order is then red on every filesystem for a check that does not
-    sort, never by the chance of a listing that happens to be unsorted. Restored on leaving."""
-    real = Path.iterdir
-
-    def reversed_iterdir(self: Path) -> Iterator[Path]:
-        return iter(sorted(real(self), key=lambda path: path.name, reverse=True))
-
-    Path.iterdir = reversed_iterdir  # type: ignore[method-assign,assignment]
-    try:
-        yield
-    finally:
-        Path.iterdir = real  # type: ignore[method-assign]
+        return CHECK.broken(
+            f"{kit} has no modules/ directory — fix: run the script from a checkout of the kit"
+        )
+    return CHECK.run(lambda: report(*check_kit(kit)))
 
 
 OWED = 1  # the links a module owes on a fresh tree: the runner's gate package
-
-
-@dataclass
-class Tally:
-    """The cases the self-test has judged, and those that failed."""
-
-    judged: int = 0
-    failed: int = 0
-
-    def judge(self, ok: bool, text: str) -> None:
-        """Count one case and print its line."""
-        self.judged += 1
-        self.failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {text}")
 
 
 def module_of(link: Path) -> Path:
@@ -966,13 +912,10 @@ def judge_reads(tally: Tally) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             link = fresh_kit(root)
-            with contextlib.redirect_stdout(io.StringIO()):
-                green_before = run(root) == EXIT_GREEN
+            green_before = captured(partial(run, root))[0] == EXIT_GREEN
             damage(link)
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                code_after = run(root)
-        ok = green_before and code_after == code and all(word in out.getvalue() for word in words)
+            code_after, said = captured(partial(run, root))
+        ok = green_before and code_after == code and all(word in said for word in words)
         tally.judge(ok, f"the right link is green, {name} reads exit {code}")
 
 
@@ -997,11 +940,10 @@ def judge_order(tally: Tally) -> None:
             (root / "modules" / module / "tests").mkdir()
             for old in ("old_b", "old_a"):  # made in reverse: the finding order is the names'
                 os.symlink(f"../../../shared/tests/{old[-1]}.py", root / "modules" / module / "tests" / old)
-        out = io.StringIO()
         # modules/ and tests/ are listed reversed, whatever the filesystem lists
-        with contextlib.redirect_stdout(out), listed_in_reverse():
-            code_after = run(root)
-    heads = [line for line in out.getvalue().splitlines() if line.startswith("RED: modules/")]
+        with listed_in_reverse():
+            code_after, said = captured(lambda: run(root))
+    heads = [line for line in said.splitlines() if line.startswith("RED: modules/")]
     expected = [
         line
         for module in ("const-a", "const-b")
@@ -1034,22 +976,11 @@ def self_test() -> int:
     judge_wrong(tally)
     judge_reads(tally)
     judge_order(tally)
-    print(f"{tally.judged - tally.failed}/{tally.judged} red→green cases green")
-    return EXIT_GREEN if tally.failed == 0 else EXIT_RED
+    return tally.close("red→green cases green")
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-shared-links", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 links examined")
-        return EXIT_BROKEN
-    if args.self_test:
-        return self_test()
-    return run(KIT)
+    return CHECK.main(argv, lambda args: run(KIT), self_test)
 
 
 if __name__ == "__main__":

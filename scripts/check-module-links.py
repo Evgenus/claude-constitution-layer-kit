@@ -37,21 +37,20 @@ Exit:   0 green; 2 a plain mention; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import io
 import os
 import re
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
+import kit_check
+from kit_check import EXIT_RED, Broken, Check, Finding, Tally, at, captured, read
+from kit_listing import markdown_files
 from kit_module_doc import DocumentError, module_folders
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-module-links", "0 documents examined")
 
 SPEC = "docs/requirements.md"
 NOT_READ = ("modules/", "module-template/", "docs/research/", "templates/")
@@ -68,42 +67,14 @@ WHY = (
 )
 
 
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    path: str
-    line: int
-    word: str
-    name: str
-
-    def render(self) -> str:
-        spec = os.path.relpath(SPEC, os.path.dirname(self.path) or ".")
-        return (
-            f"RED: {self.path}:{self.line}: {self.word} `{self.name}` is written plain,"
-            " outside module prose\n"
-            f"  why: {WHY}\n"
-            f"  fix: write {self.word} [`{self.name}`]({spec}#{self.name})"
-        )
-
-
-def listed_markdown(root: Path) -> list[str]:
-    try:
-        done = subprocess.run(
-            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError as missing:
-        raise Broken("git is not on PATH — fix: install git, then run the check again") from missing
-    if done.returncode != 0:
-        first = (done.stderr.splitlines() or ["no message"])[0]
-        raise Broken(f"git ls-files failed: {first} — fix: run the check from a checkout of the kit")
-    return sorted(p for p in done.stdout.split("\0") if p and (root / p).is_file())
+def finding(path: str, line: int, word: str, name: str) -> Finding:
+    spec = os.path.relpath(SPEC, os.path.dirname(path) or ".")
+    return Finding(
+        at(path, line),
+        f"{word} `{name}` is written plain, outside module prose",
+        WHY,
+        f"write {word} [`{name}`]({spec}#{name})",
+    )
 
 
 def module_names(root: Path) -> frozenset[str]:
@@ -155,37 +126,21 @@ def check_document(path: str, text: str, names: frozenset[str]) -> list[Finding]
                 and not inside_link(line, mention.start())
                 and not inside_code_span(line, mention.start())
             ):
-                findings.append(Finding(path, number, mention[1], mention[2]))
+                findings.append(finding(path, number, mention[1], mention[2]))
     return findings
 
 
 def check_kit(root: Path) -> tuple[list[Finding], int, int]:
     names = module_names(root)
-    documents = [p for p in listed_markdown(root) if not p.startswith(NOT_READ)]
+    documents = [p for p in markdown_files(root) if not p.startswith(NOT_READ)]
     findings = [finding for path in documents for finding in check_document(path, read(root, path), names)]
     return findings, len(documents), len(names)
 
 
-def read(root: Path, path: str) -> str:
-    try:
-        return (root / path).read_text(encoding="utf-8")
-    except UnicodeDecodeError as bad:
-        raise Broken(
-            f"{path} is not UTF-8 ({bad.reason} at byte {bad.start}) — fix: save it as UTF-8"
-        ) from bad
-    except OSError as bad:
-        raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
-
-
 def report(findings: list[Finding], documents: int, names: int) -> int:
     counts = f"{documents} document(s) examined outside module prose, {names} module name(s) known"
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(f"GREEN: every module named outside module prose is a link to its specification — {counts}")
-    return EXIT_GREEN
+    green = f"every module named outside module prose is a link to its specification — {counts}"
+    return kit_check.report(findings, green, counts)
 
 
 def self_test() -> int:
@@ -286,7 +241,7 @@ def self_test() -> int:
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text, encoding="utf-8")
 
-    failed = 0
+    tally = Tally()
     for name, (path, good, bad, count) in red.items():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -295,28 +250,23 @@ def self_test() -> int:
             green_before = not check_kit(root)[0]
             write(root, path, bad)
             findings = check_kit(root)[0]
-            red_after = len(findings) == count and all(f.path == path for f in findings)
+            red_after = [f.place.rpartition(":")[0] for f in findings] == [path] * count
         ok = green_before and red_after
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] the link is green, the plain form in {name} is red")
+        tally.judge(ok, f"the link is green, the plain form in {name} is red")
     for name, (path, text) in green.items():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             fresh(root)
             write(root, path, text)
             ok = not check_kit(root)[0]
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] the plain form in {name} is not read")
+        tally.judge(ok, f"the plain form in {name} is not read")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh(root)
         write(root, "docs/policies/c.md", red["a capital at a sentence's start"][2])
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check_kit(root))
-    ok = code == EXIT_RED and printed.getvalue().splitlines() == report_lines
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the report of one finding is its literal text, exit 2")
+        code, said = captured(lambda: report(*check_kit(root)))
+    ok = code == EXIT_RED and said.splitlines() == report_lines
+    tally.judge(ok, "the report of one finding is its literal text, exit 2")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         fresh(root)
@@ -330,8 +280,7 @@ def self_test() -> int:
             ok = str(broken).startswith("docs/latin1.md is not UTF-8") and "fix: save it as UTF-8" in str(
                 broken
             )
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a file that is not UTF-8 is a teaching BROKEN line, never a traceback")
+    tally.judge(ok, "a file that is not UTF-8 is a teaching BROKEN line, never a traceback")
     # the names known, one per module folder of the kit's one listing: what stands under modules/
     names_known: dict[str, tuple[dict[str, str], set[str]]] = {  # case: files written, the names known
         "a folder `.x` and a folder `_x` are skipped silently": (
@@ -357,8 +306,7 @@ def self_test() -> int:
                 write(root, "docs/policies/g.md", "".join(plain_mentions))
             ok = module_names(root) == known and check_kit(root)[2] == len(known)
             ok = ok and not check_kit(root)[0]
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
+        tally.judge(ok, name)
     with tempfile.TemporaryDirectory() as tmp:  # no MODULE.md: BROKEN, where the folder was a name before
         root = Path(tmp).resolve()
         fresh(root)
@@ -368,8 +316,7 @@ def self_test() -> int:
             ok = False
         except Broken as broken:
             ok = str(broken) == "modules/const-ghost has no MODULE.md — fix: restore the module document"
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a module folder without its MODULE.md is a teaching BROKEN line")
+    tally.judge(ok, "a module folder without its MODULE.md is a teaching BROKEN line")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
         try:
@@ -380,28 +327,12 @@ def self_test() -> int:
                 str(broken)
                 == f"{root} has no modules/ directory — fix: run the check from a checkout of the kit"
             )
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] a tree with no modules/ is a teaching BROKEN line")
-    total = len(red) + len(green) + 2 + len(names_known) + 2
-    print(f"{total - failed}/{total} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+    tally.judge(ok, "a tree with no modules/ is a teaching BROKEN line")
+    return tally.close()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-module-links", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 documents examined")
-        return EXIT_BROKEN
-    try:
-        return self_test() if args.self_test else report(*check_kit(KIT))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 documents examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: report(*check_kit(KIT)), self_test)
 
 
 if __name__ == "__main__":

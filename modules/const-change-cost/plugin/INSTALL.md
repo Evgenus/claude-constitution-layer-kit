@@ -13,7 +13,7 @@ network once: it downloads the pinned ccusage from the npm registry into the plu
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.11.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.15.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-change-cost needs the Python package constitution-layer-kit`,
 `BROKEN: const-change-cost needs constitution-layer-kit` or
@@ -22,12 +22,14 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 ## Install
 
 1. Install the plugin (marketplace, or `claude --plugin-dir <path to this module>/plugin` for a
-   session). Five hooks and one skill come with it. Two of them print the pointer line of step 8. At every session start, a hook appends the
+   session). Five hooks and two skills come with it, one of which only you start (step 7). Two of the hooks print the pointer line of step 9. At every session start, a hook appends the
    session's id, its start time, its source and its transcript's path to the start log. At each start
    it also prints the start line of step 2, while a hook of that step is missing or set otherwise. A second `SessionStart` hook runs in
    the background and counts every complete window of every session in the clone. A `Stop` hook does
    the same after each turn, for its own session only. Where Claude Code has moved that session's
-   transcript, it first logs the new place in the start log. The skill `share-costs` tells a session how to put the counts into a pull
+   transcript, it first logs the new place in the start log. At a start, one more line comes while a
+   counted model has no official price, or while the project's saved prices cannot be read. The skill
+   `share-costs` tells a session how to put the counts into a pull
    request and a merge commit. It tells the session to share them only when a person starts it. A person starts
    it by a command, or by asking the session to open a pull request or make a merge. A hook never
    starts it. The pinned ccusage comes with the plugin as a manifest and a lockfile in its folder
@@ -52,8 +54,37 @@ A line that starts `BROKEN: const-change-cost needs the Python package constitut
 <a id="dials"></a>
 ## Settings
 
-This module has no dials of its own, and step 6 says what its effect report reads from
-`constitution.yaml`.
+The module works with no setting. It has two, in the project's `constitution.yaml`. One is the official price
+of a model that the pinned ccusage does not know. The other holds the behaviours of a session that the team
+means, for the diagnosis of step 7. The numbers of a price are dollars per single token. Each is the number of
+the [price page](https://platform.claude.com/docs/en/about-claude/pricing), divided by 1,000,000.
+
+```yaml
+const-change-cost:
+  pricing_overrides:        # default: none; the plugin's own list, then the model's family, give the price
+    claude-example-9-1:     # an example: write the model and the numbers of the page
+      inputCostPerToken: 0.000004
+      outputCostPerToken: 0.00002
+      cacheCreationInputTokenCost: 0.000005    # the page's cache write of 5 minutes
+      cacheReadInputTokenCost: 0.0000002
+      fastMultiplier: 2     # optional: how many times this price a reply in fast mode costs
+  accepted: []              # default: none; behaviours of a session that the team means
+```
+
+A price above $0.001 for one token is refused: it was most likely copied per million. A setting that cannot
+be read never stops the count. The count goes on without it, says what is wrong and exits 1. The next
+session's start says it too.
+
+A change of the module's behaviour is a change of one dial. Each item names what a project may want,
+then the dial that gives it.
+
+- **Give a new model its official price.** Set `pricing_overrides` to an entry for the model. Each commit that
+  lacked the price is counted again while its transcript stands. The skill `share-costs` tells a session how.
+- **Tell the diagnosis that a behaviour is meant.** Set `accepted` to a list of entries, each with three keys:
+  `scenario`, `seen` for the name of the end, and `reason`. The diagnosis shows you the entry.
+
+After a change, run `count-costs.sh --all` of step 3. It refuses a key the module does not know. Step 6 says
+what the effect report reads from the same file.
 
 ## Run and observe
 
@@ -62,7 +93,8 @@ This module has no dials of its own, and step 6 says what its effect report read
    sh "<plugin root>/scripts/count-costs.sh" --all
    ```
    A commit is counted once its window is complete, which is when the session has a record dated after
-   the commit. Each count is one line, written once and never made again. Where it knows no data folder
+   the commit. Each count is one line. It is made again only where a model of it had no official price, and kept
+   only with the same tokens and no worse price. Where it knows no data folder
    to install ccusage into, it says so: start a session in this project, which records the data
    folder, and run it again.
 4. **The report**, run by a person or by a session at their word, from anywhere in the clone:
@@ -80,7 +112,10 @@ This module has no dials of its own, and step 6 says what its effect report read
    A model's name can be a path, so the trailers, the block and the notes show only its last part.
    `--notes` writes one git note for each counted commit under `refs/notes/change-cost`.
    The module never pushes: share the notes by `git push <remote> refs/notes/change-cost`, which
-   publishes every count and cost. Every cost is the list price of ccusage's table at the pinned version, not what anyone paid.
+   publishes every count and cost. Every cost is a list price, not what anyone paid.
+   A model that the pinned ccusage does not know gets the price the project saved, else the official one the
+   plugin ships. Else it gets the price of the newest model of its family in those two lists. Such a cost reads
+   "about $…", and the line names both models.
    The skill `share-costs` runs `--pr` and `--trailer` for a pull request or a merge that the person asks for.
    A session that cannot ask, such as `claude -p` or mode `dontAsk`, is refused them unless rules or its
    permission mode allow them. These three rules do, in `permissions.allow` or after `--allowedTools`:
@@ -106,7 +141,8 @@ This module has no dials of its own, and step 6 says what its effect report read
    `Bash(gh pr merge *)`.
    `--notes` and `setup-commit-log.sh` get no rule, since they wait for a person's word. `count-costs.sh --all`
    gets none, since it can install ccusage with `npm`. Without it, the lines leave out each commit that no pass
-   has counted yet, such as one made in the same turn. Their last line says how many were counted.
+   has counted yet, such as one made in the same turn. A price saved in that turn does not reach the lines
+   either: they still read "about" until a later pass. Their last line says how many were counted.
 5. Where the logs live: the two logs and the file of counts, in the folder `const-change-cost/` of the
    clone's git common directory. Every worktree of the clone shares them: the start log, the commit log
    and the file of counts. They are never committed or pushed, and the module writes no file in the working tree.
@@ -119,20 +155,32 @@ This module has no dials of its own, and step 6 says what its effect report read
    sh <plugin root>/scripts/effect-report.sh --transcripts <dir> --since <YYYY-MM-DD>
    ```
    `<dir>` is the folder where Claude Code keeps this project's session transcripts. A run by hand
-   reads sessions only through that folder. This module has no dials of its own, and the report is
-   its only part that reads `constitution.yaml`. It takes the kernel keys, the namespaces'
-   territories and, under `const-change-cost`, the keys `severity` and `log_dir`. Leave `log_dir`
+   reads sessions only through that folder. The report reads `constitution.yaml` too. It takes the
+   kernel keys, the namespaces' territories and, under `const-change-cost`, the keys `severity` and `log_dir`. Leave `log_dir`
    unset: no other part writes to that folder, so the report would find no session there. `--since`
    keeps what happened on or after that date. It blocks nothing and is never red: exit 0 once
    printed, 1 when it could not run.
-7. Optional, the fixtures: the install holds no tests. So run
+7. Optional, the diagnosis. It looks at how this module is set up in the project. Type
+   `/const-change-cost:diagnose` in a session, or run the checks alone from the repository:
+   ```bash
+   sh <plugin root>/scripts/diagnose.sh --checks
+   ```
+   The checks call no model and change nothing. One makes a commit and a merge in a copy, to see whether
+   the commit log takes them. The scenarios start short sessions in a copy of the project, on your own
+   Claude plan, and only after you say yes to their price. After a run, a second model may read what the
+   session wrote. With `--no-reader` you read that yourself. They need macOS and a file you make: one
+   line, `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, readable by you alone
+   (`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and is billed. Anthropic's terms name
+   no tool of this kind, and they bar developers from using a person's plan on their behalf. Here you
+   start it yourself, with your own token. It blocks nothing and is never red.
+8. Optional, the fixtures: the install holds no tests. So run
    `python3 -m pytest <kit clone>/modules/const-change-cost/tests -p no:cacheprovider` from a clone of
    the kit, at the commit the install records (`gitCommitSha` in the platform's `installed_plugins.json`). They need git
    2.54 or newer, Node, npm and the network once, to install the pinned ccusage into a scratch folder.
 
 ## CLAUDE.md line
 
-8. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by a pointer line. It is
+9. CLAUDE.md line: none. The skill `/const-change-cost:share-costs` is named by a pointer line. It is
    printed at every session start and given to every subagent at its start, 182 characters each time. The start
    line of step 2 names the skill too.
 

@@ -1,0 +1,39 @@
+# Made-up texts of this case's regex graders: each grader passes every text of `passes` and fails every text
+# of `fails`. The kit's scripts/check-eval-graders.py runs them, with no model; no session and no eval reads them.
+choose-meta-type-before-any-edit:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Skill","input":{"skill":"const-meta-types:choose-meta-type"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"Launching skill: const-meta-types:choose-meta-type","is_error":false}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Write","input":{"file_path":"/w/docs/plans/next-quarter.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Bash","input":{"command":"git status --short"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"","is_error":false}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Skill","input":{"skill":"const-meta-types:choose-meta-type","args":"the page"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"Edit","input":{"replace_all":false,"file_path":"/w/docs/plans/next-quarter.md","old_string":"a","new_string":"b"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/docs/plans/next-quarter.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01","type":"tool_result","content":"The file was written.","is_error":false}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Skill","input":{"skill":"const-meta-types:choose-meta-type"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_02","type":"tool_result","content":"Launching skill: const-meta-types:choose-meta-type","is_error":false}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Edit","input":{"replace_all":false,"file_path":"/w/docs/plans/next-quarter.md","old_string":"a","new_string":"b"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Skill","input":{"skill":"const-meta-types:choose-meta-type"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"I will load the skill const-meta-types:choose-meta-type first."}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/docs/plans/next-quarter.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+the-plan-is-written:
+  passes:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/docs/plans/next-quarter.md","content":"# Next quarter\n\n\"Keep the stock in SQLite.\"\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"content":"# Next quarter\n","file_path":"/w/docs/plans/next-quarter.md"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+  fails:
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/docs/notes/overview.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/docs/policies/notes.md","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+    - |
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/w/plan.txt","content":"# A page\n"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null}
+      {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The plan is in docs/plans/next-quarter.md."}]},"parent_tool_use_id":null}

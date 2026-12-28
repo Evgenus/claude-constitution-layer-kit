@@ -28,8 +28,9 @@ Modes:  no arguments   check the kit;
                        folder a finding; the hash, over a toy kit, the
                        digest of the module's files, the shared package's files once and the Dockerfile, in
                        that order, typed by hand; an edit of MODULE.md, README.md, INSTALL.md, a test, a
-                       tracked result, a file of shared/ outside the package and an untracked file of the
-                       package left out, green; a missing entry, an entry for no module, another version,
+                       tracked result, a new file of the texts of a case's graders, a file of shared/ outside
+                       the package and an untracked file of the package left out, green; a missing entry, an
+                       entry for no module, another version,
                        another model, no attempt, a failed last attempt and a last attempt that ran no case
                        each a finding; the report of one finding as literal lines with exit 2; a receipts
                        file that is no JSON, a model file that is no model id and a link that leads out of
@@ -39,18 +40,16 @@ Exit:   0 green; 2 a finding; 1 the check could not run.
 
 from __future__ import annotations
 
-import argparse
-import contextlib
 import hashlib
-import io
 import os
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
+import kit_check
+from kit_check import EXIT_RED, Broken, Check, Finding, Tally, captured
 from kit_evals import (
     RECEIPTS,
     Attempt,
@@ -64,25 +63,11 @@ from kit_evals import (
 from kit_module_doc import CLAUDE_PIN, DocumentError, module_folders, pinned_claude
 
 KIT = Path(__file__).resolve().parent.parent
-EXIT_GREEN, EXIT_BROKEN, EXIT_RED = 0, 1, 2
+CHECK = Check("check-eval-receipts", "0 modules examined")
 WHY = (
     "a module's skills and start rules reach the model only as a run shows, and the receipt is the kit's"
     " record that a passing run was made for the files as they are"
 )
-
-
-class Broken(Exception):
-    """The check could not run; the message says why and how to fix it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    module: str
-    what: str
-    fix: str
-
-    def render(self) -> str:
-        return f"RED: {self.module}: {self.what}\n  why: {WHY}\n  fix: {self.fix}"
 
 
 def run_fix(module: str) -> str:
@@ -92,7 +77,7 @@ def run_fix(module: str) -> str:
 def judge(module: str, receipt: Receipt | None, now: str, claude: str, model: str) -> list[Finding]:
     """The findings of one module's receipt against its eval hash `now` and the pins."""
     if receipt is None:
-        return [Finding(module, f"has no eval receipt in {RECEIPTS}", run_fix(module))]
+        return [Finding(module, f"has no eval receipt in {RECEIPTS}", WHY, run_fix(module))]
     found: list[Finding] = []
     if receipt.hash != now:
         found.append(
@@ -100,6 +85,7 @@ def judge(module: str, receipt: Receipt | None, now: str, claude: str, model: st
                 module,
                 f"the receipt names {receipt.hash},"
                 f" but the files a session loads and the cases hash to {now}",
+                WHY,
                 run_fix(module),
             )
         )
@@ -108,23 +94,28 @@ def judge(module: str, receipt: Receipt | None, now: str, claude: str, model: st
             Finding(
                 module,
                 f"the receipt was made on Claude Code {receipt.claude}, not the pinned {claude}",
+                WHY,
                 run_fix(module),
             )
         )
     if receipt.model != model:
         found.append(
             Finding(
-                module, f"the receipt was made on {receipt.model}, not the pinned {model}", run_fix(module)
+                module,
+                f"the receipt was made on {receipt.model}, not the pinned {model}",
+                WHY,
+                run_fix(module),
             )
         )
     last: Attempt | None = receipt.attempts[-1] if receipt.attempts else None
     if last is None:
-        found.append(Finding(module, "the receipt holds no attempt", run_fix(module)))
+        found.append(Finding(module, "the receipt holds no attempt", WHY, run_fix(module)))
     elif not last.passing:
         found.append(
             Finding(
                 module,
                 f"the last attempt, at {last.at}, passed {last.passed} of {last.cases} case(s)",
+                WHY,
                 "fix the rule, skill or case the failing case names at its cause, commit, then "
                 + run_fix(module),
             )
@@ -146,6 +137,7 @@ def check(root: Path) -> tuple[list[Finding], int]:
         Finding(
             name,
             f"has an entry in {RECEIPTS} but no module folder",
+            WHY,
             f"remove the entry of {name} from {RECEIPTS}",
         )
         for name in sorted(set(receipts) - set(modules))
@@ -155,13 +147,9 @@ def check(root: Path) -> tuple[list[Finding], int]:
 
 def report(findings: list[Finding], modules: int) -> int:
     counts = f"{modules} module(s) examined against {RECEIPTS}"
-    if findings:
-        for finding in findings:
-            print(finding.render())
-        print(f"RED: {len(findings)} finding(s) — {counts}")
-        return EXIT_RED
-    print(f"GREEN: every module has a passing eval receipt for its files — {counts}")
-    return EXIT_GREEN
+    return kit_check.report(
+        findings, f"every module has a passing eval receipt for its files — {counts}", counts
+    )
 
 
 Act = Callable[[Path], None]
@@ -340,6 +328,10 @@ def self_test() -> int:
         "an edited README.md is green": (edit("modules/const-x/README.md"), []),
         "an edited INSTALL.md is green": (edit("modules/const-x/plugin/INSTALL.md"), []),
         "an edited result, tracked, is green": (edit("modules/const-x/evals/results/r.json", "[]\n"), []),
+        "a new file of the texts of a case's graders, tracked, is green": (
+            add("modules/const-x/evals/load/grader-texts.yaml", "g:\n"),
+            [],
+        ),
         "a missing entry is a finding": (no_entry, ["const-x"]),
         "an entry for no module is a finding": (extra_entry, ["const-y"]),
         "another Claude Code version is a finding": (with_receipt(claude="2.1.251"), ["const-x"]),
@@ -351,17 +343,14 @@ def self_test() -> int:
             ["const-x"],
         ),
     }
-    failed = 0
+    tally = Tally()
     for name, (act, wanted) in cases.items():
         with tempfile.TemporaryDirectory() as tmp:
             root = make_kit(Path(tmp))
             act(root)
-            got = [f.module for f in check(root)[0]]
+            got = [f.place for f in check(root)[0]]
         ok = got == wanted
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name}")
-        if not ok:
-            print(f"        got {got}")
+        tally.judge(ok, name, got)
     with tempfile.TemporaryDirectory() as tmp:
         root = make_kit(Path(tmp))
         digest = hashlib.sha256()
@@ -376,19 +365,16 @@ def self_test() -> int:
             digest.update(name.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0" + data)
         got_hash = eval_hash(root, "const-x")
     ok = got_hash == f"sha256:{digest.hexdigest()}"
-    failed += 0 if ok else 1
-    print(
-        f"[{'ok' if ok else 'FAIL'}] the hash, with a plugin linking the shared package, is the digest of the"
-        " module's files, the package's files once and the image, in that order"
+    tally.judge(
+        ok,
+        "the hash, with a plugin linking the shared package, is the digest of the module's files, the"
+        " package's files once and the image, in that order",
+        got_hash,
     )
-    if not ok:
-        print(f"        got {got_hash}")
     with tempfile.TemporaryDirectory() as tmp:
         root = make_kit(Path(tmp))
         with_receipt(model="claude-haiku-5-5")(root)
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = report(*check(root))
+        code, said = captured(lambda: report(*check(root)))
     report_lines = [  # typed by hand: a message function cannot check itself
         "RED: const-x: the receipt was made on claude-haiku-5-5, not the pinned claude-opus-5-5",
         f"  why: {WHY}",
@@ -396,11 +382,8 @@ def self_test() -> int:
         " scripts/eval-receipts.json",
         "RED: 1 finding(s) — 1 module(s) examined against scripts/eval-receipts.json",
     ]
-    ok = code == EXIT_RED and printed.getvalue().splitlines() == report_lines
-    failed += 0 if ok else 1
-    print(f"[{'ok' if ok else 'FAIL'}] the report of one finding is its literal text, exit 2")
-    if not ok:
-        print(printed.getvalue())
+    ok = code == EXIT_RED and said.splitlines() == report_lines
+    tally.judge(ok, "the report of one finding is its literal text, exit 2", said)
     broken_cases: dict[str, tuple[Callable[[Path], Act], str]] = {
         "a receipts file that is no JSON": (lambda _: edit(RECEIPTS, "{\n"), "cannot be read as JSON"),
         "a model file that is no model id": (
@@ -418,28 +401,12 @@ def self_test() -> int:
                 ok = False
             except Broken as broken:
                 ok = said in str(broken) and "fix:" in str(broken)
-        failed += 0 if ok else 1
-        print(f"[{'ok' if ok else 'FAIL'}] {name} is a teaching BROKEN line")
-    total = len(cases) + 2 + len(broken_cases)
-    print(f"{total - failed}/{total} cases green")
-    return EXIT_GREEN if failed == 0 else EXIT_RED
+        tally.judge(ok, f"{name} is a teaching BROKEN line")
+    return tally.close()
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="check-eval-receipts", add_help=False, allow_abbrev=False)
-    parser.add_argument("--self-test", action="store_true")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit:
-        print("BROKEN: misinvocation — fix: run with no arguments, or with --self-test")
-        print("BROKEN: the check could not run — 0 modules examined")
-        return EXIT_BROKEN
-    try:
-        return self_test() if args.self_test else report(*check(KIT))
-    except Broken as broken:
-        print(f"BROKEN: {broken}")
-        print("BROKEN: the check could not run — 0 modules examined")
-        return EXIT_BROKEN
+    return CHECK.main(argv, lambda args: report(*check(KIT)), self_test)
 
 
 if __name__ == "__main__":

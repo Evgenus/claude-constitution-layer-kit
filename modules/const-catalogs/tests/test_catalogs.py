@@ -456,13 +456,13 @@ def test_width_defaults_to_four() -> None:
 
 @acceptance_item(73, "C5: a key of the namespace that is no dial is refused, never ignored")
 def test_a_misspelt_dial() -> None:
-    """A key of the namespace that is none of the three is refused, never a setting ignored in
+    """A key of the namespace that is none of the four is refused, never a setting ignored in
     silence — `catalog:` for `catalogs:` would otherwise read as no catalog listed."""
     result, _ = gate_on(VALID, dials_patch={NAMESPACE: {"catalog": [entry()]}})
     broken_typed(
         result,
         "BROKEN: constitution.yaml: const-catalogs.catalog is no dial of this module — fix: a misspelt dial"
-        " would be ignored in silence, so none is: write one of severity, log_dir, catalogs",
+        " would be ignored in silence, so none is: write one of severity, log_dir, catalogs, accepted",
     )
 
 
@@ -1213,7 +1213,9 @@ NESTED_README = "docs/items/sub/README.md"
 @acceptance_item(63, "a nested file leaves a territory of file patterns, not one of directory patterns")
 def test_nested_file_taken_out() -> None:
     """A file below the territory's top directory leaves it only when the patterns match files,
-    not directories: git re-includes nothing under a directory a pattern excluded."""
+    not directories: git re-includes nothing under a directory a pattern excluded. A README directly in a
+    folder that a pattern names whole stays in too. The fix of K1 says so, and leaves a pattern of files
+    as it stands: made wider, it would take in the folders below."""
     by_files = catalogs(entry(territory=["docs/items/**/*.md", "!" + NESTED_README]))
     by_directory = catalogs(entry(territory=["docs/items/**", "!" + NESTED_README]))
     out, _ = gate_on(Write(NESTED_README, NO_ENVELOPE), dials_patch=by_files)
@@ -1222,6 +1224,41 @@ def test_nested_file_taken_out() -> None:
     assert ok, (
         f"file patterns: exit {out.code}, out of the territory; a directory pattern: exit {still_in.code}"
     )
+    readme = "docs/items/README.md"
+    for holds, code in (("docs/items/", 2), ("docs/items/**/*.md", 0), ("docs/items/*.md", 0)):
+        taken = catalogs(entry(territory=[holds, "!" + readme]))
+        result, _ = gate_on(Write(readme, NO_ENVELOPE), dials_patch=taken)
+        assert result.code == code, f"{holds}: exit {result.code}, wanted {code}"
+    for name in ("items/", "items", "docs/items/", "docs/items", "docs/items/**", "docs/items/*", "items/**"):
+        folder = "items" if name == "items/**" else "docs/items"
+        readmes = [f"{folder}/README.md", f"{folder}/old/README.md"]
+        records = {f"{folder}/{path}.md": item(path[-10:]) for path in ("itm-0001-a", "old/itm-0002-b")}
+        held = catalogs(entry(territory=[name]))
+        refused, _ = gate_on(Write(readmes[0], NO_ENVELOPE), dials_patch=held, files=records)
+        way = [as_taught(refused.stderr, name), *(f"!{readme}" for readme in readmes)]
+        taught = catalogs(entry(territory=way))
+        wrote = [gate_on(Write(each, NO_ENVELOPE), dials_patch=taught, files=records)[0] for each in readmes]
+        both = {**records, **dict.fromkeys(readmes, NO_ENVELOPE)}
+        counted = [
+            re.findall(r"(\d+) catalogued item\(s\) examined", scan_of(files, dials).stdout)
+            for dials, files in ((held, records), (held, both), (taught, both))
+        ]
+        # a README that stands there is counted until it is taken out, and nothing else leaves
+        seen = (refused.code, [each.code for each in wrote], counted)
+        assert seen == (2, [0, 0], [["2"], ["4"], ["2"]]), (name, way, seen)
+
+
+def as_taught(message: str, pattern: str) -> str:
+    """The pattern in the form that a session writes which follows the message to the letter: the message
+    holds groups, `"<name>/" or "<name>" as "..."`. A pattern that no group names stays as it is."""
+    folder = re.sub(r"/\*{0,2}$", "", pattern)
+    for shown, form in re.findall(
+        r'("[^"]*"(?: or "[^"]*")?)(?:, with no other slash,)? as "([^"]*)"', message
+    ):
+        for placeholder in ("<dir>/<name>", "<dir>") if "/" in folder else ("<name>", "<dir>"):
+            if f'"{pattern}"' in shown.replace(placeholder, folder):
+                return str(form.replace(placeholder, folder))
+    return pattern
 
 
 @acceptance_item(64, "K4: of two holders the first by path is named")
@@ -1294,12 +1331,26 @@ GOLDEN = {
 
 SLUG_THEN_ID = "the slug is lowercase words and digits joined by '-'; then set id to that name without .md"
 LEGACY_ZERO = at("ITM-0-zero")
+# the last words of a K1 fix where the name shows no number: a file not meant as an item takes none
+NO_ITEM = (
+    ". A README or an index, never a document of the kind, is not meant as an item: take it out with"
+    ' "!<path>" at the end of the entry\'s `territory` in constitution.yaml, and write each pattern of a'
+    ' whole folder there as one of files: "<name>/" or "<name>", with no other slash, as'
+    ' "**/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md", "<dir>/**" or'
+    ' "<dir>/*" as "<dir>/**/*.md"; run the scan before and after: its count of items'
+    " may change by the files you take out alone"
+)
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails
 GOLDEN_LINES = {
     "K1 fix": (
         "  fix: name the file itm-0001-<slug>.md: itm-0001 is the catalog's next number, one more than the"
-        f" highest it has held, deleted items included; {SLUG_THEN_ID}"
+        f" highest it has held, deleted items included; {SLUG_THEN_ID}{NO_ITEM}"
+    ),
+    "words": (
+        "  fix: rename the file to itm-<number>-<slug>.md: the number it is already cited by, or, if it has"
+        " none, one more than the highest the catalog has held — the scan's last line names it — written with"
+        f" exactly 4 digit(s), zero-padded; {SLUG_THEN_ID}{NO_ITEM}"
     ),
     "K4 fix": (
         f"  fix: {ITEM_A} keeps its number; name the file itm-0002-<slug>.md: itm-0002 is the catalog's"
@@ -1308,7 +1359,9 @@ GOLDEN_LINES = {
     "not read": (
         "  fix: name the file itm-0001-<slug>.md: itm-0001 is one more than the highest number seen — this"
         " clone's history is incomplete or could not be read (a shallow clone, a history too long to read"
-        " in time, or a git that gave no list), so check that no deleted item went higher; " + SLUG_THEN_ID
+        " in time, or a git that gave no list), so check that no deleted item went higher; "
+        + SLUG_THEN_ID
+        + NO_ITEM
     ),
     "keep": (
         "  fix: rename the file to itm-0006-<slug>.md with the mover of a module that moves documents,"
@@ -1369,7 +1422,8 @@ def test_golden_lines() -> None:
     80 characters with a line break stands whole and escaped in K1, K3, K4 and the contested fix; a long
     file name is cut; a YAML error with a backslash stands whole, its backslash doubled. The fixes of
     next, not read, keep, contested, and of the two K2 envelope shapes, are typed whole to their last word and
-    matched as whole lines, the keep and contested fixes also for number 0."""
+    matched as whole lines, the keep and contested fixes also for number 0. So is the sentence on a README,
+    which ends the fix of a name that shows no number and no other."""
     runs = {
         "K1": gate_on(Write(at("first"), item("first")))[0],
         "K2 missing": gate_on(Write(ITEM_A, item(drop=("id",))))[0],
@@ -2143,6 +2197,7 @@ ENTRY_FILES = (
         "until then the gate's state is not said at session start",
         "BROKEN: the session-start line could not be printed — the gate's state is unknown",
     ),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
 )
 
 SUBJECT = Subject(

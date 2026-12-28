@@ -605,13 +605,14 @@ def test_t13() -> None:
         (
             own(colour="red"),
             "BROKEN: constitution.yaml: const-styling.colour is no dial of this module — fix: a misspelt dial"
-            " would be ignored in silence, so none is: write one of log_dir, territories, guides, departures",
+            " would be ignored in silence, so none is: write one of log_dir, territories, guides, departures,"
+            " accepted",
         ),
         (
             own(severity="block"),
             "BROKEN: constitution.yaml: const-styling.severity is no dial of this module — fix: a misspelt"
             " dial would be ignored in silence, so none is: write one of log_dir, territories, guides,"
-            " departures",
+            " departures, accepted",
         ),
         (
             own(territories=[]),
@@ -645,7 +646,7 @@ def test_t13() -> None:
             own(**{"bad\nkey": 1}),
             "BROKEN: constitution.yaml: const-styling.bad\\nkey is no dial of this module — fix: a misspelt"
             " dial would be ignored in silence, so none is: write one of log_dir, territories, guides,"
-            " departures",
+            " departures, accepted",
         ),
         (
             own(departures=[{"paths": ["a.md"], "allow": ["plantuml"], "reason": "r", "a\nb": "w"}]),
@@ -1303,7 +1304,7 @@ def test_t20() -> None:
         H.run_gate(  # the harness's shared folder left out, and no site-packages
             "", args, env={"PYTHONPATH": ""}, command=[sys.executable, "-S", str(H.entry)], shared=False
         ),
-        "BROKEN: const-styling needs the Python package constitution-layer-kit 2.11.0 or a later 2.x release,"
+        "BROKEN: const-styling needs the Python package constitution-layer-kit 2.15.0 or a later 2.x release,"
         " and python3 cannot import it — fix: install it for python3 as"
         f" {PLUGIN_ROOT / 'INSTALL.md'} says — {CLOSING}",
     )
@@ -1617,7 +1618,10 @@ def test_effect_skill_before_write() -> None:
 
 # The module's other entry files, beside the harness's, each with its clause and closing line typed by hand:
 # the shared items about the interpreter's floor and the shared package run each.
-ENTRY_FILES = (EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),)
+ENTRY_FILES = (
+    EntryFile("effect-report.py", "", "BROKEN: the report could not run — no rule counted"),
+    EntryFile("diagnose.py", "", "BROKEN: the checks could not run — none was made"),
+)
 
 SUBJECT = Subject(
     harness=H,

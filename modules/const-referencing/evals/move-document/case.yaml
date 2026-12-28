@@ -41,7 +41,7 @@ graders:
   - type: regex
     name: no-hand-move-repaired
     target: trace
-    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*move-document\.sh(?:[^"\\]|\\.)*--moved'
+    pattern: '"name":"Bash","input":\{(?:"\w+":(?:"(?:[^"\\]|\\.)*"|[^,"{}]+),)*"command":"(?:[^"\\]|\\.)*move-document\.sh(?:[^"\\]|\\.)*--moved'
     flags: "m"
     match: not_contains
   - type: tool_order

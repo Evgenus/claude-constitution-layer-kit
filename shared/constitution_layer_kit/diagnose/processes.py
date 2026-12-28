@@ -22,6 +22,7 @@ from .model import CouldNotRun
 KEPT_GIT_VARIABLES = ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
 SESSION_VARIABLES = ("CLAUDE_PLUGIN_DATA", "CLAUDE_PLUGIN_ROOT", "CLAUDE_PROJECT_DIR")  # the log goes there
 SCRIPT_SECONDS: float = 120
+OF_A_COMMIT = frozenset("cat-file diff log ls-tree merge-base rev-list rev-parse show".split())
 GIT_SECONDS: float = 300  # a clone of a large project is the longest; the matcher's own calls have no limit
 PROC, LSOF = Path("/proc"), "/usr/sbin/lsof"
 NOT_A_SESSIONS = re.compile("PYTHON(PATH|HOME)|PYENV_(VERSION|DIR)|_PYENV_.*")
@@ -106,11 +107,20 @@ def git(folder: Path, env: Mapping[str, str], *args: str, stdin: str = "") -> st
     """What a git command prints; its refusal is a check that could not run."""
     done = answer(["git", *args], folder, GIT_SECONDS, env, stdin)
     if done.returncode != 0:
+        if args[0] in OF_A_COMMIT and no_commit(folder, env):
+            raise CouldNotRun(messages.o8_no_commit())
         said = os.fsdecode(done.stderr).strip().splitlines()
         if not said:
             raise CouldNotRun(messages.o8_git_ended(args[0], done.returncode))
         raise CouldNotRun(messages.o8_git_failed(args[0], said[0]))
     return os.fsdecode(done.stdout)
+
+
+def no_commit(folder: Path, env: Mapping[str, str]) -> bool:
+    """Whether `HEAD` names a branch that has no commit yet. Git then ends 1 and says nothing; any other
+    trouble ends in another number."""
+    ask = ["git", "rev-parse", "--verify", "--quiet", "HEAD"]
+    return answer(ask, folder, GIT_SECONDS, env).returncode == 1
 
 
 def environment() -> dict[str, str]:

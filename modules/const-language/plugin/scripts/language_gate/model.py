@@ -11,6 +11,7 @@ DEFAULT_GRADE_CEILING = 10.0  # Flesch–Kincaid grade; a document above it is a
 DEFAULT_SENTENCE_WORDS = 25  # words per sentence; a sentence over it is a finding
 VALE_FLOOR = (3, 23, 0)  # scoped metric rules need 3.21.0, the built-in scores 3.23.0
 STYLE = "Language"  # the generated Vale style; every rule is Language.<Rule>
+ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 
 
 class Rule(StrEnum):
@@ -58,15 +59,6 @@ class Key(StrEnum):
     L5 = "L5"  # passive voice
     L6 = "L6"  # a Vale comment in the document
     L7 = "L7"  # a territories that matches no Markdown file
-
-
-KEY_OF: dict[Rule, Key] = {
-    Rule.GRADE: Key.L1,
-    Rule.SENTENCE: Key.L2,
-    Rule.FORBIDDEN: Key.L3,
-    Rule.SIMPLER: Key.L4,
-    Rule.PASSIVE: Key.L5,
-}
 
 
 @dataclass(frozen=True, slots=True)
