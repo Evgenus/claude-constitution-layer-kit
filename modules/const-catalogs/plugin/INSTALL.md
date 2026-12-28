@@ -62,6 +62,8 @@ A line that starts `BROKEN: const-catalogs needs the Python package constitution
    `"**/<name>/**/*.md"`, or the documents of a deeper folder leave the catalog. Write
    `"<dir>/<name>/"` or `"<dir>/<name>"` as `"<dir>/<name>/**/*.md"`. Where the catalog has items, run
    the scan of step 4 before and after. Its count of items may change by the files taken out alone.
+   Where the policy shares the patterns by an alias, this changes which documents the policy covers. So a
+   person decides on it.
 
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.

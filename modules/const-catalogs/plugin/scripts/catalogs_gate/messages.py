@@ -118,7 +118,8 @@ def _or_no_item() -> str:
         ' folder there as one of files: "<name>/" or "<name>", with no other slash, as'
         f' "{_ANY_DEPTH}/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md",'
         ' "<dir>/**" or "<dir>/*" as "<dir>/**/*.md"; run the scan before and after: its count of items may'
-        " change by the files you take out alone"
+        " change by the files you take out alone; where that `territory` is an alias of a policy's, ask a"
+        " person first, since that changes which documents the policy covers"
     )
 
 

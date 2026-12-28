@@ -17,6 +17,7 @@ from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import dials as shared_dials
 from constitution_layer_kit.diagnose.model import CouldNotRun, NothingToLookAt
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import Index, build_index
 from constitution_layer_kit.messages import o23_refused
@@ -56,8 +57,8 @@ def namespace_as_written(project: Project, name: str) -> object:
     not there or the file cannot be read."""
     text = project.text(identity.dials_file())
     try:
-        held: object = yaml.safe_load(text or "")
-    except (yaml.YAMLError, RecursionError):
+        held = load_yaml(text or "")
+    except yaml.YAMLError:
         return None
     return held.get(name) if isinstance(held, dict) else None
 

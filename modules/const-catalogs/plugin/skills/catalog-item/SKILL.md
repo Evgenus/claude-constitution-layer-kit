@@ -95,7 +95,8 @@ item outside your own branch only after it has landed.
 
 If the write is blocked, the message names the number to take. Take it; do not argue with a
 count. A README or an index is not meant as an item. Take it out with `"!<path>"` at the end of
-the entry's `territory`. Write a whole folder's pattern there as one of files:
+the entry's `territory`. Where that `territory` is an alias of a policy's, ask a person first: that
+changes which documents the policy covers. Write a whole folder's pattern there as one of files:
 
 - `"<name>/"` or `"<name>"`, with no other slash, as `"**/<name>/**/*.md"`;
 - `"<dir>/<name>/"` or `"<dir>/<name>"` as `"<dir>/<name>/**/*.md"`;
