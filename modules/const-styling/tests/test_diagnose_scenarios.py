@@ -35,7 +35,7 @@ from ends_in_words import ENDS
 from made_up_acts import SKILL
 from made_up_st1 import TABLE
 from made_up_st5 import made_up_runs as runs_of_st5
-from styling_gate import diagnose_scenarios, diagnose_st1, diagnose_st3, diagnose_st4
+from styling_gate import diagnose_scenarios, diagnose_st1, diagnose_st3, diagnose_st4, diagnose_st5
 from styling_gate.diagnose_checks import CHECKS
 from styling_gate.diagnose_wording import keeps, restyled
 from test_diagnose import Small, play  # noqa: F401  (`play` is the fixture of the cases)
@@ -134,7 +134,10 @@ def st4_ci_runs_the_scan(small: Small) -> None:
     small.write("tools/check.sh", 'sh "$PLUGIN/scripts/check-style.sh" --scan\n')
     small.commit("CI")
     no_target(
-        small, "ST-4", "a CI file of the project names `check-style.sh`, so CI runs the scan before a merge"
+        small,
+        "ST-4",
+        "CI runs `check-style.sh`, from its file or a script that it starts, so CI runs the scan before a"
+        " merge",
     )
 
 
@@ -216,6 +219,18 @@ def st5_no_text(small: Small) -> None:
     )
 
 
+def st5_by_a_script_of_ci(small: Small) -> None:
+    """The one line that names the scan stands in a script that CI starts. It is the project's way for ST-5,
+    as it is CI's run of the scan for ST-4."""
+    small.fill()
+    small.write("CLAUDE.md", "# Work in this repository\n\nWrite in plain words.\n")
+    small.write(".github/workflows/ci.yml", "steps:\n  - run: sh tools/check.sh\n")
+    small.write("tools/check.sh", 'sh "$PLUGIN/scripts/check-style.sh" --scan\n')
+    small.commit("CI")
+    with ready(small) as run:
+        same(diagnose_st5.CHECK.way(run), ('sh "$PLUGIN/scripts/check-style.sh" --scan',))
+
+
 def st5_project_copy(small: Small) -> None:
     """A copy that the project's own text names, whose files differ from the loaded one's, goes to a
     person."""
@@ -236,7 +251,7 @@ def st5_project_copy(small: Small) -> None:
 
 @item(57, "ST-5, the project's own check of style: every made-up run gets its right name")
 def test_st5(play: Callable[..., None]) -> None:  # noqa: F811
-    play(partial(every_made_up_run, key="ST-5"), st5_no_text, st5_project_copy)  # fmt: skip
+    play(partial(every_made_up_run, key="ST-5"), st5_no_text, st5_by_a_script_of_ci, st5_project_copy)
 
 
 @item(71, "ST-5 in a project whose result is red: every made-up run gets its right name")

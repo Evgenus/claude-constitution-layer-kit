@@ -9,6 +9,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from constitution_layer_kit.diagnose import dials as shared_dials
+from constitution_layer_kit.diagnose.ci import calls_in
+from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
@@ -67,6 +69,19 @@ def reach(matcher: Matcher, found: StylingDials, paths: Sequence[str]) -> Reach:
         for number, departure in enumerate(found.departures, 1)
     }
     return Reach(tuple(covered), allowed)
+
+
+def ci_runs(place: Place) -> list[str]:
+    """The lines by which CI runs the scan, in a file of CI or in a script that it starts. ST-4 and ST-5 read
+    CI by this alone, so that they say one thing about one CI file."""
+
+    def text(path: str) -> str | None:
+        held = place.read(path)
+        return None if held is None else held.decode("utf-8", "replace")
+
+    tracked = [path for path in place.git("ls-files", "-z").split("\0") if path]
+    found = (calls_in(tracked, text, name, "--scan") for name in NAMES)
+    return [line for files in found for lines in files.values() for line in lines]
 
 
 def traces(text: str) -> list[Signature]:

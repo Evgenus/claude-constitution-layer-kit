@@ -710,7 +710,7 @@ def st3_elsewhere(path: str, other: str) -> str:
 
 
 def st4_ci_runs_it() -> str:
-    return f"a CI file of the project names `{SCAN}`, so CI runs the scan before a merge"
+    return f"CI runs `{SCAN}`, from its file or a script that it starts, so CI runs the scan before a merge"
 
 
 def st4_no_branch() -> str:
