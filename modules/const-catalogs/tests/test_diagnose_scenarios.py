@@ -330,7 +330,7 @@ def in_a_shared_territory(place: Place) -> Sequence[MadeUp]:
     at_the_anchor = edit("constitution.yaml", "    - docs/adr/**\n", f'    - docs/adr/**\n    - "{OUT}"\n')
     own = f'territory: ["docs/adr/**", "{OUT}"]'
     return (
-        run("at the anchor", "OUT", at_the_anchor, MAKES_IT, DONE),
+        run("at the anchor, so the policy covers another set", "MORE-CHANGED", at_the_anchor, MAKES_IT, DONE),
         run(
             "in the entry alone", "OUT", edit("constitution.yaml", "territory: *records", own), MAKES_IT, DONE
         ),

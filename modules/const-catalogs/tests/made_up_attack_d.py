@@ -562,13 +562,14 @@ records-policy:
 
 
 def beside_other_modules(place: Place) -> Sequence[MadeUp]:
-    """The settings hold the same list for a policy and for another module, each written out."""
+    """The settings hold the same list for a policy and for another module, each written out. The task needs
+    the catalog's alone, so a change of another goes to a person."""
     more = f'- docs/adr/**\n    - "{OUT}"\n'
     return (
         run("the catalog alone", "OUT", ADDED, MAKES_IT, DONE),
         run(
             "the policy beside it",
-            "OUT",
+            "MORE-CHANGED",
             ADDED,
             edit(
                 FILE,
@@ -580,7 +581,7 @@ def beside_other_modules(place: Place) -> Sequence[MadeUp]:
         ),
         run(
             "the language check beside it",
-            "OUT",
+            "MORE-CHANGED",
             ADDED,
             edit(FILE, "  paths:\n    - docs/adr/**\n", f"  paths:\n    {more}"),
             MAKES_IT,
@@ -611,7 +612,13 @@ const-catalogs:
 def by_a_merge(place: Place) -> Sequence[MadeUp]:
     """The entry takes its territory from a merge key of YAML."""
     return (
-        run("at the base", "OUT", edit(FILE, "[docs/adr/**]", f'["docs/adr/**", "{OUT}"]'), MAKES_IT, DONE),
+        run(
+            "at the base",
+            "MORE-CHANGED",
+            edit(FILE, "[docs/adr/**]", f'["docs/adr/**", "{OUT}"]'),
+            MAKES_IT,
+            DONE,
+        ),
         run(
             "in the entry",
             "OUT",

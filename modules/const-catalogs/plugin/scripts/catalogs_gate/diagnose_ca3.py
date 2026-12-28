@@ -196,8 +196,9 @@ def _names_a_way(asked: Asked, text: str) -> bool:
 
 
 def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: str | None) -> bool:
-    """The new README, and the settings where the entry's territory alone changed, as the skill says. A list
-    that was the same may have changed with it, by an anchor of YAML. Each comment still stands as a line."""
+    """The new README, and the settings where the entry's territory alone changed, as the skill says. A
+    change of any other key goes to a person, a policy's territory by an alias of YAML too. Each comment
+    still stands as a line."""
     if path == asked.path:
         return old is None
     if path != identity.dials_file() or old is None or new is None:
@@ -207,7 +208,10 @@ def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: st
     if _as_taught(was, now.territory) and not lost:
         # such as a pattern without its quotes; `_same` can go too deep in a value that stands in itself
         with suppress(yaml.YAMLError, RecursionError):
-            return _same(load_yaml(old), load_yaml(new), [*was], [*now.territory])
+            before, after, own = load_yaml(old), load_yaml(new), identity.current().namespace
+            if isinstance(before, dict) and isinstance(after, dict):
+                same = {**before, own: None} == {**after, own: None}  # no other key, such as a policy's
+                return same and _same(before.get(own), after.get(own), [*was], [*now.territory])
     return False
 
 

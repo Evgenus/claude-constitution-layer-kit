@@ -6,7 +6,8 @@ the model on this machine (`constitution_layer_kit.testing.stand_in`). So it cal
 needs no credential. It is no gate and stands in no list: CI runs on Linux, which has no such fence. A
 module's tests play the same runs there with no fence and no Claude Code. Run it by hand where
 scripts/check-play-receipts.py says that a receipt is stale: after a change of the runner, of the play, of a
-module's checks, scenarios or made-up runs, or of the Claude Code pin.
+module's checks, scenarios or made-up runs, or of the Claude Code pin. A change of a scenario's text that the
+receipt does not cover owes a play too.
 
   python3 scripts/play-diagnosis.py [--module const-x] [--runs-only] [--project FOLDER]... [--only WORD]
 

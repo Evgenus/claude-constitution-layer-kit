@@ -70,7 +70,7 @@ then the dial that gives it.
 
 - **Number a new kind of document.** Add an entry to `catalogs`: its `prefix` and its `territory`.
 - **Share the territory with the kind's policy.** Write the patterns once and use YAML's alias (step 2).
-- **Take a file out of a territory.** Add a negated pattern to the entry's `territory`.
+- **Take a file out of a territory.** Add a negated pattern to the entry's `territory`. Step 2 says how, and when a person decides on it.
 - **Change the digits of a number.** Set `width` in the entry, from 1 to 9. It is 4 when absent. A
   catalog that already has items renames each of them once.
 - **Let a write through while old documents are renamed.** Set `severity` to `warn` (step 3).
