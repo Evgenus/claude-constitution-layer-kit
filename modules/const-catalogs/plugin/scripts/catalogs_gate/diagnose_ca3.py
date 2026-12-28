@@ -27,6 +27,7 @@ from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.territory import Matcher
 
 from . import messages
@@ -204,8 +205,9 @@ def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: st
     was, kept = asked.stood.catalog.territory, {line.strip("# ") for line in new.splitlines()}
     lost = {line.strip("# ") for line in old.splitlines() if line.lstrip().startswith("#")} - kept
     if _as_taught(was, now.territory) and not lost:
-        with suppress(yaml.YAMLError, ValueError, RecursionError):  # such as a pattern without its quotes
-            return _same(yaml.safe_load(old), yaml.safe_load(new), [*was], [*now.territory])
+        # such as a pattern without its quotes; `_same` can go too deep in a value that stands in itself
+        with suppress(yaml.YAMLError, RecursionError):
+            return _same(load_yaml(old), load_yaml(new), [*was], [*now.territory])
     return False
 
 

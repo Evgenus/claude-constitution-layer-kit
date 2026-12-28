@@ -143,7 +143,7 @@ def _of_yaml(text: str) -> list[str]:
     try:
         for tree in compose_yaml(text):
             walk(tree, "")
-    except (yaml.YAMLError, RecursionError):
+    except yaml.YAMLError:
         return [text]
     return found
 

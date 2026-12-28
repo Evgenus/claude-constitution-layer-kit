@@ -41,7 +41,7 @@ def own_dials(text: str) -> TaskCloseDials | None:
     refuses them."""
     try:
         return dials.parse(mapping(mapping(load_yaml(text)).get(identity.current().namespace)))
-    except (yaml.YAMLError, ConfigurationFailure, RecursionError):
+    except (yaml.YAMLError, ConfigurationFailure):
         return None
 
 

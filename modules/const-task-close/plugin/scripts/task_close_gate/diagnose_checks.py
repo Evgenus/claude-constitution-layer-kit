@@ -313,7 +313,7 @@ def _map_at(project: Project, commit: str) -> tuple[tuple[Pair, ...], str] | Non
         held = load_yaml(project.in_copy("show", f"{commit}:{project.gate.dials_file}"))
         mine = held.get(project.gate.namespace) if isinstance(held, dict) else None
         read = dials.parse(mine if isinstance(mine, dict) else {})
-    except (CouldNotRun, ConfigurationFailure, yaml.YAMLError, RecursionError):
+    except (CouldNotRun, ConfigurationFailure, yaml.YAMLError):
         return None
     return read.coverage, read.declaration_key
 
