@@ -1239,7 +1239,7 @@ def o10_model_long(longest: int) -> str:
 
 
 def o10_model_characters() -> str:
-    return "it holds a character other than a letter, a digit and `. _ - : / @ [ ]`"
+    return "it holds a character other than a letter of A to Z or a to z, a digit and `. _ - : / @ [ ]`"
 
 
 def o11_help(entry: str, usage: str) -> str:
@@ -1253,8 +1253,8 @@ def o11_help(entry: str, usage: str) -> str:
         "  --credential  your file of one line for --run, that only you can read:"
         " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
         " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
-        "  --model       with --run or --scenarios: the model of the scenario's session; without it the"
-        " variable ANTHROPIC_MODEL names one, else the project's settings do\n"
+        "  --model       with --run or --scenarios: the model that a scenario's session runs on; without it"
+        " the variable ANTHROPIC_MODEL names one, else the project's settings, else the account\n"
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
         "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
         " at the end"
@@ -1428,8 +1428,8 @@ def o14_facts(version: str, model: str, seconds: float, cost: float | None) -> s
 def o14_model_named(name: str, by_flag: bool) -> str:
     """Said after `o14_facts`, where the person named the model."""
     return (
-        f"  The model was named by {_model_source(by_flag)}: `{echoed(name)}`. A session of the project uses"
-        " the model that its settings name, else the default of your account, and may act otherwise."
+        f"  The model was named by {_model_source(by_flag)}: `{echoed(name)}`. A session of the project"
+        " may use another model, and act otherwise."
     )
 
 

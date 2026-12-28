@@ -21,6 +21,8 @@ Modes:    each takes one more word, PROJECT, a folder of the project; by default
                                one run of one scenario with the real model; prints the verdict and what a
                                person must know to read it. FILE holds one line, the person's credential. This
                                entry never opens it: a small shell script checks it and hands it on;
+          --model NAME         names the model that a scenario's session runs on; without it the variable
+                               ANTHROPIC_MODEL names one;
           --no-reader          with --run, asks no second model what the messages say: the person reads them;
           --scratch FOLDER     with any mode, the one folder to write in, made where it is missing and left
                                empty; by default one of its own in the system's temporary folder, removed at

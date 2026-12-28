@@ -388,7 +388,6 @@ def run_of_the_entry(small: Small, *form: str, handed: Scenarios = HANDED) -> Re
         patch.setattr(sys, "stdout", out)
         patch.setattr(sys, "stderr", err)
         patch.chdir(small.root)
-        patch.delenv("ANTHROPIC_MODEL", raising=False)  # the developer's shell may hold one
         code = entry.run(form, start.DIAGNOSE, start.load_checks, lambda: handed)
     return Result(code, out.getvalue(), err.getvalue())
 

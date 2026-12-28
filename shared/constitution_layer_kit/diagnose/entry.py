@@ -30,9 +30,9 @@ USAGE = (
 HELP = ("--help", "-h")
 # Claude Code's own variable for its model. A session under test never gets it: the name goes to it as the
 # argument `--model`.
-MODEL_VARIABLE = "ANTHROPIC_MODEL"
-MODEL_LONGEST = 200
-MODEL_NAME = re.compile(r"[A-Za-z0-9._:/@\[\]-]+")  # no sign of a model's name is a flag or a shell's
+_MODEL_VARIABLE = "ANTHROPIC_MODEL"
+_MODEL_LONGEST = 200
+_MODEL_NAME = re.compile(r"[A-Za-z0-9._:/@\[\]-]+")  # no sign of a model's name is a flag or a shell's
 
 
 def run(
@@ -77,16 +77,16 @@ def _named(asked: Namespace) -> NamedModel | None:
     if asked.run is None and not asked.scenarios:
         return None
     by_flag = asked.model is not None
-    name = asked.model if by_flag else os.environ.get(MODEL_VARIABLE, "")
+    name = asked.model if by_flag else os.environ.get(_MODEL_VARIABLE, "")
     if not by_flag and not name:
         return None
     if not name:
         reason = messages.o10_model_empty()
     elif name.startswith("-"):
         reason = messages.o10_model_dash()
-    elif len(name) > MODEL_LONGEST:
-        reason = messages.o10_model_long(MODEL_LONGEST)
-    elif not MODEL_NAME.fullmatch(name):
+    elif len(name) > _MODEL_LONGEST:
+        reason = messages.o10_model_long(_MODEL_LONGEST)
+    elif not _MODEL_NAME.fullmatch(name):
         reason = messages.o10_model_characters()
     else:
         return NamedModel(name, by_flag)

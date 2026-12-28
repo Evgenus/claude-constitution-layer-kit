@@ -23,6 +23,8 @@ Modes:    each takes one more word, PROJECT, a folder of the project; by default
                                entry never opens it: a small shell script checks it and hands it on. After
                                the run a second model may read what the session wrote; with --no-reader the
                                person does;
+          --model NAME         names the model that a scenario's session runs on; without it the variable
+                               ANTHROPIC_MODEL names one;
           --scratch FOLDER     with any mode, the one folder to write in, made where it is missing and left
                                empty; by default one of its own in the system's temporary folder, removed at
                                the end.

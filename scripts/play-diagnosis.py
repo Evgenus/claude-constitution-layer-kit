@@ -635,7 +635,7 @@ def play_other_settings(stage: Stage, home: Path, tally: Tally) -> None:
     for folder, where in ((real, "over that of the settings"), (bare, "where the settings name none")):
         look = look_at(stage, folder, [bash("true")], named=NamedModel(OTHER, by_flag=True))
         text = f"a model that the person names, {where}, is asked alone: {sorted(look.asked)}"
-        tally.line(look.finished and look.asked == {OTHER}, "§8.10", text)
+        tally.line(look.finished and look.asked == {OTHER}, "§8.14", text)
 
 
 # Each way a session may write settings of its own. `$H` is the text, which names a program that looks for the

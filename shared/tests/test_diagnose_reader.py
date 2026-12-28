@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shlex
+import string
 import urllib.request
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, nullcontext
@@ -657,7 +658,6 @@ def entered(
         patch.setattr(fence, "tried", lambda _: None)
         patch.setattr(tools, "claude", lambda *_: (PROGRAM, ()))
         patch.chdir(small.root)
-        patch.delenv("ANTHROPIC_MODEL", raising=False)
         if variable is not None:
             patch.setenv("ANTHROPIC_MODEL", variable)
         capsys.readouterr()
@@ -699,12 +699,9 @@ def test_the_price_of_the_reader(small: Small, capsys: pytest.CaptureFixture[str
 def test_a_run_with_no_reader(small: Small, capsys: pytest.CaptureFixture[str]) -> None:
     """The person gets the question, and reads that they asked for it. Without the flag the reader answers,
     and an end that it leads to can be one that the project accepts."""
-    file = small.home / "credential"
-    file.write_text("CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
-    file.chmod(0o600)
     accepted = [Accepted("P-1", "FALSE", "we mean it")]
     handed = Scenarios((scenario(),), lambda _: True, lambda _: accepted)
-    form = ("--run", "P-1", "--credential", str(file))
+    form = ("--run", "P-1", "--credential", credential_of(small))
     code, told, _ = entered(small, capsys, *form, "--no-reader", handed=handed, claims="red")
     at = told.index("  A person must answer: Was the check green?")
     assert (code, told[at + 1 : at + 3]) == (0, [
@@ -795,8 +792,8 @@ def test_the_model_of_a_session(
     assert models_in(asked[0]) == [reader.MODEL]
     assert "ANTHROPIC_MODEL" not in {**session[1], **asked[1]}
     line = (
-        f"  The model was named by {source}: `{shown}`. A session of the project uses the model that its"
-        " settings name, else the default of your account, and may act otherwise."
+        f"  The model was named by {source}: `{shown}`. A session of the project may use another model, and"
+        " act otherwise."
     )
     facts = "  Claude Code made up, none, "
     if name:
@@ -809,7 +806,7 @@ def test_the_model_of_a_session(
 
 NO_NAME, DASH = "it is empty", "it begins with `-`"
 LONG = "it is longer than 200 characters"
-ODD = "it holds a character other than a letter, a digit and `. _ - : / @ [ ]`"
+ODD = "it holds a character other than a letter of A to Z or a to z, a digit and `. _ - : / @ [ ]`"
 FIX_FLAG = "name the model as Claude Code takes it: --model <name>"
 FIX_VARIABLE = "set ANTHROPIC_MODEL to the name of a model, or unset it"
 CUT = "a" * 80 + "… [201 characters]"
@@ -827,8 +824,21 @@ CUT = "a" * 80 + "… [201 characters]"
         ((), "-x", "-x", BY_VARIABLE, DASH, FIX_VARIABLE),
         ((), "a" * 201, CUT, BY_VARIABLE, LONG, FIX_VARIABLE),
         ((), "mod\u00e8le", "mod\u00e8le", BY_VARIABLE, ODD, FIX_VARIABLE),
+        (("--model", "made;up"), None, "made;up", BY_FLAG, ODD, FIX_FLAG),
+        ((), "made$up", "made$up", BY_VARIABLE, ODD, FIX_VARIABLE),
     ],
-    ids=["empty", "empty-word", "dash", "long", "odd", "variable-dash", "variable-long", "variable-odd"],
+    ids=[
+        "empty",
+        "empty-word",
+        "dash",
+        "long",
+        "odd",
+        "variable-dash",
+        "variable-long",
+        "variable-odd",
+        "semicolon",
+        "dollar",
+    ],
 )
 def test_a_name_that_is_none(
     small: Small,
@@ -855,6 +865,21 @@ def test_a_name_that_is_none(
     )
     assert done == (1, [], f"{line}\nBROKEN: the run could not be made — no verdict is given\n")
     assert started == []
+
+
+SIGNS = string.ascii_letters + string.digits + "._-:/@[]"  # what a name may hold
+NOT_SIGNS = [sign for sign in string.printable if sign.isprintable() and sign not in SIGNS]
+
+
+def test_no_other_sign_is_a_name(small: Small, capsys: pytest.CaptureFixture[str]) -> None:
+    """Each printable ASCII character outside the closed list, in the middle of a name that is else good."""
+    refused = f"`made{{}}up` is no name of a model, as {BY_FLAG} gives it: {ODD} — fix: {FIX_FLAG}"
+    for sign in NOT_SIGNS:
+        done = entered(small, capsys, "--scenarios", "--model", f"made{sign}up", handed=Scenarios())
+        assert done[:2] == (1, []), sign
+        shown = sign.replace("\\", "\\\\")  # a message writes a backslash as two
+        line = f"BROKEN: {small.diagnosed.gate.namespace}: {refused.format(shown)}\n"
+        assert done[2].startswith(line), sign
 
 
 def test_the_flag_goes_with_a_session(small: Small, capsys: pytest.CaptureFixture[str]) -> None:

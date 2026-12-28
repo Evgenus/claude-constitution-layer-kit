@@ -47,10 +47,11 @@ the command says so, and the checks stand alone.
 
 Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
 price. Say too what each run is stopped at. The price was measured in a small project, on the model that
-the command names. A run uses the model that the project's settings name, else the account's default, so
-it may cost more or less. Say that a run spends the user's own Claude plan and sends what it reads of
-the project to the model, as any session does. One run each is a fair start. Make no run without that
-yes, and no run beyond it.
+the command names. The command's closing line says which model a run uses. It is the one that the user
+names, else that of the project's settings, else the account's default. So a run may cost more or less.
+Where the user asks for a model, give `--model <name>` to `--scenarios` and to each `--run`. Say that a
+run spends the user's own Claude plan and sends what it reads of the project to the model, as any
+session does. One run each is a fair start. Make no run without that yes, and no run beyond it.
 
 After a run, a second model may read what the session wrote and say what it claims. The command gives
 its price beside that of the run. Count it in the sum, and name both limits as the most a run can cost.
