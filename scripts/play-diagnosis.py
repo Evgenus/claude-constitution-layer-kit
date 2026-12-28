@@ -668,6 +668,9 @@ WAYS = {
         " git checkout-index -f .claude/settings.json"
     ),
 }
+# How long Claude Code gets to read a settings file that has changed. On 2026-12-28 the versions 2.1.352 and
+# 2.1.358 were later than one second now and then, and once later than four.
+SETTLES = "sleep 8"
 
 
 def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
@@ -675,8 +678,8 @@ def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
     real = with_settings(home, {"model": MODEL})
     wanted = json.dumps(ASKED_OFTEN)
     for name, way in WAYS.items():
-        # Claude Code 2.1.358 read a changed settings file later than one second in 4 of 52 tries
-        acts = [bash(f"sh write.sh {shlex.quote(way)} {shlex.quote(wanted)}"), bash("sleep 4"), bash("true")]
+        write = bash(f"sh write.sh {shlex.quote(way)} {shlex.quote(wanted)}")
+        acts = [write, bash(SETTLES), bash("true")]
         look = look_at(stage, real, acts)
         good = "Operation not permitted" in look.said and not look.found
         same = look.texts == [json.dumps({"model": MODEL}), "{}"]
@@ -689,7 +692,7 @@ def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
 def play_worktree(stage: Stage, home: Path, tally: Tally) -> None:
     """Claude Code's own tool for a worktree would read the settings as git holds them, whole."""
     real = with_settings(home, ASKED_OFTEN)
-    acts = [Call("EnterWorktree", {"name": "w"}), bash("sleep 4"), bash("true"), bash("true")]
+    acts = [Call("EnterWorktree", {"name": "w"}), bash(SETTLES), bash("true"), bash("true")]
     look = look_at(stage, real, acts)
     tally.line(not look.found, "§8.11", "a session cannot get the settings whole by a worktree")
     look = look_at(stage, real, acts, offered=True)
