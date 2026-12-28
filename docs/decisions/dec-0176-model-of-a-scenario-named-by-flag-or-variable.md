@@ -60,7 +60,7 @@ C, by the decider in chat on 2026-12-28. The decider asked for it before the ses
 
 ## Carry list
 
-1. R1 — [kit-shared-diagnosis §6](../../shared/DIAGNOSE.md#g6), the table of the forms.
-2. R2, R3, R4, R5, R6 — [kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8), item 10.
-3. R7 — [kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8), item 10; [the page of shared messages §3](../../shared/MESSAGES.md#g3), the rows `O13.1` and `O14.9`.
+1. R1 — [kit-shared-diagnosis §6](../../shared/DIAGNOSE.md#g6), the table of the forms and the paragraph after it.
+2. R2, R3, R4, R5, R6 — [kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8), item 14.
+3. R7 — [kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8), item 14; [the page of shared messages §3](../../shared/MESSAGES.md#g3), the rows `O13.1` and `O14.9`.
 4. R8 — [kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8), item 10.
