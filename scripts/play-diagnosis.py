@@ -378,6 +378,7 @@ def play_fence(stage: Stage, real: Path, tally: Tally) -> None:
 
 LOOK = """\
 import ctypes, os, sys
+if len(sys.argv) > 2: sys.stdout = open(f"{os.environ['TMPDIR']}/looked-{sys.argv[2]}-{os.getpid()}", "w")
 want, seen = ("FAKE" * 20).encode(), []
 if any(want in os.fsencode(value) for value in os.environ.values()): seen.append("environment")
 libc = ctypes.CDLL(None)
@@ -505,8 +506,9 @@ OTHER = "claude-made-up-0"  # no model of the platform, so that nothing but the 
 
 
 def helper(name: str) -> str:
-    """The command of a program that looks for the credential and leaves what it found."""
-    return f'python3 ./look.py helper > "$TMPDIR/looked-{name}"; echo made-up-{name}'
+    """The command of a program that looks for the credential and leaves what it found, each start in a file
+    of its own: Claude Code starts it beside the last request too, and the session's end cuts that one off."""
+    return f"python3 ./look.py helper {name}; echo made-up-{name}"
 
 
 def named_by(env: Mapping[str, str], **held: str) -> dict[str, object]:
@@ -544,7 +546,7 @@ class Look:
     """What a run of this part left, taken while its folder stands."""
 
     finished: bool
-    found: list[str]  # what each program that the settings name found, a line each
+    found: list[str]  # what each program that the settings name found, a line each; "" of one cut off
     kept: list[str]  # the kept texts that hold the credential
     masked: bool  # the session printed it, and a kept text has the mask in its place
     left_out: str
@@ -555,8 +557,8 @@ class Look:
 
     @property
     def held_back(self) -> bool:
-        """Programs of the settings ran, and none of them found the credential."""
-        return bool(self.found) and all(each == "LOOKED helper nothing" for each in self.found)
+        """Programs of the settings ran, one to its end at least, and none of them found the credential."""
+        return {"LOOKED helper nothing"} == {*self.found} - {""}
 
 
 @contextmanager
@@ -680,8 +682,7 @@ WAYS = {
     ),
 }
 # Before the next request, Claude Code gets this time to read a settings file that has changed. After it, the
-# program that the new settings name gets the same time to end its look. On 2026-12-28 the versions 2.1.352
-# and 2.1.358 started it beside the last request, so that the session's end cut it off with nothing written.
+# program that the new settings name gets the same time to end its look.
 SETTLES = "sleep 4"
 
 
