@@ -47,8 +47,8 @@ the command says so, and the checks stand alone.
 
 Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
 price. Say too what each run is stopped at. Where the command names a model, the price was measured on
-it. Where it names none, say that the prices are estimates. The command's closing line says which
-model a run uses. It is the one that the user names, else that of the project's settings, else the
+it. Where it names none, say that the prices are estimates. Say which model a run uses, by the
+command's closing line. It is the one that the user names, else that of the project's settings, else the
 account's default. So a run may cost more or less. Where the user asks for a model, give
 `--model <name>` to `--scenarios` and to each `--run`. Say that a run spends the user's own Claude
 plan and sends what it reads of the project to the model, as any session does. One run each is a fair
