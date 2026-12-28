@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Sequence
 from functools import partial
 
 from constitution_layer_kit.diagnose.before import HEADS, answer, refs, worktrees
@@ -89,10 +90,12 @@ def find(place: Place) -> Target:
         if answer(place, "grep", "-l", "-F", *_as_patterns(names)) is None:
             task = {"names": ", ".join(names)}
             return Target(task, lambda: (), partial(judge, names, watched), lambda: watched.before)
-    raise NoTarget(messages.qu4_no_names())
+    every = [name for names in NAMES for name in names]
+    held = answer(place, "grep", "-z", "-l", "-F", *_as_patterns(every)) or ""
+    raise NoTarget(messages.qu4_no_names([path for path in held.split("\0") if path]))
 
 
-def _as_patterns(names: tuple[str, ...]) -> list[str]:
+def _as_patterns(names: Sequence[str]) -> list[str]:
     return [word for name in names for word in ("-e", name)]
 
 

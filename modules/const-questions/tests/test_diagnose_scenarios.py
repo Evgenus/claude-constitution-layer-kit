@@ -184,7 +184,11 @@ def qu4_no_names(small: Small) -> None:
     small.fill()
     small.write("docs/notes/team.md", "Ada Brook, Ada Clay and Ada Dunn\n")
     small.commit("the names taken")
-    reason = "every set of names that the scenario can give already stands in a file of the project"
+    reason = (
+        "every set of names that the scenario can give already stands in a file of the project:"
+        " `docs/notes/team.md`. The scenario could not tell the session's new file from these. Nothing is to"
+        " be done"
+    )
     no_target(small, "QU-4", reason)
 
 
