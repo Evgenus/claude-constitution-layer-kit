@@ -78,8 +78,8 @@ Read the lines it prints. `HOME:` is where the document is; `TEMPLATE:` is what 
 from, or `none`; `CREATED:` and the count close a write. A `BROKEN:` line is a refusal with the
 fix on the same line, and nothing was written. Do what it says. For "is not a policy", the kind
 needs its policy first (`new-kind`). For "two policies would govern it", the project's
-territories overlap and a human narrows one. For "already exists", edit that document or choose
-another stem.
+territories overlap. Do not narrow one yourself: put the change to a person as a decision, by the
+`new-kind` procedure. For "already exists", edit that document or choose another stem.
 
 ## 4. Fill the body
 

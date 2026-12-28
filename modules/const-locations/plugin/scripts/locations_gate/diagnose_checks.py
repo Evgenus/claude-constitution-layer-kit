@@ -23,7 +23,7 @@ from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.rules import SHELL, fits
 from constitution_layer_kit.index import Index
 from constitution_layer_kit.messages import escaped
-from constitution_layer_kit.model import MetaType
+from constitution_layer_kit.model import MetaType, Policy
 
 from . import granting, homes
 from . import messages as said
@@ -140,6 +140,8 @@ def _means(project: Project, found: Index, run: DryRun) -> str:
     lines = set(ran.lines)
     territory = found.policies[kind].territory
     if lines & _no_home(kind, territory):
+        if page := _the_one_page(found.policies[kind]):
+            return said.d1_one_page(page)
         return said.d1_no_home() if territory else said.d1_no_territory()
     stale = _entries_of_no_policy(templates, found)
     if stale and said.c5_template_of_no_policy(*stale[0]).render() in lines:
@@ -149,6 +151,14 @@ def _means(project: Project, found: Index, run: DryRun) -> str:
     if any(" would also lie in " in line for line in lines):
         return said.d1_two_policies()
     return said.d1_refused()
+
+
+def _the_one_page(policy: Policy) -> str:
+    """The page, where the territory is one path with no wildcard and that page is there; else nothing."""
+    territory, claims = policy.territory, list(policy.claims)
+    if len(territory) != 1 or len(claims) != 1 or claims[0] != territory[0].lstrip("/"):
+        return ""
+    return claims[0]
 
 
 def _before_the_kinds(project: Project) -> tuple[DryRun, str | None] | None:
