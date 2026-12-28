@@ -516,11 +516,13 @@ _BY_TODAYS_PATHS = (
 )
 
 
-def _newer_window(ceiling: Ceiling, newer: tuple[datetime.date, datetime.date]) -> str:
-    first, last = newer
+def _newer_window(ceiling: Ceiling, newer: tuple[datetime.date, datetime.date, int]) -> str:
+    """The number goes with the window it comes from, as in the fix of D4."""
+    first, last, thumb = newer
     return (
-        f"In {_entry(ceiling.name)}, set `window` from {first.isoformat()} to {last.isoformat()} and keep"
-        " `level: error`, in a change of its own that names the reason. The history report since"
+        f"In {_entry(ceiling.name)}, set `window` from {first.isoformat()} to {last.isoformat()}, set"
+        f" `max: {thumb}`, the report's rule of thumb over those days, and keep `level: error`, in a change"
+        " of its own that names the number and the reason. The history report since"
         f" {ceiling.window.start.isoformat()} holds {(last - first).days} days of data there."
     )
 
@@ -529,7 +531,7 @@ def d8_short_data(
     ceiling: Ceiling,
     first: datetime.date,
     last: datetime.date,
-    newer: tuple[datetime.date, datetime.date] | None,
+    newer: tuple[datetime.date, datetime.date, int] | None,
 ) -> Seen:
     return Seen(
         Kind.FINDING,
@@ -548,7 +550,7 @@ def d8_short_data(
     )
 
 
-def d8_no_data(ceiling: Ceiling, newer: tuple[datetime.date, datetime.date] | None) -> Seen:
+def d8_no_data(ceiling: Ceiling, newer: tuple[datetime.date, datetime.date, int] | None) -> Seen:
     return Seen(
         Kind.FINDING,
         _entry(ceiling.name),

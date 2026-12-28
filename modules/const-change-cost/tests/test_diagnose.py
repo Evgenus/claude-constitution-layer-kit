@@ -838,7 +838,7 @@ def d7_branch(small: Small) -> None:
     same(
         looked.seen[1],
         Seen(
-            Kind.RELAY,
+            Kind.FACT,
             "cost-report.sh main..HEAD",
             (
                 "CHANGE-COST: 2 commit(s) of main..HEAD, 0 counted, 2 not counted — tokens counted by"

@@ -996,8 +996,9 @@ def d7_not_counted(first: str, more: int, reason: str) -> str:
 
 
 def d7_branch(lines: Sequence[str], span: str) -> Seen:
+    """No relay: a line that stands for more than one commit is this check's own."""
     return Seen(
-        Kind.RELAY,
+        Kind.FACT,
         f"cost-report.sh {escaped(span)}",
         tuple(lines),
         "These commits of the branch the checkout stands on have no count. A reason stands once, with the"
