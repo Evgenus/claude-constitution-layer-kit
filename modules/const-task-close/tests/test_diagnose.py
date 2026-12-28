@@ -66,8 +66,8 @@ SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
 CLOSING = "BROKEN: the checks could not run — none was made"
 NO_TIME_LIMIT = (
-    "Nothing was missed, and you have nothing to do. Only if a run hangs, stop it: `git` matches your path"
-    " patterns with no time limit."
+    "`git` matches your path patterns with no time limit. The matching came to its end in this run, so it"
+    " missed nothing, and nothing is to be done."
 )
 
 
@@ -1467,6 +1467,14 @@ def d14_goes_on_in(small: Small, text: str, path: str = WORKFLOW) -> None:
     only(small.look("D14"), Kind.FACT, "a step or a job that runs the scan holds `continue-on-error: true`")
 
 
+def d14_goes_on_by_an_action(small: Small) -> None:
+    """The step names an action of the project, and the action runs the scan."""
+    small.write(
+        ".github/actions/scan/action.yml", f"runs:\n  using: composite\n  steps:\n    - run: {CALL}\n"
+    )
+    d14_goes_on_in(small, action_that_scans)
+
+
 def d14_goes_on_elsewhere(small: Small, text: str) -> None:
     small.ci(text)
     quiet(small.look("D14"))
@@ -1483,6 +1491,12 @@ job_that_goes_on = (
 )
 step_of_an_action = f"runs:\n  using: composite\n  steps:\n    - run: {CALL}\n      continue-on-error: true\n"
 other_step = f"{CHECKOUT}      - run: {CALL}\n      - run: make\n        continue-on-error: true\n"
+action_that_scans = f"{CHECKOUT}      - uses: ./.github/actions/scan\n        continue-on-error: true\n"
+option_on_a_line = (
+    f"{CHECKOUT}      - uses: x/y@v1\n        with:\n          args: |\n            --max-turns 5\n"
+    f"      - run: {CALL}\n        continue-on-error: true\n"
+)
+names_it_alone = f"{CHECKOUT}      - run: {CALL}\n      - run: {{0}}\n        continue-on-error: true\n"
 other_job = (
     f"jobs:\n  a:\n    runs-on: x\n    steps:\n{UNSHALLOW}      - run: {CALL}\n"
     "  b:\n    runs-on: x\n    continue-on-error: true\n    steps:\n      - run: make\n"
@@ -1514,6 +1528,10 @@ def test_d14(play: Callable[..., None]) -> None:
         partial(d14_step_that_goes_on, form="continue-on-error: True"),
         partial(d14_goes_on_in, text=job_that_goes_on),
         partial(d14_goes_on_in, text=step_of_an_action, path=".github/actions/scan/action.yml"),
+        partial(d14_goes_on_in, text=option_on_a_line),
+        d14_goes_on_by_an_action,
+        partial(d14_goes_on_elsewhere, text=names_it_alone.format("shellcheck tools/check-task-close.sh")),
+        partial(d14_goes_on_elsewhere, text=names_it_alone.format("echo run check-task-close.sh --scan")),
         partial(d14_goes_on_elsewhere, text=other_step),
         partial(d14_goes_on_elsewhere, text=other_job),
         partial(d14_quiet, path=WORKFLOW, text=f"{CHECKOUT}      - run: {CALL}\n"),

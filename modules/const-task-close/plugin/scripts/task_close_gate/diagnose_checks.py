@@ -236,9 +236,13 @@ def _declarations(project: Project) -> Iterator[tuple[str, str, Declaration]]:
                 yield commit, key, history.declaration(f"commit {commit[:9]}", value.strip())
 
 
+SCANS = (SCAN, SCAN.replace(".sh", ".py"))
+ALONE = ".gitlab-ci.yml"  # a name that makes the reader of CI files read a part of one
+
+
 def _scan_calls(project: Project) -> dict[str, list[str]]:
     """By the file that a shell runs first, or by the one that it starts."""
-    first, started = (ci.calls(project, name, "--scan") for name in (SCAN, SCAN.replace(".sh", ".py")))
+    first, started = (ci.calls(project, name, "--scan") for name in SCANS)
     return {path: first.get(path, []) + started.get(path, []) for path in {**first, **started}}
 
 
@@ -463,20 +467,9 @@ def _by_form(texts: Mapping[str, str], form: re.Pattern[str]) -> list[tuple[list
     return [(list(forms), files) for forms, files in found.items()]
 
 
-def _runs(node: object, names: Sequence[str], seen: set[int]) -> bool:
-    """Whether a part of a CI file names one of these in a text that may be a command."""
-    if isinstance(node, str):
-        return any(name in node for name in names)
-    if not isinstance(node, dict | list) or id(node) in seen:  # an alias may stand in itself
-        return False
-    seen.add(id(node))
-    below = node if isinstance(node, list) else [v for k, v in node.items() if str(k) not in ci.NO_COMMAND]
-    return any(_runs(each, names, seen) for each in below)
-
-
-def _scan_goes_on(text: str, names: Sequence[str]) -> bool:
+def _scan_goes_on(text: str, named: Sequence[str]) -> bool:
     """Whether a step or a job that runs the scan holds `continue-on-error: true`. It is the part of the file
-    that holds the key, and its text names the scan's script or the file that calls it. A file that YAML
+    that holds the key, and it calls the scan, or it names a script or an action that does. A file that YAML
     cannot read holds none."""
     try:
         parts, seen = [load_yaml(text)], set[int]()
@@ -484,11 +477,13 @@ def _scan_goes_on(text: str, names: Sequence[str]) -> bool:
         return False
     while parts:
         part = parts.pop()
-        if not isinstance(part, dict | list) or id(part) in seen:
+        if not isinstance(part, dict | list) or id(part) in seen:  # an alias may stand in itself
             continue
         seen.add(id(part))
         if isinstance(part, dict) and str(part.get("continue-on-error")).lower() == "true":
-            if _runs(part, names, set()):
+            held = yaml.safe_dump(part)
+            calls = (ci.calls_in([ALONE], {ALONE: held}.get, name, "--scan") for name in SCANS)
+            if any(calls) or any(re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w./-])", held) for n in named):
                 return True
         parts += part if isinstance(part, list) else part.values()
     return False
@@ -516,8 +511,7 @@ def d14(project: Project) -> Iterator[Seen]:
     for forms, files in _by_form(called, DROPS_A_RED):
         if forms:
             yield messages.d14_cannot_stop(files, forms)
-    names = (SCAN, SCAN.replace(".sh", ".py"), *named)
-    goes_on = {p: held[p] for p in carry if _scan_goes_on(held[p], names)}
+    goes_on = {p: held[p] for p in carry if _scan_goes_on(project.text(p) or "", named)}
     for forms, files in _by_form(goes_on, GOES_ON):
         if forms:
             yield messages.d14_goes_on(files, forms)

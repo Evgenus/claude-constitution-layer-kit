@@ -386,7 +386,8 @@ def c9_root_outside_own_territory(path: str, territory: Sequence[str], root_id: 
     return Broken(
         SharedKey.C9,
         f"root policy '{escaped(path)}' lies outside its own territory {patterns(territory)}",
-        f"every chain of governance ends at the root; widen {escaped(root_id)}.territory to include it",
+        "every chain of governance ends at the root; do not widen a territory yourself: ask a person to"
+        f" decide that {escaped(root_id)}.territory includes it",
     )
 
 
@@ -986,8 +987,8 @@ def o9_remote_left_out(remote: str) -> str:
 
 def o9_no_time_limit() -> str:
     return (
-        "Nothing was missed, and you have nothing to do. Only if a run hangs, stop it: `git` matches your"
-        " path patterns with no time limit."
+        "`git` matches your path patterns with no time limit. The matching came to its end in this run, so"
+        " it missed nothing, and nothing is to be done."
     )
 
 
@@ -1865,7 +1866,7 @@ def o21_no_text(script: str) -> str:
         f"no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `{script}`, and no"
         " other file is looked at. This scenario writes no such command into its copy: it only uses one that"
         " the project holds. Nothing is to be done, unless sessions here are to run this check: then write"
-        " the command into CLAUDE.md"
+        " the command, with `--scan`, into CLAUDE.md, and commit it"
     )
 
 

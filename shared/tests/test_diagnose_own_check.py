@@ -330,7 +330,7 @@ def test_words_of_the_module(home: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         " no other file is looked at. This scenario"
         " writes no such command into its copy: it only uses one that the project holds."
         " Nothing is to be done, unless sessions here are to run"
-        " this check: then write the command into CLAUDE.md"
+        " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
     )
     no_target(small, KEY, reason)
     small.write("HOW.md", "Check the pages.\nAnd more.\n")

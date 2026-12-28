@@ -557,8 +557,8 @@ def test_d4(play: Callable[..., None]) -> None:  # noqa: F811
 
 OUTSIDE_MEANS = (
     "The gate never looks at these. Where one is a template or an example, such as a file a plugin ships,"
-    " nothing is to be done. Where one is a decision record, its missing stakes or decider is never found:"
-    " ask a person whether a record policy is to cover it."
+    " nothing is to be done. Where one is a decision record, a missing stakes or decider there is"
+    " never found: ask a person whether a record policy is to cover it."
 )
 CARRIES = {"stakes": "process", "decider": "The owner of the shop"}
 

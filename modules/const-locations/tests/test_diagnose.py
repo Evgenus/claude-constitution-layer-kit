@@ -276,6 +276,15 @@ def d1_a_kind_of_one_page_that_is_there(small: Small) -> None:
     assert ONE_PAGE in [thing.means for thing in found.seen], found
 
 
+def d1_more_than_one_page(small: Small, territory: list[str]) -> None:
+    """One page stands there, and the territory can take another: it is no territory of one page."""
+    small.kind("one", territory)
+    small.write("docs/one/a.md", "---\nid: a\n---\n\n# A\n")
+    small.commit("one page")
+    found = small.look("D1")
+    assert not any("The territory is one page" in thing.means for thing in found.seen), found
+
+
 def d1_a_kind_with_no_home(small: Small, kind: str, territory: list[str], line: str, means: str) -> None:
     small.kind(kind, territory)
     small.commit("a kind with no home")
@@ -406,6 +415,8 @@ def test_d1(play: Callable[..., None]) -> None:
         d1_a_free_name,
         d1_a_kind_with_a_free_segment,
         d1_a_kind_of_one_page_that_is_there,
+        partial(d1_more_than_one_page, territory=["docs/one"]),
+        partial(d1_more_than_one_page, territory=["docs/one/a.md", "docs/one/b.md"]),
         *(
             partial(d1_a_kind_with_no_home, kind=kind, territory=territory, line=line, means=means)
             for kind, (territory, line, means) in NO_HOMES.items()

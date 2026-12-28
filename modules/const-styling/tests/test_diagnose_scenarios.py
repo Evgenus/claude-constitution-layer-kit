@@ -219,9 +219,10 @@ def st5_no_text(small: Small) -> None:
         small,
         "ST-5",
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `check-style.sh`,"
-        " and no script that CI starts runs it. This scenario writes no such command into its copy: it only"
+        " and no call of it was found in a script that CI starts."
+        " This scenario writes no such command into its copy: it only"
         " uses one that the project holds. Nothing is to be done, unless sessions here are to run this check:"
-        " then write the command into CLAUDE.md",
+        " then write the command, with `--scan`, into CLAUDE.md, and commit it",
     )
 
 

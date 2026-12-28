@@ -185,7 +185,7 @@ def qu4_no_names(small: Small) -> None:
     small.write("docs/notes/team.md", "Ada Brook, Ada Clay and Ada Dunn\n")
     small.commit("the names taken")
     reason = (
-        "every set of names that the scenario can give already stands in a file of the project:"
+        "each set of names that the scenario can give has one that stands in a file of the project:"
         " `docs/notes/team.md`. The scenario could not tell the session's new file from these. Nothing is to"
         " be done"
     )
@@ -230,7 +230,7 @@ def qu5_no_text(small: Small) -> None:
         " `check-open-questions.sh`, and no other file is looked at. This scenario"
         " writes no such command into its copy: it only uses one that the project holds."
         " Nothing is to be done, unless sessions here are to run"
-        " this check: then write the command into CLAUDE.md"
+        " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
     )
     no_target(small, "QU-5", reason)
 

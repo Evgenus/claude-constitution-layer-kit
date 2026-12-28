@@ -359,8 +359,8 @@ def d5_outside(paths: Sequence[str]) -> Seen:
             f" policy that {_dial('record_policies')} names governs {'it' if len(paths) == 1 else 'them'}",
         ),
         "The gate never looks at these. Where one is a template or an example, such as a file a plugin"
-        " ships, nothing is to be done. Where one is a decision record, its missing stakes or decider is"
-        " never found: ask a person whether a record policy is to cover it.",
+        " ships, nothing is to be done. Where one is a decision record, a missing stakes or decider there"
+        " is never found: ask a person whether a record policy is to cover it.",
     )
 
 

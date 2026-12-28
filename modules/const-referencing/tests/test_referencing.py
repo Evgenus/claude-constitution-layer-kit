@@ -2728,7 +2728,8 @@ WORDS = (
 )
 OUTSIDE = (  # the shared C9, typed by hand
     "BROKEN: root policy '{path}' lies outside its own territory ['docs/policies/**'] — fix: every chain of"
-    " governance ends at the root; widen root-policy.territory to include it"
+    " governance ends at the root; do not widen a territory yourself: ask a person to decide that"
+    " root-policy.territory includes it"
 )
 
 

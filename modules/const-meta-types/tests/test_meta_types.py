@@ -721,7 +721,8 @@ GOLDEN: dict[int, Sequence[str]] = {
         "  why: the path mapping is primary; a declaration may resolve an absent or ambiguous mapping, never"
         " override it",
         "  fix: declare one of the policies that claim the path. Do not narrow a territory yourself: a person"
-        " decides on a change of the territories in constitution.yaml, and after it the declaration goes",
+        " decides on a change of the territories in constitution.yaml. After such a change, remove the"
+        " declaration",
     ],
     11: [
         "RED: docs/policies/drafts-policy.md: lies in the root policy's territory but has type 'task-record'",
@@ -752,7 +753,8 @@ GOLDEN: dict[int, Sequence[str]] = {
         " outside its own territory ['docs/notes/**']",
         "  why: every chain of governance ends at the root policy; a write that breaks it ungoverns the"
         " repository",
-        "  fix: every chain of governance ends at the root; widen notes-policy.territory to include it",
+        "  fix: every chain of governance ends at the root; do not widen a territory yourself: ask a person"
+        " to decide that notes-policy.territory includes it",
     ],
     34: [
         "RED: docs/policies/root-policy.md: the root policy has no readable envelope (opened with '---' but"
