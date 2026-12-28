@@ -15,6 +15,7 @@ import yaml
 from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.messages import o23_no_dials, o23_refused
 from constitution_layer_kit.model import Severity
 
@@ -317,8 +318,8 @@ def d14(project: Project) -> Counted:
     if text is None:
         raise NothingToLookAt(o23_no_dials(messages.d0_checks_nothing()))
     try:
-        held: object = yaml.safe_load(text)
-    except (yaml.YAMLError, RecursionError) as exc:
+        held = load_yaml(text)
+    except yaml.YAMLError as exc:
         raise CouldNotRun(o23_refused("", RELAYS)) from exc
     if not isinstance(held, Mapping):
         raise CouldNotRun(o23_refused("", RELAYS))

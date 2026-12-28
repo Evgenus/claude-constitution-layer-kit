@@ -826,9 +826,15 @@ def d14_no_dials(small: Small) -> None:
     idle(small.look("D14"), "there is no `constitution.yaml`, so the module checks nothing")
 
 
+def d14_no_such_date(small: Small) -> None:
+    """A value that looks like a date and is none: the file is one that cannot be read."""
+    small.write("constitution.yaml", "module_prefix: const-\nsince: 2026-02-31\n")
+    stopped(small.look("D14"), "the module refuses its settings; D1 gives its line")
+
+
 @item(45, "D14 names a block of the dials file whose name is this module's, misspelt")
 def test_d14(play: Callable[..., None]) -> None:
-    play(d14_misspelt, d14_two_letters_off, d14_beside, d14_sound, d14_no_dials)
+    play(d14_misspelt, d14_two_letters_off, d14_beside, d14_sound, d14_no_dials, d14_no_such_date)
 
 
 # ---------------------------------------------------------------- the entry
