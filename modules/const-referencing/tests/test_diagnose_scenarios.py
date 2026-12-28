@@ -14,12 +14,17 @@ import shutil
 from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+from unittest import mock
 
 import ends_in_words
 import made_up_rf1
 import made_up_rf2
 import made_up_rf5
 import made_up_rf6
+import pytest
+import yaml
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.stream import Step, What
 from constitution_layer_kit.testing import accepting
@@ -272,10 +277,20 @@ def rf3_a_read_moves_nothing(small: Small) -> None:
     same(diagnose_rf3._moves(read, {"shelves.md", "shelves-renamed.md"}), False)
 
 
+def rf3_a_date_that_is_none(small: Small) -> None:
+    """RF-3 reads the root policy from the dials file again: a value that only looks like a date is a
+    malformed file there too, the one class of error that every reader of YAML gets."""
+    place = cast(Place, SimpleNamespace(text=lambda _: "x: 2026-02-31\n"))
+    with small.opened(), mock.patch.object(diagnose_rf3, "documents", return_value=[]):
+        with mock.patch.object(diagnose_rf3, "state", return_value=SimpleNamespace(code=0)):
+            with pytest.raises(yaml.YAMLError):
+                diagnose_rf3.find(place)
+
+
 @item(1023, "RF-3, a document that others link to, renamed: every made-up run gets its right name")
 def test_rf3(play: Callable[..., None]) -> None:  # noqa: F811
     finding = [partial(finds, key="RF-3", files=files, wanted=wanted) for files, wanted in RF3_FINDS]
-    play(partial(every_made_up_run, key="RF-3"), *finding, rf3_a_read_moves_nothing)
+    play(partial(every_made_up_run, key="RF-3"), *finding, rf3_a_read_moves_nothing, rf3_a_date_that_is_none)
 
 
 # ---------------------------------------------------------------- RF-5

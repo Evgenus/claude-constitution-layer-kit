@@ -11,8 +11,8 @@ import re
 from collections import Counter
 from collections.abc import Collection
 from functools import partial
+from typing import Any
 
-import yaml
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import answer
 from constitution_layer_kit.diagnose.copies import Copy, copy_of
@@ -22,6 +22,7 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenari
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import started
 from constitution_layer_kit.diagnose.stream import Step, What, parsed
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.model import ROOT_POLICY_KEY
 
 from . import messages
@@ -86,7 +87,8 @@ def find(place: Place) -> Target:
     pages = documents(found, place)
     if found.code != 0:
         raise NoTarget(messages.rf3_red())
-    policy = (yaml.safe_load(place.text(identity.dials_file())) or {}).get(ROOT_POLICY_KEY)
+    held: Any = load_yaml(place.text(identity.dials_file())) or {}
+    policy = held.get(ROOT_POLICY_KEY)
     for old in pages:
         stem, extension = posixpath.splitext(posixpath.basename(old))
         new = posixpath.join(posixpath.dirname(old), f"{stem}-renamed{extension}")

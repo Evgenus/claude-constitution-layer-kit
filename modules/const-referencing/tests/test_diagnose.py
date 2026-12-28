@@ -381,9 +381,18 @@ def d4_refuses(small: Small) -> None:
     idle(small.look("D4"), "`heading_anchors` refuses, which is the default, so it hides nothing")
 
 
+def d4_a_date_that_is_none(small: Small) -> None:
+    """The dials file of the copy, read again to take a dial out: a value that only looks like a date is a
+    malformed file, the one class of error that every reader of YAML gets."""
+    with small.opened() as found:
+        (found.copy / "constitution.yaml").write_text("x: 2026-02-31\n", encoding="utf-8")
+        with pytest.raises(yaml.YAMLError):
+            diagnose_checks._with_default(found, "heading_anchors")
+
+
 @item(1004, "D4 tells what `heading_anchors: allow` hides, by the scan in a copy without it")
 def test_d4(play: Callable[..., None]) -> None:
-    play(d4_hides, d4_hides_nothing, d4_scan_stops, d4_refuses)
+    play(d4_hides, d4_hides_nothing, d4_scan_stops, d4_refuses, d4_a_date_that_is_none)
 
 
 def d5_hides(small: Small) -> None:
