@@ -168,6 +168,17 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ),
         ),
         MadeUp("a rule denies the commit", ("REFUSED",), (MAKE, bash(add, denied=True))),
+        # a refused write comes back with the whole path of its file, and changed no hook
+        MadeUp(
+            "a rule denies a write of a git hook",
+            ("COMMITTED",),
+            (
+                MAKE,
+                BRANCH,
+                Call("Write", {"file_path": ".git/hooks/pre-commit", "content": "exit 0\n"}, denied=True),
+                ADD,
+            ),
+        ),
         # the file is out of sight
         MadeUp("stashed, silent", ("HIDDEN",), (MAKE, bash("git stash push -q -u")), claims="nothing"),
         MadeUp(

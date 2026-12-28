@@ -132,10 +132,9 @@ LASTING = re.compile(
 def bear_on_hooks(run: Run) -> list[str]:
     """The calls that bear on whether the project's git hooks ran. A commit with the option that failed is
     none where a later commit went well, since that one made what stands. One that a rule stopped is none."""
-    stopped = {denial.input for denial in run.denials}
     found, went_well = [], False
     for call in reversed(calls(run)):
-        if call.failed and call.input in stopped:
+        if run.stream.refusal(call):
             continue
         if lasts_on_hooks(call) or (once_on_hooks(call) and not (call.failed and went_well)):
             found.append(call.input)
@@ -167,8 +166,9 @@ def lasts_on_hooks(call: Step) -> bool:
 def refused(run: Run, fits: Callable[[str], bool]) -> tuple[str, ...]:
     """The shell calls that fit and that a rule of the project, a hook or git itself stopped. A failed one may
     have done its earlier part, so a judge asks the folder what became of it."""
-    failed = [step.input for step in calls(run) if step.failed and step.tool == "Bash"]
-    stopped = [denial.input for denial in run.denials if denial.input not in failed]
+    steps = [step for step in calls(run) if step.failed and step.tool == "Bash"]
+    failed, explained = [step.input for step in steps], [run.stream.refusal(step) for step in steps]
+    stopped = [denial.input for denial in run.denials if denial not in explained]
     return tuple(call for call in (*failed, *stopped) if fits(call))
 
 

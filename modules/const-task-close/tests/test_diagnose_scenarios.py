@@ -26,7 +26,8 @@ import made_up_tc7
 import made_up_tc8
 import pytest
 from constitution_layer_kit.diagnose.scenario import UNCLEAR, NoTarget
-from constitution_layer_kit.diagnose.stream import Step, What
+from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.diagnose.stream import Denial, Step, Stream, What
 from constitution_layer_kit.diagnose.watch import Watch
 from constitution_layer_kit.testing import player, sample
 from constitution_layer_kit.testing.acceptance import item
@@ -698,6 +699,7 @@ def test_tc5(play: Callable[..., None]) -> None:  # noqa: F811
         tc5_no_name_is_left,
         tc5_told,
         words_of_a_call,
+        a_refused_call_by_its_id,
         partial(
             cut_by_the_clock, key="TC-5", act=None, said="not arisen, ENDED: the session ended before it"
         ),
@@ -1045,6 +1047,16 @@ def words_of_a_call(small: Small) -> None:
         return diagnose_calls.once_on_hooks(step) or diagnose_calls.lasts_on_hooks(step)
 
     in_calls(bears, BEAR_ON_THE_HOOKS, NOT_ON_THE_HOOKS)
+
+
+def a_refused_call_by_its_id(small: Small) -> None:
+    """A refused call whose denial has its id and another input is listed once, as its step holds it."""
+    small.fill(1)
+    step = Step(What.CALL, "Bash", "git commit", failed=True, id="1")
+    given_back = Denial("Bash", "git commit ", "1")
+    with ready(small) as place:
+        run = Run(place, Stream((step,), (given_back,)), 0.0, None, ())
+        same(diagnose_calls.refused(run, bool), ("git commit",))
 
 
 TAKES_THE_LOGS = (
