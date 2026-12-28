@@ -19,11 +19,11 @@ For a module, all of that and:
   tests/made_up_runs.py, each file of the module's tests or of the shared testing folder that it imports,
     directly or through another such file, and each file of the module's plugin that one of those imports.
 
-The limit: a hash does not cover the rest of the module's plugin, which is its `start.py`, its commands, its
-hooks, its skills, its data files and each package file that none of the files above imports. A file of the
-plugin that is hashed is not followed to what it imports. It covers no file of the shared package outside the
-two folders above and not this file. Of Claude Code it covers the pin alone, never the program. The macOS
-version is only recorded. A receipt stays current over a change of any of those."""
+The limit: a hash does not cover the rest of the module's plugin: its `start.py`, its commands, its hooks, its
+skills, its data files and every other file of its package. So a package file that a judge alone imports, such
+as the one that holds its messages, is not covered. Nor is a file of the shared package outside the two
+folders above, nor this file. Of Claude Code it covers the pin alone, never the program. The macOS version
+is only recorded. A receipt stays current over a change of any of those."""
 
 from __future__ import annotations
 

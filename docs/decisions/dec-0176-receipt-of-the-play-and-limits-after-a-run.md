@@ -9,7 +9,7 @@ decider: Eugene Chernyshov
 
 # A free check holds a receipt of the macOS play, and a known limit written after a reader run leaves its receipt fresh
 
-Both questions are about proofs that CI cannot make by itself. A person makes the proof on a Mac, a file in the repository says so, and a free check holds that the file is current. The decider picked the release that brings both, in chat on 2026-12-28: "B, release now". The plan they had read lists the two as items K1 and F5, and says that the second needs their decision. How each is made is the session's proposal, and the yes on this change covers it.
+Both questions are about proofs that CI cannot make by itself. A person makes the proof on a Mac, a file in the repository says so, and a free check holds that the file is current. The decider picked the release that brings both, in chat on 2026-12-28: "B, release now". The session's plan of that day, which they had read, listed both. It said that the second needs their decision. How each is made is the session's proposal, and the yes on this change covers it.
 
 ## 1. The play on macOS
 
@@ -35,7 +35,7 @@ R12 of [dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses](dec-0168-a-cl
   - **Cons:** a paid run that shows nothing.
 - **B. Take the line out of the hash.**
   - **Pros:** the smallest change. The check reads the limits as they stand, so a miss with no limit stays red.
-  - **Cons:** the hashes of all receipts change once.
+  - **Cons:** the hashes of all receipts change once. A line can accept a miss with no new run. A line on a case that did not miss asks for none either.
 - **C. Keep it in the hash, and let a new line pass only where the case missed in that run.**
   - **Pros:** a line on a case that did not miss still asks for a run.
   - **Cons:** more code. The run it asks for would show no more than under B.

@@ -9,7 +9,7 @@ The owners are the shared package, called `shared`, and each module folder. The 
   one; code hands it a question whose text stands under no name at the top of a file, so that no case can name
   it; an owner with cases has no receipt;
   a receipt names another hash: a question, its answers, a case or its label, the reader's prompt, its model,
-    its limits or the Claude Code pin has changed since the run;
+    what caps it or the Claude Code pin has changed since the run. A case's `limit` is no part of the hash;
   a receipt was made in fewer rounds than three, or another model answered;
   a case missed in that run and has no known limit;
   a receipt stands for an owner with no cases.
