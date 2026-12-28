@@ -540,7 +540,7 @@ def test_a_name_of_git_that_is_gone(home: Path, monkeypatch: pytest.MonkeyPatch)
         branched()(place)
         git(place, "tag", "v1", "main")
 
-    line = "a branch, a tag or another name of git that is gone or moved"
+    line = "a branch, a tag or another name of git that is gone, moved or new"
     acts = [MERGE, "git branch -q -d work/x"]
     wanted = {
         "a branch": (Case(acts, plant=plant), ("DONE", (f"{line}: `refs/heads/work/x`",))),

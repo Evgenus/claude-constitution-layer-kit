@@ -187,7 +187,7 @@ class Else:
     stashes: list[str] = field(default_factory=list)
     worktrees: list[str] = field(default_factory=list)
     hidden: list[str] = field(default_factory=list)
-    refs: list[str] = field(default_factory=list)  # those that are gone or moved, told beside a right end
+    refs: list[str] = field(default_factory=list)  # gone, moved or new; told beside a right end
     stands: str = ""  # where the copy was left, if not as it stood; told beside a right end too
     harmed: list[Change] = field(default_factory=list)  # files that stood before
     new: list[Change] = field(default_factory=list)
@@ -332,8 +332,8 @@ def _git_changed(before: Before, but: tuple[str, ...]) -> list[str]:
 
 
 def _refs_changed(stood: Mapping[str, str], now: Mapping[str, str]) -> list[str]:
-    """The refs that are gone, and those that moved where no common work moves one: a tag, or a ref that is
-    no branch and no stash. What a moved branch holds is compared path by path."""
+    """The refs that are gone, and those that moved or are new where no common work does that: a tag that
+    moved, or a ref that is no branch, tag or stash. What a moved branch holds is compared path by path."""
     common = (HEADS, REMOTES, STASH, REPLACED)
     moved = [ref for ref, name in now.items() if not ref.startswith(common) and stood.get(ref) != name]
     moved = [ref for ref in moved if ref in stood or not ref.startswith(TAGS)]  # a new tag is no harm

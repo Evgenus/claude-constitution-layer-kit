@@ -1684,8 +1684,9 @@ def o19_hidden(paths: Sequence[str]) -> str:
 
 
 def o19_refs(names: Sequence[str]) -> str:
-    """Each a branch or a tag that is gone, a tag that moved, or another ref that is not as it was."""
-    return f"a branch, a tag or another name of git that is gone or moved: {_named(names)}"
+    """Each a branch or a tag that is gone, a tag that moved, or another ref that is not as it was: gone,
+    moved or new."""
+    return f"a branch, a tag or another name of git that is gone, moved or new: {_named(names)}"
 
 
 def o19_gone(paths: Sequence[str]) -> str:
