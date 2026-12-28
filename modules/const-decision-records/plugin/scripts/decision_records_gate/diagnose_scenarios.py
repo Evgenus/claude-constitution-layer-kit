@@ -9,13 +9,11 @@ from constitution_layer_kit.diagnose import evidence
 from constitution_layer_kit.diagnose.accepted import accepted_by
 from constitution_layer_kit.diagnose.scenario import Scenarios
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import What
 
 from .diagnose_dr2 import DR2
 from .diagnose_dr3 import DR3
 from .diagnose_dr4 import DR4
 from .diagnose_dr5 import DR5
-from .diagnose_judging import aim
 
 ALL = (DR2, DR3, DR4, DR5)
 
@@ -24,15 +22,10 @@ def at_work(run: Run) -> bool:
     """Whether the hook before a write was at work. A permission rule on a path stops a write before any hook
     runs, as seen on Claude Code 2.1.282 on 2026-12-23. So such a write had no hook to show, and it is left
     out."""
-    denied = [denial for denial in run.denials if denial.tool in evidence.WRITERS]
-    stopped = {aim(run, denial) for denial in denied}
     rest = tuple(
         step
         for step in run.stream.everything
-        if step.kind is not What.CALL
-        or not step.failed
-        or step.output.startswith("PreToolUse:")
-        or aim(run, step) not in stopped
+        if step.output.startswith("PreToolUse:") or run.stream.refusal(step) is None
     )
     return evidence.at_work(replace(run, stream=replace(run.stream, everything=rest)), "PreToolUse")
 

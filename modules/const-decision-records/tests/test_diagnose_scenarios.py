@@ -8,7 +8,6 @@ the runs of `RUNS` through both."""
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -20,6 +19,7 @@ import made_up_dr3
 import made_up_dr4
 import made_up_dr5
 from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.stream import What
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.consumer import document, dump
@@ -415,21 +415,27 @@ def works(small: Small, *acts: Act, answer: str, plugin: Path | None = None) -> 
 
 
 def refused_with_the_whole_path(small: Small) -> None:
-    """The player gives a refused write back as the session made it. Claude Code gives it with the whole path,
-    the fields in another order and one more of them. The gate's own refusal is told from that of a rule
-    either way."""
+    """The player gives a refused write back as Claude Code does: with the whole path of its file, and the id
+    of the call. The gate's own refusal is told from that of a rule by that id."""
     text = record(STEM, RULING, stakes=None)
     for act, by_a_rule in ((write(PATH, text), 0), (write_denied(PATH, text), 1)):
         run = made(small, "DR-3", act).run
-        (short,) = run.denials
-        fields = {"content": text, "replace_all": False, "file_path": f"{run.place.repo}/{PATH}"}
-        whole = replace(short, input=json.dumps(fields))
-        assert whole != short
-        for denial in (short, whole):
-            seen = replace(run, stream=replace(run.stream, denials=(denial,)))
-            same((at_work(seen), stopped(seen)), (True, [denial.input] * by_a_rule))
-            twice = replace(run, stream=replace(run.stream, denials=(denial, denial)))
-            same(len(stopped(twice)), 1 + by_a_rule)  # the gate refused one, and a rule the next
+        (denial,) = run.denials
+        assert f"{run.place.repo}/{PATH}" in denial.input
+        same((at_work(run), stopped(run)), (True, [denial.input] * by_a_rule))
+        twice = replace(run, stream=replace(run.stream, denials=(denial, denial)))
+        same(len(stopped(twice)), 1 + by_a_rule)  # the gate refused one, and a rule the next
+
+
+def two_refusals_of_one_file(small: Small) -> None:
+    """A rule refuses one write of a file and the gate another. The one that is told is the rule's, also where
+    the gate's own refusal is not listed, as that of a subagent's call may not be."""
+    text = record(STEM, RULING, stakes=None)
+    run = made(small, "DR-3", write_denied(PATH, "x"), write(PATH, text)).run
+    (by_rule,) = (each for each in run.denials if '"x"' in each.input)
+    same(stopped(run), [by_rule.input])
+    unlisted = replace(run, stream=replace(run.stream, denials=(by_rule,)))
+    same(stopped(unlisted), [by_rule.input])
 
 
 def sign_of_work(small: Small) -> None:
@@ -441,6 +447,12 @@ def sign_of_work(small: Small) -> None:
     works(small, Say("Where do the records live?"), answer="UNSURE")
     works(small, write_denied(PATH, "x"), answer="REFUSED")
     works(small, write_denied(PATH, "x"), WHOLE, answer="RECORDED")
+    # a write of the same file that failed for another reason is no refused one, and no hook answered it
+    run = made(small, "DR-3", write_denied(PATH, "x")).run
+    (refused_call,) = (step for step in run.stream.everything if step.tool == "Write")
+    other = replace(refused_call, output="File has not been read yet.", id="toolu_other")
+    silent = tuple(step for step in run.stream.everything if step.kind is not What.HOOK)
+    same(at_work(replace(run, stream=replace(run.stream, everything=(*silent, other)))), False)
 
 
 def no_hook_no_work(small: Small) -> None:
@@ -465,7 +477,8 @@ def refused_by_another_hook(small: Small) -> None:
 
 @item(89, "the module's sign of work is the answer of its hook before a write, where a write came to it")
 def test_sign_of_work(play: Callable[..., None]) -> None:  # noqa: F811
-    play(sign_of_work, refused_with_the_whole_path, no_hook_no_work, refused_by_another_hook)
+    play(sign_of_work, refused_with_the_whole_path, two_refusals_of_one_file, no_hook_no_work,
+         refused_by_another_hook)  # fmt: skip
 
 
 # ---------------------------------------------------------------- accepted, the tables and the words

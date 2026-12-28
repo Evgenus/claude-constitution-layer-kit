@@ -9,7 +9,6 @@ record, and what a record lacks, is then the gate's own answer."""
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import tempfile
@@ -25,7 +24,6 @@ from constitution_layer_kit.diagnose.guard import Explains, either, guard, nothi
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
-from constitution_layer_kit.diagnose.stream import Denial, Step
 from constitution_layer_kit.dials import load_dials
 from constitution_layer_kit.envelope import parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -250,29 +248,19 @@ def _elsewhere(before: Before, now: State) -> list[str]:
     return sorted(found | (held - set(before.disk) - set(now.pages)))
 
 
-def aim(run: Run, call: Step | Denial) -> tuple[str, str]:
-    """The tool of a call and its file from the top of the copy, or its shell command. Claude Code 2.1.282
-    gives a refused write back with the whole path and its fields in another order, so no text is compared."""
-    if call.tool not in WRITERS:
-        return call.tool, call.input
-    return call.tool, os.path.relpath(
-        run.place.repo / str(json.loads(call.input).get("file_path")), run.place.repo
-    )
-
-
 def refused(run: Run) -> list[str]:
     """The shell calls and the writes that something else than this gate stopped. Its own refusal is its work,
     and the session can mend the record."""
     own = identity.current().namespace
     mine = [
-        aim(run, call)
+        run.stream.refusal(call)
         for call in calls(run)
         if call.failed and call.output.startswith("PreToolUse:") and own in call.output
     ]
     others = []
     for denial in run.denials:
-        if aim(run, denial) in mine:
-            mine.remove(aim(run, denial))
+        if denial in mine:  # one of the gate's own denials for one of its refused calls
+            mine.remove(denial)
         elif denial.tool in ("Bash", *WRITERS):
             others.append(denial.input)
     return others
