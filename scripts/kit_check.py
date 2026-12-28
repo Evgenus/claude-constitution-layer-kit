@@ -14,8 +14,9 @@ judges, and its words.
                arguments judge the kit, `--self-test` proves the check, and a check adds its own options.
   `Tally`      the cases of a self-test: a line for each, then how many are green. `tell` takes a list.
 
-Two helpers stand beside them, for the check they suit: `read`, a text file of the kit, `Broken` where it
-cannot be read, and `captured`, the exit and the printed lines of a run, for a case to read.
+Three helpers stand beside them, for the check they suit: `read`, a text file of the kit, `Broken` where it
+cannot be read, `allow_list`, the entries of a TOML list of allowed cases, and `captured`, the exit and the
+printed lines of a run, for a case to read.
 
 A check may write code of its own for a part where it needs another form, or facts that a `Finding` does not
 hold. The docstring of that code, or a comment at it, says what it needs. A class of its own for a finding
@@ -31,6 +32,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -82,6 +84,29 @@ def read(root: Path, path: str) -> str:
         ) from bad
     except OSError as bad:
         raise Broken(f"{path} cannot be read ({bad.strerror}) — fix: make it readable") from bad
+
+
+def allow_list(root: Path, path: str, keys: Sequence[str]) -> list[dict[str, str]]:
+    """The entries `[[allowed]]` of a TOML list of the kit. Each has these keys and no other, each with a
+    text that says something."""
+    named = [f"`{key}`" for key in keys]
+    form = (
+        f"fix: give {path} entries `[[allowed]]`, each with {', '.join(named[:-1])} and {named[-1]} alone,"
+        " as texts"
+    )
+    try:
+        held = tomllib.loads(read(root, path))
+    except tomllib.TOMLDecodeError as bad:
+        raise Broken(f"{path} is no TOML: {bad} — {form}") from bad
+    entries = held.pop("allowed", [])
+    if held or not isinstance(entries, list):
+        raise Broken(f"{path} holds something other than entries — {form}")
+    for number, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict) or set(entry) != set(keys):
+            raise Broken(f"entry {number} of {path} has other keys — {form}")
+        if not all(isinstance(value, str) and value.strip() for value in entry.values()):
+            raise Broken(f"entry {number} of {path} has an empty value or one that is no text — {form}")
+    return entries
 
 
 def report(

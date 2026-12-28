@@ -34,12 +34,23 @@ import json
 import re
 import sys
 import tempfile
-import tomllib
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
-from kit_check import EXIT_BROKEN, EXIT_GREEN, EXIT_RED, Broken, Check, Finding, Tally, at, captured, read
+from kit_check import (
+    EXIT_BROKEN,
+    EXIT_GREEN,
+    EXIT_RED,
+    Broken,
+    Check,
+    Finding,
+    Tally,
+    allow_list,
+    at,
+    captured,
+    read,
+)
 from kit_check import report as verdict
 from kit_module_doc import DocumentError, module_folders
 
@@ -52,7 +63,7 @@ FENCES = ("```", "~~~")
 ALONE = re.compile(r"#{1,6} |\|")  # a heading or a table row: a block of its own line
 ITEM = re.compile(r"(?:[-*+]|\d+[.)]) ")
 OPENING = 40  # the characters of a block that the entry a finding prints names it by
-KEYS = {"module", "block", "digest", "reason"}
+KEYS = ("module", "block", "digest", "reason")
 NO_REASON = "<why the difference is meant, in one line>"
 WHY = "a mend made in one copy and not in the others leaves a module's users with the old words"
 
@@ -104,20 +115,8 @@ def digest(text: str) -> str:
 
 def allowed(root: Path) -> list[Entry]:
     """The module, the opening words and the digest of each entry of the list."""
-    form = f"fix: give {ALLOWED} entries `[[allowed]]`, each with `module`, `block`, `digest` and `reason`"
-    try:
-        held = tomllib.loads(read(root, ALLOWED))
-    except tomllib.TOMLDecodeError as bad:
-        raise Broken(f"{ALLOWED} is no TOML: {bad} — {form}") from bad
-    entries = held.pop("allowed", [])
-    if held or not isinstance(entries, list):
-        raise Broken(f"{ALLOWED} holds something other than entries — {form}")
     out = []
-    for number, entry in enumerate(entries, start=1):
-        if not isinstance(entry, dict) or set(entry) != KEYS:
-            raise Broken(f"entry {number} of {ALLOWED} has other keys — {form}")
-        if not all(isinstance(value, str) and value.strip() for value in entry.values()):
-            raise Broken(f"entry {number} of {ALLOWED} has an empty value or one that is no text — {form}")
+    for number, entry in enumerate(allow_list(root, ALLOWED, KEYS), start=1):
         if entry["reason"] == NO_REASON:
             raise Broken(
                 f"entry {number} of {ALLOWED} has the reason that the check prints as a blank"
