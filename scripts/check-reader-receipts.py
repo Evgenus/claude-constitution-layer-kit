@@ -232,8 +232,14 @@ def with_another(name: str) -> Act:
 
 
 def known_limit(root: Path) -> None:
+    """The limit is written after the run that missed, and the receipt stays as the run left it."""
+    receipt(missed={"the-file/F1": ["asks"] * 3})(root)
     edit(FILE, "wants: silent", "wants: silent\n      limit: seen before")(root)
-    receipt(hash=case_hash(fresh(root), "2.1.282"), missed={"the-file/F1": ["asks"] * 3})(root)
+
+
+def limit_taken_out(root: Path) -> None:
+    known_limit(root)
+    edit(FILE, "\n      limit: seen before", "")(root)
 
 
 STALE, NO_CASE = "but the questions and the cases hash to", "no case asks "
@@ -275,7 +281,12 @@ KITS: dict[str, tuple[Act, str]] = {
         receipt(missed={"the-file/F1": ["asks", "silent", "silent"]}),
         "the case the-file/F1 missed in the run of 2026-12-25T00:00:00Z: asks, silent, silent",
     ),
-    "one that missed and has a known limit": (known_limit, ""),
+    "one that missed and got its known limit after the run": (known_limit, ""),
+    "one that missed and lost its limit since": (
+        limit_taken_out,
+        "the case the-file/F1 missed in the run of",
+    ),
+    "a limit on a case that did not miss": (edit(FILE, "wants: silent", "wants: silent\n      limit: x"), ""),
     "a question with no case, from a file beside": (
         calls("OTHER"),
         f"{NO_CASE}x_gate.texts:OTHER, which {SCRIPTS}/more.py:5 hands to the reader",

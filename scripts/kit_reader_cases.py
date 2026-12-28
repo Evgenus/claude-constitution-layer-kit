@@ -52,8 +52,10 @@ and misleads nobody, so one of three may do so.
 stand under a name at the top of a file. One that is written in the call, or that the code cannot follow, is a
 finding of the check.
 
-`case_hash` covers what the reader gets for each case, how it is started, its limits, the cases' labels and
-the Claude Code pin. The receipts stand in scripts/reader-receipts.json, one for each owner."""
+`case_hash` covers what the reader gets for each case, how it is started, what caps it, the cases' labels and
+the Claude Code pin. A case's `limit` is no part of it, so one that is written after a run owes no new run.
+The receipt names each case that missed, and the check reads the limits as they stand. The receipts stand in
+scripts/reader-receipts.json, one for each owner."""
 
 from __future__ import annotations
 
@@ -218,8 +220,8 @@ def _filled(ref: str, slots: object) -> object:
 
 
 def case_hash(cases: Sequence[Case], pin: str) -> str:
-    """Of all that decides what the reader answers and how the answer is judged. The name of Claude Code's
-    file is no part of it."""
+    """Of all that decides what the reader answers and how one answer is judged. The name of Claude Code's
+    file is no part of it, and neither is a case's `limit`, which the reader never gets."""
     held = [
         pin,
         [*reader.command(Path("claude"), "")],
@@ -231,7 +233,6 @@ def case_hash(cases: Sequence[Case], pin: str) -> str:
                 reader.prompt(case.claim),
                 {name: verdict.answer.value for name, verdict in case.claim.leads.items()},
                 case.wants,
-                case.limit,
             ]
             for case in cases
         ],
