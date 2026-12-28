@@ -1,5 +1,5 @@
 ---
-id: dec-0176-receipt-of-the-play-and-limits-after-a-run
+id: dec-0178-receipt-of-the-play-and-limits-after-a-run
 type: task-record
 title: A free check holds a receipt of the macOS play, and a known limit written after a reader run leaves its receipt fresh
 status: inactive
