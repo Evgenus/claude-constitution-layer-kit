@@ -599,6 +599,20 @@ def detail_nested_too_deeply() -> str:
     return "brackets are nested too deeply to read"
 
 
+def detail_value_refused(kind: str, line: int, column: int, said: str) -> str:
+    """A value that PyYAML could not make. `kind`: "date" or "number", as YAML reads it. `said`: Python's
+    own words."""
+    return (
+        f'line {line}, column {column}: a value looks like a {kind} and is none: Python says "{said}"; write'
+        f" a real {kind}, or put the value in quotes"
+    )
+
+
+def detail_value_unread(said: str) -> str:
+    """The same where the loader names no one value, as for an escape that names no character."""
+    return f"a value cannot be read: {said}"
+
+
 def detail_not_utf8(exc: UnicodeDecodeError) -> str:
     """Where the first byte that is not UTF-8 stands, as a person finds it: line and column, from 1."""
     data = bytes(exc.object)  # bytes or bytearray, as the decoder was handed it

@@ -41,6 +41,7 @@ from functools import cache
 import yaml
 
 from .. import identity, messages
+from ..envelope import load_yaml
 from . import files
 from .before import (
     HEADS,
@@ -131,8 +132,8 @@ def _settings(text: str, but: Sequence[Sequence[str]]) -> dict[object, object] |
     """A dials file as YAML reads it, without these keys and the mappings that they leave empty; None where
     it is no mapping."""
     try:
-        loaded: object = yaml.safe_load(text)
-    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        loaded = load_yaml(text)
+    except yaml.YAMLError:
         return None
     if loaded is not None and not isinstance(loaded, dict):
         return None

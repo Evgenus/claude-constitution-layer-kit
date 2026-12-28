@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterator, Sequence
 import yaml
 
 from .. import messages
+from ..envelope import compose_yaml
 from ..repository import is_markdown
 from .model import Kind, Seen
 from .project import Project
@@ -137,7 +138,7 @@ def _of_yaml(text: str) -> list[str]:
             found.append(node.value)
 
     try:
-        for tree in yaml.compose_all(text, Loader=yaml.SafeLoader):
+        for tree in compose_yaml(text):
             walk(tree, "")
     except (yaml.YAMLError, RecursionError):
         return [text]

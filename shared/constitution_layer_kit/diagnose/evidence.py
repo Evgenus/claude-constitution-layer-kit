@@ -16,6 +16,7 @@ from typing import TypeVar
 import yaml
 
 from .. import identity, messages
+from ..envelope import load_yaml
 from ..errors import ConfigurationFailure
 from ..repository import is_markdown
 from . import plugins
@@ -142,8 +143,8 @@ def own_settings(place: Place) -> dict[str, object] | None:
     if held is None:
         return None
     try:
-        loaded: object = yaml.safe_load(held.decode())
-    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        loaded = load_yaml(held.decode())
+    except (yaml.YAMLError, UnicodeDecodeError):
         return None
     if loaded is None:
         return {}

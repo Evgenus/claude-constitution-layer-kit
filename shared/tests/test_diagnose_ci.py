@@ -43,6 +43,7 @@ def workflow(*steps: str) -> str:
         ("Jenkinsfile", f"stage('a') {{\n  steps {{\n    sh '{CALL}'\n  }}\n}}\n"),
         ("Jenkinsfile", f"sh(script: '''\n  set -e\n  {CALL}\n''', returnStatus: true)\n"),
         (GITHUB, f"a: [\n{CALL}\n"),  # no YAML: the lines are read as they stand
+        (GITHUB, f'a: "\\U00110000"\n{CALL}\n'),  # an escape that names no character: no YAML either
     ],
 )
 def test_ci_files_of_each_service(path: str, text: str) -> None:

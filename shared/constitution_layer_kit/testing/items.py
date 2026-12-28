@@ -28,6 +28,7 @@ import time
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext, redirect_stdout
 from dataclasses import dataclass, replace
+from datetime import date
 from functools import partial
 from io import StringIO
 from pathlib import Path
@@ -1848,6 +1849,18 @@ def test_malformed_dials(subject: Subject) -> None:
     it = shared(subject, "malformed_dials")
     result, _ = it.s.gate_on(it.s.valid, raw_dials="root-policy: [\n")
     expect(result, 1, f"BROKEN: {it.file} is not valid YAML", "stderr")
+    # a value that looks like a date and is none: PyYAML raises a ValueError of Python, whose words differ
+    # between Python's versions
+    try:
+        date(2026, 2, 31)
+    except ValueError as exc:
+        said = str(exc)
+    line = (
+        f"BROKEN: {it.file} is not valid YAML (line 1, column 8: a value looks like a date and is none:"
+        f' Python says "{said}"; write a real date, or put the value in quotes) — fix: repair the YAML at'
+        " the place the message names; nothing is checked until the file parses"
+    )
+    it.broken_as_typed(it.s.gate_on(it.s.valid, raw_dials="since: 2026-02-31\n")[0], line)
 
 
 @item(102, "C4b: a dials file that is not a mapping")

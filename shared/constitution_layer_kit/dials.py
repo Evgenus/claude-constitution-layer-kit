@@ -26,7 +26,7 @@ from pathlib import Path
 import yaml
 
 from . import identity, messages
-from .envelope import yaml_error_line
+from .envelope import load_yaml, yaml_error_line
 from .errors import ConfigurationFailure
 from .model import (
     DIALECT,
@@ -93,12 +93,9 @@ def _read(root: Path) -> dict[object, object] | None:
     except OSError as exc:
         raise ConfigurationFailure(messages.c12_dials_unreadable(exc.strerror or type(exc).__name__)) from exc
     try:
-        loaded: object = yaml.safe_load(text)
+        loaded = load_yaml(text)
     except yaml.YAMLError as exc:
         raise ConfigurationFailure(messages.c4_dials_invalid_yaml(yaml_error_line(exc))) from exc
-    except RecursionError as exc:
-        failure = messages.c4_dials_invalid_yaml(messages.detail_nested_too_deeply())
-        raise ConfigurationFailure(failure) from exc
     if loaded is None:
         loaded = {}
     if not isinstance(loaded, dict):
