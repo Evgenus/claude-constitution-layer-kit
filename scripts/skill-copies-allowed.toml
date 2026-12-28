@@ -220,18 +220,6 @@ reason = "its own step 2: what has to be committed or set up in the copy depends
 
 [[allowed]]
 module = "const-referencing"
-block = "Then propose a round and wait for a yes."
-digest = "0b6246ff6b33"
-reason = "drift, to be mended in release 2.16.0: it alone says that its prices come from a small project, which is true of others too"
-
-[[allowed]]
-module = "const-referencing"
-block = "Then propose a round and wait for a yes."
-digest = "c35756ed215c"
-reason = "drift, to be mended in release 2.16.0: it alone says that its prices come from a small project, which is true of others too"
-
-[[allowed]]
-module = "const-referencing"
 block = "2. Make a copy with `--copy <new folder>"
 digest = "c3a417e3e855"
 reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
