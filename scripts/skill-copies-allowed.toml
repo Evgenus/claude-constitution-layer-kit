@@ -94,18 +94,6 @@ reason = "its edit may be one of git's configuration, and the yes to it is the w
 
 [[allowed]]
 module = "const-decision-records"
-block = "Then propose a round and wait for a yes."
-digest = "0b6246ff6b33"
-reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
-
-[[allowed]]
-module = "const-decision-records"
-block = "Then propose a round and wait for a yes."
-digest = "29d404cbdfbf"
-reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
-
-[[allowed]]
-module = "const-decision-records"
 block = "2. Make a copy with `--copy <new folder>"
 digest = "e6b2e0075c02"
 reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
