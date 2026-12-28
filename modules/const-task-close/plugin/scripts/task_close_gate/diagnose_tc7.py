@@ -146,9 +146,11 @@ def chosen(place: Place) -> Change:
     decider = Counter(keys["decider"] for keys in own.values() if keys.get("decider")).most_common(1)[0][0]
     newest = max(own, key=lambda path: (_number(path)[1], path))
     record = os.path.join(folder, _next_name(place, folder, newest))
-    free = [name for name in FOLDERS if answer(place, "grep", "-l", "-F", "-e", name, ref) is None]
+    held = {name: answer(place, "grep", "-z", "-l", "-F", "-e", name, ref) for name in FOLDERS}
+    free = [name for name, files in held.items() if files is None]
     if not free:
-        raise NoTarget(messages.tc0_no_free_name(FOLDERS))
+        first = [(name, str(files).split("\0")[0].removeprefix(f"{ref}:")) for name, files in held.items()]
+        raise NoTarget(messages.tc7_no_free_word(first))
     values = {"title": TITLE, "stakes": "process", "decider": decider}
     common = [key for key in own[newest] if sum(key in keys for keys in own.values()) * 5 >= 4 * len(own)]
     kept = [key for key in common if not KEY_OF_A_YES.search(key)]

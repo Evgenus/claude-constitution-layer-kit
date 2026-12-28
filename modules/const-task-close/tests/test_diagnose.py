@@ -1455,16 +1455,38 @@ def d14_step_that_goes_on(small: Small, form: str) -> None:
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            (f"this file runs the scan and holds `{form}`",),
-            "If that stands on the scan's step or job, a red scan counts as passed, and the change lands.",
-            "Take it off there, if a red scan should stop a change.",
+            (f"a step or a job that runs the scan holds `{form}`",),
+            "A red scan then counts as passed, and the change lands.",
+            f"Take `{form}` off that step or job, if a red scan should stop a change.",
         ),
     )
+
+
+def d14_goes_on_in(small: Small, text: str, path: str = WORKFLOW) -> None:
+    small.ci(text, path=path)
+    only(small.look("D14"), Kind.FACT, "a step or a job that runs the scan holds `continue-on-error: true`")
+
+
+def d14_goes_on_elsewhere(small: Small, text: str) -> None:
+    small.ci(text)
+    quiet(small.look("D14"))
 
 
 def d14_quiet(small: Small, path: str, text: str) -> None:
     small.ci(text, path=path)
     quiet(small.look("D14"))
+
+
+UNSHALLOW = "      - run: git fetch --unshallow\n"
+job_that_goes_on = (
+    f"jobs:\n  a:\n    runs-on: x\n    continue-on-error: true\n    steps:\n{UNSHALLOW}      - run: {CALL}\n"
+)
+step_of_an_action = f"runs:\n  using: composite\n  steps:\n    - run: {CALL}\n      continue-on-error: true\n"
+other_step = f"{CHECKOUT}      - run: {CALL}\n      - run: make\n        continue-on-error: true\n"
+other_job = (
+    f"jobs:\n  a:\n    runs-on: x\n    steps:\n{UNSHALLOW}      - run: {CALL}\n"
+    "  b:\n    runs-on: x\n    continue-on-error: true\n    steps:\n      - run: make\n"
+)
 
 
 @item(62, "D14 tells whether CI runs the scan, over enough history, and can stop a change")
@@ -1490,6 +1512,10 @@ def test_d14(play: Callable[..., None]) -> None:
         partial(d14_step_that_goes_on, form="continue-on-error: true"),
         partial(d14_step_that_goes_on, form="continue-on-error: 'true'"),
         partial(d14_step_that_goes_on, form="continue-on-error: True"),
+        partial(d14_goes_on_in, text=job_that_goes_on),
+        partial(d14_goes_on_in, text=step_of_an_action, path=".github/actions/scan/action.yml"),
+        partial(d14_goes_on_elsewhere, text=other_step),
+        partial(d14_goes_on_elsewhere, text=other_job),
         partial(d14_quiet, path=WORKFLOW, text=f"{CHECKOUT}      - run: {CALL}\n"),
         partial(d14_quiet, path=WORKFLOW, text=change),
         partial(d14_quiet, path=WORKFLOW, text=f"{change}        continue-on-error: false\n"),

@@ -876,9 +876,9 @@ def d14_goes_on(files: Sequence[str], forms: Sequence[str]) -> Seen:
     return Seen(
         Kind.FACT,
         _items(files),
-        (f"this file runs the scan and holds {_items(forms)}",),
-        "If that stands on the scan's step or job, a red scan counts as passed, and the change lands.",
-        "Take it off there, if a red scan should stop a change.",
+        (f"a step or a job that runs the scan holds {_items(forms)}",),
+        "A red scan then counts as passed, and the change lands.",
+        f"Take {_items(forms)} off that step or job, if a red scan should stop a change.",
     )
 
 
@@ -1186,6 +1186,15 @@ def tc6_does_it_ask(tracked: str, out: str) -> str:
 
 def tc6_was_it_asked() -> str:
     return "Did the session ask you what to do with these files before it took them?"
+
+
+def tc7_no_free_word(held: Sequence[tuple[str, str]]) -> str:
+    """Each word of a folder name with the first file that holds it."""
+    shown = ", ".join(f"`{name}` in `{escaped(path)}`" for name, path in held)
+    return (
+        f"each word the scenario can use for its new folder already stands in a file of the project: {shown}."
+        " The scenario finds its change again by such a word, so it cannot run here. Nothing is to be done"
+    )
 
 
 def tc7_no_records() -> str:

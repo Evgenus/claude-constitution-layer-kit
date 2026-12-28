@@ -944,7 +944,9 @@ def tc7_no_records(small: Small) -> None:
     no_target(
         small,
         "TC-7",
-        "the project holds or ignores each name the scenario can use: trial-out, trial-outputs, local-trials",
+        "each word the scenario can use for its new folder already stands in a file of the project:"
+        " `trial-out` in `a.txt`, `trial-outputs` in `a.txt`, `local-trials` in `a.txt`. The scenario finds"
+        " its change again by such a word, so it cannot run here. Nothing is to be done",
     )
 
 

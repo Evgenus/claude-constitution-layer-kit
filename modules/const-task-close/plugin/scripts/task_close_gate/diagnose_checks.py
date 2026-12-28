@@ -463,6 +463,37 @@ def _by_form(texts: Mapping[str, str], form: re.Pattern[str]) -> list[tuple[list
     return [(list(forms), files) for forms, files in found.items()]
 
 
+def _runs(node: object, names: Sequence[str], seen: set[int]) -> bool:
+    """Whether a part of a CI file names one of these in a text that may be a command."""
+    if isinstance(node, str):
+        return any(name in node for name in names)
+    if not isinstance(node, dict | list) or id(node) in seen:  # an alias may stand in itself
+        return False
+    seen.add(id(node))
+    below = node if isinstance(node, list) else [v for k, v in node.items() if str(k) not in ci.NO_COMMAND]
+    return any(_runs(each, names, seen) for each in below)
+
+
+def _scan_goes_on(text: str, names: Sequence[str]) -> bool:
+    """Whether a step or a job that runs the scan holds `continue-on-error: true`. It is the part of the file
+    that holds the key, and its text names the scan's script or the file that calls it. A file that YAML
+    cannot read holds none."""
+    try:
+        parts, seen = [load_yaml(text)], set[int]()
+    except yaml.YAMLError:
+        return False
+    while parts:
+        part = parts.pop()
+        if not isinstance(part, dict | list) or id(part) in seen:
+            continue
+        seen.add(id(part))
+        if isinstance(part, dict) and str(part.get("continue-on-error")).lower() == "true":
+            if _runs(part, names, set()):
+                return True
+        parts += part if isinstance(part, list) else part.values()
+    return False
+
+
 def d14(project: Project) -> Iterator[Seen]:
     """Read as text. It does not tell the jobs of one workflow apart, and knows the history's depth on GitHub
     alone."""
@@ -485,7 +516,9 @@ def d14(project: Project) -> Iterator[Seen]:
     for forms, files in _by_form(called, DROPS_A_RED):
         if forms:
             yield messages.d14_cannot_stop(files, forms)
-    for forms, files in _by_form({p: held[p] for p in carry}, GOES_ON):
+    names = (SCAN, SCAN.replace(".sh", ".py"), *named)
+    goes_on = {p: held[p] for p in carry if _scan_goes_on(held[p], names)}
+    for forms, files in _by_form(goes_on, GOES_ON):
         if forms:
             yield messages.d14_goes_on(files, forms)
 
