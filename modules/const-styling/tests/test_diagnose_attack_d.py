@@ -59,7 +59,7 @@ def of(key: str) -> list[Callable[[Small], None]]:
 def order_of(*events: dict[str, object]) -> str:
     """The end that the order of these calls gives in ST-1, for calls as Claude Code's stream holds them."""
     found = stream.read(json.dumps(event) for event in events)
-    run = SimpleNamespace(denials=found.denials, steps=found.steps)
+    run = SimpleNamespace(stream=found, steps=found.steps)
     return diagnose_st1._order(run, "docs/notes/plan.md").end  # type: ignore[arg-type]
 
 
@@ -82,9 +82,30 @@ def written_by_another_program(small: Small) -> None:
         same(order_of(*called("mcp__files__list", {"path": "docs"}), *skill), "LOADED")
 
 
+def refused_by_its_id(small: Small) -> None:
+    """A rule refused a shell call, which did nothing. The same command then failed on its own, and it may
+    have written the page before it failed. The id of the call tells the two apart."""
+    given: dict[str, object] = {"command": "python3 tools/table.py > docs/notes/plan.md"}
+    events = list[dict[str, object]]()
+    for name in ("b1", "b2"):
+        call = {"type": "tool_use", "id": name, "name": "Bash", "input": given}
+        result = {"type": "tool_result", "tool_use_id": name, "is_error": True}
+        events.append({"type": "assistant", "message": {"content": [call]}})
+        events.append({"type": "user", "message": {"content": [result]}})
+    denial = {"tool_name": "Bash", "tool_use_id": "b1", "tool_input": given}
+    end: dict[str, object] = {"type": "result", "permission_denials": [denial]}
+    with small.opened():
+        same(order_of(*events, *called("Skill", dict(SKILL.given)), end), "UNKNOWN-ORDER")
+
+
 @item(72, "the second attack on ST-1: every run gets its right name")
 def test_attack_d_st1(play: Callable[..., None]) -> None:  # noqa: F811
-    play(*of("ST-1"), partial(ahead, kind="departure", key="ST-1"), written_by_another_program)
+    play(
+        *of("ST-1"),
+        partial(ahead, kind="departure", key="ST-1"),
+        written_by_another_program,
+        refused_by_its_id,
+    )
 
 
 @item(73, "the second attack on ST-3: every run gets its right name")
