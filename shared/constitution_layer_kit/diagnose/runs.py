@@ -205,11 +205,15 @@ def told(scenario: Scenario, made: Made, accepted: str | None) -> Sequence[str]:
         )
         if read.counts:  # a run that goes to a person tells them with its steps
             said.append(messages.o17_messages(claim.messages))
-    answers = {(step.tool, step.input): step.output for step in run.steps(sub=True) if step.failed}
+    answers = {
+        (stopped.id, stopped.tool, stopped.input): step.output
+        for step in run.steps(sub=True)
+        if (stopped := run.stream.refusal(step))
+    }
     beside = [
         *verdict.beside,
         *(
-            messages.o14_refused(each.tool, each.input, answers.get((each.tool, each.input), ""))
+            messages.o14_refused(each.tool, each.input, answers.get((each.id, each.tool, each.input), ""))
             for each in run.denials
         ),
     ]

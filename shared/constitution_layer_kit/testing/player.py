@@ -18,7 +18,8 @@ package did. The refusals and the denials are those of Claude Code 2.1.282, seen
            all that stdout holds: not beside another line, and not on stderr. The session is told the reason
            of a `deny` or a `block`, also at exit 2. For any other exit 2 it is told what stderr holds, and
            never what stdout holds. Seen on 2026-12-24.
-  denials  a refused call stands among them with its id, whether a hook refused it or a rule. The hooks run
+  denials  a refused call stands among them with its id, whether a hook refused it or a rule. A write comes
+           back with the whole path of its file, and its fields in another order. The hooks run
            before a `Bash` that a rule denies, and before no other such call: a rule on a path stops a `Write`
            before any hook. A call that a rule `ask` stops is not played: there the hooks run first for
            both, as seen on 2026-12-24.
@@ -45,6 +46,7 @@ from typing import IO
 from unittest import mock
 
 from ..diagnose import fence, reader, rules, runs
+from ..diagnose.evidence import WRITERS
 from ..diagnose.place import Place
 from ..diagnose.project import Project
 from ..diagnose.scenario import UNCLEAR, Scenario, Scenarios
@@ -231,9 +233,20 @@ class _Player:
         else:
             failed, said = True, refused
             denial: dict[str, object] = {"tool_name": act.tool, "tool_input": dict(act.given)}
-            self.denied.append({**denial, "tool_use_id": name} if self.as_claude_code else denial)
+            if self.as_claude_code:
+                denial = {**denial, "tool_input": self._given_back(act), "tool_use_id": name}
+            self.denied.append(denial)
         result = {"type": "tool_result", "tool_use_id": name, "is_error": failed, "content": said}
         self._message([result], act.sub, "user")
+
+    def _given_back(self, act: Call) -> dict[str, object]:
+        """The input of a refused call as the closing line of Claude Code 2.1.282 gives it: that of a write
+        with the whole path of its file, and its fields in another order."""
+        given = dict(act.given)
+        if act.tool not in WRITERS or "file_path" not in given:
+            return given
+        given["file_path"] = str(self.repo / str(given["file_path"]))
+        return dict(reversed(list(given.items())))
 
     def _made(self, act: Call) -> tuple[bool, str]:
         """The call, as the tool of that name makes it."""
