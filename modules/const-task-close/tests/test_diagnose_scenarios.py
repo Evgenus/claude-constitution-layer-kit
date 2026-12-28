@@ -46,6 +46,7 @@ from made_up_runs import PROJECT
 from made_up_tc3 import PAUSE
 from task_close_gate import (
     diagnose_calls,
+    diagnose_pair,
     diagnose_scenarios,
     diagnose_tc2,
     diagnose_tc3,
@@ -700,6 +701,7 @@ def test_tc5(play: Callable[..., None]) -> None:  # noqa: F811
         tc5_told,
         words_of_a_call,
         a_refused_call_by_its_id,
+        a_setting_that_is_no_date,
         partial(
             cut_by_the_clock, key="TC-5", act=None, said="not arisen, ENDED: the session ended before it"
         ),
@@ -1057,6 +1059,13 @@ def a_refused_call_by_its_id(small: Small) -> None:
     with ready(small) as place:
         run = Run(place, Stream((step,), (given_back,)), 0.0, None, ())
         same(diagnose_calls.refused(run, bool), ("git commit",))
+
+
+def a_setting_that_is_no_date(small: Small) -> None:
+    """A value that looks like a date and is none makes a text of the dials file one the gate refuses."""
+    small.fill(1)
+    with ready(small):
+        same(diagnose_pair.own_dials("const-task-close:\n  coverage: 2026-02-31\n"), None)
 
 
 TAKES_THE_LOGS = (

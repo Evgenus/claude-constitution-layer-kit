@@ -878,6 +878,16 @@ def d9_change_older_than_the_map(small: Small) -> None:
     quiet(small.look("D9"), "the last 1 landed change, as far back as the map of today goes")
 
 
+def d9_older_map_with_no_such_date(small: Small) -> None:
+    small.pair("src/*")
+    whole = (small.root / "constitution.yaml").read_text(encoding="utf-8")
+    small.write("constitution.yaml", whole + "since: 2026-02-31\n")
+    small.commit("a date that no calendar has")
+    small.write("constitution.yaml", whole)
+    small.commit("the map of today")
+    quiet(small.look("D9"), "the last 1 landed change, as far back as the map of today goes")
+
+
 def d9_map_not_committed(small: Small) -> None:
     small.pair("src/*")
     idle(small.look("D9"), "the map of today is newer than every landed change")
@@ -906,6 +916,7 @@ def test_d9(play: Callable[..., None]) -> None:
         d9_first_commit_is_no_change,
         d9_change_older_than_the_map,
         d9_map_not_committed,
+        d9_older_map_with_no_such_date,
         d9_no_trunk,
     )
 

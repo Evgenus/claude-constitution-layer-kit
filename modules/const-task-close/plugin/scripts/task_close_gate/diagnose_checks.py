@@ -15,7 +15,7 @@ from constitution_layer_kit.diagnose.claude import SHARED, USERS, can_answer, pl
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.rules import fits
-from constitution_layer_kit.envelope import parse_envelope
+from constitution_layer_kit.envelope import load_yaml, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import STOP, MetaType, Severity, Status
 from constitution_layer_kit.repository import is_markdown
@@ -309,7 +309,7 @@ def _landed(project: Project) -> tuple[list[str], str | None]:
 
 def _map_at(project: Project, commit: str) -> tuple[tuple[Pair, ...], str] | None:
     try:
-        held: object = yaml.safe_load(project.in_copy("show", f"{commit}:{project.gate.dials_file}"))
+        held = load_yaml(project.in_copy("show", f"{commit}:{project.gate.dials_file}"))
         mine = held.get(project.gate.namespace) if isinstance(held, dict) else None
         read = dials.parse(mine if isinstance(mine, dict) else {})
     except (CouldNotRun, ConfigurationFailure, yaml.YAMLError, RecursionError):
