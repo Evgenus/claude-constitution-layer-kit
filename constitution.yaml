@@ -988,13 +988,17 @@ const-doc-budgets:                    # a character ceiling per group of documen
       window:
         from: 2026-11-26
         to: 2026-12-26
+    # kernel, 2026-12-28: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest, the page at
+    # 14,513 characters, plus 10 %, rounded up to 1,000, which is the number it had. The page moved to its folder on
+    # 2026-10-29 and the history is read by path, so the earlier window held 10 days of data (the decider's pick of
+    # 2026-12-28 in chat).
     - name: kernel
       paths: *kernel
       max: 16000
       level: error
       window:
-        from: 2026-10-09
-        to: 2026-11-08
+        from: 2026-11-28
+        to: 2026-12-28
     # install-guide, first set 2026-10-01 at 15,000 from one day of data; 2026-11-08: set from the guide shortened as far
     # as its rulings allow (the decider's pick D4 of 2026-11-08 in chat), 25,543 characters, plus 10 %, rounded up to 1,000.
     # Not the window's longest, 26,733 characters, before the cut.
@@ -1089,13 +1093,17 @@ const-doc-budgets:                    # a character ceiling per group of documen
       window:
         from: 2026-10-09
         to: 2026-11-08
-    - name: guide-pages   # set 2026-11-09 on the pages' first day: docs/guide/developing-a-module.md at 16,242 characters plus 10 %, rounded up to 1,000; at warning until 30 days of data (decision dec-0115-long-documents-split-and-carry-entries-follow-moved-text, R10)
+    # guide-pages, 2026-12-28: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest,
+    # docs/guide/gate-list-and-ci.md at 21,026 characters, plus 10 %, rounded up to 1,000, and moved to error. It was set
+    # on the pages' first day, 2026-11-09, at 18,000, and stood at warning until 30 days of data were there (decision
+    # dec-0115-long-documents-split-and-carry-entries-follow-moved-text, R10).
+    - name: guide-pages
       paths: *guide_pages
-      max: 18000
-      level: warning
+      max: 24000
+      level: error
       window:
-        from: 2026-11-09
-        to: 2026-11-09
+        from: 2026-11-28
+        to: 2026-12-28
     # readme, 2026-12-15: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest, the README at
     # 9,505 characters, plus 10 %, rounded up to 1,000. The change of decision dec-0147-install-pages-give-dial-guidance-under-headings
     # added the column "Settings" to the module table, which took the README over the 9,000 the ceiling stood at.
@@ -1107,14 +1115,18 @@ const-doc-budgets:                    # a character ceiling per group of documen
       window:
         from: 2026-11-15
         to: 2026-12-15
+    # module-skills, 2026-12-28: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest,
+    # modules/const-catalogs/plugin/skills/catalog-item/SKILL.md at 10,993 characters, plus 10 %, rounded up to 1,000.
+    # The skills moved to their folders on 2026-10-21 and the history is read by path, so the earlier window held 18 days
+    # of data (the decider's pick of 2026-12-28 in chat).
     - name: module-skills   # every file of a module's skills, SKILL.md and the files beside it
       paths:
         - "modules/*/plugin/skills/**/*.md"
-      max: 11000
+      max: 13000
       level: error
       window:
-        from: 2026-10-09
-        to: 2026-11-08
+        from: 2026-11-28
+        to: 2026-12-28
     # install-notes, 2026-12-13: re-set by the rule at the key `ceilings` from the 30 days of its window. The longest note,
     # the install note of module const-interaction, stood 9 characters under the old number, and the change that corrects
     # that module's destructive-command gate adds to it.
