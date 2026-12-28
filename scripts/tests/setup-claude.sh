@@ -78,11 +78,13 @@ holds() {
     if "$@" >/dev/null 2>&1; then echo "ok    $label"; else echo "WRONG $label — $*"; failed=1; fi
 }
 
-mkclone() {  # mkclone <dir>: a repository holding the scripts the cases run
+# the pin is made up, as the lines typed here are, so that a move of the kit's own leaves them right
+mkclone() {  # mkclone <dir>: a repository holding the scripts the cases run, and a pin
     git init -q -b main "$1" && mkdir "$1/scripts" && cp "$kit/.gitignore" "$1/" || exit 1
-    for f in setup-claude.sh gate-list.sh claude-code.version check-bare-install.py check-install-guide.py kit_check.py kit_listing.py kit_module_doc.py kit_install.py; do
+    for f in setup-claude.sh gate-list.sh check-bare-install.py check-install-guide.py kit_check.py kit_listing.py kit_module_doc.py kit_install.py; do
         cp "$kit/scripts/$f" "$1/scripts/" || exit 1
     done
+    echo 2.1.282 >"$1/scripts/claude-code.version"
     git -C "$1" add -A && git -C "$1" -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m kit || exit 1
 }
 
