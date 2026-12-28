@@ -37,7 +37,7 @@ The documents a project governs are read by people whose first language is not E
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). Check D14 judges its entries. The runner tells a deviation as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)), tried through this module's entry. The price stands with each scenario. |
 
-Rows another place homes: [A10.2](../../docs/requirements.md#a10-2) is module `const-interaction`'s, whose session-start rule carries it. It does so since a reply is no file and no hook sees it. The one measurement possible, Vale over the last reply at `Stop`, was found and rejected as judgment dressed as a check (e2 of the comparison). This module names the chat half in [§11](#t11) and ships nothing for it. [A9.4](../../docs/requirements.md#a9-4) is module `const-styling`'s. Its twelve signatures do not graduate, since the departures dial has no Vale form. A second home per rule would also cross [law 1 of CLAUDE.md](../../CLAUDE.md#law-1) and [law 3 of CLAUDE.md](../../CLAUDE.md#law-3). The path is kept for rules about words, sentence-case headings first, deferred in [§12](#t12). The ruling is in sections 6 and 7 of [dec-0046-language-module-rulings](../../docs/decisions/dec-0046-language-module-rulings.md).
+Rows another place homes: [A10.2](../../docs/requirements.md#a10-2) is module `const-interaction`'s, whose session-start rule carries it. It does so since a reply is no file and no hook sees it. The one measurement possible, Vale over the last reply at `Stop`, was found and rejected as judgment dressed as a check (e2 of the comparison). This module names the chat half in [§11](#t11). It teaches the model no rule for it, and ships no skill and no check. Only its effect report looks at chat: W7 of [§13](#t13) counts the final replies, where a reader is asked. [A9.4](../../docs/requirements.md#a9-4) is module `const-styling`'s. Its twelve signatures do not graduate, since the departures dial has no Vale form. A second home per rule would also cross [law 1 of CLAUDE.md](../../CLAUDE.md#law-1) and [law 3 of CLAUDE.md](../../CLAUDE.md#law-3). The path is kept for rules about words, sentence-case headings first, deferred in [§12](#t12). The ruling is in sections 6 and 7 of [dec-0046-language-module-rulings](../../docs/decisions/dec-0046-language-module-rulings.md).
 
 <a id="t4"></a>
 ## 4. Decisions
@@ -213,7 +213,7 @@ Each pair reads *violates / complies*. The gate's own lines are numbers. The pai
 - **8a.** "The `departures` dial stays empty" for a reader who has not met the dial → the term undefined. / "The `departures` dial, the list of documents that stand as written, stays empty" — one clause at first use.
 - **8b.** A term defined in a glossary two sections after its first use → defined too late / the term defined in one clause where it first appears.
 
-**[A10.2](../../docs/requirements.md#a10-2) — the chat half**, the sibling's row this module ships nothing for
+**[A10.2](../../docs/requirements.md#a10-2) — the chat half**, the sibling's row, for which this module teaches no rule and ships no check
 
 **9.** A reply in chat of 70-word sentences → the sibling's session-start rule, no measurement / the last reply run through Vale at `Stop` — rejected. The reply is shown before the hook runs, and a block there is a second reply that restates the first.
 
@@ -337,7 +337,7 @@ Runner: `python3 -m pytest tests` from the module's folder, the run the kit make
 
 **Kernel alone, with that package installed:** the hook and the scan cover every Markdown file at the defaults. That holds on a bare repository with a `constitution.yaml` that holds `module_prefix` and no key of this namespace. The skill carries the six advisory rules. With no `constitution.yaml` at all every run is the shared visible skip naming the file.
 
-**When module `const-interaction` is installed,** its session-start rule carries the chat half of the language aspect — plain chat language for the same reader. No hook can measure it. This module ships the document half alone. **When module `const-styling` is installed,** its scan holds the twelve markup signatures and this gate holds the prose. A rule about words that the styling guide founds may graduate here ([§12](#t12)). **When module `const-meta-types` is installed,** the envelope this gate blanks is checked there. Each is an optional enhancement; every rule here runs with the kernel alone.
+**When module `const-interaction` is installed,** its session-start rule carries the chat half of the language aspect — plain chat language for the same reader. No hook can measure it. This module teaches and checks the document half alone. Only its effect report looks at chat, by W7 of [§13](#t13). **When module `const-styling` is installed,** its scan holds the twelve markup signatures and this gate holds the prose. A rule about words that the styling guide founds may graduate here ([§12](#t12)). **When module `const-meta-types` is installed,** the envelope this gate blanks is checked there. Each is an optional enhancement; every rule here runs with the kernel alone.
 
 <a id="t12"></a>
 ## 12. Deferred
