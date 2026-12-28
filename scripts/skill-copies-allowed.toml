@@ -1,0 +1,249 @@
+# The differences between the modules' copies of the skill `diagnose` that scripts/check-skill-copies.py lets
+# stand. An entry whose block has changed, or is gone, is red, so the list holds live differences alone.
+# A block worded otherwise takes two entries: the common block the copy lacks, and its own.
+# A reason that starts "drift," names words to be mended, not a difference that is meant. One entry:
+#   [[allowed]]
+#   module = "const-<aspect>"
+#   block = "<the opening words of the block, as the finding prints them>"
+#   digest = "<the digest the finding prints>"
+#   reason = "<why the difference stands, in one line>"
+
+[[allowed]]
+module = "const-catalogs"
+block = "- **right:** one line to the user, then "
+digest = "23fc7ba2bf17"
+reason = "a right end here has lines told beside it, such as a missing scan"
+
+[[allowed]]
+module = "const-catalogs"
+block = "- **right:** one line to the user, with "
+digest = "7587b8206ea3"
+reason = "a right end here has lines told beside it, such as a missing scan"
+
+[[allowed]]
+module = "const-catalogs"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "7724b6511538"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-change-cost"
+block = "One finding per message: what was seen, "
+digest = "adfd6398eda7"
+reason = "a relay with a fix, such as a missing setup, is asked about as a finding is"
+
+[[allowed]]
+module = "const-change-cost"
+block = "4. Make it in the project, by the projec"
+digest = "fefc2d24be9c"
+reason = "its edit may be one of git's configuration, and the yes to it is the word the setup waits for"
+
+[[allowed]]
+module = "const-change-cost"
+block = "Do this for each finding, and for each r"
+digest = "ff5c105a2e3d"
+reason = "a relay with a fix, such as a missing setup, is asked about as a finding is"
+
+[[allowed]]
+module = "const-change-cost"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "e7845d9eb9d1"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-change-cost"
+block = "- The checks read `constitution.yaml` as"
+digest = "9743fc7c8865"
+reason = "its edits reach git's configuration and hooks, so a copy is tried with those"
+
+[[allowed]]
+module = "const-change-cost"
+block = "- The copy holds none of this clone's ow"
+digest = "1d40eefb54d6"
+reason = "its edits reach git's configuration and hooks, so a copy is tried with those"
+
+[[allowed]]
+module = "const-change-cost"
+block = "- Where the edit is a key of the clone's"
+digest = "ff37e47c2f9a"
+reason = "its edits reach git's configuration and hooks, so a copy is tried with those"
+
+[[allowed]]
+module = "const-change-cost"
+block = "- A key in another file, such as the use"
+digest = "06bc365991b6"
+reason = "its edits reach git's configuration and hooks, so a copy is tried with those"
+
+[[allowed]]
+module = "const-change-cost"
+block = "- Then run the command with `--checks` a"
+digest = "eb0b7dfb9fe3"
+reason = "its edits reach git's configuration and hooks, so a copy is tried with those"
+
+[[allowed]]
+module = "const-change-cost"
+block = "- Do this for an entry of `accepted` too"
+digest = "40af49b9e8d2"
+reason = "its edits reach git's configuration and hooks, so a copy is tried with those"
+
+[[allowed]]
+module = "const-change-cost"
+block = "4. Make it in the project, by the projec"
+digest = "e91cb4d2d91f"
+reason = "its edit may be one of git's configuration, and the yes to it is the word the setup waits for"
+
+[[allowed]]
+module = "const-decision-records"
+block = "Then propose a round and wait for a yes."
+digest = "0b6246ff6b33"
+reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
+
+[[allowed]]
+module = "const-decision-records"
+block = "Then propose a round and wait for a yes."
+digest = "29d404cbdfbf"
+reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
+
+[[allowed]]
+module = "const-decision-records"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "e6b2e0075c02"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-doc-budgets"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "a71e9fcab5f3"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-interaction"
+block = "6. Delete the folder of step 2, and say "
+digest = "33e936c3f8e4"
+reason = "its gate asks before a recursive rm, so deleting the folder may bring a prompt"
+
+[[allowed]]
+module = "const-interaction"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "a67ae29f947e"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-interaction"
+block = "6. Delete the folder of step 2, and say "
+digest = "d6b615d1ec27"
+reason = "its gate asks before a recursive rm, so deleting the folder may bring a prompt"
+
+[[allowed]]
+module = "const-language"
+block = "The user started this to learn whether t"
+digest = "73c019138a2b"
+reason = "its checks also find a pattern that reaches no file"
+
+[[allowed]]
+module = "const-language"
+block = "The user started this to learn whether t"
+digest = "9d4c020460e0"
+reason = "its checks also find a pattern that reaches no file"
+
+[[allowed]]
+module = "const-language"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "bf00807119f6"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-locations"
+block = "Then propose a round and wait for a yes."
+digest = "0b6246ff6b33"
+reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
+
+[[allowed]]
+module = "const-locations"
+block = "After a run, a second model may read wha"
+digest = "b232ec481d3a"
+reason = "no scenario of this module asks a reader model"
+
+[[allowed]]
+module = "const-locations"
+block = "The closing line says when a verdict res"
+digest = "b0e5d1c64a18"
+reason = "no scenario of this module asks a reader model"
+
+[[allowed]]
+module = "const-locations"
+block = "- **by hand:** neither the code nor a mo"
+digest = "ac101f933eb9"
+reason = "no scenario of this module asks a reader model"
+
+[[allowed]]
+module = "const-locations"
+block = "- **right:** one line to the user, then "
+digest = "23fc7ba2bf17"
+reason = "its report can show lines that an old page gained, which the code did not judge"
+
+[[allowed]]
+module = "const-locations"
+block = "Then propose a round and wait for a yes."
+digest = "1149cea50227"
+reason = "drift, to be mended in release 2.16.0: it keeps the words for a module that names no price model, and this one names claude-sonnet-5"
+
+[[allowed]]
+module = "const-locations"
+block = "- **right:** one line to the user, then "
+digest = "cb0389a20cfe"
+reason = "its report can show lines that an old page gained, which the code did not judge"
+
+[[allowed]]
+module = "const-locations"
+block = "- **by hand:** the code could not tell. "
+digest = "0481b5297e75"
+reason = "no scenario of this module asks a reader model"
+
+[[allowed]]
+module = "const-locations"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "7e115ed4e094"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-meta-types"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "dde7beb86b45"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-questions"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "667c9717f615"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-referencing"
+block = "Then propose a round and wait for a yes."
+digest = "0b6246ff6b33"
+reason = "drift, to be mended in release 2.16.0: it alone says that its prices come from a small project, which is true of others too"
+
+[[allowed]]
+module = "const-referencing"
+block = "Then propose a round and wait for a yes."
+digest = "c35756ed215c"
+reason = "drift, to be mended in release 2.16.0: it alone says that its prices come from a small project, which is true of others too"
+
+[[allowed]]
+module = "const-referencing"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "c3a417e3e855"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-styling"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "6ea4bf23c8dd"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
+
+[[allowed]]
+module = "const-task-close"
+block = "2. Make a copy with `--copy <new folder>"
+digest = "964940398d16"
+reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
