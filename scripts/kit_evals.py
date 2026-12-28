@@ -51,6 +51,7 @@ import hashlib
 import json
 import re
 import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -183,18 +184,23 @@ def shared_files(root: Path) -> list[tuple[str, Path]]:
     return sorted((f"<kit>/{path}", root / path) for path in tracked(root, SHARED))
 
 
-def eval_hash(root: Path, module: str) -> str:
+def files_hash(named: Iterable[tuple[str, Path]]) -> str:
+    """The hash of these files, each with its name, in the order given."""
     digest = hashlib.sha256()
+    for name, path in named:
+        data = path.read_bytes()
+        digest.update(name.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0" + data)
+    return f"sha256:{digest.hexdigest()}"
+
+
+def eval_hash(root: Path, module: str) -> str:
     image = root / EVAL_IMAGE
     named = [
         *eval_files(root, module),
         *shared_files(root),
         *([(f"<kit>/{EVAL_IMAGE}", image)] if image.is_file() else []),
     ]
-    for name, path in named:
-        data = path.read_bytes()
-        digest.update(name.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0" + data)
-    return f"sha256:{digest.hexdigest()}"
+    return files_hash(named)
 
 
 def dirty(root: Path, module: str) -> list[str]:

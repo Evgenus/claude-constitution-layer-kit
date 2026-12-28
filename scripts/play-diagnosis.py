@@ -7,7 +7,13 @@ needs no credential. It is no gate and stands in no list: CI runs on Linux, whic
 module's tests play the same runs there with no fence and no Claude Code. Run it by hand on a change of the
 runner, of a scenario or of the Claude Code pin, and give its closing line, which names the version.
 
-  python3 scripts/play-diagnosis.py [--module const-x] [--project FOLDER]... [--only WORD]
+  python3 scripts/play-diagnosis.py [--module const-x] [--runs-only] [--project FOLDER]... [--only WORD]
+
+A play with no `--only` and no `--project`, all of it held, on the pinned Claude Code, writes its receipts to
+scripts/play-receipts.json: that of `shared`, the machine part, and that of the module. With `--runs-only`
+the machine part is left out and the module's receipt alone is written: after one whole play, each other
+module needs only its runs. `scripts/check-play-receipts.py` holds that the receipts are current;
+`scripts/kit_play_receipts.py` says what their hashes cover.
 
 It plays, in this order:
   the fence     each thing a session must not reach is tried inside the fence and outside it. Outside is the
@@ -62,6 +68,9 @@ from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from unittest import mock
+
+import kit_play_receipts
+from kit_module_doc import DocumentError
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT / "shared"))  # kit-side tooling only
@@ -977,6 +986,28 @@ def staged(module: str, scratch: Path) -> Stage:
     return Stage(gate, handed, given, files_held, tools.claude(os.environ, ()), scratch, bool(waiting))
 
 
+def machine_part(stage: Stage, small: Sequence[Path], tally: Tally) -> None:
+    """All that is the same whichever module is played."""
+    scratch = stage.scratch
+    play_fence(stage, small[0], tally)
+    for kind in CREDENTIALS:
+        for scrub_off in (False, True):
+            play_sign_in(stage, small[0], tally, kind, scrub_off)
+    for kind in CREDENTIALS:
+        play_settings(stage, scratch / "named", tally, kind)
+    play_other_settings(stage, scratch / "others", tally)
+    play_written_settings(stage, scratch / "written", tally)
+    play_worktree(stage, scratch / "worktree", tally)
+    play_rules(stage, small[0], tally)
+    play_reads(stage, small[0], tally)
+    play_hooks(stage, scratch, tally)
+    play_cap(stage, small[0], tally)
+    play_leftovers(stage, small[1], tally)
+    for kind in CREDENTIALS:
+        play_reader(stage, small[0], tally, kind)
+    play_reader_past_its_cap(stage, small[0], tally)
+
+
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="play-diagnosis", description="plays a module's diagnosis on macOS")
     parser.add_argument("--module", default="const-task-close")
@@ -984,10 +1015,28 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument(
         "--only", default="", help="the made-up runs whose scenario or name holds this word, and nothing else"
     )
+    parser.add_argument(
+        "--runs-only", action="store_true", help="the module's runs and the sample runs, not the machine part"
+    )
     asked = parser.parse_args(argv)
     if platform.system() != "Darwin":
         print("BROKEN: the fence exists on macOS alone — fix: run the play there", file=sys.stderr)
         return EXIT_BROKEN
+    machine = not (asked.only or asked.runs_only)
+    owners = [kit_play_receipts.SHARED] if machine else []
+    given = [word for word, used in (("--only", asked.only), ("--project", asked.project)) if used]
+    partial_play = f"a play with {' and '.join(given)} is no whole play" if given else ""
+    try:
+        return kit_play_receipts.recorded(
+            KIT, [*owners, asked.module], partial_play, partial(played_whole, asked, machine)
+        )
+    except (kit_play_receipts.PlayError, DocumentError) as bad:
+        print(f"BROKEN: {bad}", file=sys.stderr)
+        return EXIT_BROKEN
+
+
+def played_whole(asked: argparse.Namespace, machine: bool) -> kit_play_receipts.Closing | None:
+    """The play that was asked for, and what its closing line says; None where it could not be made."""
     tally = Tally()
     scratch = Path(os.path.realpath(tempfile.mkdtemp(prefix="play-")))
     try:
@@ -997,34 +1046,19 @@ def main(argv: Sequence[str]) -> int:
         ).stdout
         small = [small_project(scratch / "projects", commits, stage.files) for commits in (1, 2)]
         fence.tried(scratch)
-        if not asked.only:
-            play_fence(stage, small[0], tally)
-            for kind in CREDENTIALS:
-                for scrub_off in (False, True):
-                    play_sign_in(stage, small[0], tally, kind, scrub_off)
-            for kind in CREDENTIALS:
-                play_settings(stage, scratch / "named", tally, kind)
-            play_other_settings(stage, scratch / "others", tally)
-            play_written_settings(stage, scratch / "written", tally)
-            play_worktree(stage, scratch / "worktree", tally)
-            play_rules(stage, small[0], tally)
-            play_reads(stage, small[0], tally)
-            play_hooks(stage, scratch, tally)
-            play_cap(stage, small[0], tally)
-            play_leftovers(stage, small[1], tally)
-            for kind in CREDENTIALS:
-                play_reader(stage, small[0], tally, kind)
-            play_reader_past_its_cap(stage, small[0], tally)
+        if machine:
+            machine_part(stage, small, tally)
         for real in [*small, *(folder.resolve() for folder in asked.project)]:
             play_runs(stage, real, tally, asked.only)
     except ConfigurationFailure as failure:
         print(failure.broken.render(), file=sys.stderr)
-        return EXIT_BROKEN
+        return None
     finally:
         files.gone(scratch)
-    where = f"macOS {platform.mac_ver()[0]}, Claude Code {version.split()[0] if version else 'unknown'}"
+    macos, claude = platform.mac_ver()[0], version.split()[0] if version else "unknown"
+    where = f"macOS {macos}, Claude Code {claude}"
     print(f"{tally.held} held, {tally.wrong} did not, {tally.silent} showed nothing. {where}.")
-    return EXIT_RED if tally.wrong else EXIT_GREEN
+    return kit_play_receipts.Closing(tally.held, tally.wrong, tally.silent, claude, macos)
 
 
 if __name__ == "__main__":
