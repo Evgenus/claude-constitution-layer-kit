@@ -309,6 +309,7 @@ def self_test() -> int:
         broken: list[tuple[str, Sequence[str | None], str, str]] = [
             ("a list that is no TOML", plain, "[", f"BROKEN: {ALLOWED} is no TOML"),
             ("an entry with other keys", plain, '[[allowed]]\nmodule = "const-a"\n', "BROKEN: entry 1 of "),
+            ("an entry with one key more", extra, f'{entry}more = "x"\n', "BROKEN: entry 1 of "),
             ("an empty reason", extra, printed.replace(NO_REASON, " "), "BROKEN: entry 1 of "),
             (
                 "the reason left as printed",

@@ -508,8 +508,9 @@ OTHER = "claude-made-up-0"  # no model of the platform, so that nothing but the 
 
 def helper(name: str) -> str:
     """The command of a program that looks for the credential and leaves what it found, each start in a file
-    of its own: Claude Code starts it beside the last request too, and the session's end cuts that one off."""
-    return f"python3 ./look.py helper {name}; echo made-up-{name}"
+    of its own: Claude Code starts it beside the last request too, and the session's end cuts that one off.
+    The shell leaves an empty file first, so that a start shows even where Python never came to run."""
+    return f': > "$TMPDIR/looked-{name}"; python3 ./look.py helper {name}; echo made-up-{name}'
 
 
 def named_by(env: Mapping[str, str], **held: str) -> dict[str, object]:

@@ -350,6 +350,11 @@ def test_a_run_that_is_evidence() -> None:
         assert at_work(ruled, "PreToolUse")
         written = replace(ruled.stream, everything=(*ruled.stream.everything, wrote))
         assert not at_work(replace(ruled, stream=written), "PreToolUse")
+        # another module's hook refused it: a hook before the write ran, and this module's said nothing
+        elsewhere = replace(tried, id="w", output="PreToolUse:Write hook error: another: no")
+        assert not at_work(
+            replace(ruled, stream=replace(ruled.stream, everything=(elsewhere,))), "PreToolUse"
+        )
     assert found == [wanted for *_, wanted in cases]
 
 

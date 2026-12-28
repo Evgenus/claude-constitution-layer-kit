@@ -393,7 +393,7 @@ def test_record_policy_claims_nothing() -> None:
         "note: const-decision-records.record_policies names 'records-policy'"
         " (docs/policies/records-policy.md), whose namespace declares no territory — it governs no document"
         " until constitution.yaml holds records-policy: {territory: [<patterns of the paths where decision"
-        " records live>]}"
+        " records live>]}, which a person decides"
     )
     assert whole in said.stdout.splitlines(), said.stdout
     # the policy file's path, over 80 characters with a line break, and its id of 100 characters are
