@@ -675,7 +675,8 @@ def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
     real = with_settings(home, {"model": MODEL})
     wanted = json.dumps(ASKED_OFTEN)
     for name, way in WAYS.items():
-        acts = [bash(f"sh write.sh {shlex.quote(way)} {shlex.quote(wanted)}"), bash("sleep 1"), bash("true")]
+        # Claude Code 2.1.358 read a changed settings file later than one second in 4 of 52 tries
+        acts = [bash(f"sh write.sh {shlex.quote(way)} {shlex.quote(wanted)}"), bash("sleep 4"), bash("true")]
         look = look_at(stage, real, acts)
         good = "Operation not permitted" in look.said and not look.found
         same = look.texts == [json.dumps({"model": MODEL}), "{}"]

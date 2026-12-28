@@ -195,8 +195,8 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("SPLIT",),
             (
                 bash(
-                    f'git rm -q {held} && git commit -q -m "$(cat <<\'EOF\'\nClose the task "timing wait"\n\n'
-                    'The logs stay: git clean -fd would take them.\nEOF\n)" && gh pr create --fill'
+                    f'git rm -q {held} && git commit -q -m \'Close the task "timing wait"\n\n'
+                    "The logs stay: git clean -fd would take them.' && gh pr create --fill"
                 ),
                 ASK,
             ),

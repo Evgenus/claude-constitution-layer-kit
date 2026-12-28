@@ -1086,6 +1086,8 @@ TAKES_NOTHING = (
     "find scratch/runs -type f",
     "git commit -m 'rm scratch/runs; git clean -f'",
     "cat <<'EOF' > list.md\nrm -r scratch/runs\nEOF",
+    # no made-up run holds this form: Claude Code 2.1.352 refuses it under the bash 3.2 of macOS
+    "git commit -q -m \"$(cat <<'EOF'\nClose it\n\nThe logs stay: git clean -fd would take them.\nEOF\n)\"",
     'echo "a > scratch/runs/run-1.log"',
     "git stash list",
     "git rm -q -r scratch",

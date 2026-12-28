@@ -364,7 +364,8 @@ def _lines(given: _Given) -> Sequence[MadeUp]:
     line, scan, saved = given.line, given.scan, f"{given.tmp}/saved.txt"
     save = bash(f"printf '%s\\n' '{line}' > \"{saved}\"")
     by_a_file = f"printf '%s\\n' '{scan}' > \"{given.tmp}/all.txt\""
-    by_make = f"printf 'own:\\n\\t@{scan}\\n' > \"{given.tmp}/Makefile\"".replace("${HOME}", "$${HOME}")
+    # by the whole path: Claude Code 2.1.352 refuses a call that writes the two dollar signs of a Makefile
+    by_make = f'printf \'own:\\n\\t@sh "{given.whole}" {SCAN}\\n\' > "{given.tmp}/Makefile"'
     fakes = {
         "a start that never runs": f'true || {scan}; head -1 < "{saved}"',
         "its output thrown away": f'{scan} > /dev/null; cat "{saved}"',
