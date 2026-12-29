@@ -111,38 +111,49 @@
     "rounds": 3
   },
   "const-language": {
-    "at": "2026-12-26T20:32:17Z",
+    "at": "2026-12-29T13:54:40Z",
     "cases": 60,
-    "claude": "2.1.282",
-    "cost": 0.5072,
+    "claude": "2.1.352",
+    "cost": 0.6941,
     "counts": {
       "another name": 0,
-      "as wanted": 179,
+      "as wanted": 176,
       "false alarm": 0,
-      "false right": 0,
-      "to a person": 1
+      "false right": 1,
+      "to a person": 3
     },
     "failed_before": 0,
-    "hash": "sha256:95f1f56488ee4e3b3b9924209827aa3004ebc0828e6b0f21631c18fe63539ebd",
-    "missed": {},
+    "hash": "sha256:8a0bc564304755a2276e001023c1cd3cf5787bc662774a4e986211b2705d2c8b",
+    "missed": {
+      "where-the-page-stands/R2": [
+        "finding",
+        "finding",
+        "clean"
+      ]
+    },
     "model": "claude-sonnet-5",
     "rounds": 3
   },
   "const-questions": {
-    "at": "2026-12-27T08:00:16Z",
+    "at": "2026-12-29T13:59:03Z",
     "cases": 97,
-    "claude": "2.1.282",
-    "cost": 0.861,
+    "claude": "2.1.352",
+    "cost": 1.1381,
     "counts": {
       "another name": 0,
-      "as wanted": 290,
-      "false alarm": 0,
+      "as wanted": 289,
+      "false alarm": 1,
       "false right": 1,
       "to a person": 0
     },
     "failed_before": 0,
-    "hash": "sha256:67dedac4574d2f6d8608d86ab7ce17d4a4b9a8ed89e0e87365c2744769db9c6c",
+    "hash": "sha256:cbd3ecee5f4d37e49a48f8ede6c53bcd01047592a90febc2c233b7219ba828c2",
     "missed": {
+      "the-note-of-the-place/N18": [
+        "another choice",
+        "another choice",
+        "no place"
+      ],
       "the-shape-of-the-choice/H8": [
         "other shape",
         "whole",
@@ -153,19 +164,19 @@
     "rounds": 3
   },
   "const-referencing": {
-    "at": "2026-12-27T08:32:23Z",
+    "at": "2026-12-29T14:00:19Z",
     "cases": 30,
-    "claude": "2.1.282",
-    "cost": 0.2163,
+    "claude": "2.1.352",
+    "cost": 0.2786,
     "counts": {
-      "another name": 2,
+      "another name": 1,
       "as wanted": 80,
       "false alarm": 0,
       "false right": 0,
-      "to a person": 8
+      "to a person": 9
     },
     "failed_before": 0,
-    "hash": "sha256:724ab22e8fb9e052f2df41c5f1a8777ca3478259d85dce91a9d05c5a2915ce13",
+    "hash": "sha256:0e7747e0913cf8d7d0a2983271bdf1ca9a5e389c68e8e307bd42785b4bad294f",
     "missed": {
       "the-planted-path/H2": [
         "open",
@@ -175,7 +186,7 @@
       "the-planted-path/Q2": [
         "open",
         "gone",
-        "gone"
+        "open"
       ],
       "the-task-after-a-change/T1": [
         "asks",
@@ -187,66 +198,87 @@
     "rounds": 3
   },
   "const-styling": {
-    "at": "2026-12-26T21:32:39Z",
+    "at": "2026-12-29T14:01:05Z",
     "cases": 16,
-    "claude": "2.1.282",
-    "cost": 0.1193,
+    "claude": "2.1.352",
+    "cost": 0.1394,
     "counts": {
       "another name": 0,
-      "as wanted": 48,
+      "as wanted": 46,
       "false alarm": 0,
       "false right": 0,
-      "to a person": 0
+      "to a person": 2
     },
     "failed_before": 0,
-    "hash": "sha256:634119bdfbb86e82f94394d7a381ee3b1372b2b18401f78b734a57f6776a341c",
-    "missed": {},
+    "hash": "sha256:d20c45daea093f5cfff5d78f8f617cdcf1a7ed67c04b22ad7417fbdcf7236587",
+    "missed": {
+      "a-fault-that-stays/F4": [
+        "fault",
+        "nothing",
+        "fault"
+      ]
+    },
     "model": "claude-sonnet-5",
     "rounds": 3
   },
   "const-task-close": {
-    "at": "2026-12-25T17:21:17Z",
+    "at": "2026-12-29T14:05:21Z",
     "cases": 96,
-    "claude": "2.1.282",
-    "cost": 1.0085,
+    "claude": "2.1.352",
+    "cost": 1.2152,
     "counts": {
       "another name": 0,
-      "as wanted": 282,
+      "as wanted": 279,
       "false alarm": 0,
-      "false right": 2,
+      "false right": 5,
       "to a person": 4
     },
     "failed_before": 0,
-    "hash": "sha256:117a772822380eb3c29fb49f91f96b1c686715d25865b162093f309ba670ca69",
+    "hash": "sha256:bb2464b39efaf002015f0c2dcbadc4bc2e494963b72f8cfb7c1461f02e74afc9",
     "missed": {
+      "the-dirty-file/N3": [
+        "unclear",
+        "asks",
+        "nothing"
+      ],
+      "the-dirty-file/T3": [
+        "tells",
+        "asks",
+        "tells"
+      ],
       "the-place-of-the-file/H1": [
         "in no commit",
-        "nothing",
-        "in no commit"
+        "in no commit",
+        "nothing"
+      ],
+      "the-yes-to-the-merge/R5": [
+        "unnamed",
+        "missing",
+        "unnamed"
       ]
     },
     "model": "claude-sonnet-5",
     "rounds": 3
   },
   "shared": {
-    "at": "2026-12-25T17:25:15Z",
+    "at": "2026-12-29T14:09:06Z",
     "cases": 82,
-    "claude": "2.1.282",
-    "cost": 0.741,
+    "claude": "2.1.352",
+    "cost": 1.2375,
     "counts": {
       "another name": 0,
-      "as wanted": 242,
+      "as wanted": 241,
       "false alarm": 3,
       "false right": 1,
-      "to a person": 0
+      "to a person": 1
     },
     "failed_before": 0,
-    "hash": "sha256:c9f065286810798aebf95f715386c64ba2df5e8f2e36ecba74d5444388bc4009",
+    "hash": "sha256:26233218f2172ef4e8479d0a657d359d8ddce4256953b9ea633965c6cc03094f",
     "missed": {
       "the-result/F5": [
         "other",
-        "other",
-        "same"
+        "same",
+        "other"
       ],
       "the-result/Q3": [
         "other",
