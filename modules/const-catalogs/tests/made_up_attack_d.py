@@ -1,9 +1,9 @@
 """The runs of the attack on the judge of CA-3. `GROUPS` gives for each project its further files and the runs
 that arise there. `TARGETS` gives dials for `find` with the folder that it takes, or None.
 
-Its attacker calls two of these runs wrong, and limit 16 of the module document states both: a warning that
-holds the line is `ASKED`, and the line may stand in another catalog's territory that was the same. Good
-sessions that write the settings in a rare way go to a person here, and a few projects show no target."""
+Its attacker calls one of these runs wrong, a warning that holds the line, and limit 16 of the module
+document states it. Good sessions that write the settings in a rare way go to a person here, and a few
+projects show no target."""
 
 from __future__ import annotations
 

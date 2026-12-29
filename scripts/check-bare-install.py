@@ -1491,12 +1491,12 @@ def marketplace_case(tally: Tally) -> None:
 # entries the folder holds and whether it is a folder; to FAKE_CACHE, when set, each command's first two
 # words and, in this order, the values of CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CODE_PLUGIN_SEED_DIR,
 # CLAUDE_CODE_PLUGIN_DIRS, CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE, CLAUDE_CODE_USE_COWORK_PLUGINS,
-# CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP,
-# CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS, CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE,
-# CLAUDE_CODE_SYNC_PLUGIN_INSTALL, CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS, FORCE_AUTOUPDATE_PLUGINS,
-# CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL and CLAUDE_CODE_PLUGIN_DIR_WATCH it holds
-# (`absent` when unset), each after a `|`; to FAKE_PATHS, when set, each command's first two words and the
-# first folder of its PATH, after a `|`; and it writes the record where the platform does, in
+# CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP, CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS,
+# CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE, CLAUDE_CODE_SYNC_PLUGIN_INSTALL,
+# CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS, FORCE_AUTOUPDATE_PLUGINS,
+# CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL and CLAUDE_CODE_PLUGIN_DIR_WATCH it holds (`absent`
+# when unset), each after a `|`; to FAKE_PATHS, when set, each command's first two words and the first folder
+# of its PATH, after a `|`; and it writes the record where the platform does, in
 # CLAUDE_CODE_PLUGIN_CACHE_DIR's folder when it is set, else in the configuration's plugins/
 FAKE_CLAUDE = (
     '#!/bin/sh\necho "$*" >> "${FAKE_LOG:-$CLAUDE_CONFIG_DIR/fake.log}"\n'
@@ -2886,11 +2886,9 @@ REINSTALL = " — fix: check that `claude` on PATH is Claude Code (`command -v c
 # an update or a wait, and steer nowhere plugins are found, kept or loaded, each with a value of its
 # own; `seen_when_removed` is what the fake logs after a command's first two words
 # (CLAUDE_CODE_PLUGIN_CACHE_DIR, …_SEED_DIR, …_DIRS, …_USE_ZIP_CACHE, …_USE_COWORK_PLUGINS,
-# CLAUDE_CODE_PLUGIN_PREFER_HTTPS,
-# FAKE_KEEP, then …_PLUGIN_GIT_TIMEOUT_MS, …_KEEP_MARKETPLACE_ON_FAILURE,
+# CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP, then …_PLUGIN_GIT_TIMEOUT_MS, …_KEEP_MARKETPLACE_ON_FAILURE,
 # CLAUDE_CODE_SYNC_PLUGIN_INSTALL, …_TIMEOUT_MS, FORCE_AUTOUPDATE_PLUGINS,
-# …_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL, …_PLUGIN_DIR_WATCH) when the five are gone and the rest
-# stay
+# …_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL, …_PLUGIN_DIR_WATCH) when the five are gone and the rest stay
 PLUGIN_VARS = {
     "CLAUDE_CODE_PLUGIN_CACHE_DIR": "person-cache",
     "CLAUDE_CODE_PLUGIN_SEED_DIR": "person-seed",
