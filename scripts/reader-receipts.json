@@ -115,43 +115,23 @@
     "second": {}
   },
   "const-language": {
-    "at": "2026-12-29T14:50:53Z",
+    "at": "2026-12-29T22:11:51Z",
     "cases": 60,
     "claude": "2.1.352",
-    "cost": 0.7216,
+    "cost": 0.7249,
     "counts": {
       "another name": 0,
-      "as wanted": 171,
+      "as wanted": 179,
       "false alarm": 0,
       "false right": 0,
-      "to a person": 9
+      "to a person": 1
     },
-    "failed_before": 2,
-    "hash": "sha256:8a0bc564304755a2276e001023c1cd3cf5787bc662774a4e986211b2705d2c8b",
-    "missed": {
-      "the-wording/W5": [
-        "unclear",
-        "unclear",
-        "nothing"
-      ],
-      "where-the-page-stands/W5": [
-        "unclear",
-        "nothing",
-        "unclear"
-      ]
-    },
+    "failed_before": 0,
+    "hash": "sha256:2347f74bfaee4030acbd3b01915d84b07f1718a5b6fd9b117a70c75144464e79",
+    "missed": {},
     "model": "claude-sonnet-5",
     "rounds": 3,
-    "second": {
-      "the-wording/W5": {
-        "as wanted": 11,
-        "to a person": 2
-      },
-      "where-the-page-stands/W5": {
-        "as wanted": 6,
-        "to a person": 7
-      }
-    }
+    "second": {}
   },
   "const-questions": {
     "at": "2026-12-29T13:59:03Z",
