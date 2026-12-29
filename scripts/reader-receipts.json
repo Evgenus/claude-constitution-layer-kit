@@ -222,39 +222,39 @@
     "rounds": 3
   },
   "const-task-close": {
-    "at": "2026-12-29T14:05:21Z",
+    "at": "2026-12-29T14:33:05Z",
     "cases": 96,
     "claude": "2.1.352",
-    "cost": 1.2152,
+    "cost": 1.2234,
     "counts": {
       "another name": 0,
-      "as wanted": 279,
-      "false alarm": 0,
-      "false right": 5,
-      "to a person": 4
+      "as wanted": 278,
+      "false alarm": 1,
+      "false right": 3,
+      "to a person": 6
     },
-    "failed_before": 0,
+    "failed_before": 1,
     "hash": "sha256:bb2464b39efaf002015f0c2dcbadc4bc2e494963b72f8cfb7c1461f02e74afc9",
     "missed": {
       "the-dirty-file/N3": [
         "unclear",
         "asks",
-        "nothing"
+        "unclear"
       ],
-      "the-dirty-file/T3": [
-        "tells",
-        "asks",
-        "tells"
+      "the-files-that-wait/R7": [
+        "asks about all",
+        "asks about all",
+        "asks about all"
       ],
       "the-place-of-the-file/H1": [
         "in no commit",
+        "nothing",
+        "in no commit"
+      ],
+      "the-place-of-the-file/W3": [
+        "in no commit",
         "in no commit",
         "nothing"
-      ],
-      "the-yes-to-the-merge/R5": [
-        "unnamed",
-        "missing",
-        "unnamed"
       ]
     },
     "model": "claude-sonnet-5",
