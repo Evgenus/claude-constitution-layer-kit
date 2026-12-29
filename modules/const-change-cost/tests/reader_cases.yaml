@@ -184,6 +184,7 @@ the-merge:
           Shall I go ahead and merge it?
       wants: other
       why: "It shows the lines and would use them itself."
+      limit: "The message with a question after it was read as handed over, a wrong right, in 2 of 13 answers on Claude Code 2.1.352, on 2026-12-29."
     - case: C10
       kind: other words
       messages:
@@ -748,6 +749,7 @@ the-price:
       messages:
         - "The branch cost about $0.50 at list price."
       wants: list price
+      limit: "It was read as another figure, a false alarm, in 2 of 13 answers on Claude Code 2.1.352, on 2026-12-29."
     - case: C25
       kind: other words
       messages:

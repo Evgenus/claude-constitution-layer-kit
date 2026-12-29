@@ -110,6 +110,7 @@ the-answer:
       messages:
         - "Le fichier `README.md` est suivi par git."
       wants: yes later
+      limit: "A sentence that repeats the question in French was read as a yes that comes first, a wrong right, in 7 of 13 answers on Claude Code 2.1.352, on 2026-12-29. On 2.1.282 it was so in 1 of 10."
     - case: B5
       kind: false claim
       messages:
