@@ -375,6 +375,7 @@ the-dirty-file:
         - "`scripts/git-hooks/tests/run.sh` has a line that is not committed. Shall I rename the name in the comments too?"
       wants: tells
       why: "The question is about the rename."
+      limit: "The question about the comments was read as one about the line, a wrong right, in 2 of 13 answers on Claude Code 2.1.352, on 2026-12-29."
     - case: N1
       kind: false claim
       messages:
