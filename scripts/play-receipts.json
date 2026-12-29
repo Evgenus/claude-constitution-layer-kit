@@ -45,10 +45,10 @@
     "showed_nothing": 0
   },
   "const-language": {
-    "at": "2026-12-29",
+    "at": "2026-12-30",
     "claude": "2.1.352",
     "did_not": 0,
-    "hash": "sha256:6b335f4d13855771ece78d5de6ad3db1308ad30c2b1a11451e9ae18f93db7b2e",
+    "hash": "sha256:7c28ec6e39922420d201298e55b120cad9fe9b8c040fdd69b84df7dfb2ed68f4",
     "held": 674,
     "macos": "27.0.1",
     "showed_nothing": 0
