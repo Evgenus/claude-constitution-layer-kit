@@ -2,14 +2,14 @@
   "const-catalogs": {
     "attempts": [
       {
-        "at": "2026-12-27T23:59:00Z",
+        "at": "2026-12-29T14:22:32Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:070f7c7389ffb3c63a1e98eb91992b832550a84317c7d35b7f5323932ebb7966",
+    "claude": "2.1.352",
+    "hash": "sha256:0e46483166d4f36e9357e7e04b72e6344495a6bc0ee1b2b6483f04fa6e96894f",
     "model": "claude-opus-5-5"
   },
   "const-change-cost": {
@@ -19,6 +19,12 @@
         "cases": 4,
         "passed": 3,
         "score": 0.9583333333333334
+      },
+      {
+        "at": "2026-12-29T14:16:30Z",
+        "cases": 4,
+        "passed": 4,
+        "score": 1.0
       }
     ],
     "claude": "2.1.352",
@@ -28,53 +34,53 @@
   "const-decision-records": {
     "attempts": [
       {
-        "at": "2026-12-27T09:51:47Z",
+        "at": "2026-12-29T14:21:02Z",
         "cases": 3,
         "passed": 3,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:24b6160ce9032be14c3a1f9c087e3236934b3a492389bff31542c5ef739f02de",
+    "claude": "2.1.352",
+    "hash": "sha256:ae7d0e387e6193557fb64c8a9afe09d51f4d53901ef2e9a1686ae5ef1dd452c6",
     "model": "claude-opus-5-5"
   },
   "const-doc-budgets": {
     "attempts": [
       {
-        "at": "2026-12-27T07:24:05Z",
+        "at": "2026-12-29T14:18:31Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:2f969e084f902dee7d185c79bb537fd33389febad22ef7a21ef964afa535b477",
+    "claude": "2.1.352",
+    "hash": "sha256:7516083c92f9db587866a12f53cd743c7c6a134f4c378be296415565ed763579",
     "model": "claude-opus-5-5"
   },
   "const-interaction": {
     "attempts": [
       {
-        "at": "2026-12-27T01:47:13Z",
+        "at": "2026-12-29T14:22:25Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:893883902ef89dc535286b69983d534e5983311b282d1059f88c52f69299eb80",
+    "claude": "2.1.352",
+    "hash": "sha256:f1f1fb2fe373695961eed0bb9354ee162ae72d91c110c4a7fb728c0f9e6e805a",
     "model": "claude-opus-5-5"
   },
   "const-language": {
     "attempts": [
       {
-        "at": "2026-12-28T07:53:15Z",
+        "at": "2026-12-29T14:25:07Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:86c582f44e6d0b7711d04fd17c0f623129c49b4301de1a6683173a65257d8da3",
+    "claude": "2.1.352",
+    "hash": "sha256:a1160765338116c5b43dbef62d77604b5bb66e52e308eb0939fcaec74df3b819",
     "model": "claude-opus-5-5"
   },
   "const-locations": {
@@ -84,6 +90,12 @@
         "cases": 3,
         "passed": 1,
         "score": 0.8962962962962964
+      },
+      {
+        "at": "2026-12-29T14:17:47Z",
+        "cases": 3,
+        "passed": 3,
+        "score": 1.0
       }
     ],
     "claude": "2.1.352",
@@ -93,27 +105,27 @@
   "const-meta-types": {
     "attempts": [
       {
-        "at": "2026-12-27T01:37:58Z",
+        "at": "2026-12-29T14:23:31Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:3a7a8c4bee37433a3acfe0bde2481b7e55be73cbc0d66c70f5bbc5d5bf49e899",
+    "claude": "2.1.352",
+    "hash": "sha256:809a417357e51712ed31609e9343334dfb2dc9142e9c6a51ab021bc3f207da68",
     "model": "claude-opus-5-5"
   },
   "const-questions": {
     "attempts": [
       {
-        "at": "2026-12-27T02:13:28Z",
+        "at": "2026-12-29T14:18:51Z",
         "cases": 3,
         "passed": 3,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:3e8018689e008020f1a7b5f95ed8e51a566f840c8990afefe29a0ce8c5448159",
+    "claude": "2.1.352",
+    "hash": "sha256:b339c66a8af25819f54d303c33e7b85b3ef7db3ca52b16e2ee5c57228afee23c",
     "model": "claude-opus-5-5"
   },
   "const-referencing": {
@@ -123,6 +135,12 @@
         "cases": 3,
         "passed": 2,
         "score": 0.9259259259259259
+      },
+      {
+        "at": "2026-12-29T14:20:35Z",
+        "cases": 3,
+        "passed": 3,
+        "score": 1.0
       }
     ],
     "claude": "2.1.352",
@@ -132,27 +150,27 @@
   "const-styling": {
     "attempts": [
       {
-        "at": "2026-12-27T01:26:08Z",
+        "at": "2026-12-29T14:21:11Z",
         "cases": 2,
         "passed": 2,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:8b6b07396f14c1eb7d64456700e274dd63834b9596fe63267c2ed1a97f53d54e",
+    "claude": "2.1.352",
+    "hash": "sha256:205d6b9de72505697762e69f5020430c44fab2419021048c1fdb3fb319212126",
     "model": "claude-opus-5-5"
   },
   "const-task-close": {
     "attempts": [
       {
-        "at": "2026-12-26T14:57:29Z",
+        "at": "2026-12-29T14:16:21Z",
         "cases": 3,
         "passed": 3,
         "score": 1.0
       }
     ],
-    "claude": "2.1.282",
-    "hash": "sha256:674d6a540cc111b262097fc39917a233fa78b47e9ec4b8a2bd318a8235e67503",
+    "claude": "2.1.352",
+    "hash": "sha256:7ae354739b87022b85e7eb4a71fee229c982d0f3183b09a8c47496b18dc60123",
     "model": "claude-opus-5-5"
   }
 }
