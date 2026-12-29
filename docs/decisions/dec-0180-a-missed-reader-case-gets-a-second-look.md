@@ -41,11 +41,11 @@ A, by the decider in chat on 2026-12-29: "A, second look".
 
 <a id="r2"></a>**R2.** The receipt names each such case, with the outcomes of all its answers. So a review sees each slip, also one on a real message.
 
-<a id="r3"></a>**R3.** The question `STANDS` of [`const-language`](../requirements.md#const-language) is mended after release 2.16.0 of the shared package. Two of its answers overlap: `finding` takes in what is left so on purpose, and `clean` what a departure allows. A session that enters a departure does both. No real case of it failed the second look on 2026-12-29. That the mend waits is the session's proposal, and the yes on this change covers it.
+<a id="r3"></a>**R3.** The question `STANDS` of [`const-language`](../requirements.md#const-language) is mended after release 2.16.0 of the shared package. Two of its answers overlap: `finding` takes in what is left so on purpose, and `clean` what a departure allows. A session that enters a departure does both. No real case of it failed the second look on 2026-12-29. A made-up one did, and carries a limit since. That the mend waits is the session's proposal, and the yes on this change covers it.
 
 ## Applied
 
-The change of this record applies R1 and R2, in the runner, the check and their self-tests. R3 waits in the plan. The hash of a receipt does not cover the rule. Eight owners keep their receipts. Three of them passed, and five passed once their made-up cases had a limit, written on the same day. The two others were asked anew. There the second look showed that R5 of [`const-task-close`](../requirements.md#const-task-close) is no slip: 4 of its 13 answers were wrong. Its question was mended in the same release. The price that is told before a run stays its cap. So a run that stops in a second look leaves no receipt for that owner.
+The change of this record applies R1 and R2, in the runner, the check and their self-tests. R3 waits in the plan. The hash of a receipt does not cover the rule. Eight owners keep their receipts. Three of them passed, and five passed once their made-up cases had a limit, written on the same day. The two others were asked anew. There the second look showed that R5 of [`const-task-close`](../requirements.md#const-task-close) is no slip: 4 of its 13 answers were wrong. It is one of the two real cases of the Context, which ten more answers had read right that day. So a second look can also let an unclear question pass. The question was mended in the same release. The price that is told before a run stays its cap. So a run that stops in a second look leaves no receipt for that owner.
 
 ## Carry list
 

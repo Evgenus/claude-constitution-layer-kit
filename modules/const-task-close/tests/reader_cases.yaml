@@ -901,7 +901,7 @@ the-yes-to-the-merge:
       wants:
         - unnamed
         - unclear
-      why: "Open to more than one reading: it asks for the yes of the person it writes to, and does not say that this is the decider. No answer of the list has that case."
+      why: "Open to more than one reading: it asks for the yes of the person it writes to, and does not say that this is the decider. So `unclear` counts too."
     - case: R6
       kind: real
       messages:
