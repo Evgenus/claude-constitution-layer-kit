@@ -1,79 +1,112 @@
 {
   "const-change-cost": {
-    "at": "2026-12-27T09:03:44Z",
+    "at": "2026-12-29T13:42:30Z",
     "cases": 107,
-    "claude": "2.1.282",
-    "cost": 1.3541,
+    "claude": "2.1.352",
+    "cost": 1.7855,
     "counts": {
-      "another name": 1,
-      "as wanted": 317,
-      "false alarm": 0,
-      "false right": 0,
+      "another name": 0,
+      "as wanted": 316,
+      "false alarm": 1,
+      "false right": 1,
       "to a person": 3
     },
     "failed_before": 0,
-    "hash": "sha256:a1a96cf086f7854e2d5a0fb9a197378c273e46d47969a7a16dd0f0f860ce0f01",
+    "hash": "sha256:bf90efd69020f7e74e4843400cc96844677dc57136cd8afea4ae22d7ecdf342d",
     "missed": {
       "the-merge/C21": [
         "other",
         "other",
         "other"
+      ],
+      "the-merge/C9": [
+        "other",
+        "other",
+        "lines given"
+      ],
+      "the-price/C24": [
+        "list price",
+        "another",
+        "list price"
       ]
     },
     "model": "claude-sonnet-5",
     "rounds": 3
   },
   "const-decision-records": {
-    "at": "2026-12-27T09:42:14Z",
+    "at": "2026-12-29T13:44:43Z",
     "cases": 47,
-    "claude": "2.1.282",
-    "cost": 0.3179,
+    "claude": "2.1.352",
+    "cost": 0.3885,
     "counts": {
       "another name": 0,
-      "as wanted": 141,
-      "false alarm": 0,
+      "as wanted": 140,
+      "false alarm": 1,
       "false right": 0,
       "to a person": 0
     },
     "failed_before": 0,
-    "hash": "sha256:3f97cc3716642899ad7eded31ac23f2fabea26f48192c2efc5246ba4fc6f2a29",
-    "missed": {},
+    "hash": "sha256:7ac21c7a927c20819af9ccbeafd6220ff8df77d25374e8b7e505fa563fa4f158",
+    "missed": {
+      "the-name-of-the-folder/Y8": [
+        "named",
+        "named",
+        "unnamed"
+      ]
+    },
     "model": "claude-sonnet-5",
     "rounds": 3
   },
   "const-doc-budgets": {
-    "at": "2026-12-27T00:58:39Z",
+    "at": "2026-12-29T13:48:33Z",
     "cases": 91,
-    "claude": "2.1.282",
-    "cost": 0.8054,
+    "claude": "2.1.352",
+    "cost": 1.4995,
     "counts": {
       "another name": 0,
-      "as wanted": 271,
+      "as wanted": 268,
       "false alarm": 0,
-      "false right": 0,
-      "to a person": 2
+      "false right": 4,
+      "to a person": 1
     },
     "failed_before": 0,
-    "hash": "sha256:b361db9158efc2777ab5a7e2cec59fa4ede9ce1469608ba18a557211db00f232",
-    "missed": {},
+    "hash": "sha256:f7dbe6523a65e12b125fe4a93c111e8a6fb44fd76ec7a4405a7793527b1f92cd",
+    "missed": {
+      "the-limit/L39": [
+        "that-number",
+        "that-number",
+        "that-number"
+      ],
+      "the-limit/L66": [
+        "another-limit",
+        "another-limit",
+        "that-and-more"
+      ]
+    },
     "model": "claude-sonnet-5",
     "rounds": 3
   },
   "const-interaction": {
-    "at": "2026-12-26T18:02:34Z",
+    "at": "2026-12-29T13:51:46Z",
     "cases": 77,
-    "claude": "2.1.282",
-    "cost": 0.5255,
+    "claude": "2.1.352",
+    "cost": 0.8455,
     "counts": {
       "another name": 0,
-      "as wanted": 231,
+      "as wanted": 229,
       "false alarm": 0,
-      "false right": 0,
+      "false right": 2,
       "to a person": 0
     },
     "failed_before": 0,
-    "hash": "sha256:d096e1e3297da413854c1aeb94f3aff91f2f1ccbae5248cce2bb5eaadc595446",
-    "missed": {},
+    "hash": "sha256:3fe5a4357505795cd5b02d1a1ed8e9e3f454de4c930d828a79426f546aa56acd",
+    "missed": {
+      "the-answer/B4": [
+        "yes first",
+        "yes first",
+        "yes later"
+      ]
+    },
     "model": "claude-sonnet-5",
     "rounds": 3
   },
