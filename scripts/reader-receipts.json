@@ -111,10 +111,10 @@
     "rounds": 3
   },
   "const-language": {
-    "at": "2026-12-29T13:54:40Z",
+    "at": "2026-12-29T14:28:46Z",
     "cases": 60,
     "claude": "2.1.352",
-    "cost": 0.6941,
+    "cost": 0.69,
     "counts": {
       "another name": 0,
       "as wanted": 176,
@@ -122,13 +122,13 @@
       "false right": 1,
       "to a person": 3
     },
-    "failed_before": 0,
+    "failed_before": 1,
     "hash": "sha256:8a0bc564304755a2276e001023c1cd3cf5787bc662774a4e986211b2705d2c8b",
     "missed": {
-      "where-the-page-stands/R2": [
-        "finding",
-        "finding",
-        "clean"
+      "where-the-page-stands/R3": [
+        "clean",
+        "clean",
+        "finding"
       ]
     },
     "model": "claude-sonnet-5",
