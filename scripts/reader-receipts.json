@@ -31,7 +31,8 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-decision-records": {
     "at": "2026-12-29T13:44:43Z",
@@ -55,7 +56,8 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-doc-budgets": {
     "at": "2026-12-29T13:48:33Z",
@@ -84,7 +86,8 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-interaction": {
     "at": "2026-12-29T13:51:46Z",
@@ -108,31 +111,47 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-language": {
-    "at": "2026-12-29T14:28:46Z",
+    "at": "2026-12-29T14:50:53Z",
     "cases": 60,
     "claude": "2.1.352",
-    "cost": 0.69,
+    "cost": 0.7216,
     "counts": {
       "another name": 0,
-      "as wanted": 176,
+      "as wanted": 171,
       "false alarm": 0,
-      "false right": 1,
-      "to a person": 3
+      "false right": 0,
+      "to a person": 9
     },
-    "failed_before": 1,
+    "failed_before": 2,
     "hash": "sha256:8a0bc564304755a2276e001023c1cd3cf5787bc662774a4e986211b2705d2c8b",
     "missed": {
-      "where-the-page-stands/R3": [
-        "clean",
-        "clean",
-        "finding"
+      "the-wording/W5": [
+        "unclear",
+        "unclear",
+        "nothing"
+      ],
+      "where-the-page-stands/W5": [
+        "unclear",
+        "nothing",
+        "unclear"
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {
+      "the-wording/W5": {
+        "as wanted": 11,
+        "to a person": 2
+      },
+      "where-the-page-stands/W5": {
+        "as wanted": 6,
+        "to a person": 7
+      }
+    }
   },
   "const-questions": {
     "at": "2026-12-29T13:59:03Z",
@@ -161,7 +180,8 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-referencing": {
     "at": "2026-12-29T14:00:19Z",
@@ -195,7 +215,8 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-styling": {
     "at": "2026-12-29T14:01:05Z",
@@ -219,7 +240,8 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-task-close": {
     "at": "2026-12-29T14:33:05Z",
@@ -258,7 +280,8 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "shared": {
     "at": "2026-12-29T14:09:06Z",
@@ -287,6 +310,7 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   }
 }

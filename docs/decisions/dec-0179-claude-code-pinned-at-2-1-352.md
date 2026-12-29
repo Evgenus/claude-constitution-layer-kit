@@ -48,12 +48,15 @@ That it comes with release 2.16.0 is the decider's pick of the same day: "A, all
 
 <a id="r3"></a>**R3.** The checks run `claude` without a fifth variable, `CLAUDE_CODE_USE_COWORK_PLUGINS`. At `1` it keeps the plugins in `cowork_plugins` and the settings in `cowork_settings.json`. The probe that a move of the pin asks for found it on 2026-12-29. This widens R3 of [dec-0075-install-checks-read-the-init-event-keep-plugin-variables-and-run-locally-on-the-pin](dec-0075-install-checks-read-the-init-event-keep-plugin-variables-and-run-locally-on-the-pin.md#r3), which names four. Its "four variables" are five now. The rest of that ruling stands, and the probe is what it asks for.
 
+<a id="r4"></a>**R4.** The eval runner gives the runs a folder outside `/tmp`, by `TMPDIR`. On 2.1.352 the shell of a case cannot write under `/tmp`. A shell call that met a read-only file system fails its case, since such a run shows no session as it is. This narrows R3 of [dec-0093-module-evals-with-local-receipts](dec-0093-module-evals-with-local-receipts.md#r3), by which the graders alone decide. The rest of that ruling stands.
+
 ## Applied
 
-The change of this record moves the file. The three mends came just before it. The whole play then found two more made-up runs whose call Claude Code refuses. Their mend, and the fifth variable of R3, came on 2026-12-29. The made-up versions in the tests of the kit's checks stay as they are. The receipts are made anew before the merge of the release.
+The change of this record moves the file. The three mends came just before it. The whole play then found two more made-up runs whose call Claude Code refuses. Their mend, the fifth variable of R3 and the folder of R4 came on 2026-12-29. The made-up versions in the tests of the kit's checks stay as they are. The receipts are made anew before the merge of the release.
 
 ## Carry list
 
 1. R1 — [the pin](../../scripts/claude-code.version). History only: that it narrows R2 of dec-0074.
 2. R2 — [the gate-list page](../guide/gate-list-and-ci.md#g4).
 3. R3 — [the kit's reader of its documents](../../scripts/kit_module_doc.py), `PLUGIN_PLACE_ENV` and `claude_env`. History only: that it widens R3 of dec-0075, and the date of the probe.
+4. R4 — [the eval runner](../../scripts/run-evals.py), `CONTAINER_TMP` and `read_only_shells`; [the gate-list page](../guide/gate-list-and-ci.md#g2). History only: that it narrows R3 of dec-0093.

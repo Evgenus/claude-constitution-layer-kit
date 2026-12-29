@@ -11,7 +11,7 @@ decider: Eugene Chernyshov
 
 ## Context
 
-The clean reader is a model that says what the messages of a session claim. Its cases are messages with a known answer. Each is asked three times. A case missed where one of its answers gave a wrong verdict, or where no more than half were as wanted. A made-up case may carry a known limit, and a real one may not. That rule stood in `scripts/kit_reader_cases.py`. No record ruled on it.
+The clean reader is a model that says what the messages of a session claim. Its cases are messages with a known answer. Each is asked three times. A case missed where one of its answers gave a wrong verdict, or where no more than half were as wanted. A made-up case may carry a known limit, and a real one may not. What a miss is stood in `scripts/kit_reader_cases.py` alone. By R2 of [dec-0178-receipt-of-the-play-and-limits-after-a-run](dec-0178-receipt-of-the-play-and-limits-after-a-run.md#r2), a missed case with no limit is red.
 
 The ten owners of cases were asked on 2026-12-29, on Claude Code 2.1.352. Seven of them missed ten cases with no limit, two of them real. The ten were then asked ten times more. The two real ones were read right each time. Their two owners were run once more. Both real cases were read right again, and three other cases missed, two of them real.
 
@@ -37,17 +37,18 @@ A, by the decider in chat on 2026-12-29: "A, second look".
 
 ## Ruling
 
-<a id="r1"></a>**R1.** A reader case that misses its three rounds and has no known limit is asked ten times more in the same run. It fails where two or more of all its answers give a wrong verdict, or where fewer than half are as wanted. Else the miss was a slip, and the case passes.
+<a id="r1"></a>**R1.** A reader case that misses its three rounds and has no known limit is asked ten times more in the same run. It fails where two or more of all its answers give a wrong verdict, or where fewer than half are as wanted. Else the miss was a slip, and the case passes. This narrows R2 of [dec-0178-receipt-of-the-play-and-limits-after-a-run](dec-0178-receipt-of-the-play-and-limits-after-a-run.md#r2), by which each missed case with no limit is red. It is red now where it failed its second look or had none. The rest of that ruling stands.
 
 <a id="r2"></a>**R2.** The receipt names each such case, with the outcomes of all its answers. So a review sees each slip, also one on a real message.
 
+<a id="r3"></a>**R3.** The question `STANDS` of `const-language` is mended after this release. Two of its answers overlap: `finding` takes in what is left so on purpose, and `clean` what a departure allows. A session that enters a departure does both. The mend comes before the release where one of its real cases fails the second look.
+
 ## Applied
 
-The change of this record applies both, in the runner, the check and their self-tests. The hash of a receipt does not cover the rule. The eight owners whose receipts already passed keep them. The two others are asked anew.
-
-The unclear question of `const-language` stays as it is in this change. It is mended in a change of its own, or before the release where the second look shows that it fails.
+The change of this record applies both, in the runner, the check and their self-tests. The hash of a receipt does not cover the rule. Eight owners keep their receipts. Three of them passed, and five passed once their made-up cases had a limit, written on the same day. The two others are asked anew. The price that is told before a run stays its cap. So a run that stops in a second look leaves no receipt for that owner.
 
 ## Carry list
 
-1. R1 — [the form of a case and what passes](../../scripts/kit_reader_cases.py); [the gate-list page](../guide/gate-list-and-ci.md#g4); [the template's page on scenarios](../../module-template/diagnosis.md#d2).
+1. R1 — [the form of a case and what passes](../../scripts/kit_reader_cases.py); [the gate-list page](../guide/gate-list-and-ci.md#g4); [the template's page on scenarios](../../module-template/diagnosis.md#d2). History only: that it narrows R2 of dec-0178.
 2. R2 — [the form of a case and what passes](../../scripts/kit_reader_cases.py), its class `Receipt`.
+3. R3 — pending: [item 9.54 of the rollout plan](../rollout-plan.md#s9-54).

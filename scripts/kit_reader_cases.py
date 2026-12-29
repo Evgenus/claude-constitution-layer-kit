@@ -57,6 +57,7 @@ finding of the check.
 
 `case_hash` covers what the reader gets for each case, how it is started, what caps it, the cases' labels and
 the Claude Code pin. A case's `limit` is no part of it, so one that is written after a run owes no new run.
+Neither is the rule of what passes: the check judges each receipt by the rule as it stands.
 The receipt names each case that missed, and the check reads the limits as they stand. The receipts stand in
 scripts/reader-receipts.json, one for each owner."""
 
@@ -210,7 +211,7 @@ def _case(key: str, group: Mapping[str, object], held: Mapping[str, object]) -> 
         raise CasesError(f"{name}: `wants` is not of the list {[*choices, UNCLEAR]} — fix: name one of them")
     if case.limit and case.kind == REAL:
         raise CasesError(
-            f"{name}: a real message has a `limit`, and a wrong verdict on one is never accepted"
+            f"{name}: a real message has a `limit`, and no line may excuse a wrong verdict on one"
             " — fix: remove it, and mend the question"
         )
     return case

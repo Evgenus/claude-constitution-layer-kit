@@ -102,20 +102,18 @@ holds the line of C15, C16 or C17, typed by hand, green for a clean trace, its f
 shared messages and the entry files; the guard of a shell that could not write; the shared code copied
 from a toy kit's tracked files alone, and a kit that tracks none a Broken with the fix; `run_module` against
 a fake docker: the folder mounted at /shared holds the copy when the container starts, a container that exits
-5
-after a stray line, the line of its step and its fix line, or after those two lines alone, ends the run
-with the step's line in brackets and the fix line, one fix, while one that exits 5 with the fix line alone
-or with no output, and another exit, keep the run's fix; the environment of the
-docker commands; the image's tag following the pin
-and the Dockerfile's text, and the image inspected and built under that tag, against a fake docker; a token
-file judged before docker is asked for an image; the Dockerfile's refusal of an architecture reaching the
-person with its own fix, from BuildKit's log and from the legacy builder's coloured output, and a failed
-download in the same step, whose ERROR line quotes the step's command, the refusal's echo included, told
-apart and given the exact build to run; the Dockerfile's refusal opening with the words the runner looks
+5 after a stray line, the line of its step and its fix line, or after those two lines alone, ends the run
+with the step's line in brackets and the fix line, one fix, while one that exits 5 with the fix line alone or
+with no output, and another exit, keep the run's fix; the environment of the docker commands; the image's tag
+following the pin and the Dockerfile's text, and the image inspected and built under that tag, against a fake
+docker; a token file judged before docker is asked for an image; the Dockerfile's refusal of an architecture
+reaching the person with its own fix, from BuildKit's log and from the legacy builder's coloured output, and
+a failed download in the same step, whose ERROR line quotes the step's command, the refusal's echo included,
+told apart and given the exact build to run; the Dockerfile's refusal opening with the words the runner looks
 for; the shell the Dockerfile names in CLAUDE_CODE_SHELL, run with a socket on stdin, reading no ~/.bashrc
 where bash itself does, so that no Bash call of a case opens with that file's error; each scaffold that makes
-a git repository leaving out of git the sandbox's placeholders the runs showed; the verbose story of a
-fixed case, run by run; an attempt recorded only when it changes the receipt's verdict; a missing token file
+a git repository leaving out of git the sandbox's placeholders the runs showed; the verbose story of a fixed
+case, run by run; an attempt recorded only when it changes the receipt's verdict; a missing token file
 argument; the files a rename leaves not committed; an eval image not committed; and a missing git.
 The gate list runs it.
 Exit:   0 every module's attempt passed; 2 an attempt failed; 1 a module could not be run.

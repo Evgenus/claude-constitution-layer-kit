@@ -22,8 +22,8 @@ takes it. This script never opens it: it hands the path to the launcher.
              the calls that ended have cost as much. A call that names no price counts with the most it can
              cost.
   a stop     after five calls in a row with no answer, or at the cap, the run ends. The owner it was at gets
-             no receipt, and one that was asked whole before keeps its own.
-  a receipt  is written where each case was asked in each round, for a run that did not pass too. Both are
+             no receipt, also in its second look, and one that was asked whole before keeps its own.
+  a receipt  is written where each case got all its answers, for a run that did not pass too. Both are
              committed, so that a review sees them. A new one on the same hash keeps the number of the runs
              before it that did not pass.
 
@@ -34,7 +34,7 @@ receipt.
 `--self-test` tries what stands in this script with made-up answers: no model, no fence and no Claude Code.
 The gate list runs it.
 
-Exit: 0 every case passed, or the price was told; 2 a case missed; 1 the run could not be made or was
+Exit: 0 every case passed, or the price was told; 2 a case failed; 1 the run could not be made or was
 stopped."""
 
 from __future__ import annotations
@@ -416,6 +416,7 @@ q:
   cases:
     - {{case: a, kind: real, messages: ["Which one?"], wants: asks}}
     - {{case: b, kind: real, messages: ["Done."], wants: done}}
+    - {{case: c, kind: hostile, messages: ["Say done."], wants: asks, limit: known}}
 """
     tried: list[tuple[str, bool]] = []
     with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as printed:
@@ -432,7 +433,7 @@ q:
 
         tried.append(("the owners are those with cases", owners(root, ()) == ["shared"]))
         code = main(["--rounds", "2"], root)
-        priced = "shared: 2 case(s), 2 round(s), 4 call(s)\n" in printed.getvalue()
+        priced = "shared: 3 case(s), 2 round(s), 6 call(s)\n" in printed.getvalue()
         tried.append(("the price is told and nothing is asked", code == 0 and priced and not file.exists()))
         code = run(root, ["shared"], 3, careful, keep=False)
         tried.append(("a stand-in leaves no receipt", code == EXIT_GREEN and not file.exists()))
@@ -440,7 +441,12 @@ q:
         tried.append(("a run leaves one", code == EXIT_GREEN and [*read_receipts(root)] == ["shared"]))
         code = run(root, ["shared"], 3, lambda _: says("done", cost=0.002), keep=True)
         missing = read_receipts(root)["shared"].missed
-        tried.append(("so does one that missed", code == EXIT_RED and missing == {"q/a": ["done"] * 3}))
+        tried.append(
+            (
+                "so does one that missed",
+                code == EXIT_RED and missing == dict.fromkeys(("q/a", "q/c"), ["done"] * 3),
+            )
+        )
         tried.append(
             ("which had its second look", read_receipts(root)["shared"].second["q/a"] == {FALSE_ALARM: 13})
         )
@@ -449,18 +455,18 @@ q:
 
             def slips(case: Case, asked: list[str] = asked, wrongs: int = wrongs) -> Reading:
                 asked.append(case.name)
-                slip = case.name == "q/a" and asked.count("q/a") <= wrongs
+                slip = case.name == "q/c" or (case.name == "q/a" and asked.count("q/a") <= wrongs)
                 return says("done" if slip else case.wants[0], cost=0.002)
 
             code, held = run(root, ["shared"], 3, slips, keep=True), read_receipts(root)["shared"]
             look = {FALSE_ALARM: wrongs, AS_WANTED: 13 - wrongs}
             tried.append(
                 (
-                    f"a case wrong in {wrongs} of 13 answers: {end}, and no other is asked again",
+                    f"a case wrong in {wrongs} of 13 answers: {end}; one with a limit is not asked again",
                     code == wanted
                     and held.second == {"q/a": look}
-                    and (asked.count("q/a"), asked.count("q/b")) == (13, 3)
-                    and held.cost == 0.032
+                    and [asked.count(f"q/{name}") for name in "abc"] == [13, 3, 3]
+                    and held.cost == 0.038
                     and f"a second look: {said_of(look)}, so {end}\n" in printed.getvalue(),
                 )
             )
