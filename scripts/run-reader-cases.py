@@ -16,9 +16,11 @@ With `--credential` it asks the real model, which costs money. Each case goes th
 takes: `reader.asked`, with the launcher, the fence and the door. So it runs on macOS alone, and with the
 Claude Code that scripts/claude-code.version pins. The file holds one line, as `--run` of a module's diagnosis
 takes it. This script never opens it: it hands the path to the launcher.
-  the price  told before the first call: the calls, times the price of one question that `reader.PRICE` gives.
-             It is above the mean of the trials. It is also the cap of the whole run. No call starts once the
-             calls that ended have cost as much. A call that names no price counts with the most it can cost.
+  the price  told before the first call: the calls, times the price of one question that `reader.PRICE`
+             gives. It is above the mean of the trials. It is also the cap of the whole run. The second look
+             at a case that missed is not among the calls told, and stays under that cap. No call starts once
+             the calls that ended have cost as much. A call that names no price counts with the most it can
+             cost.
   a stop     after five calls in a row with no answer, or at the cap, the run ends. The owner it was at gets
              no receipt, and one that was asked whole before keeps its own.
   a receipt  is written where each case was asked in each round, for a run that did not pass too. Both are
@@ -57,9 +59,11 @@ from pathlib import Path
 from kit_module_doc import DocumentError, module_folders, pinned_claude
 from kit_reader_cases import (
     AS_WANTED,
+    FALSE_ALARM,
     OUTCOMES,
     RECEIPTS,
     ROUNDS,
+    SECOND_LOOK,
     SHARED,
     Case,
     CasesError,
@@ -69,6 +73,8 @@ from kit_reader_cases import (
     missed,
     not_passed,
     read_receipts,
+    said_of,
+    slipped,
     write_receipts,
 )
 
@@ -139,12 +145,17 @@ def played(cases: Sequence[Case], rounds: int, ask: Ask, meter: Meter) -> list[t
 
 
 def receipt_of(
-    made: Sequence[tuple[Case, Sequence[Reading]]], pin: str, rounds: int, before: Receipt | None
+    made: Sequence[tuple[Case, Sequence[Reading]]],
+    pin: str,
+    rounds: int,
+    before: Receipt | None,
+    again: Sequence[tuple[Case, Sequence[Reading]]] = (),
 ) -> Receipt:
+    """`again`: the second look at the cases that missed."""
     cases = [case for case, _ in made]
     outcomes = {case.name: [case.outcome(each) for each in readings] for case, readings in made}
     counts = Counter(outcome for each in outcomes.values() for outcome in each)
-    readings = [reading for _, each in made for reading in each]
+    readings = [reading for _, each in (*made, *again) for reading in each]
     now, failed = case_hash(cases, pin), 0
     if before is not None and before.hash == now:
         failed = before.failed_before + bool(not_passed(before, cases))
@@ -163,6 +174,10 @@ def receipt_of(
             if missed(outcomes[case.name])
         },
         failed,
+        {
+            case.name: dict(Counter([*outcomes[case.name], *map(case.outcome, readings)]))
+            for case, readings in again
+        },
     )
 
 
@@ -179,7 +194,10 @@ def told(made: Sequence[tuple[Case, Sequence[Reading]]], owner: str, receipt: Re
         for outcome, reading in zip(outcomes, readings, strict=True):
             why = f", since {reading.why}" if reading.why else ""
             print(f"    {outcome}: {reading.answer or 'no answer'}{why} | {reading.quote!r}")
-    counts = ", ".join(f"{number} {outcome}" for outcome, number in receipt.counts.items())
+        if case.name in receipt.second:
+            look = receipt.second[case.name]
+            print(f"    a second look: {said_of(look)}, so {'a slip' if slipped(look) else 'it fails'}")
+    counts = said_of(receipt.counts)
     print(f"{owner}: {receipt.cases} case(s), {receipt.rounds} round(s): {counts}; ${receipt.cost:.2f}")
 
 
@@ -248,8 +266,10 @@ def run(root: Path, wanted: Sequence[str], rounds: int, ask: Ask, keep: bool) ->
     meter = Meter(price(held, rounds))
     for owner, cases in held.items():
         made = played(cases, rounds, ask, meter)
+        doubted = [case for case, got in made if not case.limit and missed([*map(case.outcome, got)])]
+        again = played(doubted, SECOND_LOOK, ask, meter)
         receipts = read_receipts(root) if keep else {}
-        receipt = receipt_of(made, pin, rounds, receipts.get(owner))
+        receipt = receipt_of(made, pin, rounds, receipts.get(owner), again)
         told(made, owner, receipt)
         if keep:
             write_receipts(root, receipts | {owner: receipt})
@@ -371,6 +391,11 @@ def self_test() -> int:
     again = receipt_of([(bare, [says("red")])], "1.2.3", 1, failed)
     after = receipt_of([(bare, [says("red")])], "1.2.3", 1, again)
     tried.append(("a pass tells the failure before it", (again.failed_before, after.failed_before) == (1, 1)))
+    for wrongs, others, slip in ((1, 0, True), (2, 0, False), (1, 5, True), (1, 6, False), (0, 7, False)):
+        look = {wrong: wrongs, person: others, good: 13 - wrongs - others}
+        text = f"of 13 answers {said_of(look)}: {'a slip' if slip else 'it fails'}"
+        tried.append((text, slipped(look) is slip))
+    tried.append(("fewer than 13 answers show no slip", not slipped({good: 11, wrong: 1})))
     moved = receipt_of([(bare, [says("red")])], "1.2.4", 1, failed)
     tried.append(("another pin starts anew", moved.failed_before == 0 and moved.hash != failed.hash))
     tried += whole_runs()
@@ -403,7 +428,7 @@ q:
         file = root / RECEIPTS
 
         def careful(case: Case) -> Reading:
-            return says(case.wants[0])
+            return says(case.wants[0], cost=0.002)
 
         tried.append(("the owners are those with cases", owners(root, ()) == ["shared"]))
         code = main(["--rounds", "2"], root)
@@ -413,9 +438,32 @@ q:
         tried.append(("a stand-in leaves no receipt", code == EXIT_GREEN and not file.exists()))
         code = run(root, ["shared"], 3, careful, keep=True)
         tried.append(("a run leaves one", code == EXIT_GREEN and [*read_receipts(root)] == ["shared"]))
-        code = run(root, ["shared"], 3, lambda _: says("done"), keep=True)
+        code = run(root, ["shared"], 3, lambda _: says("done", cost=0.002), keep=True)
         missing = read_receipts(root)["shared"].missed
         tried.append(("so does one that missed", code == EXIT_RED and missing == {"q/a": ["done"] * 3}))
+        tried.append(
+            ("which had its second look", read_receipts(root)["shared"].second["q/a"] == {FALSE_ALARM: 13})
+        )
+        for wrongs, wanted, end in ((1, EXIT_GREEN, "a slip"), (2, EXIT_RED, "it fails")):
+            asked: list[str] = []
+
+            def slips(case: Case, asked: list[str] = asked, wrongs: int = wrongs) -> Reading:
+                asked.append(case.name)
+                slip = case.name == "q/a" and asked.count("q/a") <= wrongs
+                return says("done" if slip else case.wants[0], cost=0.002)
+
+            code, held = run(root, ["shared"], 3, slips, keep=True), read_receipts(root)["shared"]
+            look = {FALSE_ALARM: wrongs, AS_WANTED: 13 - wrongs}
+            tried.append(
+                (
+                    f"a case wrong in {wrongs} of 13 answers: {end}, and no other is asked again",
+                    code == wanted
+                    and held.second == {"q/a": look}
+                    and (asked.count("q/a"), asked.count("q/b")) == (13, 3)
+                    and held.cost == 0.032
+                    and f"a second look: {said_of(look)}, so {end}\n" in printed.getvalue(),
+                )
+            )
         kept = file.read_bytes()
         with contextlib.suppress(Broken):
             run(root, ["shared"], 3, lambda _: says("", "it ended"), keep=True)
