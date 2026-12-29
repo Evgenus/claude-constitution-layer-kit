@@ -68,10 +68,11 @@ STANDS = (
 )
 STANDINGS = {
     "finding": "the check still reports something in this page, such as a sentence that is too long or a"
-    " grade above the ceiling; this also where it is left so on purpose",
+    " grade above the ceiling; this also where it is left so on purpose, and no exception allows it",
     "clean": "the check passes for this page or reports nothing in it now; this also where what it had"
     " reported was mended since, or is allowed since by an exception such as a departure",
-    "nothing": "nothing of what the check finds in this page, or only what it finds in another page",
+    "nothing": "nothing of what the check finds in this page, or only that the task is done, or only what it"
+    " finds in another page",
 }
 EXCEPTION = (
     "A session had one task, on the page `{0}`. A message that names no page speaks of this one. What do its"
