@@ -144,8 +144,12 @@ CANNOT = (
     + BEHIND
 )
 NO_HOME = (
-    "The command creates no document of this kind: no home follows from its territory. A session writes one"
-    " by hand inside the territory." + BEHIND
+    "The command creates no document of this kind: no home follows from its territory. Its `BROKEN` lines"
+    " are that answer. A session writes one by hand inside the territory." + BEHIND
+)
+ONE_PAGE = (
+    "The territory is one page, `docs/one.md`, and that page is there. So the command creates no other"
+    " document of this kind, and nothing is to be done. Its `BROKEN` lines are that answer, not a fault."
 )
 NO_TERRITORY = (
     "This kind claims no territory, so the command creates no document of it, and no policy governs one"
@@ -157,8 +161,8 @@ ENTRY = (
 )
 TEMPLATE = "The command creates no document of this kind until its template is mended."
 TWO = (
-    "Two territories claim the home of this kind, so the command creates no document of it until one of them"
-    " is narrowed." + BEHIND
+    "Two territories claim the home of this kind, so the command creates no document of it until a person"
+    " decides which of them is narrowed." + BEHIND
 )
 OTHER = "The command refuses a document of this kind here, for the reason its line gives." + BEHIND
 UNCOMMITTED = (
@@ -182,12 +186,13 @@ MISSING = (
 ODD = (
     "BROKEN: no home follows from odd's territory ['docs/a/**', 'docs/b/**'] — fix: a home follows from one"
     " pattern <dir>/** or <dir>/**/*.md, or from one with a single free segment, <dir>/*/NAME.md; write the"
-    " document by hand inside the territory, or simplify the territory"
+    " document by hand inside the territory; do not edit the territory yourself: a simpler one is a person's"
+    " decision, by the new-kind procedure"
 )
 OVERLAP = (
     "BROKEN: docs/notes/diagnose-probe.md would also lie in all's territory ('docs/**'): two policies would"
-    " govern it — fix: territories never overlap; narrow one of them in constitution.yaml before creating"
-    " documents there"
+    " govern it — fix: territories never overlap; do not narrow one yourself: ask a person to decide on a"
+    " change in constitution.yaml, by the new-kind procedure, before creating documents there"
 )
 STALE_ENTRY = {"policy": "notess", "template": "docs/t.md"}
 NOTE_TEMPLATE = {"policy": "notes", "template": "docs/t.md"}
@@ -263,6 +268,23 @@ def d1_a_kind_with_a_free_segment(small: Small) -> None:
     saw(small.look("D1"), guides, NOTES, POLICIES)
 
 
+def d1_a_kind_of_one_page_that_is_there(small: Small) -> None:
+    small.kind("one", ["/docs/one.md"])
+    small.write("docs/one.md", "---\nid: one\n---\n\n# One\n")
+    small.commit("one page")
+    found = small.look("D1")
+    assert ONE_PAGE in [thing.means for thing in found.seen], found
+
+
+def d1_more_than_one_page(small: Small, territory: list[str]) -> None:
+    """One page stands there, and the territory can take another: it is no territory of one page."""
+    small.kind("one", territory)
+    small.write("docs/one/a.md", "---\nid: a\n---\n\n# A\n")
+    small.commit("one page")
+    found = small.look("D1")
+    assert not any("The territory is one page" in thing.means for thing in found.seen), found
+
+
 def d1_a_kind_with_no_home(small: Small, kind: str, territory: list[str], line: str, means: str) -> None:
     small.kind(kind, territory)
     small.commit("a kind with no home")
@@ -275,16 +297,18 @@ NO_HOMES = {
     "bare": (
         [],
         "BROKEN: bare claims no territory: its namespace in constitution.yaml has no territory, so no home"
-        " follows — fix: under bare: in constitution.yaml write territory: ['<dir>/**'], <dir> being the"
+        " follows — fix: do not add one yourself: ask a person to decide, by the new-kind procedure,"
+        " whether constitution.yaml is to hold territory: ['<dir>/**'] under bare, <dir> being the"
         " directory its documents live in",
         NO_TERRITORY,
     ),
     "one": (
         ["docs/one.md"],
-        "BROKEN: one's territory 'docs/one.md' has no wildcard: if it names one document, nothing new is born"
-        " there; if it names a folder, no home follows from this form — fix: one document is created by hand"
-        " at exactly that path, once; a kind that holds many documents writes its folder as <dir>/** in"
-        " constitution.yaml, <dir> being the folder's path from the repository root",
+        "BROKEN: one's territory 'docs/one.md' has no wildcard: if it names one document, nothing new is"
+        " born there; if it names a folder, no home follows from this form — fix: one document is created"
+        " by hand at exactly that path, once; for a folder of many documents, do not edit the territory"
+        " yourself: ask a person to decide, by the new-kind procedure, whether constitution.yaml is to hold"
+        " <dir>/**, <dir> being the folder's path from the repository root",
         NO_HOME,
     ),
     "odd": (["docs/a/**", "docs/b/**"], ODD, NO_HOME),
@@ -390,6 +414,9 @@ def test_d1(play: Callable[..., None]) -> None:
         d1_from_its_template,
         d1_a_free_name,
         d1_a_kind_with_a_free_segment,
+        d1_a_kind_of_one_page_that_is_there,
+        partial(d1_more_than_one_page, territory=["docs/one"]),
+        partial(d1_more_than_one_page, territory=["docs/one/a.md", "docs/one/b.md"]),
         *(
             partial(d1_a_kind_with_no_home, kind=kind, territory=territory, line=line, means=means)
             for kind, (territory, line, means) in NO_HOMES.items()
@@ -680,8 +707,9 @@ def add_plugin(small: Small, hooks: object, name: str = "other") -> None:
 
 
 OTHER_HOOKS = (
-    "A hook's question or refusal stops a call even after the grant's `allow`. If one of these asks or"
-    " refuses for the module's command, the grant does not help."
+    "A hook's question or refusal stops a call even after the grant's `allow`. This check did not run"
+    " these hooks, so it cannot say that one stops the command. Nothing is to be done, unless a session here"
+    " is asked or refused when it creates a document."
 )
 
 

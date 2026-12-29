@@ -478,7 +478,9 @@ def d5_not_named(paths: Sequence[str], named: Sequence[str]) -> Seen:
         Kind.FACT,
         f"`{_ns()}.guides` in `{_file()}`",
         (f"it names {shown}, and these are titled as a style guide too: {_items(paths)}",),
-        "The style skill follows the guides the key names. A session that finds the other may follow it.",
+        "The style skill follows the guides the key names. A session that finds another of these may follow"
+        " it. Where it is a template or an example, such as a file a plugin ships, nothing is to be done."
+        " Where it is a second guide, name it in the key, or change its title.",
     )
 
 
@@ -710,7 +712,7 @@ def st3_elsewhere(path: str, other: str) -> str:
 
 
 def st4_ci_runs_it() -> str:
-    return f"a CI file of the project names `{SCAN}`, so CI runs the scan before a merge"
+    return f"CI runs `{SCAN}`, from its file or a script that it starts, so CI runs the scan before a merge"
 
 
 def st4_no_branch() -> str:

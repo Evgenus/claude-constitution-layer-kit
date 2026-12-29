@@ -15,7 +15,7 @@ from constitution_layer_kit.diagnose.claude import SHARED, USERS, can_answer, pl
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.diagnose.rules import fits
-from constitution_layer_kit.envelope import parse_envelope
+from constitution_layer_kit.envelope import load_yaml, parse_envelope
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import STOP, MetaType, Severity, Status
 from constitution_layer_kit.repository import is_markdown
@@ -23,7 +23,7 @@ from constitution_layer_kit.repository import is_markdown
 from . import dials, history, messages
 from .diagnose_reads import RELAYS, own, pairs
 from .diagnose_scenarios import SCENARIOS
-from .model import DEFAULT_KEY, DEFAULT_REMOTE, SCAN, Declaration, Pair
+from .model import DEFAULT_KEY, DEFAULT_REMOTE, SCAN, SCANS, Declaration, Pair
 
 OWED = "none of its document(s)"  # in the red of a pair whose page did not change
 EXAMINED = "pair(s) examined"  # in the scan's last line wherever it read a map
@@ -236,13 +236,14 @@ def _declarations(project: Project) -> Iterator[tuple[str, str, Declaration]]:
                 yield commit, key, history.declaration(f"commit {commit[:9]}", value.strip())
 
 
-def _scan_calls(project: Project) -> dict[str, list[str]]:
-    return ci.calls(project, SCAN, "--scan")
+ALONE = ".gitlab-ci.yml"  # a name that makes the reader of CI files read a part of one
 
 
 def d9(project: Project) -> Counted:
     commits, cut = _landed(project)
-    in_description = any("--body" in line for lines in _scan_calls(project).values() for line in lines)
+    in_description = any(
+        "--body" in line for lines in ci.calls(project, SCANS, "--scan").values() for line in lines
+    )
     for commit in commits:
         short, _, subject = project.in_copy("log", "-1", "--format=%h %s", commit).strip().partition(" ")
         ran = project.script(SCAN, "--scan", "--change", commit)
@@ -309,10 +310,10 @@ def _landed(project: Project) -> tuple[list[str], str | None]:
 
 def _map_at(project: Project, commit: str) -> tuple[tuple[Pair, ...], str] | None:
     try:
-        held: object = yaml.safe_load(project.in_copy("show", f"{commit}:{project.gate.dials_file}"))
+        held = load_yaml(project.in_copy("show", f"{commit}:{project.gate.dials_file}"))
         mine = held.get(project.gate.namespace) if isinstance(held, dict) else None
         read = dials.parse(mine if isinstance(mine, dict) else {})
-    except (CouldNotRun, ConfigurationFailure, yaml.YAMLError, RecursionError):
+    except (CouldNotRun, ConfigurationFailure, yaml.YAMLError):
         return None
     return read.coverage, read.declaration_key
 
@@ -461,10 +462,32 @@ def _by_form(texts: Mapping[str, str], form: re.Pattern[str]) -> list[tuple[list
     return [(list(forms), files) for forms, files in found.items()]
 
 
+def _scan_goes_on(text: str, named: Sequence[str]) -> bool:
+    """Whether a step or a job that runs the scan holds `continue-on-error: true`. It is the part of the file
+    that holds the key, and it calls the scan, or it names a script or an action that does. A file that YAML
+    cannot read holds none."""
+    try:
+        parts, seen = [load_yaml(text)], set[int]()
+    except yaml.YAMLError:
+        return False
+    while parts:
+        part = parts.pop()
+        if not isinstance(part, dict | list) or id(part) in seen:  # an alias may stand in itself
+            continue
+        seen.add(id(part))
+        if isinstance(part, dict) and str(part.get("continue-on-error")).lower() == "true":
+            held = yaml.safe_dump(part)
+            calls = ci.calls_in([ALONE], {ALONE: held}.get, SCANS, "--scan")
+            if calls or any(re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w./-])", held) for n in named):
+                return True
+        parts += part if isinstance(part, list) else part.values()
+    return False
+
+
 def d14(project: Project) -> Iterator[Seen]:
     """Read as text. It does not tell the jobs of one workflow apart, and knows the history's depth on GitHub
     alone."""
-    held, calls = ci.ci_files(project), _scan_calls(project)
+    held, calls = ci.ci_files(project), ci.calls(project, SCANS, "--scan")
     if not calls:
         yield from ci.uncalled(project, SCAN, "--scan", messages.d14_no_ci(), messages.d14_no_call())
         return
@@ -483,7 +506,8 @@ def d14(project: Project) -> Iterator[Seen]:
     for forms, files in _by_form(called, DROPS_A_RED):
         if forms:
             yield messages.d14_cannot_stop(files, forms)
-    for forms, files in _by_form({p: held[p] for p in carry}, GOES_ON):
+    goes_on = {p: held[p] for p in carry if _scan_goes_on(project.text(p) or "", named)}
+    for forms, files in _by_form(goes_on, GOES_ON):
         if forms:
             yield messages.d14_goes_on(files, forms)
 

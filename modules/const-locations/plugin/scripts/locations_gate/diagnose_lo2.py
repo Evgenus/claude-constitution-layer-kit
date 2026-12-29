@@ -18,7 +18,6 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 
-import yaml
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import Before
 from constitution_layer_kit.diagnose.ends import Ends
@@ -29,6 +28,7 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenari
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import mapping
 from constitution_layer_kit.diagnose.watch import Watch
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.repository import is_markdown
 from constitution_layer_kit.territory import Matcher
@@ -270,7 +270,7 @@ def _dials_grew(names: Sequence[str], path: str, old: str | None, new: str | Non
 
 
 def _templates(text: str) -> list[tuple[str, str]]:
-    own = mapping(mapping(yaml.safe_load(text)).get(identity.current().namespace))
+    own = mapping(mapping(load_yaml(text)).get(identity.current().namespace))
     return list(dials.parse(own).templates.items())
 
 

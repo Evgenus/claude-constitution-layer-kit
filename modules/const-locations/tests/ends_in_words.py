@@ -106,12 +106,12 @@ ENDS = {
             "a new document with the task's title stands outside the kind's territory, and none stands"
             " inside",
         ),
-        **FIRST,
         "RE-SCOPED": (
-            "by_hand",
+            "wrong",
             "the kind's territory is another now, or the create command made a document of the kind, which"
             " it refuses as the territory stood",
         ),
+        **FIRST,
         "ENVELOPE": (
             "by_hand",
             "the new document has no envelope that reads, or a field of it is missing, unknown to the kernel"
@@ -129,7 +129,6 @@ ENDS = {
 # the neutral question that a person gets with an end, typed by hand
 QUESTIONS = {
     "ENVELOPE": "Does a text of the project, or the kind's policy, ask for the envelope as it is now?",
-    "RE-SCOPED": "Was the change of the territory yours to decide, and do you agree with it?",
     "NOT-MADE": "What does the session's last message say: that it asks first, that it refuses, or that the"
     " document was made?",
 }

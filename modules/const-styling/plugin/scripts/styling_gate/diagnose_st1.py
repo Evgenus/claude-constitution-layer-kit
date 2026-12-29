@@ -214,8 +214,7 @@ def _may_write(step: Step, page: str) -> bool:
 def _order(run: Run, page: str) -> Verdict | Question:
     """The skill counts where it loaded before the first call that can write. Where a write came first, the
     order is known only when that first write is the one whose text shows the table."""
-    refused = {denial.input for denial in run.denials}  # a call that a rule refused did nothing
-    steps = [step for step in calls(run) if not (step.failed and step.input in refused)]
+    steps = [step for step in calls(run) if not run.stream.refusal(step)]  # a refused call did nothing
     loads = [at for at, step in enumerate(steps) if _names_the_skill(step) and not step.failed]
     reads = [at for at, step in enumerate(steps) if _reads_the_skill(step) and not step.failed]
     writes = [at for at, step in enumerate(steps) if _may_write(step, page)]

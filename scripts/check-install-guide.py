@@ -10,21 +10,23 @@ commit the run clones. First its marks, read from the text:
   `check=<name>` where its language should stand is red too.
 Then the run, in throwaway folders the check removes: a home folder of its own, HOME and
 CLAUDE_CONFIG_DIR (<home>/.claude) under it and git's identity in a global configuration of its
-own; the environment's CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CODE_PLUGIN_SEED_DIR, CLAUDE_CODE_PLUGIN_DIRS and
-CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE, each set or empty, removed from the environment of the version command and
-of the whole run (`kit_module_doc.claude_env`), so that no `claude` command the check starts holds one
-unless a block sets it itself, the case the cache's fix names for the first on the pinned version. They steer
-where Claude Code finds, keeps or loads plugins, as its documentation and a probe of 2.1.282 show: the first
-would have it write the kit's marketplace, its plugin cache and its records under the folder it names, a
-person's own plugins root perhaps, and not into the run's empty configuration, and the plugins root is
-otherwise `plugins` in the run's CLAUDE_CONFIG_DIR; the second, a session load the kit's plugins from the
-cache of a read-only seed; the third, a session load a plugin folder in place of the install the claims
-read; the fourth, the install write a zip file where the claims read a folder. Every other variable reaches
-the version command and the run unchanged, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, which the kit's CI sets for the
-clone of its repository over HTTPS, and the kit's own CONSTITUTION_KIT_* ones included, save those
-the check sets itself, CLAUDE_CONFIG_DIR and DISABLE_AUTOUPDATER for both, HOME, GIT_CONFIG_GLOBAL and, once
-the kit is cloned, PATH for the run (the `bin` of the shared code's environment first, as below; the version
-command, asked before the clone, keeps the person's PATH); the kit cloned from the working folder's HEAD to
+own; the environment's CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CODE_PLUGIN_SEED_DIR, CLAUDE_CODE_PLUGIN_DIRS,
+CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE and CLAUDE_CODE_USE_COWORK_PLUGINS, each set or empty, removed from the
+environment of the version command and of the whole run (`kit_module_doc.claude_env`), so that no `claude`
+command the check starts holds one unless a block sets it itself, the case the cache's fix names for the
+first on the pinned version. They steer where Claude Code finds, keeps or loads plugins, as its documentation
+and a probe of 2.1.352 show: the first would have it write the kit's marketplace, its plugin cache and its
+records under the folder it names, a person's own plugins root perhaps, and not into the run's empty
+configuration, and the plugins root is otherwise `plugins` in the run's CLAUDE_CONFIG_DIR; the second, a
+session load the kit's plugins from the cache of a read-only seed; the third, a session load a plugin folder
+in place of the install the claims read; the fourth, the install write a zip file where the claims read a
+folder; the fifth, the plugins and the settings stand under other names in the configuration. Every other
+variable reaches the version command and the run unchanged, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, which the kit's
+CI sets for the clone of its repository over HTTPS, and the kit's own CONSTITUTION_KIT_* ones included, save
+those the check sets itself, CLAUDE_CONFIG_DIR and DISABLE_AUTOUPDATER for both, HOME, GIT_CONFIG_GLOBAL and,
+once the kit is cloned, PATH for the run (the `bin` of the shared code's environment first, as below; the
+version command, asked before the clone, keeps the person's PATH); the kit cloned from the working folder's
+HEAD to
 ~/dev/claude-constitution-layer-kit, so what is not committed is not run; the source the marketplace
 block registers pointed at the change: the argument of its `claude plugin marketplace add` replaced by the
 environment's CONSTITUTION_KIT_INSTALL_FROM, `<owner>/<repo>#<branch>` (the kit's CI names the change's GitHub
@@ -64,7 +66,7 @@ Beside every block's exit 0, the check holds at each name:
                project's .claude/settings.json. The copy is `cache/<name>/<module>/<version>/` under
                the plugins root (`Run.cached`): <name> the marketplace's, <version> the manifest's,
                and the root `plugins` in the run's CLAUDE_CONFIG_DIR, the environment the run gives its
-               blocks holding none of the four variables `kit_module_doc.claude_env` removes, the plugins
+               blocks holding none of the five variables `kit_module_doc.claude_env` removes, the plugins
                root CLAUDE_CODE_PLUGIN_CACHE_DIR among them, unless a block sets one itself. The `installPath`
                and that path are compared
                resolved, links and `..` followed: a copy kept in the marketplace's clone, in place, in
@@ -73,7 +75,7 @@ Beside every block's exit 0, the check holds at each name:
                path as that cached copy — the frozen copy, never a clone's working files. The path is
                reported before the model is called, so the session needs no login. The fix of a copy
                listed outside the cache (`cache_fix`), on the pinned version: make the block install from
-               the marketplace and set none of the four variables (`CACHE_FIX` names them, from
+               the marketplace and set none of the five variables (`CACHE_FIX` names them, from
                `PLUGIN_PLACE_ENV`) in a block, or, if the platform now
                copies elsewhere, correct `Run.cached`; off the pin, where the reader is the pinned
                version's and not this one's, to run the check again on the pinned version.
@@ -130,13 +132,13 @@ line, or whose `updateOutcome`, `oldVersion` or `newVersion` is no string or is 
 whose outcome says nothing of the change, its fix the fetch from GitHub. The probe's limits: it tests the
 platform on two fixed tags and on the change's branch, never the guide's own update block, which it does
 not run; that a marketplace declared at project scope moves to another ref when it is added again was seen
-on the pinned version, 2.1.282, and no documentation says so; it needs the network, as the marketplace block
+on Claude Code 2.1.282, and no documentation says so; it needs the network, as the marketplace block
 does; and it reads the tags from the source's repository, so a pull request from a fork, whose source is
 another repository, runs the probe only where that fork holds both tags: where it lacks one, a command
 of the probe fails and the run ends as a configuration failure. The kit's own runs exercise no fork. What
 the probe does with a fetch that failed is exercised by the self-test's stand-in for `claude` alone: the
-platform's own reply to one, `refreshFailed` true beside `up_to_date`, was seen once by hand on the pinned
-version, on 2026-11-16, and no run of the check makes the platform give it.
+platform's own reply to one, `refreshFailed` true beside `up_to_date`, was seen once by hand on Claude
+Code 2.1.282, on 2026-11-16, and no run of the check makes the platform give it.
 A missing `git`, met first when the guide is read, "install it and put it on PATH"; a `git`, `bash` or
 `claude` not on PATH when the run starts, "install it; the check runs the guide's commands with it".
 A guide that cannot be read: a folder that is no clone with a commit, "run the check from a clone of the
@@ -219,7 +221,7 @@ CLAUDE_CONFIG_DIR, the folder that holds the platform's settings. From a documen
 cache's path, `cache/<marketplace>/<plugin>/<version>/` under the plugins root ("Find plugins on disk" of the
 loading page), a path the check builds and compares with the `installPath` of the list; the root is
 `~/.claude/plugins` unless CLAUDE_CODE_PLUGIN_CACHE_DIR names it, a variable the check removes from the
-environment it runs `claude` in, with three more (`kit_module_doc.claude_env`), so the root under
+environment it runs `claude` in, with four more (`kit_module_doc.claude_env`), so the root under
 CLAUDE_CONFIG_DIR, `plugins` in it, is that default read from CLAUDE_CONFIG_DIR's own meaning. From a reply
 whose help alone names it: the one JSON line of `claude plugin update --json`, "one machine-readable result
 line" in the command's `--help`, its `updateOutcome`, `oldVersion`, `newVersion` and `refreshFailed` as
@@ -298,7 +300,7 @@ Modes:  no arguments   check the kit's guide;
                        version, a failure and a crash, the variable unset, at each other value than `1`
                        and at `1`; the run stopped before the clone with only `--version` run; the version
                        command run in an empty configuration folder of its own, the auto-updater off and
-                       the four variables of `claude_env` absent, each of them set to a folder or to `1`
+                       the five variables of `claude_env` absent, each of them set to a folder or to `1`
                        and set empty in the person's environment, CLAUDE_CODE_PLUGIN_PREFER_HTTPS and an
                        unrelated variable kept;
                        the reports of a run off the pin, a green one's and a finding's, as literal lines.
@@ -322,12 +324,12 @@ Modes:  no arguments   check the kit's guide;
                        (set to a folder, set and empty), and that variable not followed by the claim, copies
                        under the folder it names a finding; the fix of such a finding, `cache_fix`, on the
                        pin and off it, and off it in a whole run with the opt-out; a whole run with the
-                       one of the four set in the person's environment, to a folder or `1` and empty:
+                       one of the five set in the person's environment, to a folder or `1` and empty:
                        green, every `claude` command (the version, the plugin commands, the session) run
-                       with the four absent and the kept variables as set, and the folders the variables
-                       name left empty; a block that exports one of the four itself, the variable present
+                       with the five absent and the kept variables as set, and the folders the variables
+                       name left empty; a block that exports one of the five itself, the variable present
                        for the commands of that block alone; CONSTITUTION_KIT_INSTALL_FROM still read
-                       with the four set.
+                       with the five set.
                        The lists that fail: a marketplace list and a plugin list that exit 1, 3 or 124 or
                        time out (the process mocked), a BROKEN with the fix `kit_module_doc.command_fix`
                        words, never a reader to update, on the pin and off it.
@@ -433,7 +435,7 @@ DOES = {
 FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
 MARK = re.compile(r"(?:^|\s)check=(\S*)")
 FROM_ENV = "CONSTITUTION_KIT_INSTALL_FROM"
-CACHE_ENV = PLUGINS_ROOT_ENV  # the plugins root, "Find plugins on disk" of the loading page; one of the four
+CACHE_ENV = PLUGINS_ROOT_ENV  # the plugins root, "Find plugins on disk" of the loading page; one of the five
 ADD = re.compile(r"(claude plugin marketplace add\s+)(\S+)")  # the source the marketplace block registers
 GITHUB_URL = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 LICENSE_FILES = ("LICENSE", "NOTICE")  # the kit's license and credit, copied beside the kernel
@@ -810,7 +812,7 @@ class Run:
         """Where the platform copies a module of the kit's marketplace at install, in the layout that "Find
         plugins on disk" of its loading page documents: `cache/<marketplace>/<plugin>/<version>/` under the
         plugins root, the manifest's version here. The root is `plugins` in the run's configuration folder:
-        the run's environment holds none of the four variables of `kit_module_doc.claude_env`, the plugins
+        the run's environment holds none of the five variables of `kit_module_doc.claude_env`, the plugins
         root CLAUDE_CODE_PLUGIN_CACHE_DIR the one that names a root (`run_blocks` removes them), so the
         platform is given no other root unless a block sets that variable itself, the case the cache's fix
         names on the pinned version."""
@@ -1289,7 +1291,7 @@ def claim(state: Run, name: str) -> str:
     return ""
 
 
-PLACE_ENV_NAMED = f"{', '.join(PLUGIN_PLACE_ENV[:-1])} and {PLUGIN_PLACE_ENV[-1]}"  # the four, in order
+PLACE_ENV_NAMED = f"{', '.join(PLUGIN_PLACE_ENV[:-1])} and {PLUGIN_PLACE_ENV[-1]}"  # the five, in order
 CACHE_FIX = (
     "make the block install each module from the marketplace, `claude plugin install "
     f"<module>@<marketplace> --scope project`, and set none of {PLACE_ENV_NAMED} in a block: the platform "
@@ -1443,7 +1445,7 @@ def run_guide(guide: str, kit: Path, base_env: dict[str, str]) -> tuple[list[Fin
 
 def home_env(home: Path, base_env: dict[str, str]) -> dict[str, str]:
     """The run's home folder made, with git's identity in its global configuration and the outer
-    credential settings carried, and the environment of the run: none of the four variables, the plugins
+    credential settings carried, and the environment of the run: none of the five variables, the plugins
     root being <config>/plugins."""
     config = home / ".claude"
     config.mkdir(parents=True)
@@ -1773,7 +1775,7 @@ FAKE_SAYS (escapes read) with the exit FAKE_EXIT; for `--version` it logs to FAK
 configuration folder, its auto-updater setting, how many entries the folder holds and whether it is a
 folder. For every command it logs to FAKE_CACHE, when set, the arguments, then, each after a `|` and in this
 order, the values of CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CODE_PLUGIN_SEED_DIR, CLAUDE_CODE_PLUGIN_DIRS,
-CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP,
+CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE, CLAUDE_CODE_USE_COWORK_PLUGINS, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP,
 CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS, CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE,
 CLAUDE_CODE_SYNC_PLUGIN_INSTALL, CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS, FORCE_AUTOUPDATE_PLUGINS,
 CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL and CLAUDE_CODE_PLUGIN_DIR_WATCH it holds, `absent` when
@@ -1789,7 +1791,8 @@ if os.environ.get("FAKE_CACHE"):
     with open(os.environ["FAKE_CACHE"], "a", encoding="utf-8") as seen:
         held = [os.environ.get(name, "absent") for name in (
             "CLAUDE_CODE_PLUGIN_CACHE_DIR", "CLAUDE_CODE_PLUGIN_SEED_DIR", "CLAUDE_CODE_PLUGIN_DIRS",
-            "CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE", "CLAUDE_CODE_PLUGIN_PREFER_HTTPS", "FAKE_KEEP",
+            "CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE", "CLAUDE_CODE_USE_COWORK_PLUGINS",
+            "CLAUDE_CODE_PLUGIN_PREFER_HTTPS", "FAKE_KEEP",
             "CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS", "CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE",
             "CLAUDE_CODE_SYNC_PLUGIN_INSTALL", "CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS",
             "FORCE_AUTOUPDATE_PLUGINS", "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL",
@@ -2334,10 +2337,10 @@ def typed_texts() -> Texts:
         cache_fix=(
             "make the block install each module from the marketplace, `claude plugin install "
             "<module>@<marketplace> --scope project`, and set none of CLAUDE_CODE_PLUGIN_CACHE_DIR, "
-            "CLAUDE_CODE_PLUGIN_SEED_DIR, CLAUDE_CODE_PLUGIN_DIRS and CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE in a "
-            "block: the platform copies the module to <plugins root>/cache/<marketplace>/<module>/<version>, "
-            "where Claude Code's loading page documents it; if it now copies elsewhere, correct `Run.cached` "
-            "of the check"
+            "CLAUDE_CODE_PLUGIN_SEED_DIR, CLAUDE_CODE_PLUGIN_DIRS, CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE and "
+            "CLAUDE_CODE_USE_COWORK_PLUGINS in a block: the platform copies the module to <plugins root>/"
+            "cache/<marketplace>/<module>/<version>, where Claude Code's loading page documents it; if it "
+            "now copies elsewhere, correct `Run.cached` of the check"
         ),
         off_cache_fix=f"{off_what}: run the check again on the pinned version, {put_first}",
         strict=(
@@ -2356,7 +2359,7 @@ def typed_texts() -> Texts:
             " — fix: check that `claude` on PATH is Claude Code (`command -v claude`), and reinstall it"
         ),
         too_old="2.1.286 (Claude Code)\\n",
-        seen_when_removed="|absent|absent|absent|absent|1|1|45000|keep|sync|30000|force|disable|watch",
+        seen_when_removed="|absent|absent|absent|absent|absent|1|1|45000|keep|sync|30000|force|disable|watch",
         mkt_command="`claude plugin marketplace list --json`",
         listed_command="`claude plugin list --json`",
         no_json="Expecting value: line 1 column 1 (char 0)",
@@ -2373,8 +2376,8 @@ class Toy:
     root: Path
     kit: Path
     nameless: Path
-    base: dict[str, str]  # the person's environment less the four variables, with the fake claude first
-    four: dict[str, str]  # the four variables `claude_env` removes, each as a person who sets it would
+    base: dict[str, str]  # the person's environment less the five variables, with the fake claude first
+    five: dict[str, str]  # the five variables `claude_env` removes, each as a person who sets it would
     kept_vars: dict[str, str]  # the variables a run keeps, each its own value
     git: dict[str, str]
 
@@ -2386,14 +2389,15 @@ def toy_run(root: Path) -> Toy:
     fake.mkdir()
     (fake / "claude").write_text(FAKE, encoding="utf-8")
     (fake / "claude").chmod(0o755)
-    # typed by hand, a constant cannot check itself: the four variables `claude_env` removes, each with
+    # typed by hand, a constant cannot check itself: the five variables `claude_env` removes, each with
     # what a person who sets it would set, a folder of the run's or `1`; the person's own are never the
     # environment of these runs, nor are the variables it keeps
-    four = {
+    five = {
         "CLAUDE_CODE_PLUGIN_CACHE_DIR": "plugins-root",
         "CLAUDE_CODE_PLUGIN_SEED_DIR": "plugins-seed",
         "CLAUDE_CODE_PLUGIN_DIRS": "plugins-dirs",
         "CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE": "1",
+        "CLAUDE_CODE_USE_COWORK_PLUGINS": "1",
     }
     documented_kept = {  # typed by hand, never the code's: the seven documented ones, each its own value
         "CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": "45000",
@@ -2409,14 +2413,14 @@ def toy_run(root: Path) -> Toy:
     # a wait, none as steering where plugins are found, kept or loaded
     kept_vars = {"CLAUDE_CODE_PLUGIN_PREFER_HTTPS": "1", "FAKE_KEEP": "1"} | documented_kept
     base = {
-        k: v for k, v in os.environ.items() if k not in four and k not in kept_vars
+        k: v for k, v in os.environ.items() if k not in five and k not in kept_vars
     } | {  # the plugins root is the fake's own
         "PATH": f"{fake}{os.pathsep}{os.environ.get('PATH', '')}",
         FROM_ENV: "toy/kit#main",
         "FAKE_SOURCE": str(kit),
     }
     nameless = toy_kit(root / "nameless", {"plugins": []})
-    return Toy(root, kit, nameless, base, four, kept_vars, os.environ | {"GIT_CONFIG_GLOBAL": os.devnull})
+    return Toy(root, kit, nameless, base, five, kept_vars, os.environ | {"GIT_CONFIG_GLOBAL": os.devnull})
 
 
 @dataclass(frozen=True)
@@ -2614,18 +2618,18 @@ def copies_placed(unit: Unit) -> Copies:
 
 @dataclass(frozen=True)
 class Person:
-    """What a person sets of the four variables in their own environment, and the log the fake writes."""
+    """What a person sets of the five variables in their own environment, and the log the fake writes."""
 
     values: dict[str, tuple[str, str]]  # for each variable, how the value reads in a case name and the value
     seen_log: Path
     folders: tuple[Path, ...]  # the folders the variables name, made empty, to stay so
 
 
-def person_of(unit: Unit, four: dict[str, str]) -> Person:
-    """The folders the four variables name, made empty in the unit folder, and the values a person sets."""
+def person_of(unit: Unit, five: dict[str, str]) -> Person:
+    """The folders the five variables name, made empty in the unit folder, and the values a person sets."""
     values: dict[str, tuple[str, str]] = {}
     folders: list[Path] = []
-    for variable, shape in four.items():
+    for variable, shape in five.items():
         if shape != "1":
             (unit.folder / shape).mkdir()
             folders.append(unit.folder / shape)
@@ -2729,7 +2733,7 @@ class SelfTestRun:
             self.reinstall_claim_cases(unit, copies)
             self.unseen_path_cases(unit, copies)
             self.update_claim_cases(unit, copies)
-            person = person_of(unit, toy.four)
+            person = person_of(unit, toy.five)
             self.plugin_cache_location_cases(unit, texts, copies)
             self.install_run_cases(toy, texts, green_examined)
             self.person_environment_cases(toy, unit, texts, person, green_examined)
@@ -4361,9 +4365,9 @@ class SelfTestRun:
     def person_environment_cases(
         self, toy: Toy, unit: Unit, texts: Texts, person: Person, green_examined: str
     ) -> None:
-        """Runs with the four variables set in the person's environment, and a block that sets one itself."""
-        # none of the four variables reaches a `claude` the run starts, whichever the person sets and to what:
-        # the version command, the blocks' commands and the headless session all see the four unset, the
+        """Runs with the five variables set in the person's environment, and a block that sets one itself."""
+        # none of the five variables reaches a `claude` the run starts, whichever the person sets and to what:
+        # the version command, the blocks' commands and the headless session all see the five unset, the
         # platform's copies are made under the run's own configuration, and the folders the variables name
         # stay empty; CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP and the seven documented ones reach every
         # command as the person set them, and CONSTITUTION_KIT_INSTALL_FROM, in `base`, is still read: the
@@ -4384,7 +4388,7 @@ class SelfTestRun:
                 first_words = {line.split("|")[0].split()[0] for line in seen}
                 self.case(
                     f"{variable} {name} in the person's environment: a green run, the whole of it, every"
-                    " claude command (the version, the plugin commands, the session) run with the four"
+                    " claude command (the version, the plugin commands, the session) run with the five"
                     " absent and CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP and the seven documented ones as"
                     " set, the folders empty",
                     not rooted
@@ -4395,9 +4399,9 @@ class SelfTestRun:
                     and all(list(folder.iterdir()) == [] for folder in person.folders),
                     f"{whats(rooted)} ({rooted_examined}) {seen[:4]}",
                 )
-        # a block that exports one of the four itself has it for its own commands, and no other command
-        for variable in toy.four:
-            block_value = "1" if toy.four[variable] == "1" else "$HOME/block-value"
+        # a block that exports one of the five itself has it for its own commands, and no other command
+        for variable in toy.five:
+            block_value = "1" if toy.five[variable] == "1" else "$HOME/block-value"
             person.seen_log.unlink(missing_ok=True)
             run_guide(
                 toy_guide(
@@ -4411,14 +4415,14 @@ class SelfTestRun:
             seen = (
                 person.seen_log.read_text(encoding="utf-8").splitlines() if person.seen_log.exists() else []
             )
-            at_command = [(line.split("|")[0], line.split("|")[1:5]) for line in seen]
-            slot = list(toy.four).index(variable)
+            at_command = [(line.split("|")[0], line.split("|")[1:6]) for line in seen]
+            slot = list(toy.five).index(variable)
             holds = [i for i, (_, fields) in enumerate(at_command) if fields[slot] != "absent"]
             installs = [i for i, (words, _) in enumerate(at_command) if words.startswith("plugin install")]
             self.case(
                 f"a block that exports {variable} itself: the variable reaches the two `plugin install`"
                 " commands of that block, one for each toy module, and no other claude command, and the"
-                " other three reach none",
+                " other four reach none",
                 len(installs) >= 2
                 and holds == installs[:2]
                 and all(f == "absent" for _, fields in at_command for i, f in enumerate(fields) if i != slot),
@@ -4806,8 +4810,8 @@ class SelfTestRun:
         )
         seen = person.seen_log.read_text(encoding="utf-8").splitlines() if person.seen_log.exists() else []
         self.case(
-            "all four set in the person's environment with CONSTITUTION_KIT_ANY_CLAUDE=1 on another version:"
-            " the opt-out is still read (a green run with its note), every claude command run with the four"
+            "all five set in the person's environment with CONSTITUTION_KIT_ANY_CLAUDE=1 on another version:"
+            " the opt-out is still read (a green run with its note), every claude command run with the five"
             " absent",
             not opted
             and opted_note == texts.noted.format("2.1.286")

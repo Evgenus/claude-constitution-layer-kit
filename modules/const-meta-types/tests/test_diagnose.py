@@ -202,8 +202,8 @@ def d1_claims_no_file(small: Small) -> None:
             (
                 "note: the territory ['doc/notes/**'] of policy 'notes' matches none of the Markdown files"
                 " scanned, so the policy governs no document by path — right while its kind has no document;"
-                " if its documents lie elsewhere, correct the patterns in constitution.yaml or move the"
-                " documents",
+                " if its documents lie elsewhere, move them, or ask a person to decide on the patterns in"
+                " constitution.yaml",
                 "GREEN: const-meta-types: 2 governed document(s) examined, 3 Markdown file(s) scanned, 2"
                 " policies",
             ),
@@ -886,9 +886,22 @@ def d10_calls_it_by_a_script(small: Small) -> None:
     quiet(small.look("D10"))
 
 
+def d10_calls_the_py_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugin/scripts/check-governed-document.py --scan\n")
+    small.commit("CI")
+    quiet(small.look("D10"))
+
+
 @item(74, "D10 tells whether CI runs the scan")
 def test_d10(play: Callable[..., None]) -> None:
-    play(d10_no_ci, d10_no_call, d10_hook_mode_alone, d10_calls_the_scan, d10_calls_it_by_a_script)
+    play(
+        d10_no_ci,
+        d10_no_call,
+        d10_hook_mode_alone,
+        d10_calls_the_scan,
+        d10_calls_it_by_a_script,
+        d10_calls_the_py_file,
+    )
 
 
 def d11_reads_past_other_settings(small: Small) -> None:
@@ -905,8 +918,9 @@ def test_d11(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- the entry
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 
 
@@ -945,7 +959,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     done = H.run_gate("", ("--checks",), command=[H.sh, str(script)], cwd=small.root, shared=False)
     broken(
         done,
-        "BROKEN: const-meta-types needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+        "BROKEN: const-meta-types needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
         f" release, and python3 cannot import it — fix: install it for python3 as {PLUGIN}/INSTALL.md says",
     )
 

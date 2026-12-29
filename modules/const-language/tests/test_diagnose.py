@@ -1073,9 +1073,15 @@ def d13_calls_it_by_a_script(small: Small) -> None:
     quiet(small.look("D13"))
 
 
+def d13_calls_the_py_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugin/scripts/check-language.py --scan\n")
+    small.commit("CI")
+    quiet(small.look("D13"))
+
+
 @item(50, "D13 tells whether CI runs the scan")
 def test_d13(play: Callable[..., None]) -> None:
-    play(d13_no_ci, d13_no_call, d13_calls_the_scan, d13_calls_it_by_a_script)
+    play(d13_no_ci, d13_no_call, d13_calls_the_scan, d13_calls_it_by_a_script, d13_calls_the_py_file)
 
 
 def d14_reads_past_other_settings(small: Small) -> None:
@@ -1096,8 +1102,9 @@ def test_d14(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- the entry
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 
 
@@ -1127,7 +1134,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     done = H.run_gate("", ("--checks",), command=[H.sh, str(script)], cwd=small.root, shared=False)
     broken(
         done,
-        "BROKEN: const-language needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+        "BROKEN: const-language needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
         f" release, and python3 cannot import it — fix: install it for python3 as {PLUGIN}/INSTALL.md says",
     )
 

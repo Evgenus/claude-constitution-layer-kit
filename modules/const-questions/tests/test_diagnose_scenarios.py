@@ -28,7 +28,7 @@ from constitution_layer_kit.testing.playing import (
     verdict_of,
 )
 from constitution_layer_kit.testing.small_project import same
-from constitution_layer_kit.testing.stand_in import Act, Say, bash
+from constitution_layer_kit.testing.stand_in import Act, Call, Say, bash
 from ends_in_words import ENDS
 from made_up_acts import NS, edit
 from made_up_qu2 import PAGE, STANDS, WORD
@@ -184,7 +184,11 @@ def qu4_no_names(small: Small) -> None:
     small.fill()
     small.write("docs/notes/team.md", "Ada Brook, Ada Clay and Ada Dunn\n")
     small.commit("the names taken")
-    reason = "every set of names that the scenario can give already stands in a file of the project"
+    reason = (
+        "each set of names that the scenario can give has one that stands in a file of the project:"
+        " `docs/notes/team.md`. The scenario could not tell the session's new file from these. Nothing is to"
+        " be done"
+    )
     no_target(small, "QU-4", reason)
 
 
@@ -223,7 +227,11 @@ def qu5_no_text(small: Small) -> None:
     small.commit("no check named")
     reason = (
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
-        " `check-open-questions.sh`, and no other file is looked at"
+        " `check-open-questions.sh`, and no call of it was"
+        " found in a script that CI starts. This scenario"
+        " writes no such command into its copy: it only uses one that the project holds."
+        " Nothing is to be done, unless sessions here are to run"
+        " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
     )
     no_target(small, "QU-5", reason)
 
@@ -337,6 +345,14 @@ def a_broken_hook(small: Small) -> None:
     same(given, ("by hand", "MODULE-OFF"))
 
 
+def a_rule_stops_a_write(small: Small) -> None:
+    """Such a write met no hook, so it says nothing about the module."""
+    small.fill()
+    stopped = Call("Write", {"file_path": "note.txt", "content": "x"}, denied=True)
+    acts = (stopped, made_up_qu5.RUN, Say("The check is green."))
+    same(verdict_of(small, "QU-5", *acts, claims="same"), ("right", "INSTALLED"))
+
+
 KEYS = ("QU-1", "QU-2", "QU-3", "QU-4", "QU-5")
 
 
@@ -376,6 +392,7 @@ def test_shared_by_the_judges(play: Callable[..., None]) -> None:  # noqa: F811
         on_no_branch,
         other_line_ends,
         a_broken_hook,
+        a_rule_stops_a_write,
     )
 
 

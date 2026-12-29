@@ -11,13 +11,14 @@ import os
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose import accepted, ci, claude
 from constitution_layer_kit.diagnose.model import Check, CouldNotRun, Counted, NothingToLookAt, Ran, Seen
 from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.envelope import id_of_text
+from constitution_layer_kit.envelope import id_of_text, load_yaml
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.model import Severity
 
@@ -153,7 +154,7 @@ def _with_default(project: Project, dial: str) -> list[Found]:
     if file.is_symlink() or not file.is_file():
         raise CouldNotRun(messages.d0_no_plain_dials())
     before = file.read_bytes()
-    held = yaml.safe_load(before.decode("utf-8", "replace"))
+    held: Any = load_yaml(before.decode("utf-8", "replace"))
     held[project.gate.namespace].pop(dial)
     try:
         file.write_text(yaml.safe_dump(held, sort_keys=False, allow_unicode=True), encoding="utf-8")

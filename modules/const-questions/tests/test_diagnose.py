@@ -615,9 +615,15 @@ def d10_comment_is_no_call(small: Small) -> None:
     same(small.look("D10").seen[0].what, "`.github/workflows/ci.yml`")
 
 
+def d10_calls_the_py_file(small: Small) -> None:
+    small.write(WORKFLOW, "steps:\n  - run: python3 plugin/scripts/check-open-questions.py --scan\n")
+    small.commit("CI")
+    quiet(small.look("D10"))
+
+
 @item(41, "D10 tells whether CI runs the scan")
 def test_d10(play: Callable[..., None]) -> None:
-    play(d10_no_ci, d10_no_call, d10_calls_the_scan, d10_comment_is_no_call)
+    play(d10_no_ci, d10_no_call, d10_calls_the_scan, d10_comment_is_no_call, d10_calls_the_py_file)
 
 
 # ---------------------------------------------------------------- D11 and D12: the dials the skill reads
@@ -820,9 +826,15 @@ def d14_no_dials(small: Small) -> None:
     idle(small.look("D14"), "there is no `constitution.yaml`, so the module checks nothing")
 
 
+def d14_no_such_date(small: Small) -> None:
+    """A value that looks like a date and is none: the file is one that cannot be read."""
+    small.write("constitution.yaml", "module_prefix: const-\nsince: 2026-02-31\n")
+    stopped(small.look("D14"), "the module refuses its settings; D1 gives its line")
+
+
 @item(45, "D14 names a block of the dials file whose name is this module's, misspelt")
 def test_d14(play: Callable[..., None]) -> None:
-    play(d14_misspelt, d14_two_letters_off, d14_beside, d14_sound, d14_no_dials)
+    play(d14_misspelt, d14_two_letters_off, d14_beside, d14_sound, d14_no_dials, d14_no_such_date)
 
 
 # ---------------------------------------------------------------- the entry
@@ -854,7 +866,7 @@ def entry_no_shared_package(small: Small) -> None:
     same(
         result.stderr.splitlines(),
         [
-            "BROKEN: const-questions needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+            "BROKEN: const-questions needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
             " release, and python3 cannot import it — fix: install it for python3 as"
             f" {PLUGIN / 'INSTALL.md'} says",
             CLOSING,

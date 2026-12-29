@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import dataclass
 
 import yaml
@@ -66,17 +67,56 @@ def parse_envelope(text: str) -> Envelope:
         return Envelope(EnvelopeState.UNTERMINATED)
     block = "\n".join(content for _, content, _ in envelope_lines(text, bounds.yaml_start, bounds.yaml_end))
     try:
-        loaded: object = yaml.safe_load(block)
+        loaded = load_yaml(block)
     except yaml.YAMLError as exc:
         return Envelope(EnvelopeState.INVALID, detail=yaml_error_line(exc))
-    except RecursionError:  # brackets nested past the parser's depth: unreadable, never a crash
-        return Envelope(EnvelopeState.INVALID, detail=messages.detail_nested_too_deeply())
     if loaded is None:
         loaded = {}
     if not isinstance(loaded, dict):
         return Envelope(EnvelopeState.INVALID, detail=messages.detail_not_a_mapping())
     fields = {str(key): _field(value) for key, value in loaded.items() if value is not None}
     return Envelope(EnvelopeState.OK, fields=fields)
+
+
+def load_yaml(text: str) -> object:
+    """What `yaml.safe_load` gives. Each failure of the loader that a reader takes for a malformed file is a
+    `yaml.YAMLError` here, so a reader names that one class and no list of its own. PyYAML raises a
+    `ValueError` of Python for a value such as `2026-02-31`, which looks like a date and is none, and a
+    `RecursionError` for brackets nested past its depth."""
+    try:
+        return yaml.safe_load(text)
+    except RecursionError as exc:
+        raise yaml.YAMLError(messages.detail_nested_too_deeply()) from exc
+    except ValueError as exc:
+        _name_the_value(text)
+        raise yaml.YAMLError(messages.detail_value_unread(str(exc))) from exc
+
+
+def _name_the_value(text: str) -> None:
+    """Load the text again, to raise the `yaml.YAMLError` that names the place of the value that Python
+    cannot make: its own error names none. Nothing is raised where no one value is at fault."""
+
+    class Naming(yaml.SafeLoader):
+        def construct_object(self, node: yaml.Node, deep: bool = False) -> object:
+            try:
+                return super().construct_object(node, deep)
+            except ValueError as exc:
+                kind = "date" if node.tag.endswith(":timestamp") else "number"
+                line, column = node.start_mark.line + 1, node.start_mark.column + 1
+                raise yaml.YAMLError(messages.detail_value_refused(kind, line, column, str(exc))) from exc
+
+    with suppress(ValueError):  # raised while the text is read into nodes: no value stands yet
+        yaml.load(text, Loader=Naming)
+
+
+def compose_yaml(text: str) -> list[yaml.Node]:
+    """The trees of `yaml.compose_all`, which makes no values, with the same one class of failure."""
+    try:
+        return list(yaml.compose_all(text, Loader=yaml.SafeLoader))
+    except RecursionError as exc:
+        raise yaml.YAMLError(messages.detail_nested_too_deeply()) from exc
+    except ValueError as exc:
+        raise yaml.YAMLError(messages.detail_value_unread(str(exc))) from exc
 
 
 def yaml_error_line(exc: yaml.YAMLError) -> str:

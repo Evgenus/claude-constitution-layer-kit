@@ -23,6 +23,7 @@ from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import Started, started
 from constitution_layer_kit.dials import load_dials, texts
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.index import build_index
 from constitution_layer_kit.messages import o23_no_dials, o23_refused
@@ -121,8 +122,8 @@ def kinds_of(place: Place) -> Kinds:
 def territories(text: str) -> dict[str, tuple[str, ...]]:
     """The territory of each namespace of a dials file, as a session left it; none where it does not read."""
     try:
-        held = yaml.safe_load(text)
-    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        held = load_yaml(text)
+    except yaml.YAMLError:
         return {}
     spaces = held.items() if isinstance(held, dict) else ()
     return {str(name): texts(own.get("territory")) for name, own in spaces if isinstance(own, dict)}

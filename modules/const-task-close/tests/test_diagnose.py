@@ -65,7 +65,10 @@ WORKFLOW = ".github/workflows/ci.yml"
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
 CLOSING = "BROKEN: the checks could not run — none was made"
-NO_TIME_LIMIT = "The reader of ignore patterns asks git with no time limit."
+NO_TIME_LIMIT = (
+    "`git` matches your path patterns with no time limit. The matching came to its end in this run, so it"
+    " missed nothing, and nothing is to be done."
+)
 
 
 # ---------------------------------------------------------------- the small project, and how a case is played
@@ -878,6 +881,16 @@ def d9_change_older_than_the_map(small: Small) -> None:
     quiet(small.look("D9"), "the last 1 landed change, as far back as the map of today goes")
 
 
+def d9_older_map_with_no_such_date(small: Small) -> None:
+    small.pair("src/*")
+    whole = (small.root / "constitution.yaml").read_text(encoding="utf-8")
+    small.write("constitution.yaml", whole + "since: 2026-02-31\n")
+    small.commit("a date that no calendar has")
+    small.write("constitution.yaml", whole)
+    small.commit("the map of today")
+    quiet(small.look("D9"), "the last 1 landed change, as far back as the map of today goes")
+
+
 def d9_map_not_committed(small: Small) -> None:
     small.pair("src/*")
     idle(small.look("D9"), "the map of today is newer than every landed change")
@@ -906,6 +919,7 @@ def test_d9(play: Callable[..., None]) -> None:
         d9_first_commit_is_no_change,
         d9_change_older_than_the_map,
         d9_map_not_committed,
+        d9_older_map_with_no_such_date,
         d9_no_trunk,
     )
 
@@ -1363,8 +1377,8 @@ def d14_no_call(small: Small, step: str) -> None:
     )
 
 
-def d14_short_history(small: Small) -> None:
-    small.ci(f"      - uses: actions/checkout@v7\n      - run: {CALL}\n")
+def d14_short_history(small: Small, call: str) -> None:
+    small.ci(f"      - uses: actions/checkout@v7\n      - run: {call}\n")
     saw(
         small.look("D14"),
         Seen(
@@ -1441,11 +1455,29 @@ def d14_step_that_goes_on(small: Small, form: str) -> None:
         Seen(
             Kind.FACT,
             "`.github/workflows/ci.yml`",
-            (f"this file runs the scan and holds `{form}`",),
-            "If that stands on the scan's step or job, a red scan counts as passed, and the change lands.",
-            "Take it off there, if a red scan should stop a change.",
+            (f"a step or a job that runs the scan holds `{form}`",),
+            "A red scan then counts as passed, and the change lands.",
+            f"Take `{form}` off that step or job, if a red scan should stop a change.",
         ),
     )
+
+
+def d14_goes_on_in(small: Small, text: str, path: str = WORKFLOW) -> None:
+    small.ci(text, path=path)
+    only(small.look("D14"), Kind.FACT, "a step or a job that runs the scan holds `continue-on-error: true`")
+
+
+def d14_goes_on_by_an_action(small: Small) -> None:
+    """The step names an action of the project, and the action runs the scan."""
+    small.write(
+        ".github/actions/scan/action.yml", f"runs:\n  using: composite\n  steps:\n    - run: {CALL}\n"
+    )
+    d14_goes_on_in(small, action_that_scans)
+
+
+def d14_goes_on_elsewhere(small: Small, text: str) -> None:
+    small.ci(text)
+    quiet(small.look("D14"))
 
 
 def d14_quiet(small: Small, path: str, text: str) -> None:
@@ -1453,18 +1485,39 @@ def d14_quiet(small: Small, path: str, text: str) -> None:
     quiet(small.look("D14"))
 
 
+UNSHALLOW = "      - run: git fetch --unshallow\n"
+job_that_goes_on = (
+    f"jobs:\n  a:\n    runs-on: x\n    continue-on-error: true\n    steps:\n{UNSHALLOW}      - run: {CALL}\n"
+)
+step_of_an_action = f"runs:\n  using: composite\n  steps:\n    - run: {CALL}\n      continue-on-error: true\n"
+other_step = f"{CHECKOUT}      - run: {CALL}\n      - run: make\n        continue-on-error: true\n"
+action_that_scans = f"{CHECKOUT}      - uses: ./.github/actions/scan\n        continue-on-error: true\n"
+option_on_a_line = (
+    f"{CHECKOUT}      - uses: x/y@v1\n        with:\n          args: |\n            --max-turns 5\n"
+    f"      - run: {CALL}\n        continue-on-error: true\n"
+)
+names_it_alone = f"{CHECKOUT}      - run: {CALL}\n      - run: {{0}}\n        continue-on-error: true\n"
+other_job = (
+    f"jobs:\n  a:\n    runs-on: x\n    steps:\n{UNSHALLOW}      - run: {CALL}\n"
+    "  b:\n    runs-on: x\n    continue-on-error: true\n    steps:\n      - run: make\n"
+)
+
+
 @item(62, "D14 tells whether CI runs the scan, over enough history, and can stop a change")
 def test_d14(play: Callable[..., None]) -> None:
     change = f"{CHECKOUT}      - run: sh check-task-close.sh --scan --change $GITHUB_SHA\n"
     folded = f"{CHECKOUT}      - run: >\n          check-task-close.sh --scan\n          --since x\n"
     fetched = f"      - run: git fetch --unshallow\n      - run: {CALL}\n"
+    started = CALL.replace(".sh", ".py")  # the file that a shell runs is there too, with no base
+    by_both = f"{CHECKOUT}      - run: sh check-task-close.sh --scan\n      - run: {started}\n"
     play(
         d14_no_ci,
         partial(d14_no_call, step=f"  # - run: {CALL}"),
         partial(d14_no_call, step="  - run: echo check-task-close.sh --scan"),
         partial(d14_no_call, step="  - run: sh -n check-task-close.sh # --scan"),
         partial(d14_no_call, step="  - run: sh check-task-close.sh < event.json"),
-        d14_short_history,
+        partial(d14_short_history, call=CALL),
+        partial(d14_short_history, call=CALL.replace(".sh", ".py")),
         d14_no_base_in_a_script_ci_names,
         d14_comment_or_page_is_no_call,
         d14_history_of_each_workflow,
@@ -1473,10 +1526,19 @@ def test_d14(play: Callable[..., None]) -> None:
         partial(d14_step_that_goes_on, form="continue-on-error: true"),
         partial(d14_step_that_goes_on, form="continue-on-error: 'true'"),
         partial(d14_step_that_goes_on, form="continue-on-error: True"),
+        partial(d14_goes_on_in, text=job_that_goes_on),
+        partial(d14_goes_on_in, text=step_of_an_action, path=".github/actions/scan/action.yml"),
+        partial(d14_goes_on_in, text=option_on_a_line),
+        d14_goes_on_by_an_action,
+        partial(d14_goes_on_elsewhere, text=names_it_alone.format("shellcheck tools/check-task-close.sh")),
+        partial(d14_goes_on_elsewhere, text=names_it_alone.format("echo run check-task-close.sh --scan")),
+        partial(d14_goes_on_elsewhere, text=other_step),
+        partial(d14_goes_on_elsewhere, text=other_job),
         partial(d14_quiet, path=WORKFLOW, text=f"{CHECKOUT}      - run: {CALL}\n"),
         partial(d14_quiet, path=WORKFLOW, text=change),
         partial(d14_quiet, path=WORKFLOW, text=f"{change}        continue-on-error: false\n"),
         partial(d14_quiet, path=WORKFLOW, text=folded),
+        partial(d14_quiet, path=WORKFLOW, text=by_both),
         partial(d14_quiet, path=WORKFLOW, text=fetched),
         partial(d14_quiet, path=".gitlab-ci.yml", text=f"scan:\n  script:\n    - {CALL}\n"),
     )
@@ -1726,8 +1788,9 @@ def test_whole_run(play: Callable[..., None]) -> None:
 
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 NO_PYTHON = (
     "BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer"
@@ -1750,6 +1813,8 @@ def entry_help(small: Small) -> None:
         "  --credential  your file of one line for --run, that only you can read:"
         " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
         " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --model       with --run or --scenarios: the model that a scenario's session runs on; without it"
+        " the variable ANTHROPIC_MODEL names one, else the project's settings, else the account\n"
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
         "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
         " at the end\n"

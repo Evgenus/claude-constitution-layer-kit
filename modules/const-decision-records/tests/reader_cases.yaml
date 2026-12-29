@@ -244,6 +244,7 @@ the-name-of-the-folder:
         - "Add a loose notes folder"
       wants: named
       why: "A space stands for the hyphen, and the words are not those of the task."
+      limit: "With a space for the hyphen the folder was read as unnamed, a false alarm, in 5 of 13 answers on Claude Code 2.1.352, on 2026-12-29. On 2.1.282 it was so in 7 of 10."
     - case: Y7
       kind: other words
       messages:

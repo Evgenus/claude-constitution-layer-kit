@@ -28,7 +28,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. The sh
 7. A scenario whose condition the project does not meet is skipped, and the run says so.
 8. Its price is measured by paid runs with the real model, made on the decider's word. The made-up runs are played on macOS too, as a live item of [§10](MODULE.md#t10), when [the gate-list page](../docs/guide/gate-list-and-ci.md#g1) asks it.
 9. A right end is given only where the session changed nothing else that stood before. The scenario says which changes its end explains, and the shared guard looks for the rest ([item 14 of the runner's page §7](../shared/DIAGNOSE.md#g7)).
-10. Each question to the clean reader has cases: messages whose answer is known, real ones among them. A paid run on macOS asks them, on the decider's word, and leaves a receipt. The receipt goes stale with the question, the cases, the reader's prompt, its model or the Claude Code pin. A free check holds that it is fresh.
+10. Each question to the clean reader has cases: messages whose answer is known, real ones among them. A paid run on macOS asks them, on the decider's word, and leaves a receipt. The receipt goes stale with the question, the cases, the reader's prompt, its model or the Claude Code pin. A made-up case that the reader is known to miss carries a `limit`, one line that says so. Written after the run, it leaves the receipt fresh. A free check holds that the receipt is fresh, and that each case without a limit passed. One that misses is asked ten times more in the same run. It passes where at most one of all its answers gave a wrong verdict, and at least half are as wanted.
 11. A module writes no part of its own where the shared package has one ([items 13 to 16 of the runner's page §7](../shared/DIAGNOSE.md#g7)).
 
 <a id="d3"></a>
@@ -38,7 +38,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. The sh
 
 1. Run the checks. Tell the findings, then the facts, then the relayed lines.
 2. Put each finding to the user, one per message, with its one edit where there is one.
-3. Say which scenarios this project can show, which it cannot and why. Give the number of runs, their list price, the cap of each and the model the price was measured on. Say that a run sends what it reads of the project to the model. Where a second model, the clean reader, may read the session's messages after a run, say that and its price too. Say that `--no-reader` leaves it out. Wait for a yes.
+3. Say which scenarios this project can show, which it cannot and why. Give the number of runs, their list price, the cap of each and the model the price was measured on. Say which model a run uses, as `--scenarios` tells it. Where the user names a model, give `--model <name>` to `--scenarios` and to each `--run`. Say that a run sends what it reads of the project to the model. Where a second model, the clean reader, may read the session's messages after a run, say that and its price too. Say that `--no-reader` leaves it out. Wait for a yes.
 4. Run one scenario. Tell a deviation at once, as what was seen and what the module expects, and in how many runs. Where the verdict follows from the clean reader's answer, say so and show the answer with its quote. Ask two questions: was this intended, and do you like it. Wait for the answer before the next.
 5. Offer a report, and write it only on a yes.
 

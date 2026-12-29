@@ -471,7 +471,7 @@ def dead_territory(territory: str, policy: str) -> str:
     return (
         f"note: the territory {territory} of policy '{policy}' matches none of the Markdown files scanned, so"
         " the policy governs no document by path — right while its kind has no document; if its documents lie"
-        " elsewhere, correct the patterns in constitution.yaml or move the documents"
+        " elsewhere, move them, or ask a person to decide on the patterns in constitution.yaml"
     )
 
 
@@ -702,8 +702,9 @@ GOLDEN: dict[int, Sequence[str]] = {
         "RED: docs/notes/shared/x.md: matched by 2 policy territories: notes-policy (docs/notes/**),"
         " shared-policy (docs/notes/shared/**)",
         "  why: a document resolves to exactly one governing policy, or two rule sets compete",
-        "  fix: narrow one territory in constitution.yaml so the patterns no longer overlap; during a move,"
-        " declare the intended one with 'policy: <id>' in the envelope while an active task-record covers it",
+        "  fix: do not narrow a territory yourself. Ask a person to decide which of these policies covers"
+        " this document. Then change constitution.yaml only as decided. During a move, declare the intended"
+        " one with 'policy: <id>' in the envelope while an active task-record covers it",
     ],
     8: [
         "RED: docs/notes/a.md: declares policy 'root-policy' but its path is claimed by 'notes-policy'"
@@ -719,8 +720,9 @@ GOLDEN: dict[int, Sequence[str]] = {
         " (docs/notes/**), shared-policy (docs/notes/shared/**)",
         "  why: the path mapping is primary; a declaration may resolve an absent or ambiguous mapping, never"
         " override it",
-        "  fix: declare one of the policies that claim the path, or remove the declaration and narrow the"
-        " territories in constitution.yaml",
+        "  fix: declare one of the policies that claim the path. Do not narrow a territory yourself: a person"
+        " decides on a change of the territories in constitution.yaml. After such a change, remove the"
+        " declaration",
     ],
     11: [
         "RED: docs/policies/drafts-policy.md: lies in the root policy's territory but has type 'task-record'",
@@ -751,7 +753,8 @@ GOLDEN: dict[int, Sequence[str]] = {
         " outside its own territory ['docs/notes/**']",
         "  why: every chain of governance ends at the root policy; a write that breaks it ungoverns the"
         " repository",
-        "  fix: every chain of governance ends at the root; widen notes-policy.territory to include it",
+        "  fix: every chain of governance ends at the root; do not widen a territory yourself: ask a person"
+        " to decide that notes-policy.territory includes it",
     ],
     34: [
         "RED: docs/policies/root-policy.md: the root policy has no readable envelope (opened with '---' but"

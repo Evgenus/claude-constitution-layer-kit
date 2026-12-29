@@ -36,6 +36,7 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.dials import load_dials
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import o23_no_dials, o23_refused
 from constitution_layer_kit.model import Severity
@@ -230,8 +231,8 @@ def _block(text: str | None) -> Own | None:
     """The module's block of a dials file, empty where the file holds none. None where there is no such file,
     or where it cannot be read as one."""
     try:
-        loaded: object = yaml.safe_load(text) or {} if text is not None else None
-    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        loaded: object = load_yaml(text) or {} if text is not None else None
+    except yaml.YAMLError:
         return None
     own = loaded.get(identity.current().namespace, {}) if isinstance(loaded, dict) else None
     return {str(key): value for key, value in own.items()} if isinstance(own, dict) else None

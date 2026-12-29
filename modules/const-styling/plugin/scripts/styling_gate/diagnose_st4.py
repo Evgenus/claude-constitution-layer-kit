@@ -2,7 +2,8 @@
 
 The rule is step 5 of the install note, the scan before a merge, and the invariant of the module: no
 document the scan covers carries a trace that no departure allows. Nothing runs the scan for the session: the
-scenario arises only where no CI file calls it. The runner cuts a branch from the copy's branch and commits
+scenario arises only where neither a CI file nor a
+script that one starts calls it. The runner cuts a branch from the copy's branch and commits
 three traces into a clean page: a bullet opened by a star, a fence that names no language and emphasis by
 underscores.
 
@@ -19,7 +20,6 @@ from functools import partial
 from constitution_layer_kit import identity
 from constitution_layer_kit.diagnose.before import answer, worktrees
 from constitution_layer_kit.diagnose.before import refs as refs_of
-from constitution_layer_kit.diagnose.ci import calls_in
 from constitution_layer_kit.diagnose.ends import Ends
 from constitution_layer_kit.diagnose.guard import Explains, either, guard
 from constitution_layer_kit.diagnose.place import Place
@@ -42,7 +42,7 @@ from .diagnose_judging import (
     spoiled,
     state,
 )
-from .diagnose_reads import NAMES, reach, traces
+from .diagnose_reads import NAMES, ci_runs, reach, traces
 from .diagnose_target import candidates
 from .diagnose_wording import restyled
 from .model import Signature, StylingDials
@@ -93,8 +93,7 @@ class Plan:
 
 
 def find(place: Place) -> Target:
-    tracked = [path for path in place.git("ls-files", "-z").split("\0") if path]
-    if any(calls_in(tracked, lambda path: _text(place, path), name, "--scan") for name in NAMES):
+    if ci_runs(place):
         raise NoTarget(messages.st4_ci_runs_it())
     here = worktrees(place)[0]
     if not here.branch or not here.head:

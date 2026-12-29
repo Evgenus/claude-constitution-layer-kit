@@ -4,6 +4,7 @@ printed. The whole judge that rests on it is tried in `test_diagnose_own_check.p
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from constitution_layer_kit.diagnose.copies import real
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import Started, started, unknown_programs
-from constitution_layer_kit.diagnose.stream import Denial, Step, Stream, What
+from constitution_layer_kit.diagnose.stream import Denial, Step, Stream, What, read
 from constitution_layer_kit.diagnose.words import Unreadable, taken_apart
 from constitution_layer_kit.testing.playing import ready
 from probe import small_with
@@ -31,8 +32,10 @@ def place(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Place]:
             yield made
 
 
-def step(call: str, output: str = LINE, failed: bool = False, sub: bool = False, tool: str = "Bash") -> Step:
-    return Step(What.CALL, tool, call, output, failed, sub=sub)
+def step(
+    call: str, output: str = LINE, failed: bool = False, sub: bool = False, tool: str = "Bash", id: str = ""
+) -> Step:
+    return Step(What.CALL, tool, call, output, failed, sub=sub, id=id)
 
 
 def starts(place: Place, *steps: Step, denials: Sequence[str] = ()) -> list[Started]:
@@ -363,6 +366,47 @@ def test_a_call_that_was_stopped_and_made_later(place: Place) -> None:
     """The later one ends with a red, so it failed too, and it has the text of the one that was stopped."""
     refused, red = step(SCAN, "denied", failed=True), step(SCAN, "RED: 1 page", failed=True)
     assert shortly(place, starts(place, refused, red, denials=[SCAN])) == ["loaded @ repo ok"]
+
+
+def test_the_same_call_twice_and_the_first_refused(place: Place) -> None:
+    """Both failed and neither shows a line, so the id alone tells them apart. The second one ran."""
+    refused, ran = step(SCAN, "denied", failed=True, id="a"), step(SCAN, "", failed=True, id="b")
+    stream = Stream((refused, ran), (Denial("Bash", SCAN, "a"),), finished=True)
+    assert [each.at for each in started(Run(place, stream, 1.0, None, ()), NAMES)] == [1]
+
+
+WHOLE = {"content": "x", "file_path": "/repo/a.md"}
+SHORT = {"file_path": "a.md", "content": "x"}
+
+
+@pytest.mark.parametrize(
+    ("given_back", "ids", "refused"),
+    [
+        (WHOLE, True, [True, False, False]),
+        (SHORT, True, [True, False, False]),
+        (WHOLE, False, [False, False, False]),  # as before ids: the text alone, so a changed one is missed
+        (SHORT, False, [True, True, False]),  # and two calls of one text are both taken for the refused one
+    ],
+)
+def test_which_call_was_refused(given_back: dict[str, str], ids: bool, refused: list[bool]) -> None:
+    """The stream of two writes that failed and one that was made, all of one text, and one denial."""
+    lines: list[dict[str, object]] = []
+    for name, failed in (("a", True), ("b", True), ("c", False)):
+        use: dict[str, object] = {"type": "tool_use", "name": "Write", "input": SHORT}
+        result: dict[str, object] = {"type": "tool_result", "is_error": failed, "content": "said"}
+        use["id"] = result["tool_use_id"] = name
+        lines += [
+            {"type": part, "message": {"content": [each]}}
+            for part, each in (("assistant", use), ("user", result))
+        ]
+    denial: dict[str, object] = {"tool_name": "Write", "tool_input": given_back}
+    if ids:
+        denial["tool_use_id"] = "a"
+    lines.append({"type": "result", "permission_denials": [denial]})
+    stream = read(map(json.dumps, lines))
+    assert [stream.refusal(each) is not None for each in stream.steps()] == refused
+    first, second, _ = stream.steps()
+    assert first == second  # as before ids: they make no difference between two steps
 
 
 def test_a_result_that_only_a_file_shows(place: Place) -> None:

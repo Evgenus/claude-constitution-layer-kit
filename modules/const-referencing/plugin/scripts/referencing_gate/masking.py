@@ -18,8 +18,10 @@ from dataclasses import dataclass, field
 
 from constitution_layer_kit.envelope import Bounds, envelope_bounds, envelope_lines
 
-_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
-_FENCE_IN_LIST = re.compile(r"[ \t]*(`{3,}|~{3,})")  # a list item's content is indented with it
+_RUN = r"(`{3,}(?=[^`]*$)|~{3,})"  # an opener of backticks holds no backtick after its run
+_FENCE = re.compile(rf" {{0,3}}{_RUN}")
+_FENCE_IN_LIST = re.compile(rf"[ \t]*{_RUN}")  # a list item's content is indented with it
+_CLOSER = re.compile(r"[ \t]*(`{3,}|~{3,})[ \t]*$")  # nothing but spaces and tabs after the run
 _TAB = 4  # columns a tab counts for where indentation is compared
 _LIST_ITEM = re.compile(r" {0,3}(?:[-*+]|\d{1,9}[.)])(?: |$)")
 _INDENTED = re.compile(r"(?: {4}|\t)")
@@ -154,12 +156,11 @@ class _Blocks:
 
     def _in_fence(self, bare: str, fence: str, end: int) -> None:
         """A line inside a fence: a bare run of its kind, at least as long, closes it."""
-        closing = _FENCE_IN_LIST.match(bare)
+        closing = _CLOSER.match(bare)
         if (
             closing
             and closing[1][0] == fence[0]
             and len(closing[1]) >= len(fence)
-            and not bare.strip(" \t`~")
             # at its opener's depth, give or take what a fence may be indented by: a deeper
             # fence inside this one is shown, not closed
             and _depth(bare) <= (3 if self.fence_depth <= 3 else self.fence_depth + 3)

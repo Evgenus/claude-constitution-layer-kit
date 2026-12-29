@@ -786,6 +786,12 @@ COUNTED_MEANS = (
 )
 
 
+BRANCH_MEANS = (
+    "These commits of the branch the checkout stands on have no count. A reason stands once, with the first"
+    " commit it holds for."
+)
+
+
 def d7_no_logs(small: Small) -> None:
     idle(
         small.look("D7"),
@@ -832,7 +838,7 @@ def d7_branch(small: Small) -> None:
     same(
         looked.seen[1],
         Seen(
-            Kind.RELAY,
+            Kind.FACT,
             "cost-report.sh main..HEAD",
             (
                 "CHANGE-COST: 2 commit(s) of main..HEAD, 0 counted, 2 not counted — tokens counted by"
@@ -843,22 +849,69 @@ def d7_branch(small: Small) -> None:
                 " setup-commit-log.sh ran, by a"
                 " tool that runs no git hook, or on a forge",
             ),
-            "These commits of the branch the checkout stands on have no count, each with its reason.",
+            BRANCH_MEANS,
         ),
     )
 
 
+def d7_trunk_behind(small: Small) -> None:
+    """A local `main` that is behind the remote's: what the remote's holds is no work of the branch."""
+    small.remote_of("main")
+    small.counted(small.git("rev-parse", "HEAD"))
+    small.git("checkout", "-q", "-b", "work")
+    small.commit("landed on the remote's main")
+    small.git("push", "-q", "origin", "work:main")
+    same(small.look("D7").amount, "the report of the clone")
+    own = small.commit("of the branch alone")
+    looked = small.look("D7")
+    same(looked.amount, "the report of the clone and of origin/main..HEAD")
+    same(
+        looked.seen[1].evidence[1:],
+        (f"{own[:12]}: not counted — the commit log names no session: made outside Claude Code",),
+    )
+
+
+def d7_trunks_apart(small: Small) -> None:
+    """A local `main` with a commit of its own, beside one of the remote's: the local one stays the trunk."""
+    small.remote_of("main")
+    small.counted(small.git("rev-parse", "HEAD"))
+    small.git("checkout", "-q", "-b", "other")
+    small.commit("of the remote alone")
+    small.git("push", "-q", "origin", "other:main")
+    small.git("checkout", "-q", "main")
+    small.commit("of the local main alone")
+    small.git("checkout", "-q", "-b", "work")
+    small.commit("on the branch")
+    same(small.look("D7").amount, "the report of the clone and of main..HEAD")
+
+
 def d7_many_commits(small: Small) -> None:
-    """The lines of a long branch are cut, and the last one says how many more there were. The trunk is the
-    one that `origin/HEAD` names."""
+    """A reason that holds for many commits is told once, with the first of them. The trunk is the one that
+    `origin/HEAD` names."""
     small.git("branch", "-m", "trunk")
     small.remote_of("trunk")
     small.counted(small.git("rev-parse", "HEAD"))
     small.git("checkout", "-q", "-b", "work")
-    for number in range(14):
-        small.commit(f"commit {number}")
+    made = [small.commit(f"commit {number}") for number in range(14)]
     looked = small.look("D7")
     same(looked.amount, "the report of the clone and of trunk..HEAD")
+    same(
+        looked.seen[1].evidence[1:],
+        (
+            f"{made[0][:12]} and 13 more commit(s): not counted — the commit log names no session: made"
+            " outside Claude Code",
+        ),
+    )
+
+
+def d7_many_reasons(small: Small) -> None:
+    """The lines of many reasons are cut, and the last one says how many more there were."""
+    small.counted(small.git("rev-parse", "HEAD"))
+    small.git("checkout", "-q", "-b", "work")
+    for number in range(14):
+        session = {"CLAUDE_CODE_SESSION_ID": f"session-{number}"}
+        small.git("commit", "-q", "--allow-empty", "-m", f"commit {number}", env=session)
+    looked = small.look("D7")
     same((len(looked.seen[1].evidence), looked.seen[1].evidence[-1]), (13, "… and 3 more"))
 
 
@@ -880,7 +933,16 @@ def d7_report_fails(small: Small) -> None:
 @item(45, "D7, the module's report of this clone, and of the branch the checkout stands on")
 def test_d7(play: Callable[..., None]) -> None:
     play(
-        d7_no_logs, d7_counted, d7_none_counted, d7_branch, d7_many_commits, d7_on_no_branch, d7_report_fails
+        d7_no_logs,
+        d7_counted,
+        d7_none_counted,
+        d7_branch,
+        d7_trunk_behind,
+        d7_trunks_apart,
+        d7_many_commits,
+        d7_many_reasons,
+        d7_on_no_branch,
+        d7_report_fails,
     )
 
 

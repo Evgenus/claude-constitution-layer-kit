@@ -1338,7 +1338,8 @@ NO_ITEM = (
     ' whole folder there as one of files: "<name>/" or "<name>", with no other slash, as'
     ' "**/<name>/**/*.md", "<dir>/<name>/" or "<dir>/<name>" as "<dir>/<name>/**/*.md", "<dir>/**" or'
     ' "<dir>/*" as "<dir>/**/*.md"; run the scan before and after: its count of items'
-    " may change by the files you take out alone"
+    " may change by the files you take out alone; where that `territory` is an alias of a policy's, ask a"
+    " person first, since that changes which documents the policy covers"
 )
 
 # whole stderr lines typed by hand, to their last word: a text cut short, or changed at its end, fails

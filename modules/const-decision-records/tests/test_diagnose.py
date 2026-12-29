@@ -203,7 +203,7 @@ def d1_note_no_territory(small: Small) -> None:
                 "note: const-decision-records.record_policies names 'pol-0002-records'"
                 " (docs/policies/pol-0002-records.md), whose namespace declares no territory — it governs no"
                 " document until constitution.yaml holds pol-0002-records: {territory: [<patterns of the"
-                " paths where decision records live>]}",
+                " paths where decision records live>]}, which a person decides",
                 "GREEN: const-decision-records: 0 decision record(s) examined, 6 Markdown file(s) scanned, 1"
                 " record policy(ies)",
             ),
@@ -222,8 +222,8 @@ def d1_note_dead_territory(small: Small) -> None:
                 "note: const-decision-records.record_policies names 'pol-0002-records'"
                 " (docs/policies/pol-0002-records.md), whose territory ['docs/decisions/**'] matches none of"
                 " the Markdown files scanned, so the policy governs no document by path — right while its"
-                " kind has no document; if its documents lie elsewhere, correct the patterns in"
-                " constitution.yaml or move the documents",
+                " kind has no document; if its documents lie elsewhere, move them, or ask a"
+                " person to decide on the patterns in constitution.yaml",
                 "GREEN: const-decision-records: 0 decision record(s) examined, 6 Markdown file(s) scanned, 1"
                 " record policy(ies)",
             ),
@@ -556,8 +556,9 @@ def test_d4(play: Callable[..., None]) -> None:  # noqa: F811
 # ---------------------------------------------------------------- D5 to D7: documents and record policies
 
 OUTSIDE_MEANS = (
-    "The gate never looks at these. If they are decision records, a missing stakes or decider there is never"
-    " found. If they are not, nothing is wrong."
+    "The gate never looks at these. Where one is a template or an example, such as a file a plugin ships,"
+    " nothing is to be done. Where one is a decision record, a missing stakes or decider there is"
+    " never found: ask a person whether a record policy is to cover it."
 )
 CARRIES = {"stakes": "process", "decider": "The owner of the shop"}
 
@@ -1123,6 +1124,10 @@ def test_d11(play: Callable[..., None]) -> None:  # noqa: F811
         ),
         partial(
             d11_calls_the_scan,
+            files={WORKFLOW: "steps:\n  - run: python3 plugin/scripts/check-decision-record.py --scan\n"},
+        ),
+        partial(
+            d11_calls_the_scan,
             files={
                 WORKFLOW: "steps:\n  - run: sh tools/lint.sh\n",
                 "tools/lint.sh": "sh plugin/scripts/check-decision-record.sh \\\n  --scan\n",
@@ -1150,8 +1155,9 @@ def test_d12(play: Callable[..., None]) -> None:  # noqa: F811
 # ---------------------------------------------------------------- the entry
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 
 
@@ -1210,7 +1216,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     done = H.run_gate("", ("--checks",), command=[H.sh, str(script)], cwd=small.root, shared=False)
     broken(
         done,
-        "BROKEN: const-decision-records needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+        "BROKEN: const-decision-records needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
         f" release, and python3 cannot import it — fix: install it for python3 as {PLUGIN}/INSTALL.md says",
     )
 

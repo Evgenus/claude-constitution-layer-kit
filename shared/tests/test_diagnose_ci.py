@@ -23,6 +23,14 @@ def workflow(*steps: str) -> str:
     return "jobs:\n  a:\n    steps:\n" + "".join(f"      - {step}\n" for step in steps)
 
 
+def test_each_name_of_a_script() -> None:
+    """A line that any of the names fits is kept, and a line that two of them fit is kept once."""
+    lines = (f"run: {CALL}", "run: python3 check-x.py --scan", "run: sh check-x.sh --scan check-x.py")
+    files = {GITHUB: workflow(*lines, "run: sh other.sh --scan")}
+    held = ci.calls_in([GITHUB], files.get, (NAME, "check-x.py"), "--scan")
+    assert held == {GITHUB: [line.removeprefix("run: ") for line in lines]}
+
+
 @pytest.mark.parametrize(
     ("path", "text"),
     [
@@ -43,6 +51,7 @@ def workflow(*steps: str) -> str:
         ("Jenkinsfile", f"stage('a') {{\n  steps {{\n    sh '{CALL}'\n  }}\n}}\n"),
         ("Jenkinsfile", f"sh(script: '''\n  set -e\n  {CALL}\n''', returnStatus: true)\n"),
         (GITHUB, f"a: [\n{CALL}\n"),  # no YAML: the lines are read as they stand
+        (GITHUB, f'a: "\\U00110000"\n{CALL}\n'),  # an escape that names no character: no YAML either
     ],
 )
 def test_ci_files_of_each_service(path: str, text: str) -> None:
@@ -193,6 +202,10 @@ def test_in_a_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             " or a script of a script. It can land.",
         )
     ]
+    small.write(".github/workflows/0.yml", workflow("run: python3 check-x.py --scan"))
+    assert seen() == []  # the file that the script starts
+    small.write(".github/workflows/0.yml", workflow("run: sh sub"))
+    assert seen() != []
     small.write(GITHUB, f"# a note\n{workflow(f'run: {CALL}')}")
     small.git("add", GITHUB)
     assert seen() == []

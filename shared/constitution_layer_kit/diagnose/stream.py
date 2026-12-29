@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 
@@ -24,6 +24,7 @@ class Step:
     failed: bool = False  # a call that was refused or ended with an error
     code: int | None = None  # a hook's exit code
     sub: bool = False  # made by a subagent of the session
+    id: str = field(default="", compare=False)  # of a call; no part of what makes two steps equal
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +33,7 @@ class Denial:
 
     tool: str
     input: str
+    id: str = field(default="", compare=False)  # of the call it stopped; no part of equality
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +51,18 @@ class Stream:
     def steps(self, sub: bool = False) -> list[Step]:
         """The steps of the session itself; with `sub`, the calls of its subagents too, where they stood."""
         return [step for step in self.everything if sub or not step.sub]
+
+    def refusal(self, step: Step) -> Denial | None:
+        """The denial that stopped this call, and None where nothing refused it. The id of the call decides
+        where both sides have one, since Claude Code 2.1.282 gives a refused call's input back changed. Else
+        the tool and the input decide."""
+        if step.kind is not What.CALL or not step.failed:
+            return None
+        for denial in self.denials:
+            by_id = step.id and denial.id
+            if step.id == denial.id if by_id else (step.tool, step.input) == (denial.tool, denial.input):
+                return denial
+        return None
 
 
 def read(lines: Iterable[str]) -> Stream:
@@ -74,7 +88,11 @@ def read(lines: Iterable[str]) -> Stream:
     return Stream(
         tuple(steps),
         tuple(
-            Denial(_text(denial.get("tool_name")), _given(mapping(denial.get("tool_input"))))
+            Denial(
+                _text(denial.get("tool_name")),
+                _given(mapping(denial.get("tool_input"))),
+                _text(denial.get("tool_use_id")),
+            )
             for denial in map(mapping, listed(result.get("permission_denials")))
         ),
         tuple(_text(plugin.get("name")) for plugin in map(mapping, listed(began.get("plugins")))),
@@ -117,9 +135,8 @@ def _add_parts(event: Mapping[str, object], steps: list[Step], calls: dict[str, 
             steps.append(Step(What.SAID, output=_text(part.get("text"))))
         elif kind == "tool_use":
             calls[_text(part.get("id"))] = len(steps)
-            steps.append(
-                Step(What.CALL, _text(part.get("name")), _given(mapping(part.get("input"))), sub=sub)
-            )
+            tool, given = _text(part.get("name")), _given(mapping(part.get("input")))
+            steps.append(Step(What.CALL, tool, given, sub=sub, id=_text(part.get("id"))))
         elif kind == "tool_result" and _text(part.get("tool_use_id")) in calls:
             at = calls[_text(part.get("tool_use_id"))]
             steps[at] = replace(

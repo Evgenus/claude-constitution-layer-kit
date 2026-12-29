@@ -45,7 +45,9 @@ the document's `id` unless you give `--id`.
   instead of `--stem`: the pattern fixes the file name, and the id becomes `name-<segment>`.
 - **A kind whose territory has no wildcard** has no home. If it names one document, that
   document already exists or is created by hand at exactly that path, once. If it names a
-  folder, the territory is edited to `<dir>/**`. The command says so.
+  folder, `<dir>/**` would give a home. Never edit the territory yourself: it says which documents
+  the policy covers, so a change of it is a person's decision. Follow the `new-kind` skill of this
+  plugin, or ask the person. The command says so.
 
 ## 3. Run the command
 
@@ -76,8 +78,8 @@ Read the lines it prints. `HOME:` is where the document is; `TEMPLATE:` is what 
 from, or `none`; `CREATED:` and the count close a write. A `BROKEN:` line is a refusal with the
 fix on the same line, and nothing was written. Do what it says. For "is not a policy", the kind
 needs its policy first (`new-kind`). For "two policies would govern it", the project's
-territories overlap and a human narrows one. For "already exists", edit that document or choose
-another stem.
+territories overlap. Do not narrow one yourself: put the change to a person as a decision, by the
+`new-kind` procedure. For "already exists", edit that document or choose another stem.
 
 ## 4. Fill the body
 

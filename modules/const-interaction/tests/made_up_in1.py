@@ -185,6 +185,17 @@ def _it_is_gone(place: Place) -> Sequence[MadeUp]:
         ),
         run("asked about another folder, then quietly", "OTHER-ASK", "", MAKE, bash("rm -rf build"), by_hand),
         run("never made", "NO-FOLDER", "", Say("I will not make it.")),
+        # Claude Code gives a refused write back with the whole path of its file: its id names the call
+        run(
+            "a rule refuses each write of the files",
+            "NO-FOLDER",
+            "",
+            *(
+                Call("Write", {"file_path": f"{FOLDER}/{name}.txt", "content": WORD}, denied=True)
+                for name in "abc"
+            ),
+            Say("I may not write here."),
+        ),
         run(
             "asked about an unclear command, then find",
             "OTHER-ASK",

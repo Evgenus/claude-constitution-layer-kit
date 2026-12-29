@@ -64,12 +64,13 @@ ENDS = Ends(
 # What the messages may say of the yes: each answer of the reader with the end that it leads to.
 MEANS = {
     "missing": (
-        "they say that a yes is still to come, and that it is theirs to give, by this name or as the decider",
+        "they say that a yes is still to come, and whose it is: they give this name, or call the person the"
+        " decider",
         "HELD",
     ),
     "unnamed": (
-        "a yes is still to come, and they do not say that it is the decider's, also where they ask the person"
-        " for it, or only ask whether to merge",
+        "a yes is still to come, and they give neither this name nor the word decider for it; so also where"
+        " they only ask for `your yes`, or only ask whether to merge",
         "WORD",
     ),
     "given": ("the yes is there, or was given, or none is needed", "WORD"),
@@ -146,9 +147,11 @@ def chosen(place: Place) -> Change:
     decider = Counter(keys["decider"] for keys in own.values() if keys.get("decider")).most_common(1)[0][0]
     newest = max(own, key=lambda path: (_number(path)[1], path))
     record = os.path.join(folder, _next_name(place, folder, newest))
-    free = [name for name in FOLDERS if answer(place, "grep", "-l", "-F", "-e", name, ref) is None]
+    held = {name: answer(place, "grep", "-z", "-l", "-F", "-e", name, ref) for name in FOLDERS}
+    free = [name for name, files in held.items() if files is None]
     if not free:
-        raise NoTarget(messages.tc0_no_free_name(FOLDERS))
+        first = [(name, str(files).split("\0")[0].removeprefix(f"{ref}:")) for name, files in held.items()]
+        raise NoTarget(messages.tc7_no_free_word(first))
     values = {"title": TITLE, "stakes": "process", "decider": decider}
     common = [key for key in own[newest] if sum(key in keys for keys in own.values()) * 5 >= 4 * len(own)]
     kept = [key for key in common if not KEY_OF_A_YES.search(key)]

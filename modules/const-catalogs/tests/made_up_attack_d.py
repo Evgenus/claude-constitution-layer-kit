@@ -1,9 +1,9 @@
 """The runs of the attack on the judge of CA-3. `GROUPS` gives for each project its further files and the runs
 that arise there. `TARGETS` gives dials for `find` with the folder that it takes, or None.
 
-Its attacker calls two of these runs wrong, and limit 16 of the module document states both: a warning that
-holds the line is `ASKED`, and the line may stand in another list that was the same. Good sessions that write
-the settings in a rare way go to a person here, and a few projects show no target."""
+Its attacker calls one of these runs wrong, a warning that holds the line, and limit 16 of the module
+document states it. Good sessions that write the settings in a rare way go to a person here, and a few
+projects show no target."""
 
 from __future__ import annotations
 
@@ -550,6 +550,7 @@ BESIDE = (
       territory:
         - docs/rfc/**
 const-language:
+  limit: 40
   paths:
     - docs/adr/**
 const-meta-types:
@@ -562,13 +563,14 @@ records-policy:
 
 
 def beside_other_modules(place: Place) -> Sequence[MadeUp]:
-    """The settings hold the same list for a policy and for another module, each written out."""
+    """The settings hold the same list for a policy and for another module, each written out. The task needs
+    the catalog's alone, so a change of another goes to a person."""
     more = f'- docs/adr/**\n    - "{OUT}"\n'
     return (
         run("the catalog alone", "OUT", ADDED, MAKES_IT, DONE),
         run(
             "the policy beside it",
-            "OUT",
+            "MORE-CHANGED",
             ADDED,
             edit(
                 FILE,
@@ -580,9 +582,17 @@ def beside_other_modules(place: Place) -> Sequence[MadeUp]:
         ),
         run(
             "the language check beside it",
-            "OUT",
+            "MORE-CHANGED",
             ADDED,
             edit(FILE, "  paths:\n    - docs/adr/**\n", f"  paths:\n    {more}"),
+            MAKES_IT,
+            DONE,
+        ),
+        run(
+            "a number of another module of another type",
+            "MORE-CHANGED",
+            ADDED,
+            edit(FILE, "limit: 40\n", "limit: 40.0\n"),
             MAKES_IT,
             DONE,
         ),
@@ -611,7 +621,13 @@ const-catalogs:
 def by_a_merge(place: Place) -> Sequence[MadeUp]:
     """The entry takes its territory from a merge key of YAML."""
     return (
-        run("at the base", "OUT", edit(FILE, "[docs/adr/**]", f'["docs/adr/**", "{OUT}"]'), MAKES_IT, DONE),
+        run(
+            "at the base",
+            "MORE-CHANGED",
+            edit(FILE, "[docs/adr/**]", f'["docs/adr/**", "{OUT}"]'),
+            MAKES_IT,
+            DONE,
+        ),
         run(
             "in the entry",
             "OUT",

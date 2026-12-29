@@ -393,7 +393,7 @@ def test_record_policy_claims_nothing() -> None:
         "note: const-decision-records.record_policies names 'records-policy'"
         " (docs/policies/records-policy.md), whose namespace declares no territory — it governs no document"
         " until constitution.yaml holds records-policy: {territory: [<patterns of the paths where decision"
-        " records live>]}"
+        " records live>]}, which a person decides"
     )
     assert whole in said.stdout.splitlines(), said.stdout
     # the policy file's path, over 80 characters with a line break, and its id of 100 characters are
@@ -410,7 +410,8 @@ def test_record_policy_claims_nothing() -> None:
         + "x" * 100
         + ".md),"
         " whose namespace declares no territory — it governs no document until constitution.yaml holds"
-        f" {long_id}: {{territory: [<patterns of the paths where decision records live>]}}"
+        f" {long_id}: {{territory: [<patterns of the paths where decision records live>]}},"
+        " which a person decides"
     )
     expect(as_context(wide), 0, wide_note, "stdout")
 
@@ -420,8 +421,8 @@ def dead_territory(policy: str, path: str, territory: str) -> str:
     return (
         f"note: const-decision-records.record_policies names '{policy}' ({path}), whose territory {territory}"
         " matches none of the Markdown files scanned, so the policy governs no document by path — right while"
-        " its kind has no document; if its documents lie elsewhere, correct the patterns in constitution.yaml"
-        " or move the documents"
+        " its kind has no document; if its documents lie elsewhere, move them, or ask a person to decide"
+        " on the patterns in constitution.yaml"
     )
 
 

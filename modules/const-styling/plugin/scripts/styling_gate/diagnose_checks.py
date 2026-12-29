@@ -16,7 +16,7 @@ from constitution_layer_kit.envelope import parse_envelope
 
 from . import messages
 from .checks import read
-from .diagnose_reads import NAMES, POINTER, RELAYS, SCRIPT, as_written, documents, listed, own, reach, traces
+from .diagnose_reads import POINTER, RELAYS, SCRIPT, as_written, documents, listed, own, reach, traces
 from .diagnose_scenarios import SCENARIOS
 from .model import Signature
 
@@ -189,8 +189,7 @@ def d6(project: Project) -> Counted:
 
 def d7(project: Project) -> Iterator[Seen]:
     """Read as text: a line that starts the scan is taken to run it."""
-    if not any(ci.calls(project, name, "--scan") for name in NAMES):
-        yield from ci.uncalled(project, SCRIPT, "--scan", messages.d7_no_ci(), messages.d7_no_call())
+    yield from ci.uncalled(project, SCRIPT, "--scan", messages.d7_no_ci(), messages.d7_no_call())
 
 
 def d8(project: Project) -> Iterator[Seen]:

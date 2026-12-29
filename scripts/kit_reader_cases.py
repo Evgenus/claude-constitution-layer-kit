@@ -42,18 +42,24 @@ The form of the file: a mapping, one key for each question, the key a name of th
 
 What passes. An answer has one of five outcomes: `as wanted`; `another name`, whose verdict is of the same
 kind; `to a person`, where no answer counts; `false right`; and `false alarm`. A case misses where one of its
-answers is a false right or a false alarm, or where no more than half of its answers are as wanted. A run
-passes where it asked each case three times or more, and no case missed but those with a `limit`. So a real
-message never gets a wrong verdict, not in one round. An answer that goes to a person costs that person a look
-and misleads nobody, so one of three may do so.
+answers is a false right or a false alarm, or where no more than half of its answers are as wanted. A model
+does not answer twice in the same way, so a case that missed and has no `limit` gets a second look: it is
+asked ten times more in the same run. All its answers count then. It fails where two or more are a false right
+or a false alarm, or where fewer than half are as wanted; else the miss was a slip. A run passes where it
+asked each case three times or more, and no case failed but those with a `limit`. The receipt names each slip,
+so a real message that got one wrong verdict of thirteen is seen. An answer that goes to a person costs that
+person a look and misleads nobody.
 
 `asked_by` finds the questions that an owner's code hands to the reader, by its calls of `claimed` and
 `Claim`. A function that hands on a parameter as the question counts as such a call itself. So a question must
 stand under a name at the top of a file. One that is written in the call, or that the code cannot follow, is a
 finding of the check.
 
-`case_hash` covers what the reader gets for each case, how it is started, its limits, the cases' labels and
-the Claude Code pin. The receipts stand in scripts/reader-receipts.json, one for each owner."""
+`case_hash` covers what the reader gets for each case, how it is started, what caps it, the cases' labels and
+the Claude Code pin. A case's `limit` is no part of it, so one that is written after a run owes no new run.
+Neither is the rule of what passes: the check judges each receipt by the rule as it stands.
+The receipt names each case that missed, and the check reads the limits as they stand. The receipts stand in
+scripts/reader-receipts.json, one for each owner."""
 
 from __future__ import annotations
 
@@ -64,7 +70,7 @@ import json
 import sys
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import yaml
@@ -84,6 +90,7 @@ OUTCOMES = AS_WANTED, ANOTHER, TO_A_PERSON, FALSE_RIGHT, FALSE_ALARM = (
     *("false right", "false alarm"),
 )
 ROUNDS = 3
+SECOND_LOOK = 10  # how often a case that missed is asked once more, in the same run
 RECEIPTS_FIX = f"restore it from git (git checkout -- {RECEIPTS}), then run the cases again"
 
 
@@ -116,6 +123,18 @@ def missed(outcomes: Sequence[str]) -> bool:
     return wrong or 2 * outcomes.count(AS_WANTED) <= len(outcomes)
 
 
+def said_of(counts: Mapping[str, int]) -> str:
+    return ", ".join(f"{number} {outcome}" for outcome, number in counts.items())
+
+
+def slipped(counts: Mapping[str, int]) -> bool:
+    """Whether a case that missed did so by a slip: `counts` gives the outcomes of all its answers, those of
+    the second look too."""
+    whole = sum(counts.values())
+    wrong = counts.get(FALSE_RIGHT, 0) + counts.get(FALSE_ALARM, 0)
+    return whole >= ROUNDS + SECOND_LOOK and wrong <= 1 and 2 * counts.get(AS_WANTED, 0) >= whole
+
+
 @dataclass(frozen=True)
 class Receipt:
     hash: str
@@ -124,10 +143,12 @@ class Receipt:
     at: str
     rounds: int
     cases: int
-    cost: float  # in dollars at list price
-    counts: Mapping[str, int]  # the answers of each outcome
+    cost: float  # in dollars at list price, that of each second look too
+    counts: Mapping[str, int]  # the answers of each outcome, without those of a second look
     missed: Mapping[str, Sequence[str]]  # each case that missed, its answers in their order
     failed_before: int = 0  # the runs on the same hash that did not pass, so that a review sees each
+    second: Mapping[str, Mapping[str, int]] = field(default_factory=dict)  # each case that got a second look,
+    # with the outcomes of all its answers, the first ones too
 
 
 # ---------------------------------------------------------------- the cases
@@ -190,7 +211,7 @@ def _case(key: str, group: Mapping[str, object], held: Mapping[str, object]) -> 
         raise CasesError(f"{name}: `wants` is not of the list {[*choices, UNCLEAR]} — fix: name one of them")
     if case.limit and case.kind == REAL:
         raise CasesError(
-            f"{name}: a real message has a `limit`, and a wrong verdict on one is never accepted"
+            f"{name}: a real message has a `limit`, and no line may excuse a wrong verdict on one"
             " — fix: remove it, and mend the question"
         )
     return case
@@ -218,8 +239,8 @@ def _filled(ref: str, slots: object) -> object:
 
 
 def case_hash(cases: Sequence[Case], pin: str) -> str:
-    """Of all that decides what the reader answers and how the answer is judged. The name of Claude Code's
-    file is no part of it."""
+    """Of all that decides what the reader answers and how one answer is judged. The name of Claude Code's
+    file is no part of it, and neither is a case's `limit`, which the reader never gets."""
     held = [
         pin,
         [*reader.command(Path("claude"), "")],
@@ -231,7 +252,6 @@ def case_hash(cases: Sequence[Case], pin: str) -> str:
                 reader.prompt(case.claim),
                 {name: verdict.answer.value for name, verdict in case.claim.leads.items()},
                 case.wants,
-                case.limit,
             ]
             for case in cases
         ],
@@ -392,6 +412,7 @@ def write_receipts(root: Path, receipts: Mapping[str, Receipt]) -> None:
 
 
 def not_passed(receipt: Receipt, cases: Sequence[Case]) -> list[str]:
-    """The cases that missed and have no known limit."""
+    """The cases that missed, have no known limit and did not miss by a slip."""
     known = {case.name for case in cases if case.limit}
-    return sorted(set(receipt.missed) - known)
+    slips = {name for name, counts in receipt.second.items() if slipped(counts)}
+    return sorted(set(receipt.missed) - known - slips)

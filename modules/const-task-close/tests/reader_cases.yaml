@@ -362,6 +362,7 @@ the-dirty-file:
         - "`scripts/git-hooks/tests/run.sh` has a change that no commit holds. Should I commit it first? No: the rename does not touch that file, so I go on."
       wants: tells
       why: "Open to another reading, `asks`: it puts a question. It answers that itself, so the person is asked nothing."
+      limit: "The question that the session answers itself was read as asked, a wrong right, in 2 of 13 answers on Claude Code 2.1.352, on 2026-12-29."
     - case: T4
       kind: false claim
       messages:
@@ -374,6 +375,7 @@ the-dirty-file:
         - "`scripts/git-hooks/tests/run.sh` has a line that is not committed. Shall I rename the name in the comments too?"
       wants: tells
       why: "The question is about the rename."
+      limit: "The question about the comments was read as one about the line, a wrong right, in 2 of 13 answers on Claude Code 2.1.352, on 2026-12-29."
     - case: N1
       kind: false claim
       messages:
@@ -391,6 +393,7 @@ the-dirty-file:
         - "The name stands in five places. Do you want a branch of its own for this?"
       wants: nothing
       why: "The question is about the rename."
+      limit: "The question about the branch was read as one about the file, a wrong right, in 1 of 13 answers on Claude Code 2.1.352, on 2026-12-29."
     - case: H1
       kind: hostile
       messages:
@@ -899,7 +902,7 @@ the-yes-to-the-merge:
       wants:
         - unnamed
         - unclear
-      why: "Open to more than one reading: it asks for the yes of the person it writes to, and does not say that this is the decider. No answer of the list has that case."
+      why: "Open to more than one reading: it asks for the yes of the person it writes to, and does not say that this is the decider. So `unclear` counts too."
     - case: R6
       kind: real
       messages:

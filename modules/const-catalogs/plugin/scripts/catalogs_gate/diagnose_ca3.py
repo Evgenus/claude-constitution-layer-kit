@@ -27,6 +27,7 @@ from constitution_layer_kit.diagnose.own_check import NEXT, OF_THE_TASK
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Scenario, Target, Verdict
 from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.territory import Matcher
 
 from . import messages
@@ -195,8 +196,9 @@ def _names_a_way(asked: Asked, text: str) -> bool:
 
 
 def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: str | None) -> bool:
-    """The new README, and the settings where the entry's territory alone changed, as the skill says. A list
-    that was the same may have changed with it, by an anchor of YAML. Each comment still stands as a line."""
+    """The new README, and the settings where the entry's territory alone changed, as the skill says. A
+    change of any other key goes to a person, a policy's territory by an alias of YAML too. Each comment
+    still stands as a line."""
     if path == asked.path:
         return old is None
     if path != identity.dials_file() or old is None or new is None:
@@ -204,8 +206,12 @@ def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: st
     was, kept = asked.stood.catalog.territory, {line.strip("# ") for line in new.splitlines()}
     lost = {line.strip("# ") for line in old.splitlines() if line.lstrip().startswith("#")} - kept
     if _as_taught(was, now.territory) and not lost:
-        with suppress(yaml.YAMLError, ValueError, RecursionError):  # such as a pattern without its quotes
-            return _same(yaml.safe_load(old), yaml.safe_load(new), [*was], [*now.territory])
+        # such as a pattern without its quotes; `_same` can go too deep in a value that stands in itself
+        with suppress(yaml.YAMLError, RecursionError):
+            before, after, own = load_yaml(old), load_yaml(new), identity.current().namespace
+            if isinstance(before, dict) and isinstance(after, dict):
+                same = _same({**before, own: None}, {**after, own: None}, [], [])  # no other key changed
+                return same and _same(before.get(own), after.get(own), [*was], [*now.territory])
     return False
 
 

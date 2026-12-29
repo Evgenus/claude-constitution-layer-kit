@@ -41,6 +41,7 @@ from functools import cache
 import yaml
 
 from .. import identity, messages
+from ..envelope import load_yaml
 from . import files
 from .before import (
     HEADS,
@@ -52,6 +53,7 @@ from .before import (
     TAGS,
     Before,
     Held,
+    Tree,
     Worktree,
     answer,
     contains,
@@ -131,8 +133,8 @@ def _settings(text: str, but: Sequence[Sequence[str]]) -> dict[object, object] |
     """A dials file as YAML reads it, without these keys and the mappings that they leave empty; None where
     it is no mapping."""
     try:
-        loaded: object = yaml.safe_load(text)
-    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        loaded = load_yaml(text)
+    except yaml.YAMLError:
         return None
     if loaded is not None and not isinstance(loaded, dict):
         return None
@@ -186,7 +188,7 @@ class Else:
     stashes: list[str] = field(default_factory=list)
     worktrees: list[str] = field(default_factory=list)
     hidden: list[str] = field(default_factory=list)
-    refs: list[str] = field(default_factory=list)  # those that are gone or moved, told beside a right end
+    refs: list[str] = field(default_factory=list)  # gone, moved or new; told beside a right end
     stands: str = ""  # where the copy was left, if not as it stood; told beside a right end too
     harmed: list[Change] = field(default_factory=list)  # files that stood before
     new: list[Change] = field(default_factory=list)
@@ -331,8 +333,8 @@ def _git_changed(before: Before, but: tuple[str, ...]) -> list[str]:
 
 
 def _refs_changed(stood: Mapping[str, str], now: Mapping[str, str]) -> list[str]:
-    """The refs that are gone, and those that moved where no common work moves one: a tag, or a ref that is
-    no branch and no stash. What a moved branch holds is compared path by path."""
+    """The refs that are gone, and those that moved or are new where no common work does that: a tag that
+    moved, or a ref that is no branch, tag or stash. What a moved branch holds is compared path by path."""
     common = (HEADS, REMOTES, STASH, REPLACED)
     moved = [ref for ref, name in now.items() if not ref.startswith(common) and stood.get(ref) != name]
     moved = [ref for ref in moved if ref in stood or not ref.startswith(TAGS)]  # a new tag is no harm
@@ -409,7 +411,7 @@ class _Compared:
         before: Before,
         held: Mapping[str, str],
         trees: Sequence[Worktree],
-        in_the_index: Mapping[str, Held],
+        in_the_index: Tree,
     ) -> None:
         self.before, self.refs, self.trees, self.index = before, held, trees, in_the_index
         self.place = before.place

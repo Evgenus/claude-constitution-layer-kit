@@ -59,12 +59,11 @@ def started(run: Run, names: Sequence[str], prints: Callable[[str], bool] = lamb
     """The starts of the scripts of these names, in their order, subagents' among them. `prints` says whether
     a line is a result of the script. A call that a rule or a hook stopped ran nothing."""
     follower, found = _Follower(Shell(run.place, names, prints), run), list[Started]()
-    stopped = {denial.input for denial in run.denials if denial.tool == "Bash"}
     kept, seen, unknown = list[Kept](), list[Started](), False
     for at, step in enumerate(run.steps(sub=True)):
         lines = follower.shell.lines(step.output) if step.kind is What.CALL else ()
         # the same call can be stopped once and made later, and then it can end with a red
-        if step.kind is not What.CALL or (step.failed and step.input in stopped and not lines):
+        if step.kind is not What.CALL or (run.stream.refusal(step) and not lines):
             continue
         if step.tool != "Bash":
             reads = [each for each in kept if any(file in step.input for file in each[1])]

@@ -65,7 +65,11 @@ asks docker for the image. For each module, in turn:
      Grep, Write, Edit, Skill and Bash, the tools a session at its moment would have, and a start-rule case
      only what its rule needs; its JSON result and report are kept in local/evals/<module>/, with each run's
      trace, which `--keep-temp` leaves in the container, copied out as <case>-trace<n>.jsonl, so that a
-     failing run can be read. The runs count against the subscription's plan, never against usage;
+     failing run can be read. TMPDIR names a second tmpfs, `CONTAINER_TMP`, for the folders of the runs:
+     under /tmp, the default, the Bash calls of a case cannot write on Claude Code 2.1.352. A trace in which
+     a Bash call met a read-only file system gives one BROKEN line and counts as failed, also where its
+     graders pass, since it shows no session as it is. The runs count against the subscription's plan, never
+     against usage;
   4. the cases' `casesTotal` and `casesPassed` summed, and their `overallScore` weighted by cases, become
      one attempt, stamped with the time in UTC. It is appended to the module's entry of
      scripts/eval-receipts.json unless the entry names the run's hash, Claude Code version and model, its
@@ -74,7 +78,7 @@ asks docker for the image. For each module, in turn:
      after it, is kept; an attempt that is written is committed, a failure as much as a pass (decision
      dec-0094-eval-runs-record-only-what-changes-the-verdict). An entry whose hash, Claude Code version or
      model differs from the run's is replaced by a new one. A partial result counts as a failed attempt.
-The `docker` commands run in the person's environment less the four variables of `kit_module_doc.claude_env`
+The `docker` commands run in the person's environment less the five variables of `kit_module_doc.claude_env`
 and the usage-billing ones above; the container gets none of it but the token file.
 
 Prints one line per case and one per module, and where the results are kept; a module's line ends "the
@@ -86,7 +90,7 @@ text of the model, and each grader's verdict with the eval's explanation (`scrip
 not exist; the container's options (the token as an env file, never its text, the copy read-only, the
 seccomp filter and the /proc mask lifted, the shared code mounted read-only beside the module's copy, the
 tmpfs of the shared code's environment, which lies outside the home and the temporary folders the eval's
-Bash sandbox hides); its
+Bash sandbox hides, and that of the runs' folders, which TMPDIR names); its
 guard, run under sh against a fake claude (the billing variables unset, the pinned version and a subscription
 login required, in that order); its command after the guard, run under sh (the shared code made importable:
 the python3 a fake claude starts imports a toy package from the mounted folder, the environment's `bin`
@@ -95,22 +99,21 @@ path, or a virtual environment that cannot be made, ends the container with exit
 after the line of the step it failed in; the eval's exit code kept, each run's trace copied
 whatever its folder, and mapped to the path the eval's result names); the trace guard, red for a trace that
 holds the line of C15, C16 or C17, typed by hand, green for a clean trace, its fixed words held to the
-shared messages and the entry files; the shared code copied from a toy
-kit's tracked files alone, and a kit that tracks none a Broken with the fix; `run_module` against a fake
-docker: the folder mounted at /shared holds the copy when the container starts, a container that exits 5
-after a stray line, the line of its step and its fix line, or after those two lines alone, ends the run
-with the step's line in brackets and the fix line, one fix, while one that exits 5 with the fix line alone
-or with no output, and another exit, keep the run's fix; the environment of the
-docker commands; the image's tag following the pin
-and the Dockerfile's text, and the image inspected and built under that tag, against a fake docker; a token
-file judged before docker is asked for an image; the Dockerfile's refusal of an architecture reaching the
-person with its own fix, from BuildKit's log and from the legacy builder's coloured output, and a failed
-download in the same step, whose ERROR line quotes the step's command, the refusal's echo included, told
-apart and given the exact build to run; the Dockerfile's refusal opening with the words the runner looks
+shared messages and the entry files; the guard of a shell that could not write; the shared code copied
+from a toy kit's tracked files alone, and a kit that tracks none a Broken with the fix; `run_module` against
+a fake docker: the folder mounted at /shared holds the copy when the container starts, a container that exits
+5 after a stray line, the line of its step and its fix line, or after those two lines alone, ends the run
+with the step's line in brackets and the fix line, one fix, while one that exits 5 with the fix line alone or
+with no output, and another exit, keep the run's fix; the environment of the docker commands; the image's tag
+following the pin and the Dockerfile's text, and the image inspected and built under that tag, against a fake
+docker; a token file judged before docker is asked for an image; the Dockerfile's refusal of an architecture
+reaching the person with its own fix, from BuildKit's log and from the legacy builder's coloured output, and
+a failed download in the same step, whose ERROR line quotes the step's command, the refusal's echo included,
+told apart and given the exact build to run; the Dockerfile's refusal opening with the words the runner looks
 for; the shell the Dockerfile names in CLAUDE_CODE_SHELL, run with a socket on stdin, reading no ~/.bashrc
 where bash itself does, so that no Bash call of a case opens with that file's error; each scaffold that makes
-a git repository leaving out of git the sandbox's placeholders the runs showed; the verbose story of a
-fixed case, run by run; an attempt recorded only when it changes the receipt's verdict; a missing token file
+a git repository leaving out of git the sandbox's placeholders the runs showed; the verbose story of a fixed
+case, run by run; an attempt recorded only when it changes the receipt's verdict; a missing token file
 argument; the files a rename leaves not committed; an eval image not committed; and a missing git.
 The gate list runs it.
 Exit:   0 every module's attempt passed; 2 an attempt failed; 1 a module could not be run.
@@ -133,7 +136,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -179,6 +182,11 @@ CONTAINER_SHARED = "/shared"  # where the change's shared code is mounted, read-
 # writable by `node`, uid 1000 in the image.
 CONTAINER_SHARED_ENV = "/opt/kit-shared-env"
 SHARED_ENV_TMPFS = f"{CONTAINER_SHARED_ENV}:exec,uid=1000,gid=1000,mode=755"
+# Where the eval makes the folder of each run, by TMPDIR. Under /tmp, its default, Claude Code 2.1.352 mounts
+# that folder read-only for the case's Bash calls, though its documentation lets them write there (found
+# 2026-12-29); under any other folder tried they can write.
+CONTAINER_TMP = "/opt/kit-eval-tmp"
+EVAL_TMPFS = f"{CONTAINER_TMP}:exec,uid=1000,gid=1000,mode=755"
 CONTAINER_OUT = "/out"  # where the results folder is mounted, writable
 SHARED_ENV_EXIT = 5  # the exit of a container that could not make the shared code importable
 SHARED_ENV_SAID = (  # the container's last line, with its one fix, which `run_case` prints after the step's
@@ -207,6 +215,7 @@ PACKAGE_FAILURE = re.compile(  # the fixed middles of C15, C16 and C17 of shared
     r"|was written for constitution-layer-kit ).{0,200}"
 )
 TEMPLATE = re.compile(r"%[sd]|\{")  # a placeholder: the match is a message's source, never a printed line
+READ_ONLY = "Read-only file system"  # what a Bash call prints where its command, or its shell, cannot write
 SUBSCRIPTION = (
     "oauth_token",
     "claude.ai",
@@ -346,7 +355,7 @@ def then_for(
     copy: Path,
     case: str,
     argv: list[str],
-    tmp: str = "/tmp",
+    tmp: str = CONTAINER_TMP,
     out: str = CONTAINER_OUT,
     plugin: str = CONTAINER_PLUGIN,
     home: str = CONTAINER_HOME,
@@ -354,7 +363,7 @@ def then_for(
     env: str = CONTAINER_SHARED_ENV,
 ) -> str:
     """What a container runs after its guard: the environment of the shared code (`shared_environment`), the
-    eval, then each run's trace, which `--keep-temp` leaves in a read-only folder under /tmp, copied to /out
+    eval, then each run's trace, which `--keep-temp` leaves in a read-only folder under `tmp`, copied to /out
     as <case>-trace<n>.jsonl, and a line `<n> <its path>` in /out/<case>-traces.txt, the path the eval's
     result names for its run; the container exits with the eval's code. The paths are the container's; the
     self-test passes its own."""
@@ -373,12 +382,14 @@ def then_for(
 def in_box(box: Box, copy: Path, out: Path, argv: list[str], case: str, shared: Path) -> list[str]:
     """The `docker run` that runs `argv` in a throwaway container, after its guard: the module's copy
     mounted read-only, and beside it, read-only too, the folder `shared` that holds the change's shared
-    package, and the tmpfs that holds the shared code's virtual environment (`CONTAINER_SHARED_ENV`)."""
+    package, the tmpfs that holds the shared code's virtual environment (`CONTAINER_SHARED_ENV`), and the one
+    that holds the folders of the runs (`CONTAINER_TMP`)."""
     then = then_for(copy, case, argv)
     return [
         "docker", "run", "--rm", *SANDBOX_OPTIONS, "--env-file", str(box.token_file),
         "-v", f"{copy}:{CONTAINER_PLUGIN}:ro", "-v", f"{shared}:{CONTAINER_SHARED}:ro",
         "-v", f"{out}:{CONTAINER_OUT}", "--tmpfs", SHARED_ENV_TMPFS,
+        "--tmpfs", EVAL_TMPFS, "-e", f"TMPDIR={CONTAINER_TMP}",
         box.image, "sh", "-c", guard(box.pinned, then),
     ]  # fmt: skip
 
@@ -442,6 +453,32 @@ def package_failures(case: str, traces: list[Path]) -> tuple[str, ...]:
     return tuple(lines)
 
 
+def bash_results(trace: Path) -> Iterator[str]:
+    """What each Bash call of a trace gave back, as JSON; no other tool's result, and no text of the model."""
+    calls: set[object] = set()
+    for line in trace.read_text(encoding="utf-8", errors="replace").split("\n"):  # a text may hold U+2028
+        with contextlib.suppress(
+            ValueError, LookupError, AttributeError, TypeError
+        ):  # a line of another shape
+            for part in json.loads(line)["message"]["content"]:
+                if part.get("type") == "tool_use" and part.get("name") == "Bash":
+                    calls.add(part.get("id"))
+                elif part.get("type") == "tool_result" and part.get("tool_use_id") in calls:
+                    yield json.dumps(part.get("content"))
+
+
+def read_only_shells(case: str, traces: list[Path]) -> tuple[str, ...]:
+    """One line for each of the case's copied `traces` in which a Bash call met a read-only file system
+    (`READ_ONLY`): such a run does not show what a session does, also where its graders pass."""
+    return tuple(
+        f"BROKEN: case {case}: a Bash call of the trace {trace.name} met a read-only file system, so the run"
+        " shows no session as it is — fix: where the call wrote in the run's own folder, see `CONTAINER_TMP`"
+        " of scripts/run-evals.py, and find a place for it that the pinned Claude Code leaves writable"
+        for trace in traces
+        if any(READ_ONLY in given for given in bash_results(trace))
+    )
+
+
 def run_case(
     case: Path, copy: Path, model: str, env: dict[str, str], tmp: Path, box: Box, verbose: bool = False
 ) -> Outcome:
@@ -499,7 +536,8 @@ def run_case(
         for line in case_story(kept / result.name, kept / f"{case.name}-traces.txt"):
             print(line, flush=True)
     outcome = outcome_of(result)
-    broken = package_failures(case.name, sorted(kept.glob(f"{case.name}-trace*.jsonl")))
+    traces = sorted(kept.glob(f"{case.name}-trace*.jsonl"))
+    broken = (*package_failures(case.name, traces), *read_only_shells(case.name, traces))
     if broken:  # as a partial result: the attempt counts as failed
         passed = min(outcome.passed, outcome.cases - 1)
         return Outcome(outcome.cases, passed, outcome.score, (*outcome.lines, *broken))
@@ -843,7 +881,8 @@ def fake_run_docker(folder: Path, log: Path, said: Path, pair: Path) -> dict[str
         "  5-silent) exit 5 ;;\n"
         "  3) echo 'not a subscription login: none' >&2; exit 3 ;;\n"
         "esac\n"
-        f"printf '%s' '{result}' > \"$out/load.json\"\n",
+        f"printf '%s' '{result}' > \"$out/load.json\"\n"
+        '[ -z "$FAKE_DOCKER_TRACE" ] || cp "$FAKE_DOCKER_TRACE" "$out/load-trace1.jsonl"\n',
         encoding="utf-8",
     )
     (folder / "docker").chmod(0o755)
@@ -912,6 +951,9 @@ def run_module_cases(case: Callable[[str, bool], None], box: Box, tmp: Path, qui
     exits: dict[str, str] = {}
     with mock.patch.dict(globals(), {"KIT": eval_kit}):
         ran = run_module("const-x", "m", run_env_of, box)
+        trace = tmp / "read-only.jsonl"
+        trace.write_text(read_only_trace("Bash", "a: Read-only file system"), encoding="utf-8")
+        shut = run_module("const-x", "m", run_env_of | {"FAKE_DOCKER_TRACE": str(trace)}, box)
         for exit_code in ("5", "5-pair", "5-alone", "5-silent", "3"):
             try:
                 run_module("const-x", "m", run_env_of | {"FAKE_DOCKER_EXIT": exit_code}, box)
@@ -923,6 +965,11 @@ def run_module_cases(case: Callable[[str, bool], None], box: Box, tmp: Path, qui
         " tracked files of the shared package, copied before the case runs, and the case's result counts",
         run_log.read_text(encoding="utf-8").splitlines()[:1] == ["x = 1"]
         and (ran.cases, ran.passed) == (1, 1),
+    )
+    case(
+        "a case that passes with a shell that met a read-only file system counts as failed, and says why",
+        (shut.cases, shut.passed) == (1, 0)
+        and any(line.startswith("BROKEN: case load: a Bash call of the trace ") for line in shut.lines),
     )
     fix_line = (  # typed by hand: the container's last line, and the one fix of the run's Broken
         "the shared code cannot be made importable in the container, where a case must run the change's own"
@@ -983,6 +1030,13 @@ def recording_holds() -> bool:
     )  # fmt: skip
 
 
+def read_only_trace(tool: str, text: str) -> str:
+    """For the self-test: the two lines of a trace in which this tool gives this text back."""
+    use = {"type": "tool_use", "id": "t1", "name": tool, "input": {}}
+    given = {"type": "tool_result", "tool_use_id": "t1", "content": text}
+    return "".join(json.dumps({"message": {"content": [part]}}) + "\n" for part in (use, given))
+
+
 def environment_cases(case: Callable[[str, bool], None], argv: list[str], tmp: Path) -> None:
     """For the self-test: the tmpfs of the shared code's environment in the argv of `docker run`, its place
     outside the folders the eval's Bash sandbox hides, and the trace guard on traces typed by hand."""
@@ -1040,6 +1094,31 @@ def environment_cases(case: Callable[[str, bool], None], argv: list[str], tmp: P
         "a trace that holds a message's template, read in a source file, `%s` in place of the versions, is no"
         " finding",
         said_of["template"] == (),
+    )
+    case(
+        "the folders of the runs stand on a tmpfs outside /tmp, which TMPDIR names, in the argv before the"
+        " image, and the traces are looked for there",
+        "/opt/kit-eval-tmp:exec,uid=1000,gid=1000,mode=755" in argv[: argv.index("img")]
+        and "TMPDIR=/opt/kit-eval-tmp" in argv[: argv.index("img")]
+        and "find /opt/kit-eval-tmp -name trace.jsonl" in argv[-1],
+    )
+    could_not = "touch: cannot touch 'a': Read-only file system"
+    shut = traces / "shut-trace1.jsonl"
+    shut.write_text(read_only_trace("Bash", could_not), encoding="utf-8")
+    told = traces / "told-trace1.jsonl"
+    told.write_text(
+        read_only_trace("Read", could_not)
+        + json.dumps({"message": {"content": [{"type": "text", "text": could_not}]}})
+        + '\n"no event"\n{"message": "a text"}\n',
+        encoding="utf-8",
+    )
+    lines = read_only_shells("load", [shut, told])
+    case(
+        "a trace in which a Bash call met a read-only file system is BROKEN in one line that names the case,"
+        " the trace and the fix; the same words in a file the model read, or in its own text, are no finding",
+        len(lines) == 1
+        and lines[0].startswith("BROKEN: case load: a Bash call of the trace shut-trace1.jsonl met ")
+        and "see `CONTAINER_TMP`" in lines[0],
     )
     shared_text = (KIT / "shared" / "constitution_layer_kit" / "messages.py").read_text(encoding="utf-8")
     entry_text = "".join(

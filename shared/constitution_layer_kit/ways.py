@@ -30,6 +30,7 @@ import yaml
 
 from . import judge, messages, repository
 from .effect import History, Judge, Moment, Outcome, Rule, Way, installed_here
+from .envelope import load_yaml
 from .history import AssistantText, HookRun, HumanTurn, Session, ToolCall
 
 WRITES = ("Write", "Edit")  # the platform's tools that write one file by its `file_path`, as the hooks match
@@ -585,7 +586,7 @@ def _dials_change(
 def _namespace_values(text: str | None, namespace: str) -> dict[str, object]:
     if text is None:
         return {}
-    loaded: object = yaml.safe_load(text)
+    loaded = load_yaml(text)
     value = loaded.get(namespace) if isinstance(loaded, dict) else None
     return {str(k): v for k, v in value.items()} if isinstance(value, dict) else {}
 

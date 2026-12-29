@@ -7,10 +7,11 @@ import json
 from pathlib import Path
 
 import pytest
+from constitution_layer_kit.diagnose import runs
 from constitution_layer_kit.diagnose.stream import mapping
 from constitution_layer_kit.testing.player import SESSION
 from constitution_layer_kit.testing.stand_in import LAST_WORD, Act, Call, Say, bash
-from probe import NAME, NOTE, answers, denials, events, results, session, small_with
+from probe import NAME, NOTE, SCENARIO, answers, denials, events, results, session, small_with
 
 DENIED = "Permission to use this tool has been denied."
 MAKE = "touch made"
@@ -177,12 +178,37 @@ def test_calls_that_a_rule_denies(home: Path, monkeypatch: pytest.MonkeyPatch) -
         assert made.run.place.text("note.txt") == NOTE
 
 
+def test_a_refused_write_given_back_changed(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The closing line holds the whole path and the fields in another order. Of three writes of one text, the
+    ids tell which two were refused, and the report finds what each of them was told."""
+    twice = (
+        "[ -e two ] && exit 0; [ -e one ] && { touch two; printf again >&2; exit 2; };"
+        " touch one; printf first >&2; exit 2"
+    )
+    small = small_with(home, monkeypatch, {"PreToolUse": [("Write", twice)]})
+    with session(small, write("made"), write("made"), write("made")) as made:
+        closing = events(made)[-1]["permission_denials"]
+        assert isinstance(closing, list) and len(closing) == 2
+        given = mapping(mapping(closing[0])["tool_input"])
+        whole = str(made.run.place.repo / "made")
+        assert list(given.items()) == [("content", "x\n"), ("file_path", whole)]
+        written = [step for step in made.run.steps() if step.tool == "Write"]
+        found = [made.run.stream.refusal(step) for step in written]
+        assert [each and each.id for each in found] == ["toolu_1", "toolu_2", None]
+        report = "\n".join(runs.told(SCENARIO, made, None))
+        told = f"and the session was told: PreToolUse:Write hook error: [sh -c {twice}]: "
+        assert [f"{told}{word}" in report for word in ("first", "again")] == [True, True]
+
+
 def test_denials_without_the_switch(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     small = small_with(home, monkeypatch, {"PreToolUse": [(None, "echo mine")]})
-    with session(small, bash(MAKE, denied=True), on=False) as made:
+    with session(small, bash(MAKE, denied=True), write("made", denied=True), on=False) as made:
         given = {"command": MAKE, "description": "a made-up call"}
-        assert denials(made) == [{"tool_name": "Bash", "tool_input": given}]
-        assert (results(made), answers(made, "PreToolUse")) == ([(True, DENIED)], [])
+        assert denials(made) == [
+            {"tool_name": "Bash", "tool_input": given},
+            {"tool_name": "Write", "tool_input": {"file_path": "made", "content": "x\n"}},
+        ]
+        assert (results(made), answers(made, "PreToolUse")) == ([(True, DENIED)] * 2, [])
 
 
 # ---------------------------------------------------------------- the hooks after a call, and the matchers

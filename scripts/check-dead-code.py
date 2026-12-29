@@ -45,7 +45,6 @@ import importlib.metadata
 import re
 import sys
 import tempfile
-import tomllib
 from collections import Counter
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -54,7 +53,7 @@ from pathlib import Path
 from unittest import mock
 
 import kit_code_health as health
-from kit_check import EXIT_GREEN, EXIT_RED, Broken, Finding, tell
+from kit_check import EXIT_GREEN, EXIT_RED, Broken, Finding, allow_list, tell
 from kit_code_health import Verdict
 
 ALLOWED = Path("scripts/dead-code-allowed.toml")
@@ -209,24 +208,8 @@ def hiding(copy: Path, files: Sequence[str]) -> list[Finding]:
 
 def allowed(root: Path) -> list[tuple[str, str]]:
     """The file and the name of each entry of the list."""
-    form = f"fix: give {ALLOWED} entries `[[allowed]]`, each with `file`, `name` and `reason` alone, as texts"
-    try:
-        held = tomllib.loads((root / ALLOWED).read_text(encoding="utf-8"))
-    except OSError as gone:
-        raise Broken(f"{ALLOWED} cannot be read — fix: git restore {ALLOWED}") from gone
-    except ValueError as bad:  # TOMLDecodeError and UnicodeDecodeError alike
-        raise Broken(f"{ALLOWED} is no TOML: {bad} — {form}") from bad
-    entries = held.pop("allowed", [])
-    if held or not isinstance(entries, list):
-        raise Broken(f"{ALLOWED} holds something other than entries — {form}")
-    read = []
-    for number, entry in enumerate(entries, start=1):
-        if not isinstance(entry, dict) or set(entry) != {"file", "name", "reason"}:
-            raise Broken(f"entry {number} of {ALLOWED} has other keys — {form}")
-        if not all(isinstance(value, str) and value.strip() for value in entry.values()):
-            raise Broken(f"entry {number} of {ALLOWED} has an empty value or one that is no text — {form}")
-        read.append((entry["file"], entry["name"]))
-    return read
+    entries = allow_list(root, str(ALLOWED), ("file", "name", "reason"))
+    return [(entry["file"], entry["name"]) for entry in entries]
 
 
 def examine(root: Path) -> Verdict:

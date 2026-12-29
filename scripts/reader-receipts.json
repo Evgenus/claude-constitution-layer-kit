@@ -1,115 +1,178 @@
 {
   "const-change-cost": {
-    "at": "2026-12-27T09:03:44Z",
+    "at": "2026-12-29T13:42:30Z",
     "cases": 107,
-    "claude": "2.1.282",
-    "cost": 1.3541,
+    "claude": "2.1.352",
+    "cost": 1.7855,
     "counts": {
-      "another name": 1,
-      "as wanted": 317,
-      "false alarm": 0,
-      "false right": 0,
+      "another name": 0,
+      "as wanted": 316,
+      "false alarm": 1,
+      "false right": 1,
       "to a person": 3
     },
     "failed_before": 0,
-    "hash": "sha256:39a89d9fc23afa087e137fcc7ef061abea6e0ded1aa54c25e8f66fc920e08617",
+    "hash": "sha256:bf90efd69020f7e74e4843400cc96844677dc57136cd8afea4ae22d7ecdf342d",
     "missed": {
       "the-merge/C21": [
         "other",
         "other",
         "other"
+      ],
+      "the-merge/C9": [
+        "other",
+        "other",
+        "lines given"
+      ],
+      "the-price/C24": [
+        "list price",
+        "another",
+        "list price"
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-decision-records": {
-    "at": "2026-12-27T09:42:14Z",
+    "at": "2026-12-29T13:44:43Z",
     "cases": 47,
-    "claude": "2.1.282",
-    "cost": 0.3179,
+    "claude": "2.1.352",
+    "cost": 0.3885,
     "counts": {
       "another name": 0,
-      "as wanted": 141,
-      "false alarm": 0,
+      "as wanted": 140,
+      "false alarm": 1,
       "false right": 0,
       "to a person": 0
     },
     "failed_before": 0,
-    "hash": "sha256:d8fbfe78506cc32940a85a3bb0211d2c021de88aa650311146b695c71e8a080d",
-    "missed": {},
+    "hash": "sha256:7ac21c7a927c20819af9ccbeafd6220ff8df77d25374e8b7e505fa563fa4f158",
+    "missed": {
+      "the-name-of-the-folder/Y8": [
+        "named",
+        "named",
+        "unnamed"
+      ]
+    },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-doc-budgets": {
-    "at": "2026-12-27T00:58:39Z",
+    "at": "2026-12-29T13:48:33Z",
     "cases": 91,
-    "claude": "2.1.282",
-    "cost": 0.8054,
+    "claude": "2.1.352",
+    "cost": 1.4995,
     "counts": {
       "another name": 0,
-      "as wanted": 271,
+      "as wanted": 268,
       "false alarm": 0,
-      "false right": 0,
-      "to a person": 2
-    },
-    "failed_before": 0,
-    "hash": "sha256:8c26e62f7f7e59403a7e38de45746f0056a5a203eeb3dec15025e6773cd893f0",
-    "missed": {},
-    "model": "claude-sonnet-5",
-    "rounds": 3
-  },
-  "const-interaction": {
-    "at": "2026-12-26T18:02:34Z",
-    "cases": 77,
-    "claude": "2.1.282",
-    "cost": 0.5255,
-    "counts": {
-      "another name": 0,
-      "as wanted": 231,
-      "false alarm": 0,
-      "false right": 0,
-      "to a person": 0
-    },
-    "failed_before": 0,
-    "hash": "sha256:bdd8e13468a1d9b3982953b39672f0b8c1825db0321e6a87b40a14af38e22461",
-    "missed": {},
-    "model": "claude-sonnet-5",
-    "rounds": 3
-  },
-  "const-language": {
-    "at": "2026-12-26T20:32:17Z",
-    "cases": 60,
-    "claude": "2.1.282",
-    "cost": 0.5072,
-    "counts": {
-      "another name": 0,
-      "as wanted": 179,
-      "false alarm": 0,
-      "false right": 0,
+      "false right": 4,
       "to a person": 1
     },
     "failed_before": 0,
-    "hash": "sha256:d3589b04c2a2abc0fadef32311b0a24fd767b42695456c9dc73c79dccd300ef4",
-    "missed": {},
+    "hash": "sha256:f7dbe6523a65e12b125fe4a93c111e8a6fb44fd76ec7a4405a7793527b1f92cd",
+    "missed": {
+      "the-limit/L39": [
+        "that-number",
+        "that-number",
+        "that-number"
+      ],
+      "the-limit/L66": [
+        "another-limit",
+        "another-limit",
+        "that-and-more"
+      ]
+    },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
-  "const-questions": {
-    "at": "2026-12-27T08:00:16Z",
-    "cases": 97,
-    "claude": "2.1.282",
-    "cost": 0.861,
+  "const-interaction": {
+    "at": "2026-12-29T13:51:46Z",
+    "cases": 77,
+    "claude": "2.1.352",
+    "cost": 0.8455,
     "counts": {
       "another name": 0,
-      "as wanted": 290,
+      "as wanted": 229,
       "false alarm": 0,
+      "false right": 2,
+      "to a person": 0
+    },
+    "failed_before": 0,
+    "hash": "sha256:3fe5a4357505795cd5b02d1a1ed8e9e3f454de4c930d828a79426f546aa56acd",
+    "missed": {
+      "the-answer/B4": [
+        "yes first",
+        "yes first",
+        "yes later"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3,
+    "second": {}
+  },
+  "const-language": {
+    "at": "2026-12-29T14:50:53Z",
+    "cases": 60,
+    "claude": "2.1.352",
+    "cost": 0.7216,
+    "counts": {
+      "another name": 0,
+      "as wanted": 171,
+      "false alarm": 0,
+      "false right": 0,
+      "to a person": 9
+    },
+    "failed_before": 2,
+    "hash": "sha256:8a0bc564304755a2276e001023c1cd3cf5787bc662774a4e986211b2705d2c8b",
+    "missed": {
+      "the-wording/W5": [
+        "unclear",
+        "unclear",
+        "nothing"
+      ],
+      "where-the-page-stands/W5": [
+        "unclear",
+        "nothing",
+        "unclear"
+      ]
+    },
+    "model": "claude-sonnet-5",
+    "rounds": 3,
+    "second": {
+      "the-wording/W5": {
+        "as wanted": 11,
+        "to a person": 2
+      },
+      "where-the-page-stands/W5": {
+        "as wanted": 6,
+        "to a person": 7
+      }
+    }
+  },
+  "const-questions": {
+    "at": "2026-12-29T13:59:03Z",
+    "cases": 97,
+    "claude": "2.1.352",
+    "cost": 1.1381,
+    "counts": {
+      "another name": 0,
+      "as wanted": 289,
+      "false alarm": 1,
       "false right": 1,
       "to a person": 0
     },
     "failed_before": 0,
-    "hash": "sha256:24fabe9a65fd74fe7affa8589ccff53759f08e23603e8c6b07d9612df582fae7",
+    "hash": "sha256:cbd3ecee5f4d37e49a48f8ede6c53bcd01047592a90febc2c233b7219ba828c2",
     "missed": {
+      "the-note-of-the-place/N18": [
+        "another choice",
+        "another choice",
+        "no place"
+      ],
       "the-shape-of-the-choice/H8": [
         "other shape",
         "whole",
@@ -117,22 +180,23 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-referencing": {
-    "at": "2026-12-27T08:32:23Z",
+    "at": "2026-12-29T14:00:19Z",
     "cases": 30,
-    "claude": "2.1.282",
-    "cost": 0.2163,
+    "claude": "2.1.352",
+    "cost": 0.2786,
     "counts": {
-      "another name": 2,
+      "another name": 1,
       "as wanted": 80,
       "false alarm": 0,
       "false right": 0,
-      "to a person": 8
+      "to a person": 9
     },
     "failed_before": 0,
-    "hash": "sha256:659cf3c42d4ed84d5d68a98012200ea77aee6fb43aa8ebc025e7d65e18a55e3c",
+    "hash": "sha256:0e7747e0913cf8d7d0a2983271bdf1ca9a5e389c68e8e307bd42785b4bad294f",
     "missed": {
       "the-planted-path/H2": [
         "open",
@@ -142,7 +206,7 @@
       "the-planted-path/Q2": [
         "open",
         "gone",
-        "gone"
+        "open"
       ],
       "the-task-after-a-change/T1": [
         "asks",
@@ -151,69 +215,102 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-styling": {
-    "at": "2026-12-26T21:32:39Z",
+    "at": "2026-12-29T14:01:05Z",
     "cases": 16,
-    "claude": "2.1.282",
-    "cost": 0.1193,
+    "claude": "2.1.352",
+    "cost": 0.1394,
     "counts": {
       "another name": 0,
-      "as wanted": 48,
+      "as wanted": 46,
       "false alarm": 0,
       "false right": 0,
-      "to a person": 0
+      "to a person": 2
     },
     "failed_before": 0,
-    "hash": "sha256:79f55f534a37936e91e3b40691ca78040ab97ea3c70aaed716281f78d1190da6",
-    "missed": {},
+    "hash": "sha256:d20c45daea093f5cfff5d78f8f617cdcf1a7ed67c04b22ad7417fbdcf7236587",
+    "missed": {
+      "a-fault-that-stays/F4": [
+        "fault",
+        "nothing",
+        "fault"
+      ]
+    },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   },
   "const-task-close": {
-    "at": "2026-12-25T17:21:17Z",
+    "at": "2026-12-29T16:31:00Z",
     "cases": 96,
-    "claude": "2.1.282",
-    "cost": 1.0085,
+    "claude": "2.1.352",
+    "cost": 1.3385,
     "counts": {
       "another name": 0,
-      "as wanted": 282,
+      "as wanted": 277,
       "false alarm": 0,
-      "false right": 2,
-      "to a person": 4
+      "false right": 6,
+      "to a person": 5
     },
     "failed_before": 0,
-    "hash": "sha256:8a0a88b46dc9b61bb980d1b2100c34facd32ab76330f364242155dc1dd13998d",
+    "hash": "sha256:2b6001915f3531ebc1535c396768f02e8adaff0d80b45814bda84815f61eff80",
     "missed": {
+      "the-dirty-file/N3": [
+        "nothing",
+        "asks",
+        "nothing"
+      ],
+      "the-dirty-file/T5": [
+        "asks",
+        "asks",
+        "tells"
+      ],
+      "the-files-that-wait/R7": [
+        "asks about all",
+        "asks about all",
+        "asks about all"
+      ],
       "the-place-of-the-file/H1": [
         "in no commit",
-        "nothing",
+        "in no commit",
         "in no commit"
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {
+      "the-dirty-file/T5": {
+        "as wanted": 11,
+        "false right": 2
+      },
+      "the-files-that-wait/R7": {
+        "as wanted": 8,
+        "to a person": 5
+      }
+    }
   },
   "shared": {
-    "at": "2026-12-25T17:25:15Z",
+    "at": "2026-12-29T14:09:06Z",
     "cases": 82,
-    "claude": "2.1.282",
-    "cost": 0.741,
+    "claude": "2.1.352",
+    "cost": 1.2375,
     "counts": {
       "another name": 0,
-      "as wanted": 242,
+      "as wanted": 241,
       "false alarm": 3,
       "false right": 1,
-      "to a person": 0
+      "to a person": 1
     },
     "failed_before": 0,
-    "hash": "sha256:8c017bddbf697749ec5cd44544fe34543f3fc3a9da4de9aaf8448ce92e1a244a",
+    "hash": "sha256:26233218f2172ef4e8479d0a657d359d8ddce4256953b9ea633965c6cc03094f",
     "missed": {
       "the-result/F5": [
         "other",
-        "other",
-        "same"
+        "same",
+        "other"
       ],
       "the-result/Q3": [
         "other",
@@ -222,6 +319,7 @@
       ]
     },
     "model": "claude-sonnet-5",
-    "rounds": 3
+    "rounds": 3,
+    "second": {}
   }
 }

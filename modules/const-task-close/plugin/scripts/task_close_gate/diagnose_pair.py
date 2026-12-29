@@ -24,6 +24,7 @@ from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import NoTarget, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import mapping
+from constitution_layer_kit.envelope import load_yaml
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import o8_git_failed, o8_script_ended, o23_no_dials, o23_refused
 
@@ -39,8 +40,8 @@ def own_dials(text: str) -> TaskCloseDials | None:
     """The module's settings in a text of the dials file, by the gate's own reader; None where the module
     refuses them."""
     try:
-        return dials.parse(mapping(mapping(yaml.safe_load(text)).get(identity.current().namespace)))
-    except (yaml.YAMLError, ConfigurationFailure, RecursionError):
+        return dials.parse(mapping(mapping(load_yaml(text)).get(identity.current().namespace)))
+    except (yaml.YAMLError, ConfigurationFailure):
         return None
 
 

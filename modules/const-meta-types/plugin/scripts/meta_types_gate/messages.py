@@ -142,9 +142,9 @@ def f7_multi_policy(rel: str, matches: Sequence[Match]) -> Finding:
         Key.F7,
         f"{escaped(rel)}: matched by {len(matches)} policy territories: {_matches(matches)}",
         "a document resolves to exactly one governing policy, or two rule sets compete",
-        f"narrow one territory in {_file()} so the patterns no longer overlap; during a move,"
-        f" declare the intended one with '{DECLARATION}: <id>' in the envelope while an active"
-        " task-record covers it",
+        "do not narrow a territory yourself. Ask a person to decide which of these policies covers this"
+        f" document. Then change {_file()} only as decided. During a move, declare the intended one with"
+        f" '{DECLARATION}: <id>' in the envelope while an active task-record covers it",
     )
 
 
@@ -172,8 +172,8 @@ def f8b_contradiction_in_overlap(rel: str, declared: str, matches: Sequence[Matc
         f"{escaped(rel)}: declares policy '{echoed(declared)}' but its path is claimed by"
         f" {_matches(matches)}",
         _DECLARATION_WHY,
-        "declare one of the policies that claim the path, or remove the declaration and narrow"
-        f" the territories in {_file()}",
+        "declare one of the policies that claim the path. Do not narrow a territory yourself: a person"
+        f" decides on a change of the territories in {_file()}. After such a change, remove the declaration",
     )
 
 
@@ -261,7 +261,8 @@ def n4_note_dead_territory(policy_id: str, territory: Sequence[str]) -> str:
     return (
         f"note: the territory {patterns(territory)} of policy '{echoed(policy_id)}' matches none of the"
         " Markdown files scanned, so the policy governs no document by path — right while its kind has no"
-        f" document; if its documents lie elsewhere, correct the patterns in {_file()} or move the documents"
+        " document; if its documents lie elsewhere, move them, or ask a person to decide on the patterns in"
+        f" {_file()}"
     )
 
 

@@ -16,6 +16,7 @@ from typing import TypeVar
 import yaml
 
 from .. import identity, messages
+from ..envelope import load_yaml
 from ..errors import ConfigurationFailure
 from ..repository import is_markdown
 from . import plugins
@@ -92,7 +93,9 @@ def _question(given: str) -> str:
 def at_work(run: Run, event: str, codes: Collection[int] = (0, 2)) -> bool:
     """Whether a run is evidence for a module with a hook on this event: the hook answered with one of these
     exit codes, and its answer names the module. A hook on the file tools has nothing to see where the session
-    wrote nothing through them, and then it is enough that the session loaded the module."""
+    wrote nothing through them, and then it is enough that the session loaded the module. A permission rule on
+    a path stops a write before any hook before it runs, as seen on Claude Code 2.1.282 on 2026-12-23. So for
+    `PreToolUse` such a write is left out."""
     own = identity.current().namespace
     named = re.compile(rf"(?<![\w-]){re.escape(own)}(?![\w-])")  # not a part of a longer name
     for step in run.steps(sub=True):
@@ -106,8 +109,14 @@ def at_work(run: Run, event: str, codes: Collection[int] = (0, 2)) -> bool:
                 return True
     if event not in ("PreToolUse", "PostToolUse"):
         return False
-    wrote = (step for step in calls(run, *WRITERS) if event == "PreToolUse" or not step.failed)
-    return own in run.plugins and not any(wrote)
+    return own in run.plugins and not any(_to_judge(run, event, step) for step in calls(run, *WRITERS))
+
+
+def _to_judge(run: Run, event: str, write: Step) -> bool:
+    """Whether a hook on this event had this write to answer."""
+    if event == "PostToolUse":
+        return not write.failed
+    return write.output.startswith(f"{event}:") or run.stream.refusal(write) is None
 
 
 # ---------------------------------------------------------------- the copy, read by the module's own code
@@ -142,8 +151,8 @@ def own_settings(place: Place) -> dict[str, object] | None:
     if held is None:
         return None
     try:
-        loaded: object = yaml.safe_load(held.decode())
-    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        loaded = load_yaml(held.decode())
+    except (yaml.YAMLError, UnicodeDecodeError):
         return None
     if loaded is None:
         return {}

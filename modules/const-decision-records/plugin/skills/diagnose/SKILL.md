@@ -45,12 +45,14 @@ Run the command with `--scenarios`. Each scenario is a small task for a fresh se
 the project. Tell the user which can be shown here, and which cannot and why. It needs macOS: elsewhere
 the command says so, and the checks stand alone.
 
-Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
-price. Say too what each run is stopped at. Where the command names a model, the price was measured on
-it. Where it names none, say that the prices are estimates. A run uses the model that the project's
-settings name, else the account's default, so it may cost more or less. Say that a run spends the
-user's own Claude plan and sends what it reads of the project to the model, as any session does. One
-run each is a fair start. Make no run without that yes, and no run beyond it.
+Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list price.
+Say too what each run is stopped at. The price was measured on the model that the command names. Say
+which model a run uses, by the command's closing line. It is the one that the user names, by the flag or
+by `ANTHROPIC_MODEL`, else that of the project's settings, else the account's default. So a run may cost
+more or less. Where the user asks for a model, give `--model <name>` to `--scenarios` and to each
+`--run`. Say that a run spends the user's own Claude plan and sends what it reads of the project to the
+model, as any session does. One run each is a fair start. Make no run without that yes, and no run
+beyond it.
 
 After a run, a second model may read what the session wrote and say what it claims. The command gives
 its price beside that of the run. Count it in the sum, and name both limits as the most a run can cost.

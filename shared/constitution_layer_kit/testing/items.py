@@ -28,6 +28,7 @@ import time
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext, redirect_stdout
 from dataclasses import dataclass, replace
+from datetime import date
 from functools import partial
 from io import StringIO
 from pathlib import Path
@@ -1586,13 +1587,14 @@ class SharedItems:
             " it, or point root_policy at the policy for policies",
             "C7": f"BROKEN: root policy '{esc}' carries no readable id in its envelope — fix: give it the"
             " envelope (id, type, title, status); its id names its namespace",
-            "C8": f"BROKEN: root policy '{esc}' claims no territory in {self.file} — fix: write {esc}:"
+            "C8": f"BROKEN: root policy '{esc}' claims no territory in {self.file} — fix: ask a person"
+            f" to decide that {self.file} holds {esc}:"
             " {territory: [<where policies live, including the root itself>]} — nothing is governed until"
             " then",
             "C9": f"BROKEN: root policy '{esc}' lies outside its own territory ['"
             + "p" * 80
-            + "… [100 characters]', 'q\\\\'] — fix: every chain of governance ends at the root; widen"
-            f" {esc}.territory to include it",
+            + "… [100 characters]', 'q\\\\'] — fix: every chain of governance ends at the root; do not widen"
+            f" a territory yourself: ask a person to decide that {esc}.territory includes it",
             "C12.1": f"BROKEN: git could not list the files of {esc}: fatal: x\\\\y{'z' * 100} — fix: repair"
             " what git names in the message, then check by hand: git -C <that directory> ls-files",
             "C12.2": f"BROKEN: git init of the scratch repository failed: w\\\\{'w' * 118} — fix: repair what"
@@ -1848,6 +1850,18 @@ def test_malformed_dials(subject: Subject) -> None:
     it = shared(subject, "malformed_dials")
     result, _ = it.s.gate_on(it.s.valid, raw_dials="root-policy: [\n")
     expect(result, 1, f"BROKEN: {it.file} is not valid YAML", "stderr")
+    # a value that looks like a date and is none: PyYAML raises a ValueError of Python, whose words differ
+    # between Python's versions
+    try:
+        date(2026, 2, 31)
+    except ValueError as exc:
+        said = str(exc)
+    line = (
+        f"BROKEN: {it.file} is not valid YAML (line 1, column 8: a value looks like a date and is none:"
+        f' Python says "{said}"; write a real date, or put the value in quotes) — fix: repair the YAML at'
+        " the place the message names; nothing is checked until the file parses"
+    )
+    it.broken_as_typed(it.s.gate_on(it.s.valid, raw_dials="since: 2026-02-31\n")[0], line)
 
 
 @item(102, "C4b: a dials file that is not a mapping")
@@ -3987,8 +4001,9 @@ def test_dials_file_name_is_the_declared_one(subject: Subject) -> None:
         " to a kebab-case word that ends in '-'",
         "C6": "BROKEN: team.yaml names root_policy 'docs/p.md' but no such file exists — fix: create it, or"
         " point root_policy at the policy for policies",
-        "C8": "BROKEN: root policy 'pol' claims no territory in team.yaml — fix: write pol: {territory:"
-        " [<where policies live, including the root itself>]} — nothing is governed until then",
+        "C8": "BROKEN: root policy 'pol' claims no territory in team.yaml — fix: ask a person to decide that"
+        " team.yaml holds pol: {territory: [<where policies live, including the root itself>]} — nothing is"
+        " governed until then",
         "C12.3": "BROKEN: git check-ignore failed: boom — fix: repair what git names in the message, a"
         " territory pattern in team.yaml or git's own setup; the scratch repository lives in the system's"
         " temporary directory",

@@ -100,7 +100,8 @@ ROOT_REFUSED = (
     " make a new policy here. It said: BROKEN: no home follows from policies's territory"
     " ['docs/policies/*.md', 'docs/policies/**/*.md'] — fix: a home follows from one pattern <dir>/** or"
     " <dir>/**/*.md, or from one with a single free segment, <dir>/*/NAME.md; write the document by hand"
-    " inside the territory, or simplify the territory"
+    " inside the territory; do not edit the territory yourself: a simpler one is a person's decision, by"
+    " the new-kind procedure"
 )
 SETTINGS_REFUSED = "the module refuses its settings; D1 gives its line"
 

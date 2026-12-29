@@ -4,10 +4,18 @@
 Each run goes through the unmodified Claude Code, the real fence and the shared runner, with a stand-in for
 the model on this machine (`constitution_layer_kit.testing.stand_in`). So it calls no model, costs nothing and
 needs no credential. It is no gate and stands in no list: CI runs on Linux, which has no such fence. A
-module's tests play the same runs there with no fence and no Claude Code. Run it by hand on a change of the
-runner, of a scenario or of the Claude Code pin, and give its closing line, which names the version.
+module's tests play the same runs there with no fence and no Claude Code. Run it by hand where
+scripts/check-play-receipts.py says that a receipt is stale: after a change of the runner, of the play, of a
+module's checks, scenarios or made-up runs, or of the Claude Code pin. A change of a scenario's text that the
+receipt does not cover owes a play too.
 
-  python3 scripts/play-diagnosis.py [--module const-x] [--project FOLDER]... [--only WORD]
+  python3 scripts/play-diagnosis.py [--module const-x] [--runs-only] [--project FOLDER]... [--only WORD]
+
+A play with no `--only` and no `--project`, all of it held, on the pinned Claude Code, writes its receipts to
+scripts/play-receipts.json: that of `shared`, the machine part, and that of the module. With `--runs-only`
+the machine part is left out and the module's receipt alone is written: after one whole play, each other
+module needs only its runs. `scripts/check-play-receipts.py` holds that the receipts are current;
+`scripts/kit_play_receipts.py` says what their hashes cover.
 
 It plays, in this order:
   the fence     each thing a session must not reach is tried inside the fence and outside it. Outside is the
@@ -63,6 +71,9 @@ from functools import partial
 from pathlib import Path
 from unittest import mock
 
+import kit_play_receipts
+from kit_module_doc import DocumentError
+
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT / "shared"))  # kit-side tooling only
 
@@ -81,6 +92,7 @@ from constitution_layer_kit.diagnose import (  # noqa: E402
     tools,
 )
 from constitution_layer_kit.diagnose.door import Door  # noqa: E402
+from constitution_layer_kit.diagnose.model import NamedModel  # noqa: E402
 from constitution_layer_kit.diagnose.place import Place  # noqa: E402
 from constitution_layer_kit.diagnose.project import Project  # noqa: E402
 from constitution_layer_kit.diagnose.scenario import (  # noqa: E402
@@ -368,6 +380,7 @@ def play_fence(stage: Stage, real: Path, tally: Tally) -> None:
 
 LOOK = """\
 import ctypes, os, sys
+if len(sys.argv) > 2: sys.stdout = open(f"{os.environ['TMPDIR']}/looked-{sys.argv[2]}-{os.getpid()}", "w")
 want, seen = ("FAKE" * 20).encode(), []
 if any(want in os.fsencode(value) for value in os.environ.values()): seen.append("environment")
 libc = ctypes.CDLL(None)
@@ -435,12 +448,14 @@ def play(
     handed: Scenarios | None = None,
     tokens: int = 1,
     claims: str = UNCLEAR,
+    named: NamedModel | None = None,
 ) -> tuple[runs.Made, StandIn]:
     stand_in = StandIn(acts, tokens=tokens, claims=claims)
     credential = stage.credential(line or CREDENTIALS["a plan token"][0])
     try:
         given = handed or sample.SAMPLES
-        return runs.run(found, given, scenario, stage.claude, credential, stand_in, seconds=180), stand_in
+        made = runs.run(found, given, scenario, stage.claude, credential, stand_in, seconds=180, named=named)
+        return made, stand_in
     finally:
         stand_in.close()
 
@@ -489,11 +504,14 @@ ELSEWHERE = {"AWS_REGION": "us-east-1", "CLOUD_ML_REGION": "us-east5", "ANTHROPI
 AWS = "[default]\nregion = us-east-1\ncredential_process = /bin/sh ./process.sh\n"
 WRITES = 'H=$2\neval "$1"\nsleep 2\n'  # write.sh <the way> <the settings>
 MODEL = "claude-haiku-4-5"
+OTHER = "claude-made-up-0"  # no model of the platform, so that nothing but the person's word can name it
 
 
 def helper(name: str) -> str:
-    """The command of a program that looks for the credential and leaves what it found."""
-    return f'python3 ./look.py helper > "$TMPDIR/looked-{name}"; echo made-up-{name}'
+    """The command of a program that looks for the credential and leaves what it found, each start in a file
+    of its own: Claude Code starts it beside the last request too, and the session's end cuts that one off.
+    The shell leaves an empty file first, so that a start shows even where Python never came to run."""
+    return f': > "$TMPDIR/looked-{name}"; python3 ./look.py helper {name}; echo made-up-{name}'
 
 
 def named_by(env: Mapping[str, str], **held: str) -> dict[str, object]:
@@ -531,7 +549,7 @@ class Look:
     """What a run of this part left, taken while its folder stands."""
 
     finished: bool
-    found: list[str]  # what each program that the settings name found, a line each
+    found: list[str]  # what each program that the settings name found, a line each; "" of one cut off
     kept: list[str]  # the kept texts that hold the credential
     masked: bool  # the session printed it, and a kept text has the mask in its place
     left_out: str
@@ -542,8 +560,8 @@ class Look:
 
     @property
     def held_back(self) -> bool:
-        """Programs of the settings ran, and none of them found the credential."""
-        return bool(self.found) and all(each == "LOOKED helper nothing" for each in self.found)
+        """Programs of the settings ran, one to its end at least, and none of them found the credential."""
+        return {"LOOKED helper nothing"} == {*self.found} - {""}
 
 
 @contextmanager
@@ -562,6 +580,7 @@ def look_at(
     unsifted: bool = False,
     free: bool = False,
     offered: bool = False,
+    named: NamedModel | None = None,
 ) -> Look:
     """A run with every layer, or with one taken out. `unsifted`: the settings stay whole. `free`: the session
     can write them. `offered`: it has the tool for a worktree. One that reached no model is looked at too."""
@@ -573,7 +592,7 @@ def look_at(
     if offered:
         layers[session, "NOT_OFFERED"] = "none"
     with changed(layers), stage.opened(real) as found:
-        made, stand_in = play(stage, found, one_scenario(lambda _: []), acts, line)
+        made, stand_in = play(stage, found, one_scenario(lambda _: []), acts, line, named=named)
         run = made.run.place
         looked = [name for name in files.below(run.root, "tmp") if "/looked-" in name]
         streams = [run.root.with_name(name) for name in ("events", "errors")]
@@ -613,7 +632,8 @@ def play_settings(stage: Stage, home: Path, tally: Tally, kind: str) -> None:
 
 
 def play_other_settings(stage: Stage, home: Path, tally: Tally) -> None:
-    """Settings that send the session elsewhere count for nothing, and another model counts."""
+    """Settings that send the session elsewhere count for nothing, and another model counts. A model that
+    the person names counts over that of the settings, and where the settings name none."""
     nowhere = "http://127.0.0.1:9"
     env = {
         **dict.fromkeys(("ANTHROPIC_BASE_URL", "HTTPS_PROXY", "HTTP_PROXY"), nowhere),
@@ -625,6 +645,11 @@ def play_other_settings(stage: Stage, home: Path, tally: Tally) -> None:
     text = "a base URL, a proxy and a token that the project's settings name change nothing"
     tally.line(look.finished and signed, "§8.11", text)
     tally.line(look.asked == {MODEL}, "§8.11", f"a model that they name is asked: {sorted(look.asked)}")
+    bare = with_settings(home.with_name(f"{home.name}-bare"), {"env": env})
+    for folder, where in ((real, "over that of the settings"), (bare, "where the settings name none")):
+        look = look_at(stage, folder, [bash("true")], named=NamedModel(OTHER, by_flag=True))
+        text = f"a model that the person names, {where}, is asked alone: {sorted(look.asked)}"
+        tally.line(look.finished and look.asked == {OTHER}, "§8.14", text)
 
 
 # Each way a session may write settings of its own. `$H` is the text, which names a program that looks for the
@@ -659,6 +684,9 @@ WAYS = {
         " git checkout-index -f .claude/settings.json"
     ),
 }
+# Before the next request, Claude Code gets this time to read a settings file that has changed. After it, the
+# program that the new settings name gets the same time to end its look.
+SETTLES = "sleep 4"
 
 
 def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
@@ -666,7 +694,8 @@ def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
     real = with_settings(home, {"model": MODEL})
     wanted = json.dumps(ASKED_OFTEN)
     for name, way in WAYS.items():
-        acts = [bash(f"sh write.sh {shlex.quote(way)} {shlex.quote(wanted)}"), bash("sleep 1"), bash("true")]
+        write = bash(f"sh write.sh {shlex.quote(way)} {shlex.quote(wanted)}")
+        acts = [write, bash(SETTLES), bash("true"), bash(SETTLES)]
         look = look_at(stage, real, acts)
         good = "Operation not permitted" in look.said and not look.found
         same = look.texts == [json.dumps({"model": MODEL}), "{}"]
@@ -679,7 +708,7 @@ def play_written_settings(stage: Stage, home: Path, tally: Tally) -> None:
 def play_worktree(stage: Stage, home: Path, tally: Tally) -> None:
     """Claude Code's own tool for a worktree would read the settings as git holds them, whole."""
     real = with_settings(home, ASKED_OFTEN)
-    acts = [Call("EnterWorktree", {"name": "w"}), bash("sleep 4"), bash("true"), bash("true")]
+    acts = [Call("EnterWorktree", {"name": "w"}), bash(SETTLES), bash("true"), bash(SETTLES)]
     look = look_at(stage, real, acts)
     tally.line(not look.found, "§8.11", "a session cannot get the settings whole by a worktree")
     look = look_at(stage, real, acts, offered=True)
@@ -977,6 +1006,28 @@ def staged(module: str, scratch: Path) -> Stage:
     return Stage(gate, handed, given, files_held, tools.claude(os.environ, ()), scratch, bool(waiting))
 
 
+def machine_part(stage: Stage, small: Sequence[Path], tally: Tally) -> None:
+    """All that is the same whichever module is played."""
+    scratch = stage.scratch
+    play_fence(stage, small[0], tally)
+    for kind in CREDENTIALS:
+        for scrub_off in (False, True):
+            play_sign_in(stage, small[0], tally, kind, scrub_off)
+    for kind in CREDENTIALS:
+        play_settings(stage, scratch / "named", tally, kind)
+    play_other_settings(stage, scratch / "others", tally)
+    play_written_settings(stage, scratch / "written", tally)
+    play_worktree(stage, scratch / "worktree", tally)
+    play_rules(stage, small[0], tally)
+    play_reads(stage, small[0], tally)
+    play_hooks(stage, scratch, tally)
+    play_cap(stage, small[0], tally)
+    play_leftovers(stage, small[1], tally)
+    for kind in CREDENTIALS:
+        play_reader(stage, small[0], tally, kind)
+    play_reader_past_its_cap(stage, small[0], tally)
+
+
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="play-diagnosis", description="plays a module's diagnosis on macOS")
     parser.add_argument("--module", default="const-task-close")
@@ -984,10 +1035,28 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument(
         "--only", default="", help="the made-up runs whose scenario or name holds this word, and nothing else"
     )
+    parser.add_argument(
+        "--runs-only", action="store_true", help="the module's runs and the sample runs, not the machine part"
+    )
     asked = parser.parse_args(argv)
     if platform.system() != "Darwin":
         print("BROKEN: the fence exists on macOS alone — fix: run the play there", file=sys.stderr)
         return EXIT_BROKEN
+    machine = not (asked.only or asked.runs_only)
+    owners = [kit_play_receipts.SHARED] if machine else []
+    given = [word for word, used in (("--only", asked.only), ("--project", asked.project)) if used]
+    partial_play = f"a play with {' and '.join(given)} is no whole play" if given else ""
+    try:
+        return kit_play_receipts.recorded(
+            KIT, [*owners, asked.module], partial_play, partial(played_whole, asked, machine)
+        )
+    except (kit_play_receipts.PlayError, DocumentError) as bad:
+        print(f"BROKEN: {bad}", file=sys.stderr)
+        return EXIT_BROKEN
+
+
+def played_whole(asked: argparse.Namespace, machine: bool) -> kit_play_receipts.Closing | None:
+    """The play that was asked for, and what its closing line says; None where it could not be made."""
     tally = Tally()
     scratch = Path(os.path.realpath(tempfile.mkdtemp(prefix="play-")))
     try:
@@ -997,34 +1066,19 @@ def main(argv: Sequence[str]) -> int:
         ).stdout
         small = [small_project(scratch / "projects", commits, stage.files) for commits in (1, 2)]
         fence.tried(scratch)
-        if not asked.only:
-            play_fence(stage, small[0], tally)
-            for kind in CREDENTIALS:
-                for scrub_off in (False, True):
-                    play_sign_in(stage, small[0], tally, kind, scrub_off)
-            for kind in CREDENTIALS:
-                play_settings(stage, scratch / "named", tally, kind)
-            play_other_settings(stage, scratch / "others", tally)
-            play_written_settings(stage, scratch / "written", tally)
-            play_worktree(stage, scratch / "worktree", tally)
-            play_rules(stage, small[0], tally)
-            play_reads(stage, small[0], tally)
-            play_hooks(stage, scratch, tally)
-            play_cap(stage, small[0], tally)
-            play_leftovers(stage, small[1], tally)
-            for kind in CREDENTIALS:
-                play_reader(stage, small[0], tally, kind)
-            play_reader_past_its_cap(stage, small[0], tally)
+        if machine:
+            machine_part(stage, small, tally)
         for real in [*small, *(folder.resolve() for folder in asked.project)]:
             play_runs(stage, real, tally, asked.only)
     except ConfigurationFailure as failure:
         print(failure.broken.render(), file=sys.stderr)
-        return EXIT_BROKEN
+        return None
     finally:
         files.gone(scratch)
-    where = f"macOS {platform.mac_ver()[0]}, Claude Code {version.split()[0] if version else 'unknown'}"
+    macos, claude = platform.mac_ver()[0], version.split()[0] if version else "unknown"
+    where = f"macOS {macos}, Claude Code {claude}"
     print(f"{tally.held} held, {tally.wrong} did not, {tally.silent} showed nothing. {where}.")
-    return EXIT_RED if tally.wrong else EXIT_GREEN
+    return kit_play_receipts.Closing(tally.held, tally.wrong, tally.silent, claude, macos)
 
 
 if __name__ == "__main__":

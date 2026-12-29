@@ -268,6 +268,17 @@ READABLE_AFTER_MASKING = {
     "a closer with an info string closes nothing": ("```\nREQ-7\n```X\nREQ-8\n```\nz\n", ["z"]),
     "a longer closer closes": ("```\nx\n````\ny\n", ["y"]),
     "a closer with trailing spaces closes": ("```\nx\n```   \ny\n", ["y"]),
+    "a closer with a trailing tab closes": ("```\nx\n```\t\ny\n", ["y"]),
+    "a carriage return before a line feed ends the line": ("```\r\nx\r\n```\r\ny\r\n", ["y"]),
+    "a closer with a run of the other kind after it closes nothing": (
+        "```\nx\n``` ~~~\nREQ-7\n```\nz\n",
+        ["z"],
+    ),
+    "a closer with a second run after it closes nothing": ("```\nx\n``` ```\nREQ-7\n```\nz\n", ["z"]),
+    # the words after a fence of backticks hold no backtick; those after a fence of tildes may
+    "a line with a backtick after its backtick run opens no fence": ("```a`\nREQ-7\n", ["```a`", "REQ-7"]),
+    "no such fence under a list item either": ("- a\n    ```a`\n    REQ-7\n", ["-", "a", "```a`", "REQ-7"]),
+    "a tilde fence may hold a backtick after its run": ("~~~ a`\nREQ-7\n~~~\nz\n", ["z"]),
     "a fence never closed masks from its opener on": ("REQ-7 first\n```\nREQ-8\n", ["REQ-7", "first"]),
     "a YAML block never closed masks to the end": ("---\nid: x\nREQ-7\n", []),
     "the YAML block ends at its closing line, a fence in it shut with it": (
@@ -976,6 +987,9 @@ def test_heading_anchors() -> None:
     red_green(tree_scan("See [x](t.md#first-section)."), by_name, tree_scan("See [x](t.md#k1)."))
     expect(tree_scan("See [x](t.md#custom)."), 2, by_key.render(), "stdout")
     expect(tree_scan("See [x](#fixture)."), 2, own_heading.render(), "stdout")
+    # a line of backticks with a backtick after its run is text, so a link under it is judged
+    under = messages.r7_heading_anchor(SOURCE, LINE + 2, "t.md#first-section", TARGET)
+    expect(tree_scan("```a`\n\nSee [x](t.md#first-section)."), 2, under.render(), "stdout")
     expect(
         tree_scan("See [x](t.md#first-section) and [y](t.md#custom).", allowed),
         0,
@@ -2714,7 +2728,8 @@ WORDS = (
 )
 OUTSIDE = (  # the shared C9, typed by hand
     "BROKEN: root policy '{path}' lies outside its own territory ['docs/policies/**'] — fix: every chain of"
-    " governance ends at the root; widen root-policy.territory to include it"
+    " governance ends at the root; do not widen a territory yourself: ask a person to decide that"
+    " root-policy.territory includes it"
 )
 
 
@@ -4201,7 +4216,7 @@ def test_mover_entry_absences() -> None:
     assert (
         no_shared.returncode == 1
         and no_shared.stderr.splitlines()[0]
-        == "BROKEN: const-referencing needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+        == "BROKEN: const-referencing needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
         " release, and python3 cannot import it — fix: install it for python3 as"
         f" {PLUGIN / 'INSTALL.md'} says"
         and closing in no_shared.stderr

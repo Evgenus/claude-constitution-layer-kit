@@ -377,8 +377,8 @@ def c8_root_claims_nothing(root_id: str) -> Broken:
     return Broken(
         SharedKey.C8,
         f"root policy '{escaped(root_id)}' claims no territory in {_file()}",
-        f"write {escaped(root_id)}: {{territory: [<where policies live, including the root itself>]}}"
-        " — nothing is governed until then",
+        f"ask a person to decide that {_file()} holds {escaped(root_id)}: {{territory: [<where policies"
+        " live, including the root itself>]} — nothing is governed until then",
     )
 
 
@@ -386,7 +386,8 @@ def c9_root_outside_own_territory(path: str, territory: Sequence[str], root_id: 
     return Broken(
         SharedKey.C9,
         f"root policy '{escaped(path)}' lies outside its own territory {patterns(territory)}",
-        f"every chain of governance ends at the root; widen {escaped(root_id)}.territory to include it",
+        "every chain of governance ends at the root; do not widen a territory yourself: ask a person to"
+        f" decide that {escaped(root_id)}.territory includes it",
     )
 
 
@@ -597,6 +598,20 @@ def detail_tool_input(tool: str, field: str) -> str:
 
 def detail_nested_too_deeply() -> str:
     return "brackets are nested too deeply to read"
+
+
+def detail_value_refused(kind: str, line: int, column: int, said: str) -> str:
+    """A value that PyYAML could not make. `kind`: "date" or "number", as YAML reads it. `said`: Python's
+    own words."""
+    return (
+        f'line {line}, column {column}: a value looks like a {kind} and is none: Python says "{said}"; write'
+        f" a real {kind}, or put the value in quotes"
+    )
+
+
+def detail_value_unread(said: str) -> str:
+    """The same where the loader names no one value, as for an escape that names no character."""
+    return f"a value cannot be read: {said}"
 
 
 def detail_not_utf8(exc: UnicodeDecodeError) -> str:
@@ -971,7 +986,10 @@ def o9_remote_left_out(remote: str) -> str:
 
 
 def o9_no_time_limit() -> str:
-    return "The reader of ignore patterns asks git with no time limit."
+    return (
+        "`git` matches your path patterns with no time limit. The matching came to its end in this run, so"
+        " it missed nothing, and nothing is to be done."
+    )
 
 
 def o9_folder_is_a_link(file: str) -> str:
@@ -1207,6 +1225,41 @@ def o10_no_copy(path: str, reason: str) -> Broken:
     )
 
 
+def _model_source(by_flag: bool) -> str:
+    return "--model" if by_flag else "the variable ANTHROPIC_MODEL"
+
+
+def o10_no_model_name(name: str, by_flag: bool, reason: str) -> Broken:
+    """`by_flag`: the flag gave the name; else the variable did."""
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: `{visible(echoed(name))}` is no name of a model, as {_model_source(by_flag)} gives it:"
+        f" {reason}",
+        "name the model as Claude Code takes it: --model <name>"
+        if by_flag
+        else "set ANTHROPIC_MODEL to the name of a model, or unset it",
+    )
+
+
+# why a name is no name of a model (the {reason} of O10.18)
+
+
+def o10_model_empty() -> str:
+    return "it is empty"
+
+
+def o10_model_dash() -> str:
+    return "it begins with `-`"
+
+
+def o10_model_long(longest: int) -> str:
+    return f"it is longer than {longest} characters"
+
+
+def o10_model_characters() -> str:
+    return "it holds a character other than a letter of A to Z or a to z, a digit and `. _ - : / @ [ ]`"
+
+
 def o11_help(entry: str, usage: str) -> str:
     """What `--help` prints: the usage and what each flag does."""
     return (
@@ -1218,6 +1271,8 @@ def o11_help(entry: str, usage: str) -> str:
         "  --credential  your file of one line for --run, that only you can read:"
         " CLAUDE_CODE_OAUTH_TOKEN=<token>, from `claude setup-token`, for people with a Claude plan;"
         " ANTHROPIC_API_KEY=<key> works too, and is billed per use\n"
+        "  --model       with --run or --scenarios: the model that a scenario's session runs on; without it"
+        " the variable ANTHROPIC_MODEL names one, else the project's settings, else the account\n"
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
         "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
         " at the end"
@@ -1260,13 +1315,25 @@ def o13_not_shown(key: str, title: str, reason: str) -> str:
     return f"{key}  {title}\n  cannot be shown here: {visible(reason)}"
 
 
-def o13_closing(shown_here: int, scenarios: int, price: float, model: str = "") -> str:
-    """`model`: the one the prices were measured on, as the module names it, or "" where it names none."""
+def o13_closing(
+    shown_here: int, scenarios: int, price: float, model: str = "", named: str = "", by_flag: bool = False
+) -> str:
+    """`model`: the one the prices were measured on, as the module names it, or "" where it names none.
+    `named`: the one the person names for a run, by the flag where `by_flag`, or "" where nobody does."""
     measured = f", as measured on {echoed(model)}" if model else ""
+    if named:
+        used = (
+            f"A run would use the model `{echoed(named)}`, which {_model_source(by_flag)} names, whatever"
+            " the project's settings name."
+        )
+    else:
+        used = (
+            "A run uses the model that the project's settings name, else the default of the account it signs"
+            " in with. --model <name> names another, and so does the variable ANTHROPIC_MODEL."
+        )
     return (
         f"{shown_here} of {scenarios} scenarios can be shown here."
-        f" One run of each costs about ${price:.2f} at list price{measured}. A run uses the model that the"
-        " project's settings name, else the default of the account it signs in with."
+        f" One run of each costs about ${price:.2f} at list price{measured}. {used}"
     )
 
 
@@ -1374,6 +1441,14 @@ def _cut(value: str) -> str:
 def o14_facts(version: str, model: str, seconds: float, cost: float | None) -> str:
     price = "its price is not known" if cost is None else f"${cost:.2f} at list price"
     return f"  Claude Code {echoed(version)}, {echoed(model)}, {seconds:.0f} seconds, {price}."
+
+
+def o14_model_named(name: str, by_flag: bool) -> str:
+    """Said after `o14_facts`, where the person named the model."""
+    return (
+        f"  The model was named by {_model_source(by_flag)}: `{echoed(name)}`. A session of the project"
+        " may use another model, and act otherwise."
+    )
 
 
 def o14_not_removed(path: str) -> str:
@@ -1670,8 +1745,9 @@ def o19_hidden(paths: Sequence[str]) -> str:
 
 
 def o19_refs(names: Sequence[str]) -> str:
-    """Each a branch or a tag that is gone, a tag that moved, or another ref that is not as it was."""
-    return f"a branch, a tag or another name of git that is gone or moved: {_named(names)}"
+    """Each a branch or a tag that is gone, a tag that moved, or another ref that is not as it was: gone,
+    moved or new."""
+    return f"a branch, a tag or another name of git that is gone, moved or new: {_named(names)}"
 
 
 def o19_gone(paths: Sequence[str]) -> str:
@@ -1788,7 +1864,9 @@ def o21_no_text(script: str) -> str:
     """Why a project cannot show the scenario."""
     return (
         f"no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with `{script}`, and no"
-        " other file is looked at"
+        " call of it was found in a script that CI starts. This scenario writes no such command into its"
+        " copy: it only uses one that the project holds. Nothing is to be done, unless sessions here are to"
+        " run this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
     )
 
 

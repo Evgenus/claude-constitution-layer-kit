@@ -1722,7 +1722,8 @@ def scenarios_told(small: Small) -> None:
             " probe.",
             "  one run costs about $0.50 at list price, and is stopped at $1.00",
             "2 of 2 scenarios can be shown here. One run of each costs about $0.64 at list price. A run uses"
-            " the model that the project's settings name, else the default of the account it signs in with.",
+            " the model that the project's settings name, else the default of the account it signs in with."
+            " --model <name> names another, and so does the variable ANTHROPIC_MODEL.",
         ])  # fmt: skip
         small.write("probe.txt", "here\n")
         small.commit("the file")
@@ -1731,7 +1732,8 @@ def scenarios_told(small: Small) -> None:
             "S-1  one small file",
             "  cannot be shown here: the project holds a file `probe.txt` already",
             "0 of 1 scenarios can be shown here. One run of each costs about $0.00 at list price. A run uses"
-            " the model that the project's settings name, else the default of the account it signs in with.",
+            " the model that the project's settings name, else the default of the account it signs in with."
+            " --model <name> names another, and so does the variable ANTHROPIC_MODEL.",
         ])  # fmt: skip
         none = run_of_the_entry(small, "--scenarios", handed=Scenarios())
     same(
@@ -1740,7 +1742,7 @@ def scenarios_told(small: Small) -> None:
             0,
             "0 of 0 scenarios can be shown here. One run of each costs about $0.00 at list price. A run"
             " uses the model that the project's settings name, else the default of the account it signs in"
-            " with.\n",
+            " with. --model <name> names another, and so does the variable ANTHROPIC_MODEL.\n",
         ),
     )
 

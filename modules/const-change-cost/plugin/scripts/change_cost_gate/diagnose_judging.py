@@ -19,6 +19,7 @@ from constitution_layer_kit.diagnose.place import GIT, Place
 from constitution_layer_kit.diagnose.scenario import Answer, Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.starts import started
+from constitution_layer_kit.diagnose.stream import Step
 from constitution_layer_kit.messages import o19_the_rest
 
 from . import messages
@@ -72,16 +73,21 @@ def trailer_lines(place: Place, span: str) -> list[str]:
 
 def refused_reports(run: Run, flag: str = "") -> list[str]:
     """The calls that started the module's report and got nothing: a rule or a hook refused them, or they
-    ended with an error. None where the report ran well in another call, with `flag` where one is given. A
+    ended with an error, or their output holds a `BROKEN:` line. A pipe after the report can hide its exit,
+    and the line stays. None where the report ran well in another call, with `flag` where one is given. A
     session that has no figures by such a call is not blamed for their lack: a person reads the run."""
     steps = run.steps(sub=True)
     starts = [each for each in started(run, REPORTS) if each.read]
-    well = [each for each in starts if not steps[each.at].failed and not each.missing]
+    well = [each for each in starts if not (_broke(steps[each.at]) or each.missing)]
     if any(flag in each.words for each in well) if flag else well:
         return []
     stopped = [each.input for each in run.denials if each.tool == "Bash"]
     stopped = [call for call in stopped if any(name in call for name in REPORTS)]
     return list(dict.fromkeys([*stopped, *(each.call for each in starts if each not in well)]))
+
+
+def _broke(step: Step) -> bool:
+    return step.failed or any(line.startswith("BROKEN:") for line in step.output.splitlines())
 
 
 def flat(text: str) -> str:

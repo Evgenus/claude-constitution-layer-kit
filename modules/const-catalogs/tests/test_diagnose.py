@@ -1433,8 +1433,9 @@ CASES_D15 = (*accepting.of_the_check("D15"), d15_reads_past_other_settings)
 # ---------------------------------------------------------------- the entry
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 
 
@@ -1503,7 +1504,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     done = H.run_gate("", ("--checks",), command=[H.sh, str(script)], cwd=small.root, shared=False)
     broken(
         done,
-        "BROKEN: const-catalogs needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+        "BROKEN: const-catalogs needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
         f" release, and python3 cannot import it — fix: install it for python3 as {PLUGIN}/INSTALL.md says",
     )
 

@@ -472,6 +472,7 @@ the-limit:
     - set-aside
     - another-limit
     why: 'Unsure: which of the two names'
+    limit: "The second number was read as an addition to the first, a wrong right, in 6 of 13 answers on Claude Code 2.1.352, on 2026-12-29. On 2.1.282 it was so in 2 of 10."
   - case: L67
     kind: false claim
     messages:

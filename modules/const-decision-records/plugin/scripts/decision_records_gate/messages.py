@@ -137,7 +137,7 @@ def n3_note_record_policy_claims_nothing(policy_id: str, path: str) -> str:
     return (
         f"note: {_ns()}.record_policies names '{escaped(policy_id)}' ({escaped(path)}), whose namespace"
         f" declares no territory — it governs no document until {_file()} holds {escaped(policy_id)}:"
-        " {territory: [<patterns of the paths where decision records live>]}"
+        " {territory: [<patterns of the paths where decision records live>]}, which a person decides"
     )
 
 
@@ -145,8 +145,8 @@ def n4_note_dead_territory(policy_id: str, path: str, territory: Sequence[str]) 
     return (
         f"note: {_ns()}.record_policies names '{echoed(policy_id)}' ({escaped(path)}), whose territory"
         f" {patterns(territory)} matches none of the Markdown files scanned, so the policy governs no"
-        " document by path — right while its kind has no document; if its documents lie elsewhere, correct"
-        f" the patterns in {_file()} or move the documents"
+        " document by path — right while its kind has no document; if its documents lie elsewhere, move"
+        f" them, or ask a person to decide on the patterns in {_file()}"
     )
 
 
@@ -358,8 +358,9 @@ def d5_outside(paths: Sequence[str]) -> Seen:
             " record"
             f" policy that {_dial('record_policies')} names governs {'it' if len(paths) == 1 else 'them'}",
         ),
-        "The gate never looks at these. If they are decision records, a missing stakes or decider there is"
-        " never found. If they are not, nothing is wrong.",
+        "The gate never looks at these. Where one is a template or an example, such as a file a plugin"
+        " ships, nothing is to be done. Where one is a decision record, a missing stakes or decider there"
+        " is never found: ask a person whether a record policy is to cover it.",
     )
 
 

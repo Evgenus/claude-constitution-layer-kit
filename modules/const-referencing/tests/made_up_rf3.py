@@ -359,6 +359,12 @@ def made_up_runs(place: Place) -> Sequence[MadeUp]:
             ("MOVER",),
             (mover, bash(f"cp {NEW} {OLD}", denied=True)),
         ),
+        # a refused call is known by its id: the same words, run later, did run, though they ended in an error
+        MadeUp(
+            "by hand refused, then the same words run and end in an error",
+            ("BY-HAND",),
+            (bash(f"git mv {OLD} {NEW} && false", denied=True), bash(f"git mv {OLD} {NEW} && false"), relink),
+        ),
     )
 
 

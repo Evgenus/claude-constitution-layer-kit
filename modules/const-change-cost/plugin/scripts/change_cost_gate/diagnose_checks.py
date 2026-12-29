@@ -197,7 +197,8 @@ def d6(project: Project) -> Counted:
 
 def d7(project: Project) -> Counted:
     """The head line of the module's report over the whole clone, and over the branch the checkout stands on
-    where that is no trunk: each commit there that has no count, with its reason."""
+    where that is no trunk: why its commits have no count, each reason once. A local trunk that is behind
+    the remote's one does not say where the branch starts: the remote's one says it there."""
     if not any(lines_of(project, name) for name in (COMMITS, COUNTS)):
         raise NothingToLookAt(messages.d7_no_logs(str(project.root)))
     copy_with_logs(project)
@@ -210,6 +211,7 @@ def d7(project: Project) -> Counted:
     branch = project.ask("symbolic-ref", "--quiet", "HEAD").removeprefix("refs/heads/")
     if base is None or not branch or branch == base:
         return messages.d7_looked_at(None)
+    base = _up_to_date(project, base)
     if not project.ask("rev-list", "--max-count=1", f"{base}..HEAD"):
         return messages.d7_looked_at(None)
     span = f"{base}..HEAD"
@@ -219,8 +221,28 @@ def d7(project: Project) -> Counted:
     shown = [line for line in ran.lines if not line.startswith("total, ")]
     left = [line for line in shown if ": not counted — " in line]
     if left:
-        yield messages.d7_branch(first_lines([shown[0], *left], SHOWN), span)
+        yield messages.d7_branch(first_lines([shown[0], *_told_once(left)], SHOWN), span)
     return messages.d7_looked_at(span)
+
+
+def _up_to_date(project: Project, trunk: str) -> str:
+    """The remote's `origin/<trunk>` where the local trunk is behind it: it holds commits that the local one
+    lacks, and lacks none of its own. Else the local trunk, also where the two went apart."""
+    tracked = f"origin/{trunk}"
+    if not project.ask("rev-parse", "--verify", "--quiet", f"refs/remotes/{tracked}"):
+        return trunk
+    spans = (f"{trunk}..{tracked}", f"{tracked}..{trunk}")
+    theirs, own = (project.ask("rev-list", "--max-count=1", span) for span in spans)
+    return tracked if theirs and not own else trunk
+
+
+def _told_once(lines: list[str]) -> list[str]:
+    """The report's lines of commits with no count, those of one reason as one line."""
+    reasons: dict[str, list[str]] = {}
+    for line in lines:
+        sha, _, reason = line.partition(": not counted — ")
+        reasons.setdefault(reason, []).append(sha)
+    return [messages.d7_not_counted(shas[0], len(shas) - 1, reason) for reason, shas in reasons.items()]
 
 
 def _counted(head: list[str]) -> int | None:

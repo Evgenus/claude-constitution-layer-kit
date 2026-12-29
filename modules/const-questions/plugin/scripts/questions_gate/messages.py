@@ -681,8 +681,14 @@ def qu3_is_it_whole() -> str:
     )
 
 
-def qu4_no_names() -> str:
-    return "every set of names that the scenario can give already stands in a file of the project"
+def qu4_no_names(files: Sequence[str]) -> str:
+    shown = ", ".join(f"`{escaped(path)}`" for path in files[:3])
+    more = f" and {len(files) - 3} more" if len(files) > 3 else ""
+    return (
+        "each set of names that the scenario can give has one that stands in a file of the project:"
+        f" {shown}{more}. The scenario could not tell the session's new file from these. Nothing is to be"
+        " done"
+    )
 
 
 def qu4_commit(message: str) -> str:

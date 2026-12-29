@@ -508,7 +508,9 @@ def d5_not_named(small: Small) -> None:
             Kind.FACT,
             GUIDES,
             ("it names `docs/style.md`, and these are titled as a style guide too: `docs/old/STYLE.md`",),
-            "The style skill follows the guides the key names. A session that finds the other may follow it.",
+            "The style skill follows the guides the key names. A session that finds another of these may"
+            " follow it. Where it is a template or an example, such as a file a plugin ships, nothing is to"
+            " be done. Where it is a second guide, name it in the key, or change its title.",
         ),
     )
 
@@ -845,8 +847,9 @@ def test_d9(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- the entry
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 
 
@@ -891,7 +894,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     )
     broken(
         done,
-        "BROKEN: const-styling needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+        "BROKEN: const-styling needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
         f" release, and python3 cannot import it — fix: install it for python3 as {PLUGIN}/INSTALL.md says",
     )
 

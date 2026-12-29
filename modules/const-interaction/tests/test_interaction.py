@@ -2599,6 +2599,17 @@ def test_t21() -> None:
     red_ok = red.code == 2 and red_lines(red.stdout) == red_wanted
     assert red_ok, f"exit {red.code}: {red.stdout}"
     assert ok, f"exit {result.code}: {result.stdout}"
+    # A line with words or another run after it closes no fence, so the list after it is still inside; a
+    # line with spaces or a tab after its run closes one.
+    inside = "# T\n\n```\nx\n``` text\n- p\n- q\n``` ~~~\n- r\n- s\n```\n"
+    closed = "# T\n\n```\nx\n```  \t\n- plain c\n- plain d\n"
+    expect(
+        lists_scan({"docs/notes/f.md": inside, "docs/notes/g.md": closed}),
+        2,
+        "RED: docs/notes/g.md:6: list item without a handle — plain c",
+        "stdout",
+    )
+    expect(lists_scan({"docs/notes/f.md": inside}), 0, "GREEN: const-interaction", "stdout")
 
 
 @item(22, "territories: a negated pattern takes a document out; a README at the top is covered")
@@ -3531,7 +3542,7 @@ def test_t42() -> None:
                 command=[sys.executable, "-S", str(harness.entry)],
                 shared=False,
             ),
-            "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+            "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
             " release, and python3 cannot import it — fix: install it for python3 as"
             f" {PLUGIN_ROOT / 'INSTALL.md'} says — {clause}",
         )

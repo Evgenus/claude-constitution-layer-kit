@@ -11,7 +11,7 @@ skipped.
 The shared code is the Python package `constitution-layer-kit`, which brings PyYAML with it. A project
 installs it once, for the `python3` its hooks run, at the tag of the highest `REQUIRES` among the entry files:
 ```bash
-python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.15.0#subdirectory=shared"
+python3 -m pip install "git+https://github.com/Evgenus/claude-constitution-layer-kit@constitution-layer-kit-v2.16.0#subdirectory=shared"
 ```
 A line that starts `BROKEN: const-catalogs needs the Python package constitution-layer-kit`,
 `BROKEN: const-catalogs needs constitution-layer-kit` or
@@ -62,13 +62,15 @@ A line that starts `BROKEN: const-catalogs needs the Python package constitution
    `"**/<name>/**/*.md"`, or the documents of a deeper folder leave the catalog. Write
    `"<dir>/<name>/"` or `"<dir>/<name>"` as `"<dir>/<name>/**/*.md"`. Where the catalog has items, run
    the scan of step 4 before and after. Its count of items may change by the files taken out alone.
+   Where the policy shares the patterns by an alias, this changes which documents the policy covers. So a
+   person decides on it.
 
 A change of the module's behaviour is a change of one dial. Each item names what a project may want,
 then the dial that gives it.
 
 - **Number a new kind of document.** Add an entry to `catalogs`: its `prefix` and its `territory`.
 - **Share the territory with the kind's policy.** Write the patterns once and use YAML's alias (step 2).
-- **Take a file out of a territory.** Add a negated pattern to the entry's `territory`.
+- **Take a file out of a territory.** Add a negated pattern to the entry's `territory`. Step 2 says how, and when a person decides on it.
 - **Change the digits of a number.** Set `width` in the entry, from 1 to 9. It is 4 when absent. A
   catalog that already has items renames each of them once.
 - **Let a write through while old documents are renamed.** Set `severity` to `warn` (step 3).

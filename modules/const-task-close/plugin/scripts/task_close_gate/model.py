@@ -17,6 +17,7 @@ DEFAULT_REMOTE = "origin"
 DEFAULT_KEY = "No-Doc-Impact"
 ACCEPTED = "accepted"  # the dial of the behaviours the project means, which the diagnosis alone judges
 SCAN = "check-task-close.sh"  # the entry of the turn-end hook and the range check, as a project calls it
+SCANS = (SCAN, SCAN.replace(".sh", ".py"))  # the file that a shell runs first, and the one that it starts
 BODY = "the body"  # where a declaration read from the --body file stands
 SHOWN_PATHS = 3  # how many of the paths a finding lists before "…"
 SHOWN_LINES = 5  # how many of git status's lines the turn-end finding lists before "…"

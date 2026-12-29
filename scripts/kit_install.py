@@ -6,7 +6,7 @@ bare repository, the steps `scripts/check-bare-install.py` and `scripts/check-se
 docs/constitution/ and committed; a kit with no `docs/constitution/`, or a kernel it cannot copy, is a
 `Broken` that names the kernel. `install` adds the kit's marketplace from a source and installs the module
 at the default scope, in that repository and in an empty configuration folder `<root>/config`, every
-`claude` command in the person's environment less the four variables of `kit_module_doc.claude_env`; it
+`claude` command in the person's environment less the five variables of `kit_module_doc.claude_env`; it
 returns the installed copy's folder, as `listed_install` reads it from `claude plugin list --json`. A refusal
 of the install is a `Refused`, a finding against the module; any other failure is a `Broken` whose message
 says what failed and the fix. `run` starts one command and turns a failure to start it into a `Broken`; the
@@ -454,7 +454,7 @@ def install(
 ) -> Path:
     """Add the marketplace and install the module at the default scope, in the bare repository and an
     empty configuration folder `root/config`, every `claude` command in the person's environment less the
-    four variables of `claude_env` that steer where Claude Code finds, keeps or loads plugins, so that the
+    five variables of `claude_env` that steer where Claude Code finds, keeps or loads plugins, so that the
     platform's plugins root is that folder's `plugins`, and with `path`, when given, as its PATH (the one
     `shared_path` makes); the installed copy's folder, as `listed_install` finds it."""
     if source.startswith("#"):

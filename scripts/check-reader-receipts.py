@@ -9,9 +9,9 @@ The owners are the shared package, called `shared`, and each module folder. The 
   one; code hands it a question whose text stands under no name at the top of a file, so that no case can name
   it; an owner with cases has no receipt;
   a receipt names another hash: a question, its answers, a case or its label, the reader's prompt, its model,
-    its limits or the Claude Code pin has changed since the run;
+    what caps it or the Claude Code pin has changed since the run. A case's `limit` is no part of the hash;
   a receipt was made in fewer rounds than three, or another model answered;
-  a case missed in that run and has no known limit;
+  a case missed in that run, has no known limit, and failed its second look or had none;
   a receipt stands for an owner with no cases.
 It holds that a passing run was declared, never that it was made: the run costs money and needs macOS and a
 credential, and CI has none of them.
@@ -34,6 +34,8 @@ import kit_check
 from kit_check import EXIT_RED, Check, Finding, Tally, captured
 from kit_module_doc import DocumentError, module_folders, pinned_claude
 from kit_reader_cases import (
+    AS_WANTED,
+    FALSE_RIGHT,
     OUTCOMES,
     RECEIPTS,
     ROUNDS,
@@ -47,6 +49,7 @@ from kit_reader_cases import (
     load,
     not_passed,
     read_receipts,
+    said_of,
     write_receipts,
 )
 
@@ -110,6 +113,8 @@ def of_the_receipt(owner: str, cases: list[Case], receipt: Receipt | None, pin: 
         found.append(finding(owner, what, fix))
     for name in not_passed(receipt, cases):
         what = f"the case {name} missed in the run of {receipt.at}: {', '.join(receipt.missed[name])}"
+        if name in receipt.second:
+            what += f"; with its second look {said_of(receipt.second[name])}"
         mend = "mend the question, or the label where it is wrong"
         found.append(finding(owner, what, f"{mend}, then {fix}"))
     return found
@@ -227,13 +232,25 @@ def receipt(**more: object) -> Act:
     return act
 
 
+def second_look(wrong: int) -> Act:
+    counts = {FALSE_RIGHT: wrong, AS_WANTED: 13 - wrong}
+    missed = {"the-file/F1": ["asks", "silent", "silent"]}
+    return receipt(missed=missed, second={"the-file/F1": counts})
+
+
 def with_another(name: str) -> Act:
     return lambda root: write_receipts(root, {**read_receipts(root), name: read_receipts(root)["const-x"]})
 
 
 def known_limit(root: Path) -> None:
+    """The limit is written after the run that missed, and the receipt stays as the run left it."""
+    receipt(missed={"the-file/F1": ["asks"] * 3})(root)
     edit(FILE, "wants: silent", "wants: silent\n      limit: seen before")(root)
-    receipt(hash=case_hash(fresh(root), "2.1.282"), missed={"the-file/F1": ["asks"] * 3})(root)
+
+
+def limit_taken_out(root: Path) -> None:
+    known_limit(root)
+    edit(FILE, "\n      limit: seen before", "")(root)
 
 
 STALE, NO_CASE = "but the questions and the cases hash to", "no case asks "
@@ -275,7 +292,17 @@ KITS: dict[str, tuple[Act, str]] = {
         receipt(missed={"the-file/F1": ["asks", "silent", "silent"]}),
         "the case the-file/F1 missed in the run of 2026-12-25T00:00:00Z: asks, silent, silent",
     ),
-    "one that missed and has a known limit": (known_limit, ""),
+    "one that a second look shows as a slip": (second_look(1), ""),
+    "one that fails its second look": (
+        second_look(2),
+        "asks, silent, silent; with its second look 11 as wanted, 2 false right",
+    ),
+    "one that missed and got its known limit after the run": (known_limit, ""),
+    "one that missed and lost its limit since": (
+        limit_taken_out,
+        "the case the-file/F1 missed in the run of",
+    ),
+    "a limit on a case that did not miss": (edit(FILE, "wants: silent", "wants: silent\n      limit: x"), ""),
     "a question with no case, from a file beside": (
         calls("OTHER"),
         f"{NO_CASE}x_gate.texts:OTHER, which {SCRIPTS}/more.py:5 hands to the reader",

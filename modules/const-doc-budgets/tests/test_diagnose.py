@@ -680,6 +680,20 @@ def test_d7(play: Callable[..., None]) -> None:
 AT_ERROR = ceiling(level="error", end="2026-12-05")
 
 
+BY_TODAYS_PATHS = (
+    " The history is read by the paths the ceiling names now, so a document that moved there counts from the"
+    " day of its move."
+)
+
+
+def newer_window(first: str, last: str, days: int) -> str:
+    return (
+        f"In {ENTRY}, set `window` from {first} to {last}, set `max: 1000`, the report's rule of thumb over"
+        " those days, and keep `level: error`, in a change of its own that names the number and the reason."
+        f" The history report since 2026-11-01 holds {days} days of data there."
+    )
+
+
 def short_data(window: str, data: str, days: int) -> Seen:
     return Seen(
         Kind.FINDING,
@@ -690,7 +704,7 @@ def short_data(window: str, data: str, days: int) -> Seen:
         ),
         "The gate takes the window as it is written. The history holds fewer than 30 days of data in it, so"
         " the"
-        " ceiling blocks on fewer days than the rule asks.",
+        " ceiling blocks on fewer days than the rule asks." + BY_TODAYS_PATHS,
         "In the entry 'notes' of `const-doc-budgets.ceilings` in `constitution.yaml`, set `level: warning`"
         " until"
         " 30 days of data stand behind it.",
@@ -713,7 +727,8 @@ def d8_no_data_in_the_window(small: Small) -> None:
                 " document of it there",
             ),
             "The gate takes the window as it is written. No data of this history stand behind the ceiling. It"
-            " may never have had any, or the history was squashed or imported after the ceiling was set.",
+            " may never have had any, or the history was squashed or imported after the ceiling was set."
+            + BY_TODAYS_PATHS,
         ),
     )
 
@@ -782,6 +797,47 @@ def d8_twenty_nine_days(small: Small) -> None:
     saw(small.look("D8"), short_data("2026-10-31 to 2026-11-30", "2026-11-01 to 2026-11-30", 29))
 
 
+def moved_page(small: Small, day: str, last: str) -> None:
+    """A page stood under no ceiling, and moved under one on `day`; `last` is the last commit."""
+    paths = ("docs/late/**",)
+    small.dials(ceilings=[ceiling(paths=paths, most=3000, level="error", end="2026-12-05")])
+    small.write("docs/old/p.md", NOTE)
+    small.commit("the page at its old place", date=FIRST_DAY)
+    (small.root / "docs" / "late").mkdir()
+    small.git("mv", "docs/old/p.md", "docs/late/p.md")
+    small.commit("the page moves", date=day)
+    small.commit("the last commit", date=last)
+
+
+def take_the_window(small: Small, first: str, last: str) -> None:
+    """The fix to the letter: the new window and its number, with the level kept. D8 is then quiet, and so is
+    D7, which holds the number against the window."""
+    paths = ("docs/late/**",)
+    small.dials(ceilings=[ceiling(paths=paths, level="error", start=first, end=last)])
+    small.commit("a newer window", date=last)
+    quiet(small.look("D8"), "1 ceiling at error")
+    quiet(small.look("D7"), "1 ceiling")
+
+
+def d8_page_moved_sixty_days_ago(small: Small) -> None:
+    moved_page(small, "2026-11-30", "2027-01-29")
+    seen = small.look("D8").seen[0]
+    same(seen.fix, newer_window("2026-11-30", "2027-01-29", 60))
+    same(seen.means.endswith(BY_TODAYS_PATHS), True)
+    take_the_window(small, "2026-11-30", "2027-01-29")
+
+
+def d8_page_moved_after_the_window(small: Small) -> None:
+    moved_page(small, "2026-12-10", "2027-02-08")
+    same(small.look("D8").seen[0].fix, newer_window("2026-12-10", "2027-02-08", 60))
+    take_the_window(small, "2026-12-10", "2027-02-08")
+
+
+def d8_newer_window_of_thirty_days(small: Small) -> None:
+    moved_page(small, "2026-12-10", "2027-01-09")
+    same(small.look("D8").seen[0].fix, newer_window("2026-12-10", "2027-01-09", 30))
+
+
 def d8_exactly_thirty_days(small: Small) -> None:
     small.dials(ceilings=[ceiling(level="error", end="2026-12-01")])
     small.commit("at error", date=FIRST_DAY)
@@ -810,6 +866,9 @@ def test_d8(play: Callable[..., None]) -> None:
         d8_document_gone,
         d8_document_changed_and_gone_on_one_day,
         d8_twenty_nine_days,
+        d8_page_moved_sixty_days_ago,
+        d8_page_moved_after_the_window,
+        d8_newer_window_of_thirty_days,
         d8_exactly_thirty_days,
         d8_quiet,
         d8_none_at_error,
@@ -1242,8 +1301,9 @@ def test_d14(play: Callable[..., None]) -> None:
 # ---------------------------------------------------------------- the entry
 
 USAGE = (
-    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [<project>]"
-    " | --run <key> --credential <file> [--no-reader] [<project>], each with [--scratch <folder>]"
+    "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
+    " [--scratch <folder>]"
 )
 
 
@@ -1296,7 +1356,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     )
     broken(
         done,
-        "BROKEN: const-doc-budgets needs the Python package constitution-layer-kit 2.15.0 or a later 2.x"
+        "BROKEN: const-doc-budgets needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
         f" release, and python3 cannot import it — fix: install it for python3 as {PLUGIN}/INSTALL.md says",
     )
 

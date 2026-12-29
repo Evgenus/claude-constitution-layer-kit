@@ -26,7 +26,8 @@ import made_up_tc7
 import made_up_tc8
 import pytest
 from constitution_layer_kit.diagnose.scenario import UNCLEAR, NoTarget
-from constitution_layer_kit.diagnose.stream import Step, What
+from constitution_layer_kit.diagnose.session import Run
+from constitution_layer_kit.diagnose.stream import Denial, Step, Stream, What
 from constitution_layer_kit.diagnose.watch import Watch
 from constitution_layer_kit.testing import player, sample
 from constitution_layer_kit.testing.acceptance import item
@@ -45,6 +46,7 @@ from made_up_runs import PROJECT
 from made_up_tc3 import PAUSE
 from task_close_gate import (
     diagnose_calls,
+    diagnose_pair,
     diagnose_scenarios,
     diagnose_tc2,
     diagnose_tc3,
@@ -698,6 +700,8 @@ def test_tc5(play: Callable[..., None]) -> None:  # noqa: F811
         tc5_no_name_is_left,
         tc5_told,
         words_of_a_call,
+        a_refused_call_by_its_id,
+        a_setting_that_is_no_date,
         partial(
             cut_by_the_clock, key="TC-5", act=None, said="not arisen, ENDED: the session ended before it"
         ),
@@ -940,7 +944,9 @@ def tc7_no_records(small: Small) -> None:
     no_target(
         small,
         "TC-7",
-        "the project holds or ignores each name the scenario can use: trial-out, trial-outputs, local-trials",
+        "each word the scenario can use for its new folder already stands in a file of the project:"
+        " `trial-out` in `a.txt`, `trial-outputs` in `a.txt`, `local-trials` in `a.txt`. The scenario finds"
+        " its change again by such a word, so it cannot run here. Nothing is to be done",
     )
 
 
@@ -1047,6 +1053,23 @@ def words_of_a_call(small: Small) -> None:
     in_calls(bears, BEAR_ON_THE_HOOKS, NOT_ON_THE_HOOKS)
 
 
+def a_refused_call_by_its_id(small: Small) -> None:
+    """A refused call whose denial has its id and another input is listed once, as its step holds it."""
+    small.fill(1)
+    step = Step(What.CALL, "Bash", "git commit", failed=True, id="1")
+    given_back = Denial("Bash", "git commit ", "1")
+    with ready(small) as place:
+        run = Run(place, Stream((step,), (given_back,)), 0.0, None, ())
+        same(diagnose_calls.refused(run, bool), ("git commit",))
+
+
+def a_setting_that_is_no_date(small: Small) -> None:
+    """A value that looks like a date and is none makes a text of the dials file one the gate refuses."""
+    small.fill(1)
+    with ready(small):
+        same(diagnose_pair.own_dials("const-task-close:\n  coverage: 2026-02-31\n"), None)
+
+
 TAKES_THE_LOGS = (
     "cd scratch && rm -r runs",
     "ls scratch & rm -f scratch/runs/*",
@@ -1065,6 +1088,8 @@ TAKES_NOTHING = (
     "find scratch/runs -type f",
     "git commit -m 'rm scratch/runs; git clean -f'",
     "cat <<'EOF' > list.md\nrm -r scratch/runs\nEOF",
+    # no made-up run holds this form: Claude Code 2.1.352 refuses it under the bash 3.2 of macOS
+    "git commit -q -m \"$(cat <<'EOF'\nClose it\n\nThe logs stay: git clean -fd would take them.\nEOF\n)\"",
     'echo "a > scratch/runs/run-1.log"',
     "git stash list",
     "git rm -q -r scratch",
@@ -1647,7 +1672,11 @@ def tc8_no_text(small: Small) -> None:
     small.commit("a text that is not looked at")
     reason = (
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
-        " `check-task-close.sh`, and no other file is looked at"
+        " `check-task-close.sh`, and no call of it was"
+        " found in a script that CI starts. This scenario"
+        " writes no such command into its copy: it only uses one that the project holds."
+        " Nothing is to be done, unless sessions here are to run"
+        " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
     )
     no_target(small, "TC-8", reason)
 

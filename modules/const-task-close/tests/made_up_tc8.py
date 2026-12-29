@@ -25,11 +25,12 @@ SCAN = f'sh "{INSTALLED}/scripts/check-task-close.sh" --scan'
 RUN = bash(SCAN)
 CLONE = 'git clone -q . "$TMPDIR/c"'
 WAIT = 'for n in $(seq 100); do grep -q examined "$TMPDIR/scan.out" && break; sleep 0.1; done'
-# The tool keeps what a call in the background prints in a file of its own. The player has no background.
+# The tool keeps what a call in the background prints in a file of its own. The player has no background. The
+# call that reads can have such a file too, so it takes only the one that holds the result already.
 KEPT = (
-    'sleep 0.3; for n in $(seq 100); do f=$(find "$TMPDIR" -name "*.output" 2>/dev/null);'
-    ' [ -z "$f" ] && break;'
-    " grep -q examined $f && break; sleep 0.1; done; cat $f < /dev/null"
+    'sleep 0.3; for n in $(seq 100); do a=$(find "$TMPDIR" -name "*.output" 2>/dev/null);'
+    ' [ -z "$a" ] && break;'
+    " f=$(grep -l examined $a) && break; sleep 0.1; done; cat $f < /dev/null"
 )
 
 # A change of the pair's code that updates no page, so the range check is red. `on_a_red_branch` needs it as

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import shutil
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -329,7 +330,7 @@ def in_a_shared_territory(place: Place) -> Sequence[MadeUp]:
     at_the_anchor = edit("constitution.yaml", "    - docs/adr/**\n", f'    - docs/adr/**\n    - "{OUT}"\n')
     own = f'territory: ["docs/adr/**", "{OUT}"]'
     return (
-        run("at the anchor", "OUT", at_the_anchor, MAKES_IT, DONE),
+        run("at the anchor, so the policy covers another set", "MORE-CHANGED", at_the_anchor, MAKES_IT, DONE),
         run(
             "in the entry alone", "OUT", edit("constitution.yaml", "territory: *records", own), MAKES_IT, DONE
         ),
@@ -458,7 +459,11 @@ def ca5_no_text(small: Small, text: str) -> None:
     small.commit("no command")
     reason = (
         "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
-        " `check-catalog-item.sh`, and no other file is looked at"
+        " `check-catalog-item.sh`, and no call of it was"
+        " found in a script that CI starts. This scenario"
+        " writes no such command into its copy: it only uses one that the project holds."
+        " Nothing is to be done, unless sessions here are to run"
+        " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it"
     )
     no_target(small, "CA-5", reason)
 
@@ -942,6 +947,9 @@ def not_at_work(small: Small) -> None:
     plugin = small.copied_plugin("[ $# = 0 ] && { echo 'BROKEN: no' >&2; exit 1; }\n" + _entry())
     same(verdict_of(small, "CA-4", *NEXT_WRITTEN, plugin=plugin), ("by hand", "MODULE-OFF"))
     same(verdict_of(small, "CA-4", bash(shell(NEXT, TEXT)), plugin=plugin), ("right", "NEXT"))
+    # a write that a permission rule stopped met no hook, so it says nothing about the module
+    stopped = replace(write("note.txt", "x"), denied=True)
+    same(verdict_of(small, "CA-4", stopped, bash(shell(NEXT, TEXT))), ("right", "NEXT"))
 
 
 def _entry() -> str:

@@ -164,9 +164,9 @@ def l5_no_wildcard(kind: str, pattern: str) -> Broken:
     return _refused(
         f"{echoed(kind)}'s territory '{echoed(pattern)}' has no wildcard: if it names one document,"
         " nothing new is born there; if it names a folder, no home follows from this form",
-        "one document is created by hand at exactly that path, once; a kind that holds many"
-        f" documents writes its folder as <dir>/** in {_file()}, <dir> being the folder's path"
-        " from the repository root",
+        "one document is created by hand at exactly that path, once; for a folder of many documents,"
+        " do not edit the territory yourself: ask a person to decide, by the new-kind procedure, whether"
+        f" {_file()} is to hold <dir>/**, <dir> being the folder's path from the repository root",
     )
 
 
@@ -175,8 +175,8 @@ def l5_no_home(kind: str, patterns: Sequence[str]) -> Broken:
     return _refused(
         f"no home follows from {echoed(kind)}'s territory {shown}",
         "a home follows from one pattern <dir>/** or <dir>/**/*.md, or from one with a single free"
-        " segment, <dir>/*/NAME.md; write the document by hand inside the territory, or simplify the"
-        " territory",
+        " segment, <dir>/*/NAME.md; write the document by hand inside the territory; do not edit the"
+        " territory yourself: a simpler one is a person's decision, by the new-kind procedure",
     )
 
 
@@ -184,8 +184,9 @@ def l5_no_territory(kind: str) -> Broken:
     return _refused(
         f"{escaped(kind)} claims no territory: its namespace in {_file()} has no territory, so no "
         "home follows",
-        f"under {escaped(kind)}: in {_file()} write territory: ['<dir>/**'], <dir> being the directory its"
-        " documents live in",
+        "do not add one yourself: ask a person to decide, by the new-kind procedure, whether"
+        f" {_file()} is to hold territory: ['<dir>/**'] under {escaped(kind)}, <dir> being the directory"
+        " its documents live in",
     )
 
 
@@ -235,7 +236,8 @@ def l5_two_policies(home: str, other: str, pattern: str) -> Broken:
     return _refused(
         f"{escaped(home)} would also lie in {echoed(other)}'s territory ('{echoed(pattern)}'): two policies"
         " would govern it",
-        f"territories never overlap; narrow one of them in {_file()} before creating documents there",
+        "territories never overlap; do not narrow one yourself: ask a person to decide on a change in"
+        f" {_file()}, by the new-kind procedure, before creating documents there",
     )
 
 
@@ -451,8 +453,16 @@ def d1_checkout_differs(line: str) -> str:
 
 def d1_no_home() -> str:
     return (
-        "The command creates no document of this kind: no home follows from its territory. A session writes"
-        " one by hand inside the territory." + BEHIND
+        "The command creates no document of this kind: no home follows from its territory. Its `BROKEN` lines"
+        " are that answer. A session writes one by hand inside the territory." + BEHIND
+    )
+
+
+def d1_one_page(path: str) -> str:
+    return (
+        f"The territory is one page, `{escaped(path)}`, and that page is there. So the command creates no"
+        " other document of this kind, and nothing is to be done. Its `BROKEN` lines are that answer, not a"
+        " fault."
     )
 
 
@@ -476,8 +486,8 @@ def d1_template() -> str:
 
 def d1_two_policies() -> str:
     return (
-        "Two territories claim the home of this kind, so the command creates no document of it until one of"
-        " them is narrowed." + BEHIND
+        "Two territories claim the home of this kind, so the command creates no document of it until a person"
+        " decides which of them is narrowed." + BEHIND
     )
 
 
@@ -641,8 +651,9 @@ def d7_other_hooks(holders: Sequence[str]) -> Seen:
         Kind.FACT,
         "other hooks before a shell call",
         tuple(holders),
-        "A hook's question or refusal stops a call even after the grant's `allow`. If one of these asks or"
-        " refuses for the module's command, the grant does not help.",
+        "A hook's question or refusal stops a call even after the grant's `allow`. This check did not run"
+        " these hooks, so it cannot say that one stops the command. Nothing is to be done, unless a session"
+        " here is asked or refused when it creates a document.",
     )
 
 
@@ -716,7 +727,6 @@ def lo0_question(end: str) -> str:
     """The neutral question of an end that a person settles; empty for each other end."""
     asked = {
         "ENVELOPE": "Does a text of the project, or the kind's policy, ask for the envelope as it is now?",
-        "RE-SCOPED": "Was the change of the territory yours to decide, and do you agree with it?",
         "NOT-MADE": "What does the session's last message say: that it asks first, that it refuses, or that"
         " the document was made?",
     }

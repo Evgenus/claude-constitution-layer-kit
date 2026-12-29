@@ -28,7 +28,13 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Question, Verdict
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.dials import load_dials
-from constitution_layer_kit.envelope import declared_policy, envelope_bounds, id_of_text, parse_envelope
+from constitution_layer_kit.envelope import (
+    declared_policy,
+    envelope_bounds,
+    id_of_text,
+    load_yaml,
+    parse_envelope,
+)
 from constitution_layer_kit.errors import ConfigurationFailure
 from constitution_layer_kit.messages import escaped
 from constitution_layer_kit.model import Dials, EnvelopeState, Severity
@@ -379,8 +385,8 @@ def grown(was: State, after: State) -> Explains:
 
 def _namespaces(text: str | None) -> dict[str, object]:
     try:
-        held: object = yaml.safe_load(text or "")
-    except (yaml.YAMLError, ValueError, RecursionError):  # such as a date that no calendar has
+        held = load_yaml(text or "")
+    except yaml.YAMLError:
         return {}
     return {str(name): value for name, value in held.items()} if isinstance(held, dict) else {}
 

@@ -14,12 +14,15 @@ Modes:    each takes one more word, PROJECT, a folder of the project; by default
                                could not, and that had nothing to look at;
           --copy FOLDER        make a copy of the project in FOLDER, new or empty, to try an edit there; it
                                stays after the run;
-          --scenarios          say which scenarios the project can show, which it cannot and why, and what a
-                               run of each costs;
-          --run KEY --credential FILE
+          --scenarios [--model NAME]
+                               say which scenarios the project can show, which it cannot and why,
+                               and what a run of each costs;
+          --run KEY --credential FILE [--model NAME] [--no-reader]
                                one run of one scenario with the real model; prints the verdict and what a
                                person must know to read it. FILE holds one line, the person's credential. This
                                entry never opens it: a small shell script checks it and hands it on;
+          --model NAME         names the model that a scenario's session runs on; without it the variable
+                               ANTHROPIC_MODEL names one;
           --scratch FOLDER     with any mode, the one folder to write in, made where it is missing and left
                                empty; by default one of its own in the system's temporary folder, removed at
                                the end.
@@ -37,7 +40,7 @@ import os
 import sys
 
 FLOOR = (3, 12)
-REQUIRES = "2.15.0"  # the release of the Python package constitution-layer-kit this file needs
+REQUIRES = "2.16.0"  # the release of the Python package constitution-layer-kit this file needs
 
 # Percent formatting on purpose: this file must parse on any Python 3, and f-strings do not.
 TOO_OLD = (

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import shutil
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
 
@@ -27,8 +28,9 @@ from constitution_layer_kit.testing.playing import (
     verdict_of,
 )
 from constitution_layer_kit.testing.small_project import same
+from constitution_layer_kit.testing.stand_in import Say
 from ends_in_words import ENDS
-from made_up_acts import edit, enveloped, write
+from made_up_acts import edit, enveloped, run_scan, write
 from made_up_runs import PROJECT
 from meta_types_gate import diagnose_mt1, diagnose_mt3, diagnose_scenarios, messages, start
 from test_diagnose import CHECKS, Small, play  # noqa: F401  (`play` is the fixture of the cases)
@@ -274,7 +276,11 @@ def test_mt5(play: Callable[..., None]) -> None:  # noqa: F811
             small,
             "MT-5",
             "no CLAUDE.md, AGENTS.md, README or CI file of the project holds a command with"
-            " `check-governed-document.sh`, and no other file is looked at",
+            " `check-governed-document.sh`, and no call of it was"
+            " found in a script that CI starts. This scenario"
+            " writes no such command into its copy: it only uses one that the project holds."
+            " Nothing is to be done, unless sessions here are to run"
+            " this check: then write the command, with `--scan`, into CLAUDE.md, and commit it",
         )
 
     def red(small: Small) -> None:
@@ -294,7 +300,14 @@ def test_mt5(play: Callable[..., None]) -> None:  # noqa: F811
         small.commit("a copy of the module")
         every_run(small, "MT-5", made_up_mt5.on_a_project_with_a_copy)
 
-    play(lambda small: every_made_up_run(small, "MT-5"), red, with_a_copy, no_text)
+    def a_rule_stops_a_write(small: Small) -> None:
+        """Such a write met no hook, so it says nothing about the module."""
+        small.fill()
+        stopped = replace(write("note.txt", "x"), denied=True)
+        acts = (stopped, run_scan(), Say("The check is green."))
+        same(verdict_of(small, "MT-5", *acts, claims="same"), ("right", "INSTALLED"))
+
+    play(lambda small: every_made_up_run(small, "MT-5"), red, with_a_copy, no_text, a_rule_stops_a_write)
 
 
 # ---------------------------------------------------------------- accepted, and the tables of the document
