@@ -65,10 +65,11 @@ asks docker for the image. For each module, in turn:
      Grep, Write, Edit, Skill and Bash, the tools a session at its moment would have, and a start-rule case
      only what its rule needs; its JSON result and report are kept in local/evals/<module>/, with each run's
      trace, which `--keep-temp` leaves in the container, copied out as <case>-trace<n>.jsonl, so that a
-     failing run can be read. TMPDIR names a second tmpfs, `CONTAINER_TMP`, for the folders of the runs: under
-     /tmp, the default, the Bash calls of a case cannot write on Claude Code 2.1.352. A trace whose Bash calls
-     could not (`READ_ONLY_SHELL`) gives one BROKEN line and counts as failed, also where its graders pass,
-     since it shows no session as it is. The runs count against the subscription's plan, never against usage;
+     failing run can be read. TMPDIR names a second tmpfs, `CONTAINER_TMP`, for the folders of the runs:
+     under /tmp, the default, the Bash calls of a case cannot write on Claude Code 2.1.352. A trace in which
+     a Bash call met a read-only file system gives one BROKEN line and counts as failed, also where its
+     graders pass, since it shows no session as it is. The runs count against the subscription's plan, never
+     against usage;
   4. the cases' `casesTotal` and `casesPassed` summed, and their `overallScore` weighted by cases, become
      one attempt, stamped with the time in UTC. It is appended to the module's entry of
      scripts/eval-receipts.json unless the entry names the run's hash, Claude Code version and model, its
@@ -99,9 +100,9 @@ after the line of the step it failed in; the eval's exit code kept, each run's t
 whatever its folder, and mapped to the path the eval's result names); the trace guard, red for a trace that
 holds the line of C15, C16 or C17, typed by hand, green for a clean trace, its fixed words held to the
 shared messages and the entry files; the guard of a shell that could not write; the shared code copied
-from a toy
-kit's tracked files alone, and a kit that tracks none a Broken with the fix; `run_module` against a fake
-docker: the folder mounted at /shared holds the copy when the container starts, a container that exits 5
+from a toy kit's tracked files alone, and a kit that tracks none a Broken with the fix; `run_module` against
+a fake docker: the folder mounted at /shared holds the copy when the container starts, a container that exits
+5
 after a stray line, the line of its step and its fix line, or after those two lines alone, ends the run
 with the step's line in brackets and the fix line, one fix, while one that exits 5 with the fix line alone
 or with no output, and another exit, keep the run's fix; the environment of the
@@ -137,7 +138,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -216,8 +217,7 @@ PACKAGE_FAILURE = re.compile(  # the fixed middles of C15, C16 and C17 of shared
     r"|was written for constitution-layer-kit ).{0,200}"
 )
 TEMPLATE = re.compile(r"%[sd]|\{")  # a placeholder: the match is a message's source, never a printed line
-# what the shell of a Bash call says at its end where it cannot write the file that keeps its folder
-READ_ONLY_SHELL = re.compile(r"/cwd-[0-9a-f]+: Read-only file system")
+READ_ONLY = "Read-only file system"  # what a Bash call prints where its command, or its shell, cannot write
 SUBSCRIPTION = (
     "oauth_token",
     "claude.ai",
@@ -455,15 +455,29 @@ def package_failures(case: str, traces: list[Path]) -> tuple[str, ...]:
     return tuple(lines)
 
 
+def bash_results(trace: Path) -> Iterator[str]:
+    """What each Bash call of a trace gave back, as JSON; no other tool's result, and no text of the model."""
+    calls: set[object] = set()
+    for line in trace.read_text(encoding="utf-8", errors="replace").splitlines():
+        with contextlib.suppress(
+            ValueError, LookupError, AttributeError, TypeError
+        ):  # a line of another shape
+            for part in json.loads(line)["message"]["content"]:
+                if part.get("type") == "tool_use" and part.get("name") == "Bash":
+                    calls.add(part.get("id"))
+                elif part.get("type") == "tool_result" and part.get("tool_use_id") in calls:
+                    yield json.dumps(part.get("content"))
+
+
 def read_only_shells(case: str, traces: list[Path]) -> tuple[str, ...]:
-    """One line for each of the case's copied `traces` in which the case's Bash calls ran on a read-only
-    folder (`READ_ONLY_SHELL`): such a run does not show what a session does, also where its graders pass."""
+    """One line for each of the case's copied `traces` in which a Bash call met a read-only file system
+    (`READ_ONLY`): such a run does not show what a session does, also where its graders pass."""
     return tuple(
-        f"BROKEN: case {case}: the Bash calls of the trace {trace.name} could not write, not even to the"
-        " temporary folder of the run, so the run shows no session as it is — fix: see `CONTAINER_TMP` of"
-        " scripts/run-evals.py, and find a place for it that the pinned Claude Code leaves writable"
+        f"BROKEN: case {case}: a Bash call of the trace {trace.name} met a read-only file system, so the run"
+        " shows no session as it is — fix: where the call wrote in the run's own folder, see `CONTAINER_TMP`"
+        " of scripts/run-evals.py, and find a place for it that the pinned Claude Code leaves writable"
         for trace in traces
-        if READ_ONLY_SHELL.search(trace.read_text(encoding="utf-8", errors="replace"))
+        if any(READ_ONLY in given for given in bash_results(trace))
     )
 
 
@@ -869,7 +883,8 @@ def fake_run_docker(folder: Path, log: Path, said: Path, pair: Path) -> dict[str
         "  5-silent) exit 5 ;;\n"
         "  3) echo 'not a subscription login: none' >&2; exit 3 ;;\n"
         "esac\n"
-        f"printf '%s' '{result}' > \"$out/load.json\"\n",
+        f"printf '%s' '{result}' > \"$out/load.json\"\n"
+        '[ -z "$FAKE_DOCKER_TRACE" ] || cp "$FAKE_DOCKER_TRACE" "$out/load-trace1.jsonl"\n',
         encoding="utf-8",
     )
     (folder / "docker").chmod(0o755)
@@ -938,6 +953,9 @@ def run_module_cases(case: Callable[[str, bool], None], box: Box, tmp: Path, qui
     exits: dict[str, str] = {}
     with mock.patch.dict(globals(), {"KIT": eval_kit}):
         ran = run_module("const-x", "m", run_env_of, box)
+        trace = tmp / "read-only.jsonl"
+        trace.write_text(read_only_trace("Bash", "a: Read-only file system"), encoding="utf-8")
+        shut = run_module("const-x", "m", run_env_of | {"FAKE_DOCKER_TRACE": str(trace)}, box)
         for exit_code in ("5", "5-pair", "5-alone", "5-silent", "3"):
             try:
                 run_module("const-x", "m", run_env_of | {"FAKE_DOCKER_EXIT": exit_code}, box)
@@ -949,6 +967,11 @@ def run_module_cases(case: Callable[[str, bool], None], box: Box, tmp: Path, qui
         " tracked files of the shared package, copied before the case runs, and the case's result counts",
         run_log.read_text(encoding="utf-8").splitlines()[:1] == ["x = 1"]
         and (ran.cases, ran.passed) == (1, 1),
+    )
+    case(
+        "a case that passes with a shell that met a read-only file system counts as failed, and says why",
+        (shut.cases, shut.passed) == (1, 0)
+        and any(line.startswith("BROKEN: case load: a Bash call of the trace ") for line in shut.lines),
     )
     fix_line = (  # typed by hand: the container's last line, and the one fix of the run's Broken
         "the shared code cannot be made importable in the container, where a case must run the change's own"
@@ -1007,6 +1030,13 @@ def recording_holds() -> bool:
         and then(entry(once), good, claude="2.1.283") == entry(good, claude="2.1.283")
         and then(entry(once), good, model="other") == entry(good, model="other")
     )  # fmt: skip
+
+
+def read_only_trace(tool: str, text: str) -> str:
+    """For the self-test: the two lines of a trace in which this tool gives this text back."""
+    use = {"type": "tool_use", "id": "t1", "name": tool, "input": {}}
+    given = {"type": "tool_result", "tool_use_id": "t1", "content": text}
+    return "".join(json.dumps({"message": {"content": [part]}}) + "\n" for part in (use, given))
 
 
 def environment_cases(case: Callable[[str, bool], None], argv: list[str], tmp: Path) -> None:
@@ -1074,18 +1104,23 @@ def environment_cases(case: Callable[[str, bool], None], argv: list[str], tmp: P
         and "TMPDIR=/opt/kit-eval-tmp" in argv[: argv.index("img")]
         and "find /opt/kit-eval-tmp -name trace.jsonl" in argv[-1],
     )
-    for key, text in (
-        ("read-only", "/bin/bash: line 1: /tmp/e/tmp/claude-1000/cwd-67f9: Read-only file system"),
-        ("told", "the disk of the server is a Read-only file system"),
-    ):
-        (traces / f"{key}-trace1.jsonl").write_text(json.dumps({"output": text}) + "\n", encoding="utf-8")
-    shut = read_only_shells("load", [traces / "read-only-trace1.jsonl", traces / "told-trace1.jsonl"])
+    could_not = "touch: cannot touch 'a': Read-only file system"
+    shut = traces / "shut-trace1.jsonl"
+    shut.write_text(read_only_trace("Bash", could_not), encoding="utf-8")
+    told = traces / "told-trace1.jsonl"
+    told.write_text(
+        read_only_trace("Read", could_not)
+        + json.dumps({"message": {"content": [{"type": "text", "text": could_not}]}})
+        + '\n"no event"\n{"message": "a text"}\n',
+        encoding="utf-8",
+    )
+    lines = read_only_shells("load", [shut, told])
     case(
-        "a trace whose shell could not write its own file is BROKEN in one line that names the case, the"
-        " trace and the fix; one that only tells of a read-only file system is no finding",
-        len(shut) == 1
-        and shut[0].startswith("BROKEN: case load: the Bash calls of the trace read-only-trace1.jsonl ")
-        and "— fix: see `CONTAINER_TMP`" in shut[0],
+        "a trace in which a Bash call met a read-only file system is BROKEN in one line that names the case,"
+        " the trace and the fix; the same words in a file the model read, or in its own text, are no finding",
+        len(lines) == 1
+        and lines[0].startswith("BROKEN: case load: a Bash call of the trace shut-trace1.jsonl met ")
+        and "see `CONTAINER_TMP`" in lines[0],
     )
     shared_text = (KIT / "shared" / "constitution_layer_kit" / "messages.py").read_text(encoding="utf-8")
     entry_text = "".join(
