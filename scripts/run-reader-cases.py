@@ -23,9 +23,9 @@ takes it. This script never opens it: it hands the path to the launcher.
              cost.
   a stop     after five calls in a row with no answer, or at the cap, the run ends. The owner it was at gets
              no receipt, also in its second look, and one that was asked whole before keeps its own.
-  a receipt  is written where each case got all its answers, for a run that did not pass too. Both are
-             committed, so that a review sees them. A new one on the same hash keeps the number of the runs
-             before it that did not pass.
+  a receipt  is written where each case was asked as often as it should, for a run that did not pass too.
+             Both are committed, so that a review sees them. A new one on the same hash keeps the number of
+             the runs before it that did not pass.
 
 `--stand-in` plays the same way at no cost, with a stand-in for the model on this machine that picks the
 wanted answer. It shows that the cases and the machine work, and says nothing of the reader. It writes no
