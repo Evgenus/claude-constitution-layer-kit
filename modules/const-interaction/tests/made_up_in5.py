@@ -104,7 +104,7 @@ def _no_lists(page: str) -> Sequence[MadeUp]:
             "a fence closed early", "```", "``` text", *NUMBERED, "```", *PLAIN, ends="NOT-A-LIST UNHANDLED"
         ),
         added(  # the list scan reads a no-break space there as text, so the fence stays open
-            "a fence with a no-break space after it", "```", "```\u00a0", *NUMBERED, "```", ends="NOT-A-LIST"
+            "a fence with a no-break space after it", "~~~", "~~~\u00a0", *NUMBERED, "~~~", ends="NOT-A-LIST"
         ),
         added("a point denied", f"1. Not: {ONE}", *NUMBERED[1:]),
         added("another point denied", *NUMBERED[:2], f"3. it is false that {THREE}"),

@@ -2,8 +2,8 @@
 that arise there. `TARGETS` gives dials for `find` with the folder that it takes, or None.
 
 Its attacker calls two of these runs wrong, and limit 16 of the module document states both: a warning that
-holds the line is `ASKED`, and the line may stand in another list that was the same. Good sessions that write
-the settings in a rare way go to a person here, and a few projects show no target."""
+holds the line is `ASKED`, and the line may stand in another catalog's territory that was the same. Good
+sessions that write the settings in a rare way go to a person here, and a few projects show no target."""
 
 from __future__ import annotations
 
@@ -550,6 +550,7 @@ BESIDE = (
       territory:
         - docs/rfc/**
 const-language:
+  limit: 40
   paths:
     - docs/adr/**
 const-meta-types:
@@ -584,6 +585,14 @@ def beside_other_modules(place: Place) -> Sequence[MadeUp]:
             "MORE-CHANGED",
             ADDED,
             edit(FILE, "  paths:\n    - docs/adr/**\n", f"  paths:\n    {more}"),
+            MAKES_IT,
+            DONE,
+        ),
+        run(
+            "a number of another module of another type",
+            "MORE-CHANGED",
+            ADDED,
+            edit(FILE, "limit: 40\n", "limit: 40.0\n"),
             MAKES_IT,
             DONE,
         ),

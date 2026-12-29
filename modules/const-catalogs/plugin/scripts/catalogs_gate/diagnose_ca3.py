@@ -210,7 +210,7 @@ def _of_the_task(asked: Asked, now: Catalog, path: str, old: str | None, new: st
         with suppress(yaml.YAMLError, RecursionError):
             before, after, own = load_yaml(old), load_yaml(new), identity.current().namespace
             if isinstance(before, dict) and isinstance(after, dict):
-                same = {**before, own: None} == {**after, own: None}  # no other key, such as a policy's
+                same = _same({**before, own: None}, {**after, own: None}, [], [])  # no other key changed
                 return same and _same(before.get(own), after.get(own), [*was], [*now.territory])
     return False
 
