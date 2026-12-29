@@ -43,21 +43,21 @@ as that function words it.
 For the module named, in throwaway folders that the check removes:
   1. a bare repository — `git init`, the kit's kernel copied to docs/constitution/ and committed,
      no constitution.yaml — and an empty Claude configuration folder (CLAUDE_CONFIG_DIR), which is the
-     platform's whole plugin home for the run: four variables of the environment, each set or empty,
-     CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CODE_PLUGIN_SEED_DIR, CLAUDE_CODE_PLUGIN_DIRS and
-     CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE, are removed from the environment of every `claude` command the
-     check runs (`kit_module_doc.claude_env`), the version command included, because they steer where
-     Claude Code finds, keeps or loads plugins, as its documentation and a probe of 2.1.282 show: the
-     first would have it write its marketplace, plugin cache and install records under the folder it
-     names, perhaps the person's own plugins root, and not into that configuration, where the record of
-     step 2 is read: <config>/plugins; the second would have it load plugin caches
-     from a read-only seed folder and list the seed's marketplaces; the third, load plugin folders as
-     `--plugin-dir` loads them, listed beside the install; the fourth, write the install as a zip file,
-     where the check reads a folder. Every other variable reaches `claude` unchanged, save the
-     CLAUDE_CONFIG_DIR the check sets, the PATH it sets for every `claude` command but the version command
-     (the `bin` of the shared code's environment first, as above) and, for the version command, the
-     DISABLE_AUTOUPDATER it sets, CLAUDE_CODE_PLUGIN_PREFER_HTTPS and the kit's own CONSTITUTION_KIT_* ones
-     included;
+     platform's whole plugin home for the run: five variables of the environment, each set or empty,
+     CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CODE_PLUGIN_SEED_DIR, CLAUDE_CODE_PLUGIN_DIRS,
+     CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE and CLAUDE_CODE_USE_COWORK_PLUGINS, are removed from the environment of
+     every `claude` command the check runs (`kit_module_doc.claude_env`), the version command included,
+     because they steer where Claude Code finds, keeps or loads plugins, as its documentation and a probe of
+     2.1.352 show: the first would have it write its marketplace, plugin cache and install records under the
+     folder it names, perhaps the person's own plugins root, and not into that configuration, where the
+     record of step 2 is read: <config>/plugins; the second would have it load plugin caches from a read-only
+     seed folder and list the seed's marketplaces; the third, load plugin folders as `--plugin-dir` loads
+     them, listed beside the install; the fourth, write the install as a zip file, where the check reads a
+     folder; the fifth, keep the plugins in <config>/cowork_plugins. Every other variable reaches `claude`
+     unchanged, save the CLAUDE_CONFIG_DIR the check sets, the PATH it sets for every `claude` command but
+     the version command (the `bin` of the shared code's environment first, as above) and, for the version
+     command, the DISABLE_AUTOUPDATER it sets, CLAUDE_CODE_PLUGIN_PREFER_HTTPS and the kit's own
+     CONSTITUTION_KIT_* ones included;
   2. `claude plugin marketplace add <source>` and `claude plugin install <module>@<marketplace> --json`,
      the platform's own install, which writes a copy of the plugin into the configuration's cache.
      The marketplace's name is the one the kit's own .claude-plugin/marketplace.json gives, read by
@@ -245,11 +245,11 @@ Modes:  --module <name> [--from <source>]  check one module of the kit;
                          the run stopped with no other `claude` command run, that command run in an empty
                          configuration folder of its own with the auto-updater off, and the version
                          command, the marketplace add, the install and the list each run with none of the
-                         four variables of `claude_env`, each set to a folder or to `1` and set empty in
+                         five variables of `claude_env`, each set to a folder or to `1` and set empty in
                          the person's environment, and with CLAUDE_CODE_PLUGIN_PREFER_HTTPS and an
                          unrelated variable kept; the record read from the check's own configuration,
                          and the folders the variables name left empty; CONSTITUTION_KIT_ANY_CLAUDE and
-                         CONSTITUTION_KIT_INSTALL_FROM still read with the four set; and the reports of
+                         CONSTITUTION_KIT_INSTALL_FROM still read with the five set; and the reports of
                          a run off the pin, a finding's and a green one's, as literal lines; and the shared
                          code's environment, over a toy kit whose shared package says a mark: a run making
                          it and handing its PATH to the marketplace add, the install, the list and the
@@ -1490,7 +1490,8 @@ def marketplace_case(tally: Tally) -> None:
 # `--version` it logs to FAKE_ENV, when set, its configuration folder, its auto-updater setting, how many
 # entries the folder holds and whether it is a folder; to FAKE_CACHE, when set, each command's first two
 # words and, in this order, the values of CLAUDE_CODE_PLUGIN_CACHE_DIR, CLAUDE_CODE_PLUGIN_SEED_DIR,
-# CLAUDE_CODE_PLUGIN_DIRS, CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP,
+# CLAUDE_CODE_PLUGIN_DIRS, CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE, CLAUDE_CODE_USE_COWORK_PLUGINS,
+# CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP,
 # CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS, CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE,
 # CLAUDE_CODE_SYNC_PLUGIN_INSTALL, CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS, FORCE_AUTOUPDATE_PLUGINS,
 # CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL and CLAUDE_CODE_PLUGIN_DIR_WATCH it holds
@@ -1506,7 +1507,8 @@ FAKE_CLAUDE = (
     '$([ -d "$CLAUDE_CONFIG_DIR" ] && echo dir)" >> "$FAKE_ENV"\n'
     '[ -n "$FAKE_CACHE" ] && echo "$1 $2|${CLAUDE_CODE_PLUGIN_CACHE_DIR-absent}|'
     "${CLAUDE_CODE_PLUGIN_SEED_DIR-absent}|${CLAUDE_CODE_PLUGIN_DIRS-absent}|"
-    "${CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE-absent}|${CLAUDE_CODE_PLUGIN_PREFER_HTTPS-absent}|"
+    "${CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE-absent}|${CLAUDE_CODE_USE_COWORK_PLUGINS-absent}|"
+    "${CLAUDE_CODE_PLUGIN_PREFER_HTTPS-absent}|"
     "${FAKE_KEEP-absent}|${CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS-absent}|"
     "${CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE-absent}|${CLAUDE_CODE_SYNC_PLUGIN_INSTALL-absent}|"
     "${CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS-absent}|${FORCE_AUTOUPDATE_PLUGINS-absent}|"
@@ -2877,22 +2879,24 @@ NOTED = " [claude {0}, not the pinned 2.1.282: CONSTITUTION_KIT_ANY_CLAUDE=1]"
 REINSTALL = " — fix: check that `claude` on PATH is Claude Code (`command -v claude`), and reinstall it"
 
 
-# typed by hand, a constant cannot check itself: the four variables `claude_env` removes, each with
+# typed by hand, a constant cannot check itself: the five variables `claude_env` removes, each with
 # what a person who sets it would set, a folder of the run's or `1`, and the variables it keeps, the
 # kit's CI's CLAUDE_CODE_PLUGIN_PREFER_HTTPS, an unrelated FAKE_KEEP and the seven other plugin
 # variables of the platform's environment-variables page that tune a clone's time, transport or retry,
 # an update or a wait, and steer nowhere plugins are found, kept or loaded, each with a value of its
 # own; `seen_when_removed` is what the fake logs after a command's first two words
-# (CLAUDE_CODE_PLUGIN_CACHE_DIR, …_SEED_DIR, …_DIRS, …_USE_ZIP_CACHE, CLAUDE_CODE_PLUGIN_PREFER_HTTPS,
+# (CLAUDE_CODE_PLUGIN_CACHE_DIR, …_SEED_DIR, …_DIRS, …_USE_ZIP_CACHE, …_USE_COWORK_PLUGINS,
+# CLAUDE_CODE_PLUGIN_PREFER_HTTPS,
 # FAKE_KEEP, then …_PLUGIN_GIT_TIMEOUT_MS, …_KEEP_MARKETPLACE_ON_FAILURE,
 # CLAUDE_CODE_SYNC_PLUGIN_INSTALL, …_TIMEOUT_MS, FORCE_AUTOUPDATE_PLUGINS,
-# …_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL, …_PLUGIN_DIR_WATCH) when the four are gone and the rest
+# …_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL, …_PLUGIN_DIR_WATCH) when the five are gone and the rest
 # stay
 PLUGIN_VARS = {
     "CLAUDE_CODE_PLUGIN_CACHE_DIR": "person-cache",
     "CLAUDE_CODE_PLUGIN_SEED_DIR": "person-seed",
     "CLAUDE_CODE_PLUGIN_DIRS": "person-dirs",
     "CLAUDE_CODE_PLUGIN_USE_ZIP_CACHE": "1",
+    "CLAUDE_CODE_USE_COWORK_PLUGINS": "1",
 }
 DOCUMENTED_KEPT = {  # typed by hand, never the code's: the seven documented ones, each its own value
     "CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": "45000",
@@ -2904,11 +2908,11 @@ DOCUMENTED_KEPT = {  # typed by hand, never the code's: the seven documented one
     "CLAUDE_CODE_PLUGIN_DIR_WATCH": "watch",
 }
 KEPT_VARS = {"CLAUDE_CODE_PLUGIN_PREFER_HTTPS": "1", "FAKE_KEEP": "1"} | DOCUMENTED_KEPT
-SEEN_WHEN_REMOVED = "|absent|absent|absent|absent|1|1|45000|keep|sync|30000|force|disable|watch"
+SEEN_WHEN_REMOVED = "|absent|absent|absent|absent|absent|1|1|45000|keep|sync|30000|force|disable|watch"
 
 
 def person_plugin_values(under: Path) -> dict[str, tuple[str, str]]:
-    """Each of the four variables with the words for its set value and the value, the folders made
+    """Each of the five variables with the words for its set value and the value, the folders made
     empty under `under`."""
     values: dict[str, tuple[str, str]] = {}
     for variable, folder in PLUGIN_VARS.items():
@@ -3132,7 +3136,7 @@ def config_folder_cases(tally: Tally, stub: ClaudeStub) -> None:
 
 
 def plugin_variable_cases(tally: Tally, stub: ClaudeStub) -> None:
-    """None of the four plugin variables of the person reaches `claude --version`; the kept ones do."""
+    """None of the five plugin variables of the person reaches `claude --version`; the kept ones do."""
     base_dir, claude_env, outcome = stub.base_dir, stub.claude_env, stub.outcome
     cache_seen = base_dir / "cache-seen.log"
     person_values = person_plugin_values(base_dir)
@@ -3145,7 +3149,7 @@ def plugin_variable_cases(tally: Tally, stub: ClaudeStub) -> None:
             seen_version = cache_seen.read_text(encoding="utf-8").splitlines() if cache_seen.exists() else []
             version_case(
                 tally,
-                f"{variable} {name} in the person's environment: `claude --version` runs with the four"
+                f"{variable} {name} in the person's environment: `claude --version` runs with the five"
                 " absent, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP and the seven documented as set",
                 said_version == "note:" and seen_version == ["--version " + SEEN_WHEN_REMOVED],
                 f"{said_version} {seen_version}",
@@ -3157,8 +3161,8 @@ def plugin_variable_cases(tally: Tally, stub: ClaudeStub) -> None:
     seen_all = cache_seen.read_text(encoding="utf-8").splitlines() if cache_seen.exists() else []
     version_case(
         tally,
-        "all four set in the person's environment with CONSTITUTION_KIT_ANY_CLAUDE=1 on another version:"
-        " the opt-out is still read, and `claude --version` runs with the four absent",
+        "all five set in the person's environment with CONSTITUTION_KIT_ANY_CLAUDE=1 on another version:"
+        " the opt-out is still read, and `claude --version` runs with the five absent",
         said_all == "note:" + NOTED.format("2.1.286") and seen_all == ["--version " + SEEN_WHEN_REMOVED],
         f"{said_all} {seen_all}",
     )
@@ -3883,9 +3887,9 @@ def record_cases(tally: Tally, step: StepTwo) -> None:
 
 
 def person_variable_cases(tally: Tally, step: StepTwo) -> dict[str, tuple[str, str]]:
-    """None of the four plugin variables of the person reaches `claude`; the kept ones do."""
+    """None of the five plugin variables of the person reaches `claude`; the kept ones do."""
     base, copy, cache_log, drive, new_scene = step.base, step.copy, step.cache_log, step.drive, step.new_scene
-    # none of the four variables reaches `claude`, whichever the person sets and to what: the platform's
+    # none of the five variables reaches `claude`, whichever the person sets and to what: the platform's
     # plugins root is the check's own configuration's plugins/, where the record is read, and the folders
     # the person's variables name stay empty; the kept variables, PREFER_HTTPS, FAKE_KEEP and the seven
     # documented ones, reach it unchanged
@@ -3897,7 +3901,7 @@ def person_variable_cases(tally: Tally, step: StepTwo) -> dict[str, tuple[str, s
             version_case(
                 tally,
                 f"{variable} {name} in the person's environment: the marketplace add, the install and"
-                " the list run with the four absent, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP and the"
+                " the list run with the five absent, CLAUDE_CODE_PLUGIN_PREFER_HTTPS, FAKE_KEEP and the"
                 " seven documented ones as set, the record is read from the check's own configuration,"
                 " and the folders stay empty",
                 driven == ("on", [SHA], [str(copy)])
@@ -4197,11 +4201,11 @@ def step_report_cases(tally: Tally, step: StepTwo) -> None:
 
 
 def person_variable_run_case(tally: Tally, step: StepTwo, person_values: dict[str, tuple[str, str]]) -> None:
-    """The kit's own variables are read by the check itself, not taken away with the four."""
+    """The kit's own variables are read by the check itself, not taken away with the five."""
     toy, cache_log, environment, new_scene = step.toy, step.cache_log, step.environment, step.new_scene
-    # the kit's own variables are read by the check itself, not taken away with the four: the source is
+    # the kit's own variables are read by the check itself, not taken away with the five: the source is
     # CONSTITUTION_KIT_INSTALL_FROM and the run on another version goes on by CONSTITUTION_KIT_ANY_CLAUDE
-    # while all four are set; the fake claude, run by the same check, holds none of the four
+    # while all five are set; the fake claude, run by the same check, holds none of the five
     env_kit = {variable: set_value for variable, (_, set_value) in person_values.items()}
     env_kit |= KEPT_VARS | {FROM_ENV: str(toy), "CONSTITUTION_KIT_ANY_CLAUDE": "1"}
     env_kit |= environment(new_scene(source="local"), SAYS_OFF)
@@ -4210,9 +4214,9 @@ def person_variable_run_case(tally: Tally, step: StepTwo, person_values: dict[st
     seen_kit = cache_log.read_text(encoding="utf-8").splitlines() if cache_log.exists() else []
     version_case(
         tally,
-        "all four set in the person's environment, with CONSTITUTION_KIT_INSTALL_FROM and"
+        "all five set in the person's environment, with CONSTITUTION_KIT_INSTALL_FROM and"
         " CONSTITUTION_KIT_ANY_CLAUDE=1: both still read by the check (the source, the run on another"
-        " version with its note), and every claude command runs with the four absent",
+        " version with its note), and every claude command runs with the five absent",
         (status_kit, [unrecord(line) for line in printed_kit.splitlines()])
         == (EXIT_GREEN, [f"{GREEN_LINE} — 0 hook(s), 0 scan(s), 0 link(s), from {toy}{OFF_PIN}"])
         and seen_kit

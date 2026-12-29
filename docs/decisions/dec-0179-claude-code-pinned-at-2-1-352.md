@@ -46,6 +46,8 @@ That it comes with release 2.16.0 is the decider's pick of the same day: "A, all
 
 <a id="r2"></a>**R2.** A document that dates an observation to an older version keeps that version when the pin moves, since that is what was seen.
 
+<a id="r3"></a>**R3.** The checks run `claude` without a fifth variable, `CLAUDE_CODE_USE_COWORK_PLUGINS`. At `1` it keeps the plugins in `cowork_plugins` and the settings in `cowork_settings.json`. The probe that a move of the pin asks for found it on 2026-12-29. R3 of [dec-0075-install-checks-read-the-init-event-keep-plugin-variables-and-run-locally-on-the-pin](dec-0075-install-checks-read-the-init-event-keep-plugin-variables-and-run-locally-on-the-pin.md#r3) names the other four and asks for that probe.
+
 ## Applied
 
 The change of this record moves the file. The three mends came just before it. The made-up versions in the tests of the kit's checks stay as they are. The receipts are made anew before the merge of the release.
@@ -54,3 +56,4 @@ The change of this record moves the file. The three mends came just before it. T
 
 1. R1 — [the pin](../../scripts/claude-code.version). History only: that it narrows R2 of dec-0074.
 2. R2 — [the gate-list page](../guide/gate-list-and-ci.md#g4).
+3. R3 — [the kit's reader of its documents](../../scripts/kit_module_doc.py), `PLUGIN_PLACE_ENV` and `claude_env`.

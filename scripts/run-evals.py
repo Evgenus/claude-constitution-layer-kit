@@ -74,7 +74,7 @@ asks docker for the image. For each module, in turn:
      after it, is kept; an attempt that is written is committed, a failure as much as a pass (decision
      dec-0094-eval-runs-record-only-what-changes-the-verdict). An entry whose hash, Claude Code version or
      model differs from the run's is replaced by a new one. A partial result counts as a failed attempt.
-The `docker` commands run in the person's environment less the four variables of `kit_module_doc.claude_env`
+The `docker` commands run in the person's environment less the five variables of `kit_module_doc.claude_env`
 and the usage-billing ones above; the container gets none of it but the token file.
 
 Prints one line per case and one per module, and where the results are kept; a module's line ends "the
