@@ -1,1 +1,119 @@
-{}
+{
+  "const-catalogs": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:b3570c124cd6c0129741c35376e4fc2715cddffea531be434f22d3d8f53c528a",
+    "held": 696,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-change-cost": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:146a809e90689f231405fd4da31339ac01772a3b24610689c75f82b6a0f31c78",
+    "held": 782,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-decision-records": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:5372837db1f5a96e94dc871415a564a5b74fd8b0a9a6ee059bc8f8f10af7e201",
+    "held": 1242,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-doc-budgets": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:095478d59c7efc3432f49bfcef0903392d82ef5c8938ba00b4b9af20bc4d625f",
+    "held": 556,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-interaction": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:924548d3181a9c91f86809d82696344a18d6a7d4a13f2b237eb652ce81afd5a1",
+    "held": 884,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-language": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:6b335f4d13855771ece78d5de6ad3db1308ad30c2b1a11451e9ae18f93db7b2e",
+    "held": 674,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-locations": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:cd69a6be6db21345c0c40f6a45124baba9ce196cb8810907c957b15ea3a87b91",
+    "held": 658,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-meta-types": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:529811367a3d60ba75efd43a2baf26c96d95eecba66fdabba5784967e4566227",
+    "held": 650,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-questions": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:81a5b4cda53b51badd757f2736b53596e0ec8ff64606efb3b83205fd02fb1d72",
+    "held": 1342,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-referencing": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:b61a44aeb0d1d93e6b9d4a2ae67bf656711f0031ddb3511a16dba270b2166d47",
+    "held": 954,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-styling": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:1d39666e15a80d83a79090d5ef91e70a75ff3757c3d7ebd6d468524f15bb1704",
+    "held": 508,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "const-task-close": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:b52ed9f8077e15f571c77d04507ddf3ed7195876e0baf98c401db50d5c63b2dc",
+    "held": 2071,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  },
+  "shared": {
+    "at": "2026-12-29",
+    "claude": "2.1.352",
+    "did_not": 0,
+    "hash": "sha256:fc697e01b74b8d1aaf74a3273fa2b563570cbe280550e0b620c837602dae9e14",
+    "held": 2071,
+    "macos": "27.0.1",
+    "showed_nothing": 0
+  }
+}
