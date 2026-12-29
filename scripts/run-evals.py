@@ -458,7 +458,7 @@ def package_failures(case: str, traces: list[Path]) -> tuple[str, ...]:
 def bash_results(trace: Path) -> Iterator[str]:
     """What each Bash call of a trace gave back, as JSON; no other tool's result, and no text of the model."""
     calls: set[object] = set()
-    for line in trace.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in trace.read_text(encoding="utf-8", errors="replace").split("\n"):  # a text may hold U+2028
         with contextlib.suppress(
             ValueError, LookupError, AttributeError, TypeError
         ):  # a line of another shape
