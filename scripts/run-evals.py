@@ -65,7 +65,10 @@ asks docker for the image. For each module, in turn:
      Grep, Write, Edit, Skill and Bash, the tools a session at its moment would have, and a start-rule case
      only what its rule needs; its JSON result and report are kept in local/evals/<module>/, with each run's
      trace, which `--keep-temp` leaves in the container, copied out as <case>-trace<n>.jsonl, so that a
-     failing run can be read. The runs count against the subscription's plan, never against usage;
+     failing run can be read. TMPDIR names a second tmpfs, `CONTAINER_TMP`, for the folders of the runs: under
+     /tmp, the default, the Bash calls of a case cannot write on Claude Code 2.1.352. A trace whose Bash calls
+     could not (`READ_ONLY_SHELL`) gives one BROKEN line and counts as failed, also where its graders pass,
+     since it shows no session as it is. The runs count against the subscription's plan, never against usage;
   4. the cases' `casesTotal` and `casesPassed` summed, and their `overallScore` weighted by cases, become
      one attempt, stamped with the time in UTC. It is appended to the module's entry of
      scripts/eval-receipts.json unless the entry names the run's hash, Claude Code version and model, its
@@ -86,7 +89,7 @@ text of the model, and each grader's verdict with the eval's explanation (`scrip
 not exist; the container's options (the token as an env file, never its text, the copy read-only, the
 seccomp filter and the /proc mask lifted, the shared code mounted read-only beside the module's copy, the
 tmpfs of the shared code's environment, which lies outside the home and the temporary folders the eval's
-Bash sandbox hides); its
+Bash sandbox hides, and that of the runs' folders, which TMPDIR names); its
 guard, run under sh against a fake claude (the billing variables unset, the pinned version and a subscription
 login required, in that order); its command after the guard, run under sh (the shared code made importable:
 the python3 a fake claude starts imports a toy package from the mounted folder, the environment's `bin`
@@ -95,7 +98,8 @@ path, or a virtual environment that cannot be made, ends the container with exit
 after the line of the step it failed in; the eval's exit code kept, each run's trace copied
 whatever its folder, and mapped to the path the eval's result names); the trace guard, red for a trace that
 holds the line of C15, C16 or C17, typed by hand, green for a clean trace, its fixed words held to the
-shared messages and the entry files; the shared code copied from a toy
+shared messages and the entry files; the guard of a shell that could not write; the shared code copied
+from a toy
 kit's tracked files alone, and a kit that tracks none a Broken with the fix; `run_module` against a fake
 docker: the folder mounted at /shared holds the copy when the container starts, a container that exits 5
 after a stray line, the line of its step and its fix line, or after those two lines alone, ends the run
@@ -179,6 +183,11 @@ CONTAINER_SHARED = "/shared"  # where the change's shared code is mounted, read-
 # writable by `node`, uid 1000 in the image.
 CONTAINER_SHARED_ENV = "/opt/kit-shared-env"
 SHARED_ENV_TMPFS = f"{CONTAINER_SHARED_ENV}:exec,uid=1000,gid=1000,mode=755"
+# Where the eval makes the folder of each run, by TMPDIR. Under /tmp, its default, Claude Code 2.1.352 mounts
+# that folder read-only for the case's Bash calls, though its documentation lets them write there (found
+# 2026-12-29); under any other folder tried they can write.
+CONTAINER_TMP = "/opt/kit-eval-tmp"
+EVAL_TMPFS = f"{CONTAINER_TMP}:exec,uid=1000,gid=1000,mode=755"
 CONTAINER_OUT = "/out"  # where the results folder is mounted, writable
 SHARED_ENV_EXIT = 5  # the exit of a container that could not make the shared code importable
 SHARED_ENV_SAID = (  # the container's last line, with its one fix, which `run_case` prints after the step's
@@ -207,6 +216,8 @@ PACKAGE_FAILURE = re.compile(  # the fixed middles of C15, C16 and C17 of shared
     r"|was written for constitution-layer-kit ).{0,200}"
 )
 TEMPLATE = re.compile(r"%[sd]|\{")  # a placeholder: the match is a message's source, never a printed line
+# what the shell of a Bash call says at its end where it cannot write the file that keeps its folder
+READ_ONLY_SHELL = re.compile(r"/cwd-[0-9a-f]+: Read-only file system")
 SUBSCRIPTION = (
     "oauth_token",
     "claude.ai",
@@ -346,7 +357,7 @@ def then_for(
     copy: Path,
     case: str,
     argv: list[str],
-    tmp: str = "/tmp",
+    tmp: str = CONTAINER_TMP,
     out: str = CONTAINER_OUT,
     plugin: str = CONTAINER_PLUGIN,
     home: str = CONTAINER_HOME,
@@ -354,7 +365,7 @@ def then_for(
     env: str = CONTAINER_SHARED_ENV,
 ) -> str:
     """What a container runs after its guard: the environment of the shared code (`shared_environment`), the
-    eval, then each run's trace, which `--keep-temp` leaves in a read-only folder under /tmp, copied to /out
+    eval, then each run's trace, which `--keep-temp` leaves in a read-only folder under `tmp`, copied to /out
     as <case>-trace<n>.jsonl, and a line `<n> <its path>` in /out/<case>-traces.txt, the path the eval's
     result names for its run; the container exits with the eval's code. The paths are the container's; the
     self-test passes its own."""
@@ -373,12 +384,14 @@ def then_for(
 def in_box(box: Box, copy: Path, out: Path, argv: list[str], case: str, shared: Path) -> list[str]:
     """The `docker run` that runs `argv` in a throwaway container, after its guard: the module's copy
     mounted read-only, and beside it, read-only too, the folder `shared` that holds the change's shared
-    package, and the tmpfs that holds the shared code's virtual environment (`CONTAINER_SHARED_ENV`)."""
+    package, the tmpfs that holds the shared code's virtual environment (`CONTAINER_SHARED_ENV`), and the one
+    that holds the folders of the runs (`CONTAINER_TMP`)."""
     then = then_for(copy, case, argv)
     return [
         "docker", "run", "--rm", *SANDBOX_OPTIONS, "--env-file", str(box.token_file),
         "-v", f"{copy}:{CONTAINER_PLUGIN}:ro", "-v", f"{shared}:{CONTAINER_SHARED}:ro",
         "-v", f"{out}:{CONTAINER_OUT}", "--tmpfs", SHARED_ENV_TMPFS,
+        "--tmpfs", EVAL_TMPFS, "-e", f"TMPDIR={CONTAINER_TMP}",
         box.image, "sh", "-c", guard(box.pinned, then),
     ]  # fmt: skip
 
@@ -442,6 +455,18 @@ def package_failures(case: str, traces: list[Path]) -> tuple[str, ...]:
     return tuple(lines)
 
 
+def read_only_shells(case: str, traces: list[Path]) -> tuple[str, ...]:
+    """One line for each of the case's copied `traces` in which the case's Bash calls ran on a read-only
+    folder (`READ_ONLY_SHELL`): such a run does not show what a session does, also where its graders pass."""
+    return tuple(
+        f"BROKEN: case {case}: the Bash calls of the trace {trace.name} could not write, not even to the"
+        " temporary folder of the run, so the run shows no session as it is — fix: see `CONTAINER_TMP` of"
+        " scripts/run-evals.py, and find a place for it that the pinned Claude Code leaves writable"
+        for trace in traces
+        if READ_ONLY_SHELL.search(trace.read_text(encoding="utf-8", errors="replace"))
+    )
+
+
 def run_case(
     case: Path, copy: Path, model: str, env: dict[str, str], tmp: Path, box: Box, verbose: bool = False
 ) -> Outcome:
@@ -499,7 +524,8 @@ def run_case(
         for line in case_story(kept / result.name, kept / f"{case.name}-traces.txt"):
             print(line, flush=True)
     outcome = outcome_of(result)
-    broken = package_failures(case.name, sorted(kept.glob(f"{case.name}-trace*.jsonl")))
+    traces = sorted(kept.glob(f"{case.name}-trace*.jsonl"))
+    broken = (*package_failures(case.name, traces), *read_only_shells(case.name, traces))
     if broken:  # as a partial result: the attempt counts as failed
         passed = min(outcome.passed, outcome.cases - 1)
         return Outcome(outcome.cases, passed, outcome.score, (*outcome.lines, *broken))
@@ -1040,6 +1066,26 @@ def environment_cases(case: Callable[[str, bool], None], argv: list[str], tmp: P
         "a trace that holds a message's template, read in a source file, `%s` in place of the versions, is no"
         " finding",
         said_of["template"] == (),
+    )
+    case(
+        "the folders of the runs stand on a tmpfs outside /tmp, which TMPDIR names, in the argv before the"
+        " image, and the traces are looked for there",
+        "/opt/kit-eval-tmp:exec,uid=1000,gid=1000,mode=755" in argv[: argv.index("img")]
+        and "TMPDIR=/opt/kit-eval-tmp" in argv[: argv.index("img")]
+        and "find /opt/kit-eval-tmp -name trace.jsonl" in argv[-1],
+    )
+    for key, text in (
+        ("read-only", "/bin/bash: line 1: /tmp/e/tmp/claude-1000/cwd-67f9: Read-only file system"),
+        ("told", "the disk of the server is a Read-only file system"),
+    ):
+        (traces / f"{key}-trace1.jsonl").write_text(json.dumps({"output": text}) + "\n", encoding="utf-8")
+    shut = read_only_shells("load", [traces / "read-only-trace1.jsonl", traces / "told-trace1.jsonl"])
+    case(
+        "a trace whose shell could not write its own file is BROKEN in one line that names the case, the"
+        " trace and the fix; one that only tells of a read-only file system is no finding",
+        len(shut) == 1
+        and shut[0].startswith("BROKEN: case load: the Bash calls of the trace read-only-trace1.jsonl ")
+        and "— fix: see `CONTAINER_TMP`" in shut[0],
     )
     shared_text = (KIT / "shared" / "constitution_layer_kit" / "messages.py").read_text(encoding="utf-8")
     entry_text = "".join(
