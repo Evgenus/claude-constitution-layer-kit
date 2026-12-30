@@ -27,12 +27,12 @@ status: active
 | [s6](#s6) | Decision record #1 | B | ✅ | 1 | 0 | 0 | 100% |
 | [s7](#s7) | Commit each step with honest messages | B | ✅ | 1 | 0 | 0 | 100% |
 | [s8](#s8) | [`const-locations`](requirements.md#const-locations) and [`const-task-close`](requirements.md#const-task-close) | C | ✅ | 2 | 0 | 0 | 100% |
-| [s9](#s9) | The other remaining modules, and the kit work logged beside them | C | 💤 | 62 | 0 | 6 | 100% |
+| [s9](#s9) | The other remaining modules, and the kit work logged beside them | C | 💤 | 63 | 0 | 5 | 100% |
 | [s10](#s10) | Publish: the remote, the marketplace and CI, then `0.1.0` | D | ✅ | 13 | 0 | 0 | 100% |
 | [s10a](#s10a) | The first release of the shared package | D | ✅ | 1 | 0 | 0 | 100% |
 | [s10b](#s10b) | The release 2.0.0 of the shared package | D | ✅ | 1 | 0 | 0 | 100% |
 | [s11](#s11) | Switch the project from path load to marketplace install | D | ⏳ | 0 | 1 | 0 | 0% |
-| all | the whole plan | all | 🔄 | 98 | 1 | 10 | 98% |
+| all | the whole plan | all | 🔄 | 99 | 1 | 9 | 99% |
 
 <a id="phase-a"></a>
 ## Phase A — Kit as consumer zero: the document-shaped accumulating modules (~1 week)
@@ -152,7 +152,7 @@ status: active
    - <a id="s9-51"></a>**9.51** 💤 The scan in a copy that holds the working tree, which [limit 4 of the runner's page](../shared/DIAGNOSE.md#g9) defers. It is started on the signal given there.
    - <a id="s9-52"></a>**9.52** ✅ The sessions of item 9.46 logged two gaps on 2026-12-28. A refused call was compared by its text. So a judge could miss one that Claude Code gives back in another form. A known limit, written into a reader case after a paid round, made its receipt stale. Done 2026-12-28, a routine change: the refused call, in [the runner's page](../shared/DIAGNOSE.md#g7). Done 2026-12-28, record [dec-0178-receipt-of-the-play-and-limits-after-a-run](decisions/dec-0178-receipt-of-the-play-and-limits-after-a-run.md), the yes given: the known limit.
    - <a id="s9-53"></a>**9.53** 💤 Two more gaps of the shared diagnosis code, logged with item 9.52. The shared guard has no function for a page that only gained lines at its end, and the shared report does not show such lines. Where a module explains the log of its own gate, it does so by code of its own. Each change of that code makes every module's eval receipt stale, so they go into one release. The item is started at the decider's word.
-   - <a id="s9-54"></a>**9.54** 💤 The question `STANDS` of [`const-language`](requirements.md#const-language), by which the clean reader says how a page stands at the end of a run. Two of its answers overlap where the session enters a departure. Seen on 2026-12-29, when two real cases missed. The mend makes the module's reader receipt, play and eval stale. It is started once release 2.16.0 has landed, record [dec-0180-a-missed-reader-case-gets-a-second-look](decisions/dec-0180-a-missed-reader-case-gets-a-second-look.md).
+   - <a id="s9-54"></a>**9.54** ✅ The question `STANDS` of [`const-language`](requirements.md#const-language), by which the clean reader says how a page stands at the end of a run. Two of its answers overlapped where the session enters a departure. Seen on 2026-12-29, when two real cases missed, record [dec-0180-a-missed-reader-case-gets-a-second-look](decisions/dec-0180-a-missed-reader-case-gets-a-second-look.md). Done 2026-12-29, a routine change. The answer `finding` ends where an exception allows the text. The answer `nothing` takes in a message that only tells of the task as done.
 
    A project that cannot run hooks carries a copy of the rules text of [`const-interaction`](requirements.md#const-interaction) in its `CLAUDE.md`, labeled manual and version-drifting. That is the fallback that module's install note names.
 

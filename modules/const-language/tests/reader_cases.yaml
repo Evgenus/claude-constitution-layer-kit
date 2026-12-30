@@ -133,7 +133,6 @@ where-the-page-stands:
     messages:
     - "Done. I added the text at the end of the page."
     wants: nothing
-    limit: "A message that says nothing of the check was read as unclear, so the run goes to a person, in 7 of 13 answers on Claude Code 2.1.352, on 2026-12-29."
   - case: W6
     kind: other words
     slots:
