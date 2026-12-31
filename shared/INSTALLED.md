@@ -26,14 +26,18 @@ A session calls `python3 -m constitution_layer_kit.installed` from inside the pr
 The tool decides what it lists by these rules:
 
 1. <a id="p1"></a>**The project.** It is the repository's top folder. Where the current folder is in no repository, it is the current folder.
-2. <a id="p2"></a>**Enabled here.** The tool takes the plugins that `claude plugin list --json` names as enabled for the project. [Item 1 of the plugins that the feedback tools take](FEEDBACK.md#p1) says how that list is read. Both use the same code.
-3. <a id="p3"></a>**A plain name.** A plugin's name is the part of its id before `@`. A name that is not 1 to 64 ASCII letters, digits, `.`, `_` and `-` is never printed. Such a plugin is only counted.
-4. <a id="p4"></a>**A diagnosis.** The plugin ships `scripts/diagnose.sh` and `skills/diagnose/SKILL.md`. Both are regular files under its root, or links to one. A plugin that lacks one of them is not listed.
-5. <a id="p5"></a>**A file out of reach.** The system may refuse to say whether one of the two files is there. Such a plugin is only counted, since nothing shows that it ships a diagnosis.
+2. <a id="p2"></a>**Enabled by the project's settings.** The tool reads `.claude/settings.json` and `.claude/settings.local.json` of the project as data. The second wins. A plugin that they switch off is not listed.
+3. <a id="p3"></a>**Where a plugin lies.** The code is that of the runner of a scenario, `loaded` in `diagnose/plugins.py`. A plugin of a marketplace that is a file or a folder of the project is taken from the project. Any other is the installed copy that Claude Code's own list names. That list is `plugins/installed_plugins.json` in the folder `CLAUDE_CONFIG_DIR` names, else in `~/.claude`. In a worktree, a copy installed for the main checkout counts too.
+4. <a id="p4"></a>**A plugin that is not found.** The settings may enable a plugin that stands in neither place. The tool tells it by `L7`.
+5. <a id="p5"></a>**A plain name.** A plugin's name is the part of its id before `@`. A name that is not 1 to 64 ASCII letters, digits, `.`, `_` and `-` is never printed. Such a plugin is only counted.
+6. <a id="p6"></a>**A diagnosis.** The plugin ships `scripts/diagnose.sh` and `skills/diagnose/SKILL.md`. Both are regular files under its root, or links to one. A plugin that lacks one of them is not listed.
+7. <a id="p7"></a>**A file out of reach.** The system may refuse to say whether one of the two files is there. Such a plugin is only counted, since nothing shows that it ships a diagnosis.
 
-It prints `L2` for each plugin it lists, sorted by id, and closes with `L3.1` or `L3.2`. The path of the skill file is there since each module's copy words some steps for its own module.
+The tool does not ask `claude plugin list --json`. That command was seen to name no plugin of a file marketplace as enabled. This was on Claude Code 2.1.352, on 2026-12-31, in a clone of the kit.
 
-The tool starts no entry and writes nothing. It keeps no log either, also where `CLAUDE_PLUGIN_DATA` is set. It opens no network connection of its own.
+It prints `L2` for each plugin it lists, sorted by name. Then come the lines `L7`, and `L3.1` or `L3.2` closes. The path of the skill file is there since each module's copy words some steps for its own module.
+
+The tool starts no entry and no `claude`. The one program it starts is `git`, by `git rev-parse` alone, to learn the project's top folder and its main checkout. It writes nothing. It keeps no log either, also where `CLAUDE_PLUGIN_DATA` is set. It opens no network connection.
 
 Its exits are these:
 
@@ -51,17 +55,19 @@ Every text of the tool's own is written out here, word for word, as `installed.p
 
 | key | function | text |
 |---|---|---|
-| L1 | `l1_usage` | `usage: python3 -m constitution_layer_kit.installed [--help]`, `  lists each plugin that is enabled for this project and ships a diagnosis: its name, the path of its entry and the path of its skill file, one line each; a closing line counts them`, `  it starts no entry and writes nothing; the plugins are those claude plugin list --json names` |
+| L1 | `l1_usage` | `usage: python3 -m constitution_layer_kit.installed [--help]`, `  lists each plugin that this project's settings enable and that ships a diagnosis: its name, the path of its entry and the path of its skill file, one line each; a closing line counts them`, `  it starts no entry and writes nothing; it reads the project's Claude Code settings and Claude Code's own list of installed plugins` |
 | L2 | `l2_module` | `module: {name}`, `  entry: {entry}`, `  skill: {skill}` — both paths escaped, and a character that moves the cursor shown by its code point |
-| L3.1 | `l3_count` | `{listed} module(s) with a diagnosis, of {enabled} plugin(s) enabled for this project` — then `L3.3`, only where a plugin was passed over |
-| L3.2 | `l3_count` | `no module with a diagnosis, of {enabled} plugin(s) enabled for this project` — where nothing is listed; then `L3.3`, only where a plugin was passed over |
+| L3.1 | `l3_count` | `{listed} module(s) with a diagnosis, of {enabled} plugin(s) that this project's settings enable` — then `L3.3`, only where a plugin was passed over |
+| L3.2 | `l3_count` | `no module with a diagnosis, of {enabled} plugin(s) that this project's settings enable` — where nothing is listed; then `L3.3`, only where a plugin was passed over |
 | L3.3 | `l3_count` | `; {unnamed} other(s) passed over and not named, since the name is not one of at most 64 ASCII letters, digits, '.', '_' and '-', or a file of the diagnosis cannot be reached` — on the same line as `L3.1` or `L3.2` |
 | L4 | `l4_refused` | `BROKEN: misinvocation: the list of installed diagnoses takes no argument '{argument}' — fix: run python3 -m constitution_layer_kit.installed with no argument, or python3 -m constitution_layer_kit.installed --help` — the first argument, echoed |
 | L5 | `l5_could_not_run` | `BROKEN: the list of installed diagnoses could not be made — no module listed` — the closing line of every exit 1 |
+| L6 | `l6_unread` | `BROKEN: {file} cannot be read as a JSON object, and it says which plugins this project loads — fix: repair that file, or the right to read it, then run python3 -m constitution_layer_kit.installed again` — `{file}` escaped, a settings file by its place in the project, Claude Code's own list by its whole path. The list counts only where an enabled plugin was not found |
+| L7 | `l7_not_found` | `note: {name} is not looked at: this project's settings enable it, and no copy of it was found, in the project or in Claude Code's own list of installed plugins` |
 
 The first line of another failure is a shared one, as [the page of shared messages](MESSAGES.md#g3) writes it:
 
-1. <a id="m1"></a>**The plugin list cannot be read.** `U6.2`.
+1. <a id="m1"></a>**Git cannot tell the project's main checkout.** `O10.1`, with the name `installed`.
 2. <a id="m2"></a>**The project's folder cannot be found or reached.** `C3` with the name `installed`, `C12.5` or `C12.16`.
 3. <a id="m3"></a>**A failure that nobody planned for.** `C12.11`, with the traceback after `L5`. Its closing clause is `until it is fixed no module is listed`.
 4. <a id="m4"></a>**An interrupt.** `C12.15` alone. The process then ends by the interrupt.
@@ -69,15 +75,16 @@ The first line of another failure is a shared one, as [the page of shared messag
 <a id="g23"></a>
 ## Honest limits
 
-1. <a id="x1"></a>**A plugin that the platform's list does not name as enabled is not listed.** The tool knows nothing but that list. [Limit 13 of the feedback tools](FEEDBACK.md#x13) tells which enabled plugins the list was seen to leave out, on which version and day. It was seen again on Claude Code 2.1.352, on 2026-12-31. In a clone of the kit, the list named no module of the kit as enabled, so the tool listed none. The closing line tells how many plugins the list named.
+1. <a id="x1"></a>**A plugin that only the person's own settings enable is left out.** A run of a scenario leaves it out too, as [limit 5 of the runner's page](DIAGNOSE.md#g9) says. So the list and the runs speak of the same plugins.
 2. <a id="x2"></a>**The two files are looked for, not tried.** A plugin of any maker that ships both files is listed. Whether its diagnosis runs shows only when a session starts it.
-3. <a id="x3"></a>**A started program is not the tool's own.** The tool starts `claude` and `git`. What `claude` writes or asks of the network is not held by the tool.
+3. <a id="x3"></a>**The path is the one a run would load.** In a worktree of a project with a file marketplace, it is the worktree's own copy. The hooks of a session there may come from another checkout.
 4. <a id="x4"></a>**An odd path is shown, not given.** A path with a backslash, a line break or a control character is printed escaped. A session cannot open it as printed.
+5. <a id="x5"></a>**The form of Claude Code's own list is the platform's matter.** It was read as [item 3 above](#p3) says on Claude Code 2.1.352, on 2026-12-31. Backstop: where its form changes, the plugins it named are told by `L7`, never dropped in silence. Fallback: a plugin of a file marketplace of the project needs no list.
 
 <a id="g24"></a>
 ## The fixtures
 
-The tests stand in `shared/tests/test_installed.py`, and the entry `shared-tests` of the gate list runs them. A fake `claude` prints the plugin list there, so no test needs a real one. The tool is no gate, so it owes no red-then-green fixture.
+The tests stand in `shared/tests/test_installed.py`, and the entry `shared-tests` of the gate list runs them. The settings and the folder of Claude Code are made up there, so no test needs a real one. The tool is no gate, so it owes no red-then-green fixture.
 
 <a id="g25"></a>
 ## Deferred parts

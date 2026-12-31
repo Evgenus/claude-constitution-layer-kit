@@ -161,6 +161,12 @@ def _checkouts(top: Path, store: Path) -> tuple[Path, ...]:
     return (top, store.parent) if store.name == ".git" else (top,)
 
 
+def tops(folder: Path) -> tuple[Path, ...]:
+    """The folders of the project that `folder` lies in, as `Project.tops` holds them, for a caller that opens
+    no project. Git is only asked; its refusal is `CouldNotRun`."""
+    return _checkouts(*_places(folder, processes.environment()))
+
+
 def _superprojects(top: Path, env: Mapping[str, str]) -> Iterator[Path]:
     """The checkouts that hold this one as a submodule, at any depth, each with git's own folder. The
     question may renew the time of the shared index of a repository around this one; its content stays."""

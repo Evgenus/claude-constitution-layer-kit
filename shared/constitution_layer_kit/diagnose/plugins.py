@@ -38,6 +38,9 @@ class Loaded:
         str, ...
     ]  # why an enabled plugin, or the settings themselves, could not be read, a line each
     off: frozenset[str]  # the plugins that the project's settings switch off under every name they give them
+    not_found: tuple[str, ...] = ()  # the enabled plugins of `missing`, as the settings name them
+    # the files that hold something and could not be read: one of `SETTINGS`, or Claude Code's own list
+    unread: tuple[str, ...] = ()
 
 
 def loaded(project: Path, copy: Path, tops: Sequence[Path], claude_folder: Path) -> Loaded:
@@ -46,13 +49,18 @@ def loaded(project: Path, copy: Path, tops: Sequence[Path], claude_folder: Path)
     enabled: dict[str, object] = {}
     markets: dict[str, object] = {}
     missing: list[str] = []
+    not_found: list[str] = []
+    unread: list[str] = []
     for name in SETTINGS:
         data = _read(project / name)
         if not data and _holds_text(project / name):
             missing.append(messages.o15_settings_unread(name))
+            unread.append(name)
         enabled |= mapping(data.get("enabledPlugins"))
         markets |= mapping(data.get("extraKnownMarketplaces"))
     installed = _installed(claude_folder, tops)
+    if not _read(claude_folder / INSTALLED) and _holds_text(claude_folder / INSTALLED):
+        unread.append(str(claude_folder / INSTALLED))
     plugins: list[Plugin] = []
     for key, on in enabled.items():
         name, _, market = key.partition("@")
@@ -64,10 +72,12 @@ def loaded(project: Path, copy: Path, tops: Sequence[Path], claude_folder: Path)
             plugins.append(Plugin(name, folder))
         else:
             missing.append(messages.o15_plugin_not_found(key))
+            not_found.append(key)
     names = {
         on: {key.partition("@")[0] for key, value in enabled.items() if value is on} for on in (True, False)
     }
-    return Loaded(tuple(plugins), tuple(missing), frozenset(names[False] - names[True]))
+    off = frozenset(names[False] - names[True])
+    return Loaded(tuple(plugins), tuple(missing), off, tuple(not_found), tuple(unread))
 
 
 def manifest_name(folder: Path) -> str | None:

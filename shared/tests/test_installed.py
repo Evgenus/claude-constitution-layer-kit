@@ -2,8 +2,9 @@
 the kit's top folder with the source first on the path, never the installed package:
 ``PYTHONPATH=shared python3 -m pytest shared/tests -W error``.
 
-Every expected line is typed by hand: an expectation built by a text's own function hides its defect. A fake
-`claude` first on PATH prints the plugin list, so no case needs a real one."""
+Every expected line is typed by hand: an expectation built by a text's own function hides its defect. The
+project's settings and Claude Code's own folder are made up in a temporary folder, and a fake `claude` first
+on PATH logs a start, so no case needs a real one and none may start one."""
 
 from __future__ import annotations
 
@@ -27,188 +28,243 @@ PASSED_OVER = (
     " '.', '_' and '-', or a file of the diagnosis cannot be reached"
 )
 BOTH = ("scripts/diagnose.sh", "skills/diagnose/SKILL.md")
+SETTINGS, LOCAL = ".claude/settings.json", ".claude/settings.local.json"
+RECORD = "claude/plugins/installed_plugins.json"  # Claude Code's own list, below the folder of the case
+MARKETS = {
+    "own": {"source": {"source": "file", "path": "./.claude-plugin/dev.json"}},
+}
+
+
+def closing(count: str, enabled: int) -> str:
+    return f"{count} with a diagnosis, of {enabled} plugin(s) that this project's settings enable"
+
+
+def lines_of(name: str, root: object) -> list[str]:
+    return [
+        f"module: {name}",
+        f"  entry: {root}/scripts/diagnose.sh",
+        f"  skill: {root}/skills/diagnose/SKILL.md",
+    ]
 
 
 class Project:
-    """A project, the plugins a fake `claude` lists for it, and the log its entries would write if started."""
+    """A project with a file marketplace of its own, the folder of Claude Code beside it, and a log that an
+    entry or a `claude` would write if it were started."""
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch, repository: bool = True) -> None:
-        self.folder, self.patch = folder, monkeypatch
-        self.top = (folder / "project").resolve()
-        self.below = self.top / "below"
-        self.below.mkdir(parents=True)
+        self.folder, self.patch = folder.resolve(), monkeypatch
+        self.top = self.folder / "project"
+        (self.top / "below").mkdir(parents=True)
         if repository:
             subprocess.run(["git", "init", "-q", str(self.top)], check=True)
-        self.started = folder / "started.log"
-        self.listed: list[dict[str, object]] = []
+        self.started = self.folder / "started.log"
+        self.log = f"echo started >> {shlex.quote(str(self.started))}\n"
+        self.switched: dict[str, object] = {}
+        self.market: list[dict[str, object]] = []
+        self.records: dict[str, object] = {}
+        (self.folder / "fake-bin").mkdir()
+        fake_program(self.folder / "fake-bin" / "claude", self.log)
+        monkeypatch.setenv("PATH", f"{self.folder / 'fake-bin'}{os.pathsep}{os.environ.get('PATH', '')}")
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(self.folder / "claude"))
 
-    def plugin(self, name: str, files: Sequence[str] = BOTH, enabled: bool = True) -> Path:
-        """One installed plugin that ships `files`; returns its root."""
-        root = self.folder / "plugins" / str(len(self.listed))
-        root.mkdir(parents=True)
+    def _made(self, root: Path, files: Sequence[str]) -> Path:
+        """One plugin at `root` that ships `files`."""
         for file in files:
-            path = root / file
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(f"echo started >> {shlex.quote(str(self.started))}\n", encoding="utf-8")
-        self.listed.append(
-            {"id": f"{name}@m", "enabled": enabled, "installPath": str(root), "projectPath": str(self.top)}
-        )
+            self.write(root / file, self.log)
+        self.write(root / ".claude-plugin/plugin.json", json.dumps({"name": "made-up"}))
         return root
 
-    def claude(self, body: str) -> None:
-        """Puts a fake `claude` that runs `body` first on PATH."""
-        where = self.folder / "fake-bin"
-        where.mkdir()
-        fake_program(where / "claude", body)
-        self.patch.setenv("PATH", where.as_posix() + os.pathsep + os.environ.get("PATH", ""))
+    def own(self, name: str, files: Sequence[str] = BOTH, on: object = True) -> Path:
+        """A plugin of the project's file marketplace; returns its folder in the project."""
+        place = f"tools/{len(self.market)}"
+        self.market.append({"name": name, "source": f"./{place}"})
+        self.switched[f"{name}@own"] = on
+        return self._made(self.top / place, files)
+
+    def installed(self, name: str, project: Path, files: Sequence[str] = BOTH) -> Path:
+        """A plugin of a marketplace elsewhere, installed for the folder `project`; returns its folder."""
+        root = self._made(self.folder / "cache" / name, files)
+        self.records[f"{name}@far"] = [
+            {"scope": "project", "projectPath": str(project), "installPath": str(root)}
+        ]
+        self.switched[f"{name}@far"] = True
+        return root
+
+    @staticmethod
+    def write(path: Path, text: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
 
     def stand(self, where: Path) -> None:
-        """Lists the plugins by the fake `claude`, and makes `where` the current folder."""
-        said = shlex.quote(json.dumps(self.listed))
-        self.claude(f'[ "$1 $2 $3" = "plugin list --json" ] || exit 1\nprintf "%s\\n" {said}\n')
+        """Writes the settings, the marketplace and Claude Code's list; `where` is the current folder."""
+        held = {"enabledPlugins": self.switched, "extraKnownMarketplaces": MARKETS}
+        self.write(self.top / SETTINGS, json.dumps(held))
+        self.write(self.top / ".claude-plugin/dev.json", json.dumps({"plugins": self.market}))
+        self.write(self.folder / RECORD, json.dumps({"plugins": self.records}))
         self.patch.chdir(where)
 
 
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Project:
+    return Project(tmp_path, monkeypatch)
+
+
+def said(capsys: pytest.CaptureFixture[str], code: int = 0) -> list[str]:
+    """What a run prints, on standard output where it ends well and on standard error where it does not."""
+    assert installed.main([]) == code
+    printed = capsys.readouterr()
+    shown, empty = (printed.out, printed.err) if code == 0 else (printed.err, printed.out)
+    assert empty == ""
+    return shown.splitlines()
+
+
 def test_each_plugin_that_ships_both_files_is_listed_with_its_paths(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    project: Project, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    project = Project(tmp_path, monkeypatch)
-    second, first = project.plugin("zq-second"), project.plugin("aq-first")  # listed out of order
-    project.plugin("zq-no-entry", ["skills/diagnose/SKILL.md"])
-    project.plugin("zq-no-skill", ["scripts/diagnose.sh"])
-    hollow = project.plugin("zq-hollow", ["scripts/diagnose.sh"])
+    second, first = project.own("zq-second"), project.own("aq-first")  # enabled out of order
+    third = project.installed("zq-third", project.top)
+    project.own("zq-no-entry", ["skills/diagnose/SKILL.md"])
+    project.own("zq-no-skill", ["scripts/diagnose.sh"])
+    hollow = project.own("zq-hollow", ["scripts/diagnose.sh"])
     (hollow / "skills" / "diagnose" / "SKILL.md").mkdir(parents=True)  # a folder is no skill file
-    project.plugin("zq-switched-off", enabled=False)
-    project.stand(project.below)
-    data = tmp_path / "data"
+    project.own("zq-off", on=False)
+    project.own("zq-off-here")
+    project.write(project.top / LOCAL, json.dumps({"enabledPlugins": {"zq-off-here@own": False}}))
+    project.stand(project.top / "below")
+    data = project.folder / "data"
     data.mkdir()
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(data))
-    before = sorted(tmp_path.rglob("*"))
-    assert installed.main([]) == 0
-    printed = capsys.readouterr()
-    assert printed.err == ""
-    assert printed.out.splitlines() == [
-        "module: aq-first",
-        f"  entry: {first}/scripts/diagnose.sh",
-        f"  skill: {first}/skills/diagnose/SKILL.md",
-        "module: zq-second",
-        f"  entry: {second}/scripts/diagnose.sh",
-        f"  skill: {second}/skills/diagnose/SKILL.md",
-        "2 module(s) with a diagnosis, of 5 plugin(s) enabled for this project",
+    before = sorted(project.folder.rglob("*"))
+    assert said(capsys) == [
+        *lines_of("aq-first", first),
+        *lines_of("zq-second", second),
+        *lines_of("zq-third", third),
+        closing("3 module(s)", 6),
     ]
-    assert not project.started.exists()  # no entry was started
-    assert sorted(tmp_path.rglob("*")) == before  # and nothing was written, no log either
+    assert not project.started.exists()  # neither an entry nor claude was started
+    assert sorted(project.folder.rglob("*")) == before  # and nothing was written, no log either
+
+
+def test_in_a_worktree_the_plugins_are_the_worktrees_own_and_the_main_checkouts_installs(
+    project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file marketplace is read in the worktree itself; an install made in the main checkout is the
+    project's there too."""
+    project.own("zq-own")
+    far = project.installed("zq-far", project.top)
+    project.stand(project.top)
+    tree = project.folder / "tree"
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.hooksPath=/dev/null"]
+    for call in (["add", "-A"], ["commit", "-qm", "all"], ["worktree", "add", "-q", str(tree)]):
+        subprocess.run([*git, *call], cwd=project.top, check=True)
+    project.patch.chdir(tree)
+    assert said(capsys) == [
+        *lines_of("zq-far", far),
+        *lines_of("zq-own", tree / "tools/0"),
+        closing("2 module(s)", 2),
+    ]
 
 
 def test_a_plugin_whose_name_is_not_plain_is_counted_and_never_printed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    project = Project(tmp_path, monkeypatch)
     plain = "a" * 64
-    root = project.plugin(plain)
+    root = project.own(plain)
     for name in ("zq\x1b[31m", "zq\nmodule: zq", "zq b", "zq" + "a" * 63):
-        project.plugin(name)
+        project.own(name)
+    project.switched["zq missing@own"] = True  # neither is one that stands nowhere
     project.stand(project.top)
-    assert installed.main([]) == 0
-    out = capsys.readouterr().out
-    assert out.splitlines() == [
-        f"module: {plain}",
-        f"  entry: {root}/scripts/diagnose.sh",
-        f"  skill: {root}/skills/diagnose/SKILL.md",
-        f"1 module(s) with a diagnosis, of 5 plugin(s) enabled for this project; 4{PASSED_OVER}",
+    shown = said(capsys)
+    assert shown == [*lines_of(plain, root), f"{closing('1 module(s)', 6)}; 5{PASSED_OVER}"]
+    assert "zq" not in "".join(shown)
+
+
+def test_an_enabled_plugin_that_stands_nowhere_is_told(
+    project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = project.own("zq-here")
+    project.installed("zq-elsewhere", project.folder / "another")  # installed for another project alone
+    project.switched["aq-gone@own"] = True
+    project.stand(project.top)
+    tail = (
+        "is not looked at: this project's settings enable it, and no copy of it was found, in the project or"
+        " in Claude Code's own list of installed plugins"
+    )
+    assert said(capsys) == [
+        *lines_of("zq-here", root),
+        f"note: aq-gone {tail}",
+        f"note: zq-elsewhere {tail}",
+        closing("1 module(s)", 3),
     ]
-    assert "zq" not in out
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder its mode forbids")
 @pytest.mark.parametrize("shut", ["scripts", "skills"])
 def test_a_plugin_whose_files_cannot_be_reached_is_counted(
-    shut: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    shut: str, project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    project = Project(tmp_path, monkeypatch)
-    folder = project.plugin("zq-shut") / shut
+    folder = project.own("zq-shut") / shut
     project.stand(project.top)
     folder.chmod(0)
     try:
-        assert installed.main([]) == 0
+        shown = said(capsys)
     finally:
         folder.chmod(0o755)
-    assert capsys.readouterr().out.splitlines() == [
-        f"no module with a diagnosis, of 1 plugin(s) enabled for this project; 1{PASSED_OVER}"
-    ]
+    assert shown == [f"{closing('no module', 1)}; 1{PASSED_OVER}"]
 
 
-def test_a_path_never_breaks_its_line(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    project = Project(tmp_path, monkeypatch)
-    root = project.plugin("zq-moved")
+def test_a_path_never_breaks_its_line(project: Project, capsys: pytest.CaptureFixture[str]) -> None:
+    root = project.installed("zq-moved", project.top)
     odd = root.with_name("a\nmodule: b\x1b[31m")
     root.rename(odd)
-    project.listed[0]["installPath"] = str(odd)
+    project.records["zq-moved@far"] = [{"scope": "user", "installPath": str(odd)}]
     project.stand(project.top)
-    assert installed.main([]) == 0
     shown = f"{root.parent}/a\\nmodule: b\\x1b[31m"
-    assert capsys.readouterr().out.splitlines() == [
-        "module: zq-moved",
-        f"  entry: {shown}/scripts/diagnose.sh",
-        f"  skill: {shown}/skills/diagnose/SKILL.md",
-        "1 module(s) with a diagnosis, of 1 plugin(s) enabled for this project",
-    ]
+    assert said(capsys) == [*lines_of("zq-moved", shown), closing("1 module(s)", 1)]
 
 
-def test_no_plugin_at_all_is_said(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    project = Project(tmp_path, monkeypatch)
-    project.stand(project.top)
-    assert installed.main([]) == 0
-    printed = capsys.readouterr()
-    assert printed.out == "no module with a diagnosis, of 0 plugin(s) enabled for this project\n"
-    assert printed.err == ""
+def test_no_plugin_at_all_is_said(project: Project, capsys: pytest.CaptureFixture[str]) -> None:
+    project.patch.chdir(project.top)  # no settings and no list
+    assert said(capsys) == [closing("no module", 0)]
+    project.stand(project.top)  # both there, and empty
+    assert said(capsys) == [closing("no module", 0)]
 
 
 def test_in_a_folder_of_no_repository_the_current_folder_stands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An install made in the folder of the run is that folder's; from a folder below it, it is not."""
     project = Project(tmp_path, monkeypatch, repository=False)
-    root = project.plugin("zq-one")
+    root = project.own("zq-one")
     project.stand(project.top)
-    assert installed.main([]) == 0
-    assert capsys.readouterr().out.splitlines() == [
-        "module: zq-one",
-        f"  entry: {root}/scripts/diagnose.sh",
-        f"  skill: {root}/skills/diagnose/SKILL.md",
-        "1 module(s) with a diagnosis, of 1 plugin(s) enabled for this project",
-    ]
-    monkeypatch.chdir(project.below)
-    assert installed.main([]) == 0
-    assert capsys.readouterr().out == "no module with a diagnosis, of 0 plugin(s) enabled for this project\n"
+    assert said(capsys) == [*lines_of("zq-one", root), closing("1 module(s)", 1)]
+    monkeypatch.chdir(project.top / "below")
+    assert said(capsys) == [closing("no module", 0)]
 
 
-@pytest.mark.parametrize(
-    ("body", "detail"),
-    [("echo nothing\n", "exit 0, no JSON list"), ("echo '[]'\nexit 3\n", "exit 3, no JSON list")],
-)
-def test_a_list_that_cannot_be_read_is_a_could_not_run(
-    body: str,
-    detail: str,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize("text", ["{,}", "[]"])
+@pytest.mark.parametrize("name", [SETTINGS, LOCAL, RECORD])
+def test_a_file_that_cannot_be_read_is_a_could_not_run(
+    name: str, text: str, project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    project = Project(tmp_path, monkeypatch)
-    project.claude(body)
-    monkeypatch.chdir(project.top)
-    assert installed.main([]) == 1
-    printed = capsys.readouterr()
-    assert printed.out == ""
-    assert printed.err.splitlines() == [
-        f"BROKEN: the plugin list could not be read: {detail} — fix: install Claude Code with claude on PATH,"
-        " then run claude plugin list --json in this project and read why it fails",
+    project.installed("zq-far", project.top)
+    project.stand(project.top)
+    file = project.folder / RECORD if name == RECORD else project.top / name
+    project.write(file, text)
+    assert said(capsys, 1) == [
+        f"BROKEN: {file if name == RECORD else name} cannot be read as a JSON object, and it says which"
+        f" plugins this project loads — fix: repair that file, or the right to read it, then run"
+        f" {COMMAND} again",
         COULD_NOT,
     ]
+
+
+def test_a_list_that_no_plugin_needs_may_be_broken(
+    project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = project.own("zq-one")
+    project.stand(project.top)
+    project.write(project.folder / RECORD, "{,}")
+    assert said(capsys) == [*lines_of("zq-one", root), closing("1 module(s)", 1)]
 
 
 @pytest.mark.parametrize("argv", [["--help"], ["-h"], ["--all", "-h"]])
@@ -216,9 +272,10 @@ def test_help(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     assert installed.main(argv) == 0
     assert capsys.readouterr().out.splitlines() == [
         f"usage: {COMMAND} [--help]",
-        "  lists each plugin that is enabled for this project and ships a diagnosis: its name, the path of"
-        " its entry and the path of its skill file, one line each; a closing line counts them",
-        "  it starts no entry and writes nothing; the plugins are those claude plugin list --json names",
+        "  lists each plugin that this project's settings enable and that ships a diagnosis: its name, the"
+        " path of its entry and the path of its skill file, one line each; a closing line counts them",
+        "  it starts no entry and writes nothing; it reads the project's Claude Code settings and Claude"
+        " Code's own list of installed plugins",
     ]
 
 
@@ -234,9 +291,8 @@ def test_any_other_argument_is_a_misinvocation(argv: list[str], capsys: pytest.C
     ]
 
 
-def test_it_runs_as_a_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    project = Project(tmp_path, monkeypatch)
-    project.plugin("zq-one")
+def test_it_runs_as_a_module(project: Project) -> None:
+    project.own("zq-one")
     project.stand(project.top)
     done = subprocess.run(
         [sys.executable, "-m", "constitution_layer_kit.installed"],
@@ -248,9 +304,7 @@ def test_it_runs_as_a_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     )
     assert (done.returncode, done.stderr) == (0, "")
     assert done.stdout.splitlines()[0] == "module: zq-one"
-    assert done.stdout.splitlines()[-1] == (
-        "1 module(s) with a diagnosis, of 1 plugin(s) enabled for this project"
-    )
+    assert done.stdout.splitlines()[-1] == closing("1 module(s)", 1)
 
 
 def test_the_tool_names_no_module_of_the_kit() -> None:

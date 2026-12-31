@@ -4,16 +4,19 @@ A session that is asked for a diagnosis of several modules runs it from inside t
 steps for each module it lists. It is a procedure of the kit as a whole: no module's entry calls it, and one
 module's diagnosis works without it. It takes no argument but ``--help`` or ``-h``.
 
-It lists each plugin that is enabled for the project at the repository's top folder, or at the current
-folder where that is in no repository, and that ships a diagnosis: `ENTRY` and `SKILL`, both regular files
-below the plugin's root. The top folder, the enabled plugins and the rule of the plain name are the feedback
-tools' own, `feedback.plugins`. A plugin whose name is not plain is passed over and only counted, and
-so is one whose files the system will not let be reached: nothing shows that it ships a diagnosis. This code
-names no plugin and no prefix of one.
+It lists each plugin that the settings of the project enable and that ships a diagnosis: `ENTRY` and `SKILL`,
+both regular files below the plugin's root. The project is the repository's top folder, or the current folder
+where that is in no repository. The plugins are found by `diagnose.plugins.loaded`, as a run of a scenario
+finds them: a plugin of a marketplace that is a file or a folder of the project comes from the project, and
+any other from the installed copy that Claude Code's own list names. The settings and that list are read as
+data, since ``claude plugin list --json`` leaves out the plugins of a file marketplace. An enabled plugin
+that is not found is told. One whose name is not plain, by the rule of the feedback tools, is passed over and
+only counted, and so is one whose files the system will not let be reached: nothing shows that it ships a
+diagnosis. This code names no plugin and no prefix of one.
 
-It starts no entry, writes nothing, no log either, and opens no network connection of its own; the plugin
-list is what ``claude plugin list --json`` prints. Every text it prints stands below, a function whose name
-starts with its key, save the shared lines of a failure, which `messages` holds.
+It starts no entry and no program but git, which it asks where the project lies. It writes nothing, no log
+either. Every text it prints stands below, a function whose name starts with its key, save the shared lines
+of a failure, which `messages` holds.
 
 Exit:   0 listed, also where the list is empty; 1 the list could not be made. Never 2: it judges nothing.
 Output: the list and its closing line, or the usage, on stdout; a failure on stderr, its first line with the
@@ -27,14 +30,17 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from . import messages
 from .cli import guarded
+from .diagnose import claude, plugins, project
+from .diagnose.model import CouldNotRun
 from .errors import ConfigurationFailure
-from .feedback import plugins
+from .feedback.plugins import HELP, is_name, top_folder
 from .identity import Identity
 from .messages import echoed, escaped, visible
 from .model import EXIT_GREEN, PREFIX_KEY, Broken, Mode, SharedKey
 from .output import Output
-from .repository import stat_or_none
+from .repository import repo_root, stat_or_none
 
 COMMAND = "python3 -m constitution_layer_kit.installed"  # as a session types it
 ENTRY = ("scripts", "diagnose.sh")  # a diagnosis's entry, by its parts below the plugin's root
@@ -51,16 +57,17 @@ IDENTITY = Identity(
 )
 
 
-# ---------------------------------------------------------------- the texts (L1-L5)
+# ---------------------------------------------------------------- the texts (L1-L7)
 
 
 def l1_usage() -> str:
     """L1. What ``--help`` prints."""
     return (
         f"usage: {COMMAND} [--help]\n"
-        "  lists each plugin that is enabled for this project and ships a diagnosis: its name, the path of"
-        " its entry and the path of its skill file, one line each; a closing line counts them\n"
-        "  it starts no entry and writes nothing; the plugins are those claude plugin list --json names"
+        "  lists each plugin that this project's settings enable and that ships a diagnosis: its name, the"
+        " path of its entry and the path of its skill file, one line each; a closing line counts them\n"
+        "  it starts no entry and writes nothing; it reads the project's Claude Code settings and Claude"
+        " Code's own list of installed plugins"
     )
 
 
@@ -82,7 +89,7 @@ def l3_count(listed: int, enabled: int, unnamed: int) -> str:
         f"; {unnamed} other(s) passed over and not named, since the name is not one of at most 64 ASCII"
         " letters, digits, '.', '_' and '-', or a file of the diagnosis cannot be reached"
     )
-    return f"{count} with a diagnosis, of {enabled} plugin(s) enabled for this project" + (
+    return f"{count} with a diagnosis, of {enabled} plugin(s) that this project's settings enable" + (
         passed if unnamed else ""
     )
 
@@ -101,6 +108,25 @@ def l5_could_not_run() -> str:
     return "BROKEN: the list of installed diagnoses could not be made — no module listed"
 
 
+def l6_unread(file: str) -> Broken:
+    """L6. A file that says which plugins the project loads, and that holds no JSON object the tool can
+    read."""
+    return Broken(
+        SharedKey.C12,
+        f"{visible(escaped(file))} cannot be read as a JSON object, and it says which plugins this project"
+        " loads",
+        f"repair that file, or the right to read it, then run {COMMAND} again",
+    )
+
+
+def l7_not_found(name: str) -> str:
+    """L7. An enabled plugin that stands nowhere. `name` is plain."""
+    return (
+        f"note: {name} is not looked at: this project's settings enable it, and no copy of it was found, in"
+        " the project or in Claude Code's own list of installed plugins"
+    )
+
+
 # ---------------------------------------------------------------- the tool
 
 
@@ -110,30 +136,49 @@ def _ships(files: Sequence[Path]) -> bool:
     return all((found := stat_or_none(path)) is not None and stat.S_ISREG(found.st_mode) for path in files)
 
 
+def _enabled() -> plugins.Loaded:
+    """The plugins the project's settings enable, each with the folder a session would load it from. A file
+    that is needed to tell them and cannot be read is a configuration failure, raised."""
+    top = top_folder()
+    try:
+        tops = project.tops(top) if repo_root(top) else (top,)
+    except CouldNotRun as exc:
+        raise ConfigurationFailure(messages.o10_project(str(top), str(exc))) from exc
+    found = plugins.loaded(top, top, tops, claude.own_folder())
+    for file in found.unread:
+        # Claude Code's own list matters only where a plugin is missing
+        if file in plugins.SETTINGS or found.not_found:
+            raise ConfigurationFailure(l6_unread(file))
+    return found
+
+
 def _listed(argv: Sequence[str], output: Output) -> int:
     output.log_file = None  # the tool writes nothing, where the platform names a data folder too
-    if any(argument in plugins.HELP for argument in argv):
+    if any(argument in HELP for argument in argv):
         output.out(l1_usage())
         return EXIT_GREEN
     if argv:
         raise ConfigurationFailure(l4_refused(argv[0]))
-    enabled = plugins.enabled(plugins.top_folder())
+    enabled = _enabled()
     listed = unnamed = 0
-    for plugin in enabled:
-        name = plugins.name(plugin)
-        entry, skill = plugin.root.joinpath(*ENTRY), plugin.root.joinpath(*SKILL)
-        if not plugins.is_name(name):
-            unnamed += 1
-            continue
+    for plugin in sorted(enabled.plugins, key=lambda each: (each.name, each.folder)):
+        entry, skill = plugin.folder.joinpath(*ENTRY), plugin.folder.joinpath(*SKILL)
         try:
-            ships = _ships((entry, skill))
+            ships = is_name(plugin.name) and _ships((entry, skill))
         except OSError:
             unnamed += 1
             continue
         if ships:
             listed += 1
-            output.out(l2_module(name, entry, skill))
-    output.out(l3_count(listed, len(enabled), unnamed))
+            output.out(l2_module(plugin.name, entry, skill))
+        elif not is_name(plugin.name):
+            unnamed += 1
+    for name in sorted(key.partition("@")[0] for key in enabled.not_found):
+        if is_name(name):
+            output.out(l7_not_found(name))
+        else:
+            unnamed += 1
+    output.out(l3_count(listed, len(enabled.plugins) + len(enabled.not_found), unnamed))
     return EXIT_GREEN
 
 
