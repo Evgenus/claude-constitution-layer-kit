@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from constitution_layer_kit import installed
+from constitution_layer_kit.diagnose import plugins
 from constitution_layer_kit.testing.harness import fake_program
 
 SHARED = Path(__file__).resolve().parent.parent  # the folder that holds the package's source
@@ -44,6 +45,14 @@ def lines_of(name: str, root: object) -> list[str]:
         f"module: {name}",
         f"  entry: {root}/scripts/diagnose.sh",
         f"  skill: {root}/skills/diagnose/SKILL.md",
+    ]
+
+
+def unread(file: str) -> list[str]:
+    return [
+        f"BROKEN: {file} cannot be read as a JSON object, and it says which plugins this project loads — fix:"
+        f" repair that file, or the right to read it, then run {COMMAND} again",
+        COULD_NOT,
     ]
 
 
@@ -184,18 +193,35 @@ def test_an_enabled_plugin_that_stands_nowhere_is_told(
 ) -> None:
     root = project.own("zq-here")
     project.installed("zq-elsewhere", project.folder / "another")  # installed for another project alone
+    (project.own("zq-torn") / ".claude-plugin/plugin.json").write_text("{,}")  # a copy, and no manifest
     project.switched["aq-gone@own"] = True
     project.stand(project.top)
     tail = (
-        "is not looked at: this project's settings enable it, and no copy of it was found, in the project or"
-        " in Claude Code's own list of installed plugins"
+        "is not looked at: this project's settings enable it, and no copy of it with a manifest that can"
+        " be read was found, in the project or in Claude Code's own list of installed plugins"
     )
     assert said(capsys) == [
         *lines_of("zq-here", root),
         f"note: aq-gone {tail}",
         f"note: zq-elsewhere {tail}",
-        closing("1 module(s)", 3),
+        f"note: zq-torn {tail}",
+        closing("1 module(s)", 4),
     ]
+
+
+@pytest.mark.parametrize("file", BOTH)
+@pytest.mark.parametrize(("target", "count"), [("file", 1), ("nothing", 0), ("folder", 0)])
+def test_a_link_counts_as_what_it_leads_to(
+    target: str, count: int, file: str, project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = project.own("zq-linked")
+    (root / file).rename(root / "file")
+    (root / "folder").mkdir()
+    (root / file).symlink_to(root / target)
+    project.stand(project.top)
+    assert said(capsys) == (
+        [*lines_of("zq-linked", root), closing("1 module(s)", 1)] if count else [closing("no module", 1)]
+    )
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder its mode forbids")
@@ -250,12 +276,43 @@ def test_a_file_that_cannot_be_read_is_a_could_not_run(
     project.stand(project.top)
     file = project.folder / RECORD if name == RECORD else project.top / name
     project.write(file, text)
-    assert said(capsys, 1) == [
-        f"BROKEN: {file if name == RECORD else name} cannot be read as a JSON object, and it says which"
-        f" plugins this project loads — fix: repair that file, or the right to read it, then run"
-        f" {COMMAND} again",
-        COULD_NOT,
-    ]
+    assert said(capsys, 1) == unread(str(file) if name == RECORD else name)
+
+
+@pytest.mark.parametrize("name", [SETTINGS, LOCAL, RECORD])
+def test_a_folder_in_the_place_of_such_a_file_is_a_could_not_run(
+    name: str, project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project.installed("zq-far", project.top)
+    project.stand(project.top)
+    file = project.folder / RECORD if name == RECORD else project.top / name
+    file.unlink(missing_ok=True)
+    file.mkdir()
+    assert said(capsys, 1) == unread(str(file) if name == RECORD else name)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder its mode forbids")
+@pytest.mark.parametrize("quiet", [False, True], ids=["this Python", "an is_file that swallows errors"])
+def test_settings_out_of_reach_are_a_could_not_run_and_told_to_a_run(
+    quiet: bool, project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """From Python 3.14 on, `Path.is_file` calls a file absent where the system refuses to look; the second
+    case gives this Python that `is_file`, so the behaviour is held whichever one runs."""
+    project.own("zq-one")
+    project.stand(project.top)
+    if quiet:
+        project.patch.setattr(Path, "is_file", lambda path, **_: os.path.isfile(path))
+    shut = project.top / ".claude"
+    shut.chmod(0)
+    try:
+        shown = said(capsys, 1)
+        found = plugins.loaded(project.top, project.top, [project.top], project.folder / "claude")
+    finally:
+        shut.chmod(0o755)
+    assert shown == unread(SETTINGS)
+    assert found.missing == tuple(
+        f"what `{name}` sets: the file could not be read as settings" for name in (SETTINGS, LOCAL)
+    )
 
 
 def test_a_list_that_no_plugin_needs_may_be_broken(

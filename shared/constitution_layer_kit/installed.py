@@ -120,10 +120,11 @@ def l6_unread(file: str) -> Broken:
 
 
 def l7_not_found(name: str) -> str:
-    """L7. An enabled plugin that stands nowhere. `name` is plain."""
+    """L7. An enabled plugin that stands nowhere, or whose manifest cannot be read. `name` is plain."""
     return (
-        f"note: {name} is not looked at: this project's settings enable it, and no copy of it was found, in"
-        " the project or in Claude Code's own list of installed plugins"
+        f"note: {name} is not looked at: this project's settings enable it, and no copy of it with a"
+        " manifest that can be read was found, in the project or in Claude Code's own list of installed"
+        " plugins"
     )
 
 

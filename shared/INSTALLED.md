@@ -28,7 +28,7 @@ The tool decides what it lists by these rules:
 1. <a id="p1"></a>**The project.** It is the repository's top folder. Where the current folder is in no repository, it is the current folder.
 2. <a id="p2"></a>**Enabled by the project's settings.** The tool reads `.claude/settings.json` and `.claude/settings.local.json` of the project as data. The second wins. A plugin that they switch off is not listed.
 3. <a id="p3"></a>**Where a plugin lies.** The code is that of the runner of a scenario, `loaded` in `diagnose/plugins.py`. A plugin of a marketplace that is a file or a folder of the project is taken from the project. Any other is the installed copy that Claude Code's own list names. That list is `plugins/installed_plugins.json` in the folder `CLAUDE_CONFIG_DIR` names, else in `~/.claude`. In a worktree, a copy installed for the main checkout counts too.
-4. <a id="p4"></a>**A plugin that is not found.** The settings may enable a plugin that stands in neither place. The tool tells it by `L7`.
+4. <a id="p4"></a>**A plugin that is not found.** The settings may enable a plugin that stands in neither place, or one whose manifest is missing or cannot be read. The tool tells it by `L7`.
 5. <a id="p5"></a>**A plain name.** A plugin's name is the part of its id before `@`. A name that is not 1 to 64 ASCII letters, digits, `.`, `_` and `-` is never printed. Such a plugin is only counted.
 6. <a id="p6"></a>**A diagnosis.** The plugin ships `scripts/diagnose.sh` and `skills/diagnose/SKILL.md`. Both are regular files under its root, or links to one. A plugin that lacks one of them is not listed.
 7. <a id="p7"></a>**A file out of reach.** The system may refuse to say whether one of the two files is there. Such a plugin is only counted, since nothing shows that it ships a diagnosis.
@@ -63,19 +63,19 @@ Every text of the tool's own is written out here, word for word, as `installed.p
 | L4 | `l4_refused` | `BROKEN: misinvocation: the list of installed diagnoses takes no argument '{argument}' — fix: run python3 -m constitution_layer_kit.installed with no argument, or python3 -m constitution_layer_kit.installed --help` — the first argument, echoed |
 | L5 | `l5_could_not_run` | `BROKEN: the list of installed diagnoses could not be made — no module listed` — the closing line of every exit 1 |
 | L6 | `l6_unread` | `BROKEN: {file} cannot be read as a JSON object, and it says which plugins this project loads — fix: repair that file, or the right to read it, then run python3 -m constitution_layer_kit.installed again` — `{file}` escaped, a settings file by its place in the project, Claude Code's own list by its whole path. The list counts only where an enabled plugin was not found |
-| L7 | `l7_not_found` | `note: {name} is not looked at: this project's settings enable it, and no copy of it was found, in the project or in Claude Code's own list of installed plugins` |
+| L7 | `l7_not_found` | `note: {name} is not looked at: this project's settings enable it, and no copy of it with a manifest that can be read was found, in the project or in Claude Code's own list of installed plugins` |
 
 The first line of another failure is a shared one, as [the page of shared messages](MESSAGES.md#g3) writes it:
 
 1. <a id="m1"></a>**Git cannot tell the project's main checkout.** `O10.1`, with the name `installed`.
-2. <a id="m2"></a>**The project's folder cannot be found or reached.** `C3` with the name `installed`, `C12.5` or `C12.16`.
+2. <a id="m2"></a>**Git is missing, or the project's folder cannot be found or reached.** `C3` with the name `installed`, `C12.5` or `C12.16`.
 3. <a id="m3"></a>**A failure that nobody planned for.** `C12.11`, with the traceback after `L5`. Its closing clause is `until it is fixed no module is listed`.
 4. <a id="m4"></a>**An interrupt.** `C12.15` alone. The process then ends by the interrupt.
 
 <a id="g23"></a>
 ## Honest limits
 
-1. <a id="x1"></a>**A plugin that only the person's own settings enable is left out.** A run of a scenario leaves it out too, as [limit 5 of the runner's page](DIAGNOSE.md#g9) says. So the list and the runs speak of the same plugins.
+1. <a id="x1"></a>**A plugin that only the person's own settings enable is left out.** Its own entry can still diagnose it, since a run loads the module under diagnosis in any case. The other plugins of a run are those that the project's settings enable, as [limit 5 of the runner's page](DIAGNOSE.md#g9) says.
 2. <a id="x2"></a>**The two files are looked for, not tried.** A plugin of any maker that ships both files is listed. Whether its diagnosis runs shows only when a session starts it.
 3. <a id="x3"></a>**The path is the one a run would load.** In a worktree of a project with a file marketplace, it is the worktree's own copy. The hooks of a session there may come from another checkout.
 4. <a id="x4"></a>**An odd path is shown, not given.** A path with a backslash, a line break or a control character is printed escaped. A session cannot open it as printed.

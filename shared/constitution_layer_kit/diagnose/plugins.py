@@ -10,11 +10,13 @@ the rest of those settings."""
 from __future__ import annotations
 
 import os
+import stat
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from .. import messages
+from ..repository import stat_or_none
 from .copying import CLAUDE, LOCAL_SETTINGS
 from .stream import listed, mapping, parsed
 
@@ -125,14 +127,23 @@ def _installed(claude_folder: Path, tops: Sequence[Path]) -> dict[str, Path]:
 def _holds_text(path: Path) -> bool:
     """Whether a settings file that gave nothing holds something all the same: one that is empty, or an empty
     object, sets nothing, and any other could not be read."""
-    try:
-        return path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip() not in ("", "{}")
-    except OSError:
-        return True
+    held = _bytes(path)
+    return held is None or held.decode("utf-8", "replace").strip() not in ("", "{}")
 
 
 def _read(path: Path) -> dict[str, object]:
+    return parsed(_bytes(path) or b"") or {}
+
+
+def _bytes(path: Path) -> bytes | None:
+    """What a file holds: nothing where it is absent, and None where something stands there that cannot be
+    read as a file, or the system will not say what does. `stat_or_none` tells the two apart on every Python;
+    `Path.is_file` calls both absent from 3.14 on. What is no regular file is never opened: a pipe has no
+    end."""
     try:
-        return parsed(path.read_bytes()) or {} if path.is_file() else {}
+        found = stat_or_none(path)
+        if found is None:
+            return b""
+        return path.read_bytes() if stat.S_ISREG(found.st_mode) else None
     except OSError:
-        return {}
+        return None
