@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
     " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>]"
+    " [--scratch <folder>], and all but --copy with [--keep | --keep-in <folder>]"
 )
 HELP = ("--help", "-h")
 # Claude Code's own variable for its model. A session under test never gets it: the name goes to it as the
@@ -60,6 +60,9 @@ def _asked(argv: Sequence[str]) -> Namespace:
     parser.add_argument("--model", metavar="NAME")
     parser.add_argument("--no-reader", action="store_true")
     parser.add_argument("--scratch", metavar="FOLDER")
+    keeping = parser.add_mutually_exclusive_group()
+    keeping.add_argument("--keep", action="store_true")
+    keeping.add_argument("--keep-in", metavar="FOLDER")
     parser.add_argument("project", nargs="?", default=".", metavar="PROJECT")
     asked = parser.parse_intermixed_args(list(argv))
     if (asked.run is None) != (asked.credential is None):
@@ -68,6 +71,8 @@ def _asked(argv: Sequence[str]) -> Namespace:
         parser.error("--no-reader goes with --run")
     if asked.model is not None and asked.run is None and not asked.scenarios:
         parser.error("--model goes with --run or --scenarios")
+    if asked.copy is not None and (asked.keep or asked.keep_in is not None):
+        parser.error("--keep and --keep-in go with --checks, --scenarios or --run")
     return asked
 
 
@@ -111,9 +116,12 @@ def _made(
     preflight.check()
     # Necessary here, not at the top: these import the declared library, and only after the preflight does a
     # missing one become its designed message instead of a traceback.
-    from . import edits, project, report, runs, scenario  # noqa: PLC0415
+    from . import edits, kept, project, report, runs, scenario  # noqa: PLC0415
 
-    with project.opened(folder, scratch) as found:
+    wanted = None
+    if asked.keep or asked.keep_in is not None:
+        wanted = kept.Wanted(None if asked.keep else here / asked.keep_in)
+    with project.opened(folder, scratch, wanted) as found:
         if asked.checks:
             report.run(found, checks(), output.out)
         elif asked.copy is not None:

@@ -17,7 +17,7 @@ from ..errors import ConfigurationFailure
 from ..identity import Identity
 from ..model import Dials
 from ..territory import Matcher
-from . import copying, files, processes
+from . import copying, files, kept, processes
 from .model import CouldNotRun, Ran
 
 # The git commands run in the real checkout. Two of them can write too, so their reading form is asked for.
@@ -25,13 +25,12 @@ READS = frozenset(
     "cat-file check-attr config log ls-files remote rev-list rev-parse status symbolic-ref".split()
 )
 READING_FORM = {"config": "--list", "symbolic-ref": "--quiet"}
-TEMPORARY = ("TMPDIR", "TEMP", "TMP")  # the variables that name the system's temporary folder
 
 
 @dataclass
 class Project:
     root: Path  # the real checkout: read only
-    scratch: Path  # the one folder written in
+    scratch: Path  # the folder a run works in
     env: Mapping[str, str]  # what each process of the run gets
     gate: Identity
     matcher: Matcher  # the shared reader of gitignore patterns
@@ -39,6 +38,7 @@ class Project:
     shut: tuple[Path, ...]  # every folder that counts as the project, where nothing is written
     homes: list[Path] = field(default_factory=list)  # the folders of the copies made
     limits: list[str] = field(default_factory=list)  # what this run could not see here, told at its end
+    keep: kept.Keep | None = None  # where its data file goes, and None where nobody asked for one
 
     @property
     def scripts(self) -> Path:
@@ -112,9 +112,10 @@ def plain_text(path: Path) -> str | None:
 
 
 @contextmanager
-def opened(folder: Path, scratch: Path | None = None) -> Iterator[Project]:
+def opened(folder: Path, scratch: Path | None = None, wanted: kept.Wanted | None = None) -> Iterator[Project]:
     """The project of one run, for the gate the scope in progress declares. With no scratch folder it makes
-    one of its own in the system's temporary folder. The copies go at the end, and that folder too."""
+    one of its own in the system's temporary folder. The copies go at the end, and that folder too.
+    What `wanted` asks for, the folder of the data files, stays."""
     folder = Path(os.path.realpath(folder))
     env = processes.environment()
     try:
@@ -134,13 +135,18 @@ def opened(folder: Path, scratch: Path | None = None) -> Iterator[Project]:
         place = _made(scratch, shut)
         env["TMPDIR"] = str(place)
         homes: list[Path] = []
+        keep: kept.Keep | None = None
         try:
+            if wanted is not None:
+                keep = kept.begun(wanted, top, shut, env)
             with processes.in_this_process(env, place), Matcher() as matcher:
-                yield Project(top, place, env, identity.current(), matcher, tops, shut, homes)
+                yield Project(top, place, env, identity.current(), matcher, tops, shut, homes, keep=keep)
         finally:
             ignore_signals()
             for home in homes if scratch is not None else [place]:  # each one a folder this run made
                 files.gone(home)
+            if keep is not None:
+                keep.closed()
 
 
 def _places(folder: Path, env: Mapping[str, str]) -> tuple[Path, Path]:
@@ -165,13 +171,12 @@ def _superprojects(top: Path, env: Mapping[str, str]) -> Iterator[Path]:
 
 
 def _made(asked: Path | None, project: Sequence[Path]) -> Path:
-    """The scratch folder, refused inside the project before anything is made there. Python tries a temporary
-    folder by a file of its own, so the folders the environment names are asked about first."""
-    named = [Path(os.environ[name]) for name in TEMPORARY if os.environ.get(name)]
-    for place in [asked] if asked is not None else named:
-        _refuse(place, project)
-    if asked is None:
-        _refuse(Path(tempfile.gettempdir()), project)
+    """The scratch folder, refused inside the project before anything is made there."""
+    refused = messages.o10_scratch_inside
+    if asked is not None:
+        files.outside(asked, project, refused)
+    else:
+        files.temporary(project, refused)
     try:
         if asked is None:
             return Path(os.path.realpath(tempfile.mkdtemp(prefix="diagnose-")))
@@ -182,9 +187,3 @@ def _made(asked: Path | None, project: Sequence[Path]) -> Path:
             messages.o10_no_scratch(where, exc.strerror or type(exc).__name__)
         ) from exc
     return Path(os.path.realpath(asked))
-
-
-def _refuse(place: Path, project: Sequence[Path]) -> None:
-    real = Path(os.path.realpath(place))
-    if files.lies_in(real, project):
-        raise ConfigurationFailure(messages.o10_scratch_inside(str(real)))

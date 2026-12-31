@@ -709,7 +709,7 @@ def test_k10(play: Callable[..., None]) -> None:
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
     " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>]"
+    " [--scratch <folder>], and all but --copy with [--keep | --keep-in <folder>]"
 )
 
 

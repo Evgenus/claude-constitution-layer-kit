@@ -1054,6 +1054,34 @@ def o10_no_scratch(path: str, reason: str) -> Broken:
     )
 
 
+def o10_keep_inside(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the folder {visible(escaped(path))} for the data files lies inside the project, which is"
+        " only read",
+        "name a folder outside the project: --keep-in <folder>",
+    )
+
+
+def o10_no_keep(path: str, reason: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the folder {visible(escaped(path))} for the data files cannot be made or written in"
+        f" ({echoed(reason)})",
+        "name a folder you can write in, outside the project: --keep-in <folder>",
+    )
+
+
+def o10_keep_name(name: str) -> Broken:
+    """`name`: the module's, or the key of a scenario."""
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: `{visible(echoed(name))}` cannot stand in the name of a data file, which takes letters of"
+        " A to Z or a to z, digits and `. _ -` alone",
+        "run it without --keep and --keep-in, and tell the module's author, since the name is the module's",
+    )
+
+
 def o10_nothing_made() -> str:
     return "BROKEN: the run could not be made — no verdict is given"
 
@@ -1274,8 +1302,11 @@ def o11_help(entry: str, usage: str) -> str:
         "  --model       with --run or --scenarios: the model that a scenario's session runs on; without it"
         " the variable ANTHROPIC_MODEL names one, else the project's settings, else the account\n"
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
-        "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
-        " at the end"
+        "  --keep        with --checks, --scenarios or --run: write what it tells into a data file too, in a"
+        " new folder outside the project, which stays\n"
+        "  --keep-in     the same, in a folder that you name, outside the project\n"
+        "  --scratch     the folder to work in, outside the project; by default one of its own, removed at"
+        " the end"
     )
 
 
@@ -1435,7 +1466,7 @@ STEP_MAX = 600  # a call or a hook that a person reads: longer than `SHOWN_MAX`
 
 
 def _cut(value: str) -> str:
-    return value if len(value) <= STEP_MAX else value[:STEP_MAX] + f"… [{len(value)} characters]"
+    return o28_cut(value, STEP_MAX)
 
 
 def o14_facts(version: str, model: str, seconds: float, cost: float | None) -> str:
@@ -2127,3 +2158,57 @@ def o27_wrong(ends: Mapping[str, str]) -> str:
 def o27_setting(sentence: str) -> str:
     """Said after the ends, where the scenario names a dial for the end of the run."""
     return f"  A setting that can settle such a run: {visible(sentence)}"
+
+
+# the data file that a form writes on request, told before the closing line
+
+
+def o28_folder(path: str) -> str:
+    """Said where `--keep` made the folder."""
+    return (
+        f"The data files of this diagnosis are kept in {visible(escaped(path))}. Give this folder to each"
+        f" later form of it: --keep-in {visible(shlex.quote(path))}"
+    )
+
+
+def o28_file(path: str) -> str:
+    return f"What this form tells is kept as data in {visible(escaped(path))}"
+
+
+def o28_not_written(folder: str, reason: str) -> str:
+    return (
+        f"The data file could not be written in {visible(escaped(folder))}: {visible(echoed(reason))}. What"
+        " is told here stands, and no file holds it."
+    )
+
+
+def o28_cut(value: str, longest: int) -> str:
+    """A text of a call as a data file keeps it, and as a report tells it: cut, with its whole length."""
+    return value if len(value) <= longest else value[:longest] + f"… [{len(value)} characters]"
+
+
+# why a data file cannot be taken
+
+
+def o28_no_file(biggest: int) -> str:
+    return f"it is no plain file that can be read, or it is bigger than {biggest} bytes"
+
+
+def o28_no_json() -> str:
+    return "it holds no JSON object"
+
+
+def o28_format(known: int) -> str:
+    return f"its `format` is not {known}, the one that this release reads"
+
+
+def o28_kind(kinds: Sequence[str]) -> str:
+    return f"its `kind` is none of {', '.join(f'`{kind}`' for kind in kinds)}"
+
+
+def o28_lacks(field: str) -> str:
+    return f"it has no field `{field}`"
+
+
+def o28_other_name() -> str:
+    return "its name is not the one of what it holds"

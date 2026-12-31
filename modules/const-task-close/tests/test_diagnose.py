@@ -1790,7 +1790,7 @@ def test_whole_run(play: Callable[..., None]) -> None:
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
     " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>]"
+    " [--scratch <folder>], and all but --copy with [--keep | --keep-in <folder>]"
 )
 NO_PYTHON = (
     "BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer"
@@ -1816,8 +1816,11 @@ def entry_help(small: Small) -> None:
         "  --model       with --run or --scenarios: the model that a scenario's session runs on; without it"
         " the variable ANTHROPIC_MODEL names one, else the project's settings, else the account\n"
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself\n"
-        "  --scratch     the one folder to write in, outside the project; by default one of its own, removed"
-        " at the end\n"
+        "  --keep        with --checks, --scenarios or --run: write what it tells into a data file too, in a"
+        " new folder outside the project, which stays\n"
+        "  --keep-in     the same, in a folder that you name, outside the project\n"
+        "  --scratch     the folder to work in, outside the project; by default one of its own, removed at"
+        " the end\n"
     )
     same((done.code, done.stdout, done.stderr), (0, text, ""))
 
@@ -1827,6 +1830,16 @@ def entry_misused(small: Small) -> None:
     broken(small.entry(), f"BROKEN: misinvocation: {unrequired} — fix: {USAGE}")
     unknown = "unrecognized arguments: --scan"
     broken(small.entry("--checks", ".", "--scan"), f"BROKEN: misinvocation: {unknown} — fix: {USAGE}")
+    both = "argument --keep-in: not allowed with argument --keep"
+    done = small.entry("--checks", "--keep", "--keep-in", str(small.home / "kept"))
+    broken(done, f"BROKEN: misinvocation: {both} — fix: {USAGE}")
+    alone = "--keep and --keep-in go with --checks, --scenarios or --run"
+    for keeps in (("--keep",), ("--keep-in", str(small.home / "kept"))):
+        done = small.entry("--copy", str(small.home / "copy"), *keeps)
+        line = f"BROKEN: misinvocation: {alone} — fix: {USAGE}"
+        same((done.code, done.stdout), (1, ""))
+        same(done.stderr, f"{line}\nBROKEN: the run could not be made — no verdict is given\n")
+    same([(small.home / name).exists() for name in ("kept", "copy")], [False, False])
 
 
 def entry_without_python_or_a_library(small: Small) -> None:
@@ -1910,6 +1923,84 @@ def entry_scratch_that_cannot_be_made(small: Small) -> None:
     broken(small.entry("--checks", "--scratch", str(place)), line)
 
 
+def entry_keeps_in_a_new_folder(small: Small, own_scratch: bool) -> None:
+    """In the system's temporary folder, outside the project and the scratch folder. It stays with its one
+    file, and the scratch folder goes."""
+    temporary = small.home / "tmp"
+    temporary.mkdir()
+    small.patch.setenv("TMPDIR", str(temporary))
+    before = state(small.root)
+    given = [] if own_scratch else ["--scratch", str(small.scratch)]
+    done = small.entry("--checks", "--keep", *given)
+    same((done.code, done.stderr), (0, ""))
+    unchanged(before, small.root)
+    (folder,) = temporary.iterdir()
+    file = folder / "const-task-close.checks.1.json"
+    same(list(folder.iterdir()), [file])
+    *_, first, second, closing = done.stdout.splitlines()
+    wanted = (
+        f"The data files of this diagnosis are kept in {folder}. Give this folder to each later form of it:"
+        f" --keep-in {folder}"
+    )
+    same((first, second), (wanted, f"What this form tells is kept as data in {file}"))
+    held = json.loads(file.read_text())
+    same([check["key"] for check in held["checks"]], list(CHECKS))
+    counts = held["counts"]
+    ran = counts["checks"] - counts["stopped"] - counts["idle"]
+    same(
+        closing,
+        f"{ran} of {counts['checks']} checks ran, {counts['stopped']} could not, {counts['idle']} had nothing"
+        f" to look at. finding: {counts['finding']}, fact: {counts['fact']}, relay: {counts['relay']}",
+    )
+
+
+def entry_keeps_in_a_named_folder(small: Small) -> None:
+    """One that is not there yet. Each form gets a file of its own, and no word of a new folder."""
+    folder = small.home / "far/kept"
+    for number in (1, 2):
+        done = small.entry("--checks", "--keep-in", "../far/kept")
+        same((done.code, done.stderr), (0, ""))
+        file = folder / f"const-task-close.checks.{number}.json"
+        same(done.stdout.splitlines()[-2], f"What this form tells is kept as data in {file}")
+        assert "The data files of this diagnosis" not in done.stdout, done.stdout
+        same(len(list(folder.iterdir())), number)
+
+
+def entry_keeps_nothing_in_the_project(small: Small) -> None:
+    """Refused before a check runs, by the path that is named and by the system's temporary folder, and in the
+    main checkout of a worktree too. So is a folder that cannot be made, or not written in."""
+    line = (
+        "BROKEN: const-task-close: the folder {} for the data files lies inside the project, which is only"
+        " read — fix: name a folder outside the project: --keep-in <folder>"
+    )
+    small.git("worktree", "add", "-q", str(small.home / "tree"), "-b", "work/y")
+    before = state(small.root, small.home / "tree")
+    for project_folder, folder in (
+        (small.root, small.root / "kept"),
+        (small.root / "src", small.root),
+        (small.home / "tree", small.root / "kept"),
+        (small.home / "tree", small.home / "tree/kept"),
+    ):
+        done = small.entry("--checks", str(project_folder), "--keep-in", str(folder))
+        broken(done, line.format(folder))
+    plain = small.home / "plain"
+    plain.write_text("x\n")
+    shut = small.home / "shut"
+    shut.mkdir(mode=0o500)
+    cannot = (
+        "BROKEN: const-task-close: the folder {} for the data files cannot be made or written in ({}) — fix:"
+        " name a folder you can write in, outside the project: --keep-in <folder>"
+    )
+    broken(small.entry("--checks", "--keep-in", str(plain)), cannot.format(plain, "File exists"))
+    if os.geteuid() != 0:
+        broken(small.entry("--checks", "--keep-in", str(shut)), cannot.format(shut, "Permission denied"))
+    small.patch.setenv("TMPDIR", str(small.root / "src"))
+    broken(
+        small.entry("--checks", "--keep", "--scratch", str(small.scratch)), line.format(small.root / "src")
+    )
+    unchanged(before, small.root, small.home / "tree")
+
+
 @item(66, "the entry's command line: the help, and each way the run cannot be made, exit 1")
 def test_entry(play: Callable[..., None]) -> None:
     play(
@@ -1920,6 +2011,10 @@ def test_entry(play: Callable[..., None]) -> None:
         entry_scratch_inside_the_project,
         entry_meets_no_program_of_the_project,
         entry_scratch_that_cannot_be_made,
+        partial(entry_keeps_in_a_new_folder, own_scratch=True),
+        partial(entry_keeps_in_a_new_folder, own_scratch=False),
+        entry_keeps_in_a_named_folder,
+        entry_keeps_nothing_in_the_project,
     )
 
 

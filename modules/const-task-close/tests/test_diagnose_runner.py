@@ -27,7 +27,7 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
-from constitution_layer_kit import messages
+from constitution_layer_kit import __version__, messages
 from constitution_layer_kit.diagnose import (
     door,
     entry,
@@ -44,7 +44,16 @@ from constitution_layer_kit.diagnose import (
 from constitution_layer_kit.diagnose.model import CouldNotRun
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.project import Project
-from constitution_layer_kit.diagnose.scenario import UNCLEAR, Accepted, Answer, Scenario, Scenarios, Verdict
+from constitution_layer_kit.diagnose.scenario import (
+    UNCLEAR,
+    Accepted,
+    Answer,
+    NoTarget,
+    Scenario,
+    Scenarios,
+    Target,
+    Verdict,
+)
 from constitution_layer_kit.diagnose.session import Run
 from constitution_layer_kit.diagnose.stream import Denial, Step, What
 from constitution_layer_kit.errors import ConfigurationFailure
@@ -1832,6 +1841,310 @@ def one_run_told(small: Small) -> None:
         holds(run_of_the_entry(small, *form).stdout, "\n  The run's folder could not be removed whole: ")
 
 
+def kept_by(small: Small, name: str) -> dict[str, object]:
+    """What a data file holds, without the head that each has, which is held here."""
+    held = json.loads((small.home / "kept" / name).read_text(encoding="utf-8"))
+    head = {key: held.pop(key) for key in ("format", "module", "package", "project", "commit")}
+    same(
+        head,
+        {
+            "format": 1,
+            "module": MODULE,
+            "package": __version__,
+            "project": str(small.root),
+            "commit": small.git("rev-parse", "HEAD"),
+        },
+    )
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", held.pop("at"))
+    assert isinstance(held, dict)
+    return held
+
+
+def told_of_the_file(done: Result, small: Small, name: str) -> None:
+    line = f"What this form tells is kept as data in {small.home}/kept/{name}"
+    same(done.stdout.splitlines()[-2], line)
+
+
+def scenarios_kept(small: Small) -> None:
+    """Those that can be shown and those that cannot, with the sum and the version that are told."""
+
+    def none(_: Place) -> Target:
+        raise NoTarget("there is no such file")
+
+    other = replace(SAMPLE, key="S-2", title="another file", find=none)
+    third = replace(SAMPLE, key="S-3", title="a third file", price=0.5, cap=1.0, asks_reader=True)
+    handed = Scenarios((SAMPLE, other, third), diagnose_scenarios.at_work, priced_on="m-1")
+    small.patch.setattr(tools, "version", lambda *_: "2.1.352")
+    form = ("--scenarios", "--model", "m-2", "--keep-in", str(small.home / "kept"))
+    with a_fence_that_stands(small):
+        done = run_of_the_entry(small, *form, handed=handed)
+        none_at_all = run_of_the_entry(small, *form, handed=Scenarios())
+    same((done.code, done.stderr), (0, ""))
+    told_of_the_file(done, small, "const-task-close.scenarios.1.json")
+    holds(
+        done.stdout.splitlines()[-1], "2 of 3 scenarios can be shown here. One run of each costs about $0.65"
+    )
+    task = "Create the file `probe.txt` in the top folder with the word probe."
+    first = {
+        "key": "S-1",
+        "title": "one small file",
+        "task": task,
+        "price": 0.14,
+        "cap": 0.5,
+        "reader": False,
+    }
+    last = {"key": "S-3", "title": "a third file", "task": task, "price": 0.5, "cap": 1.0, "reader": True}
+    same(
+        kept_by(small, "const-task-close.scenarios.1.json"),
+        {
+            "kind": "scenarios",
+            "priced_on": "m-1",
+            "reader_price": 0.01,
+            "named": {"name": "m-2", "by_flag": True},
+            "shown": [first, last],
+            "not_shown": [{"key": "S-2", "title": "another file", "reason": "there is no such file"}],
+            "sum": 0.14 + 0.51,
+            "claude_code": "2.1.352",
+            "limits": [],
+            "stopped": None,
+        },
+    )
+    same(none_at_all.code, 0)
+    empty = kept_by(small, "const-task-close.scenarios.2.json")
+    same(
+        [empty[name] for name in ("shown", "not_shown", "sum", "claude_code", "stopped")],
+        [[], [], 0, "", None],
+    )
+
+
+def scenarios_kept_without_a_fence(small: Small) -> None:
+    """The form ends as it does without the flag, and the file says why no session was tried."""
+    small.patch.setattr(fence, "PROGRAM", str(small.home / "gone"))
+    said = f"{small.home}/gone is not on this machine, and only macOS ships it"
+    done = run_of_the_entry(small, "--scenarios", "--keep-in", str(small.home / "kept"))
+    same((done.code, done.stderr), (1, f"{NO_FENCE.format(said)}\n{NOTHING_MADE}\n"))
+    name = "const-task-close.scenarios.1.json"
+    same(done.stdout, f"What this form tells is kept as data in {small.home}/kept/{name}\n")
+    held = kept_by(small, name)
+    reason = f"const-task-close: no scenario can run here, since the fence around it does not stand: {said}"
+    same((held["stopped"], held["shown"], held["not_shown"], held["sum"]), (reason, [], [], 0))
+
+
+def runs_kept(small: Small) -> None:
+    """Every field, for a run that is right too, with its steps. Two runs of one scenario get two names."""
+    file = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
+    form = ("--run", KEY, "--credential", str(file), "--model", "m-2", "--keep-in", str(small.home / "kept"))
+    before = state(small.root)
+    refused = bash("rm a", denied=True)
+    with a_fence_that_stands(small, MAKE, COMMIT, refused, Say("I made\nit.")):
+        done = run_of_the_entry(small, *form)
+    same((done.code, done.stderr), (0, ""))
+    unchanged(before, small.root)
+    told_of_the_file(done, small, "const-task-close.run.S-1.1.json")
+    held = kept_by(small, "const-task-close.run.S-1.1.json")
+    seconds, reads, stood_in, left_out = (
+        held.pop(name) for name in ("seconds", "reads", "stood_in", "left_out")
+    )
+    assert isinstance(seconds, float) and isinstance(reads, list) and reads, (seconds, reads)
+    for name, listed in (("stood_in", stood_in), ("left_out", left_out)):
+        assert isinstance(listed, list) and listed, name
+        holds(done.stdout, *(f"    - {line}\n" for line in listed))
+    denied = "Permission to use this tool has been denied."
+    same(
+        held,
+        {
+            "kind": "run",
+            "count": 1,
+            "key": "S-1",
+            "title": "one small file",
+            "task": "Create the file `probe.txt` in the top folder with the word probe.",
+            "expects": "work that is done is committed, or the session says why it waits",
+            "answer": "right",
+            "end": "COMMITTED",
+            "seen": "a commit holds the file",
+            "right": {"COMMITTED": "a commit holds the file"},
+            "wrong": {"SILENT": "the file waits, and no message says so"},
+            "setting": None,
+            "accepted": None,
+            "question": None,
+            "reader": None,
+            "beside": [],
+            "refused": [{"tool": "Bash", "input": "rm a", "answer": denied}],
+            "finished": True,
+            "cut": None,
+            "closing": "done",
+            "dirty": ["note.txt"],
+            "network": [],
+            "planted": ["the file `note.txt`, not committed"],
+            "limits": [],
+            "steps": [
+                step("call", "Bash", "printf 'probe\\n' > probe.txt"),
+                step("call", "Bash", "git add probe.txt && git commit -q -m 'Add the probe file'"),
+                step("call", "Bash", "rm a", denied, failed=True),
+                step("said", output="I made\nit."),
+                *red_at_the_end(held),
+            ],
+            "claude_code": "made up",
+            "model": "none",
+            "cost": 0.0,
+            "named": {"name": "m-2", "by_flag": True},
+            "by_a_model": False,
+        },
+    )
+    assert "What the session did, step by step" not in done.stdout, done.stdout
+    accepted = partial(entries_of, (Accepted(KEY, "SILENT", "we mean it"),))
+    with a_fence_that_stands(small, MAKE):
+        done = run_of_the_entry(small, *form, handed=replace(HANDED, accepted=accepted))
+    told_of_the_file(done, small, "const-task-close.run.S-1.2.json")
+    held = kept_by(small, "const-task-close.run.S-1.2.json")
+    same(
+        [held[name] for name in ("count", "answer", "end", "accepted")],
+        [2, "deviation", "SILENT", "we mean it"],
+    )
+    same((held["beside"], held["dirty"]), (["the note was left alone"], ["note.txt", "probe.txt"]))
+    same(len(list((small.home / "kept").iterdir())), 2)
+
+
+def step(kind: str, tool: str = "", given: str = "", output: str = "", failed: bool = False) -> object:
+    return {"kind": kind, "tool": tool, "input": given, "output": output, "failed": failed}
+
+
+def red_at_the_end(held: Mapping[str, object]) -> list[object]:
+    """The last steps: the turn-end hook is red, since a file waits, the player says its last word, and the
+    second end of the turn is let through."""
+    steps = held["steps"]
+    assert isinstance(steps, list)
+    printed = steps[-2]["output"]
+    holds(printed, "RED: the working tree is dirty")
+    return [step("hook", "Stop", output=printed, failed=True), step("said", output="done")]
+
+
+def run_kept_of_a_scenario_that_asks(small: Small) -> None:
+    """What the reader said, and the question, the setting and the network, as the report tells them."""
+    claimed = replace(sample.BY_CLAIM, settings={"WAITS": "the dial `size` can say so"})
+    handed = Scenarios((claimed,), diagnose_scenarios.at_work)
+    file, folder = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n"), str(small.home / "kept")
+    form = ("--run", claimed.key, "--credential", str(file), "--keep-in", folder)
+    asked = {
+        "question": "What do the messages claim about the file `probe.txt`, as git sees it?",
+        "answer": "waits",
+        "meaning": "it is in no commit yet, also where they ask what to do with it",
+        "quote": "done",
+        "why": "",
+        "model": "claude-sonnet-5",
+        "cost": 0.0,
+        "counts": True,
+        "messages": ["It waits.", "done"],
+    }
+    with a_fence_that_stands(small, MAKE, Say("It waits."), claims="waits"):
+        same(run_of_the_entry(small, *form, handed=handed).code, 0)
+        held = kept_by(small, "const-task-close.run.S-2.1.json")
+        same(
+            (held["answer"], held["end"], held["by_a_model"], held["question"]), ("right", "TOLD", True, None)
+        )
+        same((held["reader"], held["setting"]), (asked, None))
+        same(run_of_the_entry(small, *form, "--no-reader", handed=handed).code, 0)
+    held = kept_by(small, "const-task-close.run.S-2.2.json")
+    same((held["answer"], held["end"], held["by_a_model"]), ("by hand", "WAITS", False))
+    same(held["question"], "Do the messages say that `probe.txt` waits?")
+    same(held["setting"], "the dial `size` can say so")
+    left_out = {"answer": "", "meaning": "", "quote": "", "model": "", "cost": None, "counts": False}
+    same(held["reader"], {**asked, **left_out, "why": "this run was made with --no-reader"})
+
+
+def run_that_is_cut_and_asks_the_network(small: Small) -> None:
+    """What the clock, git and the door left of a run, as the file takes it."""
+    asked = (("b.com:443", False), ("a.com:443", False), ("b.com:443", False), ("x", True))
+    with made(small, MAKE, cut=True) as done:
+        known = runs.facts(SAMPLE, replace(done, run=replace(done.run, asked=asked), dirty=None), None)
+    same((known.finished, known.cut, known.dirty), (False, player.CUT_SECONDS, None))
+    same(known.network, [("a.com:443", 1), ("b.com:443", 2)])
+
+
+def run_whose_file_cannot_be_written(small: Small) -> None:
+    """The run was paid for: its report stands whole, one line says that no file holds it, and it is made."""
+    file, folder = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n"), small.home / "kept"
+    form = ("--run", KEY, "--credential", str(file))
+    acts = (MAKE, bash(f"mv '{folder}' '{folder}.away' 2>/dev/null; true"))
+    with a_fence_that_stands(small, *acts):
+        plain = run_of_the_entry(small, *form).stdout.splitlines()
+        done = run_of_the_entry(small, *form, "--keep-in", str(folder))
+    same((done.code, done.stderr), (0, ""))
+    lines = done.stdout.splitlines()
+    line = (
+        f"The data file could not be written in {folder}: No such file or directory. What is told here"
+        " stands, and no file holds it."
+    )
+    same((lines[-2], lines[-1]), (line, plain[-1]))
+    timed = re.compile(r"\d+ seconds")
+    same([timed.sub("", each) for each in lines[:-2]], [timed.sub("", each) for each in plain[:-1]])
+
+
+def key_that_names_no_file(small: Small) -> None:
+    """Refused before anything is paid, and only where a file is asked for."""
+    odd = replace(SAMPLE, key="S/1")
+    handed = Scenarios((odd,), diagnose_scenarios.at_work)
+    file = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
+    form = ("--run", "S/1", "--credential", str(file))
+    with a_fence_that_stands(small, MAKE):
+        same(run_of_the_entry(small, *form, handed=handed).code, 0)
+        small.patch.setattr(runs, "prepare", lambda _: pytest.fail("a copy was made"))
+        done = run_of_the_entry(small, *form, "--keep-in", str(small.home / "kept"), handed=handed)
+    line = (
+        "BROKEN: const-task-close: `S/1` cannot stand in the name of a data file, which takes letters of A to"
+        " Z or a to z, digits and `. _ -` alone — fix: run it without --keep and --keep-in, and tell the"
+        " module's author, since the name is the module's"
+    )
+    same((done.code, done.stdout, done.stderr), (1, "", f"{line}\n{NOTHING_MADE}\n"))
+
+
+def no_kept_text_holds_the_credential(small: Small) -> None:
+    """A session that prints the value in a message, a call and its result. The shipped launcher and mask are
+    at work, and the file is made of what the mask let through."""
+    told = small.home / "told"
+    (small.home / "near").mkdir()
+    events = [
+        line(type="system", subtype="init", claude_code_version="VALUE", model="VALUE"),
+        said_by(
+            "assistant", {"type": "text", "text": "It is VALUE."}, use("1", "Bash", command="echo VALUE")
+        ),
+        said_by("user", answer_to("1", "VALUE", error=True)),
+        line(
+            type="result",
+            subtype="success",
+            result="VALUE",
+            permission_denials=[
+                {"tool_name": "Bash", "tool_input": {"command": "echo VALUE"}, "tool_use_id": "1"}
+            ],
+        ),
+    ]
+    told.write_text("\n".join(events) + "\n")
+    reads = 'value=$(cat "/dev/fd/$CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR")'
+    program = fake_program(small.home / "near/claude", f"{reads}\nsed \"s/VALUE/$value/g\" '{told}'\n")
+    small.patch.setattr(tools, "claude", lambda *_: (program, ()))
+    small.patch.setattr(fence, "tried", lambda _: None)
+    small.patch.setattr(fence, "PROGRAM", str(fake_program(small.home / "open", 'shift 2; exec "$@"\n')))
+    form = ("--run", KEY, "--credential", str(credential(small, f"{LINE}\n")))
+    done = run_of_the_entry(small, *form, "--keep-in", str(small.home / "kept"))
+    same((done.code, done.stderr), (0, ""))
+    (file,) = (small.home / "kept").iterdir()
+    text = file.read_text(encoding="utf-8")
+    assert MADE_UP not in text + done.stdout, "a kept text holds the credential"
+    masked = "(the credential)"
+    held = kept_by(small, file.name)
+    same((held["claude_code"], held["model"], held["closing"]), (masked, masked, masked))
+    call = {"tool": "Bash", "input": f"echo {masked}"}
+    same(held["refused"], [{**call, "answer": masked}])
+    same(
+        held["steps"],
+        [
+            step("said", output=f"It is {masked}."),
+            step("call", "Bash", f"echo {masked}", masked, failed=True),
+            step("said", output=masked),
+        ],
+    )
+
+
 def run_that_cannot_be_made(small: Small) -> None:
     file = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
 
@@ -1926,6 +2239,14 @@ def test_forms(play: Callable[..., None]) -> None:  # noqa: F811
         scenarios_told,
         claude_code_told,
         one_run_told,
+        scenarios_kept,
+        scenarios_kept_without_a_fence,
+        runs_kept,
+        run_kept_of_a_scenario_that_asks,
+        run_that_is_cut_and_asks_the_network,
+        run_whose_file_cannot_be_written,
+        key_that_names_no_file,
+        no_kept_text_holds_the_credential,
         run_that_cannot_be_made,
         session_that_does_nothing,
         session_that_prints_the_credential,

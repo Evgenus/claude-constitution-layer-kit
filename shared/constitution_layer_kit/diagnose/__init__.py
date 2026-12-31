@@ -16,7 +16,8 @@ no fence there is no scenario.
 Modules of the checks, in reading order: ``model`` (a check and what it sees), ``processes`` (where a process
 that looks at no run is started, and the environment each gets), ``project`` (the project a check looks at),
 ``copying`` (its copy), ``report`` (the runner of the checks and its lines), ``entry`` (the command line),
-``edits`` (the copy that stays, to try an edit in).
+``edits`` (the copy that stays, to try an edit in), ``kept`` (the data files that a form writes on request, in
+a folder that stays, and their reader).
 
 What the checks of a module may read through: ``claude`` (Claude Code's settings and the hooks of its
 plugins), ``rules`` (which permission rule fits a command), ``dials`` (the module's own dials), ``accepted``
