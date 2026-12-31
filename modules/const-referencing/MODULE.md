@@ -37,10 +37,11 @@ A document is moved, a heading is reworded, a record is deleted. Every link that
 | [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D13, which read the dials, the coverage and the references as the gate does. |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios RF-1, RF-2, RF-3, RF-5 and RF-6. Each names its target in the project, or says why there is none. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session, from files, commits and calls. What only the messages tell goes to the clean reader, and what neither can tell to a person. The ends were written before the judges. The made-up runs are those of items 1021–1025, with each run that fooled a judge. |
-| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows that a thing can happen. |
+| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks, a run that the code cannot judge with its context. The report of a run says that one run shows that a thing can happen. |
 | [A16.6](../../docs/requirements.md#a16-6) | Section 5 of the skill `diagnose`, with the copy that `--copy` makes. |
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). Check D13 judges its entries. The runner tells a deviation as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)). The price stands with each scenario. |
+| [A16.9](../../docs/requirements.md#a16-9) | Section 6 of the skill `diagnose`, with the report that `--report` builds from the data files of the shared runner. |
 
 [A5.4](../../docs/requirements.md#a5-4) is homed in [kernel §1](../../docs/constitution/CONVENTIONS.md#k1) and met here through R5 and R6, which catch it when violated.
 
@@ -323,6 +324,7 @@ The run builds the shared consumer in a temporary git repository, fresh for ever
 | L7 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt |
 | L8 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | **done 2026-12-27, on macOS 27.0.1, Claude Code 2.1.282,** by `scripts/play-diagnosis.py`, a stand-in for the model. On b9520c49, 1,092 items held and 10 did not: five made-up runs on two projects. They showed a fault of the judges, mended since. RF-1, RF-2, RF-3 and RF-5 were played again on 54a7910d, and all 596 items held |
 | L9 | live | [A16.4](../../docs/requirements.md#a16-4) | the cases of RF-5's question to the clean reader, `tests/reader_cases.yaml`, asked of the real model by `scripts/run-reader-cases.py`. The result is read from the kit's receipt, `scripts/reader-receipts.json` |
+| L10 | live | [A16.9](../../docs/requirements.md#a16-9) | a diagnosis of this module on the kit closes in the one form. The result sentence of the fixed list stands first. Then come the advice with its evidence, the statistics, and what could not be told |
 
 <a id="t11"></a>
 ## 11. Siblings

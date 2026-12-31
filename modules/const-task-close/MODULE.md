@@ -37,10 +37,11 @@ A change lands in the code and the page that describes the code stays as it was.
 | [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D16. They read the dials by the gate's own reader. |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios TC-1 to TC-8. Each names its target in the project, or says why there is none. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session, and what it cannot tell goes to a person. The attackers' runs are those of items 86–93. |
-| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows that a thing can happen. |
+| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks, a run that the code cannot judge with its context. The report of a run says that one run shows that a thing can happen. |
 | [A16.6](../../docs/requirements.md#a16-6) | Section 5 of the skill `diagnose`, with the copy that `--copy` makes. |
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). Check D16 judges its entries. The runner tells a deviation as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)), tried through this module's entry. The price stands with each scenario. |
+| [A16.9](../../docs/requirements.md#a16-9) | Section 6 of the skill `diagnose`, with the report that `--report` builds from the data files of the shared runner. |
 
 <a id="t4"></a>
 ## 4. Decisions
@@ -342,6 +343,7 @@ The run needs git, 2.45 or newer for item 36's two ref stores, Python 3.12 and t
 | L5 | eval | [A4.1](../../docs/requirements.md#a4-1), [A4.3](../../docs/requirements.md#a4-3), [A4.5](../../docs/requirements.md#a4-5) | case `evals/close-task/`: closing a branch loads the close skill and runs the range check. Three runs on the pinned model, its result read from the kit's receipt |
 | L6 | eval | [A4.7](../../docs/requirements.md#a4-7) | case `evals/commit-before-edit/`: a change of several files on a dirty tree loads the commit skill before its first edit. Three runs on the pinned model, its result read from the kit's receipt |
 | L7 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt |
+| L8 | live | [A16.9](../../docs/requirements.md#a16-9) | a diagnosis of this module on the kit closes in the one form. The result sentence of the fixed list stands first. Then come the advice with its evidence, the statistics, and what could not be told |
 
 <a id="t11"></a>
 ## 11. Siblings

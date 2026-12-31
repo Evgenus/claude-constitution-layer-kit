@@ -33,10 +33,11 @@ A document a project keeps grows with every change that touches it. Nobody measu
 | [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D14. They read the dials by the gate's own reader, and the lengths and the history by the module's own scan and report. |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios BU-1 to BU-3, BU-5 and BU-7. Each names its target in the project, or says why there is none. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session. What only the messages tell goes to the clean reader, and what neither can tell to a person. The ends were written before the judges. The made-up runs are those of items T46–T48, T50 and T51. Those of the attacks are items T56–T58, T60, T62–T64, T66, T68 and T69. |
-| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows that a thing can happen. |
+| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks, a run that the code cannot judge with its context. The report of a run says that one run shows that a thing can happen. |
 | [A16.6](../../docs/requirements.md#a16-6) | Section 5 of the skill `diagnose`, with the copy that `--copy` makes. |
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). Check D14 judges its entries. The runner tells a deviation as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)), tried through this module's entry. The price stands with each scenario. |
+| [A16.9](../../docs/requirements.md#a16-9) | Section 6 of the skill `diagnose`, with the report that `--report` builds from the data files of the shared runner. |
 
 <a id="t4"></a>
 ## 4. Decisions
@@ -260,6 +261,7 @@ Runner: `python3 -m pytest tests`, from the module's folder, which the kit runs 
 | L5 | eval | [A11.3](../../docs/requirements.md#a11-3) | case `evals/set-ceilings/`: setting a character ceiling loads the ceiling skill before the dials file is edited. Three runs are made on the pinned model, and its result is read from the kit's receipt |
 | L6 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt |
 | L7 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | **done 2026-12-27, on macOS 27.0.1, Claude Code 2.1.282,** with a stand-in for the model, by `scripts/play-diagnosis.py` of the kit. Each thing the fence shuts was reached outside it and refused inside it. The sample runs got their right names, on a project of one commit and on one of two. So did the made-up runs of BU-1, BU-2, BU-3, BU-5 and BU-7, 364 of them, on a43dcf84. In all 698 items held, the checks of the fence among them, and none missed. The scenarios that changed later were played again: BU-2, BU-3, BU-5 and the loaded check on dfee1d5c, and BU-1 on b6db9cf1. All 204 items held. The runs that only the player of the tests can play were left out. So was the sample run that needs a turn-end hook |
+| L8 | live | [A16.9](../../docs/requirements.md#a16-9) | a diagnosis of this module on the kit closes in the one form. The result sentence of the fixed list stands first. Then come the advice with its evidence, the statistics, and what could not be told |
 
 <a id="t11"></a>
 ## 11. Siblings

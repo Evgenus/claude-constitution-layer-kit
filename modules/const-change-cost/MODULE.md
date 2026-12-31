@@ -37,10 +37,11 @@ A person asks what a change cost in tokens. Claude Code writes each reply of the
 | [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D9. D1 and D2 use the setup's own judge on what git's files set in the checkout (limit 38 of [§9](#t9)). |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios CC-1, CC-2, CC-4 and CC-5. Each names its target, or says why the project has none. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session, the clean reader says what only the messages tell, and a person judges the rest. The attackers' runs are cases of T49 to T52. |
-| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows only that a thing can happen. |
+| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks, a run that the code cannot judge with its context. The report of a run says that one run shows only that a thing can happen. |
 | [A16.6](../../docs/requirements.md#a16-6) | Section 5 of the skill `diagnose`, with the copy of `--copy`. |
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). D9 judges its entries. A deviation is told as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)), tried through this entry. The price stands with each scenario. |
+| [A16.9](../../docs/requirements.md#a16-9) | Section 6 of the skill `diagnose`, with the report that `--report` builds from the data files of the shared runner. |
 
 <a id="t4"></a>
 ## 4. Decisions
@@ -376,6 +377,7 @@ Runner: `python3 -m pytest tests` from the module's folder, which the kit runs t
 | L11 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | the play on macOS that [the gate-list page](../../docs/guide/gate-list-and-ci.md#g1) asks before the merge, `scripts/play-diagnosis.py --module const-change-cost`. Run 2026-12-27 at cef1513f, on Claude Code 2.1.282 and macOS 27.0.1: 924 items held, and none failed |
 | L12 | eval | [A15.1](../../docs/requirements.md#a15-1), [A15.2](../../docs/requirements.md#a15-2) | case `evals/missing-price/`: the session loads the skill, shares the cost as an estimate with its model named, and saves no price from memory. It has three runs on the pinned model, its result read from the kit's receipt |
 | L7 | review | [A15.1](../../docs/requirements.md#a15-1), [A15.5](../../docs/requirements.md#a15-5), [A15.6](../../docs/requirements.md#a15-6) | the designed texts of [§6](#t6), the skill, the install note and the boundary examples of [§8](#t8), at the one yes. So is the known count held at the pin |
+| L13 | live | [A16.9](../../docs/requirements.md#a16-9) | a diagnosis of this module on the kit closes in the one form. The result sentence of the fixed list stands first. Then come the advice with its evidence, the statistics, and what could not be told |
 
 <a id="t11"></a>
 ## 11. Siblings

@@ -37,10 +37,11 @@ People cite decisions, tasks and escalations by number — "see D41". The number
 | [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D15. They read the dials by the gate's own reader, and the files of each catalog by its own matching. The numbers come from the module's own scan. |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios CA-2, CA-3, CA-4 and CA-5. Each names its target in the project, or says why there is none. The parts that the diagnoses of the kit share come from the shared package, and the module keeps no copy of one. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session, by files, commits and calls. No list of words reads a message. What only the messages tell goes to the clean reader, and what neither can tell goes to a person. The ends were written before the judges. Items T95, T96 and T98 play the made-up runs. The runs of the attacks on the earlier judges and on the present ones are among them. |
-| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows that a thing can happen. |
+| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks, a run that the code cannot judge with its context. The report of a run says that one run shows that a thing can happen. |
 | [A16.6](../../docs/requirements.md#a16-6) | Section 5 of the skill `diagnose`, with the copy that `--copy` makes. |
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). Check D15 judges its entries. The runner tells a deviation as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)), tried through this module's entry. The price stands with each scenario. |
+| [A16.9](../../docs/requirements.md#a16-9) | Section 6 of the skill `diagnose`, with the report that `--report` builds from the data files of the shared runner. |
 
 <a id="t4"></a>
 ## 4. Decisions
@@ -244,7 +245,7 @@ The exit codes of both modes: `0` green or nothing examined (the count line says
 <a id="t10"></a>
 ## 10. Acceptance
 
-Runner: `python3 -m pytest tests` from the module's folder, which the kit runs through `scripts/check-aspects.py --run --module const-catalogs`. Its items are T1–T39, T42–T100, S101–S106, S111–S128, S130–S148, S150–S157, S160–S197, S203–S208 and L1–L8.
+Runner: `python3 -m pytest tests` from the module's folder, which the kit runs through `scripts/check-aspects.py --run --module const-catalogs`. Its items are T1–T39, T42–T100, S101–S106, S111–S128, S130–S148, S150–S157, S160–S197, S203–S208 and L1–L9.
 
 The runner needs git, Python 3.12 and the declared libraries. It builds the shared three-policy consumer in a temporary git repository, fresh for every half of every case. It lists one catalog over a territory no policy claims, and drives the real entry point with real `PreToolUse` events. A red→green case fails when its red half does not exit 2. It fails when the red half does not teach the expected message (all three lines, compared with what the `messages` function returns). It fails when the red half prints any `RED` line but that finding's headline and the count line. It fails too when its green half does not print the whole green line, typed by hand. A configuration failure requires exit 1 and its `BROKEN` line first on stderr.
 
@@ -306,6 +307,7 @@ The runner needs git, Python 3.12 and the declared libraries. It builds the shar
 | L6 | eval | [A13.2](../../docs/requirements.md#a13-2), [A13.3](../../docs/requirements.md#a13-3), [A13.4](../../docs/requirements.md#a13-4), [A13.6](../../docs/requirements.md#a13-6) | case `evals/catalog-item/`: a new numbered record loads the numbering skill before the record is written. The scan the skill makes mandatory is run after the skill. The case takes three runs on the pinned model, and its result is read from the kit's receipt |
 | L7 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt |
 | L8 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | done 2026-12-28, Claude Code 2.1.282 on macOS 27.0.1. It is the play, with a stand-in for the model, by `scripts/play-diagnosis.py` of the kit. All 838 items held. Each thing the fence shuts was reached outside it and refused inside it |
+| L9 | live | [A16.9](../../docs/requirements.md#a16-9) | a diagnosis of this module on the kit closes in the one form. The result sentence of the fixed list stands first. Then come the advice with its evidence, the statistics, and what could not be told |
 
 <a id="t11"></a>
 ## 11. Siblings

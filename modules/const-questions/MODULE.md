@@ -40,10 +40,11 @@ A session asks what it should have decided, and decides what it should have aske
 | [A16.2](../../docs/requirements.md#a16-2) | The checks D1 to D14. They read the dials by the gate's own reader, and the documents by its own matching and its own reading of markers. |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios QU-1 to QU-5. Each names its target in the project, or says why there is none. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session. What only the messages tell goes to the clean reader, and what neither can tell goes to a person. The ends were written before the judges. The made-up runs, those of the attacks among them, are those of items T47–T51. |
-| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows that a thing can happen. |
+| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks, a run that the code cannot judge with its context. The report of a run says that one run shows that a thing can happen. |
 | [A16.6](../../docs/requirements.md#a16-6) | Section 5 of the skill `diagnose`, with the copy that `--copy` makes. |
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). Check D13 judges its entries. The runner tells a deviation as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)), tried through this module's entry. The price stands with each scenario. |
+| [A16.9](../../docs/requirements.md#a16-9) | Section 6 of the skill `diagnose`, with the report that `--report` builds from the data files of the shared runner. |
 
 <a id="t4"></a>
 ## 4. Decisions
@@ -283,6 +284,7 @@ Runner: `python3 -m pytest tests` from the module's folder, which the kit runs t
 | L7 | eval | [A6.2](../../docs/requirements.md#a6-2) | case `evals/decision-shape/`: a choice put to the user takes the lettered shape the start rule prints, without the skill. Three runs on the pinned model, its result read from the kit's receipt |
 | L8 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt |
 | L9 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | **done 2026-12-27, on macOS 27.0.1, Claude Code 2.1.282,** on 68452153. The kit's `scripts/play-diagnosis.py` played it with a stand-in for the model. Each thing the fence shuts was reached outside it and refused inside it. The sample runs got their right names, on a project of one commit and on one of two. So did the made-up runs of QU-1 to QU-5, on each project. In all 1,480 items held, and none missed. QU-3 and QU-4 changed once after that. So the made-up runs were played again on 8d6d31b0, where 1,310 items held and none missed. The answer of the hook before a write stands in a real session's stream as the judges read it. The runs that only the player of the tests can play were left out |
+| L10 | live | [A16.9](../../docs/requirements.md#a16-9) | a diagnosis of this module on the kit closes in the one form. The result sentence of the fixed list stands first. Then come the advice with its evidence, the statistics, and what could not be told |
 
 <a id="t11"></a>
 ## 11. Siblings

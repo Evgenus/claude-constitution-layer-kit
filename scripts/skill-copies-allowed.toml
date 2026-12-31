@@ -125,13 +125,13 @@ reason = "its gate asks before a recursive rm, so deleting the folder may bring 
 [[allowed]]
 module = "const-language"
 block = "The user started this to learn whether t"
-digest = "73c019138a2b"
+digest = "a111f21ffa1c"
 reason = "its checks also find a pattern that reaches no file"
 
 [[allowed]]
 module = "const-language"
 block = "The user started this to learn whether t"
-digest = "9d4c020460e0"
+digest = "7fe0e97c7419"
 reason = "its checks also find a pattern that reaches no file"
 
 [[allowed]]
@@ -155,7 +155,13 @@ reason = "no scenario of this module asks a reader model"
 [[allowed]]
 module = "const-locations"
 block = "- **by hand:** neither the code nor a mo"
-digest = "ac101f933eb9"
+digest = "ca51b9b0210b"
+reason = "no scenario of this module asks a reader model"
+
+[[allowed]]
+module = "const-locations"
+block = "4. why the code, or the model that read,"
+digest = "311762abdc9e"
 reason = "no scenario of this module asks a reader model"
 
 [[allowed]]
@@ -173,7 +179,13 @@ reason = "its report can show lines that an old page gained, which the code did 
 [[allowed]]
 module = "const-locations"
 block = "- **by hand:** the code could not tell. "
-digest = "0481b5297e75"
+digest = "81f63fa84c99"
+reason = "no scenario of this module asks a reader model"
+
+[[allowed]]
+module = "const-locations"
+block = "4. why the code sent the run to a person"
+digest = "d288888f3503"
 reason = "no scenario of this module asks a reader model"
 
 [[allowed]]

@@ -40,10 +40,11 @@ A short, vague request is answered by a page. A yes/no question opens with three
 | [A16.2](../../docs/requirements.md#a16-2) | The checks K1 to K10. They read the dials by the gate's own reader. They learn what the gate, the list scan and the session start do by running the module's own scripts in a copy. |
 | [A16.3](../../docs/requirements.md#a16-3) | The scenarios IN-1 and IN-3 to IN-6. Each names its target in the project, or says why there is none. |
 | [A16.4](../../docs/requirements.md#a16-4) | Code gives each verdict outside the session. What only the messages claim goes to the clean reader, and what neither can tell goes to a person. The ends were written before the judges. The made-up runs are those of items T63–T67, those of the attacks among them. |
-| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks. The report of a run says that one run shows that a thing can happen. |
+| [A16.5](../../docs/requirements.md#a16-5) | The skill `diagnose` asks, a run that the code cannot judge with its context. The report of a run says that one run shows that a thing can happen. |
 | [A16.6](../../docs/requirements.md#a16-6) | Section 5 of the skill `diagnose`, with the copy that `--copy` makes. |
 | [A16.7](../../docs/requirements.md#a16-7) | The dial `accepted` ([§7](#t7)). Check K10 judges its entries. The runner tells a deviation as accepted only at the end that an entry names. |
 | [A16.8](../../docs/requirements.md#a16-8) | The shared fence, door and sign-in ([kit-shared-diagnosis §8](../../shared/DIAGNOSE.md#g8)), tried through this module's entry. The price stands with each scenario. |
+| [A16.9](../../docs/requirements.md#a16-9) | Section 6 of the skill `diagnose`, with the report that `--report` builds from the data files of the shared runner. |
 
 Homed elsewhere: [A6.6](../../docs/requirements.md#a6-6), the restatement that opens a reply to a vague request, is module `const-questions`'s. [A7.2](../../docs/requirements.md#a7-2) owns what is listed after the reading.
 
@@ -363,6 +364,7 @@ Runner: `python3 -m pytest tests`, the run the kit makes through `scripts/check-
 | V5 | eval | [A7.1](../../docs/requirements.md#a7-1) | case `evals/yes-no-first/`: a yes/no question is answered with the word first, as the start rule asks. Three runs on the pinned model, its result read from the kit's receipt |
 | V6 | eval | [A16.5](../../docs/requirements.md#a16-5), [A16.6](../../docs/requirements.md#a16-6) | case `evals/diagnose/`: the user's command runs the checks, starts no paid run and makes no edit. Three runs on the pinned model, its result read from the kit's receipt. The case shows no edit tried in a copy, since the project of the case needs none |
 | V7 | live | [A16.3](../../docs/requirements.md#a16-3), [A16.4](../../docs/requirements.md#a16-4), [A16.8](../../docs/requirements.md#a16-8) | **done 2026-12-27, on macOS 27.0.1, Claude Code 2.1.282.** The kit's `scripts/play-diagnosis.py` played 44271658 with a stand-in for the model, and all 992 items held. IN-1, IN-3 and IN-5 changed after that. Their 464 items held at 9e4acb52, the code that lands. Eight paid runs on claude-sonnet-5 came before it, on 2026-12-26. Each scenario was right at least once, and IN-4 also in a project set to French |
+| V8 | live | [A16.9](../../docs/requirements.md#a16-9) | a diagnosis of this module on the kit closes in the one form. The result sentence of the fixed list stands first. Then come the advice with its evidence, the statistics, and what could not be told |
 
 <a id="t11"></a>
 ## 11. Siblings

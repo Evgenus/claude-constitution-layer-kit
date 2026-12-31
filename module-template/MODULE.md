@@ -167,7 +167,7 @@ How the module tells a person whether it is set up in their project as the team 
 |---|---|---|---|
 | `<XX>-1` | the message the session gets | the name of each end and what is seen there | the same |
 
-The paragraphs **Checks**, **Scenarios**, **Skill** and **Accepted** *(template rule)* stand in [the page on a module's diagnosis](diagnosis.md#d1).
+The paragraphs **Checks**, **Scenarios**, **Skill**, **Accepted**, **Step 3**, **The data**, **Question** and **Close** *(template rule)* stand in [the page on a module's diagnosis](diagnosis.md#d1).
 
 ---
 
