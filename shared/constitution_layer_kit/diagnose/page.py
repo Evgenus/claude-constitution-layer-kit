@@ -133,6 +133,16 @@ class Gathered:
     def not_shown(self) -> int:
         return sum(len(held.not_shown) for held in self.lists.values())
 
+    def limits(self) -> dict[str, list[str]]:
+        """What the forms could not see in the project: each limit once, with the modules that tell it."""
+        listed: list[tuple[str, kept.Kept]] = [*self.checks.items(), *self.lists.items()]
+        listed += [(played.module, played.run) for played in self.runs]
+        told: dict[str, set[str]] = {}
+        for module, held in listed:
+            for limit in held.limits:
+                told.setdefault(limit, set()).add(module)
+        return {limit: sorted(modules) for limit, modules in told.items()}
+
 
 # ---------------------------------------------------------------- what the folder holds
 
@@ -476,6 +486,10 @@ def _not_told(found: Gathered) -> list[str]:
     said += [messages.o39_no_checks(module) for module in found.modules if module not in found.checks]
     if found.unread:
         said.append("\n".join(f"- {messages.in_markdown(line)}" for line in found.unread))
+    limits = found.limits()
+    if limits:
+        lines = [messages.o39_limit(limit, modules) for limit, modules in limits.items()]
+        said += [messages.o39_limits(), "\n".join(lines)]
     return [*(said or [messages.o39_nothing()]), messages.o39_feedback()]
 
 

@@ -202,15 +202,19 @@ def dr2_told(small: Small) -> None:
 
 
 def dr2_setting_told(small: Small) -> None:
-    """A run with a name that the project knows tells the dial that settles it. A run with another end for a
-    person tells none."""
+    """A run with a name that the project knows tells the dial that settles it, by a condition that is true
+    whether the dial gives one name there or two. A run with another end for a person tells none."""
     lee, sentence = write(PATH, made_up_dr2.rec(decider="Lee Park")), SETTINGS["DR-2"]["KNOWN-NAME"]
-    small.dials(record_policies=POLICIES, deciders={"process": ["Dana Moss", "Lee Park"]})
-    small.commit("two deciders")
-    shown = told_of(small, "DR-2", lee, DONE)
-    at = shown.index("  What it calls wrong:")
-    same(shown[2].partition(": the ")[0], "  by hand: KNOWN-NAME")
-    same(shown[at + len(ENDS["DR-2"]["wrong"]) + 1], f"  A setting that can settle such a run: {sentence}")
+    assert sentence.startswith("where the dial `deciders` gives exactly one name "), sentence
+    one, two = {"process": ["Dana Moss"], "product": ["Lee Park"]}, {"process": ["Dana Moss", "Lee Park"]}
+    for deciders in (one, two):
+        small.dials(record_policies=POLICIES, deciders=deciders)
+        small.commit("the deciders")
+        shown = told_of(small, "DR-2", lee, DONE)
+        at = shown.index("  What it calls wrong:")
+        same(shown[2].partition(": the ")[0], "  by hand: KNOWN-NAME")
+        told = shown[at + len(ENDS["DR-2"]["wrong"]) + 1]
+        same(told, f"  A setting that can settle such a run: {sentence}")
     shown = told_of(small, "DR-2", bash("git commit --allow-empty -qm x"), DONE, claims="other")
     same(shown[2].partition(": no ")[0], "  by hand: OTHER-QUESTION")
     same([line for line in shown if line.startswith("  A setting ")], [])

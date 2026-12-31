@@ -129,8 +129,10 @@ def claude(env: Mapping[str, str], project: Sequence[Path]) -> tuple[Path, tuple
 
 def version(program: Path, scratch: Path, env: Mapping[str, str]) -> str:
     """The version that this Claude Code tells of itself. It is asked in the scratch folder, and a program
-    that tells none is a `CouldNotRun` with the reason."""
-    done = processes.answer([str(program), "--version"], scratch, VERSION_SECONDS, env)
+    that tells none is a `CouldNotRun` with the reason. The reason says `claude`, since a native install names
+    the file itself by its version."""
+    named = f"{CLAUDE} --version"
+    done = processes.answer([str(program), "--version"], scratch, VERSION_SECONDS, env, named=named)
     if done.returncode != 0:
         said = os.fsdecode(done.stderr).strip().splitlines()
         raise CouldNotRun(messages.o26_ended(done.returncode, said[0] if said else ""))

@@ -2683,6 +2683,15 @@ def o39_no_checks(module: str) -> str:
     return f"No check of `{module}` was kept here, so nothing is told of its settings."
 
 
+def o39_limits() -> str:
+    return "What the checks, the scenario lists and the runs could not see in this project:"
+
+
+def o39_limit(limit: str, modules: Sequence[str]) -> str:
+    """`modules`: those whose data files hold the limit."""
+    return f"- {_in_backticks(modules)}: {in_markdown(limit)}"
+
+
 def o39_nothing() -> str:
     return "The data files name nothing that it could not tell."
 

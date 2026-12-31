@@ -2,9 +2,10 @@
 
 A form writes one file, on request alone, into a folder outside the project. That folder is not the scratch
 folder, which goes at the end of the run: it stays until the person removes it. Each kind of file is one class
-below, and the names of its fields are the names in the file. The texts of a run stand here as the runner read
-them, so after the mask took the credential out (`signin.masked`). Nothing here reads what the session
-printed."""
+below, and the names of its fields are the names in the file. A data file is written after the mask
+(`signin.masked`), from the same facts that the report tells. What a session printed has passed the mask. The
+names of files and of hosts come from git and from the door, and have not. Nothing here reads what the
+session printed."""
 
 from __future__ import annotations
 

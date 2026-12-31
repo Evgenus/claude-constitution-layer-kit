@@ -235,8 +235,9 @@ def _left_dirty(place: Place) -> Sequence[str] | None:
 
 
 def facts(scenario: Scenario, made: Made, accepted: str | None, named: NamedModel | None = None) -> RunKept:
-    """All that is known of one run: the report is printed from it, and a data file holds it. The session's
-    texts come from `Made`, so the mask has been over them, and none can hold the credential."""
+    """All that is known of one run: the report is printed from it, and a data file holds it. What the session
+    printed comes from `Made`, so it has passed the mask. The names in `dirty` and in `network` come from git
+    and from the door, and have not."""
     run, verdict, place = made.run, made.verdict, made.run.place
     answers = {
         (stopped.id, stopped.tool, stopped.input): step.output

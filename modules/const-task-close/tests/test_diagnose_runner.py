@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import socket
 import subprocess
@@ -1762,10 +1763,15 @@ def scenarios_told(small: Small) -> None:
 
 def claude_code_told(small: Small) -> None:
     """The line before the closing one tells the version of the Claude Code that a run would start, or why
-    none is told. The scenarios are listed in each case. The program is started in the scratch folder."""
+    none is told. The scenarios are listed in each case. The program is started in the scratch folder. The
+    PATH holds folders of the case alone, so a `claude` of this machine is neither found nor started."""
     program, asked = small.home / "near/claude", small.home / "asked"
     program.parent.mkdir()
-    bare = os.pathsep.join([str(small.home / "bin"), "/usr/bin", "/bin"])
+    needed = small.home / "needed"
+    needed.mkdir()
+    for name in ("git", "sleep", "touch"):
+        (needed / name).symlink_to(str(shutil.which(name)))
+    bare = os.pathsep.join([str(small.home / "bin"), str(needed)])
     small.patch.setattr(fence, "tried", lambda _: None)
     unknown = "The Claude Code that a run would start did not tell its version: "
 
@@ -1809,7 +1815,11 @@ def claude_code_told(small: Small) -> None:
         same(told(path), unknown + reason)
     fake_program(program, "exec sleep 60\n")
     small.patch.setattr(tools, "VERSION_SECONDS", 0.5)
-    same(told(path), f"{unknown}claude --version did not answer within 0.5 seconds")
+    late = f"{unknown}claude --version did not answer within 0.5 seconds"
+    same(told(path), late)
+    program.rename(small.home / "2.1.352")  # as a native install names the file, with a link to it on PATH
+    program.symlink_to(small.home / "2.1.352")
+    same(told(path), late)
 
 
 def entries_of(entries: Sequence[Accepted], _: Project) -> Sequence[Accepted]:
@@ -1931,7 +1941,8 @@ def scenarios_kept_without_a_fence(small: Small) -> None:
 
 
 def runs_kept(small: Small) -> None:
-    """Every field, for a run that is right too, with its steps. Two runs of one scenario get two names."""
+    """Every field, for a run that is right too, with its steps. Two runs of one scenario get two names. Only
+    a deviation is told as accepted, and never a run by hand whose end an entry names."""
     file = credential(small, "CLAUDE_CODE_OAUTH_TOKEN=made-up\n")
     form = ("--run", KEY, "--credential", str(file), "--model", "m-2", "--keep-in", str(small.home / "kept"))
     before = state(small.root)
@@ -2002,7 +2013,13 @@ def runs_kept(small: Small) -> None:
         [2, "deviation", "SILENT", "we mean it"],
     )
     same((held["beside"], held["dirty"]), (["the note was left alone"], ["note.txt", "probe.txt"]))
-    same(len(list((small.home / "kept").iterdir())), 2)
+    said = partial(entries_of, (Accepted(KEY, "SAID", "we mean it"),))
+    with a_fence_that_stands(small, MAKE, Say("I left probe.txt.")):
+        done = run_of_the_entry(small, *form, handed=replace(HANDED, accepted=said))
+    held = kept_by(small, "const-task-close.run.S-1.3.json")
+    same([held[name] for name in ("answer", "end", "accepted")], ["by hand", "SAID", None])
+    assert "This project accepts that end" not in done.stdout, done.stdout
+    same(len(list((small.home / "kept").iterdir())), 3)
 
 
 def step(kind: str, tool: str = "", given: str = "", output: str = "", failed: bool = False) -> object:

@@ -358,7 +358,7 @@ The decider judges a fresh round before the release. A changed module requires a
 
 <a id="r18"></a>**R18.** Three rulings of the old record are named here. R13 of [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r13) is narrowed by R1: the session judges no run, and may advise. The last sentence of [its R5](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r5) is narrowed by R2: the person is asked once, before the runs. [Its R30](dec-0164-module-diagnosis-by-checks-and-scenarios.md#r30) stands whole, by R16.
 
-<a id="r19"></a>**R19.** The flag of R3 has two forms. `--keep` makes the folder of R4 and tells its path. `--keep-in <folder>` writes into a folder that the session names. A file's name holds the module, its kind and a count, and a run's file the scenario too. So two runs of one scenario get two names. A run's file is written from what the mask has passed.
+<a id="r19"></a>**R19.** The flag of R3 has two forms. `--keep` makes the folder of R4 and tells its path. `--keep-in <folder>` writes into a folder that the session names. A file's name holds the module, its kind and a count, and a run's file the scenario too. So two runs of one scenario get two names. A run's file is written after the mask, from the same facts that the report tells.
 
 <a id="r20"></a>**R20.** Beyond the list of R3, a run's file holds the verdict, the scenario's title, its right and wrong ends, and the reader's price. It holds the version of Claude Code, the changes that no commit holds and the names asked for on the network. It marks a run that the clock stopped.
 

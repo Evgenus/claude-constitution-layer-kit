@@ -385,8 +385,9 @@ def test_a_run_that_was_killed(kitchen: Kitchen) -> None:
 
 
 def three_modules(kitchen: Kitchen) -> None:
-    kitchen.put(checks(check(FINDING, FACT), check(key="D2", stopped="no git")), at="2026-12-29T09:00:00Z")
-    kitchen.put(checks(check(), check(key="D2", idle="empty")), B)
+    first = checks(check(FINDING, FACT), check(key="D2", stopped="no git"))
+    kitchen.put(replace(first, limits=("`a.md` waits.",)), at="2026-12-29T09:00:00Z")
+    kitchen.put(replace(checks(check(), check(key="D2", idle="empty")), limits=("`a.md` waits.",)), B)
     not_shown = (NotShownKept("P-2", "write", "no page"),)
     kitchen.put(replace(LISTED, not_shown=not_shown))
     kitchen.put(ScenariosKept("m-1", 0.01, None, stopped="no fence"), C)
@@ -396,7 +397,7 @@ def three_modules(kitchen: Kitchen) -> None:
     kitchen.put(
         replace(DEVIATION, seen="a | b\nc", key="P-3", network=(("x.org", 2),)), C, "2026-12-30T11:00:00Z"
     )
-    kitchen.put(replace(OFF, key="P-3"), C, at="2026-12-31T08:00:00Z")
+    kitchen.put(replace(OFF, key="P-3", limits=("no *hooks*",)), C, at="2026-12-31T08:00:00Z")
     kitchen.answers("kit-a.run.P-1.2.json: no evidence: it says | nothing")
 
 
@@ -521,6 +522,11 @@ No scenario of `kit-c` could be tried: no fence
 
 No check of `kit-c` was kept here, so nothing is told of its settings.
 
+What the checks, the scenario lists and the runs could not see in this project:
+
+- `kit-a`, `kit-b`: `a.md` waits.
+- `kit-c`: no \*hooks\*
+
 A point about the diagnosis itself can go to the kit's makers, by the kit's feedback procedure. This prints how: `python3 -m constitution_layer_kit.feedback text`
 """  # noqa: E501
 
@@ -552,6 +558,24 @@ def test_the_page_of_the_checks_alone(kitchen: Kitchen) -> None:
     assert "- Claude Code: not told\n- Model of the sessions: not told\n- Time" in text
     last = kitchen.part("## What the diagnosis could not tell")
     assert last.startswith("The data files name nothing that it could not tell.\n\nA point about")
+
+
+def test_the_limits_of_the_data_files(kitchen: Kitchen) -> None:
+    """Each once, with the modules whose files hold it, of whichever kind. A file of checks that a newer one
+    replaced tells none."""
+    last = "## What the diagnosis could not tell"
+    kitchen.put(replace(CLEAN, limits=("an old one",)))
+    kitchen.put(replace(CLEAN, limits=("shared", "shared")))
+    assert "could not see" in kitchen.part(last)
+    kitchen.put(CLEAN)
+    assert "could not see" not in kitchen.part(last)
+    kitchen.put(replace(LISTED, limits=("shared",)), B)
+    kitchen.put(replace(QUIET, limits=("its own",)), C)
+    for _ in range(2):
+        kitchen.put(replace(QUIET, limits=("shared",)))
+    heading = "What the checks, the scenario lists and the runs could not see in this project:"
+    told = kitchen.part(last).partition(f"{heading}\n\n")[2].partition("\n\n")[0]
+    assert sorted(told.splitlines()) == ["- `kit-a`, `kit-b`: shared", "- `kit-c`: its own"]
 
 
 def test_the_page_of_a_run_alone(kitchen: Kitchen) -> None:

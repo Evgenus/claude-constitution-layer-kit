@@ -29,12 +29,17 @@ NOT_A_SESSIONS = re.compile("PYTHON(PATH|HOME)|PYENV_(VERSION|DIR)|_PYENV_.*")
 
 
 def answer(
-    command: Sequence[str], folder: Path, seconds: float, env: Mapping[str, str], stdin: str | IO[bytes] = ""
+    command: Sequence[str],
+    folder: Path,
+    seconds: float,
+    env: Mapping[str, str],
+    stdin: str | IO[bytes] = "",
+    named: str = "",
 ) -> subprocess.CompletedProcess[bytes]:
     """One process, in a group of its own, given a text or an open file. When it ends, or its time does, the
     whole group ends. A process that starts a session of its own leaves the group, and can outlive the call: a
-    known limit."""
-    name = " ".join(Path(word).name for word in command[:2])
+    known limit. `named` is what a reason calls the command, where the name of its file would not tell it."""
+    name = named or " ".join(Path(word).name for word in command[:2])
     pipe = subprocess.PIPE
     given: IO[bytes] | int = pipe if isinstance(stdin, str) else stdin
     text = os.fsencode(stdin) if isinstance(stdin, str) else None
