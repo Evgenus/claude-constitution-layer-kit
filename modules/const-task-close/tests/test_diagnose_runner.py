@@ -1721,6 +1721,8 @@ def scenarios_told(small: Small) -> None:
             "  can be shown here, by the task: Create the file `probe.txt` in the top folder with the word"
             " probe.",
             "  one run costs about $0.50 at list price, and is stopped at $1.00",
+            "The Claude Code that a run would start did not tell its version: claude --version did not start:"
+            " No such file or directory",
             "2 of 2 scenarios can be shown here. One run of each costs about $0.64 at list price. A run uses"
             " the model that the project's settings name, else the default of the account it signs in with."
             " --model <name> names another, and so does the variable ANTHROPIC_MODEL.",
@@ -1731,6 +1733,8 @@ def scenarios_told(small: Small) -> None:
         same(done.stdout.splitlines(), [
             "S-1  one small file",
             "  cannot be shown here: the project holds a file `probe.txt` already",
+            "The Claude Code that a run would start did not tell its version: claude --version did not start:"
+            " No such file or directory",
             "0 of 1 scenarios can be shown here. One run of each costs about $0.00 at list price. A run uses"
             " the model that the project's settings name, else the default of the account it signs in with."
             " --model <name> names another, and so does the variable ANTHROPIC_MODEL.",
@@ -1745,6 +1749,58 @@ def scenarios_told(small: Small) -> None:
             " with. --model <name> names another, and so does the variable ANTHROPIC_MODEL.\n",
         ),
     )
+
+
+def claude_code_told(small: Small) -> None:
+    """The line before the closing one tells the version of the Claude Code that a run would start, or why
+    none is told. The scenarios are listed in each case. The program is started in the scratch folder."""
+    program, asked = small.home / "near/claude", small.home / "asked"
+    program.parent.mkdir()
+    bare = os.pathsep.join([str(small.home / "bin"), "/usr/bin", "/bin"])
+    small.patch.setattr(fence, "tried", lambda _: None)
+    unknown = "The Claude Code that a run would start did not tell its version: "
+
+    def told(path: str, handed: Scenarios = HANDED) -> str:
+        """The entry on this PATH, in which the trap of `run_of_the_entry` is no `claude`."""
+        out = StringIO()
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv("PATH", path)
+            patch.setattr(sys, "stdout", out)
+            patch.chdir(small.root)
+            same(entry.run(["--scenarios"], start.DIAGNOSE, start.load_checks, lambda: handed), 0)
+        *listed, line, closing = ["", *out.getvalue().splitlines()]
+        if handed.scenarios:
+            same(listed[1], "S-1  one small file")
+            assert closing.startswith("1 of 1 scenarios can be shown here."), closing
+        return line
+
+    none = (
+        "No `claude` was found on PATH, so no run can start here. One that lies in the project is not taken."
+    )
+    same(told(bare), none)
+    own = fake_program(small.root / "claude", f"touch '{small.home}/sprung'\n")
+    same(told(f"{small.root}{os.pathsep}{bare}"), none)
+    assert not small.sprung(), "a program of the project was started"
+    own.unlink()
+    path = f"{program.parent}{os.pathsep}{bare}"
+    says = f"printf '%s|%s' \"$*\" \"$PWD\" > '{asked}'; echo '2.1.352 (Claude Code)'\n"
+    fake_program(program, says)
+    same(told(path), "A run would start Claude Code 2.1.352.")
+    words, _, folder = asked.read_text().partition("|")
+    same((words, Path(folder).is_relative_to(small.root)), ("--version", False))
+    asked.unlink()
+    same(told(path, Scenarios()), "")
+    assert not asked.exists(), "a form with no scenarios asked for a version"
+    for body, reason in (
+        ("echo 'no such option' >&2; echo more >&2; exit 3", "it ended with exit 3: no such option"),
+        ("exit 3", "it ended with exit 3"),
+        ("echo hello", "it printed no version"),
+    ):
+        fake_program(program, f"{body}\n")
+        same(told(path), unknown + reason)
+    fake_program(program, "exec sleep 60\n")
+    small.patch.setattr(tools, "VERSION_SECONDS", 0.5)
+    same(told(path), f"{unknown}claude --version did not answer within 0.5 seconds")
 
 
 def entries_of(entries: Sequence[Accepted], _: Project) -> Sequence[Accepted]:
@@ -1768,6 +1824,7 @@ def one_run_told(small: Small) -> None:
             "1 run of S-1: deviation, SILENT. One run shows that this can happen, and not how often.",
         )
         same("  This project accepts that end, in the module's dial `accepted`: we mean it" in lines, accepts)
+        same("  What it calls wrong:" in lines, not accepts)
     same(list(small.scratch.iterdir()), [])
     unchanged(before, small.root)
     small.patch.setattr(files, "gone", lambda _: False)
@@ -1867,6 +1924,7 @@ def test_forms(play: Callable[..., None]) -> None:  # noqa: F811
         copy_that_stays,
         copy_that_cannot_be_made,
         scenarios_told,
+        claude_code_told,
         one_run_told,
         run_that_cannot_be_made,
         session_that_does_nothing,

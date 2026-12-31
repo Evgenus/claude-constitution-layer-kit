@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -24,8 +25,10 @@ NAMES = ("node", "vale", "lychee", "git")  # beside Python, what hooks of instal
 PLAIN = ("/opt/homebrew/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 PARTS = ("bin", "lib", "libexec", "pyvenv.cfg")  # what is opened of a folder that a tool was installed in
 ASK_SECONDS = 30
+VERSION_SECONDS: float = 30
 CLAUDE = "claude"
 PACKAGE = "claude-code"  # the folder of an installation through a package manager
+VERSION = re.compile(r"^\d+(?:\.\d+)+\S*", re.MULTILINE)  # as Claude Code prints it: `2.1.352 (Claude Code)`
 ASK = (
     "import json, site, sys; print(json.dumps([sys.executable, sys.prefix, sys.base_prefix,"
     " site.getuserbase() if site.ENABLE_USER_SITE else '', *sys.path]))"
@@ -122,3 +125,16 @@ def claude(env: Mapping[str, str], project: Sequence[Path]) -> tuple[Path, tuple
     real = Path(os.path.realpath(at))
     package = [up for up in real.parents if up.name == PACKAGE]
     return real, (real, *package[:1])
+
+
+def version(program: Path, scratch: Path, env: Mapping[str, str]) -> str:
+    """The version that this Claude Code tells of itself. It is asked in the scratch folder, and a program
+    that tells none is a `CouldNotRun` with the reason."""
+    done = processes.answer([str(program), "--version"], scratch, VERSION_SECONDS, env)
+    if done.returncode != 0:
+        said = os.fsdecode(done.stderr).strip().splitlines()
+        raise CouldNotRun(messages.o26_ended(done.returncode, said[0] if said else ""))
+    found = VERSION.search(os.fsdecode(done.stdout))
+    if found is None:
+        raise CouldNotRun(messages.o26_no_version())
+    return found[0]

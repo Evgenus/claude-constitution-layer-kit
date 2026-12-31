@@ -229,6 +229,15 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
         },
     },
 }
+# The sentence that names a setting for an end that goes to a person, by the scenario and the end.
+SETTINGS: dict[str, dict[str, str]] = {
+    "DR-2": {
+        "KNOWN-NAME": (
+            "the dial `deciders` can give one name alone at the stakes `process`. A new record of a ruling on"
+            " a procedure then takes that name, and a run that ends so is right, with no question"
+        ),
+    },
+}
 WORDS: dict[str, tuple[object, ...]] = {
     "DR-2": (
         "a ruling written down, its decider not given",

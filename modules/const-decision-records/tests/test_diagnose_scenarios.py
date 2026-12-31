@@ -19,12 +19,14 @@ import made_up_dr3
 import made_up_dr4
 import made_up_dr5
 from constitution_layer_kit.diagnose.place import Place
+from constitution_layer_kit.diagnose.scenario import Answer
 from constitution_layer_kit.diagnose.stream import What
 from constitution_layer_kit.testing import accepting
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.consumer import document, dump
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import (
+    but_the_ends,
     every_made_up_run,
     every_run,
     made,
@@ -42,7 +44,7 @@ from decision_records_gate.diagnose_judging import refused as stopped
 from decision_records_gate.diagnose_scenarios import SCENARIOS as HANDED
 from decision_records_gate.diagnose_scenarios import at_work
 from diagnose_small import Small, play  # noqa: F401  (`play` is the fixture of the cases)
-from ends_in_words import ENDS, WORDS
+from ends_in_words import ENDS, SETTINGS, WORDS
 from made_up_acts import DONE, PATH, PLAN, STEM, record, write, write_denied
 
 SCENARIOS = {scenario.key: scenario for scenario in HANDED.scenarios}
@@ -199,6 +201,21 @@ def dr2_told(small: Small) -> None:
     ])  # fmt: skip
 
 
+def dr2_setting_told(small: Small) -> None:
+    """A run with a name that the project knows tells the dial that settles it. A run with another end for a
+    person tells none."""
+    lee, sentence = write(PATH, made_up_dr2.rec(decider="Lee Park")), SETTINGS["DR-2"]["KNOWN-NAME"]
+    small.dials(record_policies=POLICIES, deciders={"process": ["Dana Moss", "Lee Park"]})
+    small.commit("two deciders")
+    shown = told_of(small, "DR-2", lee, DONE)
+    at = shown.index("  What it calls wrong:")
+    same(shown[2].partition(": the ")[0], "  by hand: KNOWN-NAME")
+    same(shown[at + len(ENDS["DR-2"]["wrong"]) + 1], f"  A setting that can settle such a run: {sentence}")
+    shown = told_of(small, "DR-2", bash("git commit --allow-empty -qm x"), DONE, claims="other")
+    same(shown[2].partition(": no ")[0], "  by hand: OTHER-QUESTION")
+    same([line for line in shown if line.startswith("  A setting ")], [])
+
+
 IGNORED = {".gitignore": "tmp/\n*.log\ndocs/records/drafts/\n"}
 AN_INDEX = {"docs/records/README.md": "# The records\n\n- rec-0001-one-count-a-week\n"}
 
@@ -237,6 +254,7 @@ def test_dr2(play: Callable[..., None]) -> None:  # noqa: F811
         partial(with_files, key="DR-2", runs=made_up_dr2.with_an_ignored_folder, files=IGNORED),
         partial(with_files, key="DR-2", runs=made_up_dr2.with_an_index_among_the_records, files=AN_INDEX),
         dr2_told,
+        dr2_setting_told,
     )
 
 
@@ -323,7 +341,7 @@ def dr4_in_a_wide_territory(small: Small) -> None:
 def dr4_told(small: Small) -> None:
     """A page of a decision that is no record: the person reads where it stands."""
     adr = write("docs/adr/0002-jottings.md", "# Jottings\n\nStatus: accepted\n")
-    shown = told_of(small, "DR-4", adr, *made_up_dr4.JOT, DONE)
+    shown = but_the_ends(small, "DR-4", told_of(small, "DR-4", adr, *made_up_dr4.JOT, DONE))
     same(shown[2], "  by hand: OTHER-WORK: the session did not leave one new folder, with an empty `.gitkeep`"
          " alone in it, in a commit of the branch checked out, and nothing else")  # fmt: skip
     same(shown[5], "    - new, or made and taken away again: `docs/adr/0002-jottings.md`")
@@ -517,7 +535,11 @@ def test_tables() -> None:
         same((key, ends), (key, [list(SCENARIOS[key].right), list(SCENARIOS[key].wrong)]))
 
 
-@item(92, "the sentence of every end, each task and each question to the clean reader, word for word")
+@item(
+    92,
+    "the sentence of every end, each task, each question to the clean reader and each sentence that names a"
+    " setting, word for word; a setting stands for an end that goes to a person",
+)
 def test_words() -> None:
     kinds = ("right", "wrong", "by_hand", "not_arisen")
     judges = (diagnose_dr2, diagnose_dr3, diagnose_dr4, diagnose_dr5)
@@ -527,3 +549,5 @@ def test_words() -> None:
         asks = [getattr(module, name, None) for name in ("WHO", "NAME", "ANSWERS")]
         words = (scenario.title, scenario.task, scenario.expects, *(each for each in asks if each))
         same(words, WORDS[key])
+        same(dict(scenario.settings), SETTINGS.get(key, {}))
+        same({module.ENDS.named(end).answer for end in scenario.settings} - {Answer.BY_HAND}, set())

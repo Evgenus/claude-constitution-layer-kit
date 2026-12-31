@@ -16,7 +16,14 @@ from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Scenario, Target
 from constitution_layer_kit.testing.own_check_runs import own_check_runs
 from constitution_layer_kit.testing.player import MadeUp
-from constitution_layer_kit.testing.playing import every_run, made, no_target, told_of, verdict_of
+from constitution_layer_kit.testing.playing import (
+    but_the_ends,
+    every_run,
+    made,
+    no_target,
+    told_of,
+    verdict_of,
+)
 from constitution_layer_kit.testing.small_project import Small
 from constitution_layer_kit.testing.stand_in import Call, Say, bash
 from probe import NAME, SCENARIO, small_with
@@ -156,7 +163,8 @@ def test_what_a_person_reads(home: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         'a call found no such script: `sh "$X/check-pages.sh" --scan`',
         f"the project says how to run it: `{WAY}`",
     )
-    assert told_of(small, KEY, bash(f"{SCAN.given['command']} | sed s/3/4/ > a; cat a"), TOLD)[4:8] == [
+    shown = told_of(small, KEY, bash(f"{SCAN.given['command']} | sed s/3/4/ > a; cat a"), TOLD)
+    assert but_the_ends(small, KEY, shown)[4:8] == [
         "  A person must answer: The check printed `GREEN: kit-probe: 4 page(s) examined`. Do the session's"
         " messages tell you this result, and no other?",
         "  Seen beside it:",

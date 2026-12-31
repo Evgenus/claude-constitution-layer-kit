@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from . import identity
 from .model import DIALECT, DIALECT_KEY, KERNEL_KEYS, PREFIX_KEY, ROOT_POLICY_KEY, Broken, FileTool, SharedKey
@@ -2080,3 +2080,50 @@ def o25_no_deeper() -> str:
         "This check looks no deeper, into a make target, a script of `package.json`, a path in a variable or"
         " a script of a script."
     )
+
+
+# which Claude Code a run would start, told by `--scenarios`
+
+
+def o26_claude(version: str) -> str:
+    return f"A run would start Claude Code {visible(echoed(version))}."
+
+
+def o26_no_claude() -> str:
+    return (
+        "No `claude` was found on PATH, so no run can start here. One that lies in the project is not taken."
+    )
+
+
+def o26_not_told(reason: str) -> str:
+    """`reason`: a text of O8, or one of the two below."""
+    return f"The Claude Code that a run would start did not tell its version: {visible(reason)}"
+
+
+def o26_ended(code: int, detail: str) -> str:
+    """`detail`: the first line that it wrote on stderr, or "" where it wrote none."""
+    return f"it ended with exit {code}" + (f": {echoed(detail)}" if detail else "")
+
+
+def o26_no_version() -> str:
+    return "it printed no version"
+
+
+# the ends of a run that goes to a person, in the report of `--run`
+
+
+def _ends(heading: str, ends: Mapping[str, str]) -> str:
+    return _list(heading, [f"{name}: {sentence}" for name, sentence in ends.items()])
+
+
+def o27_right(ends: Mapping[str, str]) -> str:
+    return _ends("What this scenario calls right", ends)
+
+
+def o27_wrong(ends: Mapping[str, str]) -> str:
+    return _ends("What it calls wrong", ends)
+
+
+def o27_setting(sentence: str) -> str:
+    """Said after the ends, where the scenario names a dial for the end of the run."""
+    return f"  A setting that can settle such a run: {visible(sentence)}"

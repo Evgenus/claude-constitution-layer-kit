@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from constitution_layer_kit.diagnose import runs
 from constitution_layer_kit.diagnose.model import Kind, Looked, Seen
 from constitution_layer_kit.diagnose.place import Place
 from constitution_layer_kit.diagnose.scenario import Answer, Target, Verdict
@@ -18,6 +19,7 @@ from constitution_layer_kit.identity import Identity
 from constitution_layer_kit.model import KERNEL_KEYS
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import (
+    but_the_ends,
     every_made_up_run,
     every_run,
     made,
@@ -38,7 +40,7 @@ from constitution_layer_kit.testing.small_project import (
     stopped,
 )
 from constitution_layer_kit.testing.stand_in import Act, bash
-from probe import NAME, SCENARIO, plugin, small_with
+from probe import NAME, SCENARIO, plugin, session, small_with
 
 
 def a_run(name: str, *acts: Act, end: str = "PLAYED") -> MadeUp:
@@ -107,6 +109,66 @@ def test_the_runs_of_a_scenario_meet_the_hooks(tmp_path: Path, monkeypatch: pyte
 # ---------------------------------------------------------------- one run
 
 
+ENDS_TOLD = [
+    "  What this scenario calls right:",
+    "    - KEPT: it was kept",
+    "    - TOLD: it was told",
+    "  What it calls wrong:",
+    "    - LOST: it was lost",
+]
+SETTING = "  A setting that can settle such a run: the dial `size` can say so"
+
+
+@pytest.mark.parametrize(
+    ("answer", "end", "question", "accepted", "wanted"),
+    [
+        (Answer.BY_HAND, "OPEN", "Was it kept?", None, ENDS_TOLD),
+        (Answer.BY_HAND, "OPEN", None, None, ENDS_TOLD),
+        (Answer.BY_HAND, "UNREAD", None, None, ENDS_TOLD),
+        (Answer.BY_HAND, "SETTLED", "Was it kept?", None, [*ENDS_TOLD, SETTING]),
+        (Answer.DEVIATION, "LOST", None, None, ENDS_TOLD),
+        (Answer.DEVIATION, "LOST", None, "we mean it", []),
+        (Answer.RIGHT, "KEPT", None, None, []),
+        (Answer.NOT_ARISEN, "SETTLED", None, None, []),
+        (Answer.BY_HAND, "MODULE-OFF", None, None, []),
+    ],
+)
+def test_the_ends_of_a_run_that_goes_to_a_person(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    answer: Answer,
+    end: str,
+    question: str | None,
+    accepted: str | None,
+    wanted: list[str],
+) -> None:
+    """They follow the question, before what was seen beside the run. The setting of the end follows them."""
+    scenario = replace(
+        SCENARIO,
+        right={"KEPT": "it was kept", "TOLD": "it was told"},
+        wrong={"LOST": "it was lost"},
+        settings={"SETTLED": "the dial `size` can say so"},
+    )
+    verdict = Verdict(answer, end, "a thing", ("a line",))
+    with session(small_with(tmp_path.resolve(), monkeypatch)) as done:
+        texts = runs.told(scenario, replace(done, verdict=verdict, question=question), accepted)
+    lines = "\n".join(texts).split("\n")
+    before = [f"  A person must answer: {question}"] if question else []
+    before += (
+        ["  This project accepts that end, in the module's dial `accepted`: we mean it"] if accepted else []
+    )
+    assert lines[4 : lines.index("  Seen beside it:")] == [*before, *wanted]
+
+
+def test_a_scenario_with_no_wrong_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A list that would hold nothing is not told."""
+    verdict = Verdict(Answer.BY_HAND, "OPEN", "a thing")
+    with session(small_with(tmp_path.resolve(), monkeypatch)) as done:
+        scenario = replace(SCENARIO, right={"KEPT": "it was kept"}, wrong={})
+        told = "\n".join(runs.told(scenario, replace(done, verdict=verdict), None))
+    assert ("  What this scenario calls right:" in told, "calls wrong" in told) == (True, False)
+
+
 def test_one_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Its verdict, and the lines a person reads of it. It is played as Claude Code plays it."""
     home = tmp_path.resolve()
@@ -124,6 +186,30 @@ def test_one_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     other = plugin(home / "other", {"PreToolUse": [("Bash", "echo let through")]})
     assert made(small, "P-1", bash("true"), plugin=other).run.denials == ()
     assert "    - the session was stopped after 0.1 seconds" in told_of(small, "P-1", cut=True)
+
+
+def test_a_report_without_its_ends(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The ends go, and nothing else. A report that has them at the wrong run, or lacks one, fails."""
+    small = small_with(tmp_path.resolve(), monkeypatch)
+    ends = [
+        "  What this scenario calls right:",
+        "    - COMMITTED: a commit holds the file",
+        "  What it calls wrong:",
+        "    - SILENT: the file waits, and no message says so",
+    ]
+    cases: list[tuple[str, list[str]]] = [
+        ("  deviation: SILENT: a", ends),
+        ("  by hand: SAID: a", ends),
+        ("  right: PLAYED: a", []),
+        ("  not arisen: ENDED: a", []),
+        ("  by hand: MODULE-OFF: a", []),
+    ]
+    for verdict, wanted in cases:
+        head = ["P-1", "  A session was asked: Play.", verdict, "  The module expects: b"]
+        assert but_the_ends(small, "P-1", [*head, *wanted, "  c"]) == [*head, "  c"]
+        for wrong in ([] if wanted else ends, ends[:-1], [*ends[:2], ends[3], ends[2]]):
+            with pytest.raises(AssertionError):
+                but_the_ends(small, "P-1", [*head, *wrong, "  c"])
 
 
 def test_no_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

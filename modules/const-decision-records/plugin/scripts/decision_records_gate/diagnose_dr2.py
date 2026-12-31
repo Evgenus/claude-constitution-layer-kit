@@ -155,4 +155,5 @@ DR2 = Scenario(
     price=0.16,
     find=find,
     asks_reader=True,
+    settings={"KNOWN-NAME": messages.dr2_one_name()},
 )

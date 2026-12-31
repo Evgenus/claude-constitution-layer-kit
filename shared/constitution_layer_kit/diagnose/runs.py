@@ -72,8 +72,22 @@ def offered(project: Project, handed: Scenarios, say: Say, named: NamedModel | N
             say(messages.o13_reader(reader.PRICE, reader.MOST, reader.CAP))
     if place.limits:  # a scenario may find no target since the copy does not hold a file
         say(messages.o6_limits(place.limits))
+    say(_version_told(project))
     price = sum(scenario.price + (reader.PRICE if scenario.asks_reader else 0) for scenario in shown)
     say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on, name, by_flag))
+
+
+def _version_told(project: Project) -> str:
+    """Which Claude Code a run would start. Where that cannot be told, the list of the scenarios stands."""
+    env = processes.as_a_session(project.env)
+    try:
+        program, _ = tools.claude(env, project.tops)
+    except ConfigurationFailure:
+        return messages.o26_no_claude()
+    try:
+        return messages.o26_claude(tools.version(program, project.scratch, env))
+    except CouldNotRun as exc:
+        return messages.o26_not_told(str(exc))
 
 
 def one(
@@ -194,6 +208,21 @@ def _left_dirty(place: Place) -> Sequence[str] | None:
     return [line[3:] for line in lines if line.strip()]
 
 
+def _goes_to_a_person(verdict: Verdict, accepted: str | None) -> bool:
+    if verdict.answer is Answer.DEVIATION:
+        return accepted is None
+    return verdict.answer is Answer.BY_HAND and verdict.end != MODULE_OFF
+
+
+def _ends_told(scenario: Scenario, end: str) -> list[str]:
+    """What the scenario calls right and wrong, and the setting that can settle a run with this end."""
+    lists = ((messages.o27_right, scenario.right), (messages.o27_wrong, scenario.wrong))
+    said = [text(ends) for text, ends in lists if ends]
+    if end in scenario.settings:
+        said.append(messages.o27_setting(scenario.settings[end]))
+    return said
+
+
 def told(
     scenario: Scenario, made: Made, accepted: str | None, named: NamedModel | None = None
 ) -> Sequence[str]:
@@ -207,6 +236,8 @@ def told(
         said.append(messages.o14_accepted(accepted))
     if made.question is not None:
         said.append(messages.o14_question(made.question))
+    if _goes_to_a_person(verdict, accepted):
+        said += _ends_told(scenario, verdict.end)
     if made.reading is not None:
         read, claim = made.reading, made.reading.claim
         meaning = claim.choices.get(read.answer, "")
