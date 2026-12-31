@@ -981,13 +981,17 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 2026-12-26: re-set again by that rule, from the 30 days of its window: the longest on the trunk before this change,
     # modules/const-change-cost/MODULE.md at 121,020 characters, plus 10 %, rounded up to 1,000. This change adds that
     # module's diagnosis to the same document, beside the price of new models that landed the same day.
+    # 2026-12-31: re-set again by that rule, from the 30 days of its window: the longest on the trunk,
+    # modules/const-change-cost/MODULE.md at 133,994 characters, plus 10 %, rounded up to 1,000. That document stood 6
+    # characters under the old number. In the diagnoses of 2026-12-30 a session that renamed a page it links to cut a
+    # phrase from it to stay under (the decider's pick in chat on 2026-12-31).
     - name: module-documents
       paths: *module_documents
-      max: 134000
+      max: 148000
       level: error
       window:
-        from: 2026-11-26
-        to: 2026-12-26
+        from: 2026-11-30
+        to: 2026-12-30
     # kernel, 2026-12-28: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest, the page at
     # 14,513 characters, plus 10 %, rounded up to 1,000, which is the number it had. The page moved to its folder on
     # 2026-10-29 and the history is read by path, so the earlier window held 10 days of data (the decider's pick of
@@ -1033,26 +1037,33 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # 30 days of data, error in the change that brings the group under its number). The change that makes the re-set
     # writes its day and its reason in this comment. A change of this entry by another measure, such as a number set from
     # a shortened document, is priced by its stakes like any other change.
+    # 2026-12-31: re-set by that rule, from the 30 days of its window: the longest, the page at 51,152 characters, plus
+    # 10 %, rounded up to 1,000. The page stood 848 characters under the old number, and the next change of the
+    # diagnosis adds a row to it (the decider's pick in chat on 2026-12-31).
     - name: requirements
       paths: *requirements
-      max: 52000
+      max: 57000
       level: error
       window:
-        from: 2026-10-13
-        to: 2026-11-12
+        from: 2026-11-30
+        to: 2026-12-30
     # rollout-plan, 2026-11-08: kept at 48,000 and moved to error once the plan's done items were trimmed to the form of
     # rule 5 of plc-0008-rollout-plan, which took the plan from about 50,700 to about 40,900 characters (the decider's
     # pick D16 of 2026-11-08 in chat). The number is not the window's longest plus 10 %: the window's longest is the size
     # before the trim, 54,151, which would give 60,000; the window is widened to 30 days so the level may be error.
     # 2026-12-19: re-set by the rule at the key `ceilings` from the 30 days of its window: the longest, the plan at 47,960
     # characters, plus 10 %, rounded up to 1,000. The change that adds the work of module diagnosis to the plan needs the room.
+    # 2026-12-31: re-set again by that rule, from the 30 days of its window: the longest, the plan at 52,864 characters,
+    # plus 10 %, rounded up to 1,000. The plan stood 136 characters under the old number, so it could take no new item.
+    # In the diagnoses of 2026-12-30 a session shortened a new plan item twice to stay under (the decider's pick in chat
+    # on 2026-12-31).
     - name: rollout-plan
       paths: *rollout
-      max: 53000
+      max: 59000
       level: error
       window:
-        from: 2026-11-19
-        to: 2026-12-19
+        from: 2026-11-30
+        to: 2026-12-30
     # shared-code, 2026-10-12: raised from 49,000 to 75,000 after the shortening of the page to 74,048 characters,
     # the shortened size rounded up to the next thousand, which leaves 952 characters of room (piece B10 of the G14 brief of the
     # hardcode audit; the decider's pick Q5 (B10) A of 2026-10-12, "shorten what is reasonable. raise the ceiling
