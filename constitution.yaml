@@ -63,6 +63,7 @@ plc-0009-shared-code:
     - "shared/MESSAGES.md"
     - "shared/ITEMS.md"
     - "shared/DIAGNOSE.md"
+    - "shared/INSTALLED.md"
 
 plc-0010-style-guide:                 # the kind of one document, like the intent page (decision dec-0044-styling-module-rulings)
   territory: &style   # anchored: the styling module's guides dial names exactly this territory
@@ -181,6 +182,7 @@ const-task-close:                     # task close as one act: a change that tou
         - "shared/MESSAGES.md"
         - "shared/ITEMS.md"
         - "shared/DIAGNOSE.md"
+        - "shared/INSTALLED.md"
     - name: const-meta-types
       code:
         - "modules/const-meta-types/plugin/scripts/**"
