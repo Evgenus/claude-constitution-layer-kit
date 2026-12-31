@@ -216,7 +216,7 @@ The range check and the tree check are deterministic; the fixtures are their pai
 
 - **22.** Two findings have an edit each → each is shown, tried in a copy and made on its own yes / *not* both on one yes.
 - **23.** A run left a file in silence → the user hears what was seen. Then come the two questions: was it intended, and do they like it / *not* a word that it is a fault.
-- **24.** The last run is over → a report is offered, and written on a yes / *not* written because the work is done.
+- **24.** A round is proposed → the user is asked once, before the runs, whether a page is wanted. After the last answer the close tells the result and the advice. A page is written where the user asked for one / *not* offered at the end.
 
 <a id="t9"></a>
 ## 9. Enforcement honesty

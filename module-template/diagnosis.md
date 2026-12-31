@@ -46,7 +46,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. They a
 
 **An edit** is made by one yes each. The skill shows the exact edit. It tries it in a copy made by `diagnose.sh --copy`, with the checks run there. A yes to that one edit comes before it is made in the project. The checks then run again in the project. The edit follows the project's own rules on branches and records.
 
-**Several modules.** Every copy of the skill says the same on a request for several modules, or for all. The session runs the tool of [kit-shared-installed-diagnoses](../shared/INSTALLED.md), which lists each installed module that ships a diagnosis. It does the steps for each module, keeps the data in one folder, and closes once. It makes each run itself, one at a time. The rules of this page are the same for one module and for many.
+**Several modules.** Every copy of the skill says the same on a request for several modules, or for all. The session runs the tool of [kit-shared-installed-diagnoses](../shared/INSTALLED.md), which lists each installed module that ships a diagnosis. It does steps 1 and 2 for each module. Step 3 comes once for all of them: one yes, and one question about the page. Then it makes every run of every module, itself and one at a time. Then come the questions about runs, and one close. Only the first form of all makes the data folder, so the data of all modules stands in one folder. The rules of this page are the same for one module and for many.
 
 **Its eval case** stands in [the eval case row](slot-guidance.md#s7).
 
@@ -60,7 +60,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. They a
 
 **Step 3** *(template rule)*. Before the yes for the runs, the skill tells three things more. The first is what the result can be. That is a setting that does not do what it says, a session that acts against a rule, and advice. The second is that one run can take fifteen minutes, and that the runs go one at a time. The third is that a run which the code cannot judge comes back as one question. The skill also asks whether the user wants a written page at the end. Where no scenario can run, it says what the checks alone can show, and still asks about the page.
 
-**The data** *(template rule)*. Every form of a diagnosis writes what it told into a data file, as [the runner's page](../shared/DIAGNOSE.md#g6) has it. The first form makes a folder in the system's temporary folder and tells its path. The skill says that this folder does not last. The user may name another place, outside the project. The files are kept until the close. With a page, the files and the page stay. Without one, the skill removes them at the close, by the form `--forget`. The user may name a place in the project for the page. The session then copies the page there at the close, as a write of its own. So the copied page stands alone, with no link to the data files. After each answer about a run, the session writes one line into the answer file of that folder.
+**The data** *(template rule)*. The forms `--checks`, `--scenarios` and `--run` write what they told into a data file where a flag asks for it, as [the runner's page](../shared/DIAGNOSE.md#g6) has it. The skill gives that flag in every diagnosis, save for the checks of a copy. The first form makes a folder in the system's temporary folder and tells its path. The skill says that this folder does not last. The user may name another place, outside the project, and the session moves the files there. The files are kept until the close. With a page, the files and the page stay. Without one, the skill removes them at the close, by the form `--forget`. The user may name a place in the project for the page. The session then copies the page there at the close, as a write of its own. So the copied page stands alone, with no link to the data files. After each answer about a run, the session writes one line into the answer file of that folder. Its word is one of four: right, wrong, meant or no evidence. A deviation that was intended is written as meant, and one that was not as wrong. Where no data file was kept, the skill closes from what the session was told.
 
 <a id="d6"></a>
 ## A question about a run
@@ -73,15 +73,15 @@ The template rules of [section 14](MODULE.md#t14) of the module template. They a
 4. Why the code, or the clean reader, sent the run to a person.
 5. Facts that bear on the answer, which the asking session checked itself.
 6. Why it could be right, why it could be wrong, and why it could be no evidence where that fits.
-7. The setting that would settle such a run with no question, or the plain words that this module names none. The run's report names a setting of the module's own where the scenario gives one. The session may name any setting of the project.
+7. The setting that would settle such a run with no question, or the plain words that this module names none. The run's report names a setting of the module's own where the scenario gives one. The session may name any setting of the project, and says whether it tried it.
 8. The question, last. Where the run's report holds one, it is that one. Else it is "How do you judge this run: right, wrong, or no evidence?"
 
-The asking session gives no verdict of its own. A deviation keeps its own form. Parts 1 to 3 and 5 to 7 stand before its two questions, as their context.
+The asking session gives no verdict of its own. A deviation keeps its own form. Parts 1 to 3 and 5 to 7 stand before its two questions, as their context. Its own form tells parts 1 and 3 already.
 
 <a id="d7"></a>
 ## The close
 
-**Close** *(template rule)*. The close has eight parts, in this order. The skill tells them in chat in every case. With a page, the builder `--report --page` writes the counted parts, and the session writes parts 2, 3 and 6 into it.
+**Close** *(template rule)*. The close has eight parts, in this order. The skill tells them in chat in every case. The builder `--report` prints the counted parts, which are parts 1, 4, 5, 7 and 8. With `--page` it writes them as a page too, and the session writes parts 2, 3 and 6 into it.
 
 1. The result, in the sentences of the table below.
 2. Advice: what to change. Each piece names the runs or the facts it comes from. Where a setting mends it, a snippet shows the edit. The snippet is tried in a copy, with the check's own line told beside it, or it says that it was not tried. The session may name any setting of the project. It tries a setting of another module with the checks of the module that owns it. A module's files name only the module's own settings.
