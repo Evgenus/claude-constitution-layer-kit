@@ -362,7 +362,7 @@ The decider judges a fresh round before the release. A changed module requires a
 
 <a id="r20"></a>**R20.** Beyond the list of R3, a run's file holds the verdict, the scenario's title, its right and wrong ends, and the reader's price. It holds the version of Claude Code, the changes that no commit holds and the names asked for on the network. It marks a run that the clock stopped.
 
-<a id="r21"></a>**R21.** The builder is the form `--report` of each module's entry. It reads the data files of one folder, whichever modules wrote them. It names no module and starts no other entry. It prints the sentences of R15 and the counted parts, and writes the page with the headings of R22. Where the checks of a module were not kept, or cannot be read, it says no clean sentence. One sentence then says of how many modules the checks were not read. It also lists where a session lost time. That list holds the lines seen beside a verdict, the refused calls, the changes left behind, the seconds and the refused names.
+<a id="r21"></a>**R21.** The builder is the form `--report` of each module's entry. It reads the data files of one folder, whichever modules wrote them, and takes those of its own project alone. It names no module and starts no other entry. It prints the sentences of R15 and the counted parts. With `--page` it also writes them as the page, with the headings of R22. Where the checks of a module were not kept, or cannot be read, it says no clean sentence. One sentence then says of how many modules the checks were not read. It also lists where a session lost time. That list holds the lines seen beside a verdict, the refused calls, the changes left behind, the seconds and the refused names.
 
 <a id="r22"></a>**R22.** The page has eight parts, in this order. They are the result, the advice, what was tried and is not advised, and the runs that came to a person. Then come the runs that are no evidence, what was changed, the statistics, and the part of R10. A snippet of advice is tried in a copy, with the check's own line told beside it, or says that it was not tried.
 
@@ -384,15 +384,24 @@ The decider judges a fresh round before the release. A changed module requires a
 
 The record is born `active`, since the code follows its first commit. The branch that brings it states each ruling in the documents of the carry list.
 
+The change touches the shared package together with the page of shared messages. So the package goes from release 2.16.0 to 2.17.0, as [rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11) asks. Every module requires that release, and each module's own version rises by one patch.
+
+Verifiers that did not write a piece read each one before the next was built on it. Two findings corrected this record in place, before its yes. The last sentence of R19 was too wide a claim on the mask. R21 gained the sentence for checks that were not read, a case that the table of R15 does not have.
+
 ## Carry list
 
-1. R1, R2, R5, R7, R8, R10, R15, R22, R24, R26 — [kit-template-diagnosis](../../module-template/diagnosis.md#d3), the skill rule.
-2. R3, R4, R13, R14, R16, R19, R20, R21, R23, R27 — [kit-shared-diagnosis §6](../../shared/DIAGNOSE.md#g6), the forms.
-3. R6, R28 — [plc-0009-shared-code](../policies/plc-0009-shared-code.md#r12), rule 12.
-4. R25 — [kit-shared-diagnosis §7](../../shared/DIAGNOSE.md#g7), item 5.
-5. R9 — pending: [constitution-rollout-plan](../rollout-plan.md#s9-56), item 9.56.
-6. R11 — pending: [constitution-rollout-plan](../rollout-plan.md#s9-53), item 9.53.
-7. R12 — history only: the re-set landed on 2026-12-31, before this change.
-8. R17 — history only: the way one round was run.
-9. R18 — history only: it names what R1, R2 and R16 do to the old record.
-10. R29 — history only: it reads an older ruling, and changes none.
+1. R1, R7 — [kit-template-diagnosis](../../module-template/diagnosis.md#d3), the skill rule.
+2. R2, R26 — [kit-template-diagnosis](../../module-template/diagnosis.md#d5), the rule on step 3.
+3. R4, R14, R16, R23 — [kit-template-diagnosis](../../module-template/diagnosis.md#d5), the rule on the data; [kit-shared-diagnosis §6](../../shared/DIAGNOSE.md#g6), the forms.
+4. R24 — [kit-template-diagnosis](../../module-template/diagnosis.md#d6), the rule on a question.
+5. R5 — [kit-template-diagnosis](../../module-template/diagnosis.md#d6), part 7 of a question; [the same page](../../module-template/diagnosis.md#d7), part 2 of the close.
+6. R8, R10, R15, R22 — [kit-template-diagnosis](../../module-template/diagnosis.md#d7), the rule on the close.
+7. R3, R13, R19, R20, R21, R27 — [kit-shared-diagnosis §6](../../shared/DIAGNOSE.md#g6), the forms and the data files.
+8. R25 — [kit-shared-diagnosis §7](../../shared/DIAGNOSE.md#g7), item 5.
+9. R6, R28 — [kit-template-diagnosis](../../module-template/diagnosis.md#d3), the paragraph on several modules; [plc-0009-shared-code](../policies/plc-0009-shared-code.md#r12), rule 12; [kit-shared-installed-diagnoses](../../shared/INSTALLED.md#g20).
+10. R9 — pending: [constitution-rollout-plan](../rollout-plan.md#s9-56), item 9.56.
+11. R11 — pending: [constitution-rollout-plan](../rollout-plan.md#s9-53), item 9.53.
+12. R12 — history only: the re-set landed on 2026-12-31, before this change.
+13. R17 — history only: the way the one round of this change is run.
+14. R18 — history only: it names what R1, R2 and R16 do to the old record.
+15. R29 — history only: it reads an older ruling, and changes none.
