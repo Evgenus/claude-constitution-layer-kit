@@ -10,24 +10,37 @@ project. The checks call no model. Only --run does, with the person's own creden
 macOS alone has.
 
 Modes:    each takes one more word, PROJECT, a folder of the project; by default it is the current one:
-          --checks             look at how the module is set up; prints each check, what this run could not
-          see
-                               there, and one closing line with three counts: the checks that ran, that could
-                               not, and that had nothing to look at;
+          --checks [--keep | --keep-in FOLDER]
+                               look at how the module is set up; prints each check, what this run could not
+                               see there, and one closing line with three counts: the checks that ran, that
+                               could not, and that had nothing to look at;
           --copy FOLDER        make a copy of the project in FOLDER, new or empty, to try an edit there; it
                                stays after the run;
-          --scenarios [--model NAME]
+          --scenarios [--model NAME] [--keep | --keep-in FOLDER]
                                say which scenarios the project can show, which it cannot and why,
                                and what a run of each costs;
-          --run KEY --credential FILE [--model NAME] [--no-reader]
+          --run KEY --credential FILE [--model NAME] [--no-reader] [--keep | --keep-in FOLDER]
                                one run of one scenario with the real model; prints the verdict and what a
                                person must know to read it. FILE holds one line, the person's credential. This
                                entry never opens it: a small shell script checks it and hands it on;
-          --model NAME         names the model that a scenario's session runs on; without it the variable
-                               ANTHROPIC_MODEL names one;
-          --scratch FOLDER     with any mode, the one folder to write in, made where it is missing and left
-                               empty; by default one of its own in the system's temporary folder, removed at
-                               the end.
+          --report [--page] --keep-in FOLDER
+                               tell the result of a diagnosis from the data files of FOLDER; with --page,
+                               write it as a page there too;
+          --forget --keep-in FOLDER
+                               remove from FOLDER the data files, the answers and the pages of a diagnosis,
+                               and FOLDER itself where it is then empty;
+          --model NAME         with --scenarios or --run, names the model that a scenario's session runs on;
+                               without it the variable ANTHROPIC_MODEL names one;
+          --no-reader          with --run, asks no second model what the session's messages say: the person
+                               reads them;
+          --keep               with --checks, --scenarios or --run, writes what the form tells into a data
+                               file too, in a new folder outside the project, which stays;
+          --keep-in FOLDER     with the same three, writes the data file in FOLDER, made where it is missing;
+                               with --report and --forget, names the folder of the data files. The page is
+                               written there too. FOLDER stands outside the project;
+          --scratch FOLDER     with any mode, the folder to work in, outside the project, made where it is
+                               missing and left empty; by default one of its own in the system's temporary
+                               folder, removed at the end.
 Reads:    from constitution.yaml this module's dials, severity and log_dir too; the project's git settings,
           history, tracked files and CI files; Claude Code's settings, the user's among them.
 Exit:     0 the run was made, whatever it saw; 1 it could not be made. Advisory, never red.
@@ -42,7 +55,7 @@ import os
 import sys
 
 FLOOR = (3, 12)
-REQUIRES = "2.16.0"  # the release of the Python package constitution-layer-kit this file needs
+REQUIRES = "2.17.0"  # the release of the Python package constitution-layer-kit this file needs
 
 # Percent formatting on purpose: this file must parse on any Python 3, and f-strings do not.
 TOO_OLD = (

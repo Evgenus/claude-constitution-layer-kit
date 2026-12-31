@@ -866,7 +866,7 @@ def entry_no_shared_package(small: Small) -> None:
     same(
         result.stderr.splitlines(),
         [
-            "BROKEN: const-questions needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
+            "BROKEN: const-questions needs the Python package constitution-layer-kit 2.17.0 or a later 2.x"
             " release, and python3 cannot import it — fix: install it for python3 as"
             f" {PLUGIN / 'INSTALL.md'} says",
             CLOSING,
