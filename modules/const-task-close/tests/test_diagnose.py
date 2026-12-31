@@ -1789,8 +1789,9 @@ def test_whole_run(play: Callable[..., None]) -> None:
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
-    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>], and all but --copy with [--keep | --keep-in <folder>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>]"
+    " | --report [--page] --keep-in <folder> [<project>] | --forget --keep-in <folder> [<project>], each with"
+    " [--scratch <folder>], and --checks, --scenarios and --run with [--keep | --keep-in <folder>]"
 )
 NO_PYTHON = (
     "BROKEN: const-task-close needs python3 — fix: install Python 3.12 or newer"
@@ -1819,6 +1820,10 @@ def entry_help(small: Small) -> None:
         "  --keep        with --checks, --scenarios or --run: write what it tells into a data file too, in a"
         " new folder outside the project, which stays\n"
         "  --keep-in     the same, in a folder that you name, outside the project\n"
+        "  --report      with --keep-in: tell the result of a diagnosis from the data files of that folder;"
+        " with --page, write it as a page there too\n"
+        "  --forget      with --keep-in: remove the data files, the answers and the pages of a diagnosis from"
+        " that folder, and the folder where it is then empty\n"
         "  --scratch     the folder to work in, outside the project; by default one of its own, removed at"
         " the end\n"
     )
@@ -1826,7 +1831,7 @@ def entry_help(small: Small) -> None:
 
 
 def entry_misused(small: Small) -> None:
-    unrequired = "one of the arguments --checks --copy --scenarios --run is required"
+    unrequired = "no form is named, such as --checks"
     broken(small.entry(), f"BROKEN: misinvocation: {unrequired} — fix: {USAGE}")
     unknown = "unrecognized arguments: --scan"
     broken(small.entry("--checks", ".", "--scan"), f"BROKEN: misinvocation: {unknown} — fix: {USAGE}")
@@ -1839,6 +1844,21 @@ def entry_misused(small: Small) -> None:
         line = f"BROKEN: misinvocation: {alone} — fix: {USAGE}"
         same((done.code, done.stdout), (1, ""))
         same(done.stderr, f"{line}\nBROKEN: the run could not be made — no verdict is given\n")
+    needs, goes = "--report and --forget go with --keep-in <folder>", "--page goes with --report"
+    kept_in = ("--keep-in", str(small.home / "kept"))
+    for flags, why in (
+        *((("--report",), needs), (("--forget",), needs)),
+        *((("--report", "--keep"), needs), (("--forget", "--keep"), needs)),
+        *((("--forget", "--page", *kept_in), goes), (("--scenarios", "--page"), goes)),
+        (("--report", "--forget", *kept_in), "argument --forget: not allowed with argument --report"),
+        (("--report", "--model", "m", *kept_in), "--model goes with --run or --scenarios"),
+    ):
+        done = small.entry(*flags)
+        line = f"BROKEN: misinvocation: {why} — fix: {USAGE}"
+        same((done.code, done.stdout), (1, ""))
+        same(done.stderr, f"{line}\nBROKEN: the run could not be made — no verdict is given\n")
+    done = small.entry("--checks", "--page")
+    broken(done, f"BROKEN: misinvocation: {goes} — fix: {USAGE}")
     same([(small.home / name).exists() for name in ("kept", "copy")], [False, False])
 
 
@@ -2001,6 +2021,49 @@ def entry_keeps_nothing_in_the_project(small: Small) -> None:
     unchanged(before, small.root, small.home / "tree")
 
 
+def entry_reports_and_forgets(small: Small) -> None:
+    """The result of the checks and the page from their data file, then the removal of all of it. The
+    checkout is only read, and a folder in it is refused."""
+    folder = small.home / "kept"
+    same(small.entry("--checks", "--keep-in", str(folder)).code, 0)
+    before = state(small.root)
+    done = small.entry("--report", "--keep-in", "../kept")
+    same((done.code, done.stderr, len(list(folder.iterdir()))), (0, "", 1))
+    assert "No session was tried." in done.stdout.splitlines()[0], done.stdout
+    same(
+        done.stdout.splitlines()[-1],
+        "Data files read: 1 of checks, 0 of scenario lists, 0 of runs. Runs with an answer: 0. Files and"
+        " lines not read: 0",
+    )
+    done = small.entry("--report", "--page", "--keep-in", str(folder))
+    same((done.code, done.stdout.splitlines()[-2]), (0, f"The page stands in {folder}/report.md"))
+    assert (folder / "report.md").read_text().startswith("# Diagnosis of `const-task-close`, ")
+    inside = (
+        "BROKEN: const-task-close: the folder {} for the data files lies inside the project, which is only"
+    )
+    for form in ("--report", "--forget"):
+        done = small.entry(form, "--keep-in", str(small.root / "kept"))
+        same((done.code, done.stdout), (1, ""))
+        assert done.stderr.startswith(inside.format(small.root / "kept")), done.stderr
+    done = small.entry("--forget", "--keep-in", str(folder))
+    same((done.code, done.stderr), (0, ""))
+    same(
+        done.stdout,
+        f"Removed from {folder}:\n  - const-task-close.checks.1.json\n  - report.md\n"
+        f"The folder {folder} was empty then, and is removed\n",
+    )
+    same(folder.exists(), False)
+    done = small.entry("--report", "--keep-in", str(folder))
+    same((done.code, done.stdout), (1, ""))
+    same(
+        done.stderr,
+        f"BROKEN: const-task-close: the folder {folder} holds no data file of a diagnosis that can be read —"
+        " fix: name the folder that the forms before were given: --keep-in <folder>\n"
+        "BROKEN: the run could not be made — no verdict is given\n",
+    )
+    unchanged(before, small.root)
+
+
 @item(66, "the entry's command line: the help, and each way the run cannot be made, exit 1")
 def test_entry(play: Callable[..., None]) -> None:
     play(
@@ -2015,6 +2078,7 @@ def test_entry(play: Callable[..., None]) -> None:
         partial(entry_keeps_in_a_new_folder, own_scratch=False),
         entry_keeps_in_a_named_folder,
         entry_keeps_nothing_in_the_project,
+        entry_reports_and_forgets,
     )
 
 

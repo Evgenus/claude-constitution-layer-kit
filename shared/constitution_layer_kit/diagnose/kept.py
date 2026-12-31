@@ -9,28 +9,33 @@ printed."""
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import asdict, dataclass, fields, replace
+from dataclasses import asdict, dataclass, fields, is_dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar
+from types import NoneType, UnionType
+from typing import ClassVar, get_args, get_origin, get_type_hints
 
 from .. import __version__, identity, messages
 from ..errors import ConfigurationFailure
 from . import files, processes
 from .model import CouldNotRun, NamedModel, Seen
-from .stream import parsed
+from .stream import listed, parsed
 
 FORMAT = 1  # it rises when a reader of the form before could take a file wrongly
+_AT = "%Y-%m-%dT%H:%M:%SZ"  # the form of the time of a write
 LONGEST = 2_000  # characters kept of what went into a call or came out of it
 PREFIX = "diagnosis-"  # of the folder that `--keep` makes
 _PLAIN = re.compile(r"[A-Za-z0-9._-]+")
-_DATA_FILE = re.compile(r"[A-Za-z0-9._-]+\.(?:checks|scenarios|run\.[A-Za-z0-9._-]+)\.([1-9][0-9]*)\.json")
+_DATA_FILE = re.compile(
+    r"[A-Za-z0-9._-]+\.(?:(checks|scenarios)|(run)\.[A-Za-z0-9._-]+)\.([1-9][0-9]*)\.(json|part)"
+)
 
 
 class Form(StrEnum):
@@ -230,7 +235,7 @@ def begun(wanted: Wanted, top: Path, shut: Sequence[Path], env: Mapping[str, str
             with tempfile.TemporaryFile(dir=where):
                 pass  # it can be written in
     except OSError as exc:
-        raise ConfigurationFailure(messages.o10_no_keep(str(where), _reason(exc))) from exc
+        raise ConfigurationFailure(messages.o10_no_keep(str(where), reason(exc))) from exc
     try:
         commit = processes.git(top, env, "rev-parse", "--verify", "--quiet", "HEAD").strip()
     except CouldNotRun:
@@ -238,7 +243,7 @@ def begun(wanted: Wanted, top: Path, shut: Sequence[Path], env: Mapping[str, str
     return Keep(where, folder is None, top, commit)
 
 
-def _reason(exc: OSError) -> str:
+def reason(exc: OSError) -> str:
     return exc.strerror or type(exc).__name__
 
 
@@ -270,6 +275,13 @@ def _taken(folder: Path, before: str) -> tuple[int, Path]:
             return number, file
 
 
+def form_of(name: str) -> Form | None:
+    """The form whose file has this name, or a part of one that was killed in the middle; None for a file that
+    no form of a diagnosis writes."""
+    named = _DATA_FILE.fullmatch(name)
+    return Form(named[1] or named[2]) if named else None
+
+
 # ---------------------------------------------------------------- the write
 
 
@@ -284,7 +296,7 @@ def write(keep: Keep, data: Kept) -> Path:
         "format": FORMAT,
         "kind": data.form,
         "module": module,
-        "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "at": datetime.now(UTC).strftime(_AT),
         "package": __version__,
         "project": str(keep.project),
         "commit": keep.commit,
@@ -315,7 +327,7 @@ def written(keep: Keep | None, data: Kept) -> list[str]:
     try:
         file = write(keep, data)
     except OSError as exc:
-        return [messages.o28_not_written(str(keep.folder), _reason(exc))]
+        return [messages.o28_not_written(str(keep.folder), reason(exc))]
     return [*([messages.o28_folder(str(keep.folder))] if keep.made else []), messages.o28_file(str(file))]
 
 
@@ -351,14 +363,14 @@ def read(folder: Path) -> tuple[list[DataFile], list[Unread]]:
     found: list[DataFile] = []
     unread: list[Unread] = []
     for name in files.names(top, "."):
-        number = _DATA_FILE.fullmatch(name)
-        if number is None:
+        named = _DATA_FILE.fullmatch(name)
+        if named is None or named[4] == "part":
             continue
         held = _held(top, name)
         if isinstance(held, str):
             unread.append(Unread(name, held))
         else:
-            found.append(DataFile(name, Form(str(held["kind"])), int(number[1]), held))
+            found.append(DataFile(name, Form(str(held["kind"])), int(named[3]), held))
     return sorted(found, key=lambda file: (str(file.held["at"]), file.count, file.name)), unread
 
 
@@ -383,3 +395,74 @@ def _held(top: Path, name: str) -> dict[str, object] | str:
     if not re.fullmatch(rf"{re.escape(f'{held["module"]}.{kind}.{key}')}[0-9]+\.json", name):
         return messages.o28_other_name()
     return held
+
+
+class _Unfit(Exception):
+    """A value of a data file that is not of its form, by the name of its field."""
+
+
+def typed(file: DataFile) -> Kept | str:
+    """The inside of a data file in its own form, or why it cannot be taken. It is a stranger's, so each value
+    is looked at, and a file with one that does not fit is not used at all."""
+    classes: Mapping[Form, type[Kept]] = {
+        Form.CHECKS: ChecksKept,
+        Form.SCENARIOS: ScenariosKept,
+        Form.RUN: RunKept,
+    }
+    try:
+        for name in _HEAD[1:]:
+            _fitting(str, file.held[name], name)
+        try:
+            datetime.strptime(str(file.held["at"]), _AT)
+        except ValueError as exc:
+            raise _Unfit("at") from exc
+        held = _filled(classes[file.form], file.held, file.form.value)
+    except _Unfit as exc:
+        return messages.o28_unfit(str(exc))
+    assert isinstance(held, ChecksKept | ScenariosKept | RunKept)
+    return held
+
+
+def _filled(kind: type, held: object, name: str) -> object:
+    if not isinstance(held, Mapping) or not is_dataclass(kind):
+        raise _Unfit(name)
+    hints: Mapping[str, object] = get_type_hints(kind)
+    build: Callable[..., object] = kind
+    names = [field.name for field in fields(kind)]
+    for each in names:
+        if each not in held:
+            raise _Unfit(each)
+    return build(**{each: _fitting(hints[each], held[each], each) for each in names})
+
+
+def _fitting(wanted: object, value: object, name: str) -> object:
+    """The value as the annotation of its field wants it. `name` is the field, for the reason."""
+    origin, parts = get_origin(wanted), get_args(wanted)
+    if origin is UnionType:  # a thing, or None
+        (thing,) = (part for part in parts if part is not NoneType)
+        return None if value is None else _fitting(thing, value, name)
+    if origin is Mapping and isinstance(value, Mapping):
+        return {str(key): _fitting(parts[1], each, name) for key, each in value.items()}
+    if origin in (Sequence, tuple) and isinstance(value, list):
+        many = listed(value)
+        pair = origin is tuple and parts[-1] is not Ellipsis
+        if pair and len(many) != len(parts):
+            raise _Unfit(name)
+        wants = parts if pair else [parts[0]] * len(many)
+        return tuple(_fitting(want, each, name) for want, each in zip(wants, many, strict=True))
+    if isinstance(wanted, type) and origin is None:
+        return _filled(wanted, value, name) if is_dataclass(wanted) else _plain_value(wanted, value, name)
+    raise _Unfit(name)
+
+
+def _plain_value(wanted: type, value: object, name: str) -> object:
+    """A text, a number, a yes or no, or a word of a closed list."""
+    if wanted is float and isinstance(value, int | float) and not isinstance(value, bool):
+        with suppress(OverflowError):
+            if math.isfinite(value):
+                return float(value)
+    elif issubclass(wanted, StrEnum) and isinstance(value, str) and value in list(wanted):
+        return wanted(value)
+    elif type(value) is wanted:
+        return value
+    raise _Unfit(name)

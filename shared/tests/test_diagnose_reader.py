@@ -740,7 +740,7 @@ def test_the_flag_goes_with_a_run(small: Small, capsys: pytest.CaptureFixture[st
     code, told, err = entered(small, capsys, "--scenarios", "--no-reader", handed=Scenarios())
     assert (code, told) == (1, [])
     assert err.startswith("BROKEN: misinvocation: --no-reader goes with --run — fix: --checks [<project>] | ")
-    assert "--run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with" in err
+    assert "--run <key> --credential <file> [--model <name>] [--no-reader] [<project>] | --report" in err
     code, told, _ = entered(small, capsys, "--help", handed=Scenarios())
     assert (
         "  --no-reader   with --run: ask no model what the session's messages say, and answer that yourself"
@@ -753,8 +753,9 @@ def test_the_flag_goes_with_a_run(small: Small, capsys: pytest.CaptureFixture[st
 BY_FLAG, BY_VARIABLE = "--model", "the variable ANTHROPIC_MODEL"
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
-    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>], and all but --copy with [--keep | --keep-in <folder>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>]"
+    " | --report [--page] --keep-in <folder> [<project>] | --forget --keep-in <folder> [<project>], each with"
+    " [--scratch <folder>], and --checks, --scenarios and --run with [--keep | --keep-in <folder>]"
 )
 
 

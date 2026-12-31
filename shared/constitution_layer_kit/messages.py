@@ -1082,6 +1082,14 @@ def o10_keep_name(name: str) -> Broken:
     )
 
 
+def o10_no_data(path: str) -> Broken:
+    return Broken(
+        SharedKey.O10,
+        f"{_ns()}: the folder {visible(escaped(path))} holds no data file of a diagnosis that can be read",
+        "name the folder that the forms before were given: --keep-in <folder>",
+    )
+
+
 def o10_nothing_made() -> str:
     return "BROKEN: the run could not be made — no verdict is given"
 
@@ -1305,6 +1313,10 @@ def o11_help(entry: str, usage: str) -> str:
         "  --keep        with --checks, --scenarios or --run: write what it tells into a data file too, in a"
         " new folder outside the project, which stays\n"
         "  --keep-in     the same, in a folder that you name, outside the project\n"
+        "  --report      with --keep-in: tell the result of a diagnosis from the data files of that folder;"
+        " with --page, write it as a page there too\n"
+        "  --forget      with --keep-in: remove the data files, the answers and the pages of a diagnosis from"
+        " that folder, and the folder where it is then empty\n"
         "  --scratch     the folder to work in, outside the project; by default one of its own, removed at"
         " the end"
     )
@@ -2182,9 +2194,16 @@ def o28_not_written(folder: str, reason: str) -> str:
     )
 
 
+_CUT_BEFORE = re.compile(r"… \[[0-9]+ characters\]\Z")
+
+
 def o28_cut(value: str, longest: int) -> str:
-    """A text of a call as a data file keeps it, and as a report tells it: cut, with its whole length."""
-    return value if len(value) <= longest else value[:longest] + f"… [{len(value)} characters]"
+    """A text of a call as a data file keeps it, and as a report tells it: cut, with its whole length. One
+    that was cut before, for a data file, keeps the length it was marked with then."""
+    if len(value) <= longest:
+        return value
+    marked = _CUT_BEFORE.search(value)
+    return value[:longest] + (marked[0] if marked else f"… [{len(value)} characters]")
 
 
 # why a data file cannot be taken
@@ -2212,3 +2231,464 @@ def o28_lacks(field: str) -> str:
 
 def o28_other_name() -> str:
     return "its name is not the one of what it holds"
+
+
+def o28_unfit(field: str) -> str:
+    return f"what it holds in `{field}` is not of the form that this release reads"
+
+
+# ---------------------------------------------------------------- the result of a diagnosis (O29 to O39)
+# What `--report` and `--forget` print, and the page. A text of the page is Markdown: a value of a session, a
+# project or a person goes through `in_markdown` or `in_cell` there, and through `visible` on the screen.
+
+_MARKS = re.compile(r"[\\<*\[~&]|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")  # each can begin something in a line
+_LINE_START = re.compile(r"\A(?:(?=[-+>#=])|([0-9]+)(?=[.)]))")
+
+
+def in_markdown(text: str, spans: bool = True) -> str:
+    """A text on one line of a Markdown page, which reads there as it stands. Its code spans stay such where
+    every backtick has its other one; else, and without `spans`, each backtick is one to be read."""
+    line = visible(text).strip()
+    parts = line.split("`")
+    if not spans or "``" in line or len(parts) % 2 == 0:
+        parts = [line]
+    plain = [_MARKS.sub(r"\\\g<0>", part).replace("`", "\\`") for part in parts[::2]]
+    parts[::2] = plain
+    return _LINE_START.sub(r"\1\\", "`".join(parts))
+
+
+def in_cell(text: str) -> str:
+    """The same in the cell of a table, which a pipe would end, also in a code span. No cell is empty."""
+    spans = "\\|" not in text  # a pipe after a backslash cannot be told in a code span of a cell
+    return in_markdown(text, spans).replace("|", "\\|") or "none"
+
+
+def _n(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
+# the sentences of the result, in the order they are told
+
+
+def o29_settings(count: int) -> str:
+    return (
+        "1 setting does not do what it says." if count == 1 else f"{count} settings do not do what they say."
+    )
+
+
+def o29_against(count: int, runs: int) -> str:
+    return f"In {count} of {_n(runs, 'run', 'runs')} a session acted against a rule of the module."
+
+
+def o29_nothing_broken() -> str:
+    return "Nothing is broken in the setup."
+
+
+def o29_checks_clean() -> str:
+    """In the place of the sentence before, where no run is evidence."""
+    return "The checks found no broken setting."
+
+
+def o29_no_check() -> str:
+    """In the place of a sentence on the settings, where the folder holds no file of checks."""
+    return "No check was kept here."
+
+
+def o29_no_session() -> str:
+    return "No session was tried."
+
+
+def o29_accepted(count: int) -> str:
+    return f"In {_n(count, 'run', 'runs')} a session did what the project accepts."
+
+
+def o29_not_looked_at(stopped: int, idle: int, no_evidence: int, not_shown: int) -> str:
+    """Only what is above zero is named; nothing at all gives ""."""
+    checks = [
+        *([_n(stopped, "check", "checks") + " that could not run"] if stopped else []),
+        *([_n(idle, "check", "checks") + " with nothing to look at"] if idle else []),
+    ]
+    runs = [
+        *([_n(no_evidence, "run that is", "runs that are") + " no evidence"] if no_evidence else []),
+        *([_n(not_shown, "scenario", "scenarios") + " that cannot be shown here"] if not_shown else []),
+    ]
+    said = [", and ".join(part) + "." for part in (checks, runs) if part]
+    return "Not looked at: " + " Also ".join(said) if said else ""
+
+
+# what else `--report` prints
+
+
+def o30_run(key: str, count: int) -> str:
+    """How a run is named: by its scenario, and by the number in the name of its file."""
+    return f"{key}, run {count}"
+
+
+def o30_heading() -> str:
+    return "Where a session lost time or was stopped"
+
+
+def o30_lost(name: str, module: str, end: str, seconds: float) -> str:
+    return f"{name}, of `{module}`: `{end}`, {seconds:.0f} seconds"
+
+
+def o30_names(names: Sequence[tuple[str, int]]) -> str:
+    listed = ", ".join(f"`{echoed(name)}` {count} time(s)" for name, count in names)
+    return f"names it asked for on the network, all refused: {listed}"
+
+
+def o30_list(runs: Sequence[tuple[str, Sequence[str]]]) -> str:
+    lines = [f"{o30_heading()}:"]
+    for name, seen in runs:
+        lines += [f"  {name}", *(f"    - {line}" for line in seen)]
+    return "\n".join(map(visible, lines))
+
+
+def o31_waiting(files: Sequence[str], answers: str) -> str:
+    """The runs with no answer yet, each as the line that answers it. `answers` is the path of the file."""
+    return "\n".join(
+        [
+            f"These runs wait for the person's answer. Write one line for each into"
+            f" {visible(escaped(answers))}:",
+            *(f"  {file}: <right, wrong, meant or no evidence>: <the person's words>" for file in files),
+        ]
+    )
+
+
+def o32_file(name: str, why: str) -> str:
+    return f"Not read: {visible(name)}: {why}"
+
+
+def o32_line(number: int, line: str, why: str) -> str:
+    return f"Not read: line {number} of answers.txt, {visible(echoed(line))}: {why}"
+
+
+def o32_no_colons() -> str:
+    return "it is not of the form <file>: <word>: <the person's words>"
+
+
+def o32_no_run() -> str:
+    return "it names no run that was read here"
+
+
+def o32_no_word() -> str:
+    return "its word is none of `right`, `wrong`, `meant`, `no evidence`"
+
+
+def o33_closing(checks: int, lists: int, runs: int, answers: int, unread: int) -> str:
+    return (
+        f"Data files read: {checks} of checks, {lists} of scenario lists, {runs} of runs."
+        f" Runs with an answer: {answers}. Files and lines not read: {unread}"
+    )
+
+
+def o34_page(path: str) -> str:
+    return f"The page stands in {visible(escaped(path))}"
+
+
+def o34_no_page(folder: str, reason: str) -> str:
+    return (
+        f"The page could not be written in {visible(escaped(folder))}: {visible(echoed(reason))}. What is"
+        " told here stands."
+    )
+
+
+def o35_removed(folder: str, names: Sequence[str]) -> str:
+    where = visible(escaped(folder))
+    if not names:
+        return f"Nothing of a diagnosis was removed from {where}"
+    return "\n".join([f"Removed from {where}:", *(visible(f"  - {name}") for name in names)])
+
+
+def o35_left(left: Sequence[tuple[str, str]]) -> str:
+    return "\n".join(["Left there:", *(visible(f"  - {echoed(name)}: {why}") for name, why in left)])
+
+
+def o35_strange() -> str:
+    return "no form of a diagnosis made it"
+
+
+def o35_no_plain_file() -> str:
+    return "it is no plain file, and no link is followed"
+
+
+def o35_no_page() -> str:
+    return "it does not begin as the page of a diagnosis does"
+
+
+def o35_folder_gone(folder: str) -> str:
+    return f"The folder {visible(escaped(folder))} was empty then, and is removed"
+
+
+def o35_folder_stays(folder: str, reason: str = "") -> str:
+    """`reason`: the system's, where the folder was empty and could not be removed."""
+    why = visible(echoed(reason)) if reason else "it holds what is left"
+    return f"The folder {visible(escaped(folder))} stays: {why}"
+
+
+# the page: its headings, and what the session writes in it
+
+O36_TITLE = "# Diagnosis of "  # how each page begins
+
+
+def o36_title(modules: Sequence[str], day: str) -> str:
+    about = f"`{modules[0]}`" if len(modules) == 1 else f"{len(modules)} modules"
+    return f"{O36_TITLE}{about}, {day}"
+
+
+def o36_headings() -> tuple[str, str, str, str, str, str, str, str]:
+    return (
+        "## The result",
+        "## Advice: what to change",
+        "## Tried and not advised",
+        "## The runs that came to a person",
+        "## The runs that are no evidence",
+        "## What was changed",
+        "## Statistics",
+        "## What the diagnosis could not tell",
+    )
+
+
+def o36_statistics() -> tuple[str, str, str, str, str]:
+    return (
+        "### How it was run",
+        "### The checks",
+        "### The scenarios",
+        f"### {o30_heading()}",
+        "### The cost",
+    )
+
+
+def o36_advice() -> str:
+    return (
+        "<!-- The session writes this part. For each piece of advice: what to change, as a snippet of the"
+        " setting; the run or the check that shows why; and the line of the check from a try in a copy, or"
+        " that it was not tried. Where there is none, say so. -->"
+    )
+
+
+def o36_not_advised() -> str:
+    return (
+        "<!-- The session writes this part. For each change that was tried in a copy and is not advised: what"
+        " it was, what the check said of it, and why it is not advised. Where there is none, say so. -->"
+    )
+
+
+def o36_changed() -> str:
+    return (
+        "<!-- The session writes this part. For each change that was made in the project: what it was, and"
+        " who said yes to it. Where nothing was changed, say so. -->"
+    )
+
+
+# the page: its tables
+
+
+def o37_person() -> tuple[str, ...]:
+    return ("Run", "Module", "Why it came to a person", "Setting that would settle it", "The person's answer")
+
+
+def o37_checks() -> tuple[str, ...]:
+    return (
+        *("Module", "Checks", "Ran", "Could not run", "Nothing to look at"),
+        *("Findings", "Facts", "Relays"),
+    )
+
+
+def o37_results() -> tuple[str, ...]:
+    return ("Result", "Runs")
+
+
+def o37_runs() -> tuple[str, ...]:
+    return (
+        *("Run", "Module", "Scenario", "End of the run", "Model read", "Seconds", "Price"),
+        *("The person's answer", "Result"),
+    )
+
+
+def o37_all() -> str:
+    """The first cell of the row that holds the sums."""
+    return "All"
+
+
+def o37_no_setting() -> str:
+    return "the module names none"
+
+
+def o37_not_asked() -> str:
+    """In the place of an answer, for a run that came to no person."""
+    return "not asked"
+
+
+def o37_answer(word: str, said: str) -> str:
+    """The person's answer; with no word, that there is none yet."""
+    return (f"{word}: {said}" if said else word) if word else "none yet"
+
+
+def o37_model_read(counts: bool, asked: bool) -> str:
+    """Whether the clean reader read the messages of the run."""
+    return "yes" if counts else "yes, and its answer does not count" if asked else "no"
+
+
+def o37_price(cost: float | None) -> str:
+    return "not known" if cost is None else f"${cost:.2f}"
+
+
+# the page: its lines
+
+
+def o38_nobody() -> str:
+    return "No run came to a person."
+
+
+def o38_all_evidence() -> str:
+    return "No run is without evidence."
+
+
+def o38_no_evidence(name: str, module: str, end: str, seen: str, answer: str | None) -> str:
+    """`answer`: the person's, where that is what makes the run no evidence. "" is one still to come."""
+    why = (
+        "" if answer is None else f"; the person said: {answer}" if answer else "; nobody has answered it yet"
+    )
+    return in_markdown(f"{name}, of `{module}`: `{end}`: {seen}{why}")
+
+
+def o38_project(path: str, commit: str) -> str:
+    at = f"at the commit `{commit}`" if commit else "with no commit"
+    return f"- Project: {in_markdown(f'`{path}` {at}')}"
+
+
+def o38_run_with(
+    modules: Sequence[str],
+    packages: Sequence[str],
+    versions: Sequence[str],
+    models: Sequence[str],
+    readers: Sequence[str],
+) -> str:
+    """What it was run with. The clean reader is named where one read."""
+
+    def named(what: str, values: Sequence[str]) -> str:
+        return f"- {what}: " + (in_markdown(", ".join(f"`{value}`" for value in values)) or "not told")
+
+    lines = [
+        named("Modules", modules),
+        named("Shared package", packages),
+        named("Claude Code", versions),
+        named("Model of the sessions", models),
+        *([named("Model of the clean reader", readers)] if readers else []),
+    ]
+    return "\n".join(lines)
+
+
+def o38_time(first: str, last: str) -> str:
+    return f"- Time of the first data file: {first}, and of the last: {last}"
+
+
+def o38_findings(some: bool) -> str:
+    return "Findings:" if some else "The checks made no finding."
+
+
+def o38_facts(some: bool) -> str:
+    return "Facts:" if some else "The checks told no fact."
+
+
+def o38_seen(
+    key: str, module: str, title: str, what: str, evidence: Sequence[str], means: str, fix: str | None
+) -> str:
+    lines = [
+        f"- {in_markdown(f'{key} of `{module}`, {title}: {what}')}",
+        *(f"    - seen: {in_markdown(line)}" for line in evidence),
+        f"    - means: {in_markdown(means)}",
+        *([f"    - fix: {in_markdown(fix)}"] if fix else []),
+    ]
+    return "\n".join(lines)
+
+
+def o38_not_shown(some: bool) -> str:
+    return (
+        "Scenarios that cannot be shown here:" if some else "The lists name no scenario that cannot be shown."
+    )
+
+
+def o38_no_list() -> str:
+    return "No scenario list was kept here."
+
+
+def o38_of_module(key: str, module: str, title: str, reason: str) -> str:
+    """A scenario that cannot be shown, or a check that did not look."""
+    return f"- {in_markdown(f'{key} of `{module}`, {title}: {reason}')}"
+
+
+def o38_no_lost_time() -> str:
+    return "No run that was read shows any of this."
+
+
+def o38_lost(name: str, seen: Sequence[str]) -> str:
+    return "\n".join([f"- {in_markdown(name)}", *(f"    - {in_markdown(line)}" for line in seen)])
+
+
+def o38_cost(
+    sessions: tuple[int, float], unknown: int, answers: tuple[int, float], unknown_answers: int
+) -> str:
+    """Of the sessions and of the reader's answers: how many have a known price, and the sum of it."""
+    lines = [
+        f"- Sessions with a known price: {sessions[0]}, together {o37_price(sessions[1])} at list price",
+        f"- Sessions whose price is not known: {unknown}",
+        f"- Answers of the clean reader with a known price: {answers[0]}, together {o37_price(answers[1])}",
+        *([f"- Answers whose price is not known: {unknown_answers}"] if unknown_answers else []),
+    ]
+    return "\n".join(lines)
+
+
+def o38_told_before(price: float, runs: int, unlisted: int) -> str:
+    """`runs`: those whose scenario stands in a list that was read; `unlisted`: the others."""
+    if not runs:
+        return "- The scenario lists that were read told no price for these runs"
+    told = f"- The scenario lists told about {o37_price(price)} for {runs} of these runs"
+    return told + (f", and nothing for {unlisted}" if unlisted else "")
+
+
+# the page: its last part
+
+
+def o39_not_judged() -> str:
+    return "Runs that the code could not judge, by their end:"
+
+
+def o39_end(end: str, seen: str, runs: Sequence[str]) -> str:
+    return f"- {in_markdown(f'`{end}`: {seen}')}: {'; '.join(runs)}"
+
+
+def o39_of(name: str, module: str) -> str:
+    return f"{name}, of `{module}`"
+
+
+def o39_stopped() -> str:
+    return "Checks that could not run, or not to their end:"
+
+
+def o39_idle() -> str:
+    return "Checks with nothing to look at:"
+
+
+def o39_not_shown(count: int) -> str:
+    return f"{_n(count, 'scenario', 'scenarios')} cannot be shown here. The statistics give the reason."
+
+
+def o39_no_scenario(module: str, reason: str) -> str:
+    return f"No scenario of `{module}` could be tried: {in_markdown(reason)}"
+
+
+def o39_no_checks(module: str) -> str:
+    return f"No check of `{module}` was kept here, so nothing is told of its settings."
+
+
+def o39_nothing() -> str:
+    return "The data files name nothing that it could not tell."
+
+
+def o39_feedback() -> str:
+    return (
+        "A point about the diagnosis itself can go to the kit's makers, by the kit's feedback procedure. This"
+        " prints how: `python3 -m constitution_layer_kit.feedback text`"
+    )

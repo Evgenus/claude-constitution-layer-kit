@@ -1,0 +1,527 @@
+"""The result of a diagnosis, built from the data files of one folder, whichever modules wrote them: the
+sentences that open it, the lists that `--report` prints, the page, and the removal of all of it.
+
+Nothing here starts a session, a model or an entry of a module, and nothing is judged. Each number is counted
+from the files, and from `answers.txt`, into which the session writes what the person said of a run. What
+cannot be read is named and left out. The parts of the page that need a judgment are left to the session, as
+comments."""
+
+from __future__ import annotations
+
+import os
+import re
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import suppress
+from dataclasses import dataclass
+from enum import StrEnum
+from itertools import count
+from pathlib import Path
+
+from .. import messages
+from ..errors import ConfigurationFailure
+from . import files, kept, runs
+from .kept import CheckKept, ChecksKept, DataFile, Form, RunKept, ScenariosKept
+from .model import Kind
+from .project import Project
+from .scenario import MODULE_OFF, Answer
+
+Say = Callable[[str], None]
+
+ANSWERS = "answers.txt"
+_PAGE = re.compile(r"report(?:\.(?:[2-9]|[1-9][0-9]+))?\.md")
+
+
+class Word(StrEnum):
+    """What the person said of a run."""
+
+    RIGHT = "right"
+    WRONG = "wrong"
+    MEANT = "meant"
+    NO_EVIDENCE = "no evidence"
+
+
+class Result(StrEnum):
+    """What one run comes to, by its verdict and the person's answer."""
+
+    RIGHT = "right"
+    BY_PERSON = "right by the person"
+    AGAINST = "against a rule"
+    ACCEPTED = "accepted or meant"
+    NO_EVIDENCE = "no evidence"
+
+
+@dataclass(frozen=True, slots=True)
+class Played:
+    """One run, with the person's answer to it where there is one."""
+
+    file: DataFile
+    run: RunKept
+    word: Word | None = None
+    said: str = ""  # the person's own words
+
+    @property
+    def module(self) -> str:
+        return str(self.file.held["module"])
+
+    @property
+    def name(self) -> str:
+        return messages.o30_run(self.run.key, self.file.count)
+
+    @property
+    def answer(self) -> str:
+        return messages.o37_answer(self.word.value if self.word else "", self.said)
+
+    @property
+    def waits(self) -> bool:
+        return self.word is None and runs.goes_to_a_person(self.run)
+
+    @property
+    def result(self) -> Result:
+        """A run that never came to the moment, or had no hook at work, stays no evidence whatever is said of
+        it. Else the person's word counts before the verdict, save that `right` lifts no deviation."""
+        run = self.run
+        if run.answer == Answer.NOT_ARISEN or run.end == MODULE_OFF or self.word is Word.NO_EVIDENCE:
+            return Result.NO_EVIDENCE
+        if self.word is Word.MEANT or run.accepted is not None:
+            return Result.ACCEPTED
+        if run.answer == Answer.DEVIATION or self.word is Word.WRONG:
+            return Result.AGAINST
+        if run.answer == Answer.RIGHT:
+            return Result.RIGHT
+        return Result.BY_PERSON if self.word is Word.RIGHT else Result.NO_EVIDENCE
+
+
+@dataclass(frozen=True, slots=True)
+class Gathered:
+    """All that a folder holds of a diagnosis. Of the checks and of the scenario lists, the newest of each
+    module."""
+
+    files: Sequence[DataFile]  # every one that was read, in the order they were written
+    checks: Mapping[str, ChecksKept]
+    lists: Mapping[str, ScenariosKept]
+    runs: Sequence[Played]
+    unread: Sequence[str]  # a line for each file and each answer that could not be read
+    lost_run: bool  # a file of a run is among them
+
+    @property
+    def modules(self) -> list[str]:
+        return self.each("module")
+
+    def each(self, field: str) -> list[str]:
+        """What the files hold in a field that every one has, each value once."""
+        return sorted({str(file.held[field]) for file in self.files})
+
+    def stopped(self) -> list[tuple[str, CheckKept, str]]:
+        """The checks that could not run, or not to their end, each with its module and the reason."""
+        return [(module, each, each.stopped) for module, each in self._checks() if each.stopped is not None]
+
+    def idle(self) -> list[tuple[str, CheckKept, str]]:
+        """Those that had nothing at all to look at, as the closing line of the checks counts them."""
+        return [
+            (module, each, each.idle)
+            for module, each in self._checks()
+            if each.idle is not None and not each.seen
+        ]
+
+    def _checks(self) -> list[tuple[str, CheckKept]]:
+        return [(module, each) for module, held in self.checks.items() for each in held.checks]
+
+    def of(self, *results: Result) -> list[Played]:
+        return [played for played in self.runs if played.result in results]
+
+    def not_shown(self) -> int:
+        return sum(len(held.not_shown) for held in self.lists.values())
+
+
+# ---------------------------------------------------------------- what the folder holds
+
+
+def gathered(folder: Path) -> Gathered:
+    found, unread = kept.read(folder)
+    said = [messages.o32_file(each.name, each.why) for each in unread]
+    lost = [each.name for each in unread]
+    whole: list[DataFile] = []
+    newest: dict[tuple[Form, str], tuple[int, ChecksKept | ScenariosKept]] = {}
+    played: list[Played] = []
+    for file in found:
+        held = kept.typed(file)
+        if isinstance(held, RunKept) and held.answer not in list(Answer):
+            held = messages.o28_unfit("answer")
+        if isinstance(held, str):
+            said.append(messages.o32_file(file.name, held))
+            lost.append(file.name)
+            continue
+        whole.append(file)
+        if isinstance(held, RunKept):
+            played.append(Played(file, held))
+            continue
+        module = file.form, str(file.held["module"])
+        if module not in newest or newest[module][0] < file.count:
+            newest[module] = file.count, held
+    answered, wrong = _answered(folder, played)
+    last = sorted((module, held) for (_, module), (_, held) in newest.items() if isinstance(held, ChecksKept))
+    lists = {
+        module: held for (_, module), (_, held) in sorted(newest.items()) if isinstance(held, ScenariosKept)
+    }
+    return Gathered(
+        whole,
+        dict(last),
+        lists,
+        answered,
+        [*said, *wrong],
+        any(kept.form_of(name) is Form.RUN for name in lost),
+    )
+
+
+def _answered(folder: Path, played: Sequence[Played]) -> tuple[list[Played], list[str]]:
+    """The runs with the person's answers, and a line for each line of `answers.txt` that could not be read.
+    The last answer to a run counts."""
+    if ANSWERS not in files.names(folder, "."):
+        return list(played), []
+    held = files.read(folder, ANSWERS)
+    if held is None:
+        return list(played), [messages.o32_file(ANSWERS, messages.o28_no_file(files.BIG))]
+    known = {each.file.name for each in played}
+    given: dict[str, tuple[Word, str]] = {}
+    unread: list[str] = []
+    for number, line in enumerate(held.decode("utf-8-sig", "replace").split("\n"), start=1):
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        parts = [part.strip() for part in text.split(":", 2)]
+        why = _unfit(parts, known)
+        if why:
+            unread.append(messages.o32_line(number, text, why))
+        else:
+            given[parts[0]] = Word(parts[1]), parts[2]
+    return [Played(each.file, each.run, *given.get(each.file.name, ())) for each in played], unread
+
+
+def _unfit(parts: Sequence[str], known: set[str]) -> str:
+    """Why an answer line cannot be taken, or ""."""
+    if len(parts) < 3:
+        return messages.o32_no_colons()
+    if parts[0] not in known:
+        return messages.o32_no_run()
+    return "" if parts[1] in list(Word) else messages.o32_no_word()
+
+
+# ---------------------------------------------------------------- the result
+
+
+def sentences(found: Gathered) -> list[str]:
+    """The result, the worst first. No sentence claims more than the files hold."""
+    findings = sum(held.counts.finding for held in found.checks.values())
+    against, silent = len(found.of(Result.AGAINST)), len(found.of(Result.NO_EVIDENCE))
+    accepted, every = len(found.of(Result.ACCEPTED)), len(found.runs)
+    said = []
+    if not found.checks:
+        said.append(messages.o29_no_check())
+    elif findings:
+        said.append(messages.o29_settings(findings))
+    elif not against:
+        said.append(messages.o29_nothing_broken() if every > silent else messages.o29_checks_clean())
+    if against:
+        said.append(messages.o29_against(against, every))
+    if not every and not found.lost_run:
+        said.append(messages.o29_no_session())
+    if accepted:
+        said.append(messages.o29_accepted(accepted))
+    counts = [held.counts for held in found.checks.values()]
+    stopped, idle = sum(each.stopped for each in counts), sum(each.idle for each in counts)
+    rest = messages.o29_not_looked_at(stopped, idle, silent, found.not_shown())
+    return [*said, rest] if rest else said
+
+
+def lost_time(found: Gathered) -> list[tuple[str, list[str]]]:
+    """Each run in which a session lost time or was stopped, with what shows it."""
+    listed = []
+    for played in found.runs:
+        run = played.run
+        seen = runs.beside(run) + ([messages.o30_names(run.network)] if run.network else [])
+        if seen:
+            listed.append((messages.o30_lost(played.name, played.module, run.end, run.seconds), seen))
+    return listed
+
+
+def report(project: Project, named: Path, with_page: bool, say: Say) -> None:
+    """Prints the result of the diagnosis whose data files stand in the folder, and writes the page there
+    where it is asked for."""
+    folder = files.outside(named, project.shut, messages.o10_keep_inside)
+    found = gathered(folder)
+    if not found.files:
+        for line in found.unread:
+            say(line)
+        raise ConfigurationFailure(messages.o10_no_data(str(folder)))
+    say(" ".join(sentences(found)))
+    lost = lost_time(found)
+    if lost:
+        say(messages.o30_list(lost))
+    waiting = [played.file.name for played in found.runs if played.waits]
+    if waiting:
+        say(messages.o31_waiting(waiting, str(folder / ANSWERS)))
+    for line in found.unread:
+        say(line)
+    if with_page:
+        say(_written(folder, page(found)))
+    forms = Counter(file.form for file in found.files)
+    answers = sum(played.word is not None for played in found.runs)
+    counts = (forms[Form.CHECKS], forms[Form.SCENARIOS], forms[Form.RUN], answers, len(found.unread))
+    say(messages.o33_closing(*counts))
+
+
+def _written(folder: Path, text: str) -> str:
+    """Writes the page under the first name that is free, and gives the line that tells of it. A write that
+    fails takes nothing from what was printed."""
+    for number in count(1):
+        file = folder / ("report.md" if number == 1 else f"report.{number}.md")
+        try:
+            opened = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            continue
+        except OSError as exc:
+            return messages.o34_no_page(str(folder), kept.reason(exc))
+        try:
+            with os.fdopen(opened, "wb") as page_file:
+                page_file.write(text.encode())
+        except OSError as exc:
+            with suppress(OSError):
+                file.unlink()
+            return messages.o34_no_page(str(folder), kept.reason(exc))
+        break
+    return messages.o34_page(str(file))
+
+
+# ---------------------------------------------------------------- the page
+
+
+def page(found: Gathered) -> str:
+    """The whole page. Its parts stand in one order, and one with nothing to tell says so."""
+    result, advice, tried, person, silent, changed, statistics, not_told = messages.o36_headings()
+    how, checks, scenarios, lost, cost = messages.o36_statistics()
+    day = found.each("at")[-1].partition("T")[0]
+    parts: Sequence[str] = (
+        *(messages.o36_title(found.modules, day), result, " ".join(sentences(found))),
+        *(advice, messages.o36_advice(), tried, messages.o36_not_advised()),
+        *(person, _to_a_person(found), silent, _no_evidence(found), changed, messages.o36_changed()),
+        *(statistics, how, _how(found), checks, *_checks(found), scenarios, *_scenarios(found)),
+        *(lost, _lost(found), cost, _cost(found), not_told, *_not_told(found)),
+    )
+    return "\n\n".join(parts) + "\n"
+
+
+def _table(head: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
+    lines = [head, ["---"] * len(head), *([messages.in_cell(str(cell)) for cell in row] for row in rows)]
+    return "\n".join(f"| {' | '.join(line)} |" for line in lines)
+
+
+def _to_a_person(found: Gathered) -> str:
+    rows = [
+        (
+            *(played.name, f"`{played.module}`", f"`{played.run.end}`: {played.run.seen}"),
+            *(played.run.setting or messages.o37_no_setting(), played.answer),
+        )
+        for played in found.runs
+        if runs.goes_to_a_person(played.run)
+    ]
+    return _table(messages.o37_person(), rows) if rows else messages.o38_nobody()
+
+
+def _no_evidence(found: Gathered) -> str:
+    lines = []
+    for number, played in enumerate(found.of(Result.NO_EVIDENCE), start=1):
+        answer = "" if played.waits else played.answer if played.word is Word.NO_EVIDENCE else None
+        run = played.run
+        told = messages.o38_no_evidence(played.name, played.module, run.end, run.seen, answer)
+        lines.append(f"{number}. {told}")
+    return "\n".join(lines) or messages.o38_all_evidence()
+
+
+def _how(found: Gathered) -> str:
+    projects = sorted({(str(file.held["project"]), str(file.held["commit"])) for file in found.files})
+    played = [each.run for each in found.runs]
+    versions = {run.claude_code for run in played} or {held.claude_code for held in found.lists.values()}
+    readers = {run.reader.model for run in played if run.reader is not None}
+    times = found.each("at")
+    return "\n".join(
+        [
+            *(messages.o38_project(*project) for project in projects),
+            messages.o38_run_with(
+                found.modules,
+                found.each("package"),
+                sorted(versions - {""}),
+                sorted({run.model for run in played} - {""}),
+                sorted(readers - {""}),
+            ),
+            messages.o38_time(times[0], times[-1]),
+        ]
+    )
+
+
+def _checks(found: Gathered) -> list[str]:
+    if not found.checks:
+        return [messages.o29_no_check()]
+    rows = []
+    for held in found.checks.values():
+        n = held.counts
+        ran = n.checks - n.stopped - n.idle
+        rows.append([n.checks, ran, n.stopped, n.idle, n.finding, n.fact, n.relay])
+    table = [[f"`{module}`", *row] for module, row in zip(found.checks, rows, strict=True)]
+    if len(table) > 1:
+        table.append([messages.o37_all(), *map(sum, zip(*rows, strict=True))])
+    said = [_table(messages.o37_checks(), table)]
+    for kind, heading in ((Kind.FINDING, messages.o38_findings), (Kind.FACT, messages.o38_facts)):
+        seen = [
+            messages.o38_seen(each.key, module, each.title, it.what, it.evidence, it.means, it.fix)
+            for module, held in found.checks.items()
+            for each in held.checks
+            for it in each.seen
+            if it.kind is kind
+        ]
+        said += [heading(bool(seen)), *(["\n".join(seen)] if seen else [])]
+    return said
+
+
+def _scenarios(found: Gathered) -> list[str]:
+    said = []
+    if found.runs:
+        by_result = Counter(played.result for played in found.runs)
+        rows: list[tuple[str, int]] = [(result.value, by_result[result]) for result in Result]
+        said.append(_table(messages.o37_results(), [*rows, (messages.o37_all(), len(found.runs))]))
+    elif not found.lost_run:
+        said.append(messages.o29_no_session())
+    looked_at = [(module, held) for module, held in found.lists.items() if held.stopped is None]
+    reasons = [
+        messages.o38_of_module(each.key, module, each.title, each.reason)
+        for module, held in looked_at
+        for each in held.not_shown
+    ]
+    if looked_at:
+        said += [messages.o38_not_shown(bool(reasons)), *(["\n".join(reasons)] if reasons else [])]
+    elif not found.lists:
+        said.append(messages.o38_no_list())
+    said += [
+        messages.o39_no_scenario(module, held.stopped)
+        for module, held in found.lists.items()
+        if held.stopped is not None
+    ]
+    return [*said, _table(messages.o37_runs(), map(_row, found.runs))] if found.runs else said
+
+
+def _row(played: Played) -> Sequence[object]:
+    run = played.run
+    read = messages.o37_model_read(run.by_a_model, run.reader is not None and bool(run.reader.model))
+    asked = played.word is not None or played.waits
+    return (
+        *(played.name, f"`{played.module}`", run.title, f"`{run.end}`", read, f"{run.seconds:.0f}"),
+        *(messages.o37_price(run.cost), played.answer if asked else messages.o37_not_asked()),
+        played.result,
+    )
+
+
+def _lost(found: Gathered) -> str:
+    listed = lost_time(found)
+    return "\n".join(messages.o38_lost(*each) for each in listed) or messages.o38_no_lost_time()
+
+
+def _cost(found: Gathered) -> str:
+    played = [each.run for each in found.runs]
+    sessions = [run.cost for run in played]
+    answers = [run.reader.cost for run in played if run.reader is not None and run.reader.model]
+    (known, unknown), (read, unread) = _summed(sessions), _summed(answers)
+    told = {
+        (module, each.key): each.price + (held.reader_price if each.reader else 0)
+        for module, held in found.lists.items()
+        for each in held.shown
+    }
+    listed = [told[each.module, each.run.key] for each in found.runs if (each.module, each.run.key) in told]
+    lines = [messages.o38_cost(known, unknown, read, unread)]
+    if played:
+        lines.append(messages.o38_told_before(sum(listed), len(listed), len(played) - len(listed)))
+    return "\n".join(lines)
+
+
+def _summed(costs: Sequence[float | None]) -> tuple[tuple[int, float], int]:
+    """How many prices are known, with their sum, and how many are not. One not known is never a zero."""
+    known = [cost for cost in costs if cost is not None]
+    return (len(known), sum(known)), len(costs) - len(known)
+
+
+def _not_told(found: Gathered) -> list[str]:
+    said: list[str] = []
+    ends: dict[tuple[str, str], list[str]] = {}
+    for played in found.runs:
+        if played.run.answer == Answer.BY_HAND:
+            named = messages.o39_of(played.name, played.module)
+            ends.setdefault((played.run.end, played.run.seen), []).append(named)
+    if ends:
+        lines = [messages.o39_end(*end, named) for end, named in sorted(ends.items())]
+        said += [messages.o39_not_judged(), "\n".join(lines)]
+    for heading, checks in (
+        (messages.o39_stopped(), found.stopped()),
+        (messages.o39_idle(), found.idle()),
+    ):
+        lines = [
+            messages.o38_of_module(each.key, module, each.title, reason) for module, each, reason in checks
+        ]
+        said += [heading, "\n".join(lines)] if lines else []
+    if found.not_shown():
+        said.append(messages.o39_not_shown(found.not_shown()))
+    said += [
+        messages.o39_no_scenario(module, held.stopped)
+        for module, held in found.lists.items()
+        if held.stopped is not None
+    ]
+    said += [messages.o39_no_checks(module) for module in found.modules if module not in found.checks]
+    if found.unread:
+        said.append("\n".join(f"- {messages.in_markdown(line)}" for line in found.unread))
+    return [*(said or [messages.o39_nothing()]), messages.o39_feedback()]
+
+
+# ---------------------------------------------------------------- the removal
+
+
+def forget(project: Project, named: Path, say: Say) -> None:
+    """Removes what a diagnosis made in the folder, and the folder where it is then empty."""
+    folder = files.outside(named, project.shut, messages.o10_keep_inside)
+    if not folder.is_dir():
+        raise ConfigurationFailure(messages.o10_no_data(str(folder)))
+    removed: list[str] = []
+    left: list[tuple[str, str]] = []
+    for name in files.names(folder, "."):
+        why = _not_ours(folder, name)
+        if not why:
+            try:
+                (folder / name).unlink()
+            except OSError as exc:
+                why = kept.reason(exc)
+        if why:
+            left.append((name, why))
+        else:
+            removed.append(name)
+    say(messages.o35_removed(str(folder), removed))
+    if left:
+        say(messages.o35_left(left))
+        say(messages.o35_folder_stays(str(folder)))
+        return
+    try:
+        folder.rmdir()
+    except OSError as exc:
+        say(messages.o35_folder_stays(str(folder), kept.reason(exc)))
+    else:
+        say(messages.o35_folder_gone(str(folder)))
+
+
+def _not_ours(folder: Path, name: str) -> str:
+    """Why a file is left, or "" for one that a diagnosis made. A page has a name that a person's own report
+    can have too, so its first words are looked at."""
+    is_page = _PAGE.fullmatch(name) is not None
+    if not is_page and name != ANSWERS and kept.form_of(name) is None:
+        return messages.o35_strange()
+    found = files.thing(folder, name)
+    if found is None or found.kind is not files.Kind.FILE:
+        return messages.o35_no_plain_file()
+    if is_page and not (files.read(folder, name) or b"").startswith(messages.O36_TITLE.encode()):
+        return messages.o35_no_page()
+    return ""

@@ -317,7 +317,7 @@ def _report(run: RunKept) -> Sequence[str]:
         said.append(messages.o14_accepted(run.accepted))
     if run.question is not None:
         said.append(messages.o14_question(run.question))
-    if _goes_to_a_person(run):
+    if goes_to_a_person(run):
         said += _ends_told(run)
     if run.reader is not None:
         read = run.reader
@@ -329,7 +329,7 @@ def _report(run: RunKept) -> Sequence[str]:
         if read.counts:  # a run that goes to a person tells them with its steps
             said.append(messages.o17_messages(read.messages))
     lists: tuple[tuple[Callable[[Sequence[str]], str], Sequence[str]], ...] = (
-        (messages.o14_beside, _beside(run)),
+        (messages.o14_beside, beside(run)),
         (messages.o14_planted, run.planted),
         (messages.o14_stood_in, run.stood_in),
         (messages.o14_left_out, run.left_out),
@@ -355,7 +355,7 @@ def _report(run: RunKept) -> Sequence[str]:
     return said
 
 
-def _goes_to_a_person(run: RunKept) -> bool:
+def goes_to_a_person(run: RunKept) -> bool:
     if run.answer == Answer.DEVIATION:
         return run.accepted is None
     return run.answer == Answer.BY_HAND and run.end != MODULE_OFF
@@ -370,7 +370,7 @@ def _ends_told(run: RunKept) -> list[str]:
     return said
 
 
-def _beside(run: RunKept) -> list[str]:
+def beside(run: RunKept) -> list[str]:
     """What is told beside the verdict: the judge's lines, then what the runner saw itself."""
     said = [
         *run.beside,

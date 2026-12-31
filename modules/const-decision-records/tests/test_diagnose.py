@@ -1156,8 +1156,9 @@ def test_d12(play: Callable[..., None]) -> None:  # noqa: F811
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
-    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>], and all but --copy with [--keep | --keep-in <folder>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>]"
+    " | --report [--page] --keep-in <folder> [<project>] | --forget --keep-in <folder> [<project>], each with"
+    " [--scratch <folder>], and --checks, --scenarios and --run with [--keep | --keep-in <folder>]"
 )
 
 
@@ -1184,7 +1185,7 @@ def entry_checks_that_could_not(small: Small) -> None:
 
 
 def entry_misused(small: Small) -> None:
-    unrequired = "one of the arguments --checks --copy --scenarios --run is required"
+    unrequired = "no form is named, such as --checks"
     broken(small.entry(), f"BROKEN: misinvocation: {unrequired} — fix: {USAGE}")
     unknown = "unrecognized arguments: --scan"
     broken(small.entry("--checks", ".", "--scan"), f"BROKEN: misinvocation: {unknown} — fix: {USAGE}")
