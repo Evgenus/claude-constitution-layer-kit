@@ -35,7 +35,7 @@ LONGEST = 2_000  # characters kept of what went into a call or came out of it
 PREFIX = "diagnosis-"  # of the folder that `--keep` makes
 _PLAIN = re.compile(r"[A-Za-z0-9._-]+")
 _DATA_FILE = re.compile(
-    r"[A-Za-z0-9._-]+\.(?:(checks|scenarios)|(run)\.[A-Za-z0-9._-]+)\.([1-9][0-9]*)\.(json|part)"
+    r"([A-Za-z0-9._-]+)\.(?:(checks|scenarios)|(run)\.[A-Za-z0-9._-]+)\.([1-9][0-9]*)\.(json|part)"
 )
 
 
@@ -276,11 +276,20 @@ def _taken(folder: Path, before: str) -> tuple[int, Path]:
             return number, file
 
 
-def form_of(name: str) -> Form | None:
-    """The form whose file has this name, or a part of one that was killed in the middle; None for a file that
-    no form of a diagnosis writes."""
-    named = _DATA_FILE.fullmatch(name)
-    return Form(named[1] or named[2]) if named else None
+@dataclass(frozen=True, slots=True)
+class Named:
+    """What the name of a data file tells, whatever stands in the file."""
+
+    module: str
+    form: Form
+    count: int
+    is_part: bool  # a part of one that was killed in the middle
+
+
+def named(name: str) -> Named | None:
+    """None for a name that no form of a diagnosis gives."""
+    told = _DATA_FILE.fullmatch(name)
+    return Named(told[1], Form(told[2] or told[3]), int(told[4]), told[5] == "part") if told else None
 
 
 # ---------------------------------------------------------------- the write
@@ -364,14 +373,14 @@ def read(folder: Path) -> tuple[list[DataFile], list[Unread]]:
     found: list[DataFile] = []
     unread: list[Unread] = []
     for name in files.names(top, "."):
-        named = _DATA_FILE.fullmatch(name)
-        if named is None or named[4] == "part":
+        told = named(name)
+        if told is None or told.is_part:
             continue
         held = _held(top, name)
         if isinstance(held, str):
             unread.append(Unread(name, held))
         else:
-            found.append(DataFile(name, Form(str(held["kind"])), int(named[3]), held))
+            found.append(DataFile(name, Form(str(held["kind"])), told.count, held))
     return sorted(found, key=lambda file: (str(file.held["at"]), file.count, file.name)), unread
 
 
@@ -418,10 +427,21 @@ def typed(file: DataFile) -> Kept | str:
         except ValueError as exc:
             raise _Unfit("at") from exc
         held = _filled(classes[file.form], file.held, file.form.value)
+        if isinstance(held, ChecksKept):
+            for name, number in asdict(held.counts).items():
+                _whole(number, name)
+        elif isinstance(held, RunKept):
+            _whole(file.held["count"], "count")
     except _Unfit as exc:
         return messages.o28_unfit(str(exc))
     assert isinstance(held, ChecksKept | ScenariosKept | RunKept)
     return held
+
+
+def _whole(value: object, name: str) -> None:
+    """A count is a whole number, and never below zero."""
+    if type(value) is not int or value < 0:
+        raise _Unfit(name)
 
 
 def _filled(kind: type, held: object, name: str) -> object:

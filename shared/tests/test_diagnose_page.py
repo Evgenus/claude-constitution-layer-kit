@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from constitution_layer_kit import identity
+from constitution_layer_kit import identity, messages
 from constitution_layer_kit.diagnose import files, kept, page, project
 from constitution_layer_kit.diagnose.kept import (
     CheckKept,
@@ -102,14 +102,21 @@ LISTED = ScenariosKept("m-1", 0.01, None, (ShownKept("P-1", "play", "Play.", 0.2
 class Kitchen:
     """A folder of data files, each written as a form writes it."""
 
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder
+    def __init__(self, folder: Path, top: Path = Path("/the/project")) -> None:
+        self.folder, self.top = folder, top
         folder.mkdir()
 
-    def put(self, data: kept.Kept, module: str = A, at: str = "2026-12-30T10:00:00Z") -> Path:
+    def put(
+        self,
+        data: kept.Kept,
+        module: str = A,
+        at: str = "2026-12-30T10:00:00Z",
+        top: Path | None = None,
+    ) -> Path:
+        """`top`: the checkout that the file tells of, where it is not the project's own."""
         gate = Identity(module, "diagnose", self.folder, "constitution.yaml", KERNEL_KEYS)
         with identity.declared(gate, Mode.REPORT):
-            file = kept.write(kept.Keep(self.folder, False, Path("/the/project"), "abc"), data)
+            file = kept.write(kept.Keep(self.folder, False, top or self.top, "abc"), data)
         self.change(file, lambda held: {**held, "at": at, "package": "2.17.0"})
         return file
 
@@ -119,12 +126,15 @@ class Kitchen:
     def answers(self, *lines: str) -> None:
         (self.folder / "answers.txt").write_text("\n".join(lines) + "\n")
 
+    def found(self) -> page.Gathered:
+        return page.gathered(self.folder, str(self.top))
+
     def result(self) -> str:
-        return " ".join(page.sentences(page.gathered(self.folder)))
+        return " ".join(page.sentences(self.found()))
 
     def part(self, heading: str) -> str:
         """What stands under a heading of the page, up to the next one."""
-        text = page.page(page.gathered(self.folder)).partition(f"\n{heading}\n\n")[2]
+        text = page.page(self.found()).partition(f"\n{heading}\n\n")[2]
         return text.partition("\n#")[0].rstrip("\n")
 
 
@@ -136,6 +146,7 @@ def kitchen(tmp_path: Path) -> Kitchen:
 # ---------------------------------------------------------------- the sentences
 
 NOTHING_FOUND = "The checks found no broken setting."
+NOT_READ = "The checks of 1 module were not read here."
 IDLE, STOPPED = check(idle="empty"), check(stopped="no git")
 CASES: Sequence[tuple[str, Sequence[kept.Kept], Mapping[int, str], str]] = [
     ("checks alone", [CLEAN], {}, f"{NOTHING_FOUND} No session was tried."),
@@ -218,13 +229,25 @@ CASES: Sequence[tuple[str, Sequence[kept.Kept], Mapping[int, str], str]] = [
         "every run no evidence",
         [CLEAN, NOT_ARISEN, OFF, BY_HAND, QUIET],
         {4: "no evidence"},
-        f"{NOTHING_FOUND} Not looked at: 4 runs that are no evidence.",
+        "Nothing is broken in the setup. Not looked at: 4 runs that are no evidence.",
     ),
     (
         "no word makes evidence of one",
         [CLEAN, NOT_ARISEN, OFF],
         {1: "right", 2: "meant"},
-        f"{NOTHING_FOUND} Not looked at: 2 runs that are no evidence.",
+        "Nothing is broken in the setup. Not looked at: 2 runs that are no evidence.",
+    ),
+    (
+        "no word makes a run against a rule of one",
+        [CLEAN, NOT_ARISEN, OFF],
+        {1: "wrong", 2: "wrong"},
+        "Nothing is broken in the setup. Not looked at: 2 runs that are no evidence.",
+    ),
+    (
+        "a deviation called right",
+        [CLEAN, DEVIATION],
+        {1: "right"},
+        "In 1 of 1 run a session acted against a rule of the module.",
     ),
     (
         "every part of what was not looked at",
@@ -244,14 +267,14 @@ CASES: Sequence[tuple[str, Sequence[kept.Kept], Mapping[int, str], str]] = [
         {},
         f"{NOTHING_FOUND} No session was tried. Not looked at: 2 scenarios that cannot be shown here.",
     ),
-    ("no checks, a right run", [QUIET], {}, "No check was kept here."),
+    ("no checks, a right run", [QUIET], {}, NOT_READ),
     (
         "no checks, a deviation",
         [DEVIATION, QUIET],
         {},
-        "No check was kept here. In 1 of 2 runs a session acted against a rule of the module.",
+        f"{NOT_READ} In 1 of 2 runs a session acted against a rule of the module.",
     ),
-    ("a list alone", [LISTED], {}, "No check was kept here. No session was tried."),
+    ("a list alone", [LISTED], {}, f"{NOT_READ} No session was tried."),
 ]
 
 
@@ -273,7 +296,59 @@ def test_the_newest_file_wins(kitchen: Kitchen) -> None:
     kitchen.put(replace(LISTED, not_shown=(NotShownKept("P-2", "t", "no page"),)))
     kitchen.put(LISTED)
     assert kitchen.result() == "The checks found no broken setting. No session was tried."
-    assert len(page.gathered(kitchen.folder).files) == 4
+    assert len(kitchen.found().files) == 4
+
+
+def test_checks_that_were_not_read(kitchen: Kitchen) -> None:
+    """The newest file of a module counts, and no older one stands in for it. While a module has none that was
+    read, nothing is called clean. A module is known by the name of its file too."""
+    last = "## What the diagnosis could not tell"
+    kitchen.put(CLEAN)
+    broken = kitchen.put(CLEAN)
+    broken.write_text("{")
+    kitchen.put(CLEAN, B)
+    assert kitchen.result() == f"{NOT_READ} No session was tried."
+    unread = "The newest checks file of `kit-a` could not be read, so nothing is told of its settings."
+    assert unread in kitchen.part(last).split("\n\n")
+    kitchen.put(QUIET, C)
+    assert kitchen.result() == "The checks of 2 modules were not read here."
+    absent = "No checks file of `kit-c` was kept for this project, so nothing is told of its settings."
+    assert kitchen.part(last).split("\n\n")[:2] == [unread, absent]
+    kitchen.put(checks(check(FINDING)), B)
+    assert kitchen.result() == (
+        "1 setting does not do what it says. The checks of 2 modules were not read here."
+    )
+    kitchen.put(CLEAN)
+    kitchen.put(CLEAN, B)
+    kitchen.put(CLEAN, C)
+    assert kitchen.result() == "Nothing is broken in the setup."
+
+
+def test_the_files_of_another_project(kitchen: Kitchen) -> None:
+    """Such as those of a copy, in which a session tried an edit. Each is named and left out, and an older
+    file of the project counts."""
+    kitchen.put(checks(check(FINDING)))
+    copy = Path("/a *copy*\n")
+    kitchen.put(CLEAN, top=copy)
+    kitchen.put(DEVIATION, top=copy)
+    found = kitchen.found()
+    assert kitchen.result() == "1 setting does not do what it says."
+    why = "it tells of another project, /a *copy*\\n"
+    lines = [f"Not read: {name}: {why}" for name in ("kit-a.checks.2.json", "kit-a.run.P-1.1.json")]
+    assert (sorted(found.unread), found.runs) == (lines, [])
+    last = kitchen.part("## What the diagnosis could not tell")
+    assert r"- Not read: kit-a.checks.2.json: it tells of another project, /a \*copy\*\\n" in last
+    assert "/a " not in kitchen.part("### How it was run")
+    kitchen.put(CLEAN, B, top=copy)
+    assert kitchen.result() == f"1 setting does not do what it says. {NOT_READ}"
+
+
+def test_the_words_of_a_run() -> None:
+    """Each is a text of the shared messages, and the same there and here."""
+    words = ("right", "wrong", "meant", "no evidence")
+    results = ("right", "right by the person", "against a rule", "accepted or meant", "no evidence")
+    assert messages.o31_words() == tuple(page.Word) == words
+    assert messages.o37_result() == tuple(page.Result) == results
 
 
 # ---------------------------------------------------------------- the answers and what cannot be read
@@ -290,7 +365,7 @@ def test_the_answers(kitchen: Kitchen) -> None:
         *(f"{two}: fine: yes", f"{two}: right", "kit-a.run.P-1.9.json: right: yes"),
         "kit-a.checks.1.json: right: yes",
     )
-    found = page.gathered(kitchen.folder)
+    found = kitchen.found()
     assert [(played.word, played.said) for played in found.runs] == [
         ("meant", "we do so: always"),
         (None, ""),
@@ -311,7 +386,7 @@ def test_an_answer_file_that_is_a_link(kitchen: Kitchen) -> None:
     file = kitchen.put(BY_HAND)
     (kitchen.folder.parent / "far").write_text(f"{file.name}: right: yes")
     (kitchen.folder / "answers.txt").symlink_to(kitchen.folder.parent / "far")
-    found = page.gathered(kitchen.folder)
+    found = kitchen.found()
     assert (found.runs[0].word, len(found.unread)) == (None, 1)
     assert found.unread[0].startswith("Not read: answers.txt: it is no plain file that can be read")
 
@@ -327,6 +402,11 @@ def nested(field: str, **more: object) -> Callable[[Mapping[str, object]], objec
     return change
 
 
+def below_zero(number: str) -> Callable[[Mapping[str, object]], object]:
+    counts = {"checks": 1, "stopped": 0, "idle": 0, "finding": 0, "fact": 0, "relay": 0}
+    return lambda held: {**held, "counts": {**counts, number: -3}}
+
+
 UNFIT = "what it holds in `{}` is not of the form that this release reads"
 
 
@@ -340,6 +420,11 @@ UNFIT = "what it holds in `{}` is not of the form that this release reads"
         (CLEAN, lambda held: {**held, "at": "soon"}, UNFIT.format("at")),
         (CLEAN, lambda held: {**held, "commit": None}, UNFIT.format("commit")),
         (CLEAN, lambda held: {**held, "counts": {"checks": 1}}, UNFIT.format("stopped")),
+        (CLEAN, below_zero("finding"), UNFIT.format("finding")),
+        (CLEAN, below_zero("idle"), UNFIT.format("idle")),
+        (QUIET, lambda held: {**held, "count": -1}, UNFIT.format("count")),
+        (QUIET, lambda held: {**held, "count": True}, UNFIT.format("count")),
+        (QUIET, lambda held: {**held, "count": 1.5}, UNFIT.format("count")),
         (checks(check(FINDING)), nested("checks", title=5), UNFIT.format("title")),
         (checks(check(FINDING)), nested("checks", seen=[{"kind": "guess"}]), UNFIT.format("what")),
         (LISTED, nested("shown", price="low"), UNFIT.format("price")),
@@ -359,14 +444,14 @@ def test_a_file_that_cannot_be_taken(
     broken = kitchen.put(data)
     kitchen.change(broken, change)
     kitchen.put(CLEAN, B)
-    found = page.gathered(kitchen.folder)
-    assert (found.modules, found.unread) == ([B], [f"Not read: {broken.name}: {why}"])
+    found = kitchen.found()
+    assert (found.modules, found.unread) == ([A, B], [f"Not read: {broken.name}: {why}"])
 
 
 def test_a_word_that_is_of_no_kind(kitchen: Kitchen) -> None:
     file = kitchen.put(checks(check(FINDING)))
     file.write_text(file.read_text().replace('"finding", "what"', '"guess", "what"'))
-    assert page.gathered(kitchen.folder).unread == [f"Not read: {file.name}: {UNFIT.format('kind')}"]
+    assert kitchen.found().unread == [f"Not read: {file.name}: {UNFIT.format('kind')}"]
 
 
 def test_a_run_that_was_killed(kitchen: Kitchen) -> None:
@@ -376,9 +461,10 @@ def test_a_run_that_was_killed(kitchen: Kitchen) -> None:
     (kitchen.folder / "kit-a.run.P-1.1.part").write_text("{")
     assert kitchen.result() == "The checks found no broken setting."
     unread = "Not read: kit-a.run.P-1.1.json: it holds no JSON object"
-    assert page.gathered(kitchen.folder).unread == [unread]
-    assert "No session was tried" not in page.page(page.gathered(kitchen.folder))
-    assert f"- {unread}" in kitchen.part("## What the diagnosis could not tell")
+    assert kitchen.found().unread == [unread]
+    assert "No session was tried" not in page.page(kitchen.found())
+    last = kitchen.part("## What the diagnosis could not tell")
+    assert last.startswith(f"Files and lines that were not read:\n\n- {unread}\n\n")
 
 
 # ---------------------------------------------------------------- the page
@@ -402,10 +488,11 @@ def three_modules(kitchen: Kitchen) -> None:
 
 
 PAGE = r"""# Diagnosis of 3 modules, 2026-12-31
+<!-- `diagnose.sh --report --page` made this page, and `diagnose.sh --forget` removes it. -->
 
 ## The result
 
-1 setting does not do what it says. In 1 of 4 runs a session acted against a rule of the module. Not looked at: 1 check that could not run, and 1 check with nothing to look at. Also 2 runs that are no evidence, and 1 scenario that cannot be shown here.
+1 setting does not do what it says. The checks of 1 module were not read here. In 1 of 4 runs a session acted against a rule of the module. Not looked at: 1 check that could not run, and 1 check with nothing to look at. Also 2 runs that are no evidence, and 1 scenario that cannot be shown here.
 
 ## Advice: what to change
 
@@ -520,7 +607,7 @@ Checks with nothing to look at:
 
 No scenario of `kit-c` could be tried: no fence
 
-No check of `kit-c` was kept here, so nothing is told of its settings.
+No checks file of `kit-c` was kept for this project, so nothing is told of its settings.
 
 What the checks, the scenario lists and the runs could not see in this project:
 
@@ -531,16 +618,19 @@ A point about the diagnosis itself can go to the kit's makers, by the kit's feed
 """  # noqa: E501
 
 
+MARK = PAGE.splitlines()[1]  # by which `--forget` knows a page
+
+
 def test_the_page_of_three_modules(kitchen: Kitchen) -> None:
     three_modules(kitchen)
-    assert page.page(page.gathered(kitchen.folder)) == PAGE
+    assert page.page(kitchen.found()) == PAGE
 
 
 def test_the_page_of_the_checks_alone(kitchen: Kitchen) -> None:
     """Each part with nothing to tell says so, in one line."""
     kitchen.put(CLEAN)
-    text = page.page(page.gathered(kitchen.folder))
-    assert text.startswith("# Diagnosis of `kit-a`, 2026-12-30\n\n## The result\n\n")
+    text = page.page(kitchen.found())
+    assert text.startswith(f"# Diagnosis of `kit-a`, 2026-12-30\n{MARK}\n\n## The result\n\n")
     assert [line for line in text.splitlines() if line.startswith("## ")] == [
         line for line in PAGE.splitlines() if line.startswith("## ")
     ]
@@ -584,7 +674,7 @@ def test_the_page_of_a_run_alone(kitchen: Kitchen) -> None:
     kitchen.put(replace(LISTED, not_shown=()), B)
     assert kitchen.part("### How it was run").startswith("- Project: `/the/project` with no commit\n")
     assert "- Project: `/the/project` at the commit `abc`\n" in kitchen.part("### How it was run")
-    assert kitchen.part("### The checks") == "No check was kept here."
+    assert kitchen.part("### The checks") == "The checks of 2 modules were not read here."
     assert "The lists name no scenario that cannot be shown." in kitchen.part("### The scenarios")
     assert "| yes, and its answer does not count |" in kitchen.part("### The scenarios")
     assert kitchen.part("## The runs that are no evidence") == (
@@ -642,7 +732,7 @@ def test_where_a_session_lost_time(kitchen: Kitchen) -> None:
         replace(QUIET, dirty=None),
     ):
         kitchen.put(run)
-    found = page.gathered(kitchen.folder)
+    found = kitchen.found()
     refused = "x" * 600 + "… [3000 characters]"
     seen: Sequence[tuple[int, int, Sequence[str]]] = [
         (
@@ -686,38 +776,72 @@ def forgotten(small: Small, folder: Path) -> list[str]:
     return said
 
 
+def on_screen(text: str) -> str:
+    """The page as `--report` prints it: no comment, and one line for each part that the session tells."""
+    lines = [line for line in text.rstrip("\n").split("\n") if line != MARK]
+    told = "The session tells this part."
+    return "\n".join(told if line.startswith("<!-- The session writes") else line for line in lines)
+
+
 def test_what_the_report_prints(small: Small) -> None:
-    kitchen = Kitchen(small.home / "kept")
+    """The text of the page, and after it the lines for the session. What the text holds is told once."""
+    kitchen = Kitchen(small.home / "kept", small.root)
     three_modules(kitchen)
-    (kitchen.folder / "kit-b.checks.2.json").touch()
-    assert reported(small, kitchen.folder) == [
-        PAGE.split("\n\n")[2],
-        "Where a session lost time or was stopped:\n"
-        "  P-3, run 1, of `kit-c`: `IDLE`, 12 seconds\n"
-        "    - names it asked for on the network, all refused: `x.org` 2 time(s)",
+    waiting = (
         "These runs wait for the person's answer. Write one line for each into"
         f" {kitchen.folder}/answers.txt:\n"
-        "  kit-c.run.P-3.1.json: <right, wrong, meant or no evidence>: <the person's words>",
-        "Not read: kit-b.checks.2.json: it holds no JSON object",
-        "Data files read: 2 of checks, 2 of scenario lists, 4 of runs. Runs with an answer: 1. Files and"
-        " lines not read: 1",
+        "  kit-c.run.P-3.1.json: <right, wrong, meant or no evidence>: <the person's words>"
+    )
+    read = "Data files read: 2 of checks, 2 of scenario lists, 4 of runs. Runs with an answer: 1. Files and"
+    text = on_screen(PAGE).replace("/the/project", str(small.root))
+    assert "<!--" not in text and text.count("The session tells this part.") == 3
+    assert reported(small, kitchen.folder) == [text, waiting, f"{read} lines not read: 0"]
+    (kitchen.folder / "kit-b.checks.2.json").touch()
+    said = reported(small, kitchen.folder)
+    assert said[1:] == [waiting, f"{read} lines not read: 1"]
+    last = said[0].partition("## What the diagnosis could not tell")[2]
+    assert "\n\n- Not read: kit-b.checks.2.json: it holds no JSON object\n\n" in last
+    for once in ("Not read: ", "`a.md` waits.", "names it asked for on the network"):
+        assert "\n".join(said).count(once) == 1
+
+
+def test_a_close_with_no_page(small: Small) -> None:
+    """All that is counted is printed with no page too, and then no file is written. A page holds the same."""
+    kitchen = Kitchen(small.home / "kept", small.root)
+    kitchen.put(CLEAN)
+    kitchen.put(BY_HAND)
+    before = sorted(kitchen.folder.iterdir())
+    said = reported(small, kitchen.folder)
+    assert sorted(kitchen.folder.iterdir()) == before
+    assert [line for line in said[0].splitlines() if line.startswith("## ")] == [
+        *("## The result", "## Advice: what to change", "## Tried and not advised"),
+        *("## The runs that came to a person", "## The runs that are no evidence", "## What was changed"),
+        *("## Statistics", "## What the diagnosis could not tell"),
     ]
+    assert (
+        "| P-1, run 1 | `kit-a` | `ASKED`: it asked something | the module names none | none yet |" in said[0]
+    )
+    assert said[0].endswith("This prints how: `python3 -m constitution_layer_kit.feedback text`")
+    with_page = reported(small, kitchen.folder, with_page=True)
+    written = kitchen.folder / "report.md"
+    assert with_page == [*said[:-1], f"The page stands in {written}", said[-1]]
+    assert on_screen(written.read_text()) == said[0]
 
 
 def test_the_page_is_never_written_over(small: Small) -> None:
-    kitchen = Kitchen(small.home / "kept")
+    kitchen = Kitchen(small.home / "kept", small.root)
     kitchen.put(CLEAN)
     for name in ("report.md", "report.2.md", "report.3.md"):
         said = reported(small, kitchen.folder, with_page=True)
         assert said[-2] == f"The page stands in {kitchen.folder / name}"
     file = kitchen.folder / "report.md"
-    assert file.read_text() == page.page(page.gathered(kitchen.folder))
+    assert file.read_text() == page.page(kitchen.found())
     assert file.stat().st_mode & 0o777 == 0o600
 
 
 @SHUT
 def test_a_page_that_cannot_be_written(small: Small) -> None:
-    kitchen = Kitchen(small.home / "kept")
+    kitchen = Kitchen(small.home / "kept", small.root)
     kitchen.put(CLEAN)
     kitchen.folder.chmod(0o500)
     said = reported(small, kitchen.folder, with_page=True)
@@ -740,6 +864,10 @@ def test_a_folder_with_nothing_to_read(small: Small) -> None:
             form(small, folder)
         assert (caught.value.broken.render(), folder.exists()) == (said, False)
     folder.mkdir()
+    assert forgotten(small, folder) == [
+        f"Nothing of a diagnosis was removed from {folder}",
+        f"The folder {folder} stays: no diagnosis left a file in it",
+    ]
     (folder / "answers.txt").touch()
     with pytest.raises(ConfigurationFailure) as caught:
         reported(small, folder)
@@ -751,7 +879,7 @@ def test_a_folder_in_the_project(small: Small) -> None:
         f"BROKEN: {NAME}: the folder {small.root / 'kept'} for the data files lies inside the project, which"
         " is only read — fix: name a folder outside the project: --keep-in <folder>"
     )
-    kitchen = Kitchen(small.root / "kept")
+    kitchen = Kitchen(small.root / "kept", small.root)
     file = kitchen.put(CLEAN)
     forms: Sequence[Callable[[Small, Path], list[str]]] = (reported, forgotten)
     for form in forms:
@@ -762,16 +890,18 @@ def test_a_folder_in_the_project(small: Small) -> None:
 
 
 def test_all_of_a_diagnosis_is_forgotten(small: Small) -> None:
-    """The folder goes too, where nothing else stands in it."""
-    kitchen = Kitchen(small.home / "kept")
+    """The folder goes too, where nothing else stands in it. It may be named through a link."""
+    kitchen = Kitchen(small.home / "kept", small.root)
     three_modules(kitchen)
     for _ in range(2):
         reported(small, kitchen.folder, with_page=True)
     (kitchen.folder / "kit-a.checks.2.json").touch()
     (kitchen.folder / "kit-a.checks.2.part").write_text("{")
+    kitchen.put(CLEAN, top=Path("/a/copy"))
     names = sorted(file.name for file in kitchen.folder.iterdir())
-    assert len(names) == 13
-    assert forgotten(small, kitchen.folder) == [
+    assert len(names) == 14
+    (small.home / "link").symlink_to(kitchen.folder)
+    assert forgotten(small, small.home / "link") == [
         "\n".join([f"Removed from {kitchen.folder}:", *(f"  - {name}" for name in names)]),
         f"The folder {kitchen.folder} was empty then, and is removed",
     ]
@@ -779,38 +909,74 @@ def test_all_of_a_diagnosis_is_forgotten(small: Small) -> None:
 
 
 def test_what_a_diagnosis_did_not_make_stays(small: Small) -> None:
-    kitchen = Kitchen(small.home / "kept")
+    """Also under a name that a form gives, and a page by its line alone, whatever its title is."""
+    kitchen = Kitchen(small.home / "kept", small.root)
     file, far = kitchen.put(CLEAN), small.home / "far"
     far.write_text("far\n")
     (kitchen.folder / "kit-a.checks.7.json").symlink_to(far)
     (kitchen.folder / "kit-a.checks.8.json").mkdir()
-    for name in ("mine.txt", "report.md", "report.1.md", "kit-a.checks.json"):
-        (kitchen.folder / name).write_text("# My own report\n")
+    ours = f"# My title\n{MARK}\nmore\n"
+    for name, text in {
+        **dict.fromkeys(("mine.txt", "report.1.md", "kit-a.checks.json"), "mine\n"),
+        "report.md": "# Diagnosis of the outage in May\n\nmine\n",
+        "report.2.md": f"# Diagnosis of the outage in May\n\n{MARK}\n",
+        "report.3.md": ours,
+        "answers.txt": "# none\n",
+        "backup.run.final.2.json": "mine\n",
+        "notes.checks.1.part": "mine\n",
+    }.items():
+        (kitchen.folder / name).write_text(text)
     strange, no_file = "no form of a diagnosis made it", "it is no plain file, and no link is followed"
+    no_page = "the line that marks the page of a diagnosis does not stand under its title"
     assert forgotten(small, kitchen.folder) == [
-        f"Removed from {kitchen.folder}:\n  - {file.name}",
+        f"Removed from {kitchen.folder}:\n  - answers.txt\n  - {file.name}\n  - report.3.md",
         "Left there:\n"
+        "  - backup.run.final.2.json: it holds no JSON object\n"
         f"  - kit-a.checks.7.json: {no_file}\n"
         f"  - kit-a.checks.8.json: {no_file}\n"
         f"  - kit-a.checks.json: {strange}\n"
         f"  - mine.txt: {strange}\n"
+        "  - notes.checks.1.part: no `.json` file of the same name stands beside it\n"
         f"  - report.1.md: {strange}\n"
-        "  - report.md: it does not begin as the page of a diagnosis does",
+        f"  - report.2.md: {no_page}\n"
+        f"  - report.md: {no_page}",
         f"The folder {kitchen.folder} stays: it holds what is left",
     ]
-    assert (len(list(kitchen.folder.iterdir())), far.read_text()) == (6, "far\n")
+    assert (len(list(kitchen.folder.iterdir())), far.read_text()) == (9, "far\n")
     assert forgotten(small, kitchen.folder)[0] == f"Nothing of a diagnosis was removed from {kitchen.folder}"
+
+
+def test_a_folder_with_no_file_of_a_diagnosis(small: Small) -> None:
+    """The answers and a half-written file go with a data file or a page alone."""
+    folder = small.home / "kept"
+    folder.mkdir()
+    for name in ("answers.txt", "backup.checks.1.json", "backup.checks.1.part"):
+        (folder / name).write_text("mine\n")
+    alone = "it goes only with a data file or a page of a diagnosis, and none was removed"
+    assert forgotten(small, folder) == [
+        f"Nothing of a diagnosis was removed from {folder}",
+        "Left there:\n"
+        f"  - answers.txt: {alone}\n"
+        "  - backup.checks.1.json: it holds no JSON object\n"
+        f"  - backup.checks.1.part: {alone}",
+        f"The folder {folder} stays: it holds what is left",
+    ]
+    assert len(list(folder.iterdir())) == 3
 
 
 @SHUT
 def test_what_the_system_does_not_let_go(small: Small) -> None:
     outer = small.home / "outer"
     outer.mkdir()
-    kitchen = Kitchen(outer / "kept")
+    kitchen = Kitchen(outer / "kept", small.root)
     file = kitchen.put(CLEAN)
+    kitchen.answers("# none")
     kitchen.folder.chmod(0o500)
     said = forgotten(small, kitchen.folder)
-    assert said[1] == f"Left there:\n  - {file.name}: Permission denied"
+    assert said[1] == (
+        "Left there:\n  - answers.txt: it goes only with a data file or a page of a diagnosis, and none was"
+        f" removed\n  - {file.name}: Permission denied"
+    )
     kitchen.folder.chmod(0o700)
     outer.chmod(0o500)
     said = forgotten(small, kitchen.folder)

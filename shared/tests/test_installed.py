@@ -297,7 +297,7 @@ def test_a_folder_in_the_place_of_such_a_file_is_a_could_not_run(
 def test_settings_out_of_reach_are_a_could_not_run_and_told_to_a_run(
     quiet: bool, project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """From Python 3.14 on, `Path.is_file` calls a file absent where the system refuses to look; the second
+    """From 3.14 on, `Path.is_file` calls a file absent where the system refuses to look; the second
     case gives this Python that `is_file`, so the behaviour is held whichever one runs."""
     project.own("zq-one")
     project.stand(project.top)

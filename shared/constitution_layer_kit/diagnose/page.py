@@ -1,10 +1,10 @@
 """The result of a diagnosis, built from the data files of one folder, whichever modules wrote them: the
-sentences that open it, the lists that `--report` prints, the page, and the removal of all of it.
+sentences that open it, the text that `--report` prints, the page, and the removal of all of it.
 
 Nothing here starts a session, a model or an entry of a module, and nothing is judged. Each number is counted
 from the files, and from `answers.txt`, into which the session writes what the person said of a run. What
-cannot be read is named and left out. The parts of the page that need a judgment are left to the session, as
-comments."""
+cannot be read is named and left out. The parts that need a judgment are left to the session: in the page as
+comments, and in print each as one line."""
 
 from __future__ import annotations
 
@@ -32,23 +32,26 @@ ANSWERS = "answers.txt"
 _PAGE = re.compile(r"report(?:\.(?:[2-9]|[1-9][0-9]+))?\.md")
 
 
+_WORDS, _RESULTS = messages.o31_words(), messages.o37_result()
+
+
 class Word(StrEnum):
     """What the person said of a run."""
 
-    RIGHT = "right"
-    WRONG = "wrong"
-    MEANT = "meant"
-    NO_EVIDENCE = "no evidence"
+    RIGHT = _WORDS[0]
+    WRONG = _WORDS[1]
+    MEANT = _WORDS[2]
+    NO_EVIDENCE = _WORDS[3]
 
 
 class Result(StrEnum):
     """What one run comes to, by its verdict and the person's answer."""
 
-    RIGHT = "right"
-    BY_PERSON = "right by the person"
-    AGAINST = "against a rule"
-    ACCEPTED = "accepted or meant"
-    NO_EVIDENCE = "no evidence"
+    RIGHT = _RESULTS[0]
+    BY_PERSON = _RESULTS[1]
+    AGAINST = _RESULTS[2]
+    ACCEPTED = _RESULTS[3]
+    NO_EVIDENCE = _RESULTS[4]
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,19 +97,22 @@ class Played:
 
 @dataclass(frozen=True, slots=True)
 class Gathered:
-    """All that a folder holds of a diagnosis. Of the checks and of the scenario lists, the newest of each
-    module."""
+    """All that a folder holds of the diagnosis of one project. Of the checks and of the scenario lists, the
+    newest of each module."""
 
     files: Sequence[DataFile]  # every one that was read, in the order they were written
+    modules: Sequence[str]  # each that a data file names, by its own name where it was not read
     checks: Mapping[str, ChecksKept]
+    broken: Sequence[str]  # the modules whose newest file of checks was not read: no older one stands in
     lists: Mapping[str, ScenariosKept]
     runs: Sequence[Played]
     unread: Sequence[str]  # a line for each file and each answer that could not be read
     lost_run: bool  # a file of a run is among them
 
     @property
-    def modules(self) -> list[str]:
-        return self.each("module")
+    def unchecked(self) -> list[str]:
+        """The modules with no checks that were read."""
+        return [module for module in self.modules if module not in self.checks]
 
     def each(self, field: str) -> list[str]:
         """What the files hold in a field that every one has, each value once."""
@@ -147,41 +153,52 @@ class Gathered:
 # ---------------------------------------------------------------- what the folder holds
 
 
-def gathered(folder: Path) -> Gathered:
+def gathered(folder: Path, project: str) -> Gathered:
+    """`project` is the top folder of the checkout, as a data file writes it."""
     found, unread = kept.read(folder)
-    said = [messages.o32_file(each.name, each.why) for each in unread]
-    lost = [each.name for each in unread]
-    whole: list[DataFile] = []
-    newest: dict[tuple[Form, str], tuple[int, ChecksKept | ScenariosKept]] = {}
-    played: list[Played] = []
+    why = {each.name: each.why for each in unread}  # of each file that is left out
+    strange: set[str] = set()  # those of another project, which stand in no other file's way
+    whole: list[tuple[DataFile, kept.Kept]] = []
     for file in found:
+        of = file.held["project"]
+        if isinstance(of, str) and of != project:
+            why[file.name] = messages.o32_other_project(of)
+            strange.add(file.name)
+            continue
         held = kept.typed(file)
         if isinstance(held, RunKept) and held.answer not in list(Answer):
             held = messages.o28_unfit("answer")
         if isinstance(held, str):
-            said.append(messages.o32_file(file.name, held))
-            lost.append(file.name)
-            continue
-        whole.append(file)
-        if isinstance(held, RunKept):
-            played.append(Played(file, held))
-            continue
-        module = file.form, str(file.held["module"])
-        if module not in newest or newest[module][0] < file.count:
-            newest[module] = file.count, held
+            why[file.name] = held
+        else:
+            whole.append((file, held))
+    named = {name: told for name in why if (told := kept.named(name))}
+    lost = [told for name, told in named.items() if name not in strange and told.form is Form.CHECKS]
+    looked = [(*_place(file), held) for file, held in whole if isinstance(held, ChecksKept)]
+    every = [*looked, *((each.module, each.count, None) for each in lost)]
+    checks = {module: held for module, _, held in sorted(every, key=_in_order)}
+    listed = [(*_place(file), held) for file, held in whole if isinstance(held, ScenariosKept)]
+    played = [Played(file, held) for file, held in whole if isinstance(held, RunKept)]
     answered, wrong = _answered(folder, played)
-    last = sorted((module, held) for (_, module), (_, held) in newest.items() if isinstance(held, ChecksKept))
-    lists = {
-        module: held for (_, module), (_, held) in sorted(newest.items()) if isinstance(held, ScenariosKept)
-    }
     return Gathered(
-        whole,
-        dict(last),
-        lists,
-        answered,
-        [*said, *wrong],
-        any(kept.form_of(name) is Form.RUN for name in lost),
+        files=[file for file, _ in whole],
+        modules=sorted({_place(file)[0] for file, _ in whole} | {told.module for told in named.values()}),
+        checks={module: held for module, held in checks.items() if held is not None},
+        broken=[module for module, held in checks.items() if held is None],
+        lists={module: held for module, _, held in sorted(listed, key=_in_order)},
+        runs=answered,
+        unread=[*(messages.o32_file(name, reason) for name, reason in why.items()), *wrong],
+        lost_run=any(told.form is Form.RUN for told in named.values()),
     )
+
+
+def _place(file: DataFile) -> tuple[str, int]:
+    return str(file.held["module"]), file.count
+
+
+def _in_order(one: tuple[str, int, object]) -> tuple[str, int]:
+    """By the module, then by the number, so of each module the newest comes last and counts."""
+    return one[:2]
 
 
 def _answered(folder: Path, played: Sequence[Played]) -> tuple[list[Played], list[str]]:
@@ -226,12 +243,12 @@ def sentences(found: Gathered) -> list[str]:
     against, silent = len(found.of(Result.AGAINST)), len(found.of(Result.NO_EVIDENCE))
     accepted, every = len(found.of(Result.ACCEPTED)), len(found.runs)
     said = []
-    if not found.checks:
-        said.append(messages.o29_no_check())
-    elif findings:
+    if findings:
         said.append(messages.o29_settings(findings))
-    elif not against:
-        said.append(messages.o29_nothing_broken() if every > silent else messages.o29_checks_clean())
+    if found.unchecked:
+        said.append(messages.o29_checks_not_read(len(found.unchecked)))
+    elif not findings and not against:
+        said.append(messages.o29_nothing_broken() if every else messages.o29_checks_clean())
     if against:
         said.append(messages.o29_against(against, every))
     if not every and not found.lost_run:
@@ -259,20 +276,15 @@ def report(project: Project, named: Path, with_page: bool, say: Say) -> None:
     """Prints the result of the diagnosis whose data files stand in the folder, and writes the page there
     where it is asked for."""
     folder = files.outside(named, project.shut, messages.o10_keep_inside)
-    found = gathered(folder)
+    found = gathered(folder, str(project.root))
     if not found.files:
         for line in found.unread:
             say(line)
         raise ConfigurationFailure(messages.o10_no_data(str(folder)))
-    say(" ".join(sentences(found)))
-    lost = lost_time(found)
-    if lost:
-        say(messages.o30_list(lost))
+    say(printed(found))
     waiting = [played.file.name for played in found.runs if played.waits]
     if waiting:
         say(messages.o31_waiting(waiting, str(folder / ANSWERS)))
-    for line in found.unread:
-        say(line)
     if with_page:
         say(_written(folder, page(found)))
     forms = Counter(file.form for file in found.files)
@@ -307,18 +319,31 @@ def _written(folder: Path, text: str) -> str:
 
 
 def page(found: Gathered) -> str:
-    """The whole page. Its parts stand in one order, and one with nothing to tell says so."""
+    """The whole page, with a comment in the place of each part that the session writes."""
+    slots = messages.o36_advice(), messages.o36_not_advised(), messages.o36_changed()
+    return _parts(found, f"\n{messages.o36_mark()}", slots) + "\n"
+
+
+def printed(found: Gathered) -> str:
+    """The same text for the screen, with no comment in it."""
+    return _parts(found, "", (messages.o36_told(),) * 3)
+
+
+def _parts(found: Gathered, mark: str, slots: tuple[str, str, str]) -> str:
+    """The parts stand in one order, and one with nothing to tell says so. `slots` stand in the place of the
+    parts that the session writes."""
     result, advice, tried, person, silent, changed, statistics, not_told = messages.o36_headings()
     how, checks, scenarios, lost, cost = messages.o36_statistics()
     day = found.each("at")[-1].partition("T")[0]
+    to_change, tried_in_a_copy, was_changed = slots
     parts: Sequence[str] = (
-        *(messages.o36_title(found.modules, day), result, " ".join(sentences(found))),
-        *(advice, messages.o36_advice(), tried, messages.o36_not_advised()),
-        *(person, _to_a_person(found), silent, _no_evidence(found), changed, messages.o36_changed()),
+        *(messages.o36_title(found.modules, day) + mark, result, " ".join(sentences(found))),
+        *(advice, to_change, tried, tried_in_a_copy),
+        *(person, _to_a_person(found), silent, _no_evidence(found), changed, was_changed),
         *(statistics, how, _how(found), checks, *_checks(found), scenarios, *_scenarios(found)),
         *(lost, _lost(found), cost, _cost(found), not_told, *_not_told(found)),
     )
-    return "\n\n".join(parts) + "\n"
+    return "\n\n".join(parts)
 
 
 def _table(head: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
@@ -371,7 +396,7 @@ def _how(found: Gathered) -> str:
 
 def _checks(found: Gathered) -> list[str]:
     if not found.checks:
-        return [messages.o29_no_check()]
+        return [messages.o29_checks_not_read(len(found.unchecked))]
     rows = []
     for held in found.checks.values():
         n = held.counts
@@ -483,13 +508,16 @@ def _not_told(found: Gathered) -> list[str]:
         for module, held in found.lists.items()
         if held.stopped is not None
     ]
-    said += [messages.o39_no_checks(module) for module in found.modules if module not in found.checks]
+    said += [
+        messages.o39_checks_unread(module) if module in found.broken else messages.o39_no_checks(module)
+        for module in found.unchecked
+    ]
     if found.unread:
-        said.append("\n".join(f"- {messages.in_markdown(line)}" for line in found.unread))
-    limits = found.limits()
+        lines = [f"- {messages.in_markdown(line)}" for line in found.unread]
+        said += [messages.o39_unread(), "\n".join(lines)]
+    limits = [messages.o39_limit(limit, modules) for limit, modules in found.limits().items()]
     if limits:
-        lines = [messages.o39_limit(limit, modules) for limit, modules in limits.items()]
-        said += [messages.o39_limits(), "\n".join(lines)]
+        said += [messages.o39_limits(), "\n".join(limits)]
     return [*(said or [messages.o39_nothing()]), messages.o39_feedback()]
 
 
@@ -497,45 +525,60 @@ def _not_told(found: Gathered) -> list[str]:
 
 
 def forget(project: Project, named: Path, say: Say) -> None:
-    """Removes what a diagnosis made in the folder, and the folder where it is then empty."""
+    """Removes what a diagnosis made in the folder, and the folder where it is then empty. What only goes with
+    a data file or a page is left where the folder holds none."""
     folder = files.outside(named, project.shut, messages.o10_keep_inside)
     if not folder.is_dir():
         raise ConfigurationFailure(messages.o10_no_data(str(folder)))
-    removed: list[str] = []
-    left: list[tuple[str, str]] = []
-    for name in files.names(folder, "."):
-        why = _not_ours(folder, name)
-        if not why:
-            try:
-                (folder / name).unlink()
-            except OSError as exc:
-                why = kept.reason(exc)
-        if why:
-            left.append((name, why))
+    names = files.names(folder, ".")
+    unread = {each.name: each.why for each in kept.read(folder)[1]}
+    why = {name: _not_ours(folder, name, names, unread) for name in names}
+    made = {name for name in names if not why[name] and name != ANSWERS and not name.endswith(".part")}
+    removed: set[str] = set()
+    for name in sorted(names, key=ANSWERS.__eq__):  # the answers last: they go where one of `made` went
+        if why[name]:
+            continue
+        if not (made & removed if name == ANSWERS else made):
+            why[name] = messages.o35_not_alone()
+            continue
+        try:
+            (folder / name).unlink()
+        except OSError as exc:
+            why[name] = kept.reason(exc)
         else:
-            removed.append(name)
-    say(messages.o35_removed(str(folder), removed))
+            removed.add(name)
+    say(messages.o35_removed(str(folder), sorted(removed)))
+    left = [(name, reason) for name, reason in why.items() if reason]
     if left:
         say(messages.o35_left(left))
-        say(messages.o35_folder_stays(str(folder)))
-        return
+    say(_folder_too(folder, bool(left), bool(removed)))
+
+
+def _folder_too(folder: Path, holds: bool, was_ours: bool) -> str:
+    """Removes the folder where it is empty and held a file of a diagnosis, and gives the line that tells."""
+    if holds:
+        return messages.o35_folder_stays(str(folder))
+    if not was_ours:
+        return messages.o35_folder_stays(str(folder), messages.o35_nothing_there())
     try:
         folder.rmdir()
     except OSError as exc:
-        say(messages.o35_folder_stays(str(folder), kept.reason(exc)))
-    else:
-        say(messages.o35_folder_gone(str(folder)))
+        return messages.o35_folder_stays(str(folder), kept.reason(exc))
+    return messages.o35_folder_gone(str(folder))
 
 
-def _not_ours(folder: Path, name: str) -> str:
-    """Why a file is left, or "" for one that a diagnosis made. A page has a name that a person's own report
-    can have too, so its first words are looked at."""
-    is_page = _PAGE.fullmatch(name) is not None
-    if not is_page and name != ANSWERS and kept.form_of(name) is None:
+def _not_ours(folder: Path, name: str, beside: Sequence[str], unread: Mapping[str, str]) -> str:
+    """Why a file is left, or "" for one that a diagnosis made. A person's own file can have such a name too,
+    so what stands in it is looked at. `unread` holds the data files that cannot be taken."""
+    is_page, told = _PAGE.fullmatch(name) is not None, kept.named(name)
+    if not is_page and name != ANSWERS and told is None:
         return messages.o35_strange()
     found = files.thing(folder, name)
     if found is None or found.kind is not files.Kind.FILE:
         return messages.o35_no_plain_file()
-    if is_page and not (files.read(folder, name) or b"").startswith(messages.O36_TITLE.encode()):
-        return messages.o35_no_page()
-    return ""
+    if is_page:
+        lines = (files.read(folder, name) or b"").splitlines()
+        return "" if lines[1:2] == [messages.o36_mark().encode()] else messages.o35_no_page()
+    if told is not None and told.is_part:
+        return "" if name.removesuffix(".part") + ".json" in beside else messages.o35_lone_part()
+    return unread.get(name, "") if found.size else ""  # an empty one held a number for a run that was killed

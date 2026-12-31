@@ -2029,7 +2029,8 @@ def entry_reports_and_forgets(small: Small) -> None:
     before = state(small.root)
     done = small.entry("--report", "--keep-in", "../kept")
     same((done.code, done.stderr, len(list(folder.iterdir()))), (0, "", 1))
-    assert "No session was tried." in done.stdout.splitlines()[0], done.stdout
+    assert done.stdout.startswith("# Diagnosis of `const-task-close`, "), done.stdout
+    assert "No session was tried." in done.stdout.splitlines()[4], done.stdout
     same(
         done.stdout.splitlines()[-1],
         "Data files read: 1 of checks, 0 of scenario lists, 0 of runs. Runs with an answer: 0. Files and"

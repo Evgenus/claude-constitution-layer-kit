@@ -2285,13 +2285,13 @@ def o29_nothing_broken() -> str:
 
 
 def o29_checks_clean() -> str:
-    """In the place of the sentence before, where no run is evidence."""
+    """In the place of the sentence before, where no run was kept."""
     return "The checks found no broken setting."
 
 
-def o29_no_check() -> str:
-    """In the place of a sentence on the settings, where the folder holds no file of checks."""
-    return "No check was kept here."
+def o29_checks_not_read(modules: int) -> str:
+    """After the sentence on findings, and in the place of a clean one: so many modules lack checks."""
+    return f"The checks of {_n(modules, 'module', 'modules')} were not read here."
 
 
 def o29_no_session() -> str:
@@ -2337,20 +2337,19 @@ def o30_names(names: Sequence[tuple[str, int]]) -> str:
     return f"names it asked for on the network, all refused: {listed}"
 
 
-def o30_list(runs: Sequence[tuple[str, Sequence[str]]]) -> str:
-    lines = [f"{o30_heading()}:"]
-    for name, seen in runs:
-        lines += [f"  {name}", *(f"    - {line}" for line in seen)]
-    return "\n".join(map(visible, lines))
+def o31_words() -> tuple[str, str, str, str]:
+    """What a person can say of a run, in one word."""
+    return ("right", "wrong", "meant", "no evidence")
 
 
 def o31_waiting(files: Sequence[str], answers: str) -> str:
     """The runs with no answer yet, each as the line that answers it. `answers` is the path of the file."""
+    *words, last = o31_words()
     return "\n".join(
         [
             f"These runs wait for the person's answer. Write one line for each into"
             f" {visible(escaped(answers))}:",
-            *(f"  {file}: <right, wrong, meant or no evidence>: <the person's words>" for file in files),
+            *(f"  {file}: <{', '.join(words)} or {last}>: <the person's words>" for file in files),
         ]
     )
 
@@ -2372,7 +2371,11 @@ def o32_no_run() -> str:
 
 
 def o32_no_word() -> str:
-    return "its word is none of `right`, `wrong`, `meant`, `no evidence`"
+    return f"its word is none of {_in_backticks(o31_words())}"
+
+
+def o32_other_project(path: str) -> str:
+    return f"it tells of another project, {escaped(path)}"
 
 
 def o33_closing(checks: int, lists: int, runs: int, answers: int, unread: int) -> str:
@@ -2413,7 +2416,21 @@ def o35_no_plain_file() -> str:
 
 
 def o35_no_page() -> str:
-    return "it does not begin as the page of a diagnosis does"
+    return "the line that marks the page of a diagnosis does not stand under its title"
+
+
+def o35_lone_part() -> str:
+    return "no `.json` file of the same name stands beside it"
+
+
+def o35_not_alone() -> str:
+    """Of the answers and of a half-written file."""
+    return "it goes only with a data file or a page of a diagnosis, and none was removed"
+
+
+def o35_nothing_there() -> str:
+    """The reason why an empty folder stays."""
+    return "no diagnosis left a file in it"
 
 
 def o35_folder_gone(folder: str) -> str:
@@ -2421,19 +2438,22 @@ def o35_folder_gone(folder: str) -> str:
 
 
 def o35_folder_stays(folder: str, reason: str = "") -> str:
-    """`reason`: the system's, where the folder was empty and could not be removed."""
+    """`reason`: why a folder that is empty stays, by the system or by `o35_nothing_there`."""
     why = visible(echoed(reason)) if reason else "it holds what is left"
     return f"The folder {visible(escaped(folder))} stays: {why}"
 
 
 # the page: its headings, and what the session writes in it
 
-O36_TITLE = "# Diagnosis of "  # how each page begins
-
 
 def o36_title(modules: Sequence[str], day: str) -> str:
     about = f"`{modules[0]}`" if len(modules) == 1 else f"{len(modules)} modules"
-    return f"{O36_TITLE}{about}, {day}"
+    return f"# Diagnosis of {about}, {day}"
+
+
+def o36_mark() -> str:
+    """The line right under the title. By it alone a page is known as one that the builder wrote."""
+    return "<!-- `diagnose.sh --report --page` made this page, and `diagnose.sh --forget` removes it. -->"
 
 
 def o36_headings() -> tuple[str, str, str, str, str, str, str, str]:
@@ -2481,6 +2501,11 @@ def o36_changed() -> str:
     )
 
 
+def o36_told() -> str:
+    """In the place of each such comment, where the text is printed."""
+    return "The session tells this part."
+
+
 # the page: its tables
 
 
@@ -2504,6 +2529,11 @@ def o37_runs() -> tuple[str, ...]:
         *("Run", "Module", "Scenario", "End of the run", "Model read", "Seconds", "Price"),
         *("The person's answer", "Result"),
     )
+
+
+def o37_result() -> tuple[str, str, str, str, str]:
+    """What one run comes to."""
+    return ("right", "right by the person", "against a rule", "accepted or meant", "no evidence")
 
 
 def o37_all() -> str:
@@ -2680,7 +2710,15 @@ def o39_no_scenario(module: str, reason: str) -> str:
 
 
 def o39_no_checks(module: str) -> str:
-    return f"No check of `{module}` was kept here, so nothing is told of its settings."
+    return f"No checks file of `{module}` was kept for this project, so nothing is told of its settings."
+
+
+def o39_checks_unread(module: str) -> str:
+    return f"The newest checks file of `{module}` could not be read, so nothing is told of its settings."
+
+
+def o39_unread() -> str:
+    return "Files and lines that were not read:"
 
 
 def o39_limits() -> str:
