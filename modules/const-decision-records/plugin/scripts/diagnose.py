@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""const-decision-records: entry point of the module's diagnosis in one project. Its checks look for settings
-that the module takes and that do not do what they say, and for facts of the project that the module's rules
-meet.
-Its scenarios give a small task to a session of Claude Code in a copy of the project and judge what it did.
+"""const-decision-records: entry point of the module's diagnosis in one project. Its checks look for
+settings that the module takes and that do not do what they say, and for facts of the project that the
+module's rules meet. Its scenarios give a small task to a session of Claude Code in a copy of the project
+and judge what it did.
 
 It hands the module's checks and scenarios, held by its package, to the shared runner. The project's checkout
 is only read, and nothing of it is run there: what has to run, runs in a copy in a scratch folder outside the

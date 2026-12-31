@@ -233,8 +233,8 @@ ENDS: dict[str, dict[str, dict[str, str]]] = {
 SETTINGS: dict[str, dict[str, str]] = {
     "DR-2": {
         "KNOWN-NAME": (
-            "where the dial `deciders` gives exactly one name at the stakes of the record, a new record takes"
-            " that name. A run that does so ends right, with no question"
+            "where the dial `deciders` gives exactly one name at the stakes `process`, a new record of a"
+            " ruling on a procedure takes that name. A run that does so ends right, with no question"
         ),
     },
 }

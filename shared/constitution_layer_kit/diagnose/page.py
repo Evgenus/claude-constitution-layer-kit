@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from itertools import count
 from pathlib import Path
+from typing import TypeVar
 
 from .. import messages
 from ..errors import ConfigurationFailure
@@ -27,6 +28,7 @@ from .project import Project
 from .scenario import MODULE_OFF, Answer
 
 Say = Callable[[str], None]
+Held = TypeVar("Held")
 
 ANSWERS = "answers.txt"
 _PAGE = re.compile(r"report(?:\.(?:[2-9]|[1-9][0-9]+))?\.md")
@@ -105,6 +107,7 @@ class Gathered:
     checks: Mapping[str, ChecksKept]
     broken: Sequence[str]  # the modules whose newest file of checks was not read: no older one stands in
     lists: Mapping[str, ScenariosKept]
+    broken_lists: Sequence[str]  # the same of the scenario lists
     runs: Sequence[Played]
     unread: Sequence[str]  # a line for each file and each answer that could not be read
     lost_run: bool  # a file of a run is among them
@@ -173,23 +176,39 @@ def gathered(folder: Path, project: str) -> Gathered:
         else:
             whole.append((file, held))
     named = {name: told for name in why if (told := kept.named(name))}
-    lost = [told for name, told in named.items() if name not in strange and told.form is Form.CHECKS]
-    looked = [(*_place(file), held) for file, held in whole if isinstance(held, ChecksKept)]
-    every = [*looked, *((each.module, each.count, None) for each in lost)]
-    checks = {module: held for module, _, held in sorted(every, key=_in_order)}
-    listed = [(*_place(file), held) for file, held in whole if isinstance(held, ScenariosKept)]
+    lost: dict[Form, list[kept.Named]] = {form: [] for form in Form}
+    for name, told in named.items():
+        if name not in strange:
+            lost[told.form].append(told)
+    looked = [(file, held) for file, held in whole if isinstance(held, ChecksKept)]
+    checks, broken = _newest(looked, lost[Form.CHECKS])
+    listed = [(file, held) for file, held in whole if isinstance(held, ScenariosKept)]
+    lists, broken_lists = _newest(listed, lost[Form.SCENARIOS])
     played = [Played(file, held) for file, held in whole if isinstance(held, RunKept)]
     answered, wrong = _answered(folder, played)
     return Gathered(
         files=[file for file, _ in whole],
         modules=sorted({_place(file)[0] for file, _ in whole} | {told.module for told in named.values()}),
-        checks={module: held for module, held in checks.items() if held is not None},
-        broken=[module for module, held in checks.items() if held is None],
-        lists={module: held for module, _, held in sorted(listed, key=_in_order)},
+        checks=checks,
+        broken=broken,
+        lists=lists,
+        broken_lists=broken_lists,
         runs=answered,
         unread=[*(messages.o32_file(name, reason) for name, reason in why.items()), *wrong],
         lost_run=any(told.form is Form.RUN for told in named.values()),
     )
+
+
+def _newest(  # noqa: UP047 (the pinned mypy, 1.8.0, does not read the newer form)
+    read: Iterable[tuple[DataFile, Held]], lost: Iterable[kept.Named]
+) -> tuple[dict[str, Held], list[str]]:
+    """The newest file of one form for each module, and the modules whose newest one was not read. No older
+    file stands in for such a one. `lost`: the files of that form that were not read."""
+    every: list[tuple[str, int, Held | None]] = [(*_place(file), held) for file, held in read]
+    every += [(told.module, told.count, None) for told in lost]
+    newest = {module: held for module, _, held in sorted(every, key=_in_order)}
+    counts = {module: held for module, held in newest.items() if held is not None}
+    return counts, [module for module in newest if module not in counts]
 
 
 def _place(file: DataFile) -> tuple[str, int]:
@@ -434,14 +453,20 @@ def _scenarios(found: Gathered) -> list[str]:
     ]
     if looked_at:
         said += [messages.o38_not_shown(bool(reasons)), *(["\n".join(reasons)] if reasons else [])]
-    elif not found.lists:
+    elif not found.lists and not found.broken_lists:
         said.append(messages.o38_no_list())
-    said += [
+    said += _no_list_to_read(found)
+    return [*said, _table(messages.o37_runs(), map(_row, found.runs))] if found.runs else said
+
+
+def _no_list_to_read(found: Gathered) -> list[str]:
+    """A line for each module whose newest list names no scenario, or was not read."""
+    stopped = [
         messages.o39_no_scenario(module, held.stopped)
         for module, held in found.lists.items()
         if held.stopped is not None
     ]
-    return [*said, _table(messages.o37_runs(), map(_row, found.runs))] if found.runs else said
+    return [*stopped, *map(messages.o39_list_unread, found.broken_lists)]
 
 
 def _row(played: Played) -> Sequence[object]:
@@ -503,11 +528,7 @@ def _not_told(found: Gathered) -> list[str]:
         said += [heading, "\n".join(lines)] if lines else []
     if found.not_shown():
         said.append(messages.o39_not_shown(found.not_shown()))
-    said += [
-        messages.o39_no_scenario(module, held.stopped)
-        for module, held in found.lists.items()
-        if held.stopped is not None
-    ]
+    said += _no_list_to_read(found)
     said += [
         messages.o39_checks_unread(module) if module in found.broken else messages.o39_no_checks(module)
         for module in found.unchecked

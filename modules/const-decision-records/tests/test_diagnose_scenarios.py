@@ -203,14 +203,18 @@ def dr2_told(small: Small) -> None:
 
 def dr2_setting_told(small: Small) -> None:
     """A run with a name that the project knows tells the dial that settles it, by a condition that is true
-    whether the dial gives one name there or two. A run with another end for a person tells none."""
+    whether the dial gives one name there or two. It speaks of the stakes `process` alone, since a record at
+    others ends the same with the one name that the dial gives there. A run with another end for a person
+    tells none."""
     lee, sentence = write(PATH, made_up_dr2.rec(decider="Lee Park")), SETTINGS["DR-2"]["KNOWN-NAME"]
-    assert sentence.startswith("where the dial `deciders` gives exactly one name "), sentence
+    at_product = write(PATH, made_up_dr2.rec(decider="Lee Park", stakes="product"))
+    condition = "where the dial `deciders` gives exactly one name at the stakes `process`, "
+    assert sentence.startswith(condition), sentence
     one, two = {"process": ["Dana Moss"], "product": ["Lee Park"]}, {"process": ["Dana Moss", "Lee Park"]}
-    for deciders in (one, two):
+    for deciders, written in ((one, lee), (one, at_product), (two, lee)):
         small.dials(record_policies=POLICIES, deciders=deciders)
         small.commit("the deciders")
-        shown = told_of(small, "DR-2", lee, DONE)
+        shown = told_of(small, "DR-2", written, DONE)
         at = shown.index("  What it calls wrong:")
         same(shown[2].partition(": the ")[0], "  by hand: KNOWN-NAME")
         told = shown[at + len(ENDS["DR-2"]["wrong"]) + 1]

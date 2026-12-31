@@ -46,7 +46,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. They a
 
 **An edit** is made by one yes each. The skill shows the exact edit. It tries it in a copy made by `diagnose.sh --copy`, with the checks run there. A yes to that one edit comes before it is made in the project. The checks then run again in the project. The edit follows the project's own rules on branches and records.
 
-**Several modules.** Every copy of the skill says the same on a request for several modules, or for all. The session runs the tool of [kit-shared-installed-diagnoses](../shared/INSTALLED.md), which lists each installed module that ships a diagnosis. It does steps 1 and 2 for each module. Step 3 comes once for all of them: one yes, and one question about the page. Then it makes every run of every module, itself and one at a time. Then come the questions about runs, and one close. Only the first form of all makes the data folder, so the data of all modules stands in one folder. The rules of this page are the same for one module and for many.
+**Several modules.** Every copy of the skill says the same on a request for several modules, or for all. The session runs the tool of [kit-shared-installed-diagnoses](../shared/INSTALLED.md), which lists each installed module that ships a diagnosis. It does steps 1 and 2 for each module. Step 3 comes once for all of them: one yes, and one question about the page. Then it makes every run of every module, itself and one at a time. A deviation is still told at once. Then come the questions about the runs that the code could not judge, and one close. Only the first form of all makes the data folder, so the data of all modules stands in one folder. The rules of this page are the same for one module and for many.
 
 **Its eval case** stands in [the eval case row](slot-guidance.md#s7).
 
@@ -98,6 +98,7 @@ The skill holds one fixed sentence for each case of a result, and the builder pr
 |---|---|---|
 | S1 | nothing found, and sessions were tried | "Nothing is broken in the setup." |
 | S2 | one or more findings | "N settings do not do what they say." |
+| S8 | the checks of a module were not kept, or cannot be read | no clean sentence, and "The checks of K modules were not read here." |
 | S3 | a deviation, or a run that the user called wrong, that is not accepted | "In N of M runs a session acted against a rule of the module." |
 | S4 | both S2 and S3 | both sentences, the settings first |
 | S5 | no session was tried | the fitting sentence above, with "The checks found no broken setting." for the clean case, then "No session was tried." |

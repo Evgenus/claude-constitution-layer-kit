@@ -20,9 +20,8 @@ The command is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/diagnose.sh"`, run from the re
 nothing and is never red. Exit 1 means that it could not run, and its first line gives the reason and
 the fix. Pass that on, and end the step it belongs to. Section 6 still follows.
 
-The first form runs with `--keep`: it makes a folder outside the project and names it. Give
-`--keep-in <that folder>` to every later form, save `--copy` and the checks of a copy. The data
-files of the diagnosis stand there.
+The first form runs with `--keep`: it makes the data folder, outside the project, and names it. Give
+`--keep-in <that folder>` to every later form, save `--copy` and the checks of a copy.
 
 Ask one question per message, and wait for the answer. A question about a run, or about what was meant,
 carries no recommendation, since you judge no run. A choice between edits is asked the way this project
@@ -30,8 +29,9 @@ asks its questions.
 
 Where the user asks for several modules, or for all, run `python3 -m constitution_layer_kit.installed`.
 It lists each module that ships a diagnosis, with its command and its skill file. Do sections 1 and 2
-for each, and give `--keep` to the first form of all alone. Then do section 3 once for all, make every
-run, ask, and close once. Each skill file words some steps for its module.
+for each, and give `--keep` to the first form of all alone. Then do section 3 once for all, with the
+`--scenarios` of each, make every run, ask, and close once. Each skill file words some steps for its
+module.
 
 ## 1. Run the checks
 
@@ -168,15 +168,16 @@ tell the user, in this order:
 1. the result: the sentences that the command prints, word for word, the worst thing first:
    - nothing found, and sessions were tried: "Nothing is broken in the setup."
    - findings: "N settings do not do what they say."
+   - checks not read: no clean sentence, and "The checks of K modules were not read here."
    - a deviation, or a run called wrong, that is not accepted: "In N of M runs a session acted against
      a rule of the module."
    - both: both sentences, the settings first.
    - no session was tried: the fitting sentence, or "The checks found no broken setting.", then "No
      session was tried."
-   - accepted by the project, or called meant: "In N runs a session did what the project accepts."
+   - accepted, or called meant: "In N runs a session did what the project accepts."
    - something was not looked at: "Not looked at: N checks that could not run, and K checks with
      nothing to look at. Also M runs that are no evidence, and J scenarios that cannot be shown here."
-     Name a part only where its count is above zero.
+     Name only the parts above zero.
 2. advice: what to change. Each piece names the runs or the facts it comes from. Where a setting
    mends it, show the edit as a snippet. Try it in a copy as section 5 says, by the checks of the
    module that owns the setting. Give the check's own line, or say that it was not tried;

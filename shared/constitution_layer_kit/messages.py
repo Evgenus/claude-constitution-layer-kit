@@ -1085,8 +1085,10 @@ def o10_keep_name(name: str) -> Broken:
 def o10_no_data(path: str) -> Broken:
     return Broken(
         SharedKey.O10,
-        f"{_ns()}: the folder {visible(escaped(path))} holds no data file of a diagnosis that can be read",
-        "name the folder that the forms before were given: --keep-in <folder>",
+        f"{_ns()}: the folder {visible(escaped(path))} holds no data file of a diagnosis of this project"
+        " that can be read",
+        "name the folder that the forms before were given, and the project that they ran on:"
+        " --keep-in <folder> <project>",
     )
 
 
@@ -2715,6 +2717,13 @@ def o39_no_checks(module: str) -> str:
 
 def o39_checks_unread(module: str) -> str:
     return f"The newest checks file of `{module}` could not be read, so nothing is told of its settings."
+
+
+def o39_list_unread(module: str) -> str:
+    return (
+        f"The newest scenario list of `{module}` could not be read, so its scenarios that cannot be shown are"
+        " not counted."
+    )
 
 
 def o39_unread() -> str:

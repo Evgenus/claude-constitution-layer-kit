@@ -324,6 +324,28 @@ def test_checks_that_were_not_read(kitchen: Kitchen) -> None:
     assert kitchen.result() == "Nothing is broken in the setup."
 
 
+def test_a_scenario_list_that_was_not_read(kitchen: Kitchen) -> None:
+    """As with the checks, no older list stands in for the newest one of a module. What cannot be shown is
+    counted from the lists that were read, and the last part and the statistics name the module."""
+    kitchen.put(CLEAN)
+    kitchen.put(replace(LISTED, not_shown=(NotShownKept("P-2", "t", "no page"),)))
+    kitchen.put(LISTED).write_text("{")
+    assert kitchen.result() == f"{NOTHING_FOUND} No session was tried."
+    unread = (
+        "The newest scenario list of `kit-a` could not be read, so its scenarios that cannot be shown are not"
+        " counted."
+    )
+    last = "## What the diagnosis could not tell"
+    assert kitchen.part(last).split("\n\n")[0] == unread
+    assert kitchen.part("### The scenarios").split("\n\n") == ["No session was tried.", unread]
+    kitchen.put(CLEAN, B)
+    kitchen.put(replace(LISTED, not_shown=(NotShownKept("P-3", "t", "no page"),)), B)
+    assert kitchen.result().endswith(" Not looked at: 1 scenario that cannot be shown here.")
+    assert unread in kitchen.part(last).split("\n\n")
+    kitchen.put(LISTED)
+    assert "The newest scenario list" not in page.page(kitchen.found())
+
+
 def test_the_files_of_another_project(kitchen: Kitchen) -> None:
     """Such as those of a copy, in which a session tried an edit. Each is named and left out, and an older
     file of the project counts."""
@@ -852,11 +874,13 @@ def test_a_page_that_cannot_be_written(small: Small) -> None:
 
 
 def test_a_folder_with_nothing_to_read(small: Small) -> None:
-    """The run could not be made. A folder that is not there is not made either."""
+    """The run could not be made. A folder that is not there is not made either. One text is true too where
+    each file was read and tells of another project."""
     folder = small.home / "kept"
     said = (
-        f"BROKEN: {NAME}: the folder {folder} holds no data file of a diagnosis that can be read — fix: name"
-        " the folder that the forms before were given: --keep-in <folder>"
+        f"BROKEN: {NAME}: the folder {folder} holds no data file of a diagnosis of this project that can be"
+        " read — fix: name the folder that the forms before were given, and the project that they ran on:"
+        " --keep-in <folder> <project>"
     )
     forms: Sequence[Callable[[Small, Path], list[str]]] = (reported, forgotten)
     for form in forms:
@@ -872,6 +896,11 @@ def test_a_folder_with_nothing_to_read(small: Small) -> None:
     with pytest.raises(ConfigurationFailure) as caught:
         reported(small, folder)
     assert caught.value.broken.render() == said
+    other = Kitchen(small.home / "other", small.root)
+    other.put(CLEAN, top=Path("/a/copy"))
+    with pytest.raises(ConfigurationFailure) as caught:
+        reported(small, other.folder)
+    assert caught.value.broken.render() == said.replace(str(folder), str(other.folder))
 
 
 def test_a_folder_in_the_project(small: Small) -> None:

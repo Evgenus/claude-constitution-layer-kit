@@ -2058,8 +2058,9 @@ def entry_reports_and_forgets(small: Small) -> None:
     same((done.code, done.stdout), (1, ""))
     same(
         done.stderr,
-        f"BROKEN: const-task-close: the folder {folder} holds no data file of a diagnosis that can be read —"
-        " fix: name the folder that the forms before were given: --keep-in <folder>\n"
+        f"BROKEN: const-task-close: the folder {folder} holds no data file of a diagnosis of this project"
+        " that can be read — fix: name the folder that the forms before were given, and the project that they"
+        " ran on: --keep-in <folder> <project>\n"
         "BROKEN: the run could not be made — no verdict is given\n",
     )
     unchanged(before, small.root)
