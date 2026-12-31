@@ -13,6 +13,7 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -312,6 +313,69 @@ def test_settings_out_of_reach_are_a_could_not_run_and_told_to_a_run(
     assert shown == unread(SETTINGS)
     assert found.missing == tuple(
         f"what `{name}` sets: the file could not be read as settings" for name in (SETTINGS, LOCAL)
+    )
+
+
+@pytest.mark.parametrize("name", [SETTINGS, LOCAL])
+def test_a_pipe_in_the_place_of_a_settings_file_is_never_opened(
+    name: str, project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project.stand(project.top)
+    pipe = project.top / name
+    pipe.unlink(missing_ok=True)
+    os.mkfifo(pipe)
+
+    def let_go() -> None:  # a tool that waits on the pipe is red after five seconds, not endless
+        writer = os.open(pipe, os.O_RDWR)
+        pipe.unlink()  # so a second read meets no pipe
+        os.close(writer)
+
+    ended = threading.Timer(5, let_go)
+    ended.start()
+    try:
+        assert said(capsys, 1) == unread(name)
+    finally:
+        ended.cancel()
+
+
+# no file system takes either: Python refuses them before it asks the system
+IMPOSSIBLE = pytest.mark.parametrize("path", ["a\0b", "a\ud800b"], ids=["null character", "lone surrogate"])
+
+
+def _with_impossible_paths(project: Project, path: str) -> None:
+    """Three enabled plugins: of a marketplace file, of a marketplace folder and of an installed copy, each
+    at a path that cannot be."""
+    markets = {kind: {"source": {"source": kind, "path": path}} for kind in ("file", "directory")}
+    held = dict.fromkeys(("zq-a@file", "zq-b@directory", "zq-c@far"), True)
+    settings = {"enabledPlugins": held, "extraKnownMarketplaces": markets}
+    install = {"scope": "user", "installPath": f"{project.folder}/{path}"}
+    project.write(project.top / SETTINGS, json.dumps(settings))
+    project.write(project.folder / RECORD, json.dumps({"plugins": {"zq-c@far": [install]}}))
+    project.patch.chdir(project.top)
+
+
+@IMPOSSIBLE
+def test_a_plugin_at_a_path_that_cannot_be_is_told_as_not_found(
+    path: str, project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _with_impossible_paths(project, path)
+    *notes, last = said(capsys)
+    assert [note.partition(" is not looked at: ")[0] for note in notes] == [
+        "note: zq-a",
+        "note: zq-b",
+        "note: zq-c",
+    ]
+    assert last == closing("no module", 3)
+
+
+@IMPOSSIBLE
+def test_a_run_is_told_of_a_plugin_at_a_path_that_cannot_be(path: str, project: Project) -> None:
+    _with_impossible_paths(project, path)
+    found = plugins.loaded(project.top, project.top, [project.top], project.folder / "claude")
+    assert found.plugins == ()
+    assert found.missing == tuple(
+        f"the plugin `{key}`: the project enables it, and no copy of it was found"
+        for key in ("zq-a@file", "zq-b@directory", "zq-c@far")
     )
 
 

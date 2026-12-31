@@ -139,7 +139,7 @@ def _bytes(path: Path) -> bytes | None:
     """What a file holds: nothing where it is absent, and None where something stands there that cannot be
     read as a file, or the system will not say what does. `stat_or_none` tells the two apart on every Python;
     `Path.is_file` calls both absent from 3.14 on. What is no regular file is never opened: a pipe has no
-    end."""
+    end. A path that no file system can take, as one with a null character in it, is absent too."""
     try:
         found = stat_or_none(path)
         if found is None:
@@ -147,3 +147,5 @@ def _bytes(path: Path) -> bytes | None:
         return path.read_bytes() if stat.S_ISREG(found.st_mode) else None
     except OSError:
         return None
+    except ValueError:  # what Python raises for such a path, before it asks the system
+        return b""
