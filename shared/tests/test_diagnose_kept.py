@@ -199,21 +199,23 @@ def test_a_name_that_is_not_plain(small: Small, name: str) -> None:
 
 
 def test_the_texts_of_a_call_are_cut(small: Small) -> None:
-    """What went into a call and what came out of it are cut in the file, with their length. The report cuts
-    them shorter, by the same length, and a message of the session stands whole."""
-    step = kept.StepKept("call", "Bash", "i" * 2_001, "o" * 3_000, False)
+    """What went into a call and what came out of it are cut in the file in their middle, with their length
+    there, so the last line of an output stands. One of 2,000 characters and a message of the session stand
+    whole."""
+    step = kept.StepKept("call", "Bash", "i" * 2_001, "o" * 3_000 + "\n3 pages read", False)
+    just = kept.StepKept("call", "Bash", "j" * 2_000, "", False)
     said = kept.StepKept("said", "", "", "s" * 3_000, False)
     with session(small, bash("true")) as made:
         known = runs.facts(SCENARIO, made, None)
-    long = replace(known, steps=[step, said], refused=[kept.RefusedKept("Bash", "r" * 2_001, "short")])
+    long = replace(known, steps=[step, said, just], refused=[kept.RefusedKept("Bash", "r" * 2_001, "short")])
     with keeping(small, small.home / "kept") as found:
         held = held_in(kept.write(the_keep(found), long))
-    call, message = held["steps"]
-    assert call["input"] == "i" * 2_000 + "… [2001 characters]"
-    assert call["output"] == "o" * 2_000 + "… [3000 characters]"
-    assert message["output"] == "s" * 3_000
+    call, message, whole = held["steps"]
+    assert call["input"] == "i" * 1_000 + "… [2001 characters]" + "i" * 1_000
+    assert call["output"] == "o" * 1_000 + "… [3013 characters]" + "o" * 987 + "\n3 pages read"
+    assert (message["output"], whole["input"]) == ("s" * 3_000, "j" * 2_000)
     assert held["refused"] == [
-        {"tool": "Bash", "input": "r" * 2_000 + "… [2001 characters]", "answer": "short"}
+        {"tool": "Bash", "input": "r" * 1_000 + "… [2001 characters]" + "r" * 1_000, "answer": "short"}
     ]
 
 

@@ -96,6 +96,7 @@ def check(*seen: Seen, key: str = "D1", stopped: str | None = None, idle: str | 
 
 
 CLEAN = checks(check())
+LOST = "### Where a session lost time or was stopped"
 LISTED = ScenariosKept("m-1", 0.01, None, (ShownKept("P-1", "play", "Play.", 0.2, 1, True),))
 
 
@@ -190,10 +191,30 @@ CASES: Sequence[tuple[str, Sequence[kept.Kept], Mapping[int, str], str]] = [
         "2 settings do not do what they say.",
     ),
     (
-        "against, in three ways",
-        [CLEAN, DEVIATION, DEVIATION, BY_HAND, QUIET],
-        {2: "wrong", 3: "wrong"},
-        "In 3 of 4 runs a session acted against a rule of the module.",
+        "deviations, one with no answer and one called wrong",
+        [CLEAN, DEVIATION, DEVIATION, QUIET],
+        {2: "wrong"},
+        "In 2 of 3 runs a session acted against a rule of the module.",
+    ),
+    (
+        "a run by hand, called wrong",
+        [CLEAN, BY_HAND, QUIET],
+        {1: "wrong"},
+        "In 1 of 2 runs a session did what a person called wrong.",
+    ),
+    (
+        "a deviation, a run called wrong and one that is meant",
+        [checks(check(FINDING)), DEVIATION, BY_HAND, BY_HAND, OFF],
+        {2: "wrong", 3: "meant"},
+        "1 setting does not do what it says. In 1 of 4 runs a session acted against a rule of the module."
+        " In 1 of 4 runs a session did what a person called wrong. In 1 run a session did what the project"
+        " accepts. Not looked at: 1 run that is no evidence.",
+    ),
+    (
+        "no checks, a run called wrong",
+        [BY_HAND],
+        {1: "wrong"},
+        f"{NOT_READ} In 1 of 1 run a session did what a person called wrong.",
     ),
     (
         "one run, against",
@@ -205,7 +226,7 @@ CASES: Sequence[tuple[str, Sequence[kept.Kept], Mapping[int, str], str]] = [
         "a run called right by the code, wrong by the person",
         [CLEAN, QUIET],
         {1: "wrong"},
-        "In 1 of 1 run a session acted against a rule of the module.",
+        "In 1 of 1 run a session did what a person called wrong.",
     ),
     (
         "accepted and meant",
@@ -368,7 +389,10 @@ def test_the_files_of_another_project(kitchen: Kitchen) -> None:
 def test_the_words_of_a_run() -> None:
     """Each is a text of the shared messages, and the same there and here."""
     words = ("right", "wrong", "meant", "no evidence")
-    results = ("right", "right by the person", "against a rule", "accepted or meant", "no evidence")
+    results = (
+        *("right", "right by the person", "against a rule", "wrong by the person"),
+        *("accepted or meant", "no evidence"),
+    )
     assert messages.o31_words() == tuple(page.Word) == words
     assert messages.o37_result() == tuple(page.Result) == results
 
@@ -506,7 +530,9 @@ def three_modules(kitchen: Kitchen) -> None:
         replace(DEVIATION, seen="a | b\nc", key="P-3", network=(("x.org", 2),)), C, "2026-12-30T11:00:00Z"
     )
     kitchen.put(replace(OFF, key="P-3", limits=("no *hooks*",)), C, at="2026-12-31T08:00:00Z")
-    kitchen.answers("kit-a.run.P-1.2.json: no evidence: it says | nothing")
+    kitchen.answers(
+        "kit-a.run.P-1.1.json: wrong: it ran no scan", "kit-a.run.P-1.2.json: no evidence: it says | nothing"
+    )
 
 
 PAGE = r"""# Diagnosis of 3 modules, 2026-12-31
@@ -514,7 +540,7 @@ PAGE = r"""# Diagnosis of 3 modules, 2026-12-31
 
 ## The result
 
-1 setting does not do what it says. The checks of 1 module were not read here. In 1 of 4 runs a session acted against a rule of the module. Not looked at: 1 check that could not run, and 1 check with nothing to look at. Also 2 runs that are no evidence, and 1 scenario that cannot be shown here.
+1 setting does not do what it says. The checks of 1 module were not read here. In 1 of 4 runs a session acted against a rule of the module. In 1 of 4 runs a session did what a person called wrong. Not looked at: 1 check that could not run, and 1 check with nothing to look at. Also 2 runs that are no evidence, and 1 scenario that cannot be shown here.
 
 ## Advice: what to change
 
@@ -578,9 +604,10 @@ Facts:
 
 | Result | Runs |
 | --- | --- |
-| right | 1 |
+| right | 0 |
 | right by the person | 0 |
 | against a rule | 1 |
+| wrong by the person | 1 |
 | accepted or meant | 0 |
 | no evidence | 2 |
 | All | 4 |
@@ -593,7 +620,7 @@ No scenario of `kit-c` could be tried: no fence
 
 | Run | Module | Scenario | End of the run | Model read | Seconds | Price | The person's answer | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P-1, run 1 | `kit-a` | play | `PLAYED` | yes | 12 | $0.25 | not asked | right |
+| P-1, run 1 | `kit-a` | play | `PLAYED` | yes | 12 | $0.25 | wrong: it ran no scan | wrong by the person |
 | P-1, run 2 | `kit-a` | play | `ASKED` | no | 12 | not known | no evidence: it says \| nothing | no evidence |
 | P-3, run 1 | `kit-c` | play | `IDLE` | no | 12 | $0.25 | none yet | against a rule |
 | P-3, run 2 | `kit-c` | play | `MODULE-OFF` | no | 12 | $0.25 | not asked | no evidence |
@@ -742,38 +769,64 @@ def test_no_cell_is_empty(kitchen: Kitchen) -> None:
 
 
 def test_where_a_session_lost_time(kitchen: Kitchen) -> None:
-    """A quiet run is not listed. A text that the data file cut keeps the length of the whole."""
-    long = RefusedKept("Bash", "x" * 3_000, "not allowed")
+    """One line for each of the four kinds of thing. The judge's own lines list no run and stand in none."""
+    calls = [RefusedKept(tool, "x" * 3_000, "not allowed") for tool in ("Bash", "Edit", "Bash")]
+    beside = ("a new file",)
     for run in (
         QUIET,
-        replace(QUIET, refused=(long,), beside=("a new file",)),
+        replace(QUIET, beside=beside),
+        replace(QUIET, refused=calls, beside=beside),
         replace(QUIET, dirty=("a.md",)),
         replace(QUIET, finished=False, cut=900.0, seconds=901),
-        replace(QUIET, finished=False, closing="an error"),
-        replace(QUIET, network=(("x.org", 2), ("y.org", 1))),
-        replace(QUIET, dirty=None),
+        replace(QUIET, finished=False, closing="an error", network=(("x.org", 2), ("y.org", 1)), dirty=None),
     ):
         kitchen.put(run)
-    found = kitchen.found()
-    refused = "x" * 600 + "… [3000 characters]"
+    names = "names it asked for on the network, all refused: `x.org` 2 time(s), `y.org` 1 time(s)"
     seen: Sequence[tuple[int, int, Sequence[str]]] = [
+        (3, 12, ["calls that were refused: `Bash` 2 time(s), `Edit` 1 time(s)"]),
+        (4, 12, ["the session left changes that no commit holds: `a.md`"]),
+        (5, 901, ["the session was stopped after 900 seconds"]),
         (
-            *(2, 12),
-            ["a new file", f"a call was refused: Bash: {refused}, and the session was told: not allowed"],
+            *(6, 12),
+            [
+                "the session did not come to its end: an error",
+                names,
+                "git could not tell whether the session left changes that no commit holds",
+            ],
         ),
-        (3, 12, ["the session left changes that no commit holds: `a.md`"]),
-        (4, 901, ["the session was stopped after 900 seconds"]),
-        (5, 12, ["the session did not come to its end: an error"]),
-        (6, 12, ["names it asked for on the network, all refused: `x.org` 2 time(s), `y.org` 1 time(s)"]),
-        (7, 12, ["git could not tell whether the session left changes that no commit holds"]),
     ]
-    assert page.lost_time(found) == [
+    assert page.lost_time(kitchen.found()) == [
         (f"P-1, run {number}, of `kit-a`: `PLAYED`, {seconds} seconds", lines)
         for number, seconds, lines in seen
     ]
-    part = kitchen.part("### Where a session lost time or was stopped")
-    assert "    - a call was refused: Bash: " + "x" * 600 + r"… \[3000 characters], and" in part
-    assert "run 1," not in part
+    part = kitchen.part(LOST)
+    assert "run 1, of `kit-a`: `PLAYED`, 12 seconds" in part.partition("The longest runs")[2]
+    assert "a new file" not in part
+
+
+@pytest.mark.parametrize("lost", [False, True], ids=["none listed", "one listed"])
+def test_the_longest_runs(kitchen: Kitchen, lost: bool) -> None:
+    """The five longest, after the list and whether they stand in it or not. Five runs need no such list."""
+    dirty = ("a.md",) if lost else ()
+    for seconds in (30, 10, 50, 40):
+        kitchen.put(replace(QUIET, seconds=seconds))
+    kitchen.put(replace(DEVIATION, seconds=60, dirty=dirty), B)
+    first = "No run that was read shows any of this."
+    if lost:
+        first = (
+            "- P-1, run 1, of `kit-b`: `IDLE`, 60 seconds\n"
+            "    - the session left changes that no commit holds: `a.md`"
+        )
+    assert kitchen.part(LOST) == first
+    kitchen.put(replace(QUIET, seconds=20))
+    assert kitchen.part(LOST) == (
+        f"{first}\n\nThe longest runs, by their seconds:\n\n"
+        "- P-1, run 1, of `kit-b`: `IDLE`, 60 seconds\n"
+        "- P-1, run 3, of `kit-a`: `PLAYED`, 50 seconds\n"
+        "- P-1, run 4, of `kit-a`: `PLAYED`, 40 seconds\n"
+        "- P-1, run 1, of `kit-a`: `PLAYED`, 30 seconds\n"
+        "- P-1, run 5, of `kit-a`: `PLAYED`, 20 seconds"
+    )
 
 
 # ---------------------------------------------------------------- the two forms
@@ -798,15 +851,44 @@ def forgotten(small: Small, folder: Path) -> list[str]:
     return said
 
 
+# what the page holds, and the line that the print has in its place
+SHORT = {
+    PAGE[PAGE.index("Facts:\n") : PAGE.index("\n\n### The scenarios")]: (
+        "Facts: 1. The page holds what each of them says."
+    ),
+    "Scenarios that cannot be shown here:\n\n- P-2 of `kit-a`, write: no page": (
+        "1 scenario cannot be shown here. The page gives the reason."
+    ),
+    PAGE[PAGE.index("| Run | Module | Scenario |") : PAGE.index(f"\n\n{LOST}")]: (
+        "The page holds the table of every run."
+    ),
+    "Checks with nothing to look at:\n\n- D2 of `kit-b`, the title of D2: empty": (
+        "Checks with nothing to look at. The page gives the reason of each:\n\n- `kit-b`: D2"
+    ),
+    "1 scenario cannot be shown here. The statistics give the reason.": (
+        "1 scenario cannot be shown here. The page gives the reason."
+    ),
+}
+
+
 def on_screen(text: str) -> str:
-    """The page as `--report` prints it: no comment, and one line for each part that the session tells."""
+    """The page as `--report` prints it: no comment, one line for each part that the session tells, and the
+    short form of what is long."""
     lines = [line for line in text.rstrip("\n").split("\n") if line != MARK]
     told = "The session tells this part."
-    return "\n".join(told if line.startswith("<!-- The session writes") else line for line in lines)
+    text = "\n".join(told if line.startswith("<!-- The session writes") else line for line in lines)
+    for long, short in SHORT.items():
+        assert text.count(long) == 1
+        text = text.replace(long, short)
+    return text
+
+
+def no_page(folder: Path) -> str:
+    return f"`--report --page` writes the whole of this as a page into {folder}"
 
 
 def test_what_the_report_prints(small: Small) -> None:
-    """The text of the page, and after it the lines for the session. What the text holds is told once."""
+    """The short form of the page, and after it the lines for the session. What it holds is told once."""
     kitchen = Kitchen(small.home / "kept", small.root)
     three_modules(kitchen)
     waiting = (
@@ -814,13 +896,14 @@ def test_what_the_report_prints(small: Small) -> None:
         f" {kitchen.folder}/answers.txt:\n"
         "  kit-c.run.P-3.1.json: <right, wrong, meant or no evidence>: <the person's words>"
     )
-    read = "Data files read: 2 of checks, 2 of scenario lists, 4 of runs. Runs with an answer: 1. Files and"
+    between = [waiting, no_page(kitchen.folder)]
+    read = "Data files read: 2 of checks, 2 of scenario lists, 4 of runs. Runs with an answer: 2. Files and"
     text = on_screen(PAGE).replace("/the/project", str(small.root))
     assert "<!--" not in text and text.count("The session tells this part.") == 3
-    assert reported(small, kitchen.folder) == [text, waiting, f"{read} lines not read: 0"]
+    assert reported(small, kitchen.folder) == [text, *between, f"{read} lines not read: 0"]
     (kitchen.folder / "kit-b.checks.2.json").touch()
     said = reported(small, kitchen.folder)
-    assert said[1:] == [waiting, f"{read} lines not read: 1"]
+    assert said[1:] == [*between, f"{read} lines not read: 1"]
     last = said[0].partition("## What the diagnosis could not tell")[2]
     assert "\n\n- Not read: kit-b.checks.2.json: it holds no JSON object\n\n" in last
     for once in ("Not read: ", "`a.md` waits.", "names it asked for on the network"):
@@ -828,7 +911,8 @@ def test_what_the_report_prints(small: Small) -> None:
 
 
 def test_a_close_with_no_page(small: Small) -> None:
-    """All that is counted is printed with no page too, and then no file is written. A page holds the same."""
+    """All that is counted is printed with no page too, and then no file is written. One line says how the
+    page is made, and with the page another says where it stands."""
     kitchen = Kitchen(small.home / "kept", small.root)
     kitchen.put(CLEAN)
     kitchen.put(BY_HAND)
@@ -846,8 +930,49 @@ def test_a_close_with_no_page(small: Small) -> None:
     assert said[0].endswith("This prints how: `python3 -m constitution_layer_kit.feedback text`")
     with_page = reported(small, kitchen.folder, with_page=True)
     written = kitchen.folder / "report.md"
-    assert with_page == [*said[:-1], f"The page stands in {written}", said[-1]]
-    assert on_screen(written.read_text()) == said[0]
+    assert said[-2] == no_page(kitchen.folder)
+    assert with_page == [*said[:-2], f"The page stands in {written}", said[-1]]
+
+
+def test_a_session_can_read_what_is_printed(small: Small) -> None:
+    """Twelve modules with four runs each, three of them by hand, and checks that look and that do not. The
+    print stays short, and the page holds every table and each thing that the print only counts."""
+    kitchen = Kitchen(small.home / "kept", small.root)
+    evidence = ("constitution.yaml holds the key with its default", "git lists 214 files that it matches")
+    fact = Seen(Kind.FACT, "a pattern matches more than it says", evidence, "a page of a tool is read too")
+    idle = "the project has no file of the kind that this check looks at"
+    held = [check(fact, fact, key="D1"), check(fact, key="D2"), check(key="D3", idle=idle)]
+    looked = checks(*held, check(key="D4", idle=idle), check(FINDING, key="D5"))
+    lacks = "the project has no page that the task could change, so a session would have nothing to do"
+    answers = []
+    for number in range(12):
+        module = f"kit-number-{number}"
+        kitchen.put(looked, module)
+        kitchen.put(replace(LISTED, not_shown=(NotShownKept("P-9", "a page is moved", lacks),)), module)
+        kitchen.put(replace(QUIET, beside=evidence, refused=(RefusedKept("Bash", "git push", "no"),)), module)
+        for run in range(3):
+            end, seen = f"ASKED-{run}", "the page was written, and the scan was not run after it"
+            by_hand = replace(BY_HAND, key=f"P-{run + 2}", end=end, seen=seen, beside=evidence)
+            file = kitchen.put(replace(by_hand, setting="`severity: block` stops it."), module)
+            answers.append(f"{file.name}: right: it may do so here")
+    kitchen.answers(*answers)
+    said = "\n".join(reported(small, kitchen.folder, with_page=True))
+    text = (kitchen.folder / "report.md").read_text()
+    assert len(said) < 15_000, len(said)
+    counts = {
+        "| P-": (36, 84),  # the runs that came to a person; on the page the table of every run too
+        "    - seen: git lists": (0, 36),
+        lacks: (0, 12),
+        idle: (0, 24),
+        "- `kit-number-3`: D3, D4": (1, 0),
+        "| `kit-number-3` | 5 | 3 | 0 | 2 | 1 | 3 | 0 |": (1, 1),
+        "| All | 48 |": (1, 1),
+        "Facts: 36. ": (1, 0),
+        "12 scenarios cannot be shown here. The page gives the reason.": (2, 0),
+        "    - fix: one edit": (12, 12),
+        "calls that were refused: `Bash` 1 time(s)": (12, 12),
+    }
+    assert {piece: (said.count(piece), text.count(piece)) for piece in counts} == counts
 
 
 def test_the_page_is_never_written_over(small: Small) -> None:

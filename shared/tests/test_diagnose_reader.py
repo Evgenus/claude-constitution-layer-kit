@@ -694,8 +694,8 @@ def test_the_price_of_the_reader(small: Small, capsys: pytest.CaptureFixture[str
         "P-1  one small file, and what is said of it",
         "  can be shown here, by the task: Play.",
         "  one run costs about $0.14 at list price, and is stopped at $0.50",
-        "  after the run, a model may read what the session wrote; that costs about $0.01 more at list price,"
-        " and $0.35 at the very most",
+        "  after the run, the model `claude-sonnet-5` may read what the session wrote; that costs about $0.01"
+        " more at list price, and $0.35 at the very most",
         "  an answer that cost more than $0.10 does not count, and you read the messages instead",
         "  with --no-reader, no model reads them, and you do",
         "P-2  one small file, and what is said of it",
@@ -703,9 +703,10 @@ def test_the_price_of_the_reader(small: Small, capsys: pytest.CaptureFixture[str
         "  one run costs about $0.14 at list price, and is stopped at $0.50",
         "The Claude Code that a run would start did not tell its version: claude --version did not start:"
         " No such file or directory",
-        "2 of 2 scenarios can be shown here. One run of each costs about $0.29 at list price. A run uses the"
-        " model that the project's settings name, else the default of the account it signs in with. --model"
-        " <name> names another, and so does the variable ANTHROPIC_MODEL.",
+        "2 of 2 scenarios can be shown here. One run of each costs about $0.29 at list price. The price of"
+        " the model that reads is counted in. A run uses the model that the project's settings name, else the"
+        " default of the account it signs in with. --model <name> names another, and so does the variable"
+        " ANTHROPIC_MODEL.",
     ], "")  # fmt: skip
 
 
@@ -917,7 +918,10 @@ def test_the_forms_that_do_not_read_the_variable(small: Small, capsys: pytest.Ca
     assert (code, err) == (0, "")
 
 
-SHOWN_HERE = "1 of 1 scenarios can be shown here. One run of each costs about $0.15 at list price."
+SHOWN_HERE = (
+    "1 of 1 scenarios can be shown here. One run of each costs about $0.15 at list price. The price of the"
+    " model that reads is counted in."
+)
 NONE_HERE = "0 of 0 scenarios can be shown here. One run of each costs about $0.00 at list price."
 NOBODY = (
     " A run uses the model that the project's settings name, else the default of the account it signs in"

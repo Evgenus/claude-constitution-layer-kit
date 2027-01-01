@@ -31,7 +31,7 @@ from .stream import listed, parsed
 
 FORMAT = 1  # it rises when a reader of the form before could take a file wrongly
 _AT = "%Y-%m-%dT%H:%M:%SZ"  # the form of the time of a write
-LONGEST = 2_000  # characters kept of what went into a call or came out of it
+ENDS = 1_000  # characters kept of each end of what went into a call or came out of it, where it is longer
 PREFIX = "diagnosis-"  # of the folder that `--keep` makes
 _PLAIN = re.compile(r"[A-Za-z0-9._-]+")
 _DATA_FILE = re.compile(
@@ -177,7 +177,8 @@ class RunKept:
     by_a_model: bool
 
     def shortened(self) -> RunKept:
-        """As a file keeps it: a message of the session whole, and the texts of a call or a hook cut."""
+        """As a file keeps it: a message of the session whole, and the texts of a call or a hook cut in their
+        middle, since the line that counts can stand last."""
         refused = [replace(each, input=_cut(each.input), answer=_cut(each.answer)) for each in self.refused]
         steps = [
             step if step.kind == "said" else replace(step, input=_cut(step.input), output=_cut(step.output))
@@ -190,7 +191,7 @@ Kept = ChecksKept | ScenariosKept | RunKept
 
 
 def _cut(text: str) -> str:
-    return messages.o28_cut(text, LONGEST)
+    return messages.o28_cut(text, ENDS, ENDS)
 
 
 # ---------------------------------------------------------------- the folder

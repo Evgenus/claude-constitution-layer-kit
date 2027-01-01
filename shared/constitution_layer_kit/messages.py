@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from . import identity
 from .model import DIALECT, DIALECT_KEY, KERNEL_KEYS, PREFIX_KEY, ROOT_POLICY_KEY, Broken, FileTool, SharedKey
@@ -1346,10 +1346,10 @@ def o13_shown(key: str, title: str, task: str, price: float, cap: float) -> str:
     )
 
 
-def o13_reader(price: float, most: float, cap: float) -> str:
-    """Said after `o13_shown`, where the scenario may ask the reader."""
+def o13_reader(model: str, price: float, most: float, cap: float) -> str:
+    """Said after `o13_shown`, where the scenario may ask the reader. `model`: the one that reads."""
     return (
-        "  after the run, a model may read what the session wrote; that costs about"
+        f"  after the run, the model `{model}` may read what the session wrote; that costs about"
         f" ${price:.2f} more at list price, and ${most:.2f} at the very most\n"
         f"  an answer that cost more than ${cap:.2f} does not count, and you read the messages instead\n"
         "  with --no-reader, no model reads them, and you do"
@@ -1361,11 +1361,19 @@ def o13_not_shown(key: str, title: str, reason: str) -> str:
 
 
 def o13_closing(
-    shown_here: int, scenarios: int, price: float, model: str = "", named: str = "", by_flag: bool = False
+    shown_here: int,
+    scenarios: int,
+    price: float,
+    model: str = "",
+    named: str = "",
+    by_flag: bool = False,
+    reads: bool = False,
 ) -> str:
     """`model`: the one the prices were measured on, as the module names it, or "" where it names none.
+    `reads`: one or more of the scenarios shown here may ask the reader, so `price` holds its price too.
     `named`: the one the person names for a run, by the flag where `by_flag`, or "" where nobody does."""
     measured = f", as measured on {echoed(model)}" if model else ""
+    counted = " The price of the model that reads is counted in." if reads else ""
     if named:
         used = (
             f"A run would use the model `{echoed(named)}`, which {_model_source(by_flag)} names, whatever"
@@ -1378,7 +1386,7 @@ def o13_closing(
         )
     return (
         f"{shown_here} of {scenarios} scenarios can be shown here."
-        f" One run of each costs about ${price:.2f} at list price{measured}. {used}"
+        f" One run of each costs about ${price:.2f} at list price{measured}.{counted} {used}"
     )
 
 
@@ -2196,16 +2204,12 @@ def o28_not_written(folder: str, reason: str) -> str:
     )
 
 
-_CUT_BEFORE = re.compile(r"… \[[0-9]+ characters\]\Z")
-
-
-def o28_cut(value: str, longest: int) -> str:
-    """A text of a call as a data file keeps it, and as a report tells it: cut, with its whole length. One
-    that was cut before, for a data file, keeps the length it was marked with then."""
-    if len(value) <= longest:
+def o28_cut(value: str, first: int, last: int = 0) -> str:
+    """A text of a call as a data file keeps it, and as a report tells it: its first and its last characters,
+    with the mark between them that tells its whole length."""
+    if len(value) <= first + last:
         return value
-    marked = _CUT_BEFORE.search(value)
-    return value[:longest] + (marked[0] if marked else f"… [{len(value)} characters]")
+    return f"{value[:first]}… [{len(value)} characters]{value[len(value) - last :]}"
 
 
 # why a data file cannot be taken
@@ -2239,7 +2243,7 @@ def o28_unfit(field: str) -> str:
     return f"what it holds in `{field}` is not of the form that this release reads"
 
 
-# ---------------------------------------------------------------- the result of a diagnosis (O29 to O39)
+# ---------------------------------------------------------------- the result of a diagnosis (O29 to O41)
 # What `--report` and `--forget` print, and the page. A text of the page is Markdown: a value of a session, a
 # project or a person goes through `in_markdown` or `in_cell` there, and through `visible` on the screen.
 
@@ -2280,6 +2284,11 @@ def o29_settings(count: int) -> str:
 
 def o29_against(count: int, runs: int) -> str:
     return f"In {count} of {_n(runs, 'run', 'runs')} a session acted against a rule of the module."
+
+
+def o29_called_wrong(count: int, runs: int) -> str:
+    """Of the runs that a person called wrong, where the module's own verdict is no deviation."""
+    return f"In {count} of {_n(runs, 'run', 'runs')} a session did what a person called wrong."
 
 
 def o29_nothing_broken() -> str:
@@ -2334,9 +2343,12 @@ def o30_lost(name: str, module: str, end: str, seconds: float) -> str:
     return f"{name}, of `{module}`: `{end}`, {seconds:.0f} seconds"
 
 
-def o30_names(names: Sequence[tuple[str, int]]) -> str:
-    listed = ", ".join(f"`{echoed(name)}` {count} time(s)" for name, count in names)
-    return f"names it asked for on the network, all refused: {listed}"
+def _times(names: Iterable[tuple[str, int]]) -> str:
+    return ", ".join(f"`{echoed(name)}` {count} time(s)" for name, count in names)
+
+
+def o30_names(names: Iterable[tuple[str, int]]) -> str:
+    return f"names it asked for on the network, all refused: {_times(names)}"
 
 
 def o31_words() -> tuple[str, str, str, str]:
@@ -2533,9 +2545,12 @@ def o37_runs() -> tuple[str, ...]:
     )
 
 
-def o37_result() -> tuple[str, str, str, str, str]:
+def o37_result() -> tuple[str, str, str, str, str, str]:
     """What one run comes to."""
-    return ("right", "right by the person", "against a rule", "accepted or meant", "no evidence")
+    return (
+        *("right", "right by the person", "against a rule"),
+        *("wrong by the person", "accepted or meant", "no evidence"),
+    )
 
 
 def o37_all() -> str:
@@ -2748,3 +2763,43 @@ def o39_feedback() -> str:
         "A point about the diagnosis itself can go to the kit's makers, by the kit's feedback procedure. This"
         " prints how: `python3 -m constitution_layer_kit.feedback text`"
     )
+
+
+# the list of the runs in which a session lost time
+
+
+def o40_refused(tools: Iterable[tuple[str, int]]) -> str:
+    """One line for all the refused calls of a run: each tool, with how often a call of it was refused."""
+    return f"calls that were refused: {_times(tools)}"
+
+
+def o40_longest() -> str:
+    return "The longest runs, by their seconds:"
+
+
+# what `--report` prints in the place of a thing that the page alone holds
+
+
+def o41_facts(count: int) -> str:
+    return f"Facts: {count}. The page holds what each of them says."
+
+
+def o41_not_shown(count: int) -> str:
+    return f"{_n(count, 'scenario', 'scenarios')} cannot be shown here. The page gives the reason."
+
+
+def o41_runs() -> str:
+    return "The page holds the table of every run."
+
+
+def o41_idle() -> str:
+    return "Checks with nothing to look at. The page gives the reason of each:"
+
+
+def o41_idle_of(module: str, keys: Sequence[str]) -> str:
+    return f"- `{module}`: {', '.join(keys)}"
+
+
+def o41_no_page(folder: str) -> str:
+    """Said where no page was asked for."""
+    return f"`--report --page` writes the whole of this as a page into {visible(escaped(folder))}"

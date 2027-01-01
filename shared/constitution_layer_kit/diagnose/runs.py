@@ -67,7 +67,8 @@ def offered(project: Project, handed: Scenarios, say: Say, named: NamedModel | N
     for line in kept.written(project.keep, found):
         say(line)
     shown, every = len(found.shown), len(handed.scenarios)
-    say(messages.o13_closing(shown, every, found.sum, handed.priced_on, name, by_flag))
+    reads = any(each.reader for each in found.shown)
+    say(messages.o13_closing(shown, every, found.sum, handed.priced_on, name, by_flag, reads))
 
 
 def _listed(project: Project, handed: Scenarios, say: Say, empty: ScenariosKept) -> ScenariosKept:
@@ -86,7 +87,7 @@ def _listed(project: Project, handed: Scenarios, say: Say, empty: ScenariosKept)
         shown.append(ShownKept(key, title, task, price, cap, scenario.asks_reader))
         say(messages.o13_shown(key, title, task, price, cap))
         if scenario.asks_reader:
-            say(messages.o13_reader(reader.PRICE, reader.MOST, reader.CAP))
+            say(messages.o13_reader(reader.MODEL, reader.PRICE, reader.MOST, reader.CAP))
     if place.limits:  # a scenario may find no target since the copy does not hold a file
         say(messages.o6_limits(place.limits))
     version, line = _claude_code(project)
@@ -373,14 +374,17 @@ def _ends_told(run: RunKept) -> list[str]:
 
 def beside(run: RunKept) -> list[str]:
     """What is told beside the verdict: the judge's lines, then what the runner saw itself."""
-    said = [
-        *run.beside,
-        *(messages.o14_refused(each.tool, each.input, each.answer) for each in run.refused),
-    ]
-    if not run.finished:
-        said.append(messages.o14_stopped(run.cut, run.closing))
+    refused = [messages.o14_refused(each.tool, each.input, each.answer) for each in run.refused]
+    return [*run.beside, *refused, *cut_short(run), *left_behind(run)]
+
+
+def cut_short(run: RunKept) -> list[str]:
+    """That the session did not come to its own end."""
+    return [] if run.finished else [messages.o14_stopped(run.cut, run.closing)]
+
+
+def left_behind(run: RunKept) -> list[str]:
+    """That the session left changes, or that git could not tell."""
     if run.dirty is None:
-        said.append(messages.o14_dirt_unknown())
-    elif run.dirty:
-        said.append(messages.o14_dirty(run.dirty))
-    return said
+        return [messages.o14_dirt_unknown()]
+    return [messages.o14_dirty(run.dirty)] if run.dirty else []
