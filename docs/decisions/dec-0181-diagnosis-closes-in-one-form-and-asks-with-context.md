@@ -382,7 +382,7 @@ The decider judges a fresh round before the release. A changed module requires a
 
 ## 19. How the pick of a question about a run is collected
 
-The fresh round of R17 put its first question in the eight parts of R24, with the answers as plain words. The decider did not see what was asked. The session then tried lettered options in chat, a box of two buttons, a drawn panel and the question dialog. In the round of 2026-12-30 the app itself had drawn three buttons under a message, and no session can draw those.
+The fresh round of R17 put its first question in the eight parts of R24, with the answers as plain words. The decider did not see what was asked. The session then tried lettered options in chat, a box of two buttons, a drawn panel and the question dialog. In the round of 2026-12-30 the app itself had drawn three buttons under a message, and no session can draw those. In the round the dialog served only where the whole question stood right before it, in the same turn.
 
 - **A. The question dialog.** The session's question tool shows one option for each answer.
   - **Pros:** a click answers, and the tool is part of Claude Code itself, so the skill's text ships to every project.
@@ -398,7 +398,7 @@ The fresh round of R17 put its first question in the eight parts of R24, with th
 
 **Choice:** A, by the decider in chat on 2027-01-01, after a trial of the dialog in the round.
 
-<a id="r30"></a>**R30.** A question about a run stands in chat in its eight parts first. The session then collects the pick by its question tool, where it has one. The tool shows one lettered option for each answer, each with one line on what follows, and no recommendation. Where the session has no such tool, it asks for the letter in chat.
+<a id="r30"></a>**R30.** A question about a run stands in chat in its eight parts first. Right after it, in the same turn, the session collects the pick by its question tool, where it has one. The tool shows one lettered option for each answer, each with one line on what follows, and no recommendation. Where the session has no such tool, it asks for the letter in chat.
 
 ## 20. Room for the skill's text
 

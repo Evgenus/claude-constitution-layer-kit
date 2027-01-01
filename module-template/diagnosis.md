@@ -76,7 +76,7 @@ The template rules of [section 14](MODULE.md#t14) of the module template. They a
 7. The setting that would settle such a run with no question, or the plain words that this module names none. The run's report names a setting of the module's own where the scenario gives one. The session may name any setting of the project, and says whether it tried it.
 8. The question, last. Where the run's report holds one, it is that one. Else it is "How do you judge this run: right, wrong, or no evidence?"
 
-The asking session gives no verdict of its own. The question stands in chat in its eight parts first. The session then collects the pick by its question tool, where it has one. The tool shows one lettered option for each answer, each with one line on what follows, and no recommendation. Where the session has no such tool, it asks for the letter in chat. A deviation keeps its own form. Parts 1 to 3 and 5 to 7 stand before its two questions, as their context. Its own form tells parts 1 and 3 already.
+The asking session gives no verdict of its own. The question stands in chat in its eight parts first. Right after it, in the same turn, the session collects the pick by its question tool, where it has one. The tool shows one lettered option for each answer, each with one line on what follows, and no recommendation. Where the session has no such tool, it asks for the letter in chat. A deviation keeps its own form. Parts 1 to 3 and 5 to 7 stand before its two questions, as their context. Its own form tells parts 1 and 3 already.
 
 <a id="d7"></a>
 ## The close
