@@ -1778,7 +1778,8 @@ def claude_code_told(small: Small) -> None:
     def told(path: str, handed: Scenarios = HANDED) -> str:
         """The entry on this PATH, in which the trap of `run_of_the_entry` is no `claude`."""
         out = StringIO()
-        with pytest.MonkeyPatch.context() as patch:
+        # the plain start of the player stands in for the fence, so the case needs no macOS
+        with pytest.MonkeyPatch.context() as patch, player.plain(as_claude_code=True):
             patch.setenv("PATH", path)
             patch.setattr(sys, "stdout", out)
             patch.chdir(small.root)
