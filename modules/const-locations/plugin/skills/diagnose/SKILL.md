@@ -124,8 +124,10 @@ A question about a run has eight parts, in this order:
    no evidence?"
 
 Give no verdict of your own. A deviation keeps its form above: parts 2 and 5 to 7 go before its two
-questions. After each answer, add one line to `answers.txt` in the data folder. A deviation that was
-intended is `meant`, and one that was not is `wrong`:
+questions. Then collect the pick with your question tool, where you have one: a lettered option for
+each answer, each with one line on what follows. Else ask for the letter in chat. After each answer,
+add one line to `answers.txt` in the data folder. A deviation that was intended is `meant`, and one
+that was not is `wrong`:
 `<the run's file name>: <right, wrong, meant or no evidence>: <the user's words>`.
 
 After the answer to a deviation:

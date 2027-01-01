@@ -13,7 +13,7 @@ decider: Eugene Chernyshov
 
 On 2026-12-30 the decider ran the diagnosis of all twelve modules on the kit. The round was sound: no finding, and no deviation in 50 runs. Its close was not. The first report gave no result line and no advice. Twenty questions about runs came with too little context. The decider approved a rebuilt report. Its form, and the form of a question, must ship with every module, the same for one module as for many.
 
-A brief named the pieces of that change, and two sessions that did not write it checked it. Seventeen points needed the decider. Sections 1 to 17 hold them in the order they were ruled. In each, the session recommended and the decider chose in chat. Section 18 holds what follows with no choice left. The old record is [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md).
+A brief named the pieces of that change, and two sessions that did not write it checked it. Seventeen points needed the decider. Sections 1 to 17 hold them in the order they were ruled. In each, the session recommended and the decider chose in chat. Section 18 holds what follows with no choice left. Sections 19 and 20 hold two points that the fresh round of R17 brought. The old record is [dec-0164-module-diagnosis-by-checks-and-scenarios](dec-0164-module-diagnosis-by-checks-and-scenarios.md).
 
 ## 1. Advice beside "the session judges nothing"
 
@@ -380,6 +380,46 @@ The decider judges a fresh round before the release. A changed module requires a
 
 <a id="r29"></a>**R29.** The closing line of R10 names the feedback procedure and carries none of it. So R1 of [dec-0165-feedback-by-a-pasted-text-and-kit-tools](dec-0165-feedback-by-a-pasted-text-and-kit-tools.md#r1) stands: no skill carries that procedure.
 
+## 19. How the pick of a question about a run is collected
+
+The fresh round of R17 put its first question in the eight parts of R24, with the answers as plain words. The decider did not see what was asked. The session then tried lettered options in chat, a box of two buttons, a drawn panel and the question dialog. In the round of 2026-12-30 the app itself had drawn three buttons under a message, and no session can draw those.
+
+- **A. The question dialog.** The session's question tool shows one option for each answer.
+  - **Pros:** a click answers, and the tool is part of Claude Code itself, so the skill's text ships to every project.
+  - **Cons:** it opens as a dialog, and not under the message.
+- **B. A drawn panel of buttons.**
+  - **Pros:** it stands in the chat, under the question.
+  - **Cons:** a click only puts the letter into the message box, and the tool is of one app.
+- **C. Lettered answers in chat alone.**
+  - **Pros:** it works in every session.
+  - **Cons:** the decider types each answer, and had missed the ask in that form.
+
+**Recommendation:** A, the one form that answers at a click and ships to every project.
+
+**Choice:** A, by the decider in chat on 2027-01-01, after a trial of the dialog in the round.
+
+<a id="r30"></a>**R30.** A question about a run stands in chat in its eight parts first. The session then collects the pick by its question tool, where it has one. The tool shows one lettered option for each answer, each with one line on what follows, and no recommendation. Where the session has no such tool, it asks for the letter in chat.
+
+## 20. Room for the skill's text
+
+The sentence of R30 did not fit. The longest copy of the skill stood 19 characters under the ceiling `module-skills` of 13,000.
+
+- **A. Re-set the ceiling by the rule.** The history report gives 15,000 for the 30 days to 2027-01-01.
+  - **Pros:** it is the rule's own number, and it leaves room for what the round still finds.
+  - **Cons:** this ceiling was re-set only on 2026-12-28, and a longer skill costs every session that loads it.
+- **B. Cut elsewhere in the skill's new text.**
+  - **Pros:** no number rises.
+  - **Cons:** the next cuts are rule sentences.
+- **C. Shorten the step that one module's copy alone has.**
+  - **Pros:** it mends the cause, since one copy alone stands at the ceiling.
+  - **Cons:** that step was worded after paid trials, and a cut owes a new eval of that module.
+
+**Recommendation:** A, since a cut now only moves the problem to the next change.
+
+**Choice:** A, by the decider in chat on 2027-01-01.
+
+<a id="r31"></a>**R31.** The ceiling `module-skills` is re-set by the rule at the key `ceilings`, in this change. Its number is 15,000 characters, from the window 2026-12-02 to 2027-01-01.
+
 ## Applied
 
 The record is born `active`, since the code follows its first commit. The branch that brings it states each ruling in the documents of the carry list.
@@ -405,3 +445,5 @@ Verifiers that did not write a piece read each one before the next was built on 
 13. R17 — history only: the way the one round of this change is run.
 14. R18 — history only: it names what R1, R2 and R16 do to the old record.
 15. R29 — history only: it reads an older ruling, and changes none.
+16. R30 — [kit-template-diagnosis](../../module-template/diagnosis.md#d6), the rule on a question.
+17. R31 — history only: the re-set is made in this change.

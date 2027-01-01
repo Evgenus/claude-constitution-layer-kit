@@ -1132,14 +1132,17 @@ const-doc-budgets:                    # a character ceiling per group of documen
     # modules/const-catalogs/plugin/skills/catalog-item/SKILL.md at 10,993 characters, plus 10 %, rounded up to 1,000.
     # The skills moved to their folders on 2026-10-21 and the history is read by path, so the earlier window held 18 days
     # of data (the decider's pick of 2026-12-28 in chat).
+    # 2027-01-01: re-set again by that rule, from the 30 days of its window: the longest,
+    # modules/const-change-cost/plugin/skills/diagnose/SKILL.md at 12,981 characters, plus 10 %, rounded up to 1,000 (the
+    # decider's pick of 2027-01-01 in chat, decision dec-0181-diagnosis-closes-in-one-form-and-asks-with-context, R31).
     - name: module-skills   # every file of a module's skills, SKILL.md and the files beside it
       paths:
         - "modules/*/plugin/skills/**/*.md"
-      max: 13000
+      max: 15000
       level: error
       window:
-        from: 2026-11-28
-        to: 2026-12-28
+        from: 2026-12-02
+        to: 2027-01-01
     # install-notes, 2026-12-13: re-set by the rule at the key `ceilings` from the 30 days of its window. The longest note,
     # the install note of module const-interaction, stood 9 characters under the old number, and the change that corrects
     # that module's destructive-command gate adds to it.
