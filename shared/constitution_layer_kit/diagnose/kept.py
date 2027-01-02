@@ -194,6 +194,12 @@ def _cut(text: str) -> str:
     return messages.o28_cut(text, ENDS, ENDS)
 
 
+def cut_from(text: str) -> int:
+    """The whole length of a text that a data file holds cut, and 0 for one that it holds whole. One that is
+    longer than both ends was cut, so a mark that a session wrote itself is not taken for one."""
+    return messages.o28_length(text, ENDS) if len(text) > 2 * ENDS else 0
+
+
 # ---------------------------------------------------------------- the folder
 
 

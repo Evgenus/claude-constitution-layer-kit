@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 from . import identity
 from .model import DIALECT, DIALECT_KEY, KERNEL_KEYS, PREFIX_KEY, ROOT_POLICY_KEY, Broken, FileTool, SharedKey
@@ -1440,10 +1440,24 @@ def o14_asked(names: Sequence[tuple[str, int]]) -> str:
 # a line of the list "Seen beside it"
 
 
-def o14_refused(tool: str, given: str, answer: str = "") -> str:
-    """`answer`: what the session was told of the refusal, or "" where its steps hold none."""
-    told = f", and the session was told: {_cut(escaped(answer))}" if answer else ""
-    return f"a call was refused: {echoed(tool)}: {_cut(escaped(given))}{told}"
+STEP_MAX = 600  # a call or a hook that a person reads: longer than `SHOWN_MAX`
+
+
+def o14_refused(
+    tool: str,
+    given: str,
+    answer: str = "",
+    longest: int = STEP_MAX,
+    lengths: tuple[int, int] = (0, 0),
+) -> str:
+    """`answer`: what the session was told of the refusal, or "" where its steps hold none. `lengths`: those
+    of the whole call and of the whole answer, where a data file cut them before, and 0 where none did."""
+    call, heard = (
+        o28_cut(escaped(text), longest, whole=whole)
+        for text, whole in zip((given, answer), lengths, strict=True)
+    )
+    told = f", and the session was told: {heard}" if heard else ""
+    return f"a call was refused: {echoed(tool)}: {call}{told}"
 
 
 def o14_stopped(seconds: float | None, closing: str) -> str:
@@ -1482,9 +1496,6 @@ def o14_step(kind: str, tool: str, given: str, output: str, failed: bool) -> str
         return f"said: {output}"
     mark = "failed" if failed else "done"
     return f"{kind}: {echoed(tool)}, {mark}: {_cut(given or output)}"
-
-
-STEP_MAX = 600  # a call or a hook that a person reads: longer than `SHOWN_MAX`
 
 
 def _cut(value: str) -> str:
@@ -2204,12 +2215,22 @@ def o28_not_written(folder: str, reason: str) -> str:
     )
 
 
-def o28_cut(value: str, first: int, last: int = 0) -> str:
+_CUT_AT = re.compile(r"… \[([0-9]+) characters\]")
+
+
+def o28_cut(value: str, first: int, last: int = 0, whole: int = 0) -> str:
     """A text of a call as a data file keeps it, and as a report tells it: its first and its last characters,
-    with the mark between them that tells its whole length."""
+    with the mark between them that tells its whole length. `whole`: that length, where the text was cut
+    before."""
     if len(value) <= first + last:
         return value
-    return f"{value[:first]}… [{len(value)} characters]{value[len(value) - last :]}"
+    return f"{value[:first]}… [{whole or len(value)} characters]{value[len(value) - last :]}"
+
+
+def o28_length(value: str, first: int) -> int:
+    """The length that the mark after the first characters of a text tells, or 0 where none stands there."""
+    marked = _CUT_AT.match(value, first)
+    return int(marked[1]) if marked else 0
 
 
 # why a data file cannot be taken
@@ -2343,12 +2364,9 @@ def o30_lost(name: str, module: str, end: str, seconds: float) -> str:
     return f"{name}, of `{module}`: `{end}`, {seconds:.0f} seconds"
 
 
-def _times(names: Iterable[tuple[str, int]]) -> str:
-    return ", ".join(f"`{echoed(name)}` {count} time(s)" for name, count in names)
-
-
-def o30_names(names: Iterable[tuple[str, int]]) -> str:
-    return f"names it asked for on the network, all refused: {_times(names)}"
+def o30_names(names: Sequence[tuple[str, int]]) -> str:
+    listed = ", ".join(f"`{echoed(name)}` {count} time(s)" for name, count in names)
+    return f"names it asked for on the network, all refused: {listed}"
 
 
 def o31_words() -> tuple[str, str, str, str]:
@@ -2768,9 +2786,9 @@ def o39_feedback() -> str:
 # the list of the runs in which a session lost time
 
 
-def o40_refused(tools: Iterable[tuple[str, int]]) -> str:
-    """One line for all the refused calls of a run: each tool, with how often a call of it was refused."""
-    return f"calls that were refused: {_times(tools)}"
+def o40_more(count: int) -> str:
+    """After the refused calls that have a line: how many more the run had."""
+    return f"and {count} more"
 
 
 def o40_longest() -> str:

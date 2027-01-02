@@ -769,8 +769,9 @@ def test_no_cell_is_empty(kitchen: Kitchen) -> None:
 
 
 def test_where_a_session_lost_time(kitchen: Kitchen) -> None:
-    """One line for each of the four kinds of thing. The judge's own lines list no run and stand in none."""
-    calls = [RefusedKept(tool, "x" * 3_000, "not allowed") for tool in ("Bash", "Edit", "Bash")]
+    """Each refused call, and one line for each other kind of thing. The judge's own lines list no run and
+    stand in none."""
+    calls = (RefusedKept("Bash", "git push", "not allowed"), RefusedKept("Edit", "a.md", ""))
     beside = ("a new file",)
     for run in (
         QUIET,
@@ -783,7 +784,13 @@ def test_where_a_session_lost_time(kitchen: Kitchen) -> None:
         kitchen.put(run)
     names = "names it asked for on the network, all refused: `x.org` 2 time(s), `y.org` 1 time(s)"
     seen: Sequence[tuple[int, int, Sequence[str]]] = [
-        (3, 12, ["calls that were refused: `Bash` 2 time(s), `Edit` 1 time(s)"]),
+        (
+            *(3, 12),
+            [
+                "a call was refused: Bash: git push, and the session was told: not allowed",
+                "a call was refused: Edit: a.md",
+            ],
+        ),
         (4, 12, ["the session left changes that no commit holds: `a.md`"]),
         (5, 901, ["the session was stopped after 900 seconds"]),
         (
@@ -802,6 +809,30 @@ def test_where_a_session_lost_time(kitchen: Kitchen) -> None:
     part = kitchen.part(LOST)
     assert "run 1, of `kit-a`: `PLAYED`, 12 seconds" in part.partition("The longest runs")[2]
     assert "a new file" not in part
+
+
+def test_the_refused_calls_of_one_run(kitchen: Kitchen) -> None:
+    """Five have a line, and the others are counted. A long text is cut at 200 characters, with the length of
+    the whole also where the data file had cut it. A mark that the session wrote itself counts for nothing."""
+    odd = "m" * 1_000 + "… [7 characters]" + "m" * 500
+    calls = [
+        RefusedKept("Bash", "x" * 3_000, "y" * 201),
+        RefusedKept("Bash", "z" * 200, odd),
+        *(RefusedKept("Bash", f"git push {name}", "no") for name in "abcde"),
+    ]
+    kitchen.put(replace(QUIET, refused=calls[:5]))
+    kitchen.put(replace(QUIET, refused=calls))
+    told = [
+        "a call was refused: Bash: " + "x" * 200 + "… [3000 characters], and the session was told: "
+        + "y" * 200 + "… [201 characters]",
+        "a call was refused: Bash: " + "z" * 200 + ", and the session was told: "
+        + "m" * 200 + "… [1516 characters]",
+        *(
+            f"a call was refused: Bash: git push {name}, and the session was told: no"
+            for name in "abc"
+        ),
+    ]  # fmt: skip
+    assert [lines for _, lines in page.lost_time(kitchen.found())] == [told, [*told, "and 2 more"]]
 
 
 @pytest.mark.parametrize("lost", [False, True], ids=["none listed", "one listed"])
@@ -970,7 +1001,7 @@ def test_a_session_can_read_what_is_printed(small: Small) -> None:
         "Facts: 36. ": (1, 0),
         "12 scenarios cannot be shown here. The page gives the reason.": (2, 0),
         "    - fix: one edit": (12, 12),
-        "calls that were refused: `Bash` 1 time(s)": (12, 12),
+        "a call was refused: Bash: git push, and the session was told: no": (12, 12),
     }
     assert {piece: (said.count(piece), text.count(piece)) for piece in counts} == counts
 

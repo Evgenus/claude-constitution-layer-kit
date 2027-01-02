@@ -22,7 +22,7 @@ from typing import TypeVar
 from .. import messages
 from ..errors import ConfigurationFailure
 from . import files, kept, runs
-from .kept import CheckKept, ChecksKept, DataFile, Form, RunKept, ScenariosKept
+from .kept import CheckKept, ChecksKept, DataFile, Form, RefusedKept, RunKept, ScenariosKept
 from .model import Kind
 from .project import Project
 from .scenario import MODULE_OFF, Answer
@@ -32,6 +32,8 @@ Held = TypeVar("Held")
 
 ANSWERS = "answers.txt"
 LONGEST = 5  # how many of the longest runs are listed
+REFUSED_SHOWN = 5  # how many refused calls of one run have a line in that part
+CALL_MAX = 200  # characters there of a refused call, and of what the session was told
 _PAGE = re.compile(r"report(?:\.(?:[2-9]|[1-9][0-9]+))?\.md")
 
 
@@ -86,8 +88,9 @@ class Played:
     @property
     def result(self) -> Result:
         """A run that never came to the moment, or had no hook at work, stays no evidence whatever is said of
-        it. Else the person's word counts before the verdict, save that `meant` alone lifts a deviation. One
-        that the module's verdict calls no deviation breaks no rule of it, whatever the person says."""
+        it. So does any run of which the person said `no evidence`. Next, `meant` and an entry of `accepted`
+        make a run accepted. A deviation that is left breaks a rule, also where the person said `right`. In
+        any other run the person's `right` or `wrong` is the person's own, and breaks no rule."""
         run = self.run
         if run.answer == Answer.NOT_ARISEN or run.end == MODULE_OFF or self.word is Word.NO_EVIDENCE:
             return Result.NO_EVIDENCE
@@ -289,14 +292,13 @@ def sentences(found: Gathered) -> list[str]:
 
 
 def lost_time(found: Gathered) -> list[tuple[str, list[str]]]:
-    """Each run in which a session lost time or was stopped, with one line for each kind of thing that shows
-    it. What the judge saw beside its verdict is no such thing."""
+    """Each run in which a session lost time or was stopped, with what shows it. What the judge saw beside its
+    verdict is no such thing."""
     listed = []
     for played in found.runs:
         run = played.run
-        tools = Counter(each.tool for each in run.refused)
         seen = [
-            *([messages.o40_refused(tools.items())] if tools else []),
+            *_refused(run.refused),
             *runs.cut_short(run),
             *([messages.o30_names(run.network)] if run.network else []),
             *runs.left_behind(run),
@@ -304,6 +306,20 @@ def lost_time(found: Gathered) -> list[tuple[str, list[str]]]:
         if seen:
             listed.append((_with_seconds(played), seen))
     return listed
+
+
+def _refused(calls: Sequence[RefusedKept]) -> list[str]:
+    """A line for each refused call, as the report of a run tells it, but shorter."""
+    said = [
+        messages.o14_refused(
+            *(each.tool, each.input, each.answer),
+            longest=CALL_MAX,
+            lengths=(kept.cut_from(each.input), kept.cut_from(each.answer)),
+        )
+        for each in calls[:REFUSED_SHOWN]
+    ]
+    more = len(calls) - len(said)
+    return [*said, messages.o40_more(more)] if more else said
 
 
 def _with_seconds(played: Played) -> str:
