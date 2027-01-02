@@ -27,12 +27,12 @@ status: active
 | [s6](#s6) | Decision record #1 | B | ✅ | 1 | 0 | 0 | 100% |
 | [s7](#s7) | Commit each step with honest messages | B | ✅ | 1 | 0 | 0 | 100% |
 | [s8](#s8) | [`const-locations`](requirements.md#const-locations) and [`const-task-close`](requirements.md#const-task-close) | C | ✅ | 2 | 0 | 0 | 100% |
-| [s9](#s9) | The other remaining modules, and the kit work logged beside them | C | 🔄 | 63 | 1 | 6 | 98% |
+| [s9](#s9) | The other remaining modules, and the kit work logged beside them | C | 🔄 | 63 | 1 | 7 | 98% |
 | [s10](#s10) | Publish: the remote, the marketplace and CI, then `0.1.0` | D | ✅ | 13 | 0 | 0 | 100% |
 | [s10a](#s10a) | The first release of the shared package | D | ✅ | 1 | 0 | 0 | 100% |
 | [s10b](#s10b) | The release 2.0.0 of the shared package | D | ✅ | 1 | 0 | 0 | 100% |
 | [s11](#s11) | Switch the project from path load to marketplace install | D | ⏳ | 0 | 1 | 0 | 0% |
-| all | the whole plan | all | 🔄 | 99 | 2 | 10 | 98% |
+| all | the whole plan | all | 🔄 | 99 | 2 | 11 | 98% |
 
 <a id="phase-a"></a>
 ## Phase A — Kit as consumer zero: the document-shaped accumulating modules (~1 week)
@@ -155,6 +155,7 @@ status: active
    - <a id="s9-54"></a>**9.54** ✅ The question `STANDS` of [`const-language`](requirements.md#const-language), by which the clean reader says how a page stands at the end of a run. Two of its answers overlapped where the session enters a departure. Seen on 2026-12-29, when two real cases missed, record [dec-0180-a-missed-reader-case-gets-a-second-look](decisions/dec-0180-a-missed-reader-case-gets-a-second-look.md). Done 2026-12-29, a routine change. The answer `finding` ends where an exception allows the text. The answer `nothing` takes in a message that only tells of the task as done.
    - <a id="s9-55"></a>**9.55** ⏳ The close of a diagnosis in one fixed form, and a question about a run with its context. Its data files are kept until the close. Logged 2026-12-30, when the decider ran all twelve diagnoses on the kit. The round gave no result line and no advice, and its twenty questions came with too little context. Record [dec-0181-diagnosis-closes-in-one-form-and-asks-with-context](decisions/dec-0181-diagnosis-closes-in-one-form-and-asks-with-context.md) holds the rulings. The decider judges a fresh round from the branch before the release.
    - <a id="s9-56"></a>**9.56** 💤 A judge that follows the project's own check through a script of the project, or through `make`. Logged 2026-12-30: ten runs of that round came to the decider from the scenario "run the project's own check". Nine ended `UNREAD-CALL`, since the code does not follow such a call. One ended `UNKNOWN-COPY`, since the code could not tell which copy ran. A mend is a change of a judge, so it may share a release with item 9.53. The item is started at the decider's word (R9 of [dec-0181-diagnosis-closes-in-one-form-and-asks-with-context](decisions/dec-0181-diagnosis-closes-in-one-form-and-asks-with-context.md#r9)).
+   - <a id="s9-57"></a>**9.57** 💤 Eight points on judges and scenarios, logged 2027-01-01 by the fresh round of item 9.55. In three runs the report of the scenario "run the project's own check" names a call that only looked around. On a work branch four runs ended `MORE-CHANGED`, since the session cut its branch from `main`, or the task could only be done in the named file. In one run the guard called the files of the task itself no part of it, and cut the call that mattered. A hook's count line is told as a failed hook. One scenario is shown though its kept line stands in the module's own files. Another goes to a person for a reason that repeats the task. Two scenarios of [`const-language`](requirements.md#const-language) write into a folder that other modules govern, and are called possible. Each is a change of a judge or of a scenario, so they may share a release with items 9.53 and 9.56. The item is started at the decider's word. The ruling is R1 of [dec-0182-a-run-called-wrong-has-its-own-sentence-and-a-question-opens-with-its-ask](decisions/dec-0182-a-run-called-wrong-has-its-own-sentence-and-a-question-opens-with-its-ask.md#r1).
 
    A project that cannot run hooks carries a copy of the rules text of [`const-interaction`](requirements.md#const-interaction) in its `CLAUDE.md`, labeled manual and version-drifting. That is the fallback that module's install note names.
 

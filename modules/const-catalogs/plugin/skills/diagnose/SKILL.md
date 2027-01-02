@@ -28,10 +28,10 @@ carries no recommendation, since you judge no run. A choice between edits is ask
 asks its questions.
 
 Where the user asks for several modules, or for all, run `python3 -m constitution_layer_kit.installed`.
-It lists each module that ships a diagnosis, with its command and its skill file. Do sections 1 and 2
-for each, and give `--keep` to the first form of all alone. Then do section 3 once for all, with the
-`--scenarios` of each, make every run, ask, and close once. Each skill file words some steps for its
-module.
+It lists each module that ships a diagnosis, with its command and its skill file. Run sections 1 and 2
+for each, with `--keep` for the first form of all alone, and tell section 1 once, for all. Then do
+section 3 once for all, with the `--scenarios` of each, make every run, ask, and close once. Each skill
+file words some steps for its module.
 
 ## 1. Run the checks
 
@@ -39,7 +39,8 @@ Run the command with `--checks --keep`. Then tell the user, in this order:
 
 1. each `finding`: a setting that does not do what its words say;
 2. the `fact` entries, in one list: they may be meant, and the team should know;
-3. the `relay` lines, word for word: the module's own words;
+3. the `relay` lines, the module's own words: word for word where one tells more than a green verdict,
+   else their count. The data file holds them all;
 4. what could not run or had nothing to look at, what this run could not see, and the closing line.
    A check that could not run is never good news. Say which, and why.
 
@@ -55,10 +56,11 @@ Run the command with `--scenarios`. Each scenario is a small task for a fresh se
 the project. Tell the user which can be shown here, and which cannot and why. It needs macOS: elsewhere
 the command says so, and the checks stand alone.
 
-Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list price.
-Say too what each run is stopped at. The price was measured on the model that the command names. Say
-which model a run uses, by the command's closing line. It is the one that the user names, by the flag or
-by `ANTHROPIC_MODEL`, else that of the project's settings, else the account's default. So a run may cost
+Then propose a round and wait for a yes. Say how many runs, the price of each and the sum at list
+price. For more than ten runs, give the sum of each module and the range in place of each price. Say
+too what each run is stopped at. The price was measured on the model that the command names. Say which
+model a run uses, by the command's closing line. It is the one that the user names, by the flag or by
+`ANTHROPIC_MODEL`, else that of the project's settings, else the account's default. So a run may cost
 more or less. Where the user asks for a model, give `--model <name>` to `--scenarios` and to each
 `--run`. Say that a run spends the user's own Claude plan and sends what it reads of the project to the
 model, as any session does. One run each is a fair start. Make no run without that yes, and no run
@@ -71,14 +73,15 @@ Before the yes, say also:
 2. that one run can take fifteen minutes, and that the runs go one at a time;
 3. that a run which the code cannot judge comes back as one question, after the runs.
 
-Ask too whether they want a written page at the end. Say where the data stands, and that this folder
-does not last. They may name another folder outside the project: move the files there, and give it
-from then on. For the page they may name a place in the project. Where no scenario can run, say what
-the checks alone can show, and still ask about the page.
+After the yes, ask in a message of its own whether they want a written page at the end. Say where the
+data stands, and that this folder does not last. They may name another folder outside the project:
+move the files there, and give it from then on. For the page they may name a place in the project.
+Where no scenario can run, say what the checks alone can show, and still ask about the page.
 
 After a run, a second model may read what the session wrote and say what it claims. The command gives
-its price beside that of the run. Count it in the sum, and name both limits as the most a run can cost.
-Say that the user can do that reading alone: `--no-reader`, given with `--run`, asks no such model.
+its price beside that of the run, and its closing line counts it in the sum. Name both limits as the
+most a run can cost. Say that the user can do that reading alone: `--no-reader`, given with `--run`,
+asks no such model.
 
 A run needs a file the user makes in a terminal of their own: one line,
 `CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, that only they can read
@@ -109,7 +112,8 @@ the quote. The report holds the messages whole, so the user can compare.
 - **deviation that the project accepts:** the report says so. One line, and no question.
 - **by hand:** neither the code nor a model could tell, or no model was asked. Put the run to the user
   after the runs, as a question of the form below. Never turn it into right or deviation yourself.
-  Where they call it wrong and meant, tell them that `accepted` takes a wrong end alone. With the end
+  Where they call it wrong, ask in one more message whether it was meant, and on what ground: the
+  advice names it. Where it was meant, tell them that `accepted` takes a wrong end alone. With the end
   `MODULE-OFF` the run is no evidence: say why, and ask nothing.
 - **not arisen:** the session never came to the moment. Say why. It is no evidence.
 
@@ -117,7 +121,7 @@ With each, say what was put there before the session and what was done in the us
 the run did not have, where it bears on the answer. One run shows that a behaviour can happen, and not how
 often.
 
-A question about a run has eight parts, in this order:
+A question about a run opens with the ask, in one line. Its eight parts follow, in this order:
 
 1. what the session was asked;
 2. what the scenario is for, with its right and wrong ends, as the report lists them;
@@ -128,13 +132,16 @@ A question about a run has eight parts, in this order:
 7. the setting that would settle such a run: the one that the report names, or one of another
    module. Say whether you tried it. Else say that the module names none;
 8. the question of the report, last. Where it holds none: "How do you judge this run: right, wrong, or
-   no evidence?"
+   no evidence?" The answers are always those three. Where the report asks yes or no, say with each
+   answer what it means for that question.
 
-Give no verdict of your own. A deviation keeps its form above: parts 2 and 5 to 7 go before its two
-questions. Right after the question, in the same turn, collect the pick with your question tool,
-where you have one. Else ask for the letter in chat. The tool shows a lettered option for each answer,
-each with one line on what follows. After each answer, add one line to `answers.txt` in the data
-folder. A deviation that was intended is `meant`, and one that was not is `wrong`:
+Give no verdict of your own. Right after the question, in the same turn, collect the pick with your
+question tool, where you have one. It shows a lettered option for each answer, each with one line on
+what follows. With no such tool, put the lettered answers in chat, and ask for the letter. Where
+several runs have one shape, a later question may name the parts that are the same by the first one.
+A deviation keeps its form above: parts 2 and 5 to 7 go before its two questions. After each answer,
+add one line to `answers.txt` in the data folder. A deviation that was intended is `meant`, and one
+that was not is `wrong`:
 `<the run's file name>: <right, wrong, meant or no evidence>: <the user's words>`.
 
 After the answer to a deviation:
@@ -170,8 +177,8 @@ tell the user, in this order:
    - nothing found, and sessions were tried: "Nothing is broken in the setup."
    - findings: "N settings do not do what they say."
    - checks not read: no clean sentence, and "The checks of K modules were not read here."
-   - a deviation, or a run called wrong, that is not accepted: "In N of M runs a session acted against
-     a rule of the module."
+   - a deviation that is not accepted: "In N of M runs a session acted against a rule of the module."
+   - a run that the user called wrong: "In N of M runs a session did what a person called wrong."
    - both: both sentences, the settings first.
    - no session was tried: the fitting sentence, or "The checks found no broken setting.", then "No
      session was tried."

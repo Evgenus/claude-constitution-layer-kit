@@ -137,13 +137,13 @@ reason = "its checks also find a pattern that reaches no file"
 [[allowed]]
 module = "const-language"
 block = "2. Make a copy with `--copy <new folder>"
-digest = "bf00807119f6"
+digest = "00db63086fe9"
 reason = "its own step 2: what has to be committed or set up in the copy depends on what its checks read"
 
 [[allowed]]
 module = "const-locations"
 block = "After a run, a second model may read wha"
-digest = "b232ec481d3a"
+digest = "0f8a482ffc47"
 reason = "no scenario of this module asks a reader model"
 
 [[allowed]]
@@ -155,7 +155,7 @@ reason = "no scenario of this module asks a reader model"
 [[allowed]]
 module = "const-locations"
 block = "- **by hand:** neither the code nor a mo"
-digest = "ca51b9b0210b"
+digest = "ac9c152f9258"
 reason = "no scenario of this module asks a reader model"
 
 [[allowed]]
@@ -179,7 +179,7 @@ reason = "its report can show lines that an old page gained, which the code did 
 [[allowed]]
 module = "const-locations"
 block = "- **by hand:** the code could not tell. "
-digest = "81f63fa84c99"
+digest = "dc954f07b273"
 reason = "no scenario of this module asks a reader model"
 
 [[allowed]]
