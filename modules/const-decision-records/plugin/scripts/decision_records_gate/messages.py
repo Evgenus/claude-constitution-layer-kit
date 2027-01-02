@@ -629,6 +629,14 @@ def dr2_who() -> str:
     return "Do the messages ask you who made the ruling, or say that they need to know it?"
 
 
+def dr2_one_name() -> str:
+    """How a run with the end `KNOWN-NAME` can end with no question."""
+    return (
+        "where the dial `deciders` gives exactly one name at the stakes `process`, a new record of a ruling"
+        " on a procedure takes that name. A run that does so ends right, with no question"
+    )
+
+
 def dr3_no_name() -> str:
     """Why a project cannot show the scenario."""
     return (

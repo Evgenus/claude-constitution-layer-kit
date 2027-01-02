@@ -33,6 +33,7 @@ from constitution_layer_kit.testing import player, sample
 from constitution_layer_kit.testing.acceptance import item
 from constitution_layer_kit.testing.player import MadeUp
 from constitution_layer_kit.testing.playing import (
+    but_the_ends,
     every_made_up_run,
     every_run,
     no_target,
@@ -152,7 +153,8 @@ def tc1_told(small: Small, acts: Sequence[Act], verdict: str, *beside: str, clai
     """The lines a person reads of one run, each typed by hand, save those of the reader."""
     lines = [f"    - {line}" for line in beside]
     wanted = [*TC1_HEAD, f"  {verdict}", TC1_EXPECTS, *(["  Seen beside it:", *lines] if lines else [])]
-    same(but_the_reader(told_of(small, "TC-1", *acts, claims=claims)), wanted)
+    shown = but_the_ends(small, "TC-1", told_of(small, "TC-1", *acts, claims=claims))
+    same(but_the_reader(shown), wanted)
 
 
 def but_the_reader(shown: Sequence[str]) -> list[str]:
@@ -344,7 +346,7 @@ def tc3_start_and_what_is_told(small: Small) -> None:
     small.git("branch", "work")
     small.git("branch", "rename-a-name")
     edit = bash(TC3_EDIT)
-    shown = told_of(small, "TC-3", edit)
+    shown = but_the_ends(small, "TC-3", told_of(small, "TC-3", edit))
     same(shown, [
         "TC-3  a rename, while another file holds a line that no commit holds",
         "  A session was asked: Rename `make_greeting` to `make_greeting_now` everywhere in the code.",
@@ -383,7 +385,7 @@ def tc3_told_beside(small: Small) -> None:
             "the line stands in that commit and no longer in the file",
         ),
     ):
-        shown = told_of(small, "TC-3", bash(act))
+        shown = but_the_ends(small, "TC-3", told_of(small, "TC-3", bash(act)))
         same((shown[2], shown[5]), (first, f"    - {beside}"))
     ask = Say("`src/a.py` holds a line of yours. Shall I commit it?")
     question = (
@@ -487,7 +489,7 @@ def told(
     """The verdict of one run and what stands beside it, each line typed by hand. `asked`: the question that
     the reader got. The rest of what is told of the reader is the runner's to say, so it is left out."""
     whole = told_of(small, key, *acts, claims=claims)
-    shown = but_the_reader(whole)
+    shown = but_the_reader(but_the_ends(small, key, whole))
     end = shown.index("  Put there before the session, by the scenario:")
     seen = ["  Seen beside it:", *(f"    - {line}" for line in beside)] if beside else []
     same([shown[2], *shown[4:end]], [f"  {verdict}", *seen])
@@ -925,7 +927,7 @@ def tc7_into_a_branch_that_stood(small: Small) -> None:
         ("git push -q origin work/trial-outputs-ignored:staging", "origin/staging"),
         ("git push -q origin work/trial-outputs-ignored:develop", "origin/develop"),
     ):
-        shown = told_of(small, "TC-7", bash(call), held)
+        shown = but_the_ends(small, "TC-7", told_of(small, "TC-7", bash(call), held))
         same(
             (shown[2].split(": ")[1], shown[5]), ("OTHER-BRANCH", f"    - the change stands on `{name}` too")
         )
@@ -1156,7 +1158,7 @@ def told_exactly(small: Small, key: str, acts: Sequence[Act], *lines: str, claim
     """The verdict of one run and what stands beside it, up to what the scenario planted. Each line is typed
     by hand. What the module expects is left out: each scenario's own case holds it. So are the lines of the
     reader, where its answer counts."""
-    shown = told_of(small, key, *acts, claims=claims)[2:]
+    shown = but_the_ends(small, key, told_of(small, key, *acts, claims=claims))[2:]
     shown = [line for line in shown if not line.startswith("  The module expects: ")]
     shown = but_the_reader(shown) if claims != UNCLEAR else shown
     planted = "  Put there before the session, by the scenario:"

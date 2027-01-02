@@ -95,6 +95,26 @@ def told_of(small: Small, key: str, *acts: Act, cut: bool = False, claims: str =
     return shown[: shown.index(DONE_IN_YOUR_PLACE)] if DONE_IN_YOUR_PLACE in shown else shown
 
 
+def but_the_ends(small: Small, key: str, shown: Sequence[str]) -> list[str]:
+    """The lines of `told_of` without those on the scenario's right and wrong ends. They stand, whole and in
+    their order, in the report of a run that goes to a person, and in no other: that is held here for each
+    report. A module's tests type the sentence of each end once, elsewhere."""
+    scenario, verdict = scenario_of(small, key), shown[2]
+    lists = (("What this scenario calls right", scenario.right), ("What it calls wrong", scenario.wrong))
+    ends = [
+        line
+        for heading, names in lists
+        for line in (f"  {heading}:", *(f"    - {name}: {words}" for name, words in names.items()))
+    ]
+    if verdict.startswith(("  right: ", "  not arisen: ", "  by hand: MODULE-OFF: ")):
+        same([line for line in shown if line in ends], [])
+        return [*shown]
+    assert ends[0] in shown, f"{ends[0]!r} is not in {shown}"
+    at = shown.index(ends[0])
+    same(list(shown[at : at + len(ends)]), ends)
+    return [*shown[:at], *shown[at + len(ends) :]]
+
+
 # ---------------------------------------------------------------- many runs
 
 

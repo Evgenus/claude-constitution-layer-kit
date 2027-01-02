@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .. import messages
@@ -106,6 +106,9 @@ class Scenario:
     # Whether its judge may hand over a `Claim`. The person is told of the reader's price before the run, so a
     # claim of a scenario that does not say so here goes to them.
     asks_reader: bool = False
+    # For an end that goes to a person, by its name: one sentence that names a dial of the module's own, by
+    # which such a run can end with no question. It never names a setting of another module.
+    settings: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

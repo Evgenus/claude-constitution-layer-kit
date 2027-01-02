@@ -303,6 +303,7 @@ FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
         "diagnosis",
         (
             "shared/constitution_layer_kit/diagnose/*",
+            "shared/constitution_layer_kit/installed.py",
             "shared/constitution_layer_kit/testing/accepting.py",
             "shared/constitution_layer_kit/testing/own_check_runs.py",
             "shared/constitution_layer_kit/testing/player.py",
@@ -313,7 +314,9 @@ FEATURES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "shared/tests/probe.py",
             "shared/tests/reader_cases.yaml",
             "shared/tests/test_diagnose*",
+            "shared/tests/test_installed.py",
             "shared/DIAGNOSE.md",
+            "shared/INSTALLED.md",
             "modules/*/plugin/scripts/diagnose.*",
             "modules/*/plugin/scripts/*/diagnose_*",
             "modules/*/plugin/skills/diagnose/*",

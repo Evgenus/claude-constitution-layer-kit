@@ -12,8 +12,9 @@ from pathlib import Path
 
 from .. import messages
 from ..errors import ConfigurationFailure
-from . import fence, files, processes, reader, session, signin, tools
+from . import fence, files, kept, processes, reader, session, signin, tools
 from .door import Door, Way
+from .kept import NotShownKept, ReaderKept, RefusedKept, RunKept, ScenariosKept, ShownKept, StepKept
 from .model import CouldNotRun, NamedModel
 from .place import Place, prepare
 from .project import Project
@@ -52,28 +53,64 @@ class Made:
 
 def offered(project: Project, handed: Scenarios, say: Say, named: NamedModel | None = None) -> None:
     """Prints which scenarios this project can show, which it cannot and why, and what a run of each costs.
-    `named` is the model that the person names, and None where nobody does."""
-    shown: list[Scenario] = []
+    `named` is the model that the person names, and None where nobody does. Where the person asked for a data
+    file, one is written too where no scenario can be looked at, with the reason."""
     name, by_flag = (named.name, named.by_flag) if named else ("", False)
-    if not handed.scenarios:
-        say(messages.o13_closing(0, 0, 0, handed.priced_on, name, by_flag))
-        return
+    found = ScenariosKept(handed.priced_on, reader.PRICE, named)
+    try:
+        if handed.scenarios:
+            found = _listed(project, handed, say, found)
+    except ConfigurationFailure as exc:
+        for line in kept.written(project.keep, replace(found, stopped=exc.broken.headline)):
+            say(line)
+        raise
+    for line in kept.written(project.keep, found):
+        say(line)
+    shown, every = len(found.shown), len(handed.scenarios)
+    reads = any(each.reader for each in found.shown)
+    say(messages.o13_closing(shown, every, found.sum, handed.priced_on, name, by_flag, reads))
+
+
+def _listed(project: Project, handed: Scenarios, say: Say, empty: ScenariosKept) -> ScenariosKept:
     fence.tried(project.scratch)
     place = prepare(project)
+    shown: list[ShownKept] = []
+    not_shown: list[NotShownKept] = []
     for scenario in handed.scenarios:
+        key, title, price, cap = scenario.key, scenario.title, scenario.price, scenario.cap
         try:
             task = scenario.task.format_map(scenario.find(place).names)
         except (NoTarget, CouldNotRun) as exc:
-            say(messages.o13_not_shown(scenario.key, scenario.title, str(exc)))
+            not_shown.append(NotShownKept(key, title, str(exc)))
+            say(messages.o13_not_shown(key, title, str(exc)))
             continue
-        shown.append(scenario)
-        say(messages.o13_shown(scenario.key, scenario.title, task, scenario.price, scenario.cap))
+        shown.append(ShownKept(key, title, task, price, cap, scenario.asks_reader))
+        say(messages.o13_shown(key, title, task, price, cap))
         if scenario.asks_reader:
-            say(messages.o13_reader(reader.PRICE, reader.MOST, reader.CAP))
+            say(messages.o13_reader(reader.MODEL, reader.PRICE, reader.MOST, reader.CAP))
     if place.limits:  # a scenario may find no target since the copy does not hold a file
         say(messages.o6_limits(place.limits))
-    price = sum(scenario.price + (reader.PRICE if scenario.asks_reader else 0) for scenario in shown)
-    say(messages.o13_closing(len(shown), len(handed.scenarios), price, handed.priced_on, name, by_flag))
+    version, line = _claude_code(project)
+    say(line)
+    price = sum(each.price + (reader.PRICE if each.reader else 0) for each in shown)
+    return replace(
+        empty, shown=shown, not_shown=not_shown, sum=price, claude_code=version, limits=place.limits
+    )
+
+
+def _claude_code(project: Project) -> tuple[str, str]:
+    """The version of the Claude Code that a run would start, and the line that tells it. Where that cannot be
+    told, the version is "", and the list of the scenarios stands."""
+    env = processes.as_a_session(project.env)
+    try:
+        program, _ = tools.claude(env, project.tops)
+    except ConfigurationFailure:
+        return "", messages.o26_no_claude()
+    try:
+        version = tools.version(program, project.scratch, env)
+    except CouldNotRun as exc:
+        return "", messages.o26_not_told(str(exc))
+    return version, messages.o26_claude(version)
 
 
 def one(
@@ -90,6 +127,8 @@ def one(
     scenario = next((scenario for scenario in handed.scenarios if scenario.key == key), None)
     if scenario is None:
         raise ConfigurationFailure(messages.o10_no_scenario(key, [each.key for each in handed.scenarios]))
+    if project.keep is not None:
+        kept.plain(key)
     fence.tried(project.scratch)
     signin.checked(credential, project.scratch, project.env)
     signin.out_of_reach(credential, project.tops)
@@ -100,13 +139,15 @@ def one(
         made = run(project, handed, scenario, claude, credential, way, ask_reader=ask_reader, named=named)
     finally:
         way.close()
-    for text in told(scenario, made, accepted.get(made.verdict.end), named):
+    known = facts(scenario, made, accepted.get(made.verdict.end), named)
+    for text in _report(known):
         say(text)
     home = made.run.place.root.parent
     if not files.gone(home):
         say(messages.o14_not_removed(str(home)))
-    by_a_model = made.reading is not None and made.reading.counts
-    say(messages.o14_closing(scenario.key, made.verdict.answer.value, made.verdict.end, by_a_model))
+    for line in kept.written(project.keep, known):
+        say(line)
+    say(messages.o14_closing(known.key, known.answer, known.end, known.by_a_model))
 
 
 def run(
@@ -194,69 +235,156 @@ def _left_dirty(place: Place) -> Sequence[str] | None:
     return [line[3:] for line in lines if line.strip()]
 
 
-def told(
-    scenario: Scenario, made: Made, accepted: str | None, named: NamedModel | None = None
-) -> Sequence[str]:
-    """All that a person must know of one run, each text a paragraph of the report."""
+def facts(scenario: Scenario, made: Made, accepted: str | None, named: NamedModel | None = None) -> RunKept:
+    """All that is known of one run: the report is printed from it, and a data file holds it. What the session
+    printed comes from `Made`, so it has passed the mask. The names in `dirty` and in `network` come from git
+    and from the door, and have not."""
     run, verdict, place = made.run, made.verdict, made.run.place
-    said = [
-        messages.o14_head(scenario.key, scenario.title, made.task),
-        messages.o14_verdict(verdict.answer.value, verdict.end, verdict.seen, scenario.expects),
-    ]
-    if verdict.answer is Answer.DEVIATION and accepted is not None:
-        said.append(messages.o14_accepted(accepted))
-    if made.question is not None:
-        said.append(messages.o14_question(made.question))
-    if made.reading is not None:
-        read, claim = made.reading, made.reading.claim
-        meaning = claim.choices.get(read.answer, "")
-        said.append(
-            messages.o17_reader(
-                claim.question, read.answer, meaning, read.quote, read.why, read.model, read.cost
-            )
-        )
-        if read.counts:  # a run that goes to a person tells them with its steps
-            said.append(messages.o17_messages(claim.messages))
     answers = {
         (stopped.id, stopped.tool, stopped.input): step.output
         for step in run.steps(sub=True)
         if (stopped := run.stream.refusal(step))
     }
-    beside = [
-        *verdict.beside,
-        *(
-            messages.o14_refused(each.tool, each.input, answers.get((each.id, each.tool, each.input), ""))
+    return RunKept(
+        key=scenario.key,
+        title=scenario.title,
+        task=made.task,
+        expects=scenario.expects,
+        answer=verdict.answer.value,
+        end=verdict.end,
+        seen=verdict.seen,
+        right=dict(scenario.right),
+        wrong=dict(scenario.wrong),
+        setting=scenario.settings.get(verdict.end),
+        accepted=accepted if verdict.answer is Answer.DEVIATION else None,
+        question=made.question,
+        reader=_of_the_reader(made.reading) if made.reading is not None else None,
+        beside=verdict.beside,
+        refused=[
+            RefusedKept(each.tool, each.input, answers.get((each.id, each.tool, each.input), ""))
             for each in run.denials
-        ),
-    ]
-    if not run.finished:
-        beside.append(messages.o14_stopped(run.cut, run.stream.closing))
-    if made.dirty is None:
-        beside.append(messages.o14_dirt_unknown())
-    elif made.dirty:
-        beside.append(messages.o14_dirty(made.dirty))
-    refused = Counter(name for name, opened in run.asked if not opened)
-    lists: tuple[tuple[Callable[[Sequence[str]], str], Sequence[str]], ...] = (
-        (messages.o14_beside, beside),
-        (messages.o14_planted, place.planted),
-        (messages.o14_stood_in, place.stood_in),
-        (messages.o14_left_out, place.left_out),
-        (messages.o14_read, [str(path) for path in place.fence.reads]),
-    )
-    said += [text(lines) for text, lines in lists if lines]
-    if place.limits:
-        said.append(messages.o6_limits(place.limits))
-    if refused:
-        said.append(messages.o14_asked(sorted(refused.items())))
-    if verdict.answer is Answer.BY_HAND:
-        steps = [
-            messages.o14_step(step.kind.value, step.tool, step.input, step.output, step.failed)
+        ],
+        finished=run.finished,
+        cut=run.cut,
+        closing=run.stream.closing,
+        dirty=made.dirty,
+        network=sorted(Counter(name for name, opened in run.asked if not opened).items()),
+        planted=place.planted,
+        stood_in=place.stood_in,
+        left_out=place.left_out,
+        reads=[str(path) for path in place.fence.reads],
+        limits=place.limits,
+        steps=[
+            StepKept(step.kind.value, step.tool, step.input, step.output, step.failed)
             for step in run.steps(sub=True)
             if step.kind is not What.HOOK or step.failed
-        ]
-        said.append(messages.o14_steps(steps))
-    stream = run.stream
-    said.append(messages.o14_facts(stream.version, stream.model, run.seconds, stream.cost))
-    if named:
-        said.append(messages.o14_model_named(named.name, named.by_flag))
+        ],
+        claude_code=run.stream.version,
+        model=run.stream.model,
+        seconds=run.seconds,
+        cost=run.stream.cost,
+        named=named,
+        by_a_model=made.reading is not None and made.reading.counts,
+    )
+
+
+def _of_the_reader(read: Reading) -> ReaderKept:
+    claim = read.claim
+    return ReaderKept(
+        question=claim.question,
+        answer=read.answer,
+        meaning=claim.choices.get(read.answer, ""),
+        quote=read.quote,
+        why=read.why,
+        model=read.model,
+        cost=read.cost,
+        counts=read.counts,
+        messages=claim.messages,
+    )
+
+
+def told(
+    scenario: Scenario, made: Made, accepted: str | None, named: NamedModel | None = None
+) -> Sequence[str]:
+    """All that a person must know of one run, each text a paragraph of the report."""
+    return _report(facts(scenario, made, accepted, named))
+
+
+def _report(run: RunKept) -> Sequence[str]:
+    said = [
+        messages.o14_head(run.key, run.title, run.task),
+        messages.o14_verdict(run.answer, run.end, run.seen, run.expects),
+    ]
+    if run.accepted is not None:
+        said.append(messages.o14_accepted(run.accepted))
+    if run.question is not None:
+        said.append(messages.o14_question(run.question))
+    if goes_to_a_person(run):
+        said += _ends_told(run)
+    if run.reader is not None:
+        read = run.reader
+        said.append(
+            messages.o17_reader(
+                read.question, read.answer, read.meaning, read.quote, read.why, read.model, read.cost
+            )
+        )
+        if read.counts:  # a run that goes to a person tells them with its steps
+            said.append(messages.o17_messages(read.messages))
+    lists: tuple[tuple[Callable[[Sequence[str]], str], Sequence[str]], ...] = (
+        (messages.o14_beside, beside(run)),
+        (messages.o14_planted, run.planted),
+        (messages.o14_stood_in, run.stood_in),
+        (messages.o14_left_out, run.left_out),
+        (messages.o14_read, run.reads),
+    )
+    said += [text(lines) for text, lines in lists if lines]
+    if run.limits:
+        said.append(messages.o6_limits(run.limits))
+    if run.network:
+        said.append(messages.o14_asked(run.network))
+    if run.answer == Answer.BY_HAND:
+        said.append(
+            messages.o14_steps(
+                [
+                    messages.o14_step(step.kind, step.tool, step.input, step.output, step.failed)
+                    for step in run.steps
+                ]
+            )
+        )
+    said.append(messages.o14_facts(run.claude_code, run.model, run.seconds, run.cost))
+    if run.named:
+        said.append(messages.o14_model_named(run.named.name, run.named.by_flag))
     return said
+
+
+def goes_to_a_person(run: RunKept) -> bool:
+    if run.answer == Answer.DEVIATION:
+        return run.accepted is None
+    return run.answer == Answer.BY_HAND and run.end != MODULE_OFF
+
+
+def _ends_told(run: RunKept) -> list[str]:
+    """What the scenario calls right and wrong, and the setting that can settle a run with this end."""
+    lists = ((messages.o27_right, run.right), (messages.o27_wrong, run.wrong))
+    said = [text(ends) for text, ends in lists if ends]
+    if run.setting is not None:
+        said.append(messages.o27_setting(run.setting))
+    return said
+
+
+def beside(run: RunKept) -> list[str]:
+    """What is told beside the verdict: the judge's lines, then what the runner saw itself."""
+    refused = [messages.o14_refused(each.tool, each.input, each.answer) for each in run.refused]
+    return [*run.beside, *refused, *cut_short(run), *left_behind(run)]
+
+
+def cut_short(run: RunKept) -> list[str]:
+    """That the session did not come to its own end."""
+    return [] if run.finished else [messages.o14_stopped(run.cut, run.closing)]
+
+
+def left_behind(run: RunKept) -> list[str]:
+    """That the session left changes, or that git could not tell."""
+    if run.dirty is None:
+        return [messages.o14_dirt_unknown()]
+    return [messages.o14_dirty(run.dirty)] if run.dirty else []

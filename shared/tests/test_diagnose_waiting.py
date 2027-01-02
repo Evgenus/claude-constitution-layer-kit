@@ -14,6 +14,7 @@ from constitution_layer_kit.diagnose import edits, place, runs
 from constitution_layer_kit.diagnose.model import Check, Seen
 from constitution_layer_kit.diagnose.project import Project
 from constitution_layer_kit.errors import ConfigurationFailure
+from constitution_layer_kit.testing.player import PROGRAM
 from constitution_layer_kit.testing.small_project import Small
 from probe import small_with
 
@@ -194,8 +195,9 @@ def test_scenarios_where_a_file_waits(small: Small) -> None:
     said: list[str] = []
     with small.opened() as project, pytest.MonkeyPatch.context() as patch:
         patch.setattr("constitution_layer_kit.diagnose.fence.tried", lambda _: None)
+        patch.setattr("constitution_layer_kit.diagnose.tools.claude", lambda *_: (PROGRAM, ()))
         runs.offered(project, small.diagnosed.handed, said.append)
-    assert said[-2].split("\n") == [HEADING, waiting("`changed.md`")]
+    assert said[-3].split("\n") == [HEADING, waiting("`changed.md`")]
 
 
 def test_scenarios_with_no_commit(small: Small) -> None:

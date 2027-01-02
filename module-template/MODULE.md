@@ -157,7 +157,7 @@ The paragraphs **Judge**, **Ways** and **Code** *(template rule)* stand in [the 
 <a id="t14"></a>
 ## 14. Diagnosis
 
-How the module tells a person whether it is set up in their project as the team expects, [aspect A16](../docs/requirements.md#a16). The records are [dec-0164-module-diagnosis-by-checks-and-scenarios](../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md) and [dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses](../docs/decisions/dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses.md). Every module ships both checks and scenarios. A new one that does not yet writes `none` here, with its reason. Two tables: each check in one line, and each scenario's task with the names of its ends:
+How the module tells a person whether it is set up in their project as the team expects, [aspect A16](../docs/requirements.md#a16). The records are [dec-0164-module-diagnosis-by-checks-and-scenarios](../docs/decisions/dec-0164-module-diagnosis-by-checks-and-scenarios.md) and [dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses](../docs/decisions/dec-0168-a-clean-reader-and-shared-parts-of-the-diagnoses.md). The third is [dec-0181-diagnosis-closes-in-one-form-and-asks-with-context](../docs/decisions/dec-0181-diagnosis-closes-in-one-form-and-asks-with-context.md). Every module ships both checks and scenarios. A new one that does not yet writes `none` here, with its reason. Two tables: each check in one line, and each scenario's task with the names of its ends:
 
 | # | check | what it finds |
 |---|---|---|
@@ -167,7 +167,7 @@ How the module tells a person whether it is set up in their project as the team 
 |---|---|---|---|
 | `<XX>-1` | the message the session gets | the name of each end and what is seen there | the same |
 
-The paragraphs **Checks**, **Scenarios**, **Skill** and **Accepted** *(template rule)* stand in [the page on a module's diagnosis](diagnosis.md#d1).
+The paragraphs **Checks**, **Scenarios**, **Skill**, **Accepted**, **Step 3**, **The data**, **Question** and **Close** *(template rule)* stand in [the page on a module's diagnosis](diagnosis.md#d1).
 
 ---
 

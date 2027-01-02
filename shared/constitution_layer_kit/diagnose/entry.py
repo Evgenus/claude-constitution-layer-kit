@@ -1,6 +1,6 @@
 """The command line of a module's `diagnose.sh`: which form, which project, which scratch folder, and the one
-exit. A form is one thing a run does: the checks, a copy to try an edit in, the list of the scenarios, or one
-run of one scenario."""
+exit. A form is one thing a run does: the checks, a copy to try an edit in, the list of the scenarios, one run
+of one scenario, the result of all of them, or the removal of what they kept."""
 
 from __future__ import annotations
 
@@ -24,10 +24,12 @@ if TYPE_CHECKING:
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
-    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>]"
+    " | --report [--page] --keep-in <folder> [<project>] | --forget --keep-in <folder> [<project>], each with"
+    " [--scratch <folder>], and --checks, --scenarios and --run with [--keep | --keep-in <folder>]"
 )
 HELP = ("--help", "-h")
+_NO_CHECKS = ("--copy", "--scenarios", "--run", "--report", "--forget")  # the forms that run no check
 # Claude Code's own variable for its model. A session under test never gets it: the name goes to it as the
 # argument `--model`.
 _MODEL_VARIABLE = "ANTHROPIC_MODEL"
@@ -44,30 +46,45 @@ def run(
     """A module's entry: which gate it is, and how to load its checks and its scenarios once the libraries are
     there. A module with no scenarios gives none."""
     closing = messages.o10_could_not_run
-    if any(argument.partition("=")[0] in ("--copy", "--scenarios", "--run") for argument in argv):
+    if any(argument.partition("=")[0] in _NO_CHECKS for argument in argv):
         closing = messages.o10_nothing_made
     return guarded(gate, Mode.REPORT, lambda output: _made(argv, output, checks, scenarios), closing)
 
 
 def _asked(argv: Sequence[str]) -> Namespace:
     parser = Parser(USAGE, "diagnose")
-    forms = parser.add_mutually_exclusive_group(required=True)
+    forms = parser.add_mutually_exclusive_group()
     forms.add_argument("--checks", action="store_true")
     forms.add_argument("--copy", metavar="FOLDER")
     forms.add_argument("--scenarios", action="store_true")
     forms.add_argument("--run", metavar="KEY")
+    forms.add_argument("--report", action="store_true")
+    forms.add_argument("--forget", action="store_true")
+    parser.add_argument("--page", action="store_true")
     parser.add_argument("--credential", metavar="FILE")
     parser.add_argument("--model", metavar="NAME")
     parser.add_argument("--no-reader", action="store_true")
     parser.add_argument("--scratch", metavar="FOLDER")
+    keeping = parser.add_mutually_exclusive_group()
+    keeping.add_argument("--keep", action="store_true")
+    keeping.add_argument("--keep-in", metavar="FOLDER")
     parser.add_argument("project", nargs="?", default=".", metavar="PROJECT")
     asked = parser.parse_intermixed_args(list(argv))
+    named = (asked.checks, asked.scenarios, asked.report, asked.forget)
+    if not any(named) and asked.copy is None and asked.run is None:
+        parser.error("no form is named, such as --checks")
     if (asked.run is None) != (asked.credential is None):
         parser.error("--run and --credential go together")
     if asked.no_reader and asked.run is None:
         parser.error("--no-reader goes with --run")
     if asked.model is not None and asked.run is None and not asked.scenarios:
         parser.error("--model goes with --run or --scenarios")
+    if asked.copy is not None and (asked.keep or asked.keep_in is not None):
+        parser.error("--keep and --keep-in go with --checks, --scenarios or --run")
+    if (asked.report or asked.forget) and asked.keep_in is None:
+        parser.error("--report and --forget go with --keep-in <folder>")
+    if asked.page and not asked.report:
+        parser.error("--page goes with --report")
     return asked
 
 
@@ -111,10 +128,18 @@ def _made(
     preflight.check()
     # Necessary here, not at the top: these import the declared library, and only after the preflight does a
     # missing one become its designed message instead of a traceback.
-    from . import edits, project, report, runs, scenario  # noqa: PLC0415
+    from . import edits, kept, page, project, report, runs, scenario  # noqa: PLC0415
 
-    with project.opened(folder, scratch) as found:
-        if asked.checks:
+    wanted = None
+    reads = asked.report or asked.forget  # a form that reads the data files writes none
+    if (asked.keep or asked.keep_in is not None) and not reads:
+        wanted = kept.Wanted(None if asked.keep else here / asked.keep_in)
+    with project.opened(folder, scratch, wanted) as found:
+        if asked.report:
+            page.report(found, here / asked.keep_in, asked.page, output.out)
+        elif asked.forget:
+            page.forget(found, here / asked.keep_in, output.out)
+        elif asked.checks:
             report.run(found, checks(), output.out)
         elif asked.copy is not None:
             copy = edits.copy_to(found, here / asked.copy)

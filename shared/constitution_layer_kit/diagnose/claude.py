@@ -64,7 +64,7 @@ class Reader:
         """The settings files that hold here, the weakest first. Managed settings are not read."""
         if any(path.exists() for path in MANAGED):
             project.limit(messages.o22_managed(self.can))
-        places = ((USERS, _home() / "settings.json"), (SHARED, None), (LOCAL, None))
+        places = ((USERS, own_folder() / "settings.json"), (SHARED, None), (LOCAL, None))
         texts = ((name, path or project.root / name) for name, path in places)
         return tuple(parse(plain_text(path), name, self.events) for name, path in texts)
 
@@ -197,7 +197,7 @@ def _plugin(project: Project, plugin: str) -> tuple[Path, Read | None]:
     """Where a plugin stands, and what its marketplace says of it: the folder Claude Code has on record for
     this project or for the user, else the folder its marketplace on this machine names."""
     name, _, market = plugin.partition("@")
-    store = _home() / "plugins"
+    store = own_folder() / "plugins"
     markets, records = messages.o22_marketplaces(), messages.o22_installed_plugins()
     known = _part(_file(store / "known_marketplaces.json", markets), market, markets)
     home = Path(_text(known, "installLocation") or os.devnull)
@@ -222,7 +222,8 @@ def _plugin(project: Project, plugin: str) -> tuple[Path, Read | None]:
 # ---------------------------------------------------------------- the files as JSON
 
 
-def _home() -> Path:
+def own_folder() -> Path:
+    """Claude Code's own folder of the person."""
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / CLAUDE)
 
 

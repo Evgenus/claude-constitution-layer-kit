@@ -8,6 +8,7 @@ import fcntl
 import os
 import shutil
 import stat
+import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
@@ -15,10 +16,13 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 
 from .. import messages
+from ..errors import ConfigurationFailure
+from ..model import Broken
 from .model import CouldNotRun
 
 BIG = 5_000_000  # a file above it is not read
 MANY = 50_000  # the most files one walk gives
+TEMPORARY = ("TMPDIR", "TEMP", "TMP")  # the variables that name the system's temporary folder
 _FOLDER = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 
@@ -175,6 +179,24 @@ def above(place: Path, folders: Sequence[Path]) -> Path | None:
 def lies_in(place: Path, folders: Sequence[Path]) -> bool:
     """Whether a path, every link on its way followed, lies in one of these folders."""
     return above(Path(os.path.realpath(place)), folders) is not None
+
+
+def outside(place: Path, project: Sequence[Path], refused: Callable[[str], Broken]) -> Path:
+    """The real path of a folder that a run is to write in. One in the project ends the run, and `refused`
+    says it."""
+    real = Path(os.path.realpath(place))
+    if lies_in(real, project):
+        raise ConfigurationFailure(refused(str(real)))
+    return real
+
+
+def temporary(project: Sequence[Path], refused: Callable[[str], Broken]) -> Path:
+    """The system's temporary folder, refused in the project too. Python tries it by a file of its own, so
+    the folders the environment names are asked about first."""
+    for name in TEMPORARY:
+        if os.environ.get(name):
+            outside(Path(os.environ[name]), project, refused)
+    return outside(Path(tempfile.gettempdir()), project, refused)
 
 
 def true_path(folder: Path) -> Path:

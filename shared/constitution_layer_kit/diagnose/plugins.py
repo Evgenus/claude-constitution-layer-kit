@@ -10,11 +10,13 @@ the rest of those settings."""
 from __future__ import annotations
 
 import os
+import stat
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from .. import messages
+from ..repository import stat_or_none
 from .copying import CLAUDE, LOCAL_SETTINGS
 from .stream import listed, mapping, parsed
 
@@ -38,6 +40,9 @@ class Loaded:
         str, ...
     ]  # why an enabled plugin, or the settings themselves, could not be read, a line each
     off: frozenset[str]  # the plugins that the project's settings switch off under every name they give them
+    not_found: tuple[str, ...] = ()  # the enabled plugins of `missing`, as the settings name them
+    # the files that hold something and could not be read: one of `SETTINGS`, or Claude Code's own list
+    unread: tuple[str, ...] = ()
 
 
 def loaded(project: Path, copy: Path, tops: Sequence[Path], claude_folder: Path) -> Loaded:
@@ -46,13 +51,18 @@ def loaded(project: Path, copy: Path, tops: Sequence[Path], claude_folder: Path)
     enabled: dict[str, object] = {}
     markets: dict[str, object] = {}
     missing: list[str] = []
+    not_found: list[str] = []
+    unread: list[str] = []
     for name in SETTINGS:
         data = _read(project / name)
         if not data and _holds_text(project / name):
             missing.append(messages.o15_settings_unread(name))
+            unread.append(name)
         enabled |= mapping(data.get("enabledPlugins"))
         markets |= mapping(data.get("extraKnownMarketplaces"))
     installed = _installed(claude_folder, tops)
+    if not _read(claude_folder / INSTALLED) and _holds_text(claude_folder / INSTALLED):
+        unread.append(str(claude_folder / INSTALLED))
     plugins: list[Plugin] = []
     for key, on in enabled.items():
         name, _, market = key.partition("@")
@@ -64,10 +74,12 @@ def loaded(project: Path, copy: Path, tops: Sequence[Path], claude_folder: Path)
             plugins.append(Plugin(name, folder))
         else:
             missing.append(messages.o15_plugin_not_found(key))
+            not_found.append(key)
     names = {
         on: {key.partition("@")[0] for key, value in enabled.items() if value is on} for on in (True, False)
     }
-    return Loaded(tuple(plugins), tuple(missing), frozenset(names[False] - names[True]))
+    off = frozenset(names[False] - names[True])
+    return Loaded(tuple(plugins), tuple(missing), off, tuple(not_found), tuple(unread))
 
 
 def manifest_name(folder: Path) -> str | None:
@@ -115,14 +127,25 @@ def _installed(claude_folder: Path, tops: Sequence[Path]) -> dict[str, Path]:
 def _holds_text(path: Path) -> bool:
     """Whether a settings file that gave nothing holds something all the same: one that is empty, or an empty
     object, sets nothing, and any other could not be read."""
-    try:
-        return path.is_file() and path.read_text(encoding="utf-8", errors="replace").strip() not in ("", "{}")
-    except OSError:
-        return True
+    held = _bytes(path)
+    return held is None or held.decode("utf-8", "replace").strip() not in ("", "{}")
 
 
 def _read(path: Path) -> dict[str, object]:
+    return parsed(_bytes(path) or b"") or {}
+
+
+def _bytes(path: Path) -> bytes | None:
+    """What a file holds: nothing where it is absent, and None where something stands there that cannot be
+    read as a file, or the system will not say what does. `stat_or_none` tells the two apart on every Python;
+    `Path.is_file` calls both absent from 3.14 on. What is no regular file is never opened: a pipe has no
+    end. A path that no file system can take, as one with a null character in it, is absent too."""
     try:
-        return parsed(path.read_bytes()) or {} if path.is_file() else {}
+        found = stat_or_none(path)
+        if found is None:
+            return b""
+        return path.read_bytes() if stat.S_ISREG(found.st_mode) else None
     except OSError:
-        return {}
+        return None
+    except ValueError:  # what Python raises for such a path, before it asks the system
+        return b""

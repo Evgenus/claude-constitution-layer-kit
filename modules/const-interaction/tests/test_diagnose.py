@@ -708,8 +708,9 @@ def test_k10(play: Callable[..., None]) -> None:
 
 USAGE = (
     "--checks [<project>] | --copy <folder> [<project>] | --scenarios [--model <name>] [<project>]"
-    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>], each with"
-    " [--scratch <folder>]"
+    " | --run <key> --credential <file> [--model <name>] [--no-reader] [<project>]"
+    " | --report [--page] --keep-in <folder> [<project>] | --forget --keep-in <folder> [<project>], each with"
+    " [--scratch <folder>], and --checks, --scenarios and --run with [--keep | --keep-in <folder>]"
 )
 
 
@@ -727,7 +728,7 @@ def entry_checks(small: Small) -> None:
 
 
 def entry_misused(small: Small) -> None:
-    unrequired = "one of the arguments --checks --copy --scenarios --run is required"
+    unrequired = "no form is named, such as --checks"
     broken(small.entry(), f"BROKEN: misinvocation: {unrequired} — fix: {USAGE}")
 
 
@@ -757,7 +758,7 @@ def entry_without_the_shared_package(small: Small) -> None:
     done = H.run_gate("", ("--checks",), command=[H.sh, str(script)], cwd=small.root, shared=False)
     broken(
         done,
-        "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.16.0 or a later 2.x"
+        "BROKEN: const-interaction needs the Python package constitution-layer-kit 2.17.0 or a later 2.x"
         f" release, and python3 cannot import it — fix: install it for python3 as {PLUGIN}/INSTALL.md says",
     )
 
