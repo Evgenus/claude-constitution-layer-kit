@@ -74,7 +74,7 @@ The table of result sentences gave one sentence for a deviation and for a run th
 
 ## Applied
 
-The record is born `active`. Its first commit applies R2 to R6. The builder's mends of R7 and R8 follow on the same branch, and the same merge lands both records.
+The record is born `active`. The commits that bring it apply R2 to R6. The builder's mends of R7 and R8 stand in commits of their own on the same branch. The same merge lands both records.
 
 R7 and R8 replace two sentences of R21 of that record, which is corrected in place before its yes. Its list held the lines seen beside a verdict, and its builder printed the counted parts whole.
 
@@ -82,6 +82,6 @@ R7 and R8 replace two sentences of R21 of that record, which is corrected in pla
 
 1. R1 — pending: [constitution-rollout-plan](../rollout-plan.md#s9-57), item 9.57.
 2. R2 — [kit-template-diagnosis](../../module-template/diagnosis.md#d7), the table of result sentences; the narrowing of row S3 is history only.
-3. R3, R4, R5 — [kit-template-diagnosis](../../module-template/diagnosis.md#d6), the rule on a question.
+3. R3, R4, R5 — [kit-template-diagnosis](../../module-template/diagnosis.md#d6), the rule on a question; [the same page](../../module-template/diagnosis.md#d5), the rule on the data, for the word of an answer.
 4. R6 — [kit-template-diagnosis](../../module-template/diagnosis.md#d3), the skill rule; [the same page](../../module-template/diagnosis.md#d5), the rule on step 3.
 5. R7, R8 — [kit-shared-diagnosis §6](../../shared/DIAGNOSE.md#g6), the forms and the data files.
