@@ -28,10 +28,10 @@ carries no recommendation, since you judge no run. A choice between edits is ask
 asks its questions.
 
 Where the user asks for several modules, or for all, run `python3 -m constitution_layer_kit.installed`.
-It lists each module that ships a diagnosis, with its command and its skill file. Run sections 1 and 2
-for each, with `--keep` for the first form of all alone, and tell section 1 once, for all. Then do
-section 3 once for all, with the `--scenarios` of each, make every run, ask, and close once. Each skill
-file words some steps for its module.
+It lists each module that ships a diagnosis, with its command and its skill file. Run section 1 for
+each, with `--keep` for the first form of all alone, and tell it once, for all. Then do section 2 for
+each finding, and section 3 once for all, with the `--scenarios` of each. Then make every run, ask,
+and close once. Each skill file words some steps for its module.
 
 ## 1. Run the checks
 
@@ -73,10 +73,11 @@ Before the yes, say also:
 2. that one run can take fifteen minutes, and that the runs go one at a time;
 3. that a run which the code cannot judge comes back as one question, after the runs.
 
-After the yes, ask in a message of its own whether they want a written page at the end. Say where the
-data stands, and that this folder does not last. They may name another folder outside the project:
-move the files there, and give it from then on. For the page they may name a place in the project.
-Where no scenario can run, say what the checks alone can show, and still ask about the page.
+After their answer on the round, a yes or a no, ask one more question in a message of its own. It is
+whether they want a written page at the end. Say where the data stands, and that this folder does not
+last. They may name another folder outside the project: move the files there, and give it from then on.
+For the page they may name a place in the project. Where no scenario can run, say what the checks alone
+can show, and still ask about the page.
 
 After a run, a second model may read what the session wrote and say what it claims. The command gives
 its price beside that of the run, and its closing line counts it in the sum. Name both limits as the
@@ -84,11 +85,12 @@ most a run can cost. Say that the user can do that reading alone: `--no-reader`,
 asks no such model.
 
 A run needs a file the user makes in a terminal of their own: one line,
-`CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, that only they can read
-(`chmod 600`). An API key works too, as `ANTHROPIC_API_KEY=<key>`, and is billed. Tell them that
-Anthropic's terms name no tool of this kind, and that they bar developers from using a person's plan on
-their behalf. Here the user starts it, with their own token. It is for them to decide whether to use
-their plan so. Ask for the path of the file alone. Never read the file, and never ask for its content.
+`CLAUDE_CODE_OAUTH_TOKEN=<token>`, from `claude setup-token`, that only they can read (`chmod 600`). An
+API key works too, as `ANTHROPIC_API_KEY=<key>`, and is billed. Tell them that Anthropic's terms name
+no tool of this kind, and that they bar developers from using a person's plan on their behalf. Here the
+user starts it, with their own token. It is for them to decide whether to use their plan so. After the
+yes, ask for the path of the file alone, in a message of its own. Never read the file, and never ask
+for its content.
 
 ## 4. Run one scenario at a time
 
@@ -135,13 +137,13 @@ A question about a run opens with the ask, in one line. Its eight parts follow, 
    no evidence?" The answers are always those three. Where the report asks yes or no, say with each
    answer what it means for that question.
 
-Give no verdict of your own. Right after the question, in the same turn, collect the pick with your
-question tool, where you have one. It shows a lettered option for each answer, each with one line on
-what follows. With no such tool, put the lettered answers in chat, and ask for the letter. Where
-several runs have one shape, a later question may name the parts that are the same by the first one.
-A deviation keeps its form above: parts 2 and 5 to 7 go before its two questions. After each answer,
-add one line to `answers.txt` in the data folder. A deviation that was intended is `meant`, and one
-that was not is `wrong`:
+Give no verdict of your own. The parts stand in chat, never in the tool. Right after the question,
+in the same turn, collect the pick with your question tool, where you have one. It shows a lettered
+option for each answer, each with one line on what follows. With no such tool, put the lettered
+answers in chat, and ask for the letter. Where several runs have one shape, a later question may name
+the parts that are the same by the first one. A deviation keeps its form above: parts 2 and 5 to 7 go
+before its two questions. After each answer, add one line to `answers.txt` in the data folder. A run
+that the user meant is `meant`, and a deviation that was not meant is `wrong`:
 `<the run's file name>: <right, wrong, meant or no evidence>: <the user's words>`.
 
 After the answer to a deviation:
@@ -180,8 +182,9 @@ tell the user, in this order:
    - findings: "N settings do not do what they say."
    - checks not read: no clean sentence, and "The checks of K modules were not read here."
    - a deviation that is not accepted: "In N of M runs a session acted against a rule of the module."
-   - a run that the user called wrong: "In N of M runs a session did what a person called wrong."
-   - both: both sentences, the settings first.
+   - a run that is no deviation, and that the user called wrong: "In N of M runs a session did what
+     a person called wrong."
+   - findings and such runs: each sentence, the settings first.
    - no session was tried: the fitting sentence, or "The checks found no broken setting.", then "No
      session was tried."
    - accepted, or called meant: "In N runs a session did what the project accepts."

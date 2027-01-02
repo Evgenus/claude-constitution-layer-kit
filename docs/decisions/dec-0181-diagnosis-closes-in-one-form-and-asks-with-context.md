@@ -362,7 +362,7 @@ The decider judges a fresh round before the release. A changed module requires a
 
 <a id="r20"></a>**R20.** Beyond the list of R3, a run's file holds the verdict, the scenario's title, its right and wrong ends, and the reader's price. It holds the version of Claude Code, the changes that no commit holds and the names asked for on the network. It marks a run that the clock stopped.
 
-<a id="r21"></a>**R21.** The builder is the form `--report` of each module's entry. It reads the data files of one folder, whichever modules wrote them, and takes those of its own project alone. It names no module and starts no other entry. It prints the sentences of R15 and the counted parts in a short form. With `--page` it also writes them as the page, with the headings of R22. Where the checks of a module were not kept, or cannot be read, it says no clean sentence. One sentence then says of how many modules the checks were not read. It also lists where a session lost time. That list holds the runs with a refused call, a stop, refused names or changes left behind, and the five longest runs.
+<a id="r21"></a>**R21.** The builder is the form `--report` of each module's entry. It reads the data files of one folder, whichever modules wrote them, and takes those of its own project alone. It names no module and starts no other entry. It prints the sentences of R15 and the counted parts in a short form. With `--page` it also writes them whole as the page, with the headings of R22. Where the checks of a module were not kept, or cannot be read, it says no clean sentence. One sentence then says of how many modules the checks were not read. It also lists where a session lost time. That list holds the runs with a refused call, a stop, refused names or changes left behind, and the five longest runs.
 
 <a id="r22"></a>**R22.** The page has eight parts, in this order. They are the result, the advice, what was tried and is not advised, and the runs that came to a person. Then come the runs that are no evidence, what was changed, the statistics, and the part of R10. A snippet of advice is tried in a copy, with the check's own line told beside it, or says that it was not tried.
 
@@ -426,7 +426,7 @@ The record is born `active`, since the code follows its first commit. The branch
 
 The change touches the shared package together with the page of shared messages. So the package goes from release 2.16.0 to 2.17.0, as [rule 11 of plc-0009-shared-code](../policies/plc-0009-shared-code.md#r11) asks. Every module requires that release, and each module's own version rises by one patch.
 
-Verifiers that did not write a piece read each one before the next was built on it. Two findings corrected this record in place, before its yes. The last sentence of R19 was too wide a claim on the mask. R21 gained the sentence for checks that were not read, a case that the table of R15 does not have.
+Verifiers that did not write a piece read each one before the next was built on it. Findings of those readers and of the fresh round corrected this record in place, before its yes. The last sentence of R19 was too wide a claim on the mask. R21 gained the sentence for checks that were not read, and says what the builder prints and lists.
 
 ## Carry list
 
